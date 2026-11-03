@@ -83,7 +83,6 @@ export default function PlatePage() {
             label={sources.find((s) => s.id === source)?.label ?? null}
             empty="Belum ada sumber kamera"
           />
-          <p className="hint">Kotak oranye: teks terdeteksi. Hijau: dibaca sebagai plat.</p>
         </section>
         <section className="panel">
           <div className="panel-head">

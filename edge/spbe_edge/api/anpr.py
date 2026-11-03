@@ -169,7 +169,9 @@ async def preview(source: str, svc: Svc) -> StreamingResponse:
         ocr=ocr,
         cfg=svc.cfg.anpr,
     )
-    return StreamingResponse(stream.mjpeg(camera, find, _draw_plates), media_type=stream.MEDIA_TYPE)
+    # a clean live view: the analysis only feeds the capture beside it (drawn there)
+    frames = stream.mjpeg(camera, find, lambda img, _found: img)
+    return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)
 
 
 @router.get("/capture")

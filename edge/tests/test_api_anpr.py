@@ -151,7 +151,7 @@ async def test_without_ocr_models_anpr_is_unavailable(db: Sessions) -> None:
     assert r.status_code == 503 and r.json()["detail"]["reason"] == "NO_ANPR_MODELS"
 
 
-def test_preview_draws_the_plate_it_found_on_a_copy() -> None:
+def test_capture_picture_draws_the_plate_it_found_on_a_copy() -> None:
     img = np.full((120, 160, 3), 128, np.uint8)
     ocr = FakeOcr([("B 9123 KXA", 0.95)])
     found = anpr_api._find_plates(img, FakeDetector([BOX]), ocr, EXAMPLE.anpr)
