@@ -36,6 +36,15 @@ def test_env_overrides_single_yaml_key(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.site.code == "SPBE-DEMO"  # sibling key still comes from the YAML
 
 
+@pytest.mark.parametrize("content", ["", "- just\n- a list\n"], ids=["empty-file", "list"])
+def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
+    path = tmp_path / "config.yaml"
+    path.write_text(content, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="expected a YAML mapping"):
+        load_config(path)
+
+
 @pytest.mark.parametrize(
     ("mutate", "error"),
     [

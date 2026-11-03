@@ -215,4 +215,7 @@ def _unique(what: str, items: Iterable[Hashable]) -> None:
 
 
 def load_config(path: str | Path) -> Settings:
-    return Settings(**yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: expected a YAML mapping at top level, got {type(data).__name__}")
+    return Settings(**data)
