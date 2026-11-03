@@ -13,4 +13,6 @@ THREADS = 2
 def session(model: Path) -> ort.InferenceSession:
     options = ort.SessionOptions()
     options.intra_op_num_threads = THREADS
+    # threads keep spinning (the default): turning it off cut the plate preview's CPU 316 -> 183%
+    # of a core but made a plate read ~40% slower (1.2 -> 1.7 s)
     return ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
