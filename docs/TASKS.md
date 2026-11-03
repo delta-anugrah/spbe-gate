@@ -8,7 +8,7 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 ## M0 — Scaffolding  *(Fase 1)*
 - [ ] Struktur folder sesuai `CLAUDE.md` (edge, tablet, central, deploy, tools, docs)
 - [ ] `edge/pyproject.toml` (uv), ruff, mypy, pytest, pytest-asyncio; extra `[benchmark]` terpisah
-- [ ] `central/` pnpm workspace (`api`, `web`), tsconfig strict, eslint, vitest
+- [ ] `central/api` (uv: ruff, mypy, pytest) + `central/web` (pnpm, tsconfig strict, eslint, vitest)
 - [ ] `deploy/docker-compose.dev.yml`: postgres:16 (db `spbe_edge` + `spbe_central`), eclipse-mosquitto:2
 - [ ] `Makefile` dengan target di `CLAUDE.md`
 - [ ] GitHub Actions: lint + test edge & central
@@ -80,12 +80,12 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 - [ ] Skenario `offline_then_sync` end-to-end dengan central API mock (respx)
 **DoD**: matikan "pusat" → transaksi tetap jalan → hidupkan → semua event terkirim tanpa duplikat.
 
-## M9 — Central API
-- [ ] Prisma schema dari SPEC-DATA + migration
+## M9 — Central API (FastAPI)
+- [ ] SQLAlchemy models dari SPEC-DATA + Alembic migration
 - [ ] Endpoint sync (idempotent), admin CRUD, query, KPI sesuai SPEC-CENTRAL §1
 - [ ] RBAC + auth JWT
 - [ ] `MockErpAdapter` + job post GR/GI
-- [ ] `central/face-worker` (Python, pakai modul face edge) untuk enroll dari upload
+- [ ] Enroll dari upload foto: `central/api` memakai modul face edge (di executor)
 **DoD**: test integrasi edge(sync) ↔ central lulus di docker compose.
 
 ## M10 — Dashboard

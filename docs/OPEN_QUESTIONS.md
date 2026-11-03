@@ -12,3 +12,4 @@ Pertanyaan yang perlu dijawab tim/klien. Claude Code menambahkan item di sini sa
 | 6 | Jumlah tabung keluar dihitung manual atau ada counter? | Manual via tablet (Fase 1–2) | open |
 | 7 | Retensi foto gate yang diminta klien? | 90 hari | open |
 | 8 | Hosting pusat: DC klien atau cloud? | Docker compose, agnostik | open |
+| 9 | Spec awal menyebut Node 20, tapi Node 20 sudah EOL (30 Apr 2026). Boleh pakai Node 24 LTS? | Node 24 LTS (dashboard & tablet) | open |

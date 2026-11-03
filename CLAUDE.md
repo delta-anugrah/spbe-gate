@@ -27,9 +27,9 @@ edge/            Python 3.11 — service per SPBE (device, vision, orchestrator,
   tests/             pytest; tests/scenarios/*.yaml = skenario end-to-end via simulator
   models/            file ONNX (gitignored) — download via `make models`
 tablet/          Next.js (static export) — PWA gate keeper, di-serve oleh edge
-central/         TypeScript pnpm workspace
-  api/             Fastify + Prisma + PostgreSQL
-  web/             Next.js dashboard
+central/
+  api/             Python 3.11 — FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (package spbe_central)
+  web/             Next.js dashboard (TypeScript, pnpm)
 deploy/          docker-compose dev/prod, config mosquitto
 tools/           sim CLI, skrip benchmark & konversi model
 docs/            spec (sumber kebenaran desain)
@@ -43,8 +43,8 @@ make edge-install    # cd edge && uv sync
 make test-edge       # ruff + mypy + pytest
 make sim S=edge/tests/scenarios/receiving_happy.yaml   # jalankan 1 skenario
 make models          # download model ONNX (YuNet, SFace, MiniFASNet)
-make central-install # pnpm install
-make test-central    # eslint + tsc + vitest
+make central-install # api: uv sync; web: pnpm install
+make test-central    # api: ruff + mypy + pytest; web: eslint + tsc + vitest
 ```
 
 Kalau Makefile target belum ada, buat sebagai bagian dari M0.
@@ -53,7 +53,7 @@ Kalau Makefile target belum ada, buat sebagai bagian dari M0.
 
 - Python: type hints wajib, `ruff` + `mypy --strict` untuk `orchestrator/`, `vision/`, `sync/`.
   Async di semua I/O. Logging via `structlog` (JSON). Config via pydantic-settings.
-- TypeScript: `strict: true`, zod untuk validasi input, Prisma untuk DB.
+- TypeScript (tablet, dashboard): `strict: true`, zod untuk validasi input.
 - Semua timestamp UTC ISO-8601 di data; tampilkan WIB di UI.
 - Semua event punya `event_id` UUIDv7 (idempotent saat sync).
 - Unit: tekanan `kg/cm²`, suhu `°C`, level `%`, berat `kg`.

@@ -1,6 +1,6 @@
 # SPEC — Data Model
 
-Skema inti sama di edge (SQLAlchemy/Alembic) dan pusat (Prisma). Pusat = sumber kebenaran untuk
+Skema inti sama di edge dan pusat (keduanya SQLAlchemy 2 + Alembic). Pusat = sumber kebenaran untuk
 **master data & dokumen**; edge = sumber kebenaran untuk **event, visit, checklist, transaksi** (disinkron naik).
 
 Konvensi: PK `id uuid` (UUIDv7), `created_at`, `updated_at` (timestamptz, UTC), soft delete `deleted_at`.

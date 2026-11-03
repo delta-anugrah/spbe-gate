@@ -1,7 +1,8 @@
 # SPEC — Central (API + Dashboard)
 
-Stack: Node 20, pnpm workspace, TypeScript strict, Fastify, Prisma + PostgreSQL 16, zod, vitest.
-Dashboard: Next.js (App Router) + TanStack Query + Recharts. Auth: JWT (access 15 m + refresh 7 d), argon2.
+API: Python 3.11, uv, FastAPI, SQLAlchemy 2 (asyncpg) + Alembic, PostgreSQL 16, pydantic v2, pytest — sama dengan edge.
+Dashboard: Node 24 LTS, pnpm, TypeScript strict, Next.js (App Router) + TanStack Query + Recharts, zod, vitest.
+Auth: JWT (access 15 m + refresh 7 d), argon2.
 
 ## 1. API (`central/api`)
 
@@ -18,7 +19,7 @@ Dashboard: Next.js (App Router) + TanStack Query + Recharts. Auth: JWT (access 1
 
 ### Admin & master data (auth user)
 CRUD: sites, lanes, companies, vehicles, rfid_tags (+ assign/revoke), crews (+ consent, enroll via upload foto →
-embedding dihitung oleh worker Python kecil `central/face-worker` yang memakai modul `vision/face` edge),
+embedding dihitung langsung di `central/api` memakai modul `vision/face` edge, dijalankan di executor),
 documents (input manual / import CSV sebelum ERP terhubung), users.
 
 ### Query
@@ -34,14 +35,13 @@ documents (input manual / import CSV sebelum ERP terhubung), users.
 
 RBAC: `ADMIN` semua; `HQ` baca semua; `REGION` baca site di region-nya; `SITE_SUPERVISOR` site sendiri + kelola crew/tag.
 
-## 2. ERP adapter (`central/api/src/erp/`)
+## 2. ERP adapter (`central/api/spbe_central/erp/`)
 
-```ts
-interface ErpAdapter {
-  fetchDocuments(siteCode: string, since: Date): Promise<ErpDocument[]>;
-  postGoodsReceipt(tx: TransactionDto): Promise<{ erpRef: string }>;
-  postGoodsIssue(tx: TransactionDto): Promise<{ erpRef: string }>;
-}
+```python
+class ErpAdapter(Protocol):
+    async def fetch_documents(self, site_code: str, since: datetime) -> list[ErpDocument]: ...
+    async def post_goods_receipt(self, tx: TransactionDto) -> str: ...   # erp_ref
+    async def post_goods_issue(self, tx: TransactionDto) -> str: ...     # erp_ref
 ```
 - Implementasi awal: `MockErpAdapter` (dokumen dari tabel lokal, post = no-op + log).
 - Implementasi asli menyusul setelah spec integrasi dari klien tersedia. Job: poll dokumen tiap 1 menit,

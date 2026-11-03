@@ -4,7 +4,7 @@
 
 ```
 ┌──────────── LAPANGAN (per lane) ────────────┐   ┌──────────── EDGE (1 per SPBE) ─────────────┐   ┌────────── PUSAT ──────────┐
-│ Kamera ANPR (RTSP)                          │──▶│ devices/camera  → vision/anpr               │   │ central/api (Fastify)     │
+│ Kamera ANPR (RTSP)                          │──▶│ devices/camera  → vision/anpr               │   │ central/api (FastAPI)     │
 │ Kamera wajah IR (RTSP, setinggi kabin)      │──▶│ devices/camera  → vision/face               │   │  - /sync/ingest           │
 │ Antena RFID ─┐                              │   │ devices/rfid    (Chainway UR4, 4 port)       │   │  - /sync/master, /docs    │
 │ Antena RFID ─┴─ Reader UR4 (di gatehouse)   │──▶│        │                                    │   │  - master data CRUD       │
@@ -31,6 +31,7 @@
 | Face engine di balik interface `FaceEmbedder` | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator |
 | Tablet di-serve dari edge | Gate tetap jalan saat internet putus |
 | `enforcement: warn | block` | Pilot mulai mode peringatan, baru blokir setelah tuning |
+| API pusat = **FastAPI** (Python), sama dengan edge | Satu bahasa backend: pusat memakai ulang model SQLAlchemy & modul `vision/face` edge, tanpa face-worker terpisah |
 
 ## Alur data ringkas
 
