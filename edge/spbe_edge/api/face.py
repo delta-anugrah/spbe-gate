@@ -29,7 +29,7 @@ from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import decrypt_template, encrypt_template
 from spbe_edge.vision.face.enroll import EnrollError, enroll
-from spbe_edge.vision.face.verifier import analyze_frame, verify
+from spbe_edge.vision.face.verifier import FrameAnalysis, analyze_frame, verify
 
 router = APIRouter()
 CAPTURE_COUNT = 5
@@ -329,8 +329,7 @@ async def face_test(body: VerifyIn, svc: Svc) -> VerifyOut:
     )
 
 
-def _preview_jpeg(img: Image, engine: FaceEngine, cfg: FaceConfig) -> bytes:
-    a = analyze_frame(img, {}, cfg, engine)
+def _draw_face(img: Image, a: FrameAnalysis, cfg: FaceConfig) -> Image:
     view = img.copy()
     if a.face is not None:
         x, y, w, h = a.face.bbox
@@ -340,14 +339,19 @@ def _preview_jpeg(img: Image, engine: FaceEngine, cfg: FaceConfig) -> bytes:
         cv2.putText(
             view, label, (x, max(y - 10, 20)), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2
         )
-    return stream.jpeg(view)
+    return view
 
 
 def mjpeg(
-    source: FrameSource, engine: FaceEngine, cfg: FaceConfig, fps: float = 8.0
+    source: FrameSource, engine: FaceEngine, cfg: FaceConfig, fps: float = stream.FPS
 ) -> AsyncIterator[bytes]:
     """Live preview: the camera with the face box (green = good enough to enroll/verify)."""
-    return stream.mjpeg(source, partial(_preview_jpeg, engine=engine, cfg=cfg), fps)
+    return stream.mjpeg(
+        source,
+        partial(analyze_frame, candidates={}, cfg=cfg, engine=engine),
+        partial(_draw_face, cfg=cfg),
+        fps,
+    )
 
 
 @router.get("/cameras/{lane}/face.mjpg")

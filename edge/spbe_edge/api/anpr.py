@@ -18,9 +18,9 @@ from spbe_edge.db import repo
 from spbe_edge.db.models import Company
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import VIDEO_SUFFIXES
-from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
+from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.fakes import FakeDetector
-from spbe_edge.vision.anpr.pipeline import read_frame, read_plate
+from spbe_edge.vision.anpr.pipeline import FrameReading, read_frame, read_plate
 
 router = APIRouter(prefix="/anpr")
 TEST_VIDEOS_ENV = "SPBE_ANPR_TEST_VIDEOS"  # optional: folder of extra recorded gate videos
@@ -85,9 +85,16 @@ def _models(svc: Services) -> tuple[PlateDetector, PlateOcr]:
     return svc.anpr
 
 
-def _preview_jpeg(img: Image, detector: PlateDetector, ocr: PlateOcr, cfg: AnprConfig) -> bytes:
+Found = tuple[list[PlateBox], FrameReading | None]
+
+
+def _find_plates(img: Image, detector: PlateDetector, ocr: PlateOcr, cfg: AnprConfig) -> Found:
     boxes = detector.detect(img)
-    reading = read_frame(img, FakeDetector(boxes), ocr, cfg)  # reuse this frame's boxes
+    return boxes, read_frame(img, FakeDetector(boxes), ocr, cfg)  # reuse this frame's boxes
+
+
+def _draw_plates(img: Image, found: Found) -> Image:
+    boxes, reading = found
     view = img.copy()
     line = max(2, img.shape[1] // 480)
     for b in boxes:
@@ -106,7 +113,7 @@ def _preview_jpeg(img: Image, detector: PlateDetector, ocr: PlateOcr, cfg: AnprC
             (0, 200, 0),
             line + 1,
         )
-    return stream.jpeg(view)
+    return view
 
 
 @router.get("/sources")
@@ -117,9 +124,9 @@ async def list_sources(svc: Svc) -> list[SourceOut]:
 @router.get("/preview.mjpg")
 async def preview(source: str, svc: Svc) -> StreamingResponse:
     detector, ocr = _models(svc)
-    render = partial(_preview_jpeg, detector=detector, ocr=ocr, cfg=svc.cfg.anpr)
+    find = partial(_find_plates, detector=detector, ocr=ocr, cfg=svc.cfg.anpr)
     camera = svc.cameras.get(_camera(svc, source))
-    return StreamingResponse(stream.mjpeg(camera, render, fps=5.0), media_type=stream.MEDIA_TYPE)
+    return StreamingResponse(stream.mjpeg(camera, find, _draw_plates), media_type=stream.MEDIA_TYPE)
 
 
 @router.post("/read")

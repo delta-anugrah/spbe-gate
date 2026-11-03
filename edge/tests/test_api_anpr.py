@@ -1,7 +1,6 @@
 """Plate reading over the edge API: seeded DB, fake plate models, scripted camera."""
 
 from collections.abc import AsyncIterator
-from functools import partial
 from pathlib import Path
 
 import httpx
@@ -121,14 +120,12 @@ async def test_without_ocr_models_anpr_is_unavailable(db: Sessions) -> None:
     assert r.status_code == 503 and r.json()["detail"]["reason"] == "NO_ANPR_MODELS"
 
 
-async def test_preview_frame_is_jpeg() -> None:
-    render = partial(
-        anpr_api._preview_jpeg,
-        detector=FakeDetector([BOX]),
-        ocr=FakeOcr([("B 9123 KXA", 0.95)]),
-        cfg=EXAMPLE.anpr,
-    )
+def test_preview_draws_the_plate_it_found_on_a_copy() -> None:
+    img = np.full((120, 160, 3), 128, np.uint8)
+    ocr = FakeOcr([("B 9123 KXA", 0.95)])
+    found = anpr_api._find_plates(img, FakeDetector([BOX]), ocr, EXAMPLE.anpr)
 
-    jpg = render(np.full((120, 160, 3), 128, np.uint8))
+    view = anpr_api._draw_plates(img, found)
 
-    assert jpg.startswith(b"\xff\xd8")
+    assert found[1] is not None and found[1].plate.display == "B 9123 KXA"
+    assert (view != 128).any() and (img == 128).all()  # the camera frame stays untouched
