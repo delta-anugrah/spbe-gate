@@ -1,5 +1,5 @@
 import pytest
-from face_helpers import FACE_CFG, face_box, flat, textured
+from helpers import FACE_CFG, face_box, flat, textured
 
 from spbe_edge.vision.face.quality import check_quality, estimate_yaw
 

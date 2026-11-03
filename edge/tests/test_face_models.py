@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
-from face_helpers import FACE_CFG
+from helpers import FACE_CFG
 
 from spbe_edge.devices.file_source import FileSource
 from spbe_edge.vision.face.base import Embedding, FaceEngine, Image

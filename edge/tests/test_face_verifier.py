@@ -1,7 +1,7 @@
 import time
 
 import numpy as np
-from face_helpers import FACE_CFG, ListSource, Scripted, flat, textured
+from helpers import FACE_CFG, ListSource, Scripted, flat, textured
 
 from spbe_edge.vision.face.base import Embedding, Image
 from spbe_edge.vision.face.verifier import verify

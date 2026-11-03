@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from face_helpers import FACE_CFG, Scripted, flat, textured
+from helpers import FACE_CFG, Scripted, flat, textured
 
 from spbe_edge.vision.face.base import Image
 from spbe_edge.vision.face.enroll import EnrollError, enroll

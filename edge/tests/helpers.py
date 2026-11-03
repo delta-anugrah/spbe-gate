@@ -1,4 +1,4 @@
-"""Synthetic frames and a scripted stand-in for the face models, shared by the face tests."""
+"""Shared test helpers: synthetic frames, scripted face models, a list frame source, ANPR config."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -6,8 +6,18 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 
-from spbe_edge.config import FaceConfig
+from spbe_edge.config import AnprConfig, FaceConfig
 from spbe_edge.vision.face.base import Embedding, FaceBox, FaceEngine, Image
+
+ANPR_CFG = AnprConfig.model_validate(
+    {
+        "mode": "local",
+        "detector": {"model": "models/plate_det.onnx", "conf": 0.5, "input": 640},
+        "ocr": {"engine": "paddle_rec", "model_dir": "models/plate_rec"},
+        "min_text_conf": 0.6,
+        "vote_frames": 5,
+    }
+)
 
 FACE_CFG = FaceConfig(
     detector="yunet",

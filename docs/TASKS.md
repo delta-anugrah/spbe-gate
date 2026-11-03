@@ -59,12 +59,12 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 **DoD**: benchmark jalan di dataset sampel; latensi verify 1 frame < 150 ms di CPU laptop dev; tidak ada foto/embedding di log.
 
 ## M6 — ANPR module
-- [ ] Interface `PlateDetector`/`PlateOcr` + `FakeDetector`/`FakeOcr`
-- [ ] `plate_rules.py` normalisasi plat Indonesia + ≥ 30 unit test
+- [x] Interface `PlateDetector`/`PlateOcr` + `FakeDetector`/`FakeOcr`
+- [x] `plate_rules.py` normalisasi plat Indonesia + ≥ 30 unit test
 - [ ] Pipeline voting multi-frame + publish `anpr`
 - [ ] Mode `camera_http` (hook endpoint)
-- [ ] YOLOX ONNX detector + PaddleOCR rec loader (aktif jika file model ada)
-- [ ] `tools/anpr/collect.py` + `tools/anpr/TRAINING.md`
+- [x] YOLOX ONNX detector + PaddleOCR rec loader (aktif jika file model ada)
+- [x] `tools/anpr/collect.py` + `tools/anpr/TRAINING.md`
 **DoD**: test pipeline dengan fake lulus; collect.py menyimpan crop dari RTSP/folder.
 
 ## M7 — Driver hardware
