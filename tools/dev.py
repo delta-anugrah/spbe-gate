@@ -21,6 +21,7 @@ import pgserver
 import uvicorn
 from alembic import command
 from alembic.config import Config
+from spbe_edge.config import load_config
 from spbe_edge.db.models import Site
 from spbe_edge.db.seed import load_seed_file
 from spbe_edge.vision.face.crypto import load_face_key
@@ -93,8 +94,9 @@ def main() -> int:
     url = asyncio.run(
         prepare(str(server.get_uri()).replace("postgresql://", "postgresql+asyncpg://", 1), key)
     )
-    if (videos := ROOT / "video" / "anpr").is_dir():  # recorded gate videos for the plate panel
-        os.environ.setdefault("SPBE_ANPR_TEST_VIDEOS", str(videos))
+    for lane in load_config(args.config).lanes:  # the dev ANPR camera is a local video, not in git
+        if lane.anpr_camera.driver == "file" and not Path(lane.anpr_camera.url).exists():
+            print(f"Video ANPR {lane.id} tidak ditemukan: {lane.anpr_camera.url}")
     os.environ.update(
         SPBE_CONFIG=str(args.config),
         SPBE_DB__URL=url,

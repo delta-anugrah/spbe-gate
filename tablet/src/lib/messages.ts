@@ -21,6 +21,8 @@ const MESSAGES: Record<string, string> = {
   COMPANY_ROLE_MISMATCH: "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
   TEMPLATE_KEY_MISMATCH: "Kunci template wajah tidak cocok (FACE_TEMPLATE_KEY)",
   INVALID_INPUT: "Isian belum lengkap atau tidak valid",
+  UNKNOWN_SOURCE: "Sumber kamera/video tidak dikenal",
+  NO_ANPR_MODELS: "Model ANPR belum ada (jalankan make models)",
 };
 
 export function message(reason: string): string {

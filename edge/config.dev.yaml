@@ -1,4 +1,6 @@
-# Dev/demo on one laptop: every camera is the laptop webcam, RFID and IO are simulated.
+# Dev/demo on one laptop: the face camera is the laptop webcam, the ANPR camera plays a recorded
+# gate video (video/ is local, not in git; path relative to the repo root, where tools/dev.py
+# runs). RFID and IO are simulated.
 # tools/dev.py sets SPBE_DB__URL (local Postgres) and FACE_TEMPLATE_KEY (dev key).
 site:
   code: SPBE-DEMO
@@ -19,7 +21,7 @@ lanes:
     direction: IN
     purpose: MIXED
     rfid: { reader: rfid-sim, antenna: 1, min_rssi: -65 }
-    anpr_camera: { url: "0", driver: webcam }
+    anpr_camera: { url: video/anpr/mobilspbejalan.mp4, driver: file }
     face_camera: { url: "0", driver: webcam }
     io: { module: io-sim, barrier_coil: 0, loop_input: 0 }
     face_required: true
@@ -27,7 +29,7 @@ lanes:
     direction: OUT
     purpose: MIXED
     rfid: { reader: rfid-sim, antenna: 2, min_rssi: -65 }
-    anpr_camera: { url: "0", driver: webcam }
+    anpr_camera: { url: video/anpr/mobilspbejalan.mp4, driver: file }
     face_camera: null
     io: { module: io-sim, barrier_coil: 1, loop_input: 1 }
     face_required: false

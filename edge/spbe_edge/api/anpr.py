@@ -23,7 +23,7 @@ from spbe_edge.vision.anpr.fakes import FakeDetector
 from spbe_edge.vision.anpr.pipeline import read_frame, read_plate
 
 router = APIRouter(prefix="/anpr")
-TEST_VIDEOS_ENV = "SPBE_ANPR_TEST_VIDEOS"  # dev: folder of recorded gate videos (tools/dev.py)
+TEST_VIDEOS_ENV = "SPBE_ANPR_TEST_VIDEOS"  # optional: folder of extra recorded gate videos
 
 
 class SourceOut(BaseModel):

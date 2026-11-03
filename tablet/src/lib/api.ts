@@ -23,6 +23,20 @@ export type VerifyResult = {
   frames_used: number;
 };
 
+export type AnprSource = { id: string; label: string };
+
+export type PlateRead = {
+  plate: string | null;
+  key: string | null;
+  conf: number;
+  raw_text: string | null;
+  votes: number;
+  frames: number;
+  vehicle: { plate: string; type: string; company: string } | null;
+};
+
+export type Health = { status: string; db: boolean; cameras: Record<string, boolean> };
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -59,4 +73,10 @@ export const edge = {
     call<{ templates: number }>(`/crews/${id}/enroll?lane=${encodeURIComponent(lane)}`, { method: "POST" }),
   deleteFace: (id: string) => call<void>(`/crews/${id}/face`, { method: "DELETE" }),
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
+  health: () => call<Health>("/health"),
+  anprSources: () => call<AnprSource[]>("/anpr/sources"),
+  readPlate: (source: string) => call<PlateRead>("/anpr/read", send("POST", { source })),
 };
+
+export const facePreviewUrl = (lane: string) => `/api/cameras/${encodeURIComponent(lane)}/face.mjpg`;
+export const platePreviewUrl = (source: string) => `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;

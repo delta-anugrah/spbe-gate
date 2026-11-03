@@ -20,7 +20,7 @@ from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 
 EDGE = Path(__file__).parents[1]
 EXAMPLE = load_config(EDGE / "config.example.yaml")  # IN-1 and OUT-1 have their own ANPR camera
-DEV = load_config(EDGE / "config.dev.yaml")  # both lanes use the laptop webcam
+DEV = load_config(EDGE / "config.dev.yaml")  # both lanes share one ANPR camera (a gate video)
 BOX = PlateBox((10, 10, 100, 40), 0.9)
 Sessions = async_sessionmaker[AsyncSession]
 
