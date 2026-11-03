@@ -6,9 +6,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 import numpy.typing as npt
-import onnxruntime as ort
 
 from spbe_edge.vision.face.base import FaceBox, Image
+from spbe_edge.vision.onnx import session
 
 
 def crop_box(
@@ -40,7 +40,7 @@ def _patch(img: Image, bbox: tuple[int, int, int, int], scale: float) -> npt.NDA
 
 class MiniFasNet:
     def __init__(self, model: Path) -> None:
-        self._session = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+        self._session = session(model)
 
     def score(self, img: Image, face: FaceBox) -> float:
         feeds = {"crop_2_7": _patch(img, face.bbox, 2.7), "crop_4_0": _patch(img, face.bbox, 4.0)}

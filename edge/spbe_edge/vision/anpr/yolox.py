@@ -6,10 +6,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 import numpy.typing as npt
-import onnxruntime as ort
 
 from spbe_edge.devices.base import Image
 from spbe_edge.vision.anpr.base import PlateBox
+from spbe_edge.vision.onnx import session
 
 STRIDES = (8, 16, 32)
 NMS_IOU = 0.45
@@ -19,7 +19,7 @@ class YoloxDetector:
     name = "yolox-plate"
 
     def __init__(self, model: Path, input_size: int, conf: float) -> None:
-        self._session = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+        self._session = session(model)
         self._input = self._session.get_inputs()[0].name
         self._size, self._conf = input_size, conf
 

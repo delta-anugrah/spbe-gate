@@ -8,25 +8,23 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import onnxruntime as ort
 
 from spbe_edge.devices.base import Image
 from spbe_edge.vision.anpr.base import PlateBox
+from spbe_edge.vision.onnx import session
 
-DET_MAX_SIDE = 960  # PaddleOCR default: shrink until the long side fits (plates are large text)
+# shrink until the long side fits; on the 720x1280 gate video 736 read as many plates as 960 with
+# fewer half-read ones, in 35% less time (640 lost a third of the plates)
+DET_MAX_SIDE = 736
 BIN_THRESH, BOX_THRESH, UNCLIP = 0.3, 0.5, 1.6
 REC_HEIGHT, REC_MIN_WIDTH = 48, 320
-
-
-def _session(model: Path) -> ort.InferenceSession:
-    return ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
 
 
 class PpOcrDetector:
     name = "ppocr-text"
 
     def __init__(self, model: Path) -> None:
-        self._session = _session(model)
+        self._session = session(model)
         self._input = self._session.get_inputs()[0].name
 
     def detect(self, img: Image) -> list[PlateBox]:
@@ -99,7 +97,7 @@ class PpOcrRecognizer:
     dict.txt next to the model (paddle2onnx export of a fine-tuned plate model)."""
 
     def __init__(self, model: Path) -> None:
-        self._session = _session(model)
+        self._session = session(model)
         self._input = self._session.get_inputs()[0].name
         meta = self._session.get_modelmeta().custom_metadata_map
         if "character" in meta:
