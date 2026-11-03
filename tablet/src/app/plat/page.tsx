@@ -4,17 +4,23 @@ import { useEffect, useState } from "react";
 
 import { Shell } from "@/components/shell";
 import { Viewer } from "@/components/viewer";
-import { type AnprSource, edge, platePreviewUrl, type PlateRead } from "@/lib/api";
+import { type AnprSource, edge, type PlateCapture, plateCaptureUrl, platePreviewUrl } from "@/lib/api";
 import { errorText } from "@/lib/messages";
 
 const VEHICLE_TYPE: Record<string, string> = { SKID_TANK: "Skid tank", AGENT_TRUCK: "Truk agen" };
+const TIME = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+const POLL_MS = 1000;
 
 export default function PlatePage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [sources, setSources] = useState<AnprSource[]>([]);
   const [source, setSource] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
-  const [result, setResult] = useState<PlateRead | null>(null);
+  const [capture, setCapture] = useState<PlateCapture | null>(null);
 
   useEffect(() => {
     edge
@@ -26,19 +32,22 @@ export default function PlatePage() {
       .catch((e: unknown) => setNotice(errorText(e)));
   }, []);
 
-  async function read() {
+  // The live view reads plates as it plays; ask every second for the last plate it read.
+  useEffect(() => {
     if (!source) return;
-    setReading(true);
-    setResult(null);
-    setNotice(null);
-    try {
-      setResult(await edge.readPlate(source));
-    } catch (e) {
-      setNotice(errorText(e));
-    } finally {
-      setReading(false);
-    }
-  }
+    let active = true;
+    const poll = () =>
+      edge
+        .plateCapture(source)
+        .then((c) => active && setCapture(c))
+        .catch(() => {}); // a down edge shows on the Database pill; the next poll tries again
+    poll();
+    const id = setInterval(poll, POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [source]);
 
   return (
     <Shell view="plate" title="Nomor plat" subtitle="Baca plat kendaraan (ANPR)">
@@ -51,7 +60,7 @@ export default function PlatePage() {
         <section className="panel">
           <div className="panel-head">
             <h2>Kamera</h2>
-            <span className="muted">Kamera ANPR atau video uji</span>
+            <span className="muted">Langsung, plat dibaca terus</span>
           </div>
           {sources.length > 1 && (
             <div className="choices" role="group" aria-label="Sumber kamera">
@@ -61,7 +70,7 @@ export default function PlatePage() {
                   aria-pressed={s.id === source}
                   onClick={() => {
                     setSource(s.id);
-                    setResult(null);
+                    setCapture(null);
                   }}
                 >
                   {s.label}
@@ -73,23 +82,19 @@ export default function PlatePage() {
             src={source ? platePreviewUrl(source) : null}
             label={sources.find((s) => s.id === source)?.label ?? null}
             empty="Belum ada sumber kamera"
-          >
-            {result?.plate && <span className="glass ok">{result.plate}</span>}
-          </Viewer>
+          />
           <p className="hint">Kotak oranye: teks terdeteksi. Hijau: dibaca sebagai plat.</p>
-          <button className="primary wide" onClick={read} disabled={!source || reading}>
-            {reading ? "Membaca plat…" : "Baca plat"}
-          </button>
         </section>
         <section className="panel">
           <div className="panel-head">
             <h2>Hasil baca</h2>
+            <span className="muted">Gambar berganti saat plat lain terbaca</span>
           </div>
-          {result ? (
-            <PlateResult result={result} />
+          {source && capture ? (
+            <CaptureView source={source} capture={capture} />
           ) : (
             <p className="muted" role="status">
-              {reading ? "Membaca plat dari beberapa frame…" : "Tekan Baca plat saat kendaraan di depan kamera."}
+              Menunggu plat terbaca di kamera…
             </p>
           )}
         </section>
@@ -98,31 +103,24 @@ export default function PlatePage() {
   );
 }
 
-function PlateResult({ result }: { result: PlateRead }) {
-  if (!result.plate) {
-    return (
-      <div role="status">
-        <strong>Plat tidak terbaca</strong>
-        <p className="muted">Arahkan kamera ke plat, lalu coba lagi.</p>
-      </div>
-    );
-  }
+function CaptureView({ source, capture }: { source: string; capture: PlateCapture }) {
   return (
-    <div role="status">
-      <div className="plate">{result.plate}</div>
-      <div className="votes" aria-label={`${result.votes} dari ${result.frames} frame setuju`}>
-        {Array.from({ length: result.frames }, (_, i) => (
-          <i key={i} className={i < result.votes ? "on" : ""} />
-        ))}
-      </div>
+    <div className="capture" role="status">
+      <Viewer
+        src={plateCaptureUrl(source, capture.at)}
+        label={`Tertangkap ${TIME.format(new Date(capture.at))} WIB`}
+        empty=""
+        live={false}
+      />
+      <div className="plate">{capture.plate}</div>
       <p className="muted">
-        {result.votes}/{result.frames} frame setuju · conf {result.conf.toFixed(2)} · OCR “{result.raw_text}”
+        conf {capture.conf.toFixed(2)} · OCR “{capture.raw_text}”
       </p>
       <p>
-        {result.vehicle ? (
+        {capture.vehicle ? (
           <>
-            <span className="tag ok">Terdaftar</span> {VEHICLE_TYPE[result.vehicle.type] ?? result.vehicle.type} ·{" "}
-            {result.vehicle.company}
+            <span className="tag ok">Terdaftar</span> {VEHICLE_TYPE[capture.vehicle.type] ?? capture.vehicle.type} ·{" "}
+            {capture.vehicle.company}
           </>
         ) : (
           <span className="tag warn">Tidak terdaftar di data kendaraan</span>

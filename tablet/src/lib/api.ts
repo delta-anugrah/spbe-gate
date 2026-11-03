@@ -25,13 +25,12 @@ export type VerifyResult = {
 
 export type AnprSource = { id: string; label: string };
 
-export type PlateRead = {
-  plate: string | null;
-  key: string | null;
+export type PlateCapture = {
+  plate: string;
+  key: string;
   conf: number;
-  raw_text: string | null;
-  votes: number;
-  frames: number;
+  raw_text: string;
+  at: string; // UTC ISO-8601: when this plate was first read
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
@@ -76,8 +75,12 @@ export const edge = {
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
   health: () => call<Health>("/health"),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
-  readPlate: (source: string) => call<PlateRead>("/anpr/read", send("POST", { source })),
+  plateCapture: (source: string) =>
+    call<PlateCapture | null>(`/anpr/capture?source=${encodeURIComponent(source)}`),
 };
 
 export const facePreviewUrl = (lane: string) => `/api/cameras/${encodeURIComponent(lane)}/face.mjpg`;
 export const platePreviewUrl = (source: string) => `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
+// `at` in the URL: the picture is fetched again only when a different plate was read
+export const plateCaptureUrl = (source: string, at: string) =>
+  `/api/anpr/capture.jpg?source=${encodeURIComponent(source)}&v=${encodeURIComponent(at)}`;

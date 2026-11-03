@@ -137,7 +137,6 @@ label.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin
 .tag.bad { background: var(--bad-bg); color: var(--bad); }
 
 /* ---- plate read ---- */
-.plate { display: inline-block; margin: 2px 0 12px; padding: 6px 22px; border: 3px solid #3a4250; border-radius: 12px; background: var(--plate-bg); color: var(--plate-fg); font: 700 2.75rem/1.1 var(--figures); letter-spacing: 0.06em; }
-.votes { display: flex; gap: 6px; margin: 4px 0 8px; }
-.votes i { width: 34px; height: 10px; border-radius: 999px; background: var(--line); }
-.votes i.on { background: var(--brand); }
+.capture { display: grid; gap: 10px; }
+.capture p { margin: 0; }
+.plate { justify-self: start; margin-top: 4px; padding: 6px 22px; border: 3px solid #3a4250; border-radius: 12px; background: var(--plate-bg); color: var(--plate-fg); font: 700 2.75rem/1.1 var(--figures); letter-spacing: 0.06em; }

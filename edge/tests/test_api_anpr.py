@@ -28,11 +28,9 @@ def frames(n: int) -> ListSource:
     return ListSource([np.full((120, 160, 3), i, np.uint8) for i in range(n)])
 
 
-def client(
-    db: Sessions, cfg: Settings, plates: tuple[FakeDetector, FakeOcr] | None
-) -> httpx.AsyncClient:
+def services(db: Sessions, cfg: Settings, plates: tuple[FakeDetector, FakeOcr] | None) -> Services:
     camera = frames(5)
-    services = Services(
+    return Services(
         cfg=cfg,
         sessions=db,
         face=Scripted({}).engine(),
@@ -40,7 +38,15 @@ def client(
         face_key=bytes(32),
         anpr=plates,
     )
-    app = create_app(services, tablet_dir=None)
+
+
+def client(
+    db: Sessions,
+    cfg: Settings,
+    plates: tuple[FakeDetector, FakeOcr] | None,
+    svc: Services | None = None,
+) -> httpx.AsyncClient:
+    app = create_app(svc or services(db, cfg, plates), tablet_dir=None)
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://edge")
 
 
@@ -108,9 +114,34 @@ async def test_no_plate_in_view_reads_as_empty(db: Sessions) -> None:
 
 @pytest.mark.parametrize("source", ["lane:XX-9", "video:../../secret.mp4", "rtsp://somewhere"])
 async def test_only_listed_sources_can_be_opened(http: httpx.AsyncClient, source: str) -> None:
-    r = await http.post("/api/anpr/read", json={"source": source})
+    for r in (
+        await http.post("/api/anpr/read", json={"source": source}),
+        await http.get("/api/anpr/capture", params={"source": source}),
+        await http.get("/api/anpr/capture.jpg", params={"source": source}),
+    ):
+        assert r.status_code == 404 and r.json()["detail"]["reason"] == "UNKNOWN_SOURCE"
 
-    assert r.status_code == 404 and r.json()["detail"]["reason"] == "UNKNOWN_SOURCE"
+
+async def test_capture_is_the_plate_the_live_preview_read_with_its_picture(db: Sessions) -> None:
+    detector, ocr = FakeDetector([BOX]), FakeOcr([("B 9123 KXA", 0.95)])
+    svc = services(db, EXAMPLE, (detector, ocr))
+    img = np.full((120, 160, 3), 7, np.uint8)
+    source = {"source": "lane:IN-1"}
+    async with client(db, EXAMPLE, None, svc) as http:
+        assert (await http.get("/api/anpr/capture", params=source)).json() is None
+        assert (await http.get("/api/anpr/capture.jpg", params=source)).status_code == 404
+        for _ in range(2):  # what the live preview does with every frame it analyses
+            anpr_api._find_and_capture(img, "lane:IN-1", svc.plates, detector, ocr, EXAMPLE.anpr)
+
+        body = (await http.get("/api/anpr/capture", params=source)).json()
+        picture = await http.get("/api/anpr/capture.jpg", params=source)
+
+    assert (body["plate"], body["key"], body["vehicle"]["type"]) == (
+        "B 9123 KXA",
+        "B9123KXA",
+        "SKID_TANK",
+    )
+    assert picture.headers["content-type"] == "image/jpeg" and picture.content[:2] == b"\xff\xd8"
 
 
 async def test_without_ocr_models_anpr_is_unavailable(db: Sessions) -> None:

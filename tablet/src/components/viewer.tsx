@@ -5,11 +5,13 @@ export function Viewer({
   src,
   label,
   empty,
+  live = true,
   children,
 }: {
   src: string | null;
   label: string | null;
   empty: string;
+  live?: boolean; // false: a still picture, no LIVE badge
   children?: ReactNode;
 }) {
   return (
@@ -21,7 +23,7 @@ export function Viewer({
         <div className="empty">{empty}</div>
       )}
       <div className="overlay-top">
-        {src && <span className="glass live">LIVE</span>}
+        {src && live && <span className="glass live">LIVE</span>}
         {label && <span className="glass">{label}</span>}
       </div>
       {children && <div className="overlay-bottom">{children}</div>}

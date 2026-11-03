@@ -2,12 +2,14 @@
 video), watch the live preview, read the plate by voting over anpr.vote_frames frames, and see
 whether the vehicle is registered."""
 
+import asyncio
 import os
+from datetime import datetime
 from functools import partial
 from pathlib import Path
 
 import cv2
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -19,6 +21,7 @@ from spbe_edge.db.models import Company
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import VIDEO_SUFFIXES
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
+from spbe_edge.vision.anpr.capture import PlateCaptures
 from spbe_edge.vision.anpr.fakes import FakeDetector
 from spbe_edge.vision.anpr.pipeline import FrameReading, read_frame, read_plate
 
@@ -49,6 +52,15 @@ class ReadOut(BaseModel):
     votes: int
     frames: int
     vehicle: VehicleOut | None  # None: not a registered (active) vehicle
+
+
+class CaptureOut(BaseModel):
+    plate: str
+    key: str
+    conf: float
+    raw_text: str
+    at: datetime  # UTC: when this plate was first read
+    vehicle: VehicleOut | None
 
 
 def _sources(svc: Services) -> dict[str, tuple[str, CameraConfig]]:
@@ -93,6 +105,30 @@ def _find_plates(img: Image, detector: PlateDetector, ocr: PlateOcr, cfg: AnprCo
     return boxes, read_frame(img, FakeDetector(boxes), ocr, cfg)  # reuse this frame's boxes
 
 
+def _find_and_capture(
+    img: Image,
+    source: str,
+    plates: PlateCaptures,
+    detector: PlateDetector,
+    ocr: PlateOcr,
+    cfg: AnprConfig,
+) -> Found:
+    """The live preview's analysis: also offers the frame as the source's plate picture."""
+    found = _find_plates(img, detector, ocr, cfg)
+    plates.offer(source, img, found[1])
+    return found
+
+
+async def _vehicle(svc: Services, key: str) -> VehicleOut | None:
+    async with svc.sessions() as s:
+        if (v := await repo.vehicle_by_plate_key(s, key)) is None:
+            return None
+        company = await s.get(Company, v.company_id)
+        return VehicleOut(
+            plate=v.plate_display, type=v.type, company=company.name if company else ""
+        )
+
+
 def _draw_plates(img: Image, found: Found) -> Image:
     boxes, reading = found
     view = img.copy()
@@ -124,9 +160,45 @@ async def list_sources(svc: Svc) -> list[SourceOut]:
 @router.get("/preview.mjpg")
 async def preview(source: str, svc: Svc) -> StreamingResponse:
     detector, ocr = _models(svc)
-    find = partial(_find_plates, detector=detector, ocr=ocr, cfg=svc.cfg.anpr)
     camera = svc.cameras.get(_camera(svc, source))
+    find = partial(
+        _find_and_capture,
+        source=source,
+        plates=svc.plates,
+        detector=detector,
+        ocr=ocr,
+        cfg=svc.cfg.anpr,
+    )
     return StreamingResponse(stream.mjpeg(camera, find, _draw_plates), media_type=stream.MEDIA_TYPE)
+
+
+@router.get("/capture")
+async def capture(source: str, svc: Svc) -> CaptureOut | None:
+    """The last plate the live preview of this source read, kept until a different plate is
+    read; null before the first one. Its picture: /anpr/capture.jpg."""
+    _camera(svc, source)
+    if (c := svc.plates.latest(source)) is None:
+        return None
+    r = c.reading
+    return CaptureOut(
+        plate=r.plate.display,
+        key=r.plate.key,
+        conf=r.conf,
+        raw_text=r.raw_text,
+        at=c.at,
+        vehicle=await _vehicle(svc, r.plate.key),
+    )
+
+
+@router.get("/capture.jpg")
+async def capture_picture(source: str, svc: Svc) -> Response:
+    _camera(svc, source)
+    if (c := svc.plates.latest(source)) is None:
+        raise HTTPException(404, {"reason": "NO_CAPTURE"})
+    jpg = await asyncio.get_running_loop().run_in_executor(
+        None, lambda: stream.jpeg(_draw_plates(c.frame, ([], c.reading)))
+    )
+    return Response(jpg, media_type="image/jpeg")
 
 
 @router.post("/read")
@@ -144,13 +216,7 @@ async def read(body: ReadIn, svc: Svc) -> ReadOut:
             frames=cfg.vote_frames,
             vehicle=None,
         )
-    vehicle = None
-    async with svc.sessions() as s:
-        if (v := await repo.vehicle_by_plate_key(s, r.key)) is not None:
-            company = await s.get(Company, v.company_id)
-            vehicle = VehicleOut(
-                plate=v.plate_display, type=v.type, company=company.name if company else ""
-            )
+    vehicle = await _vehicle(svc, r.key)
     return ReadOut(
         plate=r.plate,
         key=r.key,
