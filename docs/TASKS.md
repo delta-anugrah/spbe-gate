@@ -9,7 +9,7 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 - [x] Struktur folder sesuai `CLAUDE.md` (edge, tablet, central, deploy, tools, docs)
 - [x] `edge/pyproject.toml` (uv), ruff, mypy, pytest, pytest-asyncio; extra `[benchmark]` terpisah
 - [x] `central/api` (uv: ruff, mypy, pytest) + `central/web` (pnpm, tsconfig strict, eslint, vitest)
-- [ ] `deploy/docker-compose.dev.yml`: postgres:16 (db `spbe_edge` + `spbe_central`), eclipse-mosquitto:2
+- [ ] `deploy/docker-compose.dev.yml`: postgres:16 (db `spbe_edge` + `spbe_central`)
 - [x] `Makefile` dengan target di `CLAUDE.md`
 - [ ] GitHub Actions: lint + test edge & central
 - [x] `edge/config.example.yaml` dari SPEC-EDGE §1, loader pydantic-settings + validasi
@@ -24,7 +24,7 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 **DoD**: test repository dengan Postgres (docker) lulus; seed bisa dimuat ulang idempotent.
 
 ## M2 — Bus & device sim
-- [ ] `bus.py`: publish/subscribe typed (pydantic) di atas aiomqtt, reconnect otomatis
+- [ ] `bus.py`: publish/subscribe typed (pydantic) in-process (asyncio), nilai terakhir `state` disimpan
 - [ ] Interface device (`devices/base.py`) + `rfid_sim`, `io_sim`, `file_source`
 - [ ] Aturan RFID (min_rssi, dedup, cross-lane) + test
 - [ ] Safety palang di driver IO (tolak close saat loop occupied) + test

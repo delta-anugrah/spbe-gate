@@ -54,7 +54,7 @@ def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
         pytest.param(
             lambda c: c["site"].update(timezone="Asia/Jakart"), "timezone", id="unknown-timezone"
         ),
-        pytest.param(lambda c: c["mqtt"].update(prot=1883), "prot", id="unknown-key"),
+        pytest.param(lambda c: c["db"].update(urll="x"), "urll", id="unknown-key"),
         pytest.param(
             lambda c: c["face"].update(match_threshold=1.2),
             "match_threshold",

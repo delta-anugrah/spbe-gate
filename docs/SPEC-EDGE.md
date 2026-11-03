@@ -1,9 +1,10 @@
 # SPEC — Edge Service
 
-Stack: Python 3.11, `uv`, asyncio, FastAPI, aiomqtt, SQLAlchemy 2 (asyncpg), Alembic, pydantic v2,
+Stack: Python 3.11, `uv`, asyncio, FastAPI, SQLAlchemy 2 (asyncpg), Alembic, pydantic v2,
 pydantic-settings, structlog, OpenCV ≥ 4.9, onnxruntime (opsional `onnxruntime-gpu`), pymodbus, httpx.
 
-Satu proses `spbe-edge` menjalankan semua komponen sebagai asyncio task. Vision berat dijalankan di
+Satu proses `spbe-edge` menjalankan semua komponen sebagai asyncio task; komponen saling bicara lewat
+event bus in-process (`bus.py`), tanpa broker MQTT. Vision berat dijalankan di
 `ThreadPoolExecutor` / proses terpisah agar event loop tidak blok.
 
 ---
@@ -16,7 +17,6 @@ site:
   timezone: Asia/Jakarta
   enforcement: warn          # warn | block
 
-mqtt: { host: localhost, port: 1883, base_topic: spbe }
 db:   { url: postgresql+asyncpg://spbe:spbe@localhost:5432/spbe_edge }
 
 central:
@@ -80,9 +80,9 @@ face:
 
 ---
 
-## 2. MQTT topics (lokal)
+## 2. Bus topics (in-process)
 
-Prefix: `spbe/{site}/lane/{lane}/`
+Prefix: `lane/{lane}/`
 
 | Topic | Publisher | Payload |
 |---|---|---|
@@ -93,7 +93,7 @@ Prefix: `spbe/{site}/lane/{lane}/`
 | `face/request` | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}` |
 | `barrier/cmd` | orchestrator | `{event_id, action: "open"\|"close", reason}` |
 | `barrier/state` | devices/io | `{ts, state: "open"\|"closed"\|"fault"}` |
-| `state` | orchestrator | snapshot state lane (lihat §4.4), retained |
+| `state` | orchestrator | snapshot state lane (lihat §4.4); nilai terakhir disimpan untuk subscriber baru |
 | `alert` | orchestrator | `{event_id, ts, code, message, severity}` |
 
 `frame_ref` = path relatif file JPEG di `data/frames/YYYY/MM/DD/` (retensi default 90 hari).
@@ -127,9 +127,9 @@ class FrameSource(Protocol):
 
 | Device | Real | Sim |
 |---|---|---|
-| RFID | `chainway_ur4.py` — adapter ke SDK/protokol TCP vendor. **SDK belum tersedia di repo**: buat adapter dengan interface di atas + TODO jelas + test pakai fake socket. | `rfid_sim.py` — baca dari skenario / dipicu via MQTT `sim/...` |
+| RFID | `chainway_ur4.py` — adapter ke SDK/protokol TCP vendor. **SDK belum tersedia di repo**: buat adapter dengan interface di atas + TODO jelas + test pakai fake socket. | `rfid_sim.py` — baca dari skenario / dipicu via endpoint dev `POST /api/sim/{lane}` |
 | IO | `modbus_tcp.py` — pymodbus; coil = relay palang, discrete input = loop. Poll input tiap 100 ms, publish hanya saat berubah (debounce 200 ms). | `io_sim.py` |
-| Kamera | `rtsp.py` — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s | `file_source.py` — baca gambar/video dari folder |
+| Kamera | `rtsp.py` — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s; `driver: webcam` = kamera laptop/USB (`url` = index device, mis. `"0"`) untuk dev/demo | `file_source.py` — baca gambar/video dari folder |
 
 ### 3.3 Aturan RFID
 - Map `(reader, antenna)` → lane dari config.
@@ -215,7 +215,7 @@ OPENING → PASSING → tutup Visit (state=COMPLETED), buat Transaction GR/GI, d
 Setiap transisi → insert `gate_events` (`type=STATE_CHANGE`, from, to, reason, flags) + outbox.
 Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya dibuat saat OPENING di lane IN.
 
-### 4.4 Snapshot state (MQTT `state` retained + WS tablet)
+### 4.4 Snapshot state (bus `state` + WS tablet)
 
 ```json
 {
@@ -330,7 +330,8 @@ Auth: gate keeper login PIN → JWT lokal (8 jam). Role: `GATE_KEEPER`, `SITE_SU
 | GET | `/visits` | filter `state`, `date`, `flow` |
 | POST | `/crews/{id}/enroll` | ambil N frame dari kamera lane tertentu / upload foto |
 | POST | `/anpr/hook/{lane}` | event ANPR on-camera (mode camera_http) |
-| GET | `/health` | status DB, MQTT, device per lane, lag outbox |
+| GET | `/health` | status DB, device per lane, lag outbox |
+| POST | `/sim/{lane}` | dev only (aktif jika ada driver `sim`): suntik event `rfid` / `loop` / `anpr` / `face` |
 
 Semua POST tablet idempotent via header `Idempotency-Key`.
 

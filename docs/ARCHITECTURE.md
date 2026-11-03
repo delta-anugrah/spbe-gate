@@ -12,7 +12,7 @@
 │ Boom barrier  (DO relay pulse)              │◀──│        │                                    │   │  - ERP adapter (mock dulu)│
 │ Tablet gate keeper (browser)                │◀─▶│ api (FastAPI + WS)  ◀── tablet PWA          │   │ PostgreSQL                │
 └─────────────────────────────────────────────┘   │        ▼                                    │   │ central/web (Next.js)     │
-                                                  │ MQTT lokal (Mosquitto) = event bus           │   └───────────▲───────────────┘
+                                                  │ event bus in-process (asyncio)               │   └───────────▲───────────────┘
                                                   │        ▼                                    │               │
                                                   │ orchestrator (state machine per lane)       │   HTTPS (VPN) │
                                                   │        ▼                                    │   batch + poll│
@@ -24,7 +24,8 @@
 
 | Keputusan | Alasan |
 |---|---|
-| MQTT hanya **lokal** di edge; edge↔pusat pakai **HTTPS batch** | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id` |
+| Edge↔pusat pakai **HTTPS batch** | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id` |
+| Event bus edge **in-process** (asyncio), tanpa broker MQTT | Semua komponen edge satu proses; satu service lebih sedikit per SPBE. Interface `bus.py` tetap, bisa diganti MQTT kalau komponen dipisah proses |
 | Orchestrator = state machine eksplisit per lane | Bisa dites deterministik dengan skenario, mudah diaudit |
 | Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few** | Akurasi tinggi dengan model ringan & lisensi aman (SFace) |
 | Semua device punya implementasi **sim** | Dev & CI tanpa hardware |
@@ -35,7 +36,7 @@
 
 ## Alur data ringkas
 
-1. Device publish ke MQTT `spbe/{site}/lane/{lane}/{rfid|anpr|face|loop}`.
+1. Device publish ke event bus in-process, topik `lane/{lane}/{rfid|anpr|face|loop}`.
 2. Orchestrator lane subscribe, menjalankan state machine, membaca master data dari DB lokal.
 3. Keputusan → `barrier/cmd`, update `visits`, tulis `gate_events`, kirim state ke tablet via WS.
 4. Setiap perubahan penting masuk `outbox` → `sync/uplink` POST batch ke pusat.

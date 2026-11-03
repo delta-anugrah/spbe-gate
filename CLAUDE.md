@@ -15,7 +15,7 @@ Baca dulu sebelum mengerjakan apa pun:
 edge/            Python 3.11 — service per SPBE (device, vision, orchestrator, API lokal, sync)
   spbe_edge/
     config.py        load YAML + env
-    bus.py           wrapper MQTT lokal (aiomqtt)
+    bus.py           event bus in-process (asyncio, pesan typed pydantic)
     db/              SQLAlchemy 2 models, repo, Alembic migrations
     devices/         rfid, io (palang + loop), camera — masing2 punya implementasi real + sim
     vision/anpr/     deteksi plat + OCR + normalisasi plat Indonesia
@@ -30,7 +30,7 @@ tablet/          Next.js (static export) — PWA gate keeper, di-serve oleh edge
 central/
   api/             Python 3.11 — FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (package spbe_central)
   web/             Next.js dashboard (TypeScript, pnpm)
-deploy/          docker-compose dev/prod, config mosquitto
+deploy/          docker-compose dev/prod
 tools/           sim CLI, skrip benchmark & konversi model
 docs/            spec (sumber kebenaran desain)
 ```
@@ -38,7 +38,7 @@ docs/            spec (sumber kebenaran desain)
 ## Commands
 
 ```bash
-make dev-up          # postgres + mosquitto (docker compose)
+make dev-up          # postgres (docker compose)
 make edge-install    # cd edge && uv sync
 make test-edge       # ruff + mypy + pytest
 make sim S=edge/tests/scenarios/receiving_happy.yaml   # jalankan 1 skenario

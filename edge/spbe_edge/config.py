@@ -42,12 +42,6 @@ class SiteConfig(_Section):
         return v
 
 
-class MqttConfig(_Section):
-    host: str
-    port: Port
-    base_topic: str
-
-
 class DbConfig(_Section):
     url: str
 
@@ -165,7 +159,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="SPBE_", env_nested_delimiter="__", extra="forbid")
 
     site: SiteConfig
-    mqtt: MqttConfig
     db: DbConfig
     central: CentralConfig
     lanes: list[LaneConfig] = Field(min_length=1)

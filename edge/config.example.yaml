@@ -3,7 +3,6 @@ site:
   timezone: Asia/Jakarta
   enforcement: warn          # warn | block
 
-mqtt: { host: localhost, port: 1883, base_topic: spbe }
 db:   { url: postgresql+asyncpg://spbe:spbe@localhost:5432/spbe_edge }
 
 central:
