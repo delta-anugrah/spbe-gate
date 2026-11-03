@@ -13,7 +13,7 @@ from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.engine import PPOCR_DET, load_anpr
 from spbe_edge.vision.anpr.pipeline import read_plate
 from spbe_edge.vision.anpr.plate_rules import normalize
-from spbe_edge.vision.anpr.ppocr import merge_lines
+from spbe_edge.vision.anpr.ppocr import merge_lines, widen
 from spbe_edge.vision.anpr.yolox import decode
 from spbe_edge.vision.face.base import Image
 
@@ -66,6 +66,15 @@ def test_merge_lines_joins_word_boxes_that_share_a_line() -> None:
         ((100, 199, 280, 43), 0.8),  # union of the words, weakest word's score
         ((180, 260, 80, 20), 0.9),
     ]
+
+
+def test_text_lines_are_widened_to_reach_a_region_letter_past_a_gap() -> None:
+    # 'N   8635 UH': the DB detector boxes '8635 UH'; the lone N at the plate edge gets no box
+    line = PlateBox((100, 50, 80, 20), 0.9)
+
+    assert widen(line, img_width=640) == PlateBox((80, 50, 120, 20), 0.9)
+    assert widen(line, img_width=190).bbox == (80, 50, 110, 20)  # clipped to the frame
+    assert widen(PlateBox((5, 50, 80, 20), 0.9), img_width=640).bbox == (0, 50, 105, 20)
 
 
 def _cell(

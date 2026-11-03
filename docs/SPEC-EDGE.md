@@ -247,6 +247,12 @@ class PlateOcr(Protocol):
   normalisasi → voting (string paling sering, tie → conf tertinggi).
 - **Normalisasi plat Indonesia** (`plate_rules.py`):
   - uppercase, buang non-alfanumerik, format `^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$`
+  - kode wilayah harus kode resmi Korlantas (`REGION_CODES`: B, D, L, BK, DK, KT, PY, …); nomor 1–9999
+    tanpa 0 di depan — bacaan seperti `"I 35"` atau `"B 0123"` bukan plat
+  - kode wilayah yang terbaca hanya sebagai angka (`8` untuk B) dipakai hanya bila OCR memisahkannya
+    (`"8 9123 KXA"`); `"8635UH"` berarti huruf wilayah terlewat (plat `N 8635 UH`), bukan `B 635 UH`
+  - detektor teks (pengganti sementara detektor plat) melebarkan kotak baris 1× tinggi baris ke kiri
+    dan kanan: huruf wilayah di tepi plat sering tidak dapat kotak sendiri
   - koreksi berbasis posisi: di bagian angka `O→0 I→1 L→1 B→8 S→5 Z→2 G→6`; di bagian huruf kebalikannya
   - output tampil `"B 9123 KXA"`, key pencocokan tanpa spasi `"B9123KXA"`
   - unit test min. 30 kasus

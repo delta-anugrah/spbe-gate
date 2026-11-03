@@ -13,3 +13,4 @@ Pertanyaan yang perlu dijawab tim/klien. Claude Code menambahkan item di sini sa
 | 7 | Retensi foto gate yang diminta klien? | 90 hari | open |
 | 8 | Hosting pusat: DC klien atau cloud? | Docker compose, agnostik | open |
 | 9 | Spec awal menyebut Node 20, tapi Node 20 sudah EOL (30 Apr 2026). Boleh pakai Node 24 LTS? | Node 24 LTS (dashboard & tablet) | open |
+| 10 | Kode plat Papua Pegunungan belum pasti: sumber berita menyebut PG, belum ada pengumuman resmi Korlantas (kode Papua lain: PA, PB, PY, PS, PT) | PG ikut diterima; ubah `plate_rules.REGION_CODES` bila ada aturan resmi | open |

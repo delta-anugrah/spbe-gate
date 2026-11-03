@@ -35,10 +35,16 @@ from spbe_edge.vision.anpr.plate_rules import normalize
         ("B 9123 K5A", "B 9123 KSA"),
         ("B 9123 1XA", "B 9123 IXA"),
         ("D 2345 Z6", "D 2345 ZG"),
-        ("DI 8I23 ABC", "DI 8123 ABC"),
+        ("BL 8L23 ABC", "BL 8123 ABC"),
+        ("8K 1234 XY", "BK 1234 XY"),
         # the split that needs the fewest corrections wins
-        ("BO 1234", "BO 1234"),
         ("AB12", "AB 12"),
+        # region codes from across the country (Korlantas list, incl. the 2024 Papua codes)
+        ("BL 1234 AB", "BL 1234 AB"),
+        ("KT 8123 XY", "KT 8123 XY"),
+        ("DW 1 A", "DW 1 A"),
+        ("EB 77 C", "EB 77 C"),
+        ("PY 1234 AB", "PY 1234 AB"),
     ],
 )
 def test_normalizes_ocr_text(raw: str, display: str) -> None:
@@ -58,6 +64,22 @@ def test_normalizes_ocr_text(raw: str, display: str) -> None:
         "SOLAR",  # only plate-shaped after correcting every 'digit': no real digit in the number
         "B 9123 KXAB",  # 4-letter suffix
         "B 12345 ABCD",  # too long
+        # no such region code: C I J O Q U V X Y are never a region on their own
+        "135",  # a side-panel number OCR'd as 'I 35'
+        "C 1234 AB",
+        "DI 1234 AB",
+        "XA 12 AB",
+        # the number never starts with 0
+        "B 0123 XY",
+        "B 01",
+        "BO 1234",  # 'BO' is no region and 'B 0123' starts with 0
+        # a region read only as digits ('8' for B) counts when the OCR set it apart ('8 9123 KXA');
+        # otherwise its letter was missed and the 8 starts the number: 'N 8635 UH' read '8635UH'
+        "8635UH",
+        "8635-UH",
+        " 8764BI",
+        "672",
+        "89123 KXA",
     ],
 )
 def test_rejects_text_that_is_not_a_plate(raw: str) -> None:

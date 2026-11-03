@@ -1,15 +1,35 @@
 """Indonesian plate normalization (SPEC-EDGE §5): OCR text -> 'B 9123 KXA' (display) / 'B9123KXA'.
 
-Format ^([A-Z]{1,2})(\\d{1,4})([A-Z]{0,3})$ after position-based correction: inside the number
-O->0 I->1 L->1 B->8 S->5 Z->2 G->6, among the letters the reverse. Of all ways to split the text the
-one needing the fewest corrections wins. The number must keep at least one real digit, so a word
-such as 'SOLAR' does not turn into a plate."""
+A plate (TNKB) is region code + number + series: ^([A-Z]{1,2})(\\d{1,4})([A-Z]{0,3})$, where the
+region is an official code (REGION_CODES) and the number 1-9999 without a leading 0. Position-based
+correction: inside the number O->0 I->1 L->1 B->8 S->5 Z->2 G->6, among the letters the reverse. Of
+all ways to split the text the one needing the fewest corrections wins. The number must keep at
+least one real digit, so a word such as 'SOLAR' does not turn into a plate. A region read only as
+digits ('8' for B) counts only when the OCR set it apart ('8 9123 KXA'): in '8635UH' the region
+letter was missed and the 8 starts the number of 'N 8635 UH'."""
 
 import re
 from dataclasses import dataclass
 
 TO_DIGIT = str.maketrans("OILBSZG", "0118526")
 TO_LETTER = str.maketrans("018526", "OIBSZG")
+
+# Korlantas region codes (Perpol 7/2021 + the 2024 Papua codes). PG (Papua Pegunungan) is not
+# confirmed yet: docs/OPEN_QUESTIONS.md #10.
+REGION_CODES = frozenset(
+    # Sumatra
+    "BL BB BK BA BM BP BH BD BG BN BE "
+    # Java
+    "A B D E F T Z G H K R AA AB AD L W N P S M AE AG "
+    # Bali, Nusa Tenggara
+    "DK DR EA DH EB ED "
+    # Kalimantan
+    "KB DA KH KT KU "
+    # Sulawesi
+    "DB DL DM DN DT DD DP DW DC "
+    # Maluku, Papua
+    "DE DG PA PB PY PS PT PG".split()
+)
 
 
 @dataclass(frozen=True)
@@ -28,7 +48,8 @@ class Plate:
 
 
 def normalize(raw: str) -> Plate | None:
-    text = re.sub(r"[^A-Z0-9]", "", raw.upper())
+    groups = re.findall(r"[A-Z0-9]+", raw.upper())  # the OCR's runs of characters between gaps
+    text = "".join(groups)
     best: tuple[int, Plate] | None = None
     for p in (1, 2):
         for d in (1, 2, 3, 4):
@@ -37,9 +58,11 @@ def normalize(raw: str) -> Plate | None:
             region, number, suffix = text[:p], text[p : p + d], text[p + d :]
             r, n = region.translate(TO_LETTER), number.translate(TO_DIGIT)
             s = suffix.translate(TO_LETTER)
-            if not (r.isalpha() and n.isdigit() and (s.isalpha() or not s)):
+            if not (r in REGION_CODES and n.isdigit() and n[0] != "0" and (s.isalpha() or not s)):
                 continue
             if not any(c.isdigit() for c in number):
+                continue
+            if region.isdigit() and len(groups[0]) != p:
                 continue
             cost = _changed(region, r) + _changed(number, n) + _changed(suffix, s)
             if best is None or cost < best[0]:

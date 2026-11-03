@@ -54,7 +54,15 @@ class PpOcrDetector:
             x1, y1 = np.maximum(corners.min(0), 0)
             x2, y2 = np.minimum(corners.max(0), (w, h))
             boxes.append(PlateBox((int(x1), int(y1), int(x2 - x1), int(y2 - y1)), score))
-        return merge_lines(boxes)
+        return [widen(line, w) for line in merge_lines(boxes)]
+
+
+def widen(box: PlateBox, img_width: int) -> PlateBox:
+    """One line height more on each side. A plate's region letter often sits past a wide gap at the
+    plate edge and gets no DB box of its own; without it 'N 8635 UH' reads '8635UH' = 'B 635 UH'."""
+    x, y, w, h = box.bbox
+    x1, x2 = max(x - h, 0), min(x + w + h, img_width)
+    return PlateBox((x1, y, x2 - x1, h), box.conf)
 
 
 def merge_lines(boxes: list[PlateBox], max_gap: float = 1.0) -> list[PlateBox]:
