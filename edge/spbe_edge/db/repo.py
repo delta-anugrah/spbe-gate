@@ -1,0 +1,83 @@
+"""Queries the orchestrator and the API need (SPEC-EDGE §4, SPEC-DATA)."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from spbe_edge.db.models import Crew, CrewVehicleLink, Document, Lane, RfidTag, Site, Vehicle, Visit
+
+
+async def site_by_code(s: AsyncSession, code: str) -> Site | None:
+    return await s.scalar(select(Site).where(Site.code == code, Site.deleted_at.is_(None)))
+
+
+async def lane_by_code(s: AsyncSession, site_code: str, lane_code: str) -> Lane | None:
+    return await s.scalar(
+        select(Lane)
+        .join(Site, Site.id == Lane.site_id)
+        .where(Site.code == site_code, Lane.code == lane_code, Lane.deleted_at.is_(None))
+    )
+
+
+def _usable_vehicle() -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    return Vehicle.status == "ACTIVE", Vehicle.deleted_at.is_(None)
+
+
+async def vehicle_by_epc(s: AsyncSession, epc: str) -> Vehicle | None:
+    """Vehicle of an ACTIVE tag; blocked or deleted vehicles don't resolve."""
+    return await s.scalar(
+        select(Vehicle)
+        .join(RfidTag, RfidTag.vehicle_id == Vehicle.id)
+        .where(RfidTag.epc == epc, RfidTag.status == "ACTIVE", RfidTag.deleted_at.is_(None))
+        .where(*_usable_vehicle())
+    )
+
+
+async def vehicle_by_plate_key(s: AsyncSession, plate_key: str) -> Vehicle | None:
+    return await s.scalar(select(Vehicle).where(Vehicle.plate_key == plate_key, *_usable_vehicle()))
+
+
+async def active_documents(
+    s: AsyncSession, *, site_id: uuid.UUID, vehicle: Vehicle, now: datetime
+) -> list[Document]:
+    """OPEN documents valid now, earliest first: the vehicle's SPA (skid tank, RECEIVING) or its
+    agent's LO (agent truck, DISPATCH)."""
+    q = select(Document).where(
+        Document.site_id == site_id,
+        Document.status == "OPEN",
+        Document.valid_from <= now,
+        Document.valid_to >= now,
+        Document.deleted_at.is_(None),
+    )
+    if vehicle.type == "SKID_TANK":
+        q = q.where(Document.type == "SPA", Document.vehicle_id == vehicle.id)
+    else:
+        q = q.where(Document.type == "LO", Document.company_id == vehicle.company_id)
+    return list(await s.scalars(q.order_by(Document.valid_from)))
+
+
+async def candidate_crews(s: AsyncSession, *, vehicle: Vehicle) -> list[Crew]:
+    """Who may drive it: AMTs linked to the skid tank or employed by its transporter; drivers of
+    the agent for an agent truck."""
+    q = select(Crew).where(Crew.status == "ACTIVE", Crew.deleted_at.is_(None))
+    if vehicle.type == "SKID_TANK":
+        linked = select(CrewVehicleLink.crew_id).where(
+            CrewVehicleLink.vehicle_id == vehicle.id, CrewVehicleLink.deleted_at.is_(None)
+        )
+        q = q.where(
+            Crew.role == "AMT", or_(Crew.company_id == vehicle.company_id, Crew.id.in_(linked))
+        )
+    else:
+        q = q.where(Crew.role == "DRIVER", Crew.company_id == vehicle.company_id)
+    return list(await s.scalars(q.order_by(Crew.code)))
+
+
+async def open_visit(s: AsyncSession, vehicle_id: uuid.UUID) -> Visit | None:
+    return await s.scalar(
+        select(Visit)
+        .where(Visit.vehicle_id == vehicle_id, Visit.state == "IN_SITE", Visit.deleted_at.is_(None))
+        .order_by(Visit.gate_in_at.desc())
+        .limit(1)
+    )

@@ -19,4 +19,6 @@ jobs:
           node-version: 24
       - run: make dev-up
       - run: make edge-install test-edge
+        env:
+          SPBE_TEST_PG_URL: postgresql+asyncpg://spbe:spbe@localhost:5432/postgres
       - run: make central-install test-central

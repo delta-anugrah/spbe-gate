@@ -16,11 +16,11 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 **DoD**: `make dev-up && make test-edge && make test-central` hijau di repo kosong.
 
 ## M1 — Data model edge
-- [ ] SQLAlchemy models semua tabel SPEC-DATA (master, dokumen, operasional, outbox, sync_state)
-- [ ] Alembic migration awal
-- [ ] Repository layer async (query yang dipakai orchestrator: vehicle by epc/plate_key, dokumen aktif, kandidat crew, visit IN_SITE)
-- [ ] Util enkripsi template wajah AES-256-GCM + test
-- [ ] Loader seed YAML (`tests/fixtures/seed_basic.yaml`)
+- [x] SQLAlchemy models semua tabel SPEC-DATA (master, dokumen, operasional, outbox, sync_state)
+- [x] Alembic migration awal
+- [x] Repository layer async (query yang dipakai orchestrator: vehicle by epc/plate_key, dokumen aktif, kandidat crew, visit IN_SITE)
+- [x] Util enkripsi template wajah AES-256-GCM + test
+- [x] Loader seed YAML (`tests/fixtures/seed_basic.yaml`)
 **DoD**: test repository dengan Postgres (docker) lulus; seed bisa dimuat ulang idempotent.
 
 ## M2 — Bus & device sim

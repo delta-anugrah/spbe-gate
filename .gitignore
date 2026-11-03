@@ -16,5 +16,6 @@ edge/data/
 
 # Local dev/demo data (encrypted face templates, dev keys, local Postgres)
 .devdata/
+edge/.pgtest/
 
 .env

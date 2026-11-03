@@ -1,0 +1,360 @@
+"""Edge schema (SPEC-DATA): UUIDv7 ids, timestamptz (UTC), soft delete by deleted_at, enums as
+text + CHECK. Master data and documents come from central; attempts, visits, events, checklists
+and transactions are born here and go up through the outbox."""
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    ARRAY,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    MetaData,
+    Numeric,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from spbe_edge.ids import uuid7
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_N_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+    type_annotation_map = {
+        datetime: DateTime(timezone=True),
+        Decimal: Numeric(14, 3),
+        str: Text,
+        bytes: LargeBinary,
+        dict[str, Any]: JSONB,
+        list[dict[str, Any]]: JSONB,
+        list[str]: ARRAY(Text),
+    }
+
+
+def one_of(column: str, *values: str) -> CheckConstraint:
+    return CheckConstraint(f"{column} IN ({', '.join(repr(v) for v in values)})", name=column)
+
+
+def fk(target: str) -> Any:
+    return mapped_column(ForeignKey(f"{target}.id"))
+
+
+EMPTY = text("'{}'")
+
+
+class Entity(Base):
+    __abstract__ = True
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+    deleted_at: Mapped[datetime | None]
+
+
+# --- master data (central -> edge) -----------------------------------------------------------
+
+
+class Site(Entity):
+    __tablename__ = "sites"
+
+    code: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    region: Mapped[str | None]
+    timezone: Mapped[str]
+
+
+class Lane(Entity):
+    __tablename__ = "lanes"
+    __table_args__ = (
+        UniqueConstraint("site_id", "code"),
+        one_of("direction", "IN", "OUT"),
+        one_of("purpose", "RECEIVING", "DISPATCH", "MIXED"),
+    )
+
+    site_id: Mapped[uuid.UUID] = fk("sites")
+    code: Mapped[str]
+    direction: Mapped[str]
+    purpose: Mapped[str]
+
+
+class Company(Entity):
+    __tablename__ = "companies"
+    __table_args__ = (one_of("kind", "TRANSPORTER", "AGENT"),)
+
+    code: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    kind: Mapped[str]
+
+
+class Vehicle(Entity):
+    __tablename__ = "vehicles"
+    __table_args__ = (
+        one_of("type", "SKID_TANK", "AGENT_TRUCK"),
+        one_of("status", "ACTIVE", "BLOCKED"),
+    )
+
+    plate_display: Mapped[str]
+    plate_key: Mapped[str] = mapped_column(unique=True)  # no spaces: "B9123KXA"
+    type: Mapped[str]
+    company_id: Mapped[uuid.UUID] = fk("companies")
+    capacity_kg: Mapped[Decimal | None]
+    capacity_cylinders: Mapped[int | None]
+    kir_valid_until: Mapped[date | None]
+    status: Mapped[str] = mapped_column(server_default="ACTIVE")
+
+
+class RfidTag(Entity):
+    __tablename__ = "rfid_tags"
+    __table_args__ = (one_of("status", "ACTIVE", "LOST", "REVOKED"),)
+
+    epc: Mapped[str] = mapped_column(unique=True)
+    vehicle_id: Mapped[uuid.UUID] = fk("vehicles")
+    status: Mapped[str] = mapped_column(server_default="ACTIVE")
+    issued_at: Mapped[datetime | None]
+
+
+class Crew(Entity):
+    __tablename__ = "crews"
+    __table_args__ = (one_of("role", "AMT", "DRIVER"), one_of("status", "ACTIVE", "INACTIVE"))
+
+    code: Mapped[str] = mapped_column(unique=True)  # e.g. AMT-001
+    name: Mapped[str]
+    role: Mapped[str]
+    company_id: Mapped[uuid.UUID] = fk("companies")
+    license_no: Mapped[str | None]
+    license_valid_until: Mapped[date | None]
+    status: Mapped[str] = mapped_column(server_default="ACTIVE")
+    consent_at: Mapped[datetime | None]  # biometric consent (UU 27/2022 PDP)
+
+
+class CrewVehicleLink(Entity):
+    __tablename__ = "crew_vehicle_links"
+    __table_args__ = (UniqueConstraint("crew_id", "vehicle_id"),)
+
+    crew_id: Mapped[uuid.UUID] = fk("crews")
+    vehicle_id: Mapped[uuid.UUID] = fk("vehicles")
+
+
+class SiteCompanyLink(Entity):
+    __tablename__ = "site_company_links"
+    __table_args__ = (UniqueConstraint("site_id", "company_id"),)
+
+    site_id: Mapped[uuid.UUID] = fk("sites")
+    company_id: Mapped[uuid.UUID] = fk("companies")
+
+
+class FaceTemplate(Entity):
+    __tablename__ = "face_templates"
+
+    crew_id: Mapped[uuid.UUID] = fk("crews")
+    model_name: Mapped[str]  # e.g. sface-2021dec; templates of another embedder are ignored
+    embedding_enc: Mapped[bytes]  # AES-256-GCM nonce || ciphertext || tag, crew id as AAD
+    quality: Mapped[float | None]
+
+
+class User(Entity):
+    __tablename__ = "users"
+    __table_args__ = (one_of("role", "ADMIN", "HQ", "REGION", "SITE_SUPERVISOR", "GATE_KEEPER"),)
+
+    code: Mapped[str] = mapped_column(unique=True)
+    name: Mapped[str]
+    role: Mapped[str]
+    site_id: Mapped[uuid.UUID | None] = fk("sites")
+    pin_hash: Mapped[str]  # argon2
+
+
+# --- documents (ERP -> central -> edge) ------------------------------------------------------
+
+
+class Document(Entity):
+    __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint("type", "number"),
+        one_of("type", "SPA", "LO", "DO", "SPP", "BPPK"),
+        one_of("uom", "KG", "CYL"),
+        one_of("status", "OPEN", "IN_USE", "CONSUMED", "CANCELLED"),
+        Index("ix_documents_lookup", "site_id", "type", "status", "valid_to"),
+    )
+
+    type: Mapped[str]
+    number: Mapped[str]
+    site_id: Mapped[uuid.UUID] = fk("sites")
+    company_id: Mapped[uuid.UUID] = fk("companies")
+    vehicle_id: Mapped[uuid.UUID | None] = fk("vehicles")
+    qty: Mapped[Decimal]
+    uom: Mapped[str]
+    product: Mapped[str]  # e.g. LPG_3KG, LPG_BULK
+    valid_from: Mapped[datetime]
+    valid_to: Mapped[datetime]
+    status: Mapped[str] = mapped_column(server_default="OPEN")
+    erp_ref: Mapped[str | None]
+
+
+# --- operations (edge -> central) ------------------------------------------------------------
+
+
+class Attempt(Entity):
+    __tablename__ = "attempts"
+    __table_args__ = (one_of("outcome", "PASSED", "REJECTED", "ABANDONED"),)
+
+    lane_id: Mapped[uuid.UUID] = fk("lanes")
+    started_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    outcome: Mapped[str | None]
+    vehicle_id: Mapped[uuid.UUID | None] = fk("vehicles")
+    flags: Mapped[list[str]] = mapped_column(server_default=EMPTY)
+
+
+class Visit(Entity):
+    __tablename__ = "visits"
+    __table_args__ = (
+        one_of("flow", "RECEIVING", "DISPATCH"),
+        one_of("state", "IN_SITE", "COMPLETED", "CANCELLED"),
+        Index("ix_visits_site_state", "site_id", "state"),
+        Index("ix_visits_vehicle_state", "vehicle_id", "state"),
+    )
+
+    site_id: Mapped[uuid.UUID] = fk("sites")
+    flow: Mapped[str]
+    vehicle_id: Mapped[uuid.UUID] = fk("vehicles")
+    crew_id: Mapped[uuid.UUID | None] = fk("crews")
+    document_id: Mapped[uuid.UUID | None] = fk("documents")  # None only after an override
+    in_attempt_id: Mapped[uuid.UUID] = fk("attempts")
+    out_attempt_id: Mapped[uuid.UUID | None] = fk("attempts")
+    gate_in_at: Mapped[datetime]
+    gate_out_at: Mapped[datetime | None]
+    state: Mapped[str]
+    flags: Mapped[list[str]] = mapped_column(server_default=EMPTY)
+
+
+class GateEvent(Entity):
+    __tablename__ = "gate_events"
+    __table_args__ = (
+        one_of("type", "STATE_CHANGE", "RFID", "ANPR", "FACE", "BARRIER", "ALERT", "OVERRIDE"),
+        Index("ix_gate_events_attempt_ts", "attempt_id", "ts"),
+    )
+
+    attempt_id: Mapped[uuid.UUID | None] = fk(
+        "attempts"
+    )  # None for device alerts outside an attempt
+    visit_id: Mapped[uuid.UUID | None] = fk("visits")
+    lane_id: Mapped[uuid.UUID] = fk("lanes")
+    type: Mapped[str]
+    payload: Mapped[dict[str, Any]]
+    frame_ref: Mapped[str | None]
+    ts: Mapped[datetime]
+
+
+class Checklist(Entity):
+    __tablename__ = "checklists"
+
+    attempt_id: Mapped[uuid.UUID] = fk("attempts")
+    user_id: Mapped[uuid.UUID | None] = fk("users")
+    apd_ok: Mapped[bool]
+    seal_ok: Mapped[bool | None]
+    notes: Mapped[str | None]
+    photo_refs: Mapped[list[str]] = mapped_column(server_default=EMPTY)
+
+
+class Override(Entity):
+    __tablename__ = "overrides"
+    __table_args__ = (one_of("action", "ALLOW", "REJECT"),)
+
+    attempt_id: Mapped[uuid.UUID] = fk("attempts")
+    user_id: Mapped[uuid.UUID | None] = fk("users")
+    hold_code: Mapped[str]
+    action: Mapped[str]
+    reason: Mapped[str]
+    photo_ref: Mapped[str | None]
+
+
+class UnloadingParam(Entity):
+    __tablename__ = "unloading_params"
+    __table_args__ = (one_of("phase", "START", "END"), one_of("source", "MANUAL", "ATG"))
+
+    visit_id: Mapped[uuid.UUID] = fk("visits")
+    phase: Mapped[str]
+    level_pct: Mapped[float]
+    pressure_kgcm2: Mapped[float]
+    temp_c: Mapped[float]
+    source: Mapped[str]
+    user_id: Mapped[uuid.UUID | None] = fk("users")
+    ts: Mapped[datetime]
+
+
+class QcSampling(Entity):
+    __tablename__ = "qc_samplings"
+
+    visit_id: Mapped[uuid.UUID] = fk("visits")
+    samples: Mapped[list[dict[str, Any]]]  # [{weight_kg, leak_ok}]
+    agent_rep_name: Mapped[str]
+    signature_ref: Mapped[str]
+    user_id: Mapped[uuid.UUID | None] = fk("users")
+
+
+class Transaction(Entity):
+    __tablename__ = "transactions"
+    __table_args__ = (one_of("kind", "GR", "GI"), one_of("uom", "KG", "CYL"))
+
+    visit_id: Mapped[uuid.UUID] = fk("visits")
+    kind: Mapped[str]
+    document_id: Mapped[uuid.UUID | None] = fk("documents")
+    qty: Mapped[Decimal]
+    uom: Mapped[str]
+    qty_document: Mapped[Decimal | None]
+    variance: Mapped[Decimal | None]
+    posted_to_erp_at: Mapped[datetime | None]
+    erp_ref: Mapped[str | None]
+
+
+class DeviceHeartbeat(Entity):
+    __tablename__ = "device_heartbeats"
+
+    lane_id: Mapped[uuid.UUID | None] = fk("lanes")
+    device_id: Mapped[str]
+    status: Mapped[str]
+    ts: Mapped[datetime]
+
+
+# --- edge only -------------------------------------------------------------------------------
+
+
+class Outbox(Base):
+    __tablename__ = "outbox"
+    # uplink reads unsent rows oldest first
+    __table_args__ = (
+        Index("ix_outbox_unsent", "created_at", postgresql_where=text("sent_at IS NULL")),
+    )
+
+    event_id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    kind: Mapped[str]
+    payload: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    sent_at: Mapped[datetime | None]
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    last_error: Mapped[str | None]
+
+
+class SyncState(Base):
+    __tablename__ = "sync_state"
+
+    key: Mapped[str] = mapped_column(primary_key=True)  # master_cursor | docs_cursor
+    value: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
