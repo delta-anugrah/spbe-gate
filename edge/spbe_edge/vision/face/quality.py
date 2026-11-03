@@ -11,6 +11,9 @@ from spbe_edge.config import FaceConfig
 from spbe_edge.vision.face.base import FaceBox, Image
 
 NOSE_DEPTH = 0.5  # nose-tip depth / eye distance: turns the nose's sideways offset into a rough yaw
+# Sharpness is judged on the face scaled to SFace's input size. Per camera pixel a face looks
+# blurrier the closer it comes: on a soft laptop webcam most faces wider than ~150 px read < 60.
+BLUR_PX = 112
 
 
 @dataclass(frozen=True)
@@ -38,7 +41,8 @@ def check_quality(img: Image, face: FaceBox, cfg: FaceConfig) -> Quality:
     x, y, w, h = face.bbox
     crop = cv2.cvtColor(img[max(y, 0) : y + h, max(x, 0) : x + w], cv2.COLOR_BGR2GRAY)
     yaw = estimate_yaw(face.landmarks)
-    blur = float(cv2.Laplacian(crop, cv2.CV_64F).var())
+    face_px = cv2.resize(crop, (BLUR_PX, BLUR_PX), interpolation=cv2.INTER_AREA)
+    blur = float(cv2.Laplacian(face_px, cv2.CV_64F).var())
     brightness = float(crop.mean())
     reason = None
     if w < cfg.min_face_px:

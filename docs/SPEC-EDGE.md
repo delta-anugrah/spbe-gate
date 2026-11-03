@@ -287,6 +287,7 @@ Implementasi:
 ### 6.2 Quality gate (`quality.py`)
 Tolak frame jika: lebar wajah < `min_face_px`; yaw estimasi dari landmark > `max_yaw_deg`;
 variance Laplacian crop < `min_blur_laplacian`; brightness rata-rata < 40 atau > 220.
+Crop untuk blur diskalakan ke 112×112 (ukuran input SFace) — lihat OPEN_QUESTIONS #11.
 
 ### 6.3 Verifier (`verifier.py`)
 

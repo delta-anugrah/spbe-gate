@@ -1,3 +1,5 @@
+import cv2
+import numpy as np
 import pytest
 from helpers import FACE_CFG, face_box, flat, textured
 
@@ -26,6 +28,14 @@ def test_turned_head_is_rejected_but_slight_turn_is_fine() -> None:
 
 def test_blurry_face_is_rejected() -> None:
     assert check_quality(flat(), face_box(), FACE_CFG).reason == "BLUR"
+
+
+def test_face_close_to_the_camera_is_not_rejected_as_blur() -> None:
+    far = np.asarray(cv2.GaussianBlur(textured(), (0, 0), 0.7), np.uint8)  # a slightly soft webcam
+    near = np.asarray(cv2.resize(far, None, fx=2, fy=2), np.uint8)  # the same face 2x closer
+
+    assert check_quality(far, face_box(w=112), FACE_CFG).ok
+    assert check_quality(near, face_box(x=100, y=100, w=224), FACE_CFG).ok
 
 
 @pytest.mark.parametrize(("low", "high", "reason"), [(0, 40, "DARK"), (215, 256, "BRIGHT")])

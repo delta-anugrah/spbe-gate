@@ -14,3 +14,4 @@ Pertanyaan yang perlu dijawab tim/klien. Claude Code menambahkan item di sini sa
 | 8 | Hosting pusat: DC klien atau cloud? | Docker compose, agnostik | open |
 | 9 | Spec awal menyebut Node 20, tapi Node 20 sudah EOL (30 Apr 2026). Boleh pakai Node 24 LTS? | Node 24 LTS (dashboard & tablet) | open |
 | 10 | Kode plat Papua Pegunungan belum pasti: sumber berita menyebut PG, belum ada pengumuman resmi Korlantas (kode Papua lain: PA, PB, PY, PS, PT) | PG ikut diterima; ubah `plate_rules.REGION_CODES` bila ada aturan resmi | open |
+| 11 | Quality gate §6.2: "variance Laplacian crop" diukur di ukuran crop berapa? Di resolusi kamera, nilainya turun makin dekat wajah ke kamera (wajah ≥ ~150 px di webcam laptop yang agak soft hampir selalu < 60, jadi enrollment gagal BLUR) | Crop wajah diskalakan ke 112×112 (input SFace), threshold tetap 60; kalibrasi ulang di kamera gate asli | open |
