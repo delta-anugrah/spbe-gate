@@ -1,0 +1,52 @@
+# Architecture
+
+## Tiga lapis
+
+```
+┌──────────── LAPANGAN (per lane) ────────────┐   ┌──────────── EDGE (1 per SPBE) ─────────────┐   ┌────────── PUSAT ──────────┐
+│ Kamera ANPR (RTSP)                          │──▶│ devices/camera  → vision/anpr               │   │ central/api (Fastify)     │
+│ Kamera wajah IR (RTSP, setinggi kabin)      │──▶│ devices/camera  → vision/face               │   │  - /sync/ingest           │
+│ Antena RFID ─┐                              │   │ devices/rfid    (Chainway UR4, 4 port)       │   │  - /sync/master, /docs    │
+│ Antena RFID ─┴─ Reader UR4 (di gatehouse)   │──▶│        │                                    │   │  - master data CRUD       │
+│ Loop detector (DI)                          │──▶│ devices/io (Modbus TCP relay/DI module)     │   │  - KPI                    │
+│ Boom barrier  (DO relay pulse)              │◀──│        │                                    │   │  - ERP adapter (mock dulu)│
+│ Tablet gate keeper (browser)                │◀─▶│ api (FastAPI + WS)  ◀── tablet PWA          │   │ PostgreSQL                │
+└─────────────────────────────────────────────┘   │        ▼                                    │   │ central/web (Next.js)     │
+                                                  │ MQTT lokal (Mosquitto) = event bus           │   └───────────▲───────────────┘
+                                                  │        ▼                                    │               │
+                                                  │ orchestrator (state machine per lane)       │   HTTPS (VPN) │
+                                                  │        ▼                                    │   batch + poll│
+                                                  │ PostgreSQL lokal + outbox ── sync ──────────┼───────────────┘
+                                                  └─────────────────────────────────────────────┘
+```
+
+## Keputusan desain
+
+| Keputusan | Alasan |
+|---|---|
+| MQTT hanya **lokal** di edge; edge↔pusat pakai **HTTPS batch** | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id` |
+| Orchestrator = state machine eksplisit per lane | Bisa dites deterministik dengan skenario, mudah diaudit |
+| Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few** | Akurasi tinggi dengan model ringan & lisensi aman (SFace) |
+| Semua device punya implementasi **sim** | Dev & CI tanpa hardware |
+| Face engine di balik interface `FaceEmbedder` | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator |
+| Tablet di-serve dari edge | Gate tetap jalan saat internet putus |
+| `enforcement: warn | block` | Pilot mulai mode peringatan, baru blokir setelah tuning |
+
+## Alur data ringkas
+
+1. Device publish ke MQTT `spbe/{site}/lane/{lane}/{rfid|anpr|face|loop}`.
+2. Orchestrator lane subscribe, menjalankan state machine, membaca master data dari DB lokal.
+3. Keputusan → `barrier/cmd`, update `visits`, tulis `gate_events`, kirim state ke tablet via WS.
+4. Setiap perubahan penting masuk `outbox` → `sync/uplink` POST batch ke pusat.
+5. `sync/downlink` menarik master data, dokumen aktif, dan template wajah dari pusat (cursor-based).
+6. Pusat → ERP adapter (GR/GI) dan dashboard.
+
+## Fase
+
+| Fase | Isi |
+|---|---|
+| 1 Pilot | ANPR + RFID + palang + tablet + logbook digital + dashboard dasar, `enforcement: warn` |
+| 2 Validasi penuh | Face + validasi dokumen + GR/GI otomatis + `enforcement: block` |
+| 3 Rollout | ATG (Modbus), counter tabung, multi-SPBE, analitik |
+
+Milestone di `docs/TASKS.md` memetakan ke fase ini.

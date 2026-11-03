@@ -1,0 +1,14 @@
+# Open Questions
+
+Pertanyaan yang perlu dijawab tim/klien. Claude Code menambahkan item di sini saat menemukan ambiguitas.
+
+| # | Pertanyaan | Asumsi sementara | Status |
+|---|---|---|---|
+| 1 | Protokol/SDK Chainway UR4 versi Linux? | Adapter + fake socket dulu | open |
+| 2 | Format & sistem dokumen SPA/LO di ERP klien (API? DB view? file?) | MockErpAdapter, input manual/CSV | open |
+| 3 | Satu gate fisik untuk masuk & keluar, atau terpisah? Berapa lajur per SPBE? | 1 lane IN + 1 lane OUT | open |
+| 4 | Barrier punya auto-close setelah loop clear? | Ya (pulse open saja) | open |
+| 5 | AMT terikat ke kendaraan tertentu atau ke transportir? | Ke transportir; link kendaraan opsional | open |
+| 6 | Jumlah tabung keluar dihitung manual atau ada counter? | Manual via tablet (Fase 1–2) | open |
+| 7 | Retensi foto gate yang diminta klien? | 90 hari | open |
+| 8 | Hosting pusat: DC klien atau cloud? | Docker compose, agnostik | open |

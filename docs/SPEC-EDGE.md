@@ -1,0 +1,379 @@
+# SPEC — Edge Service
+
+Stack: Python 3.11, `uv`, asyncio, FastAPI, aiomqtt, SQLAlchemy 2 (asyncpg), Alembic, pydantic v2,
+pydantic-settings, structlog, OpenCV ≥ 4.9, onnxruntime (opsional `onnxruntime-gpu`), pymodbus, httpx.
+
+Satu proses `spbe-edge` menjalankan semua komponen sebagai asyncio task. Vision berat dijalankan di
+`ThreadPoolExecutor` / proses terpisah agar event loop tidak blok.
+
+---
+
+## 1. Config (`edge/config.example.yaml`)
+
+```yaml
+site:
+  code: SPBE-DEMO
+  timezone: Asia/Jakarta
+  enforcement: warn          # warn | block
+
+mqtt: { host: localhost, port: 1883, base_topic: spbe }
+db:   { url: postgresql+asyncpg://spbe:spbe@localhost:5432/spbe_edge }
+
+central:
+  base_url: https://central.example/api
+  api_key_env: CENTRAL_API_KEY
+  uplink_interval_s: 5
+  downlink_master_interval_s: 60
+  downlink_docs_interval_s: 15
+
+lanes:
+  - id: IN-1
+    direction: IN            # IN | OUT
+    purpose: MIXED           # RECEIVING | DISPATCH | MIXED (ditentukan dari tipe kendaraan)
+    rfid: { reader: ur4-1, antenna: 1, min_rssi: -65 }
+    anpr_camera: { url: rtsp://user:pass@10.10.1.11/stream1, driver: rtsp }
+    face_camera: { url: rtsp://user:pass@10.10.1.12/stream1, driver: rtsp }
+    io: { module: io-1, barrier_coil: 0, loop_input: 0 }
+    face_required: true
+  - id: OUT-1
+    direction: OUT
+    purpose: MIXED
+    rfid: { reader: ur4-1, antenna: 2, min_rssi: -65 }
+    anpr_camera: { url: rtsp://user:pass@10.10.1.21/stream1, driver: rtsp }
+    face_camera: null
+    io: { module: io-1, barrier_coil: 1, loop_input: 1 }
+    face_required: false
+
+devices:
+  rfid_readers:
+    - { id: ur4-1, driver: chainway_ur4, host: 10.10.1.5, port: 8888 }   # driver: sim untuk dev
+  io_modules:
+    - { id: io-1, driver: modbus_tcp, host: 10.10.1.6, port: 502, unit: 1 } # driver: sim untuk dev
+
+timeouts:
+  identify_s: 6
+  face_s: 15
+  checklist_s: 300
+  passing_s: 60
+  barrier_pulse_ms: 500
+
+anpr:
+  mode: local                # local | camera_http (pakai ANPR on-camera)
+  detector: { model: models/plate_det.onnx, conf: 0.5, input: 640 }
+  ocr: { engine: paddle_rec, model_dir: models/plate_rec }
+  min_text_conf: 0.6
+  vote_frames: 5
+
+face:
+  detector: yunet
+  embedder: sface            # sface | arcface_onnx (benchmark/berlisensi saja)
+  liveness: minifasnet       # minifasnet | none
+  min_face_px: 80
+  max_yaw_deg: 30
+  min_blur_laplacian: 60.0
+  match_threshold: 0.363     # cosine, tuning di lapangan
+  live_threshold: 0.80
+  window_frames: 7
+  min_votes: 3
+  keep_enrollment_photos: false
+```
+
+---
+
+## 2. MQTT topics (lokal)
+
+Prefix: `spbe/{site}/lane/{lane}/`
+
+| Topic | Publisher | Payload |
+|---|---|---|
+| `rfid` | devices/rfid | `{event_id, ts, epc, antenna, rssi}` |
+| `loop` | devices/io | `{event_id, ts, state: "occupied"\|"clear"}` |
+| `anpr` | vision/anpr | `{event_id, ts, plate, conf, raw_text, frame_ref}` |
+| `face` | vision/face | `{event_id, ts, crew_id\|null, score, live_score, quality, frame_ref}` |
+| `face/request` | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}` |
+| `barrier/cmd` | orchestrator | `{event_id, action: "open"\|"close", reason}` |
+| `barrier/state` | devices/io | `{ts, state: "open"\|"closed"\|"fault"}` |
+| `state` | orchestrator | snapshot state lane (lihat §4.4), retained |
+| `alert` | orchestrator | `{event_id, ts, code, message, severity}` |
+
+`frame_ref` = path relatif file JPEG di `data/frames/YYYY/MM/DD/` (retensi default 90 hari).
+
+---
+
+## 3. Devices (`spbe_edge/devices/`)
+
+### 3.1 Interface (`base.py`)
+
+```python
+@dataclass(frozen=True)
+class TagRead:     epc: str; antenna: int; rssi: float; ts: datetime
+
+class RfidReader(Protocol):
+    async def start(self) -> None: ...
+    def reads(self) -> AsyncIterator[TagRead]: ...
+    async def stop(self) -> None: ...
+
+class IoModule(Protocol):
+    async def pulse(self, coil: int, ms: int) -> None: ...
+    async def set_coil(self, coil: int, on: bool) -> None: ...
+    async def read_input(self, idx: int) -> bool: ...
+
+class FrameSource(Protocol):
+    def latest(self) -> tuple[np.ndarray, datetime] | None: ...   # frame terbaru, non-blocking
+    async def frames(self, n: int, interval_ms: int) -> list[tuple[np.ndarray, datetime]]: ...
+```
+
+### 3.2 Implementasi
+
+| Device | Real | Sim |
+|---|---|---|
+| RFID | `chainway_ur4.py` — adapter ke SDK/protokol TCP vendor. **SDK belum tersedia di repo**: buat adapter dengan interface di atas + TODO jelas + test pakai fake socket. | `rfid_sim.py` — baca dari skenario / dipicu via MQTT `sim/...` |
+| IO | `modbus_tcp.py` — pymodbus; coil = relay palang, discrete input = loop. Poll input tiap 100 ms, publish hanya saat berubah (debounce 200 ms). | `io_sim.py` |
+| Kamera | `rtsp.py` — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s | `file_source.py` — baca gambar/video dari folder |
+
+### 3.3 Aturan RFID
+- Map `(reader, antenna)` → lane dari config.
+- Buang read dengan `rssi < min_rssi`.
+- Dedup EPC yang sama di lane yang sama dalam 2 s.
+- Kalau 1 EPC terbaca di 2 lane dalam 500 ms → assign ke lane dengan RSSI tertinggi.
+
+### 3.4 Safety palang
+- `close` ditolak driver IO jika loop `occupied` (log warning, publish alert `BARRIER_CLOSE_BLOCKED`).
+- Default barrier menutup sendiri (auto-close) setelah loop clear; orchestrator hanya kirim `open` pulse.
+  Kalau barrier tipe tanpa auto-close, pakai `set_coil` hold + close setelah loop clear.
+
+---
+
+## 4. Orchestrator (`spbe_edge/orchestrator/`)
+
+Satu instance `LaneController` per lane. Murni async, semua waktu lewat `Clock` yang bisa di-mock.
+
+### 4.1 State — lane IN
+
+```
+IDLE
+  on loop=occupied OR rfid → IDENTIFYING (start timer identify_s)
+
+IDENTIFYING  kumpulkan RFID (EPC, RSSI terbaik) + voting plat ANPR
+  resolve (saat timer habis, ATAU segera jika RFID & plat sudah cocok):
+    rfid→V  & plate→V          → DOC_CHECK
+    rfid→V  & plate kosong     → DOC_CHECK  + flag ANPR_MISS
+    rfid kosong & plate→V      → HOLD(RFID_MISSING)
+    rfid→V1 & plate→V2 (beda)  → HOLD(PLATE_RFID_MISMATCH)
+    tidak dikenal              → HOLD(VEHICLE_UNKNOWN)
+    loop clear sebelum resolve → IDLE (kendaraan mundur)
+
+DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRUCK
+  RECEIVING: cari dokumen SPA status OPEN, site cocok, vehicle cocok, now ∈ [valid_from, valid_to]
+  DISPATCH : cari LO status OPEN, agent = vehicle.agent, now ∈ valid, belum terpakai
+  0 dokumen  → HOLD(DOC_NOT_FOUND)
+  >1 dokumen → pilih valid_from paling awal, flag DOC_MULTIPLE (tablet bisa ganti)
+  1 dokumen  → FACE_CHECK (atau CHECKLIST jika face_required=false)
+
+FACE_CHECK  publish face/request dengan kandidat:
+             RECEIVING → crew aktif yang ter-assign ke vehicle / transportir-nya (role AMT)
+             DISPATCH  → crew aktif milik agent (role DRIVER)
+  match & live          → CHECKLIST
+  live_score < th       → HOLD(LIVENESS_FAIL)
+  no match              → HOLD(FACE_MISMATCH)
+  timeout tanpa wajah   → HOLD(FACE_TIMEOUT)
+  kandidat kosong       → HOLD(NO_ENROLLED_CREW)
+
+CHECKLIST  tunggu POST tablet /checklist (timeout checklist_s → HOLD(CHECKLIST_TIMEOUT))
+  apd_ok=false atau (RECEIVING & seal_ok=false) → REJECTED(CHECKLIST_FAIL)
+  RECEIVING wajib foto segel
+  ok → OPENING
+
+OPENING   buat Visit(state=IN_SITE), publish barrier open → PASSING
+PASSING   tunggu loop clear (timeout passing_s → alert BARRIER_STUCK, tetap tunggu) → IDLE
+
+HOLD(code)  publish alert, tablet tampil tombol IZINKAN / TOLAK
+  override {action: allow, reason (min 10 char), photo wajib} → lanjut ke state berikutnya, flag OVERRIDE
+  override {action: reject, reason}                          → REJECTED
+  loop clear                                                 → IDLE (attempt dicatat ABANDONED)
+
+REJECTED  catat attempt, palang tetap tutup, tunggu loop clear → IDLE
+```
+
+**Mode `enforcement: warn`**: HOLD karena `ANPR_MISS`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `FACE_*`,
+`LIVENESS_FAIL`, `NO_ENROLLED_CREW` TIDAK berhenti — dicatat sebagai flag dan lanjut. Yang tetap HOLD
+di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), `DOC_NOT_FOUND`. Checklist tetap wajib.
+
+### 4.2 State — lane OUT
+
+```
+IDLE → IDENTIFYING (sama seperti IN)
+  → cari Visit IN_SITE untuk vehicle; tidak ada → HOLD(NO_OPEN_VISIT)
+EXIT_CHECK
+  RECEIVING: parameter bongkar start & end sudah diisi → else HOLD(UNLOADING_INCOMPLETE)
+  DISPATCH : QC sampling tercatat → else HOLD(QC_MISSING)
+             tablet input jumlah tabung → beda dari LO.qty → HOLD(QTY_MISMATCH)
+OPENING → PASSING → tutup Visit (state=COMPLETED), buat Transaction GR/GI, dokumen status=CONSUMED → IDLE
+```
+
+### 4.3 Persistensi
+Setiap transisi → insert `gate_events` (`type=STATE_CHANGE`, from, to, reason, flags) + outbox.
+Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya dibuat saat OPENING di lane IN.
+
+### 4.4 Snapshot state (MQTT `state` retained + WS tablet)
+
+```json
+{
+  "lane": "IN-1", "state": "FACE_CHECK", "since": "2026-11-03T02:10:04Z",
+  "attempt_id": "…", "flow": "RECEIVING",
+  "vehicle": {"id": "…", "plate": "B 9123 KXA", "type": "SKID_TANK"},
+  "reads": {"rfid": {"epc": "…", "rssi": -48}, "anpr": {"plate": "B 9123 KXA", "conf": 0.93}},
+  "document": {"type": "SPA", "number": "SPA-2026-000123", "qty": 15000, "uom": "KG"},
+  "face": {"crew": null, "score": null},
+  "hold": null, "flags": ["ANPR_MISS"],
+  "frames": {"anpr": "frames/…jpg", "face": "frames/…jpg"}
+}
+```
+
+---
+
+## 5. ANPR (`spbe_edge/vision/anpr/`)
+
+```python
+class PlateDetector(Protocol):
+    def detect(self, img: np.ndarray) -> list[PlateBox]: ...         # bbox + conf
+class PlateOcr(Protocol):
+    def read(self, crop: np.ndarray) -> tuple[str, float]: ...        # raw text, conf
+```
+
+- `mode: local`: detector ONNX (YOLOX, Apache-2.0) + OCR PaddleOCR recognition model.
+- `mode: camera_http`: terima event dari kamera ANPR on-camera (endpoint `POST /api/anpr/hook/{lane}`).
+- Pipeline: ambil `vote_frames` frame (interval 150 ms) saat lane IDENTIFYING → detect → crop → OCR →
+  normalisasi → voting (string paling sering, tie → conf tertinggi).
+- **Normalisasi plat Indonesia** (`plate_rules.py`):
+  - uppercase, buang non-alfanumerik, format `^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$`
+  - koreksi berbasis posisi: di bagian angka `O→0 I→1 L→1 B→8 S→5 Z→2 G→6`; di bagian huruf kebalikannya
+  - output tampil `"B 9123 KXA"`, key pencocokan tanpa spasi `"B9123KXA"`
+  - unit test min. 30 kasus
+- Model plat belum ada: buat `tools/anpr/collect.py` (simpan crop untuk labeling) dan
+  `tools/anpr/TRAINING.md` (cara train YOLOX + fine-tune PaddleOCR rec). Sebelum model siap, test pakai
+  `FakeDetector`/`FakeOcr`.
+
+---
+
+## 6. Face (`spbe_edge/vision/face/`)
+
+### 6.1 Interface
+
+```python
+@dataclass(frozen=True)
+class FaceBox:  bbox: tuple[int,int,int,int]; landmarks: np.ndarray; score: float   # 5 titik
+
+class FaceDetector(Protocol):  def detect(self, img) -> list[FaceBox]: ...
+class FaceEmbedder(Protocol):
+    name: str; dim: int
+    def embed(self, img, face: FaceBox) -> np.ndarray: ...           # L2-normalized float32
+class LivenessChecker(Protocol): def score(self, img, face: FaceBox) -> float: ...   # 0..1, 1 = live
+```
+
+Implementasi:
+- `yunet.py` → `cv2.FaceDetectorYN` (`face_detection_yunet_2023mar.onnx`)
+- `sface.py` → `cv2.FaceRecognizerSF` (`face_recognition_sface_2021dec.onnx`), `alignCrop` + `feature`
+- `minifasnet.py` → onnxruntime; model dari Silent-Face-Anti-Spoofing dikonversi ke ONNX via
+  `tools/face/export_minifasnet.py` (fusi 2 model: MiniFASNetV2 scale 2.7 + MiniFASNetV1SE scale 4.0)
+- `arcface_onnx.py` → hanya diaktifkan jika file model + lisensi tersedia (untuk benchmark)
+
+### 6.2 Quality gate (`quality.py`)
+Tolak frame jika: lebar wajah < `min_face_px`; yaw estimasi dari landmark > `max_yaw_deg`;
+variance Laplacian crop < `min_blur_laplacian`; brightness rata-rata < 40 atau > 220.
+
+### 6.3 Verifier (`verifier.py`)
+
+```python
+@dataclass
+class VerifyResult:
+    crew_id: str | None; score: float; live_score: float
+    frames_used: int; reason: Literal["MATCH","NO_MATCH","NOT_LIVE","NO_FACE","TIMEOUT"]
+
+async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
+                 cfg: FaceConfig, deadline: float) -> VerifyResult
+```
+- Ambil frame berulang sampai deadline; per frame lolos quality gate: wajah terbesar → liveness → embed →
+  skor cosine max per kandidat.
+- Keputusan saat `window_frames` frame valid terkumpul (sliding):
+  `MATCH` jika kandidat sama menang ≥ `min_votes` dengan skor ≥ threshold DAN median live ≥ `live_threshold`.
+- Simpan 1 frame terbaik (JPEG, blur wajah TIDAK perlu karena ini bukti akses) ke `frames/`.
+
+### 6.4 Enrollment (`enroll.py`)
+- Input 3–5 foto (dari kamera gate via tablet "Ambil foto" atau upload di pusat).
+- Setiap foto harus lolos quality gate + liveness; simpan embedding terenkripsi per foto
+  (`face_templates`, kolom `model_name` = `sface-2021dec`).
+- Template dengan `model_name` berbeda dari embedder aktif diabaikan (perlu re-enroll saat ganti model).
+
+### 6.5 Benchmark (`tools/benchmark/face_bench.py`)
+Input folder `dataset/{crew_id}/*.jpg` (+ `dataset/_impostor/`). Output: FAR/FRR pada beberapa threshold,
+kurva ROC (PNG), per embedder (`sface`, `arcface_onnx` jika ada). Dipakai untuk tuning `match_threshold`.
+
+---
+
+## 7. Edge API (`spbe_edge/api/`, FastAPI, prefix `/api`)
+
+Auth: gate keeper login PIN → JWT lokal (8 jam). Role: `GATE_KEEPER`, `SITE_SUPERVISOR`.
+
+| Method | Path | Fungsi |
+|---|---|---|
+| POST | `/auth/login` | `{user_code, pin}` → JWT |
+| GET | `/lanes` | snapshot semua lane |
+| WS | `/ws` | push snapshot + alert realtime |
+| POST | `/lanes/{lane}/checklist` | `{attempt_id, apd_ok, seal_ok?, photos[]}` (multipart) |
+| POST | `/lanes/{lane}/override` | `{attempt_id, action: allow\|reject, reason, photo}` |
+| POST | `/lanes/{lane}/manual-plate` | input plat manual saat ANPR gagal |
+| POST | `/lanes/{lane}/select-document` | ganti dokumen jika DOC_MULTIPLE |
+| POST | `/lanes/{lane}/exit-qty` | `{attempt_id, qty_cylinders}` |
+| POST | `/visits/{id}/unloading` | `{phase: start\|end, level_pct, pressure_kgcm2, temp_c, source: manual\|atg}` |
+| POST | `/visits/{id}/qc` | `{samples: [{weight_kg, leak_ok}], agent_rep_name, signature_png}` |
+| GET | `/visits` | filter `state`, `date`, `flow` |
+| POST | `/crews/{id}/enroll` | ambil N frame dari kamera lane tertentu / upload foto |
+| POST | `/anpr/hook/{lane}` | event ANPR on-camera (mode camera_http) |
+| GET | `/health` | status DB, MQTT, device per lane, lag outbox |
+
+Semua POST tablet idempotent via header `Idempotency-Key`.
+
+---
+
+## 8. Sync (`spbe_edge/sync/`)
+
+- **Outbox**: tabel `outbox(event_id PK, kind, payload jsonb, created_at, sent_at, attempts, last_error)`,
+  ditulis dalam transaksi DB yang sama dengan perubahan data.
+- **Uplink**: tiap `uplink_interval_s`, ambil ≤ 500 baris belum terkirim (urut created_at) →
+  `POST {central}/sync/ingest` `{site, events:[…]}` → server balas `accepted_ids[]` → set `sent_at`.
+  Retry exponential backoff s/d 5 menit. File foto di-upload terpisah `POST /sync/files` (multipart, by `frame_ref`).
+- **Downlink**: `GET /sync/master?since=<cursor>` (vehicles, tags, crews, agents, crew links,
+  face_templates terenkripsi) dan `GET /sync/documents?since=<cursor>`; upsert by `id`, simpan cursor di tabel `sync_state`.
+- Edge offline → semua validasi pakai data lokal; dashboard pusat menandai site "stale" jika heartbeat > 2 menit.
+
+---
+
+## 9. Simulator & skenario test
+
+`tools/sim.py run <scenario.yaml>` dan pytest fixture `run_scenario(path)` memakai sim device + clock palsu.
+
+```yaml
+name: receiving_happy
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml        # vehicle, tag, crew, SPA aktif
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 0.5, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  - { at: 2.0, face: { crew_id: "AMT-001", score: 0.62, live_score: 0.97 } }
+  - { at: 4.0, tablet.checklist: { apd_ok: true, seal_ok: true, photos: ["seal.jpg"] } }
+  - { at: 6.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: RECEIVING }
+  flags: []
+```
+
+Skenario wajib (folder `edge/tests/scenarios/`):
+`receiving_happy`, `dispatch_happy`, `exit_receiving_happy`, `exit_dispatch_happy`,
+`anpr_miss_warn`, `plate_rfid_mismatch_override_allow`, `vehicle_unknown_reject`, `doc_expired_hold`,
+`face_mismatch_block`, `liveness_fail_block`, `face_timeout_warn`, `checklist_fail`, `vehicle_reverses`,
+`exit_qty_mismatch`, `exit_no_open_visit`, `barrier_close_blocked_by_loop`, `offline_then_sync`.

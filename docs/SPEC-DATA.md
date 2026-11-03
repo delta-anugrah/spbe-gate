@@ -1,0 +1,62 @@
+# SPEC — Data Model
+
+Skema inti sama di edge (SQLAlchemy/Alembic) dan pusat (Prisma). Pusat = sumber kebenaran untuk
+**master data & dokumen**; edge = sumber kebenaran untuk **event, visit, checklist, transaksi** (disinkron naik).
+
+Konvensi: PK `id uuid` (UUIDv7), `created_at`, `updated_at` (timestamptz, UTC), soft delete `deleted_at`.
+Enum disimpan sebagai `text` + CHECK constraint.
+
+## Master data (pusat → edge)
+
+| Tabel | Kolom utama |
+|---|---|
+| `sites` | code (unique), name, region, timezone |
+| `lanes` | site_id, code, direction `IN\|OUT`, purpose `RECEIVING\|DISPATCH\|MIXED` |
+| `companies` | code, name, kind `TRANSPORTER\|AGENT` |
+| `vehicles` | plate_display, plate_key (unique, tanpa spasi), type `SKID_TANK\|AGENT_TRUCK`, company_id, capacity_kg?, capacity_cylinders?, kir_valid_until, status `ACTIVE\|BLOCKED` |
+| `rfid_tags` | epc (unique), vehicle_id, status `ACTIVE\|LOST\|REVOKED`, issued_at |
+| `crews` | code (unique, mis. `AMT-001`), name, role `AMT\|DRIVER`, company_id, license_no, license_valid_until, status, consent_at (persetujuan biometrik) |
+| `crew_vehicle_links` | crew_id, vehicle_id (untuk AMT yang ter-assign ke skid tank tertentu; opsional) |
+| `site_company_links` | site_id, company_id (agent/transportir yang dilayani site → menentukan data yang di-sync) |
+| `face_templates` | crew_id, model_name, embedding_enc bytea (AES-256-GCM: nonce‖ciphertext‖tag), quality, created_at |
+| `users` | code, name, role `ADMIN\|HQ\|REGION\|SITE_SUPERVISOR\|GATE_KEEPER`, site_id?, pin_hash (argon2) |
+
+## Dokumen (ERP → pusat → edge)
+
+| Tabel | Kolom utama |
+|---|---|
+| `documents` | type `SPA\|LO\|DO\|SPP\|BPPK`, number (unique per type), site_id, company_id, vehicle_id?, qty, uom `KG\|CYL`, product (mis. `LPG_3KG`, `LPG_BULK`), valid_from, valid_to, status `OPEN\|IN_USE\|CONSUMED\|CANCELLED`, erp_ref |
+
+## Operasional (edge → pusat)
+
+| Tabel | Kolom utama |
+|---|---|
+| `attempts` | lane_id, started_at, ended_at, outcome `PASSED\|REJECTED\|ABANDONED`, vehicle_id?, flags text[] |
+| `visits` | site_id, flow `RECEIVING\|DISPATCH`, vehicle_id, crew_id?, document_id, in_attempt_id, out_attempt_id?, gate_in_at, gate_out_at?, state `IN_SITE\|COMPLETED\|CANCELLED`, flags text[] |
+| `gate_events` | attempt_id, visit_id?, lane_id, type `STATE_CHANGE\|RFID\|ANPR\|FACE\|BARRIER\|ALERT\|OVERRIDE`, payload jsonb, frame_ref?, ts |
+| `checklists` | attempt_id, user_id, apd_ok, seal_ok?, notes, photo_refs text[] |
+| `overrides` | attempt_id, user_id, hold_code, action `ALLOW\|REJECT`, reason, photo_ref |
+| `unloading_params` | visit_id, phase `START\|END`, level_pct, pressure_kgcm2, temp_c, source `MANUAL\|ATG`, user_id?, ts |
+| `qc_samplings` | visit_id, samples jsonb `[{weight_kg, leak_ok}]`, agent_rep_name, signature_ref, user_id |
+| `transactions` | visit_id, kind `GR\|GI`, document_id, qty, uom, qty_document, variance, posted_to_erp_at?, erp_ref? |
+| `device_heartbeats` | lane_id?, device_id, status, ts (edge simpan 7 hari, pusat hanya status terakhir) |
+
+## Edge-only
+
+| Tabel | Kolom |
+|---|---|
+| `outbox` | event_id PK, kind, payload jsonb, created_at, sent_at?, attempts, last_error |
+| `sync_state` | key PK (`master_cursor`, `docs_cursor`), value, updated_at |
+
+## Index penting
+- `vehicles(plate_key)`, `rfid_tags(epc)`, `documents(site_id, type, status, valid_to)`
+- `visits(site_id, state)`, `visits(vehicle_id, state)`, `gate_events(attempt_id, ts)`
+- `outbox(sent_at) WHERE sent_at IS NULL`
+
+## Retensi
+- `frames/` JPEG: 90 hari (config). `gate_events`: 2 tahun di pusat, 90 hari di edge.
+- `face_templates`: hapus saat crew `status=INACTIVE` > 30 hari atau consent dicabut.
+
+## Seed dev (`edge/tests/fixtures/seed_basic.yaml`)
+1 site `SPBE-DEMO`, lane `IN-1`/`OUT-1`, 1 transporter + 2 skid tank + 2 AMT, 1 agent + 2 truk + 2 driver,
+1 SPA OPEN, 1 LO OPEN (560 tabung `LPG_3KG`), tag RFID untuk semua kendaraan, template wajah dummy (vektor acak ter-normalisasi).
