@@ -1,3 +1,5 @@
+import { ApiError } from "./api";
+
 /** Indonesian text for the reason codes the edge API returns. */
 const MESSAGES: Record<string, string> = {
   MATCH: "Cocok",
@@ -27,4 +29,8 @@ const MESSAGES: Record<string, string> = {
 
 export function message(reason: string): string {
   return MESSAGES[reason] ?? `Terjadi kesalahan (${reason})`;
+}
+
+export function errorText(e: unknown): string {
+  return e instanceof ApiError ? message(e.reason) : "Edge tidak bisa dihubungi";
 }
