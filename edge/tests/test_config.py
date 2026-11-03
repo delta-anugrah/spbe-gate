@@ -98,6 +98,11 @@ def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
         pytest.param(
             lambda c: c["face"].update(min_votes=8), "min_votes", id="votes-exceed-window"
         ),
+        pytest.param(
+            lambda c: c["lanes"][0].update(face_camera={"url": "cam", "driver": "webcam"}),
+            "device index",
+            id="webcam-url-not-an-index",
+        ),
     ],
 )
 def test_invalid_config_is_rejected(mutate: Callable[[dict[str, Any]], object], error: str) -> None:

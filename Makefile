@@ -16,7 +16,8 @@ sim:
 	uv run --project edge python tools/sim.py run $(S)
 
 models:
-	@echo "make models: belum ada, dibuat di M5 (YuNet, SFace, MiniFASNet)" && exit 1
+	uv run --project edge python tools/models.py
+	uv run --no-project --python 3.11 --with torch --with onnx --with onnxruntime --with numpy python tools/face/export_minifasnet.py
 
 central-install:
 	cd central/api && uv sync

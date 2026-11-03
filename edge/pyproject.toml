@@ -4,6 +4,10 @@ version = "0.1.0"
 description = "SPBE Gate edge service"
 requires-python = ">=3.11"
 dependencies = [
+    "cryptography>=50.0.2",
+    "numpy>=2.4.6",
+    "onnxruntime>=1.31.1",
+    "opencv-python>=5.0.0.93",
     "pydantic>=2.14.2",
     "pydantic-settings>=2.16.2",
     "pyyaml>=6.0.3",
@@ -12,7 +16,9 @@ dependencies = [
 
 [project.optional-dependencies]
 # Hard rule 1 (CLAUDE.md): ultralytics (AGPL) / insightface models may only ever be added here.
-benchmark = []
+benchmark = [
+    "matplotlib>=3.11.2",
+]
 
 [dependency-groups]
 dev = [
@@ -41,6 +47,10 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["spbe_edge", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime"]  # ships no type information
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

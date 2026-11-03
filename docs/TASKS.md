@@ -49,13 +49,13 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 **DoD**: jalankan sim `receiving_happy` dengan checklist diisi dari tablet di browser → palang "terbuka" di sim.
 
 ## M5 — Face module  *(Fase 2)*
-- [ ] `make models`: download YuNet & SFace dari OpenCV Zoo (cek checksum)
-- [ ] `tools/face/export_minifasnet.py` → ONNX
-- [ ] `yunet.py`, `sface.py`, `minifasnet.py`, `quality.py`, `verifier.py`, `enroll.py` sesuai SPEC-EDGE §6
+- [x] `make models`: download YuNet & SFace dari OpenCV Zoo (cek checksum)
+- [x] `tools/face/export_minifasnet.py` → ONNX
+- [x] `yunet.py`, `sface.py`, `minifasnet.py`, `quality.py`, `verifier.py`, `enroll.py` sesuai SPEC-EDGE §6
 - [ ] Service face: subscribe `face/request`, jalankan verifier di executor, publish `face`
 - [ ] Endpoint enroll + validasi consent crew
-- [ ] `tools/benchmark/face_bench.py` (FAR/FRR/ROC, embedder pluggable)
-- [ ] Test: verifier dengan foto sampel publik berlisensi bebas di `tests/assets/faces/` (atau gambar sintetis), test quality gate
+- [x] `tools/benchmark/face_bench.py` (FAR/FRR/ROC, embedder pluggable)
+- [x] Test: verifier dengan foto sampel publik berlisensi bebas di `tests/assets/faces/` (atau gambar sintetis), test quality gate
 **DoD**: benchmark jalan di dataset sampel; latensi verify 1 frame < 150 ms di CPU laptop dev; tidak ada foto/embedding di log.
 
 ## M6 — ANPR module

@@ -1,0 +1,77 @@
+import threading
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from spbe_edge.config import CameraConfig
+from spbe_edge.devices.base import Image
+from spbe_edge.devices.camera import CaptureSource, open_camera
+from spbe_edge.devices.file_source import FileSource
+
+
+def test_file_source_cycles_images_with_increasing_timestamps(tmp_path: Path) -> None:
+    for name, value in (("a.jpg", 10), ("b.jpg", 200)):
+        cv2.imwrite(str(tmp_path / name), np.full((8, 8, 3), value, np.uint8))
+    source = FileSource(tmp_path)
+
+    got = [source.latest() for _ in range(3)]
+
+    assert all(g is not None for g in got)
+    values = [int(g[0][0, 0, 0]) for g in got if g is not None]
+    assert [round(v / 10) * 10 for v in values] == [10, 200, 10]
+    stamps = [g[1] for g in got if g is not None]
+    assert stamps == sorted(stamps) and len(set(stamps)) == 3
+
+
+class FakeCapture:
+    """Yields `frames` frames, then reports a dropped stream (read() -> False)."""
+
+    def __init__(self, frames: int, opened: bool = True) -> None:
+        self.left, self.opened = frames, opened
+
+    def isOpened(self) -> bool:  # noqa: N802 - mirrors cv2.VideoCapture
+        return self.opened
+
+    def read(self) -> tuple[bool, Image | None]:
+        time.sleep(0.001)
+        if self.left <= 0:
+            return False, None
+        self.left -= 1
+        return True, np.zeros((4, 4, 3), np.uint8)
+
+    def release(self) -> None:
+        pass
+
+
+def test_capture_reconnects_after_failed_open_and_dropped_stream() -> None:
+    captures = [FakeCapture(0, opened=False), FakeCapture(2), FakeCapture(10_000)]
+    opened: list[int] = []
+    lock = threading.Lock()
+
+    def opener(src: int | str) -> FakeCapture:
+        with lock:
+            opened.append(1)
+            return captures[min(len(opened), len(captures)) - 1]
+
+    source = CaptureSource(0, opener=opener, backoff=(0.01, 0.05))
+    source.start()
+    try:
+        until = time.monotonic() + 2.0
+        while len(opened) < 3 and time.monotonic() < until:
+            time.sleep(0.01)
+        time.sleep(0.05)
+        assert len(opened) >= 3 and source.latest() is not None
+    finally:
+        source.stop()
+
+
+def test_open_camera_maps_drivers_to_sources(tmp_path: Path) -> None:
+    webcam = open_camera(CameraConfig(url="0", driver="webcam"))
+    rtsp = open_camera(CameraConfig(url="rtsp://cam/stream1", driver="rtsp"))
+    folder = open_camera(CameraConfig(url=str(tmp_path), driver="file"))
+
+    assert isinstance(webcam, CaptureSource) and webcam.src == 0
+    assert isinstance(rtsp, CaptureSource) and rtsp.src == "rtsp://cam/stream1"
+    assert isinstance(folder, FileSource)
