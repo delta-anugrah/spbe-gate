@@ -6,13 +6,13 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 ---
 
 ## M0 — Scaffolding  *(Fase 1)*
-- [ ] Struktur folder sesuai `CLAUDE.md` (edge, tablet, central, deploy, tools, docs)
-- [ ] `edge/pyproject.toml` (uv), ruff, mypy, pytest, pytest-asyncio; extra `[benchmark]` terpisah
-- [ ] `central/api` (uv: ruff, mypy, pytest) + `central/web` (pnpm, tsconfig strict, eslint, vitest)
+- [x] Struktur folder sesuai `CLAUDE.md` (edge, tablet, central, deploy, tools, docs)
+- [x] `edge/pyproject.toml` (uv), ruff, mypy, pytest, pytest-asyncio; extra `[benchmark]` terpisah
+- [x] `central/api` (uv: ruff, mypy, pytest) + `central/web` (pnpm, tsconfig strict, eslint, vitest)
 - [ ] `deploy/docker-compose.dev.yml`: postgres:16 (db `spbe_edge` + `spbe_central`), eclipse-mosquitto:2
-- [ ] `Makefile` dengan target di `CLAUDE.md`
+- [x] `Makefile` dengan target di `CLAUDE.md`
 - [ ] GitHub Actions: lint + test edge & central
-- [ ] `edge/config.example.yaml` dari SPEC-EDGE §1, loader pydantic-settings + validasi
+- [x] `edge/config.example.yaml` dari SPEC-EDGE §1, loader pydantic-settings + validasi
 **DoD**: `make dev-up && make test-edge && make test-central` hijau di repo kosong.
 
 ## M1 — Data model edge

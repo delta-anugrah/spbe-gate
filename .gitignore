@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+
+# Edge runtime: real config (camera credentials), ONNX models (`make models`), gate frames (PDP data)
+edge/config.yaml
+edge/models/*
+!edge/models/.gitkeep
+edge/data/
+
+.env

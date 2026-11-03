@@ -1,0 +1,34 @@
+[project]
+name = "spbe-central-api"
+version = "0.1.0"
+description = "SPBE Gate central API (FastAPI)"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["spbe_central"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
+
+[tool.mypy]
+strict = true
+files = ["spbe_central", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

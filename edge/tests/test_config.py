@@ -1,0 +1,99 @@
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from spbe_edge.config import Settings, load_config
+
+EXAMPLE = Path(__file__).parents[1] / "config.example.yaml"
+
+
+def example() -> dict[str, Any]:
+    data: dict[str, Any] = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    return data
+
+
+def test_example_config_loads() -> None:
+    cfg = load_config(EXAMPLE)
+
+    assert cfg.site.enforcement == "warn"
+    assert [(lane.id, lane.direction) for lane in cfg.lanes] == [("IN-1", "IN"), ("OUT-1", "OUT")]
+    assert cfg.lanes[1].face_camera is None
+    assert cfg.timeouts.barrier_pulse_ms == 500
+
+
+def test_env_overrides_single_yaml_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SPBE_DB__URL", "postgresql+asyncpg://u:p@db:5432/spbe_edge")
+    monkeypatch.setenv("SPBE_SITE__ENFORCEMENT", "block")
+
+    cfg = load_config(EXAMPLE)
+
+    assert cfg.db.url == "postgresql+asyncpg://u:p@db:5432/spbe_edge"
+    assert cfg.site.enforcement == "block"
+    assert cfg.site.code == "SPBE-DEMO"  # sibling key still comes from the YAML
+
+
+@pytest.mark.parametrize(
+    ("mutate", "error"),
+    [
+        pytest.param(
+            lambda c: c["site"].update(enforcement="strict"), "enforcement", id="enforcement-typo"
+        ),
+        pytest.param(
+            lambda c: c["site"].update(timezone="Asia/Jakart"), "timezone", id="unknown-timezone"
+        ),
+        pytest.param(lambda c: c["mqtt"].update(prot=1883), "prot", id="unknown-key"),
+        pytest.param(
+            lambda c: c["face"].update(match_threshold=1.2),
+            "match_threshold",
+            id="threshold-above-1",
+        ),
+        pytest.param(lambda c: c.update(lanes=[]), "lanes", id="no-lanes"),
+        pytest.param(
+            lambda c: c["lanes"][0]["rfid"].update(reader="ur4-9"),
+            "rfid reader 'ur4-9'",
+            id="unknown-reader",
+        ),
+        pytest.param(
+            lambda c: c["lanes"][0]["io"].update(module="io-9"),
+            "io module 'io-9'",
+            id="unknown-io-module",
+        ),
+        pytest.param(lambda c: c["lanes"][1].update(id="IN-1"), "lane id", id="duplicate-lane-id"),
+        pytest.param(
+            lambda c: c["devices"]["rfid_readers"].append(dict(c["devices"]["rfid_readers"][0])),
+            "rfid reader id",
+            id="duplicate-reader-id",
+        ),
+        pytest.param(
+            lambda c: c["lanes"][1]["rfid"].update(antenna=1), "antenna", id="two-lanes-one-antenna"
+        ),
+        pytest.param(
+            lambda c: c["lanes"][1]["io"].update(barrier_coil=0),
+            "barrier_coil",
+            id="two-lanes-one-coil",
+        ),
+        pytest.param(
+            lambda c: c["lanes"][1]["io"].update(loop_input=0),
+            "loop_input",
+            id="two-lanes-one-loop",
+        ),
+        pytest.param(
+            lambda c: c["lanes"][0].update(face_camera=None),
+            "face_camera",
+            id="face-required-no-camera",
+        ),
+        pytest.param(
+            lambda c: c["face"].update(min_votes=8), "min_votes", id="votes-exceed-window"
+        ),
+    ],
+)
+def test_invalid_config_is_rejected(mutate: Callable[[dict[str, Any]], object], error: str) -> None:
+    cfg = example()
+    mutate(cfg)
+
+    with pytest.raises(ValidationError, match=error):
+        Settings(**cfg)
