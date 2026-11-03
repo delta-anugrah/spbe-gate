@@ -93,6 +93,8 @@ def main() -> int:
     url = asyncio.run(
         prepare(str(server.get_uri()).replace("postgresql://", "postgresql+asyncpg://", 1), key)
     )
+    if (videos := ROOT / "video" / "anpr").is_dir():  # recorded gate videos for the plate panel
+        os.environ.setdefault("SPBE_ANPR_TEST_VIDEOS", str(videos))
     os.environ.update(
         SPBE_CONFIG=str(args.config),
         SPBE_DB__URL=url,
@@ -100,7 +102,7 @@ def main() -> int:
     )
     if not (ROOT / "tablet" / "out").is_dir():
         print("Tablet belum di-build: cd tablet && corepack pnpm install && corepack pnpm build")
-    print(f"Buka http://127.0.0.1:{args.port}/wajah/   (Ctrl+C untuk berhenti)")
+    print(f"Buka http://127.0.0.1:{args.port}/   (Ctrl+C untuk berhenti)")
     uvicorn.run(
         "spbe_edge.api.app:create_app_from_env", factory=True, host="127.0.0.1", port=args.port
     )

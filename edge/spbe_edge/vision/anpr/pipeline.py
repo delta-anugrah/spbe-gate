@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from spbe_edge.config import AnprConfig
 from spbe_edge.devices.base import FrameSource, Image
-from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
+from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 FRAME_INTERVAL_MS = 150
@@ -18,6 +18,7 @@ class FrameReading:
     plate: Plate
     conf: float
     raw_text: str
+    box: PlateBox
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,7 @@ def read_frame(
             continue
         text, conf = ocr.read(crop)
         if conf >= cfg.min_text_conf and (plate := normalize(text)) is not None:
-            return FrameReading(plate, conf, text)
+            return FrameReading(plate, conf, text, box)
     return None
 
 

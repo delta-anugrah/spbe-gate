@@ -18,11 +18,15 @@ from spbe_edge.config import CameraConfig
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.file_source import FileSource
 
+VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv"}
+
 
 class Capture(Protocol):  # the slice of cv2.VideoCapture used here
     def isOpened(self) -> bool: ...  # noqa: N802
 
     def read(self) -> tuple[bool, Any]: ...
+
+    def get(self, prop: int) -> float: ...
 
     def release(self) -> None: ...
 
@@ -40,9 +44,11 @@ class CaptureSource:
         src: int | str,
         opener: Callable[[int | str], Capture] = _open,
         backoff: tuple[float, float] = (1.0, 30.0),
+        realtime: bool = False,
     ) -> None:
         self.src = src
         self._opener, self._backoff = opener, backoff
+        self._realtime = realtime  # a video file: play at its own fps, start over at the end
         self._latest: tuple[Image, datetime] | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -75,15 +81,22 @@ class CaptureSource:
         delay = self._backoff[0]
         while not self._stop.is_set():
             cap = self._opener(self.src)
+            frames = 0
             if cap.isOpened():
                 delay = self._backoff[0]
+                period = 1 / (cap.get(cv2.CAP_PROP_FPS) or 25.0) if self._realtime else 0.0
                 while not self._stop.is_set():
                     ok, frame = cap.read()
                     if not ok:
                         break
+                    frames += 1
                     with self._lock:
                         self._latest = (np.asarray(frame, np.uint8), datetime.now(UTC))
+                    if period and self._stop.wait(period):
+                        break
             cap.release()
+            if self._realtime and frames:  # end of the video file: loop right away
+                continue
             if self._stop.wait(delay):
                 return
             delay = min(delay * 2, self._backoff[1])
@@ -92,7 +105,10 @@ class CaptureSource:
 def open_camera(cfg: CameraConfig) -> FrameSource:
     """Source for a configured camera; CaptureSource still needs start()."""
     if cfg.driver == "file":
-        return FileSource(Path(cfg.url))
+        path = Path(cfg.url)
+        if path.suffix.lower() in VIDEO_SUFFIXES:
+            return CaptureSource(str(path), realtime=True)
+        return FileSource(path)
     return CaptureSource(int(cfg.url) if cfg.driver == "webcam" else cfg.url)
 
 

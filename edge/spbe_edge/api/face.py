@@ -9,18 +9,20 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, Literal
 
 import cv2
 import numpy as np
 from cryptography.exceptions import InvalidTag
-from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from spbe_edge.api.deps import Services
+from spbe_edge.api import stream
+from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import CameraConfig, FaceConfig
 from spbe_edge.db.models import Company, Crew, FaceTemplate
 from spbe_edge.devices.base import FrameSource, Image
@@ -36,14 +38,6 @@ CAPTURE_TIMEOUT_S = 20.0
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 CODE_PREFIX = {"AMT": "AMT", "DRIVER": "DRV"}
 COMPANY_KIND = {"AMT": "TRANSPORTER", "DRIVER": "AGENT"}
-
-
-def _services(request: Request) -> Services:
-    services: Services = request.app.state.services
-    return services
-
-
-Svc = Annotated[Services, Depends(_services)]
 
 
 class CompanyOut(BaseModel):
@@ -346,25 +340,19 @@ def _preview_jpeg(img: Image, engine: FaceEngine, cfg: FaceConfig) -> bytes:
         cv2.putText(
             view, label, (x, max(y - 10, 20)), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2
         )
-    return bytes(cv2.imencode(".jpg", view, [cv2.IMWRITE_JPEG_QUALITY, 80])[1])
+    return stream.jpeg(view)
 
 
-async def mjpeg(
+def mjpeg(
     source: FrameSource, engine: FaceEngine, cfg: FaceConfig, fps: float = 8.0
 ) -> AsyncIterator[bytes]:
     """Live preview: the camera with the face box (green = good enough to enroll/verify)."""
-    loop = asyncio.get_running_loop()
-    while True:
-        if (latest := source.latest()) is not None:
-            jpg = await loop.run_in_executor(None, _preview_jpeg, latest[0], engine, cfg)
-            yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
-        await asyncio.sleep(1 / fps)
+    return stream.mjpeg(source, partial(_preview_jpeg, engine=engine, cfg=cfg), fps)
 
 
 @router.get("/cameras/{lane}/face.mjpg")
 async def face_preview(lane: str, svc: Svc) -> StreamingResponse:
     _, camera = _face_camera(svc, lane)
     return StreamingResponse(
-        mjpeg(svc.cameras.get(camera), svc.face, svc.cfg.face),
-        media_type="multipart/x-mixed-replace; boundary=frame",
+        mjpeg(svc.cameras.get(camera), svc.face, svc.cfg.face), media_type=stream.MEDIA_TYPE
     )

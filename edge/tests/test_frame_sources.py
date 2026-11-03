@@ -41,8 +41,33 @@ class FakeCapture:
         self.left -= 1
         return True, np.zeros((4, 4, 3), np.uint8)
 
+    def get(self, prop: int) -> float:
+        return 0.0
+
     def release(self) -> None:
         pass
+
+
+def test_video_file_plays_in_real_time_and_loops(tmp_path: Path) -> None:
+    path = tmp_path / "clip.mp4"
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"mp4v"), 25.0, (64, 48))
+    for i in range(5):  # 0.2 s of video
+        writer.write(np.full((48, 64, 3), i * 40, np.uint8))
+    writer.release()
+
+    source = open_camera(CameraConfig(url=str(path), driver="file"))
+    assert isinstance(source, CaptureSource)
+    source.start()
+    try:
+        until = time.monotonic() + 3
+        while source.latest() is None and time.monotonic() < until:
+            time.sleep(0.01)
+        first = source.latest()
+        time.sleep(0.6)  # three times the clip length: it must have started over
+        later = source.latest()
+        assert first is not None and later is not None and later[1] > first[1]
+    finally:
+        source.stop()
 
 
 def test_capture_reconnects_after_failed_open_and_dropped_stream() -> None:

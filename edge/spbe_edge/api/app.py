@@ -13,10 +13,11 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import face
-from spbe_edge.api.deps import Services
+from spbe_edge.api import anpr, face
+from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.vision.anpr.engine import load_anpr
 from spbe_edge.vision.face.crypto import load_face_key
 from spbe_edge.vision.face.engine import load_face_engine
 
@@ -28,7 +29,7 @@ system = APIRouter()
 
 
 @system.get("/health")
-async def health(svc: face.Svc) -> dict[str, object]:
+async def health(svc: Svc) -> dict[str, object]:
     try:
         async with svc.sessions() as s:
             await s.execute(text("SELECT 1"))
@@ -50,6 +51,7 @@ def create_app(
     app.state.services = services
     app.include_router(system, prefix="/api")
     app.include_router(face.router, prefix="/api")
+    app.include_router(anpr.router, prefix="/api")
     if tablet_dir is not None and tablet_dir.is_dir():
         app.mount("/", StaticFiles(directory=tablet_dir, html=True), name="tablet")
     return app
@@ -59,12 +61,17 @@ def create_app_from_env() -> FastAPI:
     """uvicorn factory: config from SPBE_CONFIG (+ SPBE_* env), key from FACE_TEMPLATE_KEY."""
     cfg = load_config(os.environ.get("SPBE_CONFIG", "config.yaml"))
     engine = create_async_engine(cfg.db.url, pool_pre_ping=True)
+    try:
+        plate_models = load_anpr(cfg.anpr, EDGE)
+    except FileNotFoundError:  # face still works; /api/anpr answers 503 NO_ANPR_MODELS
+        plate_models = None
     services = Services(
         cfg=cfg,
         sessions=async_sessionmaker(engine, expire_on_commit=False),
         face=load_face_engine(cfg.face, EDGE / "models"),
         cameras=CameraRegistry(),
         face_key=load_face_key(),
+        anpr=plate_models,
     )
 
     @asynccontextmanager

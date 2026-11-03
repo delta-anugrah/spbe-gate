@@ -1,0 +1,134 @@
+"""Plate reading over the edge API: seeded DB, fake plate models, scripted camera."""
+
+from collections.abc import AsyncIterator
+from functools import partial
+from pathlib import Path
+
+import httpx
+import numpy as np
+import pytest
+from helpers import ListSource, Scripted
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from spbe_edge.api import anpr as anpr_api
+from spbe_edge.api.app import create_app
+from spbe_edge.api.deps import Services
+from spbe_edge.config import Settings, load_config
+from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.vision.anpr.base import PlateBox
+from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
+
+EDGE = Path(__file__).parents[1]
+EXAMPLE = load_config(EDGE / "config.example.yaml")  # IN-1 and OUT-1 have their own ANPR camera
+DEV = load_config(EDGE / "config.dev.yaml")  # both lanes use the laptop webcam
+BOX = PlateBox((10, 10, 100, 40), 0.9)
+Sessions = async_sessionmaker[AsyncSession]
+
+
+def frames(n: int) -> ListSource:
+    return ListSource([np.full((120, 160, 3), i, np.uint8) for i in range(n)])
+
+
+def client(
+    db: Sessions, cfg: Settings, plates: tuple[FakeDetector, FakeOcr] | None
+) -> httpx.AsyncClient:
+    camera = frames(5)
+    services = Services(
+        cfg=cfg,
+        sessions=db,
+        face=Scripted({}).engine(),
+        cameras=CameraRegistry(lambda _cfg: camera),
+        face_key=bytes(32),
+        anpr=plates,
+    )
+    app = create_app(services, tablet_dir=None)
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://edge")
+
+
+@pytest.fixture
+async def http(db: Sessions) -> AsyncIterator[httpx.AsyncClient]:
+    async with client(db, EXAMPLE, (FakeDetector([BOX]), FakeOcr([("B 9123 KXA", 0.95)]))) as c:
+        yield c
+
+
+async def test_sources_are_lane_cameras_plus_test_videos(
+    db: Sessions, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "gate.mp4").write_bytes(b"")
+    (tmp_path / "notes.txt").write_text("not a video")
+    monkeypatch.setenv(anpr_api.TEST_VIDEOS_ENV, str(tmp_path))
+
+    async with client(db, EXAMPLE, None) as http:
+        sources = (await http.get("/api/anpr/sources")).json()
+
+    assert sources == [
+        {"id": "lane:IN-1", "label": "Kamera IN-1"},
+        {"id": "lane:OUT-1", "label": "Kamera OUT-1"},
+        {"id": "video:gate.mp4", "label": "Video gate.mp4"},
+    ]
+
+
+async def test_lanes_sharing_one_camera_are_one_source(db: Sessions) -> None:
+    async with client(db, DEV, None) as http:
+        sources = (await http.get("/api/anpr/sources")).json()
+
+    assert sources == [{"id": "lane:IN-1", "label": "Kamera IN-1, OUT-1"}]
+
+
+async def test_read_votes_a_plate_and_finds_the_registered_vehicle(http: httpx.AsyncClient) -> None:
+    r = await http.post("/api/anpr/read", json={"source": "lane:IN-1"})
+
+    assert r.status_code == 200
+    body = r.json()
+    assert (body["plate"], body["key"], body["votes"], body["frames"]) == (
+        "B 9123 KXA",
+        "B9123KXA",
+        5,
+        5,
+    )
+    assert body["vehicle"] == {
+        "plate": "B 9123 KXA",
+        "type": "SKID_TANK",
+        "company": "PT Trans Gas Nusantara",
+    }
+
+
+async def test_unregistered_plate_has_no_vehicle(db: Sessions) -> None:
+    async with client(db, EXAMPLE, (FakeDetector([BOX]), FakeOcr([("D 1234 XYZ", 0.95)]))) as http:
+        body = (await http.post("/api/anpr/read", json={"source": "lane:IN-1"})).json()
+
+    assert (body["plate"], body["vehicle"]) == ("D 1234 XYZ", None)
+
+
+async def test_no_plate_in_view_reads_as_empty(db: Sessions) -> None:
+    async with client(db, EXAMPLE, (FakeDetector([]), FakeOcr([("B 1 A", 0.9)]))) as http:
+        body = (await http.post("/api/anpr/read", json={"source": "lane:IN-1"})).json()
+
+    assert (body["plate"], body["votes"], body["vehicle"]) == (None, 0, None)
+
+
+@pytest.mark.parametrize("source", ["lane:XX-9", "video:../../secret.mp4", "rtsp://somewhere"])
+async def test_only_listed_sources_can_be_opened(http: httpx.AsyncClient, source: str) -> None:
+    r = await http.post("/api/anpr/read", json={"source": source})
+
+    assert r.status_code == 404 and r.json()["detail"]["reason"] == "UNKNOWN_SOURCE"
+
+
+async def test_without_ocr_models_anpr_is_unavailable(db: Sessions) -> None:
+    async with client(db, EXAMPLE, None) as http:
+        r = await http.post("/api/anpr/read", json={"source": "lane:IN-1"})
+
+    assert r.status_code == 503 and r.json()["detail"]["reason"] == "NO_ANPR_MODELS"
+
+
+async def test_preview_frame_is_jpeg() -> None:
+    render = partial(
+        anpr_api._preview_jpeg,
+        detector=FakeDetector([BOX]),
+        ocr=FakeOcr([("B 9123 KXA", 0.95)]),
+        cfg=EXAMPLE.anpr,
+    )
+
+    jpg = render(np.full((120, 160, 3), 128, np.uint8))
+
+    assert jpg.startswith(b"\xff\xd8")

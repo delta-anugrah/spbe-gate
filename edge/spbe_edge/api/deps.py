@@ -1,11 +1,14 @@
 """What the API handlers need, built once per process (or per test with fakes)."""
 
 from dataclasses import dataclass
+from typing import Annotated
 
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.config import Settings
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.face.base import FaceEngine
 
 
@@ -16,3 +19,12 @@ class Services:
     face: FaceEngine
     cameras: CameraRegistry
     face_key: bytes  # FACE_TEMPLATE_KEY; never logged
+    anpr: tuple[PlateDetector, PlateOcr] | None = None  # None until `make models` fetched OCR
+
+
+def _services(request: Request) -> Services:
+    services: Services = request.app.state.services
+    return services
+
+
+Svc = Annotated[Services, Depends(_services)]
