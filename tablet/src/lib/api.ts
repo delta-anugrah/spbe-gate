@@ -72,6 +72,7 @@ export const edge = {
   enroll: (id: string, lane: string) =>
     call<{ templates: number }>(`/crews/${id}/enroll?lane=${encodeURIComponent(lane)}`, { method: "POST" }),
   deleteFace: (id: string) => call<void>(`/crews/${id}/face`, { method: "DELETE" }),
+  deleteCrew: (id: string) => call<void>(`/crews/${id}`, { method: "DELETE" }),
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
   health: () => call<Health>("/health"),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),

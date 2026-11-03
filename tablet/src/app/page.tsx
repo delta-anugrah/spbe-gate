@@ -218,7 +218,7 @@ function CrewPanel({
                     act(crew, () => edge.deleteFace(crew.id), `Wajah ${crew.name} dihapus`)
                   }
                 >
-                  Hapus
+                  Hapus wajah
                 </button>
               )}
               <button
@@ -234,6 +234,16 @@ function CrewPanel({
                 }
               >
                 {crew.consent ? "Cabut izin" : "Beri izin"}
+              </button>
+              <button
+                className="danger"
+                disabled={busy !== null}
+                onClick={() =>
+                  window.confirm(`Hapus crew ${crew.name} (${crew.code})? Data wajahnya ikut dihapus.`) &&
+                  act(crew, () => edge.deleteCrew(crew.id), `Crew ${crew.name} dihapus`)
+                }
+              >
+                Hapus crew
               </button>
             </div>
           </div>

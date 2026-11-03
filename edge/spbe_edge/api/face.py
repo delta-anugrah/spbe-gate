@@ -128,8 +128,8 @@ async def _crews(
     ]
 
 
-async def _crew(s: AsyncSession, crew_id: uuid.UUID) -> Crew:
-    crew = await s.get(Crew, crew_id)
+async def _crew(s: AsyncSession, crew_id: uuid.UUID, lock: bool = False) -> Crew:
+    crew = await s.get(Crew, crew_id, with_for_update=True if lock else None)
     if crew is None or crew.deleted_at is not None:
         raise _problem(404, "CREW_NOT_FOUND")
     return crew
@@ -206,6 +206,7 @@ async def _candidates(
         .where(
             FaceTemplate.model_name == svc.face.embedder.name,
             FaceTemplate.deleted_at.is_(None),
+            Crew.deleted_at.is_(None),
             Crew.status == "ACTIVE",
             Crew.consent_at.is_not(None),
         )
@@ -293,6 +294,10 @@ async def enroll_face(
     except EnrollError as e:
         raise _problem(422, e.reason, photo=e.photo) from e
     async with svc.sessions() as s, s.begin():
+        # the capture took seconds: the crew may be deleted or have withdrawn consent by now. The
+        # row lock makes a delete or withdrawal running alongside wait, then remove what we wrote.
+        if (await _crew(s, crew_id, lock=True)).consent_at is None:
+            raise _problem(409, "NO_CONSENT")
         await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
         for t in templates:
             blob = encrypt_template(t.embedding.astype(np.float32).tobytes(), svc.face_key, crew_id)
@@ -305,6 +310,16 @@ async def enroll_face(
                 )
             )
     return EnrollOut(templates=len(templates))
+
+
+@router.delete("/crews/{crew_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_crew(crew_id: uuid.UUID, svc: Svc) -> Response:
+    """Edge-local, like create_crew. The row stays, marked deleted (visits keep their crew, the
+    code is not handed out again); the face templates go for good (UU PDP)."""
+    async with svc.sessions() as s, s.begin():
+        (await _crew(s, crew_id, lock=True)).deleted_at = datetime.now(UTC)
+        await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/crews/{crew_id}/face", status_code=status.HTTP_204_NO_CONTENT)

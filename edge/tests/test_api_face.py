@@ -1,10 +1,12 @@
 """Face enrollment and face test over the edge API: real DB (seeded), scripted face models and a
 scripted camera, so every outcome is deterministic."""
 
+import asyncio
 import io
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import cv2
@@ -103,6 +105,56 @@ async def test_crew_must_belong_to_a_company_that_fits_its_role(
     body = {"name": "Andi Saputra", "role": role, "company_code": company, "consent": True}
 
     assert (await api.http.post("/api/crews", json=body)).status_code == 422
+
+
+async def test_deleting_a_crew_removes_it_and_its_face_data(api: Api) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(FACE, 6))
+    assert (await api.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
+
+    r = await api.http.delete(f"/api/crews/{crew_id}")
+
+    assert r.status_code == 204
+    assert "AMT-001" not in {c["code"] for c in (await api.http.get("/api/crews")).json()}
+    assert await api.templates(crew_id) == []
+    assert (await api.http.delete(f"/api/crews/{crew_id}")).status_code == 404
+
+
+async def test_a_deleted_crew_is_not_recognized(api: Api) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(FACE, 6))
+    assert (await api.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
+    async with api.db() as s, s.begin():  # deleted elsewhere (central sync): templates still there
+        crew = await s.get(m.Crew, crew_id)
+        assert crew is not None
+        crew.deleted_at = datetime.now(UTC)
+
+    r = await api.http.post("/api/face/verify", json={"timeout_s": 0.3})
+
+    assert r.status_code == 409
+    assert r.json()["detail"]["reason"] == "NO_ENROLLED_FACE"
+
+
+@pytest.mark.parametrize(
+    ("during_capture", "status"),
+    [("DELETE /api/crews/{id}", 404), ("PUT /api/crews/{id}/consent", 409)],
+)
+async def test_no_templates_for_a_crew_deleted_or_unconsented_during_the_capture(
+    api: Api, monkeypatch: pytest.MonkeyPatch, during_capture: str, status: int
+) -> None:
+    monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.1)  # the capture now takes ~0.5 s
+    monkeypatch.setattr(face_api, "CAPTURE_TIMEOUT_S", 5.0)
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(FACE, 6))
+    method, path = during_capture.replace("{id}", str(crew_id)).split()
+
+    enroll = asyncio.create_task(api.http.post(f"/api/crews/{crew_id}/enroll"))
+    await asyncio.sleep(0.15)
+    assert (await api.http.request(method, path, json={"consent": False})).is_success
+    r = await enroll
+
+    assert r.status_code == status
+    assert await api.templates(crew_id) == []
 
 
 async def test_enroll_refuses_a_crew_without_biometric_consent(api: Api) -> None:
