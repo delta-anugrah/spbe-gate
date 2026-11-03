@@ -1,0 +1,111 @@
+"""Run the edge on this machine without Docker (dev/demo).
+
+    edge\\.venv\\Scripts\\python tools\\dev.py              Postgres + migrate + seed + edge, http://127.0.0.1:8000
+    edge\\.venv\\Scripts\\python tools\\dev.py --config X   same with another edge config
+    edge\\.venv\\Scripts\\python tools\\dev.py stop         stop the local Postgres
+
+Local data lives in .devdata/ (gitignored): pg/ (PostgreSQL via pgserver, keeps running between
+runs) and face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set). The tablet
+is served from tablet/out; build it once: cd tablet && corepack pnpm install && corepack pnpm build
+"""
+
+import argparse
+import asyncio
+import base64
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pgserver
+import uvicorn
+from alembic import command
+from alembic.config import Config
+from spbe_edge.db.models import Site
+from spbe_edge.db.seed import load_seed_file
+from spbe_edge.vision.face.crypto import load_face_key
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+ROOT = Path(__file__).resolve().parents[1]
+EDGE = ROOT / "edge"
+SEED = EDGE / "tests" / "fixtures" / "seed_basic.yaml"
+
+
+def face_key(data: Path) -> bytes:
+    if os.environ.get("FACE_TEMPLATE_KEY"):
+        return load_face_key()
+    path = data / "face.key"
+    if not path.exists():  # dev only; on a site the key comes from the environment
+        path.write_bytes(base64.b64encode(os.urandom(32)))
+    return base64.b64decode(path.read_bytes())
+
+
+async def prepare(server_url: str, key: bytes) -> str:
+    """Create spbe_edge if needed, migrate it, seed it once (crews without dummy faces)."""
+    admin = create_async_engine(server_url, isolation_level="AUTOCOMMIT", poolclass=NullPool)
+    async with admin.connect() as conn:
+        if not await conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = 'spbe_edge'")):
+            await conn.execute(text("CREATE DATABASE spbe_edge"))
+    await admin.dispose()
+    url = f"{server_url.rsplit('/', 1)[0]}/spbe_edge"
+    alembic_cfg = Config(str(EDGE / "alembic.ini"))
+    alembic_cfg.set_main_option("sqlalchemy.url", url)
+    await asyncio.to_thread(command.upgrade, alembic_cfg, "head")  # env.py runs its own loop
+    engine = create_async_engine(url, poolclass=NullPool)
+    async with async_sessionmaker(engine)() as s, s.begin():
+        if not await s.scalar(select(func.count()).select_from(Site)):
+            await load_seed_file(s, SEED, face_key=key, dummy_faces=False)
+    await engine.dispose()
+    return url
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("command", nargs="?", choices=["run", "stop"], default="run")
+    parser.add_argument("--config", type=Path, default=EDGE / "config.dev.yaml")
+    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--data", type=Path, default=ROOT / ".devdata", help="local DB + dev key folder"
+    )
+    args = parser.parse_args()
+    args.data.mkdir(exist_ok=True)
+    if args.command == "stop":
+        pg = args.data / "pg"
+        if not (pg / "postmaster.pid").exists():
+            print("Postgres lokal tidak berjalan")
+            return 0
+        # ponytail: pgserver's public API only stops a server it (re)starts; use its pg_ctl
+        from pgserver._commands import POSTGRES_BIN_PATH
+
+        subprocess.run(
+            [str(POSTGRES_BIN_PATH / "pg_ctl"), "-D", str(pg), "stop", "-m", "fast", "-w"],
+            check=True,
+        )
+        print("Postgres lokal dihentikan")
+        return 0
+
+    server = pgserver.get_server(args.data / "pg", cleanup_mode=None)
+    key = face_key(args.data)
+    url = asyncio.run(
+        prepare(str(server.get_uri()).replace("postgresql://", "postgresql+asyncpg://", 1), key)
+    )
+    os.environ.update(
+        SPBE_CONFIG=str(args.config),
+        SPBE_DB__URL=url,
+        FACE_TEMPLATE_KEY=base64.b64encode(key).decode(),
+    )
+    if not (ROOT / "tablet" / "out").is_dir():
+        print("Tablet belum di-build: cd tablet && corepack pnpm install && corepack pnpm build")
+    print(f"Buka http://127.0.0.1:{args.port}/wajah/   (Ctrl+C untuk berhenti)")
+    uvicorn.run(
+        "spbe_edge.api.app:create_app_from_env", factory=True, host="127.0.0.1", port=args.port
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

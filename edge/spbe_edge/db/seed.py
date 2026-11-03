@@ -38,12 +38,17 @@ def _dummy_embedding(seed: str) -> bytes:
     return array("f", (x / norm for x in v)).tobytes()
 
 
-async def load_seed_file(s: AsyncSession, path: Path, *, face_key: bytes) -> None:
+async def load_seed_file(
+    s: AsyncSession, path: Path, *, face_key: bytes, dummy_faces: bool = True
+) -> None:
     text = await asyncio.to_thread(path.read_text, encoding="utf-8")
-    await load_seed(s, yaml.safe_load(text), face_key=face_key)
+    await load_seed(s, yaml.safe_load(text), face_key=face_key, dummy_faces=dummy_faces)
 
 
-async def load_seed(s: AsyncSession, data: dict[str, Any], *, face_key: bytes) -> None:
+async def load_seed(
+    s: AsyncSession, data: dict[str, Any], *, face_key: bytes, dummy_faces: bool = True
+) -> None:
+    """dummy_faces=False for a demo, where crews get their real faces enrolled."""
     site = await s.merge(m.Site(id=seed_id("site", data["site"]["code"]), **data["site"]))
     for lane in data["lanes"]:
         await s.merge(m.Lane(id=seed_id("lane", site.code, lane["code"]), site_id=site.id, **lane))
@@ -90,7 +95,7 @@ async def load_seed(s: AsyncSession, data: dict[str, Any], *, face_key: bytes) -
             await s.merge(
                 m.CrewVehicleLink(id=link_id, crew_id=crew.id, vehicle_id=vehicles[plate_text])
             )
-        for i in range(DUMMY_TEMPLATES):
+        for i in range(DUMMY_TEMPLATES if dummy_faces else 0):
             blob = encrypt_template(_dummy_embedding(f"{crew.code}/{i}"), face_key, crew.id)
             template = m.FaceTemplate(
                 id=seed_id("face", crew.code, str(i)),

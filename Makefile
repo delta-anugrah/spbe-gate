@@ -1,7 +1,7 @@
 # Targets listed in CLAUDE.md. Keep recipes to `cd x && cmd` so they also run under make on Windows.
 COMPOSE = docker compose -f deploy/docker-compose.dev.yml
 
-.PHONY: dev-up edge-install test-edge sim models central-install test-central
+.PHONY: dev-up edge-install test-edge sim models central-install test-central tablet-install test-tablet
 
 dev-up:
 	$(COMPOSE) up -d --wait

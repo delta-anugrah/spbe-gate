@@ -1,0 +1,370 @@
+"""Face enrollment and face test for the tablet (SPEC-EDGE §6.4, §7 /crews/{id}/enroll).
+
+Faces are stored only as encrypted embeddings (crew id bound as AAD). Photos stay in memory just
+long enough to be embedded, and nothing about a face is logged. Responses carry English reason
+codes; the tablet turns them into Indonesian text."""
+
+import asyncio
+import time
+import uuid
+from collections.abc import AsyncIterator, Sequence
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+
+import cv2
+import numpy as np
+from cryptography.exceptions import InvalidTag
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from spbe_edge.api.deps import Services
+from spbe_edge.config import CameraConfig, FaceConfig
+from spbe_edge.db.models import Company, Crew, FaceTemplate
+from spbe_edge.devices.base import FrameSource, Image
+from spbe_edge.vision.face.base import Embedding, FaceEngine
+from spbe_edge.vision.face.crypto import decrypt_template, encrypt_template
+from spbe_edge.vision.face.enroll import EnrollError, enroll
+from spbe_edge.vision.face.verifier import analyze_frame, verify
+
+router = APIRouter()
+CAPTURE_COUNT = 5
+CAPTURE_GAP_S = 0.4  # spread the enrollment photos over a couple of seconds
+CAPTURE_TIMEOUT_S = 20.0
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+CODE_PREFIX = {"AMT": "AMT", "DRIVER": "DRV"}
+COMPANY_KIND = {"AMT": "TRANSPORTER", "DRIVER": "AGENT"}
+
+
+def _services(request: Request) -> Services:
+    services: Services = request.app.state.services
+    return services
+
+
+Svc = Annotated[Services, Depends(_services)]
+
+
+class CompanyOut(BaseModel):
+    code: str
+    name: str
+    kind: str
+
+
+class CrewOut(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+    role: str
+    company_code: str
+    company_name: str
+    consent: bool
+    templates: int  # usable by the active face model
+
+
+class CrewIn(BaseModel):
+    name: str = Field(min_length=3, max_length=100)
+    role: Literal["AMT", "DRIVER"]
+    company_code: str
+    consent: bool
+
+
+class ConsentIn(BaseModel):
+    consent: bool
+
+
+class EnrollOut(BaseModel):
+    templates: int
+
+
+class VerifyIn(BaseModel):
+    lane: str | None = None
+    crew_ids: list[uuid.UUID] | None = None  # default: everyone with an enrolled face
+    timeout_s: float | None = Field(default=None, gt=0, le=60)
+
+
+class VerifyOut(BaseModel):
+    reason: str
+    crew: CrewOut | None
+    score: float
+    live_score: float
+    frames_used: int
+
+
+class FaceCameraOut(BaseModel):
+    lane: str
+
+
+def _problem(code: int, reason: str, **extra: object) -> HTTPException:
+    return HTTPException(code, {"reason": reason, **extra})
+
+
+async def _crews(
+    s: AsyncSession, model_name: str, ids: Sequence[uuid.UUID] | None = None
+) -> list[CrewOut]:
+    counts = (
+        select(FaceTemplate.crew_id, func.count().label("n"))
+        .where(FaceTemplate.model_name == model_name, FaceTemplate.deleted_at.is_(None))
+        .group_by(FaceTemplate.crew_id)
+        .subquery()
+    )
+    q = (
+        select(Crew, Company, func.coalesce(counts.c.n, 0))
+        .join(Company, Company.id == Crew.company_id)
+        .outerjoin(counts, counts.c.crew_id == Crew.id)
+        .where(Crew.deleted_at.is_(None))
+        .order_by(Crew.code)
+    )
+    if ids is not None:
+        q = q.where(Crew.id.in_(ids))
+    return [
+        CrewOut(
+            id=crew.id,
+            code=crew.code,
+            name=crew.name,
+            role=crew.role,
+            company_code=company.code,
+            company_name=company.name,
+            consent=crew.consent_at is not None,
+            templates=n,
+        )
+        for crew, company, n in (await s.execute(q)).all()
+    ]
+
+
+async def _crew(s: AsyncSession, crew_id: uuid.UUID) -> Crew:
+    crew = await s.get(Crew, crew_id)
+    if crew is None or crew.deleted_at is not None:
+        raise _problem(404, "CREW_NOT_FOUND")
+    return crew
+
+
+async def _next_code(s: AsyncSession, role: str) -> str:
+    prefix = CODE_PREFIX[role]
+    codes = await s.scalars(select(Crew.code).where(Crew.code.like(f"{prefix}-%")))
+    numbers = [int(n) for c in codes if (n := c.rsplit("-", 1)[1]).isdigit()]
+    return f"{prefix}-{max(numbers, default=0) + 1:03d}"
+
+
+def _face_camera(svc: Services, lane: str | None) -> tuple[str, CameraConfig]:
+    for cfg in svc.cfg.lanes:
+        if cfg.face_camera is not None and lane in (None, cfg.id):
+            return cfg.id, cfg.face_camera
+    raise _problem(404, "NO_FACE_CAMERA", lane=lane)
+
+
+async def _capture(svc: Services, camera: CameraConfig) -> list[Image]:
+    """CAPTURE_COUNT frames that pass the quality gate and liveness, CAPTURE_GAP_S apart."""
+    source, cfg = svc.cameras.get(camera), svc.cfg.face
+    loop = asyncio.get_running_loop()
+    photos: list[Image] = []
+    last_ts, reason = None, "NO_FACE"
+    deadline = time.monotonic() + CAPTURE_TIMEOUT_S
+    while len(photos) < CAPTURE_COUNT and time.monotonic() < deadline:
+        latest = source.latest()
+        if latest is None or latest[1] == last_ts:
+            await asyncio.sleep(0.05)
+            continue
+        img, last_ts = latest
+        a = await loop.run_in_executor(None, analyze_frame, img, {}, cfg, svc.face)
+        if a.valid and a.live >= cfg.live_threshold:
+            photos.append(img)
+            await asyncio.sleep(CAPTURE_GAP_S)
+        elif a.quality is None:
+            reason = "NO_FACE"
+        else:
+            reason = a.quality.reason or "NOT_LIVE"
+    if len(photos) < CAPTURE_COUNT:
+        raise EnrollError(reason)
+    return photos
+
+
+def _decode(data: bytes) -> Image:
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise _problem(413, "PHOTO_TOO_LARGE")
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise _problem(422, "BAD_IMAGE")
+    return np.asarray(img, np.uint8)
+
+
+async def _candidates(
+    s: AsyncSession, svc: Services, crew_ids: Sequence[uuid.UUID] | None
+) -> dict[str, list[Embedding]]:
+    q = (
+        select(FaceTemplate)
+        .join(Crew, Crew.id == FaceTemplate.crew_id)
+        .where(
+            FaceTemplate.model_name == svc.face.embedder.name,
+            FaceTemplate.deleted_at.is_(None),
+            Crew.status == "ACTIVE",
+            Crew.consent_at.is_not(None),
+        )
+    )
+    if crew_ids is not None:
+        q = q.where(FaceTemplate.crew_id.in_(crew_ids))
+    out: dict[str, list[Embedding]] = {}
+    for t in await s.scalars(q):
+        try:
+            plain = decrypt_template(t.embedding_enc, svc.face_key, t.crew_id)
+        except InvalidTag as e:  # wrong FACE_TEMPLATE_KEY, or a tampered row
+            raise _problem(500, "TEMPLATE_KEY_MISMATCH") from e
+        out.setdefault(str(t.crew_id), []).append(np.frombuffer(plain, np.float32))
+    return out
+
+
+@router.get("/companies")
+async def list_companies(svc: Svc) -> list[CompanyOut]:
+    async with svc.sessions() as s:
+        rows = await s.scalars(
+            select(Company).where(Company.deleted_at.is_(None)).order_by(Company.code)
+        )
+        return [CompanyOut(code=c.code, name=c.name, kind=c.kind) for c in rows]
+
+
+@router.get("/crews")
+async def list_crews(svc: Svc) -> list[CrewOut]:
+    async with svc.sessions() as s:
+        return await _crews(s, svc.face.embedder.name)
+
+
+@router.post("/crews", status_code=status.HTTP_201_CREATED)
+async def create_crew(body: CrewIn, svc: Svc) -> CrewOut:
+    """Edge-local crew creation, for development until crews arrive from central (sync)."""
+    async with svc.sessions() as s, s.begin():
+        company = await s.scalar(
+            select(Company).where(Company.code == body.company_code, Company.deleted_at.is_(None))
+        )
+        if company is None or company.kind != COMPANY_KIND[body.role]:
+            raise _problem(422, "COMPANY_ROLE_MISMATCH")
+        crew = Crew(
+            code=await _next_code(s, body.role),
+            name=body.name.strip(),
+            role=body.role,
+            company_id=company.id,
+            consent_at=datetime.now(UTC) if body.consent else None,
+        )
+        s.add(crew)
+    async with svc.sessions() as s:
+        return (await _crews(s, svc.face.embedder.name, [crew.id]))[0]
+
+
+@router.put("/crews/{crew_id}/consent")
+async def set_consent(crew_id: uuid.UUID, body: ConsentIn, svc: Svc) -> CrewOut:
+    async with svc.sessions() as s, s.begin():
+        crew = await _crew(s, crew_id)
+        if body.consent:
+            crew.consent_at = crew.consent_at or datetime.now(UTC)
+        else:  # UU PDP: consent withdrawn, biometric data goes
+            crew.consent_at = None
+            await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
+    async with svc.sessions() as s:
+        return (await _crews(s, svc.face.embedder.name, [crew_id]))[0]
+
+
+@router.post("/crews/{crew_id}/enroll")
+async def enroll_face(
+    crew_id: uuid.UUID,
+    svc: Svc,
+    lane: str | None = None,
+    photos: Annotated[list[UploadFile] | None, File()] = None,
+) -> EnrollOut:
+    """Enroll from uploaded photos, or else from CAPTURE_COUNT good frames of the lane's face
+    camera. Replaces every template the crew had."""
+    async with svc.sessions() as s:
+        if (await _crew(s, crew_id)).consent_at is None:
+            raise _problem(409, "NO_CONSENT")
+    loop = asyncio.get_running_loop()
+    try:
+        if photos:
+            images = [_decode(await p.read()) for p in photos]
+        else:
+            images = await _capture(svc, _face_camera(svc, lane)[1])
+        templates = await loop.run_in_executor(None, enroll, images, svc.face, svc.cfg.face)
+    except EnrollError as e:
+        raise _problem(422, e.reason, photo=e.photo) from e
+    async with svc.sessions() as s, s.begin():
+        await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
+        for t in templates:
+            blob = encrypt_template(t.embedding.astype(np.float32).tobytes(), svc.face_key, crew_id)
+            s.add(
+                FaceTemplate(
+                    crew_id=crew_id,
+                    model_name=svc.face.embedder.name,
+                    embedding_enc=blob,
+                    quality=t.quality,
+                )
+            )
+    return EnrollOut(templates=len(templates))
+
+
+@router.delete("/crews/{crew_id}/face", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_face(crew_id: uuid.UUID, svc: Svc) -> Response:
+    async with svc.sessions() as s, s.begin():
+        await _crew(s, crew_id)
+        await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/face/cameras")
+async def face_cameras(svc: Svc) -> list[FaceCameraOut]:
+    return [FaceCameraOut(lane=lane.id) for lane in svc.cfg.lanes if lane.face_camera is not None]
+
+
+@router.post("/face/verify")
+async def face_test(body: VerifyIn, svc: Svc) -> VerifyOut:
+    """Face test against every enrolled crew (1:N), or only body.crew_ids."""
+    _, camera = _face_camera(svc, body.lane)
+    async with svc.sessions() as s:
+        candidates = await _candidates(s, svc, body.crew_ids)
+    if not candidates:
+        raise _problem(409, "NO_ENROLLED_FACE")
+    deadline = time.monotonic() + (body.timeout_s or svc.cfg.timeouts.face_s)
+    r = await verify(svc.cameras.get(camera), candidates, svc.cfg.face, deadline, svc.face)
+    crew = None
+    if r.crew_id is not None:
+        async with svc.sessions() as s:
+            crew = (await _crews(s, svc.face.embedder.name, [uuid.UUID(r.crew_id)]))[0]
+    return VerifyOut(
+        reason=r.reason,
+        crew=crew,
+        score=r.score,
+        live_score=r.live_score,
+        frames_used=r.frames_used,
+    )
+
+
+def _preview_jpeg(img: Image, engine: FaceEngine, cfg: FaceConfig) -> bytes:
+    a = analyze_frame(img, {}, cfg, engine)
+    view = img.copy()
+    if a.face is not None:
+        x, y, w, h = a.face.bbox
+        good = a.valid and a.live >= cfg.live_threshold
+        cv2.rectangle(view, (x, y), (x + w, y + h), (0, 200, 0) if good else (0, 140, 255), 3)
+        label = f"live {a.live:.2f}" if a.valid else (a.quality.reason or "") if a.quality else ""
+        cv2.putText(
+            view, label, (x, max(y - 10, 20)), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2
+        )
+    return bytes(cv2.imencode(".jpg", view, [cv2.IMWRITE_JPEG_QUALITY, 80])[1])
+
+
+async def mjpeg(
+    source: FrameSource, engine: FaceEngine, cfg: FaceConfig, fps: float = 8.0
+) -> AsyncIterator[bytes]:
+    """Live preview: the camera with the face box (green = good enough to enroll/verify)."""
+    loop = asyncio.get_running_loop()
+    while True:
+        if (latest := source.latest()) is not None:
+            jpg = await loop.run_in_executor(None, _preview_jpeg, latest[0], engine, cfg)
+            yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
+        await asyncio.sleep(1 / fps)
+
+
+@router.get("/cameras/{lane}/face.mjpg")
+async def face_preview(lane: str, svc: Svc) -> StreamingResponse:
+    _, camera = _face_camera(svc, lane)
+    return StreamingResponse(
+        mjpeg(svc.cameras.get(camera), svc.face, svc.cfg.face),
+        media_type="multipart/x-mixed-replace; boundary=frame",
+    )

@@ -95,6 +95,10 @@ class ListSource:
     _calls: int = field(default=0)
     _t0: datetime = field(default_factory=lambda: datetime.now(UTC))
 
+    def play(self, images: list[Image]) -> None:
+        """Start over with a new set of frames."""
+        self.images, self._calls = list(images), 0
+
     def latest(self) -> tuple[Image, datetime] | None:
         if not self.images:
             return None

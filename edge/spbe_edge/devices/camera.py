@@ -94,3 +94,27 @@ def open_camera(cfg: CameraConfig) -> FrameSource:
     if cfg.driver == "file":
         return FileSource(Path(cfg.url))
     return CaptureSource(int(cfg.url) if cfg.driver == "webcam" else cfg.url)
+
+
+class CameraRegistry:
+    """One running source per physical camera, shared by every lane and role that points at it
+    (a webcam can only be opened once)."""
+
+    def __init__(self, open_fn: Callable[[CameraConfig], FrameSource] = open_camera) -> None:
+        self._open = open_fn
+        self._sources: dict[tuple[str, str], FrameSource] = {}
+
+    def get(self, cfg: CameraConfig) -> FrameSource:
+        key = (cfg.driver, cfg.url)
+        if key not in self._sources:
+            source = self._open(cfg)
+            if isinstance(source, CaptureSource):
+                source.start()
+            self._sources[key] = source
+        return self._sources[key]
+
+    def stop(self) -> None:
+        for source in self._sources.values():
+            if isinstance(source, CaptureSource):
+                source.stop()
+        self._sources.clear()

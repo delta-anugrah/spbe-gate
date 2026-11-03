@@ -44,7 +44,7 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 - [ ] FastAPI endpoint SPEC-EDGE §7 + JWT PIN + Idempotency-Key
 - [ ] WS push snapshot & alert
 - [ ] Tablet: login, lane board, panel aksi (checklist, override, plat manual, pilih dokumen, exit qty, bongkar, QC + tanda tangan)
-- [ ] Edge serve static export tablet di `/`
+- [x] Edge serve static export tablet di `/`
 - [ ] Test API (httpx AsyncClient) untuk semua endpoint tulis
 **DoD**: jalankan sim `receiving_happy` dengan checklist diisi dari tablet di browser → palang "terbuka" di sim.
 
@@ -53,7 +53,7 @@ Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat s
 - [x] `tools/face/export_minifasnet.py` → ONNX
 - [x] `yunet.py`, `sface.py`, `minifasnet.py`, `quality.py`, `verifier.py`, `enroll.py` sesuai SPEC-EDGE §6
 - [ ] Service face: subscribe `face/request`, jalankan verifier di executor, publish `face`
-- [ ] Endpoint enroll + validasi consent crew
+- [x] Endpoint enroll + validasi consent crew
 - [x] `tools/benchmark/face_bench.py` (FAR/FRR/ROC, embedder pluggable)
 - [x] Test: verifier dengan foto sampel publik berlisensi bebas di `tests/assets/faces/` (atau gambar sintetis), test quality gate
 **DoD**: benchmark jalan di dataset sampel; latensi verify 1 frame < 150 ms di CPU laptop dev; tidak ada foto/embedding di log.

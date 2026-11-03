@@ -45,6 +45,9 @@ make sim S=edge/tests/scenarios/receiving_happy.yaml   # jalankan 1 skenario
 make models          # download model ONNX (YuNet, SFace, MiniFASNet)
 make central-install # api: uv sync; web: pnpm install
 make test-central    # api: ruff + mypy + pytest; web: eslint + tsc + vitest
+make tablet-install  # cd tablet && pnpm install
+make test-tablet     # eslint + tsc + vitest + next build (static export -> tablet/out, di-serve edge di /)
+python tools/dev.py  # tanpa Docker: Postgres lokal (pgserver) + migrate + seed + edge di http://127.0.0.1:8000
 ```
 
 Kalau Makefile target belum ada, buat sebagai bagian dari M0.

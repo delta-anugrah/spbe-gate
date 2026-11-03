@@ -1,0 +1,59 @@
+/* Tablet at the gate, often outdoors: high contrast, 48 px touch targets. */
+:root {
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --line: #334155;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #2563eb;
+  --ok: #4ade80;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  font-family: system-ui, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 18px; line-height: 1.4; }
+a { color: var(--text); }
+
+.page { max-width: 1200px; margin: 0 auto; padding: 24px; }
+h1 { margin: 8px 0 4px; }
+h2 { margin: 0 0 12px; font-size: 22px; }
+.muted { color: var(--muted); }
+
+.cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-top: 24px; }
+.card { display: grid; gap: 6px; padding: 20px; background: var(--panel); border-radius: 12px; text-decoration: none; border: 2px solid transparent; }
+.card:hover, .card:focus-visible { border-color: var(--accent); }
+
+.grid { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border-radius: 12px; padding: 20px; }
+.panel + .panel, .grid + .panel { margin-top: 20px; }
+.camera { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #000; border-radius: 8px; }
+
+button, select, input[type="text"] { min-height: 48px; font-size: 18px; border-radius: 8px; }
+button { padding: 0 20px; border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+button.secondary { background: var(--line); }
+button.danger { background: #b91c1c; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+input[type="text"], select { width: 100%; padding: 0 12px; border: 2px solid var(--line); background: #0b1220; color: var(--text); }
+form { display: grid; gap: 14px; }
+label { display: grid; gap: 6px; }
+label.check { display: flex; gap: 12px; align-items: flex-start; }
+label.check input { width: 28px; height: 28px; flex: none; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+td.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+td:first-child, .pill { white-space: nowrap; }
+
+.pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+.pill.ok { background: rgba(74, 222, 128, 0.15); color: var(--ok); }
+.pill.warn { background: rgba(251, 191, 36, 0.15); color: var(--warn); }
+.pill.bad { background: rgba(248, 113, 113, 0.15); color: var(--bad); }
+
+.notice { padding: 12px 16px; border-radius: 8px; background: rgba(251, 191, 36, 0.15); }
+.result { margin-top: 16px; padding: 16px; border-radius: 8px; font-size: 20px; }
+.result.ok { background: rgba(74, 222, 128, 0.15); }
+.result.bad { background: rgba(248, 113, 113, 0.15); }
+.row { display: flex; gap: 12px; align-items: center; margin-top: 12px; }

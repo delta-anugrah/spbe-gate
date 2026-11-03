@@ -1,0 +1,28 @@
+/** Indonesian text for the reason codes the edge API returns. */
+const MESSAGES: Record<string, string> = {
+  MATCH: "Cocok",
+  NO_MATCH: "Wajah tidak cocok dengan crew yang terdaftar",
+  NOT_LIVE: "Bukan wajah asli (foto atau layar?)",
+  NO_FACE: "Tidak ada wajah terlihat di kamera",
+  TIMEOUT: "Waktu habis, wajah kurang lama terlihat jelas",
+  TOO_SMALL: "Wajah terlalu jauh, mendekat ke kamera",
+  YAW: "Hadapkan wajah lurus ke kamera",
+  DARK: "Terlalu gelap",
+  BRIGHT: "Terlalu terang atau silau",
+  BLUR: "Gambar buram, diam sebentar",
+  MULTIPLE_FACES: "Ada lebih dari satu wajah",
+  PHOTO_COUNT: "Butuh 3 sampai 5 foto",
+  BAD_IMAGE: "File bukan gambar yang bisa dibaca",
+  PHOTO_TOO_LARGE: "Foto terlalu besar (maks 10 MB)",
+  NO_CONSENT: "Crew belum memberi persetujuan data biometrik",
+  NO_ENROLLED_FACE: "Belum ada wajah yang terdaftar",
+  NO_FACE_CAMERA: "Kamera wajah tidak ditemukan",
+  CREW_NOT_FOUND: "Crew tidak ditemukan",
+  COMPANY_ROLE_MISMATCH: "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
+  TEMPLATE_KEY_MISMATCH: "Kunci template wajah tidak cocok (FACE_TEMPLATE_KEY)",
+  INVALID_INPUT: "Isian belum lengkap atau tidak valid",
+};
+
+export function message(reason: string): string {
+  return MESSAGES[reason] ?? `Terjadi kesalahan (${reason})`;
+}

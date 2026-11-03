@@ -22,3 +22,4 @@ jobs:
         env:
           SPBE_TEST_PG_URL: postgresql+asyncpg://spbe:spbe@localhost:5432/postgres
       - run: make central-install test-central
+      - run: make tablet-install test-tablet

@@ -5,8 +5,12 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Node
+# Node / Next.js
 node_modules/
+.next/
+tablet/out/
+next-env.d.ts
+*.tsbuildinfo
 
 # Edge runtime: real config (camera credentials), ONNX models (`make models`), gate frames (PDP data)
 edge/config.yaml
