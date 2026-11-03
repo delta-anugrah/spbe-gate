@@ -21,6 +21,25 @@ export default function PlatePage() {
   const [sources, setSources] = useState<AnprSource[]>([]);
   const [source, setSource] = useState<string | null>(null);
   const [capture, setCapture] = useState<PlateCapture | null>(null);
+  const [playing, setPlaying] = useState<boolean | null>(null); // null: a live camera, no controls
+  const isVideo = sources.find((s) => s.id === source)?.video ?? false;
+
+  useEffect(() => {
+    if (!source || !isVideo) return;
+    edge
+      .playback(source)
+      .then((p) => setPlaying(p.playing))
+      .catch((e: unknown) => setNotice(errorText(e)));
+  }, [source, isVideo]);
+
+  async function togglePlayback() {
+    if (!source || playing === null) return;
+    try {
+      setPlaying((await edge.setPlayback(source, !playing)).playing);
+    } catch (e) {
+      setNotice(errorText(e));
+    }
+  }
 
   useEffect(() => {
     edge
@@ -71,6 +90,7 @@ export default function PlatePage() {
                   onClick={() => {
                     setSource(s.id);
                     setCapture(null);
+                    setPlaying(null);
                   }}
                 >
                   {s.label}
@@ -82,7 +102,15 @@ export default function PlatePage() {
             src={source ? platePreviewUrl(source) : null}
             label={sources.find((s) => s.id === source)?.label ?? null}
             empty="Belum ada sumber kamera"
-          />
+            live={playing !== false}
+          >
+            {playing === false && <span className="glass">Dijeda</span>}
+          </Viewer>
+          {playing !== null && (
+            <button className={`wide${playing ? "" : " primary"}`} onClick={togglePlayback}>
+              {playing ? "⏸ Jeda video" : "▶ Putar video"}
+            </button>
+          )}
         </section>
         <section className="panel">
           <div className="panel-head">

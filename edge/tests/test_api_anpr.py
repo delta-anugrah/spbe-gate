@@ -1,6 +1,8 @@
 """Plate reading over the edge API: seeded DB, fake plate models, scripted camera."""
 
 from collections.abc import AsyncIterator
+from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -13,6 +15,7 @@ from spbe_edge.api import anpr as anpr_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
 from spbe_edge.config import Settings, load_config
+from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
@@ -67,9 +70,9 @@ async def test_sources_are_lane_cameras_plus_test_videos(
         sources = (await http.get("/api/anpr/sources")).json()
 
     assert sources == [
-        {"id": "lane:IN-1", "label": "Kamera IN-1"},
-        {"id": "lane:OUT-1", "label": "Kamera OUT-1"},
-        {"id": "video:gate.mp4", "label": "Video gate.mp4"},
+        {"id": "lane:IN-1", "label": "Kamera IN-1", "video": False},
+        {"id": "lane:OUT-1", "label": "Kamera OUT-1", "video": False},
+        {"id": "video:gate.mp4", "label": "Video gate.mp4", "video": True},
     ]
 
 
@@ -77,7 +80,41 @@ async def test_lanes_sharing_one_camera_are_one_source(db: Sessions) -> None:
     async with client(db, DEV, None) as http:
         sources = (await http.get("/api/anpr/sources")).json()
 
-    assert sources == [{"id": "lane:IN-1", "label": "Kamera IN-1, OUT-1"}]
+    assert sources == [{"id": "lane:IN-1", "label": "Kamera IN-1, OUT-1", "video": True}]
+
+
+@dataclass
+class FakeVideo:
+    playing: bool = False
+
+    def latest(self) -> tuple[Image, datetime] | None:
+        return None
+
+    async def frames(self, n: int, interval_ms: int) -> list[tuple[Image, datetime]]:
+        return []
+
+    def play(self) -> None:
+        self.playing = True
+
+    def pause(self) -> None:
+        self.playing = False
+
+
+async def test_a_test_video_can_be_played_and_paused_a_live_camera_cannot(db: Sessions) -> None:
+    video = FakeVideo()
+    svc = replace(services(db, DEV, None), cameras=CameraRegistry(lambda _cfg: video))
+    source = {"source": "lane:IN-1"}
+    async with client(db, DEV, None, svc) as http:
+        assert (await http.get("/api/anpr/playback", params=source)).json() == {"playing": False}
+        played = await http.put("/api/anpr/playback", json={**source, "playing": True})
+        assert played.json() == {"playing": True} and video.playing
+        paused = await http.put("/api/anpr/playback", json={**source, "playing": False})
+        assert paused.json() == {"playing": False} and not video.playing
+
+    async with client(db, EXAMPLE, None) as http:  # its lanes have RTSP cameras
+        r = await http.put("/api/anpr/playback", json={**source, "playing": True})
+
+    assert r.status_code == 409 and r.json()["detail"]["reason"] == "NOT_A_VIDEO"
 
 
 async def test_read_votes_a_plate_and_finds_the_registered_vehicle(http: httpx.AsyncClient) -> None:

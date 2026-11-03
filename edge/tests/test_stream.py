@@ -16,6 +16,23 @@ def brightness(part: bytes) -> float:
     return float(img.mean())
 
 
+async def test_a_frame_that_did_not_change_is_analysed_once() -> None:  # e.g. a paused video
+    analysed: list[Image] = []
+
+    def detect(img: Image) -> str:
+        analysed.append(img)
+        return "plate box"
+
+    still = ListSource([np.zeros((48, 64, 3), np.uint8)])  # one frame, one timestamp
+    parts = 0
+    async for _ in stream.mjpeg(still, detect, lambda img, _found: img, 100):
+        parts += 1
+        if parts == 20:
+            break
+
+    assert len(analysed) == 1
+
+
 async def test_video_keeps_its_frame_rate_while_a_slow_detector_runs() -> None:
     detections: list[Image] = []
 

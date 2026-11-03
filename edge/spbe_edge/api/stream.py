@@ -26,13 +26,14 @@ async def mjpeg(
     loop = asyncio.get_running_loop()
     job: asyncio.Future[T] | None = None
     found: T | None = None
+    analysed = None  # timestamp of the frame last analysed: a paused video is analysed once
     while True:
         if (latest := source.latest()) is not None:
-            img = latest[0]
+            img, ts = latest
             if job is not None and job.done():
                 found, job = job.result(), None
-            if job is None:
-                job = loop.run_in_executor(None, analyze, img)
+            if job is None and ts != analysed:
+                job, analysed = loop.run_in_executor(None, analyze, img), ts
             jpg = await loop.run_in_executor(None, _encode, img, draw, found)
             yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
         await asyncio.sleep(1 / fps)

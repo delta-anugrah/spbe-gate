@@ -23,7 +23,7 @@ export type VerifyResult = {
   frames_used: number;
 };
 
-export type AnprSource = { id: string; label: string };
+export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
   plate: string;
@@ -75,6 +75,9 @@ export const edge = {
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
   health: () => call<Health>("/health"),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
+  playback: (source: string) => call<{ playing: boolean }>(`/anpr/playback?source=${encodeURIComponent(source)}`),
+  setPlayback: (source: string, playing: boolean) =>
+    call<{ playing: boolean }>("/anpr/playback", send("PUT", { source, playing })),
   plateCapture: (source: string) =>
     call<PlateCapture | null>(`/anpr/capture?source=${encodeURIComponent(source)}`),
 };

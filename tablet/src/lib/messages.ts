@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_INPUT: "Isian belum lengkap atau tidak valid",
   UNKNOWN_SOURCE: "Sumber kamera/video tidak dikenal",
   NO_ANPR_MODELS: "Model ANPR belum ada (jalankan make models)",
+  NOT_A_VIDEO: "Sumber ini kamera langsung, tidak bisa dijeda",
 };
 
 export function message(reason: string): string {

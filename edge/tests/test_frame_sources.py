@@ -57,7 +57,9 @@ def test_video_file_plays_in_real_time_and_loops(tmp_path: Path) -> None:
 
     source = open_camera(CameraConfig(url=str(path), driver="file"))
     assert isinstance(source, CaptureSource)
+    assert not source.playing  # a test video waits for the tablet's play button
     source.start()
+    source.play()
     try:
         until = time.monotonic() + 3
         while source.latest() is None and time.monotonic() < until:
@@ -66,6 +68,33 @@ def test_video_file_plays_in_real_time_and_loops(tmp_path: Path) -> None:
         time.sleep(0.6)  # three times the clip length: it must have started over
         later = source.latest()
         assert first is not None and later is not None and later[1] > first[1]
+    finally:
+        source.stop()
+
+
+def test_a_paused_video_holds_its_frame_until_played() -> None:
+    source = CaptureSource(
+        "clip.mp4", opener=lambda _src: FakeCapture(10_000), realtime=True, playing=False
+    )
+    source.start()
+    try:
+        until = time.monotonic() + 3
+        while source.latest() is None and time.monotonic() < until:
+            time.sleep(0.01)
+        first = source.latest()
+        time.sleep(0.2)
+        assert first is not None and source.latest() == first  # paused: the first frame stays
+
+        source.play()
+        time.sleep(0.2)
+        moving = source.latest()
+        assert moving is not None and moving[1] > first[1]
+
+        source.pause()
+        time.sleep(0.1)
+        held = source.latest()
+        time.sleep(0.2)
+        assert held is not None and source.latest() == held and not source.playing
     finally:
         source.stop()
 

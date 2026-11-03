@@ -113,6 +113,7 @@ button.primary:hover:not(:disabled) { border-color: var(--fg); }
 button.danger { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger-fg); }
 button.danger:hover:not(:disabled) { border-color: var(--danger-fg); }
 button.wide { width: 100%; font-size: 1.05rem; }
+.viewer + button { margin-top: 14px; }
 :is(a, button, input, select):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .choices button[aria-pressed="true"] { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); }

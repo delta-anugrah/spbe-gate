@@ -18,7 +18,7 @@ from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import AnprConfig, CameraConfig
 from spbe_edge.db import repo
 from spbe_edge.db.models import Company
-from spbe_edge.devices.base import Image
+from spbe_edge.devices.base import Image, Playable
 from spbe_edge.devices.camera import VIDEO_SUFFIXES
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
@@ -32,6 +32,16 @@ TEST_VIDEOS_ENV = "SPBE_ANPR_TEST_VIDEOS"  # optional: folder of extra recorded 
 class SourceOut(BaseModel):
     id: str  # "lane:IN-1" | "video:<file name>"
     label: str
+    video: bool  # a recorded video: the tablet can play and pause it
+
+
+class PlaybackIn(BaseModel):
+    source: str
+    playing: bool
+
+
+class PlaybackOut(BaseModel):
+    playing: bool
 
 
 class VehicleOut(BaseModel):
@@ -89,6 +99,17 @@ def _camera(svc: Services, source: str) -> CameraConfig:
     if (found := _sources(svc).get(source)) is None:  # only listed ids: no path from the client
         raise HTTPException(404, {"reason": "UNKNOWN_SOURCE"})
     return found[1]
+
+
+def _is_video(cam: CameraConfig) -> bool:
+    return cam.driver == "file" and Path(cam.url).suffix.lower() in VIDEO_SUFFIXES
+
+
+def _video(svc: Services, source: str) -> Playable:
+    cam = _camera(svc, source)
+    if not _is_video(cam) or not isinstance(video := svc.cameras.get(cam), Playable):
+        raise HTTPException(409, {"reason": "NOT_A_VIDEO"})  # a live camera keeps running
+    return video
 
 
 def _models(svc: Services) -> tuple[PlateDetector, PlateOcr]:
@@ -154,7 +175,26 @@ def _draw_plates(img: Image, found: Found) -> Image:
 
 @router.get("/sources")
 async def list_sources(svc: Svc) -> list[SourceOut]:
-    return [SourceOut(id=sid, label=label) for sid, (label, _) in _sources(svc).items()]
+    return [
+        SourceOut(id=sid, label=label, video=_is_video(cam))
+        for sid, (label, cam) in _sources(svc).items()
+    ]
+
+
+@router.get("/playback")
+async def playback(source: str, svc: Svc) -> PlaybackOut:
+    return PlaybackOut(playing=_video(svc, source).playing)
+
+
+@router.put("/playback")
+async def set_playback(body: PlaybackIn, svc: Svc) -> PlaybackOut:
+    """Play or pause a test video; paused, the live view and the capture hold the frame."""
+    video = _video(svc, body.source)
+    if body.playing:
+        video.play()
+    else:
+        video.pause()
+    return PlaybackOut(playing=video.playing)
 
 
 @router.get("/preview.mjpg")

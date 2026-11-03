@@ -45,6 +45,7 @@ class CaptureSource:
         opener: Callable[[int | str], Capture] = _open,
         backoff: tuple[float, float] = (1.0, 30.0),
         realtime: bool = False,
+        playing: bool = True,
     ) -> None:
         self.src = src
         self._opener, self._backoff = opener, backoff
@@ -52,7 +53,20 @@ class CaptureSource:
         self._latest: tuple[Image, datetime] | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        self._playing = threading.Event()  # cleared: paused, the last frame stays the latest
+        if playing:
+            self._playing.set()
         self._thread: threading.Thread | None = None
+
+    @property
+    def playing(self) -> bool:
+        return self._playing.is_set()
+
+    def play(self) -> None:
+        self._playing.set()
+
+    def pause(self) -> None:
+        self._playing.clear()
 
     def start(self) -> None:
         self._stop.clear()
@@ -94,6 +108,9 @@ class CaptureSource:
                         self._latest = (np.asarray(frame, np.uint8), datetime.now(UTC))
                     if period and self._stop.wait(period):
                         break
+                    while not self._playing.wait(0.1):
+                        if self._stop.is_set():
+                            break
             cap.release()
             if self._realtime and frames:  # end of the video file: loop right away
                 continue
@@ -106,8 +123,8 @@ def open_camera(cfg: CameraConfig) -> FrameSource:
     """Source for a configured camera; CaptureSource still needs start()."""
     if cfg.driver == "file":
         path = Path(cfg.url)
-        if path.suffix.lower() in VIDEO_SUFFIXES:
-            return CaptureSource(str(path), realtime=True)
+        if path.suffix.lower() in VIDEO_SUFFIXES:  # a test video: waits for the play button
+            return CaptureSource(str(path), realtime=True, playing=False)
         return FileSource(path)
     return CaptureSource(int(cfg.url) if cfg.driver == "webcam" else cfg.url)
 
