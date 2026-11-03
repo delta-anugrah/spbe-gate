@@ -11,7 +11,7 @@ import cv2
 import httpx
 import numpy as np
 import pytest
-from helpers import ListSource, Scripted, textured
+from helpers import ListSource, Scripted, face_box, textured
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -23,6 +23,8 @@ from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.vision.face.crypto import decrypt_template
+from spbe_edge.vision.face.quality import Quality
+from spbe_edge.vision.face.verifier import FrameAnalysis
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
 A = (1.0, 0.0, 0.0)
@@ -218,6 +220,17 @@ async def test_face_cameras_and_health(api: Api) -> None:
 
     assert cameras.json() == [{"lane": "IN-1"}]  # OUT-1 has no face camera
     assert health.json() == {"status": "ok", "db": True, "cameras": {"IN-1": True}}
+
+
+def test_preview_label_tells_the_crew_what_to_fix_in_indonesian() -> None:
+    def label(quality: Quality, live: float = 0.0) -> str:
+        return face_api._label(FrameAnalysis(face_box(), quality, live), CFG.face)
+
+    good = Quality(None, 0.0, 100.0, 120.0)
+    assert label(good, 0.93) == "Siap (live 0.93)"
+    assert label(good, 0.55) == "Bukan wajah asli? (live 0.55)"
+    assert label(Quality("TOO_SMALL", 0.0, 100.0, 120.0)) == "Mendekat ke kamera"
+    assert label(Quality("BLUR", 0.0, 10.0, 120.0)) == "Buram, diam sebentar"
 
 
 async def test_preview_stream_sends_jpeg_parts() -> None:

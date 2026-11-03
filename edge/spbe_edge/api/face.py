@@ -343,15 +343,37 @@ async def face_test(body: VerifyIn, svc: Svc) -> VerifyOut:
     )
 
 
+# what the crew should do, drawn over the preview (cv2.putText: ASCII only)
+HINTS = {
+    "TOO_SMALL": "Mendekat ke kamera",
+    "YAW": "Hadap lurus ke kamera",
+    "DARK": "Terlalu gelap",
+    "BRIGHT": "Terlalu terang",
+    "BLUR": "Buram, diam sebentar",
+}
+
+
+def _label(a: FrameAnalysis, cfg: FaceConfig) -> str:
+    if not a.valid:
+        reason = a.quality.reason if a.quality else None
+        return HINTS.get(reason or "", reason or "")
+    return f"{'Siap' if a.live >= cfg.live_threshold else 'Bukan wajah asli?'} (live {a.live:.2f})"
+
+
 def _draw_face(img: Image, a: FrameAnalysis, cfg: FaceConfig) -> Image:
     view = img.copy()
     if a.face is not None:
         x, y, w, h = a.face.bbox
         good = a.valid and a.live >= cfg.live_threshold
         cv2.rectangle(view, (x, y), (x + w, y + h), (0, 200, 0) if good else (0, 140, 255), 3)
-        label = f"live {a.live:.2f}" if a.valid else (a.quality.reason or "") if a.quality else ""
         cv2.putText(
-            view, label, (x, max(y - 10, 20)), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2
+            view,
+            _label(a, cfg),
+            (x, max(y - 10, 20)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (255, 255, 255),
+            2,
         )
     return view
 

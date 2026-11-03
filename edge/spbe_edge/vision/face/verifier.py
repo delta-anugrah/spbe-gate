@@ -55,6 +55,8 @@ def analyze_frame(
     if not quality.ok:
         return FrameAnalysis(face, quality)
     live = engine.liveness.score(img, face) if engine.liveness else 1.0
+    if not candidates:  # preview, enrollment capture: skip the embedder's ~13 ms a frame
+        return FrameAnalysis(face, quality, live)
     emb = engine.embedder.embed(img, face)
     crew_id, score = None, 0.0
     for cid, templates in candidates.items():

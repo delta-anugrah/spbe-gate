@@ -3,8 +3,8 @@ import time
 import numpy as np
 from helpers import FACE_CFG, ListSource, Scripted, flat, textured
 
-from spbe_edge.vision.face.base import Embedding, Image
-from spbe_edge.vision.face.verifier import verify
+from spbe_edge.vision.face.base import Embedding, FaceBox, FaceEngine, Image
+from spbe_edge.vision.face.verifier import analyze_frame, verify
 
 A, B, NOBODY = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
 
@@ -22,6 +22,22 @@ def frames(tag: int, n: int) -> list[Image]:
 
 def deadline(s: float = 0.3) -> float:
     return time.monotonic() + s
+
+
+class NoEmbedder:
+    name, dim = "none", 3
+
+    def embed(self, img: Image, face: FaceBox) -> Embedding:
+        raise AssertionError("embedded a frame with nobody to compare it with")
+
+
+def test_frame_is_not_embedded_when_there_is_nobody_to_compare_with() -> None:
+    # the preview and the enrollment capture check every frame this way
+    s = Scripted({0: (1, A, 0.95)})
+
+    a = analyze_frame(textured(), {}, FACE_CFG, FaceEngine(s, NoEmbedder(), s))
+
+    assert a.valid and a.live == 0.95 and a.crew_id is None
 
 
 async def test_match_as_soon_as_a_full_window_of_live_frames_votes_for_one_crew() -> None:
