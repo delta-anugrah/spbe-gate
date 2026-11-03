@@ -7,6 +7,7 @@ codes; the tablet turns them into Indonesian text."""
 import asyncio
 import time
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime
 from functools import partial
@@ -149,11 +150,15 @@ def _face_camera(svc: Services, lane: str | None) -> tuple[str, CameraConfig]:
 
 
 async def _capture(svc: Services, camera: CameraConfig) -> list[Image]:
-    """CAPTURE_COUNT frames that pass the quality gate and liveness, CAPTURE_GAP_S apart."""
+    """CAPTURE_COUNT frames that pass the quality gate and liveness, CAPTURE_GAP_S apart. On a
+    timeout the 422 names the most common problem of the faces seen, with the count of frames per
+    reason and the best liveness/sharpness reached (numbers only, no image)."""
     source, cfg = svc.cameras.get(camera), svc.cfg.face
     loop = asyncio.get_running_loop()
     photos: list[Image] = []
-    last_ts, reason = None, "NO_FACE"
+    seen: Counter[str] = Counter()
+    best_live = best_blur = 0.0
+    last_ts = None
     deadline = time.monotonic() + CAPTURE_TIMEOUT_S
     while len(photos) < CAPTURE_COUNT and time.monotonic() < deadline:
         latest = source.latest()
@@ -165,12 +170,21 @@ async def _capture(svc: Services, camera: CameraConfig) -> list[Image]:
         if a.valid and a.live >= cfg.live_threshold:
             photos.append(img)
             await asyncio.sleep(CAPTURE_GAP_S)
-        elif a.quality is None:
-            reason = "NO_FACE"
-        else:
-            reason = a.quality.reason or "NOT_LIVE"
+            continue
+        if a.quality is not None:
+            best_blur = max(best_blur, a.quality.blur)
+        if a.valid:
+            best_live = max(best_live, a.live)
+        seen["NO_FACE" if a.quality is None else a.quality.reason or "NOT_LIVE"] += 1
     if len(photos) < CAPTURE_COUNT:
-        raise EnrollError(reason)
+        faces = {k: n for k, n in seen.items() if k != "NO_FACE"}  # says more than an empty frame
+        raise _problem(
+            422,
+            max(faces, key=faces.__getitem__) if faces else "NO_FACE",
+            frames=dict(seen),
+            best_live=round(best_live, 2),
+            best_blur=round(best_blur),
+        )
     return photos
 
 

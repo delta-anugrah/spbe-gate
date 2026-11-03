@@ -26,8 +26,8 @@ from spbe_edge.vision.face.crypto import decrypt_template
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
 A = (1.0, 0.0, 0.0)
-FACE, NO_FACE = 1, 2  # frame tags understood by the scripted models
-SCRIPT = {FACE: (1, A, 0.95), NO_FACE: (0, A, 0.95)}
+FACE, NO_FACE, LOW_LIVE = 1, 2, 3  # frame tags understood by the scripted models
+SCRIPT = {FACE: (1, A, 0.95), NO_FACE: (0, A, 0.95), LOW_LIVE: (1, A, 0.55)}
 Sessions = async_sessionmaker[AsyncSession]
 
 
@@ -139,6 +139,20 @@ async def test_enroll_says_why_the_camera_never_gave_a_good_photo(api: Api) -> N
 
     assert r.status_code == 422 and r.json()["detail"]["reason"] == "NO_FACE"
     assert len(await api.templates(crew_id)) == 2  # the old templates stay
+
+
+async def test_enroll_failure_names_the_face_problem_with_counts_and_best_scores(
+    api: Api,
+) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(LOW_LIVE, 4) + frames(NO_FACE, 1))  # a face, never live enough
+
+    r = await api.http.post(f"/api/crews/{crew_id}/enroll")
+
+    detail = r.json()["detail"]
+    assert r.status_code == 422 and detail["reason"] == "NOT_LIVE"  # not the last frame's NO_FACE
+    assert detail["frames"] == {"NOT_LIVE": 4, "NO_FACE": 1}
+    assert detail["best_live"] == pytest.approx(0.55) and detail["best_blur"] > 0
 
 
 async def test_enroll_from_uploaded_photos(api: Api) -> None:
