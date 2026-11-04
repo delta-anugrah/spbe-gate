@@ -56,6 +56,7 @@ class CaptureSource:
         self._realtime = realtime  # a video file: play at its own fps, start over at the end
         self.idle_s = idle_s  # set: opened on the first read, closed after idle_s without one
         self.failed = False  # the last open gave no frame (health; reading would open a webcam)
+        self._on = True  # False: switched off on the tablet, closed even while read
         self._read_at = float("-inf")
         self._wanted = threading.Event()  # set by a read: wakes a closed webcam
         self._latest: tuple[Image, datetime] | None = None
@@ -75,6 +76,15 @@ class CaptureSource:
 
     def pause(self) -> None:
         self._playing.clear()
+
+    @property
+    def on(self) -> bool:
+        return self._on
+
+    def switch(self, on: bool) -> None:
+        """Off: closed on the next frame, and kept closed. On: opens again once read."""
+        self._on = on
+        self._wanted.set()  # wakes a grab thread waiting for a reader
 
     def start(self) -> None:
         self._stop.clear()
@@ -102,14 +112,17 @@ class CaptureSource:
                 out.append(frame)
         return out
 
-    def _unread(self) -> bool:
+    def _unwanted(self) -> bool:
+        """Switched off, or (idle_s set) nobody has read a frame for idle_s."""
+        if not self._on:
+            return True
         return self.idle_s is not None and time.monotonic() - self._read_at > self.idle_s
 
     def _wait_for_reader(self) -> bool:
-        """False once stopped. Blocks while an idle-closed webcam has nobody reading it."""
-        while not self._stop.is_set() and self._unread():
+        """False once stopped. Blocks while the camera is unwanted."""
+        while not self._stop.is_set() and self._unwanted():
             self._wanted.clear()
-            if self._unread():  # checked again after clear(): a read in between still wakes us
+            if self._unwanted():  # checked again after clear(): a read in between still wakes us
                 self._wanted.wait()
         return not self._stop.is_set()
 
@@ -117,13 +130,13 @@ class CaptureSource:
         delay = self._backoff[0]
         while self._wait_for_reader():
             cap = self._opener(self.src)
-            frames, idle = 0, False
+            frames, unwanted = 0, False
             if cap.isOpened():
                 delay = self._backoff[0]
                 period = 1 / (cap.get(cv2.CAP_PROP_FPS) or 25.0) if self._realtime else 0.0
                 while not self._stop.is_set():
-                    if self._unread():
-                        idle = True
+                    if self._unwanted():
+                        unwanted = True
                         break
                     ok, frame = cap.read()
                     if not ok:
@@ -136,12 +149,12 @@ class CaptureSource:
                     while not self._playing.wait(0.1):
                         if self._stop.is_set():
                             break
-            if idle:
+            if unwanted:
                 with self._lock:
                     self._latest = None  # a reopened webcam must not hand out an old face
             cap.release()
-            self.failed = not (frames or idle)
-            if idle or (self._realtime and frames):  # idle: wait for a reader; video: loop now
+            self.failed = not (frames or unwanted)
+            if unwanted or (self._realtime and frames):  # wait for a reader; a video loops now
                 continue
             if self._stop.wait(delay):
                 return

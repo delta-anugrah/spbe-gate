@@ -19,6 +19,8 @@ const MESSAGES: Record<string, string> = {
   NO_CONSENT: "Crew belum memberi persetujuan data biometrik",
   NO_ENROLLED_FACE: "Belum ada wajah yang terdaftar",
   NO_FACE_CAMERA: "Kamera wajah tidak ditemukan",
+  CAMERA_OFF: "Kamera wajah sedang dimatikan, nyalakan dulu",
+  CAMERA_NOT_SWITCHABLE: "Kamera ini tidak bisa dimatikan",
   CREW_NOT_FOUND: "Crew tidak ditemukan",
   COMPANY_ROLE_MISMATCH: "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
   TEMPLATE_KEY_MISMATCH: "Kunci template wajah tidak cocok (FACE_TEMPLATE_KEY)",

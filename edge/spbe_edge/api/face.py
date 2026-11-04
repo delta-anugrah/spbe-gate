@@ -27,6 +27,7 @@ from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import CameraConfig, FaceConfig
 from spbe_edge.db.models import Company, Crew, FaceTemplate
 from spbe_edge.devices.base import FrameSource, Image
+from spbe_edge.devices.camera import CaptureSource
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import decrypt_template, encrypt_template
 from spbe_edge.vision.face.enroll import EnrollError, enroll
@@ -89,6 +90,11 @@ class VerifyOut(BaseModel):
 
 class FaceCameraOut(BaseModel):
     lane: str
+    on: bool  # False: switched off on the tablet, the camera stays closed
+
+
+class FaceCameraIn(BaseModel):
+    on: bool
 
 
 def _problem(code: int, reason: str, **extra: object) -> HTTPException:
@@ -149,11 +155,19 @@ def _face_camera(svc: Services, lane: str | None) -> tuple[str, CameraConfig]:
     raise _problem(404, "NO_FACE_CAMERA", lane=lane)
 
 
+def _source(svc: Services, camera: CameraConfig) -> FrameSource:
+    """The camera to read faces from; 409 while it is switched off (no wait for a timeout)."""
+    source = svc.cameras.get(camera)
+    if isinstance(source, CaptureSource) and not source.on:
+        raise _problem(409, "CAMERA_OFF")
+    return source
+
+
 async def _capture(svc: Services, camera: CameraConfig) -> list[Image]:
     """CAPTURE_COUNT frames that pass the quality gate and liveness, CAPTURE_GAP_S apart. On a
     timeout the 422 names the most common problem of the faces seen, with the count of frames per
     reason and the best liveness/sharpness reached (numbers only, no image)."""
-    source, cfg = svc.cameras.get(camera), svc.cfg.face
+    source, cfg = _source(svc, camera), svc.cfg.face
     loop = asyncio.get_running_loop()
     photos: list[Image] = []
     seen: Counter[str] = Counter()
@@ -330,21 +344,43 @@ async def delete_face(crew_id: uuid.UUID, svc: Svc) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _camera_out(svc: Services, lane: str, camera: CameraConfig) -> FaceCameraOut:
+    source = svc.cameras.get(camera)
+    return FaceCameraOut(lane=lane, on=not isinstance(source, CaptureSource) or source.on)
+
+
 @router.get("/face/cameras")
 async def face_cameras(svc: Svc) -> list[FaceCameraOut]:
-    return [FaceCameraOut(lane=lane.id) for lane in svc.cfg.lanes if lane.face_camera is not None]
+    return [
+        _camera_out(svc, lane.id, lane.face_camera)
+        for lane in svc.cfg.lanes
+        if lane.face_camera is not None
+    ]
+
+
+@router.put("/face/cameras/{lane}")
+async def switch_face_camera(lane: str, body: FaceCameraIn, svc: Svc) -> FaceCameraOut:
+    """Off: the camera closes at once and stays closed (its light goes off). On: it opens again
+    when something reads it, like the preview."""
+    lane_id, camera = _face_camera(svc, lane)
+    source = svc.cameras.get(camera)
+    if not isinstance(source, CaptureSource):  # a photo folder: nothing to switch
+        raise _problem(409, "CAMERA_NOT_SWITCHABLE")
+    source.switch(body.on)
+    return _camera_out(svc, lane_id, camera)
 
 
 @router.post("/face/verify")
 async def face_test(body: VerifyIn, svc: Svc) -> VerifyOut:
     """Face test against every enrolled crew (1:N), or only body.crew_ids."""
     _, camera = _face_camera(svc, body.lane)
+    source = _source(svc, camera)
     async with svc.sessions() as s:
         candidates = await _candidates(s, svc, body.crew_ids)
     if not candidates:
         raise _problem(409, "NO_ENROLLED_FACE")
     deadline = time.monotonic() + (body.timeout_s or svc.cfg.timeouts.face_s)
-    r = await verify(svc.cameras.get(camera), candidates, svc.cfg.face, deadline, svc.face)
+    r = await verify(source, candidates, svc.cfg.face, deadline, svc.face)
     crew = None
     if r.crew_id is not None:
         async with svc.sessions() as s:

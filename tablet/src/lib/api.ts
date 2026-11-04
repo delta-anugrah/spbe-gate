@@ -23,6 +23,8 @@ export type VerifyResult = {
   frames_used: number;
 };
 
+export type FaceCamera = { lane: string; on: boolean }; // on false: switched off, stays closed
+
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
@@ -64,7 +66,9 @@ function send(method: string, body: unknown): RequestInit {
 export const edge = {
   crews: () => call<Crew[]>("/crews"),
   companies: () => call<Company[]>("/companies"),
-  faceCameras: () => call<{ lane: string }[]>("/face/cameras"),
+  faceCameras: () => call<FaceCamera[]>("/face/cameras"),
+  setFaceCamera: (lane: string, on: boolean) =>
+    call<FaceCamera>(`/face/cameras/${encodeURIComponent(lane)}`, send("PUT", { on })),
   createCrew: (body: { name: string; role: Role; company_code: string; consent: boolean }) =>
     call<Crew>("/crews", send("POST", body)),
   setConsent: (id: string, consent: boolean) => call<Crew>(`/crews/${id}/consent`, send("PUT", { consent })),

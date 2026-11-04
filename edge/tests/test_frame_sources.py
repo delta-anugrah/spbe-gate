@@ -81,6 +81,30 @@ def test_a_webcam_is_open_only_while_something_reads_it() -> None:
         source.stop()
 
 
+def test_a_switched_off_camera_closes_at_once_and_stays_closed_while_read() -> None:
+    caps: list[FakeCapture] = []
+
+    def opener(_src: int | str) -> FakeCapture:
+        caps.append(FakeCapture(10_000))
+        return caps[-1]
+
+    source = CaptureSource(0, opener=opener, idle_s=60.0)
+    source.start()
+    try:
+        assert _frame_arrives(source) and source.on
+
+        source.switch(False)
+        time.sleep(0.1)  # the grab thread sees it on its next frame, not idle_s later
+        assert caps[0].released and not source.on
+        assert not _frame_arrives(source, timeout=0.3)  # read all along, yet it stays closed
+        assert len(caps) == 1
+
+        source.switch(True)
+        assert _frame_arrives(source) and len(caps) == 2
+    finally:
+        source.stop()
+
+
 def test_video_file_plays_in_real_time_and_loops(tmp_path: Path) -> None:
     path = tmp_path / "clip.mp4"
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"mp4v"), 25.0, (64, 48))

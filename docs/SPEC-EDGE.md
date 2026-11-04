@@ -337,6 +337,7 @@ Auth: gate keeper login PIN → JWT lokal (8 jam). Role: `GATE_KEEPER`, `SITE_SU
 | GET | `/visits` | filter `state`, `date`, `flow` |
 | POST | `/crews/{id}/enroll` | ambil N frame dari kamera lane tertentu / upload foto |
 | GET/POST/PUT/DELETE | `/crews`, `/crews/{id}`, `/crews/{id}/consent`, `/crews/{id}/face` | edge-lokal sampai crew datang dari pusat (sync): daftar, tambah, hapus crew (soft delete; template wajah dihapus permanen), izin biometrik (cabut = wajah dihapus), hapus wajah |
+| GET/PUT | `/face/cameras`, `/face/cameras/{lane}` `{on}` | kamera wajah per lane + saklar on/off dari tablet: off = kamera langsung ditutup dan tetap tertutup (verifikasi/enroll → 409 `CAMERA_OFF`); status di memori, kembali on saat edge restart |
 | POST | `/anpr/hook/{lane}` | event ANPR on-camera (mode camera_http) |
 | GET | `/health` | status DB, device per lane, lag outbox |
 | POST | `/sim/{lane}` | dev only (aktif jika ada driver `sim`): suntik event `rfid` / `loop` / `anpr` / `face` |

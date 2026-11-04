@@ -18,6 +18,7 @@ function initials(name: string): string {
 
 export default function FacePage() {
   const [lane, setLane] = useState<string | null>(null);
+  const [cameraOn, setCameraOn] = useState(true);
   const [crews, setCrews] = useState<Crew[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -29,6 +30,7 @@ export default function FacePage() {
     Promise.all([edge.faceCameras(), edge.companies(), edge.crews()])
       .then(([cameras, companyList, crewList]) => {
         setLane(cameras[0]?.lane ?? null);
+        setCameraOn(cameras[0]?.on ?? true);
         setCompanies(companyList);
         setCrews(crewList);
       })
@@ -59,11 +61,18 @@ export default function FacePage() {
       )}
 
       <div className="columns">
-        <FacePanel lane={lane} result={faceResult} setResult={setFaceResult} onNotice={setNotice} />
+        <FacePanel
+          lane={lane}
+          on={cameraOn}
+          setOn={setCameraOn}
+          result={faceResult}
+          setResult={setFaceResult}
+          onNotice={setNotice}
+        />
         <CrewPanel
           crews={crews}
           companies={companies}
-          lane={lane}
+          lane={cameraOn ? lane : null}
           reload={reloadCrews}
           onNotice={setNotice}
           clearFaceResult={() => setFaceResult(null)}
@@ -75,11 +84,15 @@ export default function FacePage() {
 
 function FacePanel({
   lane,
+  on,
+  setOn,
   result,
   setResult,
   onNotice,
 }: {
   lane: string | null;
+  on: boolean;
+  setOn: (on: boolean) => void;
   result: VerifyResult | null;
   setResult: (r: VerifyResult | null) => void;
   onNotice: (text: string | null) => void;
@@ -101,13 +114,36 @@ function FacePanel({
     }
   }
 
+  // off on the edge itself: the webcam closes at once, whatever else is reading it
+  async function switchCamera() {
+    if (!lane) return;
+    setResult(null);
+    onNotice(null);
+    try {
+      setOn((await edge.setFaceCamera(lane, !on)).on);
+    } catch (e) {
+      onNotice(errorText(e));
+    }
+  }
+
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>Kamera wajah</h2>
-        <span className="muted">Tes wajah crew yang terdaftar</span>
+        <div>
+          <h2>Kamera wajah</h2>
+          <span className="muted">Tes wajah crew yang terdaftar</span>
+        </div>
+        {lane && (
+          <button className={on ? undefined : "primary"} onClick={switchCamera} disabled={testing}>
+            {on ? "Matikan kamera" : "Nyalakan kamera"}
+          </button>
+        )}
       </div>
-      <Viewer src={lane ? facePreviewUrl(lane) : null} label={lane ? `Lane ${lane}` : null} empty="Kamera wajah tidak ditemukan">
+      <Viewer
+        src={lane && on ? facePreviewUrl(lane) : null}
+        label={lane ? `Lane ${lane}` : null}
+        empty={lane ? "Kamera dimatikan" : "Kamera wajah tidak ditemukan"}
+      >
         {result && (
           <span className={`glass ${crew ? "ok" : "bad"}`}>
             {crew ? `Cocok: ${crew.name} (${crew.code})` : message(result.reason)}
@@ -120,7 +156,7 @@ function FacePanel({
         )}
       </Viewer>
       <p className="hint">Kotak hijau: wajah siap. Oranye: ikuti petunjuk di atas kotak.</p>
-      <button className="primary wide" onClick={test} disabled={!lane || testing}>
+      <button className="primary wide" onClick={test} disabled={!lane || !on || testing}>
         {testing ? "Mengenali… lihat ke kamera" : "Tes wajah"}
       </button>
     </section>

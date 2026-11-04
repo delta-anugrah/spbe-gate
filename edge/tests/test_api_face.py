@@ -270,11 +270,20 @@ async def test_face_cameras_and_health(api: Api) -> None:
     cameras = await api.http.get("/api/face/cameras")
     health = await api.http.get("/api/health")
 
-    assert cameras.json() == [{"lane": "IN-1"}]  # OUT-1 has no face camera
+    assert cameras.json() == [{"lane": "IN-1", "on": True}]  # OUT-1 has no face camera
     assert health.json() == {"status": "ok", "db": True, "cameras": {"IN-1": True}}
 
 
-async def test_health_does_not_turn_an_idle_webcam_on(db: Sessions, face_key: bytes) -> None:
+@dataclass
+class WebcamApi:
+    http: httpx.AsyncClient
+    webcam: CaptureSource
+    opened: list[int | str]  # every attempt to open the device
+
+
+@pytest.fixture
+async def webcam_api(db: Sessions, face_key: bytes) -> AsyncIterator[WebcamApi]:
+    """The API over a real CaptureSource whose device never opens: switching and health."""
     opened: list[int | str] = []
 
     def opener(src: int | str) -> cv2.VideoCapture:
@@ -292,13 +301,44 @@ async def test_health_does_not_turn_an_idle_webcam_on(db: Sessions, face_key: by
     transport = httpx.ASGITransport(app=create_app(services, tablet_dir=None))
     try:
         async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
-            health = await http.get("/api/health")
-        await asyncio.sleep(0.2)  # had health read a frame, the grab thread would be opening it
-
-        assert health.json()["cameras"] == {"IN-1": True}  # no failed open: ready
-        assert opened == []  # every page polls health: it must not keep the light on
+            yield WebcamApi(http, webcam, opened)
     finally:
         webcam.stop()
+
+
+async def test_health_does_not_turn_an_idle_webcam_on(webcam_api: WebcamApi) -> None:
+    health = await webcam_api.http.get("/api/health")
+    await asyncio.sleep(0.2)  # had health read a frame, the grab thread would be opening it
+
+    assert health.json()["cameras"] == {"IN-1": True}  # no failed open: ready
+    assert webcam_api.opened == []  # every page polls health: it must not keep the light on
+
+
+async def test_a_switched_off_face_camera_refuses_face_test_and_enrollment(
+    webcam_api: WebcamApi, db: Sessions
+) -> None:
+    http = webcam_api.http
+    async with db() as s:
+        crew_id = await s.scalar(select(m.Crew.id).where(m.Crew.code == "AMT-001"))  # consented
+
+    off = await http.put("/api/face/cameras/IN-1", json={"on": False})
+    listed = await http.get("/api/face/cameras")
+    test = await http.post("/api/face/verify", json={"lane": "IN-1"})
+    enroll = await http.post(f"/api/crews/{crew_id}/enroll?lane=IN-1")
+    on = await http.put("/api/face/cameras/IN-1", json={"on": True})
+
+    assert off.json() == {"lane": "IN-1", "on": False} and listed.json() == [off.json()]
+    for r in (test, enroll):  # at once, not after waiting 15-20 s for a face
+        assert (r.status_code, r.json()["detail"]["reason"]) == (409, "CAMERA_OFF")
+    assert on.json() == {"lane": "IN-1", "on": True} and webcam_api.webcam.on
+
+
+async def test_only_a_real_camera_can_be_switched(api: Api) -> None:
+    r = await api.http.put("/api/face/cameras/IN-1", json={"on": False})  # a scripted source
+    unknown = await api.http.put("/api/face/cameras/XX-9", json={"on": False})
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (409, "CAMERA_NOT_SWITCHABLE")
+    assert unknown.status_code == 404
 
 
 def test_preview_label_tells_the_crew_what_to_fix_in_indonesian() -> None:
