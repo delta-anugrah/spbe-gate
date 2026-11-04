@@ -66,6 +66,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   sekali, dikonfirmasi lewat modal.
 - Truk agen: sampel tabung (berat, uji bocor), nama wakil agen, tanda tangan di layar (PNG di
   folder data edge, OQ #15).
+- Bongkar dan QC tercatat atas nama petugas yang masuk (`user_id`).
 
 ### Logbook (/logbook/)
 

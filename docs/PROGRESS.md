@@ -29,6 +29,28 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Bongkar dan QC mencatat petugas
+
+**1. Result**
+
+- Parameter bongkar dan QC sampling di halaman Proses tersimpan dengan `user_id` petugas yang masuk (dari `x-staff-id` yang dipasang proxy).
+- Docs: STATUS (Proses), SPEC-EDGE §7.
+
+**2. Tests**
+
+| Check                                 | Result                                       |
+| ------------------------------------- | -------------------------------------------- |
+| `make test-web-db`                    | pass: 30 test (bongkar dan QC cek `user_id`) |
+| lint, typecheck, `make check` lainnya | pass, kecuali 5 test logger Windows (T-30)   |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- T-33 (track edge): checklist dan override juga mencatat `x-staff-id`.
+
 ## 2026-11-04 · web · Halaman Petugas
 
 **1. Result**

@@ -52,6 +52,7 @@ export const qcIn = z.object({
 type Flow = "RECEIVING" | "DISPATCH";
 /** Where the signature PNGs go, and the clock that dates their folder. */
 export type Files = { dataDir: string; clock: Clock };
+type By = { by: string }; // the staff who records it (users.id), as the proxy says
 
 const VISITS = `
   SELECT vi.id, vi.flow, vi.state, ve.plate_display AS plate, ve.type AS vehicle_type,
@@ -106,7 +107,7 @@ async function inside(tx: PoolClient, id: string, flow: Flow): Promise<void> {
 export async function recordUnloading(
   pool: Pool,
   id: string,
-  reading: z.infer<typeof readingIn>,
+  reading: z.infer<typeof readingIn> & By,
 ): Promise<Visit> {
   await inTx(pool, async (tx) => {
     await inside(tx, id, "RECEIVING");
@@ -116,10 +117,10 @@ export async function recordUnloading(
     if (reading.phase === "END" && !done.has("START"))
       throw new Problem(HTTP.CONFLICT, "START_FIRST");
     const insert = `INSERT INTO unloading_params
-      (id, visit_id, phase, level_pct, pressure_kgcm2, temp_c, source, ts)
-      VALUES ($1, $2, $3, $4, $5, $6, 'MANUAL', now())`;
+      (id, visit_id, phase, level_pct, pressure_kgcm2, temp_c, source, ts, user_id)
+      VALUES ($1, $2, $3, $4, $5, $6, 'MANUAL', now(), $7)`;
     const values = [reading.phase, reading.level_pct, reading.pressure_kgcm2, reading.temp_c];
-    await tx.query(insert, [newId(), id, ...values]);
+    await tx.query(insert, [newId(), id, ...values, reading.by]);
   });
   return one(pool, id);
 }
@@ -148,7 +149,7 @@ async function saveSignature(files: Files, png: Buffer): Promise<string> {
 export async function recordQc(
   pool: Pool,
   id: string,
-  qc: z.infer<typeof qcIn>,
+  qc: z.infer<typeof qcIn> & By,
   files: Files,
 ): Promise<Visit> {
   const png = signature(qc.signature_png);
@@ -157,10 +158,12 @@ export async function recordQc(
     const taken = "SELECT 1 FROM qc_samplings WHERE visit_id = $1";
     if ((await tx.query(taken, [id])).rowCount)
       throw new Problem(HTTP.CONFLICT, "ALREADY_RECORDED");
-    const insert = `INSERT INTO qc_samplings (id, visit_id, samples, agent_rep_name, signature_ref)
-      VALUES ($1, $2, $3, $4, $5)`;
+    const insert = `INSERT INTO qc_samplings
+      (id, visit_id, samples, agent_rep_name, signature_ref, user_id)
+      VALUES ($1, $2, $3, $4, $5, $6)`;
     const ref = await saveSignature(files, png);
-    await tx.query(insert, [newId(), id, JSON.stringify(qc.samples), qc.agent_rep_name, ref]);
+    const values = [JSON.stringify(qc.samples), qc.agent_rep_name, ref, qc.by];
+    await tx.query(insert, [newId(), id, ...values]);
   });
   return one(pool, id);
 }
