@@ -136,3 +136,10 @@ def test_a_miscount_can_be_counted_again() -> None:
     g.recheck(at(9))  # the gate keeper typed it wrong: back to the exit check
     assert (state(g), g.hold) == (State.EXIT_CHECK, None)
     assert CloseVisit(FILLED, 560, ()) in g.exit(at(12), 560)
+
+
+def test_a_vehicle_blocked_while_inside_can_still_leave() -> None:
+    g = lane()
+    blocked = VehicleRef(SKID.id, SKID.plate, SKID.type, blocked=True, kir_expired=True)
+
+    assert LoadVisit(blocked) in identified(g, blocked) and state(g) is State.VISIT_CHECK

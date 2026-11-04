@@ -12,9 +12,10 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, cast
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -70,8 +71,16 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _ref(v: Vehicle | None) -> VehicleRef | None:
-    return VehicleRef(v.id, v.plate_display, v.type) if v else None
+def _today(svc: Services) -> date:
+    return _now().astimezone(ZoneInfo(svc.cfg.site.timezone)).date()
+
+
+def _ref(v: Vehicle | None, svc: Services) -> VehicleRef | None:
+    """The vehicle as the gate decides on it; a KIR is valid through its last day (site time)."""
+    if v is None:
+        return None
+    kir_expired = v.kir_valid_until is not None and v.kir_valid_until < _today(svc)
+    return VehicleRef(v.id, v.plate_display, v.type, v.status == "BLOCKED", kir_expired)
 
 
 class LaneService:
@@ -308,7 +317,20 @@ class LaneService:
         camera = self.svc.cameras.get(self.lane.face_camera)
         deadline = time.monotonic() + self.svc.cfg.timeouts.face_s
         r = await verify(camera, templates, self.svc.cfg.face, deadline, self.svc.face)
-        crew = next((CrewRef(c.id, c.code, c.name) for c in crews if str(c.id) == r.crew_id), None)
+        today = _today(self.svc)
+        crew = next(
+            (
+                CrewRef(
+                    c.id,
+                    c.code,
+                    c.name,
+                    c.license_valid_until is not None and c.license_valid_until < today,
+                )
+                for c in crews
+                if str(c.id) == r.crew_id
+            ),
+            None,
+        )
         return r.reason, crew, r.score, r.live_score
 
     async def _read_plate(self, attempt: uuid.UUID | None) -> None:
@@ -319,7 +341,7 @@ class LaneService:
         if r is None:
             return  # no plate in view: the tag decides, flagged ANPR_MISS
         async with self.svc.sessions() as s:
-            vehicle = _ref(await repo.vehicle_by_plate_key(s, r.key))
+            vehicle = _ref(await repo.vehicle_by_plate_key(s, r.key, blocked=True), self.svc)
         async with self._lock:
             if self.attempt_id == attempt:
                 await self._apply(self.machine.plate(_now(), r.plate, vehicle))
@@ -509,7 +531,7 @@ async def rfid(lane_id: str, body: RfidIn, svc: Svc) -> LaneOut:
     """A tag read: a desk reader typing into the tablet, until the gate reader's driver."""
     lane, epc = _lane(svc, lane_id), _epc(body.epc)
     async with svc.sessions() as s:
-        vehicle = _ref(await repo.vehicle_by_epc(s, epc))
+        vehicle = _ref(await repo.vehicle_by_epc(s, epc, blocked=True), svc)
     await lane.act(lambda m, now: m.rfid(now, epc, vehicle))
     return _out(lane)
 
@@ -521,7 +543,7 @@ async def plate(lane_id: str, body: PlateIn, svc: Svc) -> LaneOut:
     if (p := normalize(body.plate)) is None:
         raise HTTPException(422, {"reason": "BAD_PLATE"})
     async with svc.sessions() as s:
-        vehicle = _ref(await repo.vehicle_by_plate_key(s, p.key))
+        vehicle = _ref(await repo.vehicle_by_plate_key(s, p.key, blocked=True), svc)
     await lane.act(lambda m, now: m.plate(now, p.display, vehicle))
     return _out(lane)
 
@@ -542,7 +564,7 @@ async def plate_photo(
     if r is None:
         raise HTTPException(422, {"reason": "NO_PLATE_IN_PHOTO"})
     async with svc.sessions() as s:
-        vehicle = _ref(await repo.vehicle_by_plate_key(s, r.plate.key))
+        vehicle = _ref(await repo.vehicle_by_plate_key(s, r.plate.key, blocked=True), svc)
 
     def check(m: LaneIn) -> None:
         if m.state is not State.IDLE and not m._identifying():

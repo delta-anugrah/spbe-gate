@@ -241,3 +241,45 @@ def test_an_unanswered_checklist_holds_after_checklist_s_and_can_be_resumed() ->
     g.override(at(310), "allow", "gate keeper tadi ke toilet")
 
     assert state(g) is State.CHECKLIST and g.tick(at(311)) == []  # a fresh checklist_s
+
+
+# --- what the registers say about the vehicle and its crew --------------------------------------
+
+BLOCKED = VehicleRef(SKID.id, SKID.plate, SKID.type, blocked=True)
+OLD_KIR = VehicleRef(SKID.id, SKID.plate, SKID.type, kir_expired=True)
+NO_SIM = CrewRef(AMT.id, AMT.code, AMT.name, license_expired=True)
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_a_blocked_vehicle_holds_and_cannot_be_allowed(enforcement: str) -> None:
+    g = lane(enforcement)
+    identified(g, BLOCKED)
+
+    assert (state(g), g.hold, g.resume) == (State.HOLD, "VEHICLE_BLOCKED", None)
+    with pytest.raises(ValueError, match="NOTHING_TO_ALLOW"):
+        g.override(at(5), "allow", "sopir minta lewat saja")
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_an_expired_kir_holds_until_the_gate_keeper_allows_it(enforcement: str) -> None:
+    g = lane(enforcement)
+    identified(g, OLD_KIR)
+    held = g.documents(at(1), [SPA])
+
+    assert (state(g), g.hold) == (State.HOLD, "KIR_EXPIRED")
+    assert not any(isinstance(e, CheckFace) for e in held)
+    again = g.override(at(5), "allow", "KIR sedang diperpanjang, surat ada")
+    assert LoadDocuments(OLD_KIR) in again  # the documents once more, this time on to the face
+    g.documents(at(6), [SPA])
+    assert (state(g), g.document, g.flags) == (State.FACE_CHECK, SPA, ["KIR_EXPIRED", "OVERRIDE"])
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_an_amt_with_an_expired_licence_holds_after_the_face_matches(enforcement: str) -> None:
+    g = lane(enforcement)
+    at_face_check(g)
+
+    g.face(at(2), "MATCH", NO_SIM)
+    assert (state(g), g.hold, g.crew) == (State.HOLD, "LICENSE_EXPIRED", NO_SIM)
+    g.override(at(5), "allow", "SIM baru sudah diambil, fotokopi ada")
+    assert state(g) is State.CHECKLIST

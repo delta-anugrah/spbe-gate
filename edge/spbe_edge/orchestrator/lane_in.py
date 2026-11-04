@@ -48,6 +48,8 @@ class VehicleRef:
     id: uuid.UUID
     plate: str
     type: str  # SKID_TANK | AGENT_TRUCK
+    blocked: bool = False  # status BLOCKED in the register: never let in
+    kir_expired: bool = False  # roadworthiness (KIR) past its date
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,7 @@ class CrewRef:
     id: uuid.UUID
     code: str
     name: str
+    license_expired: bool = False  # driving licence (SIM) past its date
 
 
 @dataclass(frozen=True)
@@ -190,6 +193,9 @@ class LaneIn:
         """The vehicle's OPEN documents valid now, earliest first (repo.active_documents)."""
         if self.state is not State.DOC_CHECK:
             return []
+        v = self.vehicle
+        if v is not None and v.kir_expired and "KIR_EXPIRED" not in self.flags:
+            return self._stop(now, "KIR_EXPIRED", State.DOC_CHECK)  # allowed: flagged, look again
         after = State.FACE_CHECK if self.rules.face_required else State.CHECKLIST
         if not docs:
             return self._stop(now, "DOC_NOT_FOUND", after)
@@ -211,6 +217,8 @@ class LaneIn:
         self.face_result = FaceResult(reason, score, live)
         if reason == "MATCH":
             self.crew = crew
+            if crew is not None and crew.license_expired:
+                return self._stop(now, "LICENSE_EXPIRED", State.CHECKLIST)
             return self._go(now, State.CHECKLIST)
         return self._stop(now, FACE_CODES.get(reason, "FACE_MISMATCH"), State.CHECKLIST)
 
@@ -306,6 +314,8 @@ class LaneIn:
     ) -> list[Effect]:
         self.vehicle = vehicle
         self.hold = self.resume = None
+        if (refused := self._refused(vehicle)) is not None:
+            return self._stop(now, refused, None)
         after = self._after_identity()
         if doubt is not None:
             return self._stop(now, doubt, after)
@@ -313,6 +323,10 @@ class LaneIn:
 
     def _after_identity(self) -> State:
         return State.DOC_CHECK
+
+    def _refused(self, vehicle: VehicleRef) -> str | None:
+        """A known vehicle that may not come in at all, whatever the gate keeper says."""
+        return "VEHICLE_BLOCKED" if vehicle.blocked else None
 
     def _stop(self, now: datetime, code: str, resume: State | None) -> list[Effect]:
         """A problem: a HOLD for the gate keeper, or in warn mode a flag and on to `resume`."""

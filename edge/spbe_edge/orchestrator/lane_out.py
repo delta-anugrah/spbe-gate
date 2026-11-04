@@ -12,6 +12,7 @@ from spbe_edge.orchestrator.lane_in import (
     LaneIn,
     LoadVisit,
     State,
+    VehicleRef,
     VisitRef,
 )
 
@@ -67,6 +68,9 @@ class LaneOut(LaneIn):
 
     def _after_identity(self) -> State:
         return State.VISIT_CHECK
+
+    def _refused(self, vehicle: VehicleRef) -> str | None:
+        return None  # blocked while inside, or its KIR expired: it still has to get out
 
     def _entering(self, to: State) -> list[Effect]:
         if to is State.VISIT_CHECK and self.vehicle is not None:
