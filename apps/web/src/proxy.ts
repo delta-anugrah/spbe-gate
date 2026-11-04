@@ -1,10 +1,28 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { securityHeaders } from "./platform/headers";
 import { isSourceMapPath } from "./platform/source-map-guard";
+import { authorize } from "./server/auth-gate";
+import { STAFF_HEADER } from "./server/session";
 
 const NOT_FOUND = 404;
 
-export function proxy(request: NextRequest): NextResponse {
+/** The request on its way, told who signed in (only the proxy sets the staff header) and its CSP nonce. */
+function pass(
+  request: NextRequest,
+  staff: string | null,
+  csp: string,
+  nonce: string,
+): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  // Next reads the nonce from the request CSP and puts it on its own scripts.
+  requestHeaders.set("Content-Security-Policy", csp);
+  requestHeaders.delete(STAFF_HEADER);
+  if (staff) requestHeaders.set(STAFF_HEADER, staff);
+  return NextResponse.next({ request: { headers: requestHeaders } });
+}
+
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   // Source maps are private (they are moved out after the build); this answers 404 for any that is asked for.
   if (isSourceMapPath(request.nextUrl.pathname))
     return new NextResponse(null, { status: NOT_FOUND });
@@ -14,11 +32,11 @@ export function proxy(request: NextRequest): NextResponse {
   const headers = securityHeaders(nonce, {
     development,
   });
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-nonce", nonce);
-  // Next reads the nonce from the request CSP and puts it on its own scripts.
-  requestHeaders.set("Content-Security-Policy", headers["Content-Security-Policy"] ?? "");
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const staff = await authorize(request);
+  const response =
+    staff instanceof NextResponse
+      ? staff
+      : pass(request, staff, headers["Content-Security-Policy"] ?? "", nonce);
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
   return response;
 }
@@ -26,6 +44,8 @@ export function proxy(request: NextRequest): NextResponse {
 export const config = {
   matcher: [
     "/(.*)\\.map",
+    // every API call, prefetch headers or not: none may skip the sign-in check
+    "/api/:path*",
     {
       // client-errors is left out: the proxy would buffer its body up to 10 MB before the route's own 16 KiB cap.
       source: "/((?!_next/static|_next/image|favicon.ico|client-errors$).*)",

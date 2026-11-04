@@ -9,7 +9,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Logbook, Absen Face ID, Daftar Face ID, Plat, Perusahaan, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
-- **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), login petugas, sinkron ke pusat,
+- **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), sinkron ke pusat,
   dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
   Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
@@ -22,7 +22,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                |
 | M2 Bus & device sim  | belum    | baru `file_source` (kamera dari folder foto) dan kamera video/webcam                                                                                                                                     |
 | M3 Orchestrator      | sebagian | lane IN dan OUT: state machine tanpa I/O (40 test) + service yang mencatat attempt, visit, GR/GI dan logbook. Belum: 16 skenario YAML, tools/sim.py, outbox                                              |
-| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 9 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
+| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 9 halaman tablet, edge menyajikan tablet di `/`. login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi |
 | M5 Face              | hampir   | semua kecuali service face lewat bus (menunggu M2). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                           |
 | M6 ANPR              | sebagian | aturan plat Indonesia, OCR, voting multi-frame. Belum: publish ke bus, mode `camera_http`, model deteksi plat (YOLOX)                                                                                    |
 | M7–M11               | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                      |
@@ -128,6 +128,14 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal WIB.
 - Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Batalkan hanya
   untuk dokumen yang belum dipakai. Aturannya sama dengan yang dipakai gate untuk mencari dokumen.
+
+### Login petugas
+
+- Semua halaman wajib masuk dengan kode petugas + PIN (6–8 angka); sesi 8 jam. Supervisor pertama
+  (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
+- Gate keeper: Gate, Proses, Logbook, Absen (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
+  halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
+- Percobaan PIN dibatasi 5 per kode per 5 menit. Halaman Petugas (tambah, ganti PIN) menyusul.
 
 ### Edge & tablet
 

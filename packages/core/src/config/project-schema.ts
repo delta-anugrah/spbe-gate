@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const SECRET_MIN = 32; // the length of an HMAC-SHA256 key
+
 // Project-owned: add this project's env keys here and in .env.example; copier update keeps this file.
 export const projectEnvSchema = z.object({
   // The edge's processing service (FastAPI: cameras, ANPR, face, gate lanes); the web app forwards the /api routes it does not answer to it.
@@ -8,4 +10,8 @@ export const projectEnvSchema = z.object({
   DATABASE_URL: z.string().min(1).default("postgresql://postgres@127.0.0.1:5432/spbe_edge"),
   // Files the DB refers to (QC signatures); relative to the web app's working directory unless absolute.
   SPBE_DATA_DIR: z.string().min(1).default("data"),
+  // Signs the staff sessions (8 h cookies); prod refuses the change-me placeholder.
+  SESSION_SECRET: z.string().min(SECRET_MIN).default("change-me-local-session-secret-0123456789"),
+  // The first supervisor's PIN (code SPV-001), used while the edge has no supervisor; empty: none.
+  SUPERVISOR_PIN: z.union([z.literal(""), z.string().regex(/^\d{6,8}$/)]).default(""),
 });

@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
-import { edge } from "@/lib/api";
+import { edge, type Staff } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { TIME, WEEKDAY } from "@/lib/format";
+import { GATE_KEEPER_PAGES } from "@/lib/pages";
 import { usePoll } from "@/lib/use-poll";
 
 import { type View, VIEWS } from "./views";
@@ -28,15 +29,30 @@ function useNow(): Date | null {
   return ms === null ? null : new Date(ms);
 }
 
-function Rail({ view }: { view: View }) {
+/** Who signed in; null until known (the proxy has already let only a signed-in staff in). */
+function useStaff(): Staff | null {
+  const [staff, setStaff] = useState<Staff | null>(null);
+  useEffect(() => {
+    edge
+      .me()
+      .then(setStaff)
+      .catch(() => setStaff(null));
+  }, []);
+  return staff;
+}
+
+function Rail({ view, staff }: { view: View; staff: Staff | null }) {
   const t = useTranslations("shell");
+  const views = VIEWS.filter(
+    (v) => staff?.role === "SITE_SUPERVISOR" || GATE_KEEPER_PAGES.includes(v.href),
+  );
   return (
     // Plain <a>: a full page load closes the camera stream of the page being left.
     <nav className="rail" aria-label={t("pages")}>
       <span className="logo" aria-hidden="true">
         {t("logo")}
       </span>
-      {VIEWS.map((v) => (
+      {views.map((v) => (
         <a key={v.id} href={v.href} aria-current={v.id === view ? "page" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             {v.icon}
@@ -48,7 +64,22 @@ function Rail({ view }: { view: View }) {
   );
 }
 
-function StatusRow() {
+function StaffMenu({ staff }: { staff: Staff | null }) {
+  const t = useTranslations("shell");
+  const roles = useTranslations("staffRole");
+  if (staff === null) return null;
+  const signOut = () => void edge.logout().finally(() => window.location.assign("/login"));
+  return (
+    <span className="status">
+      {t("staff", { name: staff.name, role: roles(staff.role) })}
+      <button type="button" onClick={signOut}>
+        {t("logout")}
+      </button>
+    </span>
+  );
+}
+
+function StatusRow({ staff }: { staff: Staff | null }) {
   const t = useTranslations("shell");
   const now = useNow();
   const [health] = usePoll(edge.health, HEALTH_POLL_MS);
@@ -72,6 +103,7 @@ function StatusRow() {
           </>
         )}
       </span>
+      <StaffMenu staff={staff} />
     </div>
   );
 }
@@ -88,15 +120,16 @@ export function Shell({
   children: ReactNode;
 }) {
   const t = useTranslations("shell");
+  const staff = useStaff();
   return (
     <>
-      <Rail view={view} />
+      <Rail view={view} staff={staff} />
       <header className="topbar">
         <div className="title">
           <h1>{title}</h1>
           <span className="muted">{t("subtitle", { site: t("site"), subtitle })}</span>
         </div>
-        <StatusRow />
+        <StatusRow staff={staff} />
       </header>
       <main className="view">{children}</main>
     </>

@@ -894,3 +894,13 @@ input[type="file"] {
 .log-steps li {
   margin-bottom: 2px;
 }
+
+/* ---- sign-in: one panel, no rail; the staff and sign-out in the status row ---- */
+.login {
+  max-width: 26rem;
+  margin: 12vh auto 0;
+}
+.status button {
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}

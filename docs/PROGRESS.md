@@ -29,6 +29,39 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · web · Login petugas (PIN) dan peran
+
+**1. Result**
+
+- Semua halaman dan /api wajib masuk: kode petugas + PIN (argon2), cookie sesi HMAC 8 jam (httpOnly, SameSite=Strict); percobaan PIN dibatasi 5 per kode per 5 menit.
+- Peran di `apps/web/src/server/access.ts`: gate keeper (Gate, Proses, Logbook, Absen; mengubah lajur, bongkar/QC, cek wajah, kamera, ANPR) dan supervisor (semua). Untuk /api proxy juga mengecek ke DB, jadi petugas yang dinonaktifkan langsung tertolak.
+- Proxy meneruskan id petugas ke layanan proses (`x-staff-id`, kiriman klien dibuang); /api punya matcher sendiri supaya header prefetch tidak bisa melewati cek.
+- Env baru `SESSION_SECRET` dan `SUPERVISOR_PIN` (supervisor pertama SPV-001).
+- Docs: SPEC-EDGE §7 (Auth), STATUS, README, TODO (T-3, T-21, T-31, T-33).
+
+**2. Tests**
+
+| Check                                                                                                | Result                                                 |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `make test-web-db`                                                                                   | pass: 27 test (3 baru: login)                          |
+| `make test`                                                                                          | fail: 5 test logger Windows (T-30); 259 lulus (5 baru) |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, check-env-example, `next build`   | pass                                                   |
+| curl ke server tes: tanpa sesi, header prefetch, cookie palsu, gate keeper 403, nonaktif 401, keluar | pass: 22 kasus                                         |
+| Chrome headless: masuk, kembali ke halaman yang diminta, menu per peran, Keluar, PIN salah           | pass                                                   |
+
+**3. Needed from you**
+
+- [ ] Isi `SESSION_SECRET` (acak, minimal 32 karakter) dan `SUPERVISOR_PIN` di env edge; kosongkan `SUPERVISOR_PIN` setelah supervisor pertama masuk.
+
+**4. Next**
+
+- Halaman Petugas (tambah, ganti PIN, nonaktifkan).
+- T-33 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
+
+**Decisions**
+
+- Sesi berupa cookie bertanda tangan HMAC, bukan JWT (SPEC-EDGE §7 diperbarui): layanan proses tidak memeriksa token sendiri, proxy yang meneruskan id petugas.
+
 ## 2026-11-04 · web · SIM crew (T-3)
 
 **1. Result**

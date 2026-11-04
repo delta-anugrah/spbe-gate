@@ -2,6 +2,10 @@
 
 export type Role = "AMT" | "DRIVER";
 
+export type StaffRole = "GATE_KEEPER" | "SITE_SUPERVISOR";
+
+export type Staff = { id: string; code: string; name: string; role: StaffRole };
+
 export type Crew = {
   id: string;
   code: string;
@@ -181,7 +185,9 @@ export class ApiError extends Error {
 }
 
 const HTTP_NO_CONTENT = 204;
+const HTTP_UNAUTHORIZED = 401;
 const HTTP_UNPROCESSABLE = 422;
+const LOGIN = "/auth/login";
 
 function reasonOf(body: unknown, status: number): string {
   const detail = (body as { detail?: unknown } | null)?.detail;
@@ -191,6 +197,9 @@ function reasonOf(body: unknown, status: number): string {
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api${path}`, init);
+  // the session ran out or the staff was switched off: sign in again, then come back here
+  if (res.status === HTTP_UNAUTHORIZED && path !== LOGIN)
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
   if (!res.ok)
     throw new ApiError(res.status, reasonOf(await res.json().catch(() => null), res.status));
   return (res.status === HTTP_NO_CONTENT ? undefined : await res.json()) as T;
@@ -201,6 +210,9 @@ function send(method: string, body: unknown): RequestInit {
 }
 
 export const edge = {
+  login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
+  logout: () => call<void>("/auth/logout", { method: "POST" }),
+  me: () => call<Staff>("/auth/me"),
   crews: () => call<Crew[]>("/crews"),
   crewLicenses: () => call<CrewLicense[]>("/crews/licenses"),
   setCrewLicense: (id: string, body: Omit<CrewLicense, "id">) =>

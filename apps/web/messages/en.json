@@ -36,6 +36,8 @@
     "wib": "WIB",
     "site": "SPBE-DEMO",
     "subtitle": "{site} · {subtitle}",
+    "staff": "{name} · {role}",
+    "logout": "Sign out",
     "nav": {
       "gate": "Gate",
       "process": "Process",
@@ -70,6 +72,19 @@
   "vehicleType": {
     "SKID_TANK": "Skid tank",
     "AGENT_TRUCK": "Agent truck"
+  },
+  "staffRole": {
+    "GATE_KEEPER": "Gate keeper",
+    "SITE_SUPERVISOR": "Supervisor"
+  },
+  "login": {
+    "title": "Sign in",
+    "hint": "Your staff code and PIN (6–8 digits). A session lasts one shift (8 hours).",
+    "code": "Staff code",
+    "codePlaceholder": "Staff code, e.g. GK-001",
+    "pin": "PIN",
+    "signIn": "Sign in",
+    "signingIn": "Checking…"
   },
   "companyKind": {
     "TRANSPORTER": "Transporter",
@@ -137,6 +152,10 @@
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (AMT at a transporter, driver at an agent)",
     "TEMPLATE_KEY_MISMATCH": "Face template key does not match (FACE_TEMPLATE_KEY)",
     "INVALID_INPUT": "Incomplete or invalid input",
+    "NOT_SIGNED_IN": "Please sign in first",
+    "NOT_ALLOWED": "Your role may not do this",
+    "WRONG_PIN": "Wrong staff code or PIN",
+    "TOO_MANY_TRIES": "Too many tries for this code, wait 5 minutes",
     "UNKNOWN_SOURCE": "Unknown camera or video source",
     "NO_ANPR_MODELS": "ANPR models missing (run make models)",
     "NOT_A_VIDEO": "This source is a live camera, it cannot be paused",

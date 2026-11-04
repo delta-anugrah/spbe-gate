@@ -6,12 +6,13 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 ## Now
 
 - [ ] T-1 Push `dev` (8 commit lokal, pesannya sudah ditulis ulang tanpa atribusi; versi lama di branch chore/dev-backup-before-reword, hapus setelah push), lalu PR chore/adopt-project-template ke `dev` ([ADR 0001](adr/0001-template-and-process-split.md))
-- [ ] T-3 Fitur pendaftaran yang belum ada: AMT ↔ skid tank (AMT transportir lain yang boleh membawa skid tank itu); petugas + login PIN (M4) ([TASKS](TASKS.md))
+- [ ] T-3 Fitur pendaftaran yang belum ada: AMT ↔ skid tank (AMT transportir lain yang boleh membawa skid tank itu, menunggu OQ #5); halaman Petugas (tambah, ganti PIN, nonaktifkan; login sudah ada) ([TASKS](TASKS.md))
 - [ ] T-4 Laptop dev Windows: python3.exe di PATH (hard link ke python.exe di folder Python312; `make ai-lint` memanggilnya lewat Node, jadi skrip bash tidak cukup), integrasi fnm di `~/.bashrc` (Node 26.12.1 dari `.nvmrc`), `make`, `uv`, `pnpm` dan `gitleaks` di PATH (gitleaks terpasang lewat WinGet tapi foldernya tidak di PATH, jadi hook pre-commit gagal; yang lain tidak ada di bash, cmd maupun PowerShell; sementara pakai perintah target-nya langsung, lihat skill `new-worktree`), Docker untuk `make ci` ([README](../README.md))
 
 ## Next
 
-- [ ] T-31 `make e2e`: halaman memanggil /api, jadi Playwright perlu edge uji (kamera dari foto, Postgres sementara) di webServer; Chromium Playwright belum terpasang di laptop dev
+- [ ] T-33 **Track edge:** catat petugas di checklist dan override: layanan proses menerima `x-staff-id` dari proxy web app dan menyimpannya sebagai `user_id` (`edge/spbe_edge/api/lanes.py`)
+- [ ] T-31 `make e2e`: halaman memanggil /api, jadi Playwright perlu edge uji (kamera dari foto, Postgres sementara) di webServer; Chromium Playwright belum terpasang di laptop dev; tes juga perlu masuk dulu (petugas uji)
 - [ ] T-5 **Absen dicatat sebagai apa?** Halaman Absen hanya menampilkan hasil cek, belum menyimpan riwayat. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya ikut tersinkron ke pusat
 - [ ] T-6 **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-7 **Integrasi kode:** `main` baru berisi blueprint; perbarui `main` dari `dev` (PR) saat siap
@@ -31,7 +32,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 - [ ] T-19 **M2:** event bus, `rfid_sim`, `io_sim`, aturan RFID, safety palang di driver IO, `Clock` ([TASKS](TASKS.md))
 - [ ] T-20 **M3:** 16 skenario YAML + simulator (tools/sim.py), outbox dalam transaksi yang sama ([TASKS](TASKS.md))
-- [ ] T-21 **M4:** login PIN/JWT, Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint tulis ([TASKS](TASKS.md))
+- [ ] T-21 **M4:** Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint tulis ([TASKS](TASKS.md))
 - [ ] T-22 **M5:** service face lewat bus; **M6:** publish `anpr` ke bus, mode `camera_http` ([TASKS](TASKS.md))
 - [ ] T-23 **M7:** driver RTSP, Modbus TCP, Chainway UR4, health per device ([TASKS](TASKS.md))
 - [ ] T-24 **M8:** sync edge ↔ pusat (outbox uplink, downlink master dan dokumen) ([TASKS](TASKS.md))

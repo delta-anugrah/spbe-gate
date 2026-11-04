@@ -36,6 +36,8 @@
     "wib": "WIB",
     "site": "SPBE-DEMO",
     "subtitle": "{site} · {subtitle}",
+    "staff": "{name} · {role}",
+    "logout": "Keluar",
     "nav": {
       "gate": "Gate",
       "process": "Proses",
@@ -70,6 +72,19 @@
   "vehicleType": {
     "SKID_TANK": "Skid tank",
     "AGENT_TRUCK": "Truk agen"
+  },
+  "staffRole": {
+    "GATE_KEEPER": "Gate keeper",
+    "SITE_SUPERVISOR": "Supervisor"
+  },
+  "login": {
+    "title": "Masuk",
+    "hint": "Kode petugas dan PIN (6–8 angka). Sesi berlaku satu shift (8 jam).",
+    "code": "Kode petugas",
+    "codePlaceholder": "Kode petugas, mis. GK-001",
+    "pin": "PIN",
+    "signIn": "Masuk",
+    "signingIn": "Memeriksa…"
   },
   "companyKind": {
     "TRANSPORTER": "Transportir",
@@ -137,6 +152,10 @@
     "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
     "TEMPLATE_KEY_MISMATCH": "Kunci template wajah tidak cocok (FACE_TEMPLATE_KEY)",
     "INVALID_INPUT": "Isian belum lengkap atau tidak valid",
+    "NOT_SIGNED_IN": "Silakan masuk dulu",
+    "NOT_ALLOWED": "Peran Anda tidak boleh melakukan ini",
+    "WRONG_PIN": "Kode petugas atau PIN salah",
+    "TOO_MANY_TRIES": "Terlalu banyak percobaan untuk kode ini, tunggu 5 menit",
     "UNKNOWN_SOURCE": "Sumber kamera/video tidak dikenal",
     "NO_ANPR_MODELS": "Model ANPR belum ada (jalankan make models)",
     "NOT_A_VIDEO": "Sumber ini kamera langsung, tidak bisa dijeda",

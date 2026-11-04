@@ -1,5 +1,7 @@
+import { hash } from "@node-rs/argon2";
 import { newId, systemClock } from "@spbe-gate/core";
 
+import type { Staff, StaffRole } from "../lib/api";
 import { db } from "./db";
 import { Problem } from "./http";
 import type { NormalizePlate } from "./plates";
@@ -19,6 +21,14 @@ export const testPlates: NormalizePlate = (text) => {
   const display = text.toUpperCase();
   return Promise.resolve(text === "-" ? null : { display, key: display.replaceAll(" ", "") });
 };
+
+/** A new staff in service with this PIN, as the staff page saves one. */
+export async function newStaff(role: StaffRole, pin: string): Promise<Staff> {
+  const staff = { id: newId(), code: `T-${unique()}`, name: "Petugas Uji", role };
+  const sql = "INSERT INTO users (id, code, name, role, pin_hash) VALUES ($1, $2, $3, $4, $5)";
+  await db().query(sql, [staff.id, staff.code, staff.name, staff.role, await hash(pin)]);
+  return staff;
+}
 
 /** A new AMT of TRP-001 without a face, as the edge's crew registration writes it. */
 export async function newCrew(): Promise<string> {
