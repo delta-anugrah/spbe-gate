@@ -24,5 +24,7 @@ edge/.pgtest/
 # client gate videos (ANPR test input) and UI reference material: local only
 video/
 ui-ref/
+# the client's proposal deck, marked confidential (not to be reproduced or redistributed)
+docs/ref/
 
 .env
