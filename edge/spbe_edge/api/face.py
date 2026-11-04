@@ -30,7 +30,7 @@ from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import decrypt_template, encrypt_template
-from spbe_edge.vision.face.enroll import EnrollError, enroll
+from spbe_edge.vision.face.enroll import EnrollError, Template, enroll
 from spbe_edge.vision.face.verifier import FrameAnalysis, analyze_frame, verify
 
 router = APIRouter()
@@ -64,6 +64,7 @@ class CrewIn(BaseModel):
     role: Literal["AMT", "DRIVER"]
     company_code: str
     consent: bool
+    face_token: str | None = None  # POST /face/drafts: the face captured first, saved with it
 
 
 class ConsentIn(BaseModel):
@@ -71,6 +72,15 @@ class ConsentIn(BaseModel):
 
 
 class EnrollOut(BaseModel):
+    templates: int
+
+
+class FaceDraftIn(BaseModel):
+    consent: bool  # asked before the face is taken (UU PDP)
+
+
+class FaceDraftOut(BaseModel):
+    token: str  # for POST /crews, once, within drafts.TTL_S
     templates: int
 
 
@@ -202,6 +212,36 @@ async def _capture(svc: Services, camera: CameraConfig) -> list[Image]:
     return photos
 
 
+async def _face_templates(
+    svc: Services, lane: str | None, photos: list[UploadFile] | None = None
+) -> list[Template]:
+    """From uploaded photos, or else from CAPTURE_COUNT good frames of the lane's face camera."""
+    try:
+        if photos:
+            images = [_decode(await p.read()) for p in photos]
+        else:
+            images = await _capture(svc, _face_camera(svc, lane)[1])
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(None, enroll, images, svc.face, svc.cfg.face)
+    except EnrollError as e:
+        raise _problem(422, e.reason, photo=e.photo) from e
+
+
+def _add_templates(
+    s: AsyncSession, svc: Services, crew_id: uuid.UUID, templates: Sequence[Template]
+) -> None:
+    for t in templates:
+        blob = encrypt_template(t.embedding.astype(np.float32).tobytes(), svc.face_key, crew_id)
+        s.add(
+            FaceTemplate(
+                crew_id=crew_id,
+                model_name=svc.face.embedder.name,
+                embedding_enc=blob,
+                quality=t.quality,
+            )
+        )
+
+
 def _decode(data: bytes) -> Image:
     if len(data) > MAX_UPLOAD_BYTES:
         raise _problem(413, "PHOTO_TOO_LARGE")
@@ -254,21 +294,40 @@ async def list_crews(svc: Svc) -> list[CrewOut]:
 
 @router.post("/crews", status_code=status.HTTP_201_CREATED)
 async def create_crew(body: CrewIn, svc: Svc) -> CrewOut:
-    """Edge-local crew creation, for development until crews arrive from central (sync)."""
-    async with svc.sessions() as s, s.begin():
-        company = await s.scalar(
-            select(Company).where(Company.code == body.company_code, Company.deleted_at.is_(None))
-        )
-        if company is None or company.kind != COMPANY_KIND[body.role]:
-            raise _problem(422, "COMPANY_ROLE_MISMATCH")
-        crew = Crew(
-            code=await _next_code(s, body.role),
-            name=body.name.strip(),
-            role=body.role,
-            company_id=company.id,
-            consent_at=datetime.now(UTC) if body.consent else None,
-        )
-        s.add(crew)
+    """Edge-local crew creation, for development until crews arrive from central (sync). With a
+    face_token, the face captured first is saved with the crew."""
+    token, draft = body.face_token, None
+    if token is not None:
+        if not body.consent:
+            raise _problem(409, "NO_CONSENT")
+        if (draft := svc.face_drafts.take(token)) is None:
+            raise _problem(409, "FACE_DRAFT_GONE")  # past drafts.TTL_S, or saved already
+    try:
+        async with svc.sessions() as s, s.begin():
+            company = await s.scalar(
+                select(Company).where(
+                    Company.code == body.company_code, Company.deleted_at.is_(None)
+                )
+            )
+            if company is None or company.kind != COMPANY_KIND[body.role]:
+                raise _problem(422, "COMPANY_ROLE_MISMATCH")
+            crew = Crew(
+                code=await _next_code(s, body.role),
+                name=body.name.strip(),
+                role=body.role,
+                company_id=company.id,
+                consent_at=(draft.consent_at if draft else datetime.now(UTC))
+                if body.consent
+                else None,
+            )
+            s.add(crew)
+            if draft is not None:
+                await s.flush()  # the crew's id: the templates' foreign key and AAD
+                _add_templates(s, svc, crew.id, draft.templates)
+    except BaseException:
+        if token is not None and draft is not None:
+            svc.face_drafts.back(token, draft)  # fix the form and save again, no new capture
+        raise
     async with svc.sessions() as s:
         return (await _crews(s, svc.face.embedder.name, [crew.id]))[0]
 
@@ -298,32 +357,26 @@ async def enroll_face(
     async with svc.sessions() as s:
         if (await _crew(s, crew_id)).consent_at is None:
             raise _problem(409, "NO_CONSENT")
-    loop = asyncio.get_running_loop()
-    try:
-        if photos:
-            images = [_decode(await p.read()) for p in photos]
-        else:
-            images = await _capture(svc, _face_camera(svc, lane)[1])
-        templates = await loop.run_in_executor(None, enroll, images, svc.face, svc.cfg.face)
-    except EnrollError as e:
-        raise _problem(422, e.reason, photo=e.photo) from e
+    templates = await _face_templates(svc, lane, photos)
     async with svc.sessions() as s, s.begin():
         # the capture took seconds: the crew may be deleted or have withdrawn consent by now. The
         # row lock makes a delete or withdrawal running alongside wait, then remove what we wrote.
         if (await _crew(s, crew_id, lock=True)).consent_at is None:
             raise _problem(409, "NO_CONSENT")
         await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
-        for t in templates:
-            blob = encrypt_template(t.embedding.astype(np.float32).tobytes(), svc.face_key, crew_id)
-            s.add(
-                FaceTemplate(
-                    crew_id=crew_id,
-                    model_name=svc.face.embedder.name,
-                    embedding_enc=blob,
-                    quality=t.quality,
-                )
-            )
+        _add_templates(s, svc, crew_id, templates)
     return EnrollOut(templates=len(templates))
+
+
+@router.post("/face/drafts", status_code=status.HTTP_201_CREATED)
+async def capture_face_draft(body: FaceDraftIn, svc: Svc, lane: str | None = None) -> FaceDraftOut:
+    """Registration, face first: capture the face of a crew not saved yet. Its embeddings wait in
+    memory for POST /crews with the returned face_token."""
+    if not body.consent:
+        raise _problem(409, "NO_CONSENT")
+    consent_at = datetime.now(UTC)
+    templates = await _face_templates(svc, lane)
+    return FaceDraftOut(token=svc.face_drafts.put(templates, consent_at), templates=len(templates))
 
 
 @router.delete("/crews/{crew_id}", status_code=status.HTTP_204_NO_CONTENT)

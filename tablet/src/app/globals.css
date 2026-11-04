@@ -85,9 +85,6 @@ body { margin: 0; padding-left: var(--rail); background: var(--bg); color: var(-
 .panel-head h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
 .columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (max-width: 1100px) { .columns { grid-template-columns: minmax(0, 1fr); } }
-.tally { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
-.tally .panel { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; }
-.big { font: 600 3.25rem/0.95 var(--figures); }
 .notice { margin: 0; padding: 12px 18px; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--brand); box-shadow: var(--shadow-card); }
 .hint { margin: 10px 2px 14px; color: var(--muted); font-size: 0.9rem; }
 
@@ -101,6 +98,12 @@ body { margin: 0; padding-left: var(--rail); background: var(--bg); color: var(-
 .glass.live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #ef4444; vertical-align: 1px; }
 .glass.ok { background: rgba(4, 97, 58, 0.9); }
 .glass.bad { background: rgba(167, 33, 25, 0.9); }
+/* the check page: the camera takes the screen, the button stays in view below it */
+.viewer.tall { aspect-ratio: auto; height: max(320px, calc(100vh - 270px)); }
+.verdict { flex: 1 1 100%; display: grid; gap: 2px; padding: 14px 18px; border-radius: var(--r-md); color: #fff; backdrop-filter: blur(8px); }
+.verdict strong { font-size: 1.6rem; line-height: 1.2; }
+.verdict.ok { background: rgba(4, 97, 58, 0.92); }
+.verdict.bad { background: rgba(167, 33, 25, 0.92); }
 
 /* ---- controls: one button height, a 1px lift on press ---- */
 button, input, select { min-height: var(--button-h); padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); color: var(--fg); font: inherit; }
@@ -113,7 +116,10 @@ button.primary:hover:not(:disabled) { border-color: var(--fg); }
 button.danger { background: var(--danger-bg); border-color: var(--danger-line); color: var(--danger-fg); }
 button.danger:hover:not(:disabled) { border-color: var(--danger-fg); }
 button.wide { width: 100%; font-size: 1.05rem; }
-.viewer + button { margin-top: 14px; }
+button.large { min-height: 60px; font-size: 1.25rem; }
+.viewer + button, .viewer + label.check { margin-top: 14px; }
+label.check + button { margin-top: 12px; }
+fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
 :is(a, button, input, select):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .choices button[aria-pressed="true"] { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); }
@@ -125,6 +131,7 @@ label.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin
 
 /* ---- crew list ---- */
 .crews { display: grid; gap: 10px; }
+.crews.wide { grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); }
 .crew { display: grid; grid-template-columns: 44px 1fr; gap: 10px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line-strong); font-size: 0.85rem; font-weight: 800; }
 .who strong { display: block; }

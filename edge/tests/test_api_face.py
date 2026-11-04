@@ -185,6 +185,54 @@ async def test_enroll_from_camera_replaces_all_templates_with_encrypted_ones(
     np.testing.assert_allclose(vector, A)
 
 
+REGISTER = {"name": "Andi Saputra", "role": "AMT", "company_code": "TRP-001", "consent": True}
+
+
+async def test_register_takes_the_face_first_then_saves_it_with_the_new_crew(
+    api: Api, face_key: bytes
+) -> None:
+    api.camera.play(frames(FACE, 6))
+
+    draft = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
+    crews_before = await api.http.get("/api/crews")
+    body = REGISTER | {"face_token": draft.json()["token"]}
+    created = await api.http.post("/api/crews", json=body)
+    again = await api.http.post("/api/crews", json=body)
+
+    assert draft.status_code == 201 and draft.json()["templates"] == 5
+    assert len(crews_before.json()) == 4  # the capture alone saves nothing
+    crew = created.json()
+    assert created.status_code == 201
+    assert (crew["code"], crew["consent"], crew["templates"]) == ("AMT-003", True, 5)
+    crew_id = uuid.UUID(crew["id"])
+    stored = await api.templates(crew_id)
+    vector = np.frombuffer(decrypt_template(stored[0].embedding_enc, face_key, crew_id), np.float32)
+    np.testing.assert_allclose(vector, A)  # encrypted for this crew: its id is the AAD
+    assert (again.status_code, again.json()["detail"]["reason"]) == (409, "FACE_DRAFT_GONE")
+
+
+async def test_a_face_is_only_taken_with_consent(api: Api) -> None:
+    api.camera.play(frames(FACE, 6))
+
+    r = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": False})
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (409, "NO_CONSENT")
+
+
+async def test_a_rejected_form_keeps_the_captured_face(api: Api) -> None:
+    api.camera.play(frames(FACE, 6))
+    draft = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
+    body = REGISTER | {"face_token": draft.json()["token"]}
+
+    wrong = await api.http.post("/api/crews", json=body | {"company_code": "AGT-001"})  # agent
+    no_consent = await api.http.post("/api/crews", json=body | {"consent": False})
+    fixed = await api.http.post("/api/crews", json=body)
+
+    assert wrong.json()["detail"]["reason"] == "COMPANY_ROLE_MISMATCH"
+    assert (no_consent.status_code, no_consent.json()["detail"]["reason"]) == (409, "NO_CONSENT")
+    assert fixed.status_code == 201 and fixed.json()["templates"] == 5
+
+
 async def test_enroll_says_why_the_camera_never_gave_a_good_photo(api: Api) -> None:
     crew_id = await api.crew_id("AMT-001")
     api.camera.play(frames(NO_FACE, 6))

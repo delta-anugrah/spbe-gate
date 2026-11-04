@@ -25,6 +25,8 @@ export type VerifyResult = {
 
 export type FaceCamera = { lane: string; on: boolean }; // on false: switched off, stays closed
 
+export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
+
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
@@ -69,8 +71,10 @@ export const edge = {
   faceCameras: () => call<FaceCamera[]>("/face/cameras"),
   setFaceCamera: (lane: string, on: boolean) =>
     call<FaceCamera>(`/face/cameras/${encodeURIComponent(lane)}`, send("PUT", { on })),
-  createCrew: (body: { name: string; role: Role; company_code: string; consent: boolean }) =>
+  createCrew: (body: { name: string; role: Role; company_code: string; consent: boolean; face_token?: string }) =>
     call<Crew>("/crews", send("POST", body)),
+  captureFace: (lane: string, consent: boolean) =>
+    call<FaceDraft>(`/face/drafts?lane=${encodeURIComponent(lane)}`, send("POST", { consent })),
   setConsent: (id: string, consent: boolean) => call<Crew>(`/crews/${id}/consent`, send("PUT", { consent })),
   enroll: (id: string, lane: string) =>
     call<{ templates: number }>(`/crews/${id}/enroll?lane=${encodeURIComponent(lane)}`, { method: "POST" }),

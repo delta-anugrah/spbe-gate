@@ -6,16 +6,18 @@ export function Viewer({
   label,
   empty,
   live = true,
+  big = false,
   children,
 }: {
   src: string | null;
   label: string | null;
   empty: string;
   live?: boolean; // false: a still picture, no LIVE badge
+  big?: boolean; // as tall as the screen allows
   children?: ReactNode;
 }) {
   return (
-    <div className="viewer">
+    <div className={big ? "viewer tall" : "viewer"}>
       {src ? <Picture src={src} alt={label ?? "Kamera"} /> : <div className="empty">{empty}</div>}
       <div className="overlay-top">
         {src && live && <span className="glass live">LIVE</span>}

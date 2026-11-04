@@ -11,6 +11,7 @@ from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
 from spbe_edge.vision.face.base import FaceEngine
+from spbe_edge.vision.face.drafts import FaceDrafts
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class Services:
     face_key: bytes  # FACE_TEMPLATE_KEY; never logged
     anpr: tuple[PlateDetector, PlateOcr] | None = None  # None until `make models` fetched OCR
     plates: PlateCaptures = field(default_factory=PlateCaptures)  # last plate picture per source
+    face_drafts: FaceDrafts = field(default_factory=FaceDrafts)  # faces of crews not saved yet
 
 
 def _services(request: Request) -> Services:
