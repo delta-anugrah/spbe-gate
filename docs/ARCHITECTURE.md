@@ -11,7 +11,7 @@
 │ Loop detector (DI)                          │──▶│ devices/io (Modbus TCP relay/DI module)     │   │  - KPI                    │
 │ Boom barrier  (DO relay pulse)              │◀──│        │                                    │   │  - ERP adapter (mock dulu)│
 │ Tablet gate keeper (browser)                │◀─▶│ api (FastAPI + WS)  ◀── tablet PWA          │   │ PostgreSQL                │
-└─────────────────────────────────────────────┘   │        ▼                                    │   │ central/web (Next.js)     │
+└─────────────────────────────────────────────┘   │        ▼                                    │   │ apps/dashboard (Next.js)  │
                                                   │ event bus in-process (asyncio)               │   └───────────▲───────────────┘
                                                   │        ▼                                    │               │
                                                   │ orchestrator (state machine per lane)       │   HTTPS (VPN) │
@@ -22,33 +22,33 @@
 
 ## Keputusan desain
 
-| Keputusan | Alasan |
-|---|---|
-| Edge↔pusat pakai **HTTPS batch** | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id` |
-| Event bus edge **in-process** (asyncio), tanpa broker MQTT | Semua komponen edge satu proses; satu service lebih sedikit per SPBE. Interface `bus.py` tetap, bisa diganti MQTT kalau komponen dipisah proses |
-| Orchestrator = state machine eksplisit per lane | Bisa dites deterministik dengan skenario, mudah diaudit |
-| Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few** | Akurasi tinggi dengan model ringan & lisensi aman (SFace) |
-| Semua device punya implementasi **sim** | Dev & CI tanpa hardware |
-| Face engine di balik interface `FaceEmbedder` | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator |
-| Tablet di-serve dari edge | Gate tetap jalan saat internet putus |
-| `enforcement: warn | block` | Pilot mulai mode peringatan, baru blokir setelah tuning |
-| API pusat = **FastAPI** (Python), sama dengan edge | Satu bahasa backend: pusat memakai ulang model SQLAlchemy & modul `vision/face` edge, tanpa face-worker terpisah |
+| Keputusan                                                                 | Alasan                                                                                                                                        |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edge↔pusat pakai **HTTPS batch**                                          | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id`                                                                    |
+| Event bus edge **in-process** (asyncio), tanpa broker MQTT                | Semua komponen edge satu proses; satu service lebih sedikit per SPBE. Interface bus.py tetap, bisa diganti MQTT kalau komponen dipisah proses |
+| Orchestrator = state machine eksplisit per lane                           | Bisa dites deterministik dengan skenario, mudah diaudit                                                                                       |
+| Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few** | Akurasi tinggi dengan model ringan & lisensi aman (SFace)                                                                                     |
+| Semua device punya implementasi **sim**                                   | Dev & CI tanpa hardware                                                                                                                       |
+| Face engine di balik interface `FaceEmbedder`                             | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator                                                                          |
+| Tablet di-serve dari edge                                                 | Gate tetap jalan saat internet putus                                                                                                          |
+| `enforcement: warn                                                        | block`                                                                                                                                        | Pilot mulai mode peringatan, baru blokir setelah tuning |
+| API pusat = **FastAPI** (Python), sama dengan edge                        | Satu bahasa backend: pusat memakai ulang model SQLAlchemy & modul `edge/spbe_edge/vision/face` edge, tanpa face-worker terpisah               |
 
 ## Alur data ringkas
 
 1. Device publish ke event bus in-process, topik `lane/{lane}/{rfid|anpr|face|loop}`.
 2. Orchestrator lane subscribe, menjalankan state machine, membaca master data dari DB lokal.
-3. Keputusan → `barrier/cmd`, update `visits`, tulis `gate_events`, kirim state ke tablet via WS.
-4. Setiap perubahan penting masuk `outbox` → `sync/uplink` POST batch ke pusat.
-5. `sync/downlink` menarik master data, dokumen aktif, dan template wajah dari pusat (cursor-based).
+3. Keputusan → barrier/cmd, update `visits`, tulis `gate_events`, kirim state ke tablet via WS.
+4. Setiap perubahan penting masuk `outbox` → sync/uplink POST batch ke pusat.
+5. sync/downlink menarik master data, dokumen aktif, dan template wajah dari pusat (cursor-based).
 6. Pusat → ERP adapter (GR/GI) dan dashboard.
 
 ## Fase
 
-| Fase | Isi |
-|---|---|
-| 1 Pilot | ANPR + RFID + palang + tablet + logbook digital + dashboard dasar, `enforcement: warn` |
-| 2 Validasi penuh | Face + validasi dokumen + GR/GI otomatis + `enforcement: block` |
-| 3 Rollout | ATG (Modbus), counter tabung, multi-SPBE, analitik |
+| Fase             | Isi                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------- |
+| 1 Pilot          | ANPR + RFID + palang + tablet + logbook digital + dashboard dasar, `enforcement: warn` |
+| 2 Validasi penuh | Face + validasi dokumen + GR/GI otomatis + `enforcement: block`                        |
+| 3 Rollout        | ATG (Modbus), counter tabung, multi-SPBE, analitik                                     |
 
 Milestone di `docs/TASKS.md` memetakan ke fase ini.

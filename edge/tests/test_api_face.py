@@ -69,7 +69,7 @@ async def api(db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch) ->
         cameras=CameraRegistry(lambda _cfg: camera),
         face_key=face_key,
     )
-    app = create_app(services, tablet_dir=None)
+    app = create_app(services)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://edge"
     ) as http:
@@ -346,7 +346,7 @@ async def webcam_api(db: Sessions, face_key: bytes) -> AsyncIterator[WebcamApi]:
         cameras=CameraRegistry(lambda _cfg: webcam),
         face_key=face_key,
     )
-    transport = httpx.ASGITransport(app=create_app(services, tablet_dir=None))
+    transport = httpx.ASGITransport(app=create_app(services))
     try:
         async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
             yield WebcamApi(http, webcam, opened)

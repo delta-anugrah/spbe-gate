@@ -3,7 +3,6 @@
 A thread keeps only the newest frame; when the stream can't open or drops, it is reopened with
 backoff 1 -> 30 s. A webcam is open only while something reads its frames."""
 
-import asyncio
 import sys
 import threading
 import time
@@ -16,7 +15,7 @@ import cv2
 import numpy as np
 
 from spbe_edge.config import CameraConfig
-from spbe_edge.devices.base import FrameSource, Image
+from spbe_edge.devices.base import FrameSource, Image, sample
 from spbe_edge.devices.file_source import FileSource
 
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv"}
@@ -104,13 +103,7 @@ class CaptureSource:
             return self._latest
 
     async def frames(self, n: int, interval_ms: int) -> list[tuple[Image, datetime]]:
-        out = []
-        for k in range(n):
-            if k:
-                await asyncio.sleep(interval_ms / 1000)
-            if (frame := self.latest()) is not None:
-                out.append(frame)
-        return out
+        return await sample(self.latest, n, interval_ms)
 
     def _unwanted(self) -> bool:
         """Switched off, or (idle_s set) nobody has read a frame for idle_s."""

@@ -9,7 +9,6 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -23,7 +22,6 @@ from spbe_edge.vision.face.crypto import load_face_key
 from spbe_edge.vision.face.engine import load_face_engine
 
 EDGE = Path(__file__).resolve().parents[2]
-TABLET_OUT = EDGE.parent / "tablet" / "out"
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
 system = APIRouter()
@@ -51,9 +49,7 @@ def _camera_ok(source: FrameSource) -> bool:
     return source.latest() is not None
 
 
-def create_app(
-    services: Services, *, tablet_dir: Path | None = TABLET_OUT, lifespan: Lifespan | None = None
-) -> FastAPI:
+def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastAPI:
     app = FastAPI(title="SPBE Gate edge", lifespan=lifespan)
     app.state.services = services
     app.include_router(system, prefix="/api")
@@ -63,8 +59,6 @@ def create_app(
     app.include_router(documents.router, prefix="/api")
     app.include_router(lanes.router, prefix="/api")
     app.include_router(visits.router, prefix="/api")
-    if tablet_dir is not None and tablet_dir.is_dir():
-        app.mount("/", StaticFiles(directory=tablet_dir, html=True), name="tablet")
     return app
 
 

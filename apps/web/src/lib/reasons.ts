@@ -1,0 +1,27 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useMemo } from "react";
+
+import { ApiError } from "./api";
+
+export interface ReasonText {
+  reason: (code: string) => string;
+  hold: (code: string) => string;
+  errorText: (e: unknown) => string;
+}
+
+/** Indonesian text for the edge's reason codes, its HOLD codes and flags, and any failed call; stable across renders. */
+export function useReasonText(): ReasonText {
+  const t = useTranslations("reasons");
+  const holds = useTranslations("holds");
+  return useMemo(() => {
+    const reason = (code: string): string => (t.has(code) ? t(code) : t("unknown", { code }));
+    return {
+      reason,
+      hold: (code: string): string => (holds.has(code) ? holds(code) : code),
+      errorText: (e: unknown): string =>
+        e instanceof ApiError ? reason(e.reason) : t("unreachable"),
+    };
+  }, [t, holds]);
+}

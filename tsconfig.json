@@ -1,0 +1,14 @@
+{
+  "extends": "./packages/tooling/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+  },
+  "include": ["*.ts", "*.mjs", "packages/tooling/*.mjs", "scripts/**/*"],
+  "references": [{ "path": "./packages/core" }]
+}

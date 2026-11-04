@@ -359,8 +359,7 @@ async def enroll_face(
             raise _problem(409, "NO_CONSENT")
     templates = await _face_templates(svc, lane, photos)
     async with svc.sessions() as s, s.begin():
-        # the capture took seconds: the crew may be deleted or have withdrawn consent by now. The
-        # row lock makes a delete or withdrawal running alongside wait, then remove what we wrote.
+        # the capture took seconds: consent again under the row lock, which a delete waits for
         if (await _crew(s, crew_id, lock=True)).consent_at is None:
             raise _problem(409, "NO_CONSENT")
         await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))

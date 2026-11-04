@@ -49,7 +49,7 @@ def client(
     plates: tuple[FakeDetector, FakeOcr] | None,
     svc: Services | None = None,
 ) -> httpx.AsyncClient:
-    app = create_app(svc or services(db, cfg, plates), tablet_dir=None)
+    app = create_app(svc or services(db, cfg, plates))
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://edge")
 
 

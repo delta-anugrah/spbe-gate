@@ -14,8 +14,7 @@ from dataclasses import dataclass
 TO_DIGIT = str.maketrans("OILBSZG", "0118526")
 TO_LETTER = str.maketrans("018526", "OIBSZG")
 
-# Korlantas region codes (Perpol 7/2021 + the 2024 Papua codes). PG (Papua Pegunungan) is not
-# confirmed yet: docs/OPEN_QUESTIONS.md #10.
+# Korlantas region codes (Perpol 7/2021 + 2024 Papua); PG unconfirmed: OPEN_QUESTIONS #10
 REGION_CODES = frozenset(
     # Sumatra
     "BL BB BK BA BM BP BH BD BG BN BE "

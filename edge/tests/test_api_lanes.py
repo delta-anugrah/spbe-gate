@@ -84,7 +84,7 @@ async def gate(
         face_key=face_key,
         data_dir=tmp_path,
     )
-    transport = httpx.ASGITransport(app=create_app(svc, tablet_dir=None))
+    transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
         yield Gate(http, camera, db, tmp_path)
     await lanes_api.stop_lanes(svc)
@@ -399,7 +399,7 @@ async def photo_gate(db: Sessions, face_key: bytes, tmp_path: Path) -> AsyncIter
         anpr=(FakeDetector([box]), FakeOcr([("B 9123 KXA", 0.95)])),
         data_dir=tmp_path,
     )
-    transport = httpx.ASGITransport(app=create_app(svc, tablet_dir=None))
+    transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
         yield Gate(http, camera, db, tmp_path)
     await lanes_api.stop_lanes(svc)

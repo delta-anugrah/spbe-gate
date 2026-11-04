@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { faceShown, identifying, stepOf } from "./steps";
+
+describe("stepOf", () => {
+  it("lights the step a lane IN is at, the barrier for OPENING and none when idle", () => {
+    expect(stepOf({ direction: "IN", state: "FACE_CHECK", hold: null })).toBe(2);
+    expect(stepOf({ direction: "IN", state: "OPENING", hold: null })).toBe(4);
+    expect(stepOf({ direction: "IN", state: "IDLE", hold: null })).toBe(-1);
+  });
+
+  it("shows a HOLD at the step it stopped", () => {
+    expect(stepOf({ direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(1);
+    expect(stepOf({ direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
+    expect(stepOf({ direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
+    expect(stepOf({ direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
+    expect(stepOf({ direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);
+  });
+});
+
+describe("faceShown and identifying", () => {
+  it("shows the crew's face on lane IN until the checklist, never on lane OUT", () => {
+    expect(faceShown({ direction: "IN", state: "CHECKLIST" })).toBe(true);
+    expect(faceShown({ direction: "IN", state: "PASSING" })).toBe(false);
+    expect(faceShown({ direction: "OUT", state: "IDENTIFYING" })).toBe(false);
+  });
+
+  it("takes a new tag or plate while identifying or held on the vehicle's identity", () => {
+    expect(identifying({ state: "IDENTIFYING", hold: null })).toBe(true);
+    expect(identifying({ state: "HOLD", hold: "RFID_MISSING" })).toBe(true);
+    expect(identifying({ state: "HOLD", hold: "DOC_NOT_FOUND" })).toBe(false);
+  });
+});

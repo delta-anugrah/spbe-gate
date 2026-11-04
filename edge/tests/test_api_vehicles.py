@@ -32,7 +32,7 @@ async def http(db: Sessions) -> AsyncIterator[httpx.AsyncClient]:
         cameras=CameraRegistry(),
         face_key=bytes(32),
     )
-    transport = httpx.ASGITransport(app=create_app(svc, tablet_dir=None))
+    transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as c:
         yield c
 

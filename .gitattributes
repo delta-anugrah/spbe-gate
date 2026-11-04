@@ -1,2 +1,1 @@
-# Windows checkouts must not turn configs mounted into Linux containers into CRLF.
 * text=auto eol=lf

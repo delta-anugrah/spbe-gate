@@ -1,18 +1,34 @@
-# Python
+node_modules/
 __pycache__/
+dist/
+.next/
+.sourcemaps/
+e2e/.output/
+next-env.d.ts
+coverage/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+compose.override.yml
+
+.claude/settings.local.json
+CLAUDE.local.md
+.claude/worktrees/
+.claude/state/
+.remember/
+.playwright-mcp/
+
+.DS_Store
+
+# Python (edge, central/api)
 .venv/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
 
-# Node / Next.js
-node_modules/
-.next/
-tablet/out/
-next-env.d.ts
-*.tsbuildinfo
-
-# Edge runtime: real config (camera credentials), ONNX models (`make models`), gate frames (PDP data)
+# Edge runtime: real config (camera credentials), ONNX models (make models), gate frames (PDP data)
 edge/config.yaml
 edge/models/*
 !edge/models/.gitkeep
@@ -21,10 +37,9 @@ edge/data/
 # Local dev/demo data (encrypted face templates, dev keys, local Postgres)
 .devdata/
 edge/.pgtest/
-# client gate videos (ANPR test input) and UI reference material: local only
+apps/web/.pgtest/
+# Client gate videos (ANPR test input) and UI reference material: local only
 video/
 ui-ref/
-# the client's proposal deck, marked confidential (not to be reproduced or redistributed)
+# The client's proposal deck, marked confidential (not to be reproduced or redistributed)
 docs/ref/
-
-.env

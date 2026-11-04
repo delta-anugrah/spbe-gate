@@ -1,0 +1,46 @@
+# managed by project-template: change it upstream
+name: e2e
+
+# A schedule runs on the default branch, which is dev; the promote workflow (added in a later release) can call this.
+on:
+  workflow_call:
+  schedule:
+    - cron: "0 2 * * *"
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - "apps/web/**"
+      - "e2e/**"
+      - "playwright.config.ts"
+      - "packages/core/**"
+      - "pnpm-lock.yaml"
+
+permissions: {}
+
+concurrency:
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: make setup
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: make e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-traces
+          path: e2e/.output/
+          retention-days: 7

@@ -13,8 +13,7 @@ from spbe_edge.devices.base import Image
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.onnx import session
 
-# shrink until the long side fits; on the 720x1280 gate video 736 read as many plates as 960 with
-# fewer half-read ones, in 35% less time (640 lost a third of the plates)
+# 736 on the gate video: as many plates as 960, fewer half-read, 35% faster (640 lost 1/3)
 DET_MAX_SIDE = 736
 BIN_THRESH, BOX_THRESH, UNCLIP = 0.3, 0.5, 1.6
 REC_HEIGHT, REC_MIN_WIDTH = 48, 320

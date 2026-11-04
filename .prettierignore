@@ -1,0 +1,4 @@
+pnpm-lock.yaml
+.copier-answers.yml
+# a symlink to CLAUDE.md, which is checked; Windows without symlinks checks it out as a plain file
+AGENTS.md

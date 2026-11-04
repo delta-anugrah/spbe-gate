@@ -1,7 +1,7 @@
-# Vendored from minivision-ai/Silent-Face-Anti-Spoofing @ b6d5f04ad78778917853b25c778acef6d5626d15
-# (src/model_lib/MiniFASNet.py, Copyright Minivision, Apache License 2.0). Trimmed to what
-# MiniFASNetV2 and MiniFASNetV1SE need; module/attribute names unchanged so the released weights load.
-# Used only by tools/face/export_minifasnet.py.
+"""Vendored from minivision-ai/Silent-Face-Anti-Spoofing @ b6d5f04ad78778917853b25c778acef6d5626d15
+(src/model_lib/MiniFASNet.py, Copyright Minivision, Apache License 2.0). Trimmed to what
+MiniFASNetV2 and MiniFASNetV1SE need; module/attribute names unchanged so the released weights load.
+Used only by tools/face/export_minifasnet.py."""
 # ruff: noqa
 import torch
 import torch.nn.functional as F

@@ -1,14 +1,13 @@
 """Sim camera (SPEC-EDGE §3.2): cycles through the images of a folder, or one image file.
 Every latest() call moves to the next image with a fresh timestamp, like a live stream."""
 
-import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from spbe_edge.devices.base import Image
+from spbe_edge.devices.base import Image, sample
 
 SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp"}
 
@@ -38,10 +37,4 @@ class FileSource:
         return img, now
 
     async def frames(self, n: int, interval_ms: int) -> list[tuple[Image, datetime]]:
-        out = []
-        for k in range(n):
-            if k:
-                await asyncio.sleep(interval_ms / 1000)
-            if (frame := self.latest()) is not None:
-                out.append(frame)
-        return out
+        return await sample(self.latest, n, interval_ms)

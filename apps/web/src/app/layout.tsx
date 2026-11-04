@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { connection } from "next/server";
+import type { ReactNode } from "react";
+import "./globals.css";
+import { ErrorReporter } from "@/components/error-reporter";
+import { failLayoutOnTestSwitch } from "@/platform/test-only";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("meta");
+  return { title: t("title"), description: t("description") };
+}
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Every page renders per request, so Next can put the proxy's CSP nonce on its scripts.
+  await connection();
+  await failLayoutOnTestSwitch();
+  const locale = await getLocale();
+  return (
+    <html lang={locale}>
+      <body className="antialiased">
+        <ErrorReporter />
+        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+      </body>
+    </html>
+  );
+}
