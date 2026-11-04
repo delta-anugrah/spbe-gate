@@ -133,6 +133,7 @@ class Rules:
     face_required: bool
     identify_s: float
     checklist_s: float
+    face_s: float  # no answer from the face service by then: FACE_TIMEOUT
 
 
 @dataclass(frozen=True)
@@ -279,6 +280,8 @@ class LaneIn:
         waited = now - self.since
         if self.state is State.IDENTIFYING and waited >= timedelta(seconds=self.rules.identify_s):
             return self._identify(now, final=True)
+        if self.state is State.FACE_CHECK and waited >= timedelta(seconds=self.rules.face_s):
+            return self.face(now, "TIMEOUT", None)
         if self.state is State.CHECKLIST and waited >= timedelta(seconds=self.rules.checklist_s):
             return self._stop(now, "CHECKLIST_TIMEOUT", State.CHECKLIST)
         return []

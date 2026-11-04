@@ -1,5 +1,4 @@
-"""The bus topics of the devices (SPEC-EDGE §2) and their payloads. anpr, face, face/request and
-state get theirs with the services that publish them (M6, M5, M3)."""
+"""The bus topics (SPEC-EDGE §2) and their payloads, under lane/{lane}/."""
 
 import uuid
 from typing import Literal
@@ -29,6 +28,28 @@ class LoopState(_Event):
     state: Literal["occupied", "clear"]
 
 
+class AnprRead(_Event):
+    plate: str
+    conf: float
+    raw_text: str
+    frame_ref: str | None = None
+    attempt_id: uuid.UUID | None = None  # the pass it was read for; None from an on-camera ANPR
+
+
+class FaceRequest(_Payload):
+    visit_attempt_id: uuid.UUID
+    candidates: list[uuid.UUID]  # crew ids
+    timeout_s: float
+
+
+class FaceResult(_Event):
+    attempt_id: uuid.UUID  # the request's visit_attempt_id
+    reason: str  # MATCH | NO_MATCH | NOT_LIVE | NO_FACE | TIMEOUT | NO_CANDIDATES
+    crew_id: uuid.UUID | None
+    score: float
+    live_score: float
+
+
 class BarrierCmd(_Payload):
     event_id: uuid.UUID = Field(default_factory=uuid7)
     action: Literal["open", "close"]
@@ -41,13 +62,63 @@ class BarrierState(_Payload):
 
 
 class Alert(_Event):
-    code: str  # BARRIER_CLOSE_BLOCKED, ...; the tablet words it
+    code: str  # BARRIER_CLOSE_BLOCKED, a HOLD code, ...; the tablet words it
     message: str
     severity: Literal["info", "warning", "critical"]
 
 
+class LaneVehicle(_Payload):
+    id: uuid.UUID
+    plate: str
+    type: str
+
+
+class LaneDocument(_Payload):
+    type: str
+    number: str
+    qty: float
+    uom: str
+
+
+class LaneCrew(_Payload):
+    code: str
+    name: str
+
+
+class LaneFace(_Payload):
+    reason: str
+    score: float
+    live: float
+
+
+class LaneSnapshot(_Payload):
+    """A lane as the tablet shows it (SPEC-EDGE §4.4); GET /api/lanes/{lane} answers the same."""
+
+    lane: str
+    direction: str  # IN | OUT
+    state: str
+    since: AwareDatetime | None
+    attempt_id: uuid.UUID | None
+    flow: str | None  # RECEIVING (skid tank) | DISPATCH (agent truck)
+    vehicle: LaneVehicle | None
+    rfid_epc: str | None
+    plate: str | None  # read by the ANPR or typed
+    document: LaneDocument | None
+    crew: LaneCrew | None
+    face: LaneFace | None
+    hold: str | None
+    can_allow: bool  # the HOLD can be allowed (not for an unknown vehicle)
+    flags: list[str]
+    barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it
+    visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
+
+
 RFID = Topic("rfid", RfidRead)
 LOOP = Topic("loop", LoopState)
+ANPR = Topic("anpr", AnprRead)
+FACE = Topic("face", FaceResult)
+FACE_REQUEST = Topic("face/request", FaceRequest)
 BARRIER_CMD = Topic("barrier/cmd", BarrierCmd)
 BARRIER_STATE = Topic("barrier/state", BarrierState)
+STATE = Topic("state", LaneSnapshot, retained=True)
 ALERT = Topic("alert", Alert)

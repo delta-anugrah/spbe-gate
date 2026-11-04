@@ -30,7 +30,7 @@ DRIVER = CrewRef(uuid.uuid4(), "DRV-001", "Slamet Riyadi")
 
 
 def lane(enforcement: str = "block", face_required: bool = True) -> LaneIn:
-    return LaneIn(Rules(enforcement, face_required, identify_s=6, checklist_s=300))
+    return LaneIn(Rules(enforcement, face_required, identify_s=6, checklist_s=300, face_s=15))
 
 
 def at(s: float) -> datetime:
@@ -68,6 +68,16 @@ def test_a_skid_tank_with_its_spa_and_amt_passes_the_gate() -> None:
     assert state(g) is State.PASSING
     assert EndAttempt("PASSED", ()) in g.leave(at(20))
     assert (g.state, g.vehicle) == (State.IDLE, None)  # ready for the next vehicle
+
+
+def test_no_face_answer_within_face_s_is_a_face_timeout() -> None:
+    g = lane(enforcement="block")
+    at_face_check(g)  # since 1 s
+
+    early = g.tick(at(15.9))
+    g.tick(at(16))
+
+    assert early == [] and (g.state, g.hold) == (State.HOLD, "FACE_TIMEOUT")
 
 
 def test_an_agent_truck_needs_its_lo_and_the_cylinder_count_of_the_lo() -> None:

@@ -16,7 +16,7 @@ M = TypeVar("M", bound=BaseModel)
 
 @dataclass(frozen=True)
 class Topic(Generic[M]):
-    name: str  # after the lane prefix: lane/{lane}/{name}
+    name: str  # the part of the topic after the lane prefix
     payload: type[M]
     retained: bool = False
 
@@ -45,6 +45,10 @@ class Bus:
             self._retained[key] = payload
         for sub in self._subs.get(key, []):
             sub.put_nowait(payload)
+
+    def pending(self) -> int:
+        """Messages published but not yet taken by their subscribers (a backlog)."""
+        return sum(sub.qsize() for subs in self._subs.values() for sub in subs)
 
     @contextmanager
     def subscribe(self, lane: str, topic: Topic[M]) -> Iterator[Subscription[M]]:

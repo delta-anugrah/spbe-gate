@@ -36,12 +36,12 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 
 ## M3 — Orchestrator _(inti — test dulu)_
 
-- [ ] Tulis 16 skenario YAML di SPEC-EDGE §9 (semua kecuali `offline_then_sync`, itu M8) + fixture `run_scenario`
-- [x] `LaneController` IN & OUT sesuai SPEC-EDGE §4.1–4.2 (`edge/spbe_edge/orchestrator/lane_in.py`, lane_out.py + service `edge/spbe_edge/api/lanes.py`)
+- [x] Tulis 16 skenario YAML di SPEC-EDGE §9 (semua kecuali `offline_then_sync`, itu M8) + fixture `run_scenario`
+- [x] `LaneController` IN & OUT sesuai SPEC-EDGE §4.1–4.2 (`edge/spbe_edge/orchestrator/lane_in.py`, lane_out.py, di atas bus: `edge/spbe_edge/orchestrator/controller.py`)
 - [x] Mode `enforcement: warn|block`
-- [ ] Persist attempts, visits, gate_events, transactions + outbox dalam satu transaksi
-- [ ] Publish snapshot `state` (retained) & `alert`
-- [ ] `tools/sim.py run <scenario>` untuk demo manual
+- [x] Persist attempts, visits, gate_events, transactions + outbox dalam satu transaksi
+- [x] Publish snapshot `state` (retained) & `alert`
+- [x] `tools/sim.py run <scenario>` untuk demo manual
       **DoD**: semua skenario lulus; coverage `edge/spbe_edge/orchestrator/` ≥ 90%.
 
 ## M4 — Edge API + Tablet PWA
@@ -58,7 +58,7 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 - [x] `make models`: download YuNet & SFace dari OpenCV Zoo (cek checksum)
 - [x] `tools/face/export_minifasnet.py` → ONNX
 - [x] yunet.py, sface.py, minifasnet.py, quality.py, verifier.py, enroll.py sesuai SPEC-EDGE §6
-- [ ] Service face: subscribe face/request, jalankan verifier di executor, publish `face`
+- [x] Service face: subscribe face/request, jalankan verifier di executor, publish `face`
 - [x] Endpoint enroll + validasi consent crew
 - [x] `tools/benchmark/face_bench.py` (FAR/FRR/ROC, embedder pluggable)
 - [x] Test: verifier dengan foto sampel publik berlisensi bebas di `edge/tests/assets/faces/` (atau gambar sintetis), test quality gate
@@ -68,7 +68,7 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 
 - [x] Interface `PlateDetector`/`PlateOcr` + `FakeDetector`/`FakeOcr`
 - [x] plate_rules.py normalisasi plat Indonesia + ≥ 30 unit test
-- [ ] Pipeline voting multi-frame + publish `anpr`
+- [x] Pipeline voting multi-frame + publish `anpr`
 - [ ] Mode `camera_http` (hook endpoint)
 - [x] YOLOX ONNX detector + PaddleOCR rec loader (aktif jika file model ada)
 - [x] `tools/anpr/collect.py` + `tools/anpr/TRAINING.md`

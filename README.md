@@ -19,7 +19,8 @@ edge/            Python 3.11: service proses per SPBE (device, vision, orchestra
     devices/         rfid, io (palang + loop), camera: masing2 punya implementasi real + sim
     vision/anpr/     deteksi plat + OCR + normalisasi plat Indonesia
     vision/face/     detector, embedder, liveness, verifier, enrollment
-    orchestrator/    state machine per lajur + rules
+    orchestrator/    state machine per lajur + controller di atas bus (satu event = satu transaksi + outbox)
+    sim/             skenario gate (SPEC-EDGE §9): device sim + jam palsu, untuk test dan tools/sim.py
     sync/            outbox uplink + master-data downlink (HTTPS ke pusat)
     api/             FastAPI: kamera, ANPR, wajah, lajur gate
   migrations/      Alembic (pemilik skema DB)
@@ -28,7 +29,7 @@ edge/            Python 3.11: service proses per SPBE (device, vision, orchestra
 central/api/     Python 3.11: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (package spbe_central)
 packages/        core + tooling dari project-template (template-owned)
 deploy/          docker-compose dev/prod
-tools/           dev runner, skrip benchmark & konversi model
+tools/           dev runner, simulator skenario (sim.py run <skenario.yaml>), skrip benchmark & konversi model
 docs/            spec (sumber kebenaran desain) + docs dari template
 ```
 

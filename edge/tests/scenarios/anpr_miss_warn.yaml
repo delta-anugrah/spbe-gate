@@ -1,0 +1,16 @@
+name: anpr_miss_warn
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+enforcement: warn
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 8.0, face: { crew_id: "AMT-001", score: 0.6, live_score: 0.96 } }
+  - { at: 9.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
+  - { at: 11.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: RECEIVING }
+  flags: [ANPR_MISS]

@@ -1,0 +1,16 @@
+name: face_timeout_warn
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+enforcement: warn
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 0.5, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  - { at: 20.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
+  - { at: 22.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: RECEIVING }
+  flags: [FACE_TIMEOUT]

@@ -83,6 +83,17 @@ async def test_a_closed_subscription_gets_nothing_more() -> None:
     assert tags.empty()
 
 
+async def test_the_bus_counts_what_its_subscribers_have_yet_to_read() -> None:
+    bus = Bus()
+    with bus.subscribe("IN-1", RFID) as one, bus.subscribe("OUT-1", RFID):
+        bus.publish("IN-1", RFID, tag())
+        bus.publish("OUT-1", RFID, tag())
+        both = bus.pending()
+        one.get_nowait()
+
+        assert (both, bus.pending()) == (2, 1)
+
+
 async def test_a_subscriber_reads_the_stream_as_it_comes() -> None:
     bus = Bus()
     with bus.subscribe("IN-1", LOOP) as loop:

@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · edge · M3 orchestrator di atas bus (T-20)
+
+**1. Result**
+
+- `edge/spbe_edge/orchestrator/controller.py`: satu controller per lajur, menggantikan service di `edge/spbe_edge/api/lanes.py` (sekarang hanya HTTP). Input dari tablet dan dari bus (rfid, loop, anpr, face); timeout berjalan di jam edge.
+- Satu event = satu transaksi DB: attempt, visit, gate_events, checklist, override, transaksi GR/GI dan outbox-nya bersama (`edge/spbe_edge/db/outbox.py`: kind = tabel, payload = isi baris). Gagal di tengah: tidak ada yang tercatat, lajur kembali ke keadaan sebelumnya.
+- Bus: snapshot `state` (retained, sama dengan GET /lanes/{lane} + `attempt_id`), alert saat HOLD dan BARRIER_STUCK, face/request, barrier/cmd; semuanya setelah commit.
+- Cek wajah dan baca plat jadi service bus: `edge/spbe_edge/vision/face/service.py` (M5 selesai), `edge/spbe_edge/vision/anpr/service.py` (publish `anpr`, M6).
+- 16 skenario SPEC-EDGE §9 di `edge/tests/scenarios/`, runner `edge/spbe_edge/sim/scenario.py` (device sim, jam palsu, menunggu DB nyata tiap 0,1 s), `tools/sim.py run <skenario>` untuk demo.
+- Docs: SPEC-EDGE §2 (payload anpr, face, state), §4.3 (transaksi + format outbox), §7, §9; TASKS (M3, M5, M6), STATUS, README, TODO (T-33 baru).
+
+**2. Tests**
+
+| Check                                                 | Result                                           |
+| ----------------------------------------------------- | ------------------------------------------------ |
+| `make test-edge`                                      | pass: ruff, mypy, 315 tests                      |
+| coverage (pytest-cov sekali jalan, branch)            | orchestrator 92% (controller 90%, lane_in 94%)   |
+| `tools/sim.py run plate_rfid_mismatch_override_allow` | PASS, langkah lajur tercetak per detik           |
+| Uji app berjalan (web :8020 -> edge :8002)            | pass: 2 pass lajur IN, logbook web, baris outbox |
+
+**3. Needed from you**
+
+- [ ] OQ #17 (RFID tanpa loop) tetap terbuka.
+
+**4. Next**
+
+- M4: WebSocket untuk snapshot `state` (tablet masih polling), login PIN.
+- M7: driver device asli; `/api/sim/{lane}` untuk device sim di app.
+
+**Decisions**
+
+- Cek wajah dan baca plat lewat bus (service sendiri), bukan dipanggil lajur langsung: sesuai SPEC-EDGE §2, dan skenario bisa menyuntik hasilnya.
+- Outbox: satu baris per perubahan, berisi isi baris saat itu; pusat meng-upsert per id, event_id menjaga idempotensi.
+
 ## 2026-11-04 · edge · M2 bus & device sim (T-19)
 
 **1. Result**
