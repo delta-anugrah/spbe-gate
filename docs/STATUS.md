@@ -5,8 +5,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 9 halaman (Gate masuk/keluar, Proses,
-  Logbook, Absen Face ID, Daftar Face ID, Plat, Perusahaan, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
+- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 10 halaman (Gate masuk/keluar, Proses,
+  Logbook, Absen Face ID, Daftar Face ID, Plat, Perusahaan, Kendaraan, Dokumen, Petugas) plus halaman Masuk, disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
 - **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), sinkron ke pusat,
@@ -16,16 +16,16 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Status milestone
 
-| Milestone            | Status   | Catatan                                                                                                                                                                                                  |
-| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0 Scaffolding       | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `tools/dev.py`.                                                     |
-| M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                |
-| M2 Bus & device sim  | belum    | baru `file_source` (kamera dari folder foto) dan kamera video/webcam                                                                                                                                     |
-| M3 Orchestrator      | sebagian | lane IN dan OUT: state machine tanpa I/O (40 test) + service yang mencatat attempt, visit, GR/GI dan logbook. Belum: 16 skenario YAML, tools/sim.py, outbox                                              |
-| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 9 halaman tablet, edge menyajikan tablet di `/`. login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi |
-| M5 Face              | hampir   | semua kecuali service face lewat bus (menunggu M2). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                           |
-| M6 ANPR              | sebagian | aturan plat Indonesia, OCR, voting multi-frame. Belum: publish ke bus, mode `camera_http`, model deteksi plat (YOLOX)                                                                                    |
-| M7–M11               | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                      |
+| Milestone            | Status   | Catatan                                                                                                                                                                                                   |
+| -------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0 Scaffolding       | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `tools/dev.py`.                                                      |
+| M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                 |
+| M2 Bus & device sim  | belum    | baru `file_source` (kamera dari folder foto) dan kamera video/webcam                                                                                                                                      |
+| M3 Orchestrator      | sebagian | lane IN dan OUT: state machine tanpa I/O (40 test) + service yang mencatat attempt, visit, GR/GI dan logbook. Belum: 16 skenario YAML, tools/sim.py, outbox                                               |
+| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 10 halaman tablet, edge menyajikan tablet di `/`. login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi |
+| M5 Face              | hampir   | semua kecuali service face lewat bus (menunggu M2). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                            |
+| M6 ANPR              | sebagian | aturan plat Indonesia, OCR, voting multi-frame. Belum: publish ke bus, mode `camera_http`, model deteksi plat (YOLOX)                                                                                     |
+| M7–M11               | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                       |
 
 ## Yang sudah jalan
 
@@ -135,7 +135,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
 - Gate keeper: Gate, Proses, Logbook, Absen (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
   halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
-- Percobaan PIN dibatasi 5 per kode per 5 menit. Halaman Petugas (tambah, ganti PIN) menyusul.
+- Percobaan PIN dibatasi 5 per kode per 5 menit.
+- Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,
+  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri).
 
 ### Edge & tablet
 

@@ -8,7 +8,8 @@ type Ask = {
   message?: string;
   confirmLabel: string;
   danger?: boolean; // a destructive action: red button
-  input?: { label: string; placeholder?: string; minLength?: number }; // ask for a value, like a prompt
+  // ask for a value, like a prompt; secret: masked, with a digit keypad (a PIN)
+  input?: { label: string; placeholder?: string; minLength?: number; secret?: boolean };
 };
 
 /** The app's own dialogs, centered over the page, instead of the browser's confirm/prompt that drop from the top of the window (lint: no-alert). Render `modal`; the promises settle on close. */
@@ -68,7 +69,8 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
         {ask.message && <p>{ask.message}</p>}
         {ask.input && (
           <input
-            type="text"
+            type={ask.input.secret ? "password" : "text"}
+            inputMode={ask.input.secret ? "numeric" : undefined}
             name="answer"
             autoComplete="off"
             aria-label={ask.input.label}

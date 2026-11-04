@@ -106,6 +106,17 @@ export const VIEWS = [
       </>
     ),
   },
+  {
+    id: "staff",
+    href: "/petugas",
+    icon: (
+      <>
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <circle cx="12" cy="10" r="3" />
+        <path d="M8 17c1.5-2 6.5-2 8 0" />
+      </>
+    ),
+  },
 ] as const satisfies readonly { id: string; href: string; icon: ReactNode }[];
 
 export type View = (typeof VIEWS)[number]["id"];

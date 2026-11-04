@@ -47,7 +47,8 @@
       "plate": "Plate",
       "companies": "Companies",
       "vehicles": "Vehicles",
-      "documents": "Documents"
+      "documents": "Documents",
+      "staff": "Staff"
     }
   },
   "camera": {
@@ -85,6 +86,28 @@
     "pin": "PIN",
     "signIn": "Sign in",
     "signingIn": "Checking…"
+  },
+  "staffPage": {
+    "title": "Staff",
+    "subtitle": "The gate keepers and supervisors who may sign in",
+    "formTitle": "Add a staff member",
+    "formHint": "The code is made automatically (GK-001 for a gate keeper, SPV-001 for a supervisor). A PIN of 6–8 digits; tell it to the staff member in person.",
+    "name": "Staff name",
+    "role": "Role",
+    "pin": "PIN (6–8 digits)",
+    "saving": "Saving…",
+    "save": "Save staff member",
+    "saved": "{name} registered as {code}",
+    "listTitle": "Staff in service",
+    "count": "{count} staff",
+    "changePin": "Change PIN",
+    "pinTitle": "New PIN for {name}",
+    "savePin": "Save PIN",
+    "pinSaved": "{name}'s PIN changed",
+    "deactivate": "Switch off",
+    "confirmDeactivate": "Switch off {name} ({code})?",
+    "deactivateHint": "This staff member can no longer sign in, at once, open sessions included.",
+    "deactivated": "{name} switched off"
   },
   "companyKind": {
     "TRANSPORTER": "Transporter",
@@ -156,6 +179,8 @@
     "NOT_ALLOWED": "Your role may not do this",
     "WRONG_PIN": "Wrong staff code or PIN",
     "TOO_MANY_TRIES": "Too many tries for this code, wait 5 minutes",
+    "STAFF_NOT_FOUND": "Staff member not found",
+    "STAFF_IS_YOU": "You cannot switch off your own account",
     "UNKNOWN_SOURCE": "Unknown camera or video source",
     "NO_ANPR_MODELS": "ANPR models missing (run make models)",
     "NOT_A_VIDEO": "This source is a live camera, it cannot be paused",

@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · web · Halaman Petugas
+
+**1. Result**
+
+- Halaman Petugas (/petugas, supervisor): tambah gate keeper / supervisor (kode otomatis GK-NNN / SPV-NNN, PIN di-hash argon2), ganti PIN lewat modal tersamar, nonaktifkan (langsung berlaku; tidak bisa akun sendiri).
+- `nextCode` (`apps/web/src/server/codes.ts`): satu aturan kode berikutnya untuk perusahaan dan petugas.
+- Docs: STATUS (Login petugas), SPEC-EDGE §7, TODO (T-3), CLAUDE.md §6 (test client-errors ikut timeout saat CPU sibuk).
+
+**2. Tests**
+
+| Check                                                                                      | Result                                                                            |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `make test-web-db`                                                                         | pass: 30 test (3 baru: petugas)                                                   |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build`            | pass                                                                              |
+| `make test`                                                                                | fail: 5 test logger Windows (T-30); 2 test client-errors timeout, lulus sendirian |
+| Chrome headless: tambah, ganti PIN, masuk dengan PIN baru, nonaktifkan, tolak diri sendiri | pass                                                                              |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- T-33 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
+- Bongkar/QC di halaman Proses mencatat petugas (`user_id`).
+
 ## 2026-11-04 · web · Login petugas (PIN) dan peran
 
 **1. Result**

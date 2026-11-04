@@ -5,13 +5,13 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import type { Company } from "../lib/api";
+import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 
 type Kind = Company["kind"];
 
 const CODE_PREFIX: Record<Kind, string> = { TRANSPORTER: "TRP", AGENT: "AGT" };
-const CODE_DIGITS = 3;
 const NAME_MIN = 3;
 const NAME_MAX = 100;
 
@@ -31,9 +31,6 @@ const LIST = `
   FROM companies c
   WHERE c.deleted_at IS NULL AND ($1::uuid IS NULL OR c.id = $1)
   ORDER BY c.code`;
-// a deleted company keeps its code (codes are unique over every row), so numbering goes on past it
-const NEXT_NUMBER = `SELECT COALESCE(max(substring(code from '-([0-9]+)$')::int), 0) + 1 AS n
-  FROM companies WHERE code LIKE $1`;
 // creates and renames read the next code and the free names, then write: one at a time
 const LOCK = "LOCK TABLE companies IN SHARE ROW EXCLUSIVE MODE";
 
@@ -70,9 +67,7 @@ export async function createCompany(pool: Pool, input: CompanyIn): Promise<Compa
   const id = await inTx(pool, async (tx) => {
     await tx.query(LOCK);
     await refuseTakenName(tx, input.name, null);
-    const prefix = CODE_PREFIX[input.kind];
-    const { rows } = await tx.query<{ n: number }>(NEXT_NUMBER, [`${prefix}-%`]);
-    const code = `${prefix}-${String(rows[0]?.n ?? 1).padStart(CODE_DIGITS, "0")}`;
+    const code = await nextCode(tx, "companies", CODE_PREFIX[input.kind]);
     const companyId = newId();
     const insert = "INSERT INTO companies (id, code, name, kind) VALUES ($1, $2, $3, $4)";
     await tx.query(insert, [companyId, code, input.name, input.kind]);

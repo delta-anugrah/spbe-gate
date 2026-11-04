@@ -47,7 +47,8 @@
       "plate": "Plat",
       "companies": "Perusahaan",
       "vehicles": "Kendaraan",
-      "documents": "Dokumen"
+      "documents": "Dokumen",
+      "staff": "Petugas"
     }
   },
   "camera": {
@@ -85,6 +86,28 @@
     "pin": "PIN",
     "signIn": "Masuk",
     "signingIn": "Memeriksa…"
+  },
+  "staffPage": {
+    "title": "Petugas",
+    "subtitle": "Gate keeper dan supervisor yang boleh masuk",
+    "formTitle": "Tambah petugas",
+    "formHint": "Kode dibuat otomatis (GK-001 untuk gate keeper, SPV-001 untuk supervisor). PIN 6–8 angka, berikan langsung ke petugasnya.",
+    "name": "Nama petugas",
+    "role": "Peran",
+    "pin": "PIN (6–8 angka)",
+    "saving": "Menyimpan…",
+    "save": "Simpan petugas",
+    "saved": "{name} terdaftar dengan kode {code}",
+    "listTitle": "Petugas aktif",
+    "count": "{count} petugas",
+    "changePin": "Ganti PIN",
+    "pinTitle": "PIN baru untuk {name}",
+    "savePin": "Simpan PIN",
+    "pinSaved": "PIN {name} diganti",
+    "deactivate": "Nonaktifkan",
+    "confirmDeactivate": "Nonaktifkan {name} ({code})?",
+    "deactivateHint": "Petugas ini langsung tidak bisa masuk lagi, termasuk sesi yang sedang terbuka.",
+    "deactivated": "{name} dinonaktifkan"
   },
   "companyKind": {
     "TRANSPORTER": "Transportir",
@@ -156,6 +179,8 @@
     "NOT_ALLOWED": "Peran Anda tidak boleh melakukan ini",
     "WRONG_PIN": "Kode petugas atau PIN salah",
     "TOO_MANY_TRIES": "Terlalu banyak percobaan untuk kode ini, tunggu 5 menit",
+    "STAFF_NOT_FOUND": "Petugas tidak ditemukan",
+    "STAFF_IS_YOU": "Anda tidak bisa menonaktifkan akun sendiri",
     "UNKNOWN_SOURCE": "Sumber kamera/video tidak dikenal",
     "NO_ANPR_MODELS": "Model ANPR belum ada (jalankan make models)",
     "NOT_A_VIDEO": "Sumber ini kamera langsung, tidak bisa dijeda",
