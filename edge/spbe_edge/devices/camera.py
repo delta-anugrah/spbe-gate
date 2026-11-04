@@ -1,11 +1,12 @@
 """Camera grabber for webcams (device index) and RTSP streams (SPEC-EDGE §3.2).
 
 A thread keeps only the newest frame; when the stream can't open or drops, it is reopened with
-backoff 1 -> 30 s."""
+backoff 1 -> 30 s. A webcam is open only while something reads its frames."""
 
 import asyncio
 import sys
 import threading
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,6 +20,8 @@ from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.file_source import FileSource
 
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv"}
+# unread this long, the webcam is closed: its light goes off and other apps can use it
+WEBCAM_IDLE_S = 5.0
 
 
 class Capture(Protocol):  # the slice of cv2.VideoCapture used here
@@ -46,10 +49,15 @@ class CaptureSource:
         backoff: tuple[float, float] = (1.0, 30.0),
         realtime: bool = False,
         playing: bool = True,
+        idle_s: float | None = None,
     ) -> None:
         self.src = src
         self._opener, self._backoff = opener, backoff
         self._realtime = realtime  # a video file: play at its own fps, start over at the end
+        self.idle_s = idle_s  # set: opened on the first read, closed after idle_s without one
+        self.failed = False  # the last open gave no frame (health; reading would open a webcam)
+        self._read_at = float("-inf")
+        self._wanted = threading.Event()  # set by a read: wakes a closed webcam
         self._latest: tuple[Image, datetime] | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -75,10 +83,13 @@ class CaptureSource:
 
     def stop(self) -> None:
         self._stop.set()
+        self._wanted.set()
         if self._thread is not None:
             self._thread.join(timeout=5)
 
     def latest(self) -> tuple[Image, datetime] | None:
+        self._read_at = time.monotonic()
+        self._wanted.set()
         with self._lock:
             return self._latest
 
@@ -91,15 +102,29 @@ class CaptureSource:
                 out.append(frame)
         return out
 
+    def _unread(self) -> bool:
+        return self.idle_s is not None and time.monotonic() - self._read_at > self.idle_s
+
+    def _wait_for_reader(self) -> bool:
+        """False once stopped. Blocks while an idle-closed webcam has nobody reading it."""
+        while not self._stop.is_set() and self._unread():
+            self._wanted.clear()
+            if self._unread():  # checked again after clear(): a read in between still wakes us
+                self._wanted.wait()
+        return not self._stop.is_set()
+
     def _run(self) -> None:
         delay = self._backoff[0]
-        while not self._stop.is_set():
+        while self._wait_for_reader():
             cap = self._opener(self.src)
-            frames = 0
+            frames, idle = 0, False
             if cap.isOpened():
                 delay = self._backoff[0]
                 period = 1 / (cap.get(cv2.CAP_PROP_FPS) or 25.0) if self._realtime else 0.0
                 while not self._stop.is_set():
+                    if self._unread():
+                        idle = True
+                        break
                     ok, frame = cap.read()
                     if not ok:
                         break
@@ -111,8 +136,12 @@ class CaptureSource:
                     while not self._playing.wait(0.1):
                         if self._stop.is_set():
                             break
+            if idle:
+                with self._lock:
+                    self._latest = None  # a reopened webcam must not hand out an old face
             cap.release()
-            if self._realtime and frames:  # end of the video file: loop right away
+            self.failed = not (frames or idle)
+            if idle or (self._realtime and frames):  # idle: wait for a reader; video: loop now
                 continue
             if self._stop.wait(delay):
                 return
@@ -126,7 +155,9 @@ def open_camera(cfg: CameraConfig) -> FrameSource:
         if path.suffix.lower() in VIDEO_SUFFIXES:  # a test video: waits for the play button
             return CaptureSource(str(path), realtime=True, playing=False)
         return FileSource(path)
-    return CaptureSource(int(cfg.url) if cfg.driver == "webcam" else cfg.url)
+    if cfg.driver == "webcam":
+        return CaptureSource(int(cfg.url), idle_s=WEBCAM_IDLE_S)
+    return CaptureSource(cfg.url)
 
 
 class CameraRegistry:

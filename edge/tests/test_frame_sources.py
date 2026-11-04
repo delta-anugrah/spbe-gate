@@ -7,7 +7,7 @@ import numpy as np
 
 from spbe_edge.config import CameraConfig
 from spbe_edge.devices.base import Image
-from spbe_edge.devices.camera import CaptureSource, open_camera
+from spbe_edge.devices.camera import WEBCAM_IDLE_S, CaptureSource, open_camera
 from spbe_edge.devices.file_source import FileSource
 
 
@@ -30,6 +30,7 @@ class FakeCapture:
 
     def __init__(self, frames: int, opened: bool = True) -> None:
         self.left, self.opened = frames, opened
+        self.released = False
 
     def isOpened(self) -> bool:  # noqa: N802 - mirrors cv2.VideoCapture
         return self.opened
@@ -45,7 +46,39 @@ class FakeCapture:
         return 0.0
 
     def release(self) -> None:
-        pass
+        self.released = True
+
+
+def _frame_arrives(source: CaptureSource, timeout: float = 2.0) -> bool:
+    until = time.monotonic() + timeout
+    while source.latest() is None:
+        if time.monotonic() > until:
+            return False
+        time.sleep(0.01)
+    return True
+
+
+def test_a_webcam_is_open_only_while_something_reads_it() -> None:
+    caps: list[FakeCapture] = []
+
+    def opener(_src: int | str) -> FakeCapture:
+        caps.append(FakeCapture(10_000))
+        return caps[-1]
+
+    source = CaptureSource(0, opener=opener, idle_s=0.1)
+    source.start()
+    try:
+        time.sleep(0.2)
+        assert caps == []  # nothing has read it yet: the webcam (and its light) stays off
+
+        assert _frame_arrives(source) and len(caps) == 1
+
+        time.sleep(0.4)  # nobody reads it for longer than idle_s
+        assert caps[0].released
+        assert source.latest() is None  # its last frame is gone too; this read opens it again
+        assert _frame_arrives(source) and len(caps) == 2
+    finally:
+        source.stop()
 
 
 def test_video_file_plays_in_real_time_and_loops(tmp_path: Path) -> None:
@@ -127,5 +160,7 @@ def test_open_camera_maps_drivers_to_sources(tmp_path: Path) -> None:
     folder = open_camera(CameraConfig(url=str(tmp_path), driver="file"))
 
     assert isinstance(webcam, CaptureSource) and webcam.src == 0
+    assert webcam.idle_s == WEBCAM_IDLE_S  # the laptop webcam turns off when nobody watches
     assert isinstance(rtsp, CaptureSource) and rtsp.src == "rtsp://cam/stream1"
+    assert rtsp.idle_s is None  # a gate camera stays open: no reconnect delay per vehicle
     assert isinstance(folder, FileSource)

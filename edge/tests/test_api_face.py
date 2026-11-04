@@ -23,7 +23,7 @@ from spbe_edge.api.deps import Services
 from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
-from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.camera import CameraRegistry, CaptureSource
 from spbe_edge.vision.face.crypto import decrypt_template
 from spbe_edge.vision.face.quality import Quality
 from spbe_edge.vision.face.verifier import FrameAnalysis
@@ -272,6 +272,33 @@ async def test_face_cameras_and_health(api: Api) -> None:
 
     assert cameras.json() == [{"lane": "IN-1"}]  # OUT-1 has no face camera
     assert health.json() == {"status": "ok", "db": True, "cameras": {"IN-1": True}}
+
+
+async def test_health_does_not_turn_an_idle_webcam_on(db: Sessions, face_key: bytes) -> None:
+    opened: list[int | str] = []
+
+    def opener(src: int | str) -> cv2.VideoCapture:
+        opened.append(src)
+        return cv2.VideoCapture()  # never opened
+
+    webcam = CaptureSource(0, opener=opener, idle_s=60.0)
+    services = Services(
+        cfg=CFG,
+        sessions=db,
+        face=Scripted(SCRIPT).engine(),
+        cameras=CameraRegistry(lambda _cfg: webcam),
+        face_key=face_key,
+    )
+    transport = httpx.ASGITransport(app=create_app(services, tablet_dir=None))
+    try:
+        async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
+            health = await http.get("/api/health")
+        await asyncio.sleep(0.2)  # had health read a frame, the grab thread would be opening it
+
+        assert health.json()["cameras"] == {"IN-1": True}  # no failed open: ready
+        assert opened == []  # every page polls health: it must not keep the light on
+    finally:
+        webcam.stop()
 
 
 def test_preview_label_tells_the_crew_what_to_fix_in_indonesian() -> None:

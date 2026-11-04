@@ -16,7 +16,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from spbe_edge.api import anpr, face
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
-from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.base import FrameSource
+from spbe_edge.devices.camera import CameraRegistry, CaptureSource
 from spbe_edge.vision.anpr.engine import load_anpr
 from spbe_edge.vision.face.crypto import load_face_key
 from spbe_edge.vision.face.engine import load_face_engine
@@ -37,11 +38,17 @@ async def health(svc: Svc) -> dict[str, object]:
     except Exception:  # the answer to "is the DB up?" is the point here
         db_ok = False
     cameras = {
-        lane.id: svc.cameras.get(lane.face_camera).latest() is not None
+        lane.id: _camera_ok(svc.cameras.get(lane.face_camera))
         for lane in svc.cfg.lanes
         if lane.face_camera is not None
     }
     return {"status": "ok" if db_ok else "degraded", "db": db_ok, "cameras": cameras}
+
+
+def _camera_ok(source: FrameSource) -> bool:
+    if isinstance(source, CaptureSource):  # not latest(): that read would turn a webcam on
+        return not source.failed
+    return source.latest() is not None
 
 
 def create_app(
@@ -76,7 +83,7 @@ def create_app_from_env() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        for lane in cfg.lanes:  # start grabbing now, so the first preview isn't blank
+        for lane in cfg.lanes:  # an RTSP camera grabs from now on; a webcam waits for a reader
             if lane.face_camera is not None:
                 services.cameras.get(lane.face_camera)
         yield

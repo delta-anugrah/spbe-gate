@@ -129,7 +129,7 @@ class FrameSource(Protocol):
 |---|---|---|
 | RFID | `chainway_ur4.py` — adapter ke SDK/protokol TCP vendor. **SDK belum tersedia di repo**: buat adapter dengan interface di atas + TODO jelas + test pakai fake socket. | `rfid_sim.py` — baca dari skenario / dipicu via endpoint dev `POST /api/sim/{lane}` |
 | IO | `modbus_tcp.py` — pymodbus; coil = relay palang, discrete input = loop. Poll input tiap 100 ms, publish hanya saat berubah (debounce 200 ms). | `io_sim.py` |
-| Kamera | `rtsp.py` — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s; `driver: webcam` = kamera laptop/USB (`url` = index device, mis. `"0"`) untuk dev/demo | `file_source.py` — baca gambar/video dari folder |
+| Kamera | `rtsp.py` — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s; `driver: webcam` = kamera laptop/USB (`url` = index device, mis. `"0"`) untuk dev/demo, dibuka hanya selama ada yang membaca frame dan ditutup 5 s setelah baca terakhir | `file_source.py` — baca gambar/video dari folder |
 
 ### 3.3 Aturan RFID
 - Map `(reader, antenna)` → lane dari config.
