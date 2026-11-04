@@ -41,6 +41,9 @@ const FACE_HOLDS = ["FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLL
 const IDENTITY_HOLDS = ["VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"];
 const VISIT_HOLDS = ["NO_OPEN_VISIT", "UNLOADING_INCOMPLETE", "QC_MISSING"]; // recorded later: check again
 const EXIT_HOLDS = ["UNLOADING_INCOMPLETE", "QC_MISSING", "QTY_MISMATCH"];
+// lane IN: the crew's face on screen from arrival to the checklist (the check itself takes about a
+// second; the gate keeper also looks at the crew's APD)
+const FACE_SHOWN: LaneState[] = ["IDENTIFYING", "DOC_CHECK", "FACE_CHECK", "CHECKLIST", "HOLD"];
 const QTY = new Intl.NumberFormat("id-ID");
 const LANE_KEY = "gate-lane"; // the lane last worked on: back on it after a trip to Proses
 
@@ -172,7 +175,7 @@ function LanePanel({
 }) {
   const { prompt, modal } = useModal();
   const hold = lane.state === "HOLD" ? lane.hold : null;
-  const faceStage = lane.state === "FACE_CHECK" || (hold !== null && FACE_HOLDS.includes(hold));
+  const faceShown = lane.direction === "IN" && FACE_SHOWN.includes(lane.state);
   const step = stepOf(lane);
 
   async function decide(action: "allow" | "reject") {
@@ -234,11 +237,36 @@ function LanePanel({
         </div>
       )}
       {lane.state !== "IDLE" && <Details lane={lane} />}
-      {faceStage && <FaceView camera={camera} />}
+      {faceShown && (
+        <div className="gate-face">
+          <FaceView camera={camera}>
+            <FaceVerdict lane={lane} />
+          </FaceView>
+        </div>
+      )}
       {lane.state === "CHECKLIST" && <ChecklistForm lane={lane} laneId={laneId} run={run} />}
       {lane.state === "EXIT_CHECK" && <ExitForm key={lane.visit_id} lane={lane} laneId={laneId} run={run} />}
       {modal}
     </section>
+  );
+}
+
+/** Over the face camera: what the crew must do, then the face check's result. */
+function FaceVerdict({ lane }: { lane: Lane }) {
+  if (lane.state === "FACE_CHECK") return <span className="glass">Mencocokkan wajah awak…</span>;
+  const f = lane.face;
+  if (!f) return <span className="glass">Minta awak melihat ke kamera</span>;
+  const crew = lane.crew;
+  return (
+    <div className={`verdict ${crew ? "ok" : "bad"}`} role="status">
+      <strong>{crew ? `Cocok: ${crew.name}` : message(f.reason)}</strong>
+      {crew && <span>{crew.code}</span>}
+      {f.reason !== "NO_CANDIDATES" && (
+        <span>
+          skor {f.score.toFixed(2)} · live {f.live.toFixed(2)}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -406,6 +434,16 @@ function DevicePanel({
 }) {
   const [epc, setEpc] = useState("");
   const [plate, setPlate] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [photoRead, setPhotoRead] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!photo) return setPreview(null);
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   const idle = lane.state === "IDLE";
   const identifying =
     lane.state === "IDENTIFYING" || (lane.state === "HOLD" && IDENTITY_HOLDS.includes(lane.hold ?? ""));
@@ -417,6 +455,18 @@ function DevicePanel({
   async function readTag(e: FormEvent) {
     e.preventDefault();
     if (await run(() => edge.laneRfid(laneId, epc))) setEpc("");
+  }
+
+  async function readPhoto(e: FormEvent) {
+    e.preventDefault();
+    if (!photo) return;
+    setPhotoRead(null);
+    await run(async () => {
+      const r = await edge.lanePlatePhoto(laneId, photo);
+      const known = r.vehicle ? "terdaftar" : "tidak terdaftar";
+      setPhotoRead(`Terbaca ${r.plate} (${Math.round(r.plate_read.conf * 100)}%, ${known})`);
+      return r;
+    });
   }
 
   async function typePlate(e: FormEvent) {
@@ -468,6 +518,31 @@ function DevicePanel({
         />
         <button type="submit" disabled={!epc.trim() || !(idle || identifying)}>
           Baca tag
+        </button>
+      </form>
+      <form onSubmit={readPhoto}>
+        <label className="field">
+          <span className="label">Foto truk (ganti kamera ANPR, simulasi)</span>
+          <input
+            type="file"
+            name="photo"
+            accept="image/*"
+            onChange={(e) => {
+              setPhoto(e.target.files?.[0] ?? null);
+              setPhotoRead(null);
+            }}
+          />
+        </label>
+        {preview && (
+          <img className="photo-preview" src={preview} alt="Foto truk yang dipilih" />
+        )}
+        {photoRead && (
+          <p className="tag ok" role="status">
+            {photoRead}
+          </p>
+        )}
+        <button type="submit" disabled={!photo || !(idle || identifying)}>
+          Baca plat dari foto
         </button>
       </form>
       <form onSubmit={typePlate}>

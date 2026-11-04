@@ -41,7 +41,12 @@ yang belum dikerjakan ada di [todo.md](todo.md).
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).
 - Loop detector, reader RFID gate dan palang belum terhubung: diganti tombol simulasi di halaman
-  Gate (reader RFID meja mode keyboard bisa mengetik ke kolom tag).
+  Gate (reader RFID meja mode keyboard bisa mengetik ke kolom tag). Kamera ANPR bisa diganti
+  **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
+- Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya
+  (gate keeper juga melihat APD awak). Cek wajah hanya jalan bila kendaraan punya awak dengan
+  wajah terdaftar (AMT transportir / driver agen); kalau tidak, di mode warn langsung dicatat
+  "Belum ada awak terdaftar".
 
 ### Gate keluar (lane OUT-1)
 

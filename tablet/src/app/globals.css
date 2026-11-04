@@ -176,6 +176,13 @@ label.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin
 .kv dt { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
 .kv dd { margin: 0; }
 .kv dd.tags { margin: 0; }
+/* the gate: the crew's face beside the checklist, small enough to keep the form on screen */
+.gate-face { margin-bottom: 14px; }
+.gate-face .viewer { aspect-ratio: auto; height: clamp(220px, 34vh, 340px); }
+.gate-face .verdict { padding: 8px 12px; }
+.gate-face .verdict strong { font-size: 1.05rem; }
+.photo-preview { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: var(--r-md); background: var(--inset); }
+input[type="file"] { width: 100%; }
 .device-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .kv + .viewer, .kv + form { margin-top: 4px; }
 

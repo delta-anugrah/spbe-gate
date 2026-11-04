@@ -208,6 +208,14 @@ export const edge = {
   laneRfid: (id: string, epc: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
   lanePlate: (id: string, plate: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/plate`, send("POST", { plate })),
+  lanePlatePhoto: (id: string, photo: File) => {
+    const form = new FormData();
+    form.append("photo", photo);
+    return call<Lane & { plate_read: { conf: number; raw_text: string } }>(
+      `/lanes/${encodeURIComponent(id)}/plate-photo`,
+      { method: "POST", body: form },
+    );
+  },
   laneChecklist: (id: string, body: { apd_ok: boolean; seal_ok?: boolean; qty_ok?: boolean; notes?: string }) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>

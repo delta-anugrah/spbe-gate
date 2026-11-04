@@ -14,9 +14,9 @@ import uuid
 from collections.abc import Awaitable, Callable, Coroutine
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Literal, cast
+from typing import Annotated, Any, Literal, cast
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -57,7 +57,7 @@ from spbe_edge.orchestrator.lane_in import (
     VehicleRef,
     VisitRef,
 )
-from spbe_edge.vision.anpr.pipeline import read_plate
+from spbe_edge.vision.anpr.pipeline import read_frame, read_plate
 from spbe_edge.vision.anpr.plate_rules import normalize
 from spbe_edge.vision.face.verifier import verify
 
@@ -400,6 +400,15 @@ class LaneOut(BaseModel):
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
 
 
+class PlateReadOut(BaseModel):
+    conf: float
+    raw_text: str  # what the OCR saw, before the Indonesian plate rules
+
+
+class PlatePhotoOut(LaneOut):
+    plate_read: PlateReadOut
+
+
 class RfidIn(BaseModel):
     epc: str
 
@@ -515,6 +524,33 @@ async def plate(lane_id: str, body: PlateIn, svc: Svc) -> LaneOut:
         vehicle = _ref(await repo.vehicle_by_plate_key(s, p.key))
     await lane.act(lambda m, now: m.plate(now, p.display, vehicle))
     return _out(lane)
+
+
+@router.post("/{lane_id}/plate-photo")
+async def plate_photo(
+    lane_id: str, svc: Svc, photo: Annotated[UploadFile, File()]
+) -> PlatePhotoOut:
+    """A truck photo read the way the lane's ANPR camera would read a frame (simulation, until the
+    gate camera is in). On an idle lane the truck arrives with it. The photo is not kept."""
+    lane = _lane(svc, lane_id)
+    if svc.anpr is None:
+        raise HTTPException(503, {"reason": "NO_ANPR_MODELS"})
+    detector, ocr = svc.anpr
+    img = face_api._decode(await photo.read())
+    loop = asyncio.get_running_loop()
+    r = await loop.run_in_executor(None, read_frame, img, detector, ocr, svc.cfg.anpr)
+    if r is None:
+        raise HTTPException(422, {"reason": "NO_PLATE_IN_PHOTO"})
+    async with svc.sessions() as s:
+        vehicle = _ref(await repo.vehicle_by_plate_key(s, r.plate.key))
+
+    def check(m: LaneIn) -> None:
+        if m.state is not State.IDLE and not m._identifying():
+            raise HTTPException(409, {"reason": "NOT_IDENTIFYING"})
+
+    await lane.act(lambda m, now: m.arrive(now) + m.plate(now, r.plate.display, vehicle), check)
+    read = PlateReadOut(conf=r.conf, raw_text=r.raw_text)
+    return PlatePhotoOut(**_out(lane).model_dump(), plate_read=read)
 
 
 @router.post("/{lane_id}/checklist")

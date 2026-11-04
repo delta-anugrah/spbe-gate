@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   PHOTO_TOO_LARGE: "Foto terlalu besar (maks 10 MB)",
   NO_CONSENT: "Crew belum memberi persetujuan data biometrik",
   NO_ENROLLED_FACE: "Belum ada wajah yang terdaftar",
+  NO_CANDIDATES: "Belum ada awak terdaftar (dengan wajah) untuk kendaraan ini",
   NO_FACE_CAMERA: "Kamera wajah tidak ditemukan",
   CAMERA_OFF: "Kamera wajah sedang dimatikan, nyalakan dulu",
   CAMERA_NOT_SWITCHABLE: "Kamera ini tidak bisa dimatikan",
@@ -62,6 +63,8 @@ const MESSAGES: Record<string, string> = {
   START_FIRST: "Isi parameter awal bongkar dulu",
   ALREADY_RECORDED: "Sudah dicatat sebelumnya",
   BAD_SIGNATURE: "Tanda tangan tidak terbaca, ulangi",
+  NO_PLATE_IN_PHOTO: "Tidak ada plat yang terbaca di foto ini",
+  NOT_IDENTIFYING: "Lajur sedang tidak mengenali kendaraan (tekan Kendaraan lewat dulu)",
 };
 
 /** What a lane HOLD (or a flag) means, for the gate keeper (SPEC-EDGE §4.1 codes). */

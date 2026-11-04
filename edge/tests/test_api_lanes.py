@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import cv2
 import httpx
 import pytest
 from helpers import ListSource, Scripted, textured
@@ -23,6 +24,8 @@ from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.vision.anpr.base import PlateBox
+from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 
 BASE = load_config(Path(__file__).parents[1] / "config.example.yaml")  # enforcement: warn
 CFG = BASE.model_copy(
@@ -377,3 +380,71 @@ async def test_the_logbook_shows_each_pass_through_the_gate_with_its_steps(gate:
         "IDENTIFYING",
         "DOC_CHECK",
     ]
+
+
+# --- a truck photo instead of the gate's ANPR camera (simulation) --------------------------------
+
+
+@pytest.fixture
+async def photo_gate(db: Sessions, face_key: bytes, tmp_path: Path) -> AsyncIterator[Gate]:
+    """The gate with plate models that read B 9123 KXA in any picture (no camera frames)."""
+    camera = ListSource([])
+    box = PlateBox((10, 10, 120, 40), 0.9)
+    svc = Services(
+        cfg=CFG,
+        sessions=db,
+        face=Scripted(SCRIPT).engine(),
+        cameras=CameraRegistry(lambda _cfg: camera),
+        face_key=face_key,
+        anpr=(FakeDetector([box]), FakeOcr([("B 9123 KXA", 0.95)])),
+        data_dir=tmp_path,
+    )
+    transport = httpx.ASGITransport(app=create_app(svc, tablet_dir=None))
+    async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
+        yield Gate(http, camera, db, tmp_path)
+    await lanes_api.stop_lanes(svc)
+
+
+def jpeg(img: Image) -> bytes:
+    ok, buf = cv2.imencode(".jpg", img)
+    assert ok
+    return buf.tobytes()
+
+
+async def test_a_truck_photo_reads_the_plate_like_the_camera_would(photo_gate: Gate) -> None:
+    g = photo_gate
+    await g.post("arrive")
+    await g.post("rfid", {"epc": SKID_TAG})
+
+    r = await g.http.post(
+        "/api/lanes/IN-1/plate-photo", files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")}
+    )
+    junk = await g.http.post(
+        "/api/lanes/IN-1/plate-photo", files={"photo": ("x.jpg", b"not a picture", "image/jpeg")}
+    )
+
+    assert r.status_code == 200, r.text
+    lane = r.json()
+    assert (lane["plate"], lane["vehicle"]["plate"]) == ("B 9123 KXA", "B 9123 KXA")
+    assert lane["state"] != "IDENTIFYING"  # tag and plate agree: identified at once
+    assert lane["plate_read"]["conf"] == pytest.approx(0.95)
+    assert (junk.status_code, junk.json()["detail"]["reason"]) == (422, "BAD_IMAGE")
+
+
+async def test_a_photo_needs_the_plate_models(gate: Gate) -> None:
+    await gate.post("arrive")
+
+    r = await gate.http.post(
+        "/api/lanes/IN-1/plate-photo", files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")}
+    )
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (503, "NO_ANPR_MODELS")
+
+
+async def test_a_photo_on_an_idle_lane_brings_the_vehicle_to_the_gate(photo_gate: Gate) -> None:
+    r = await photo_gate.http.post(
+        "/api/lanes/IN-1/plate-photo", files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")}
+    )
+
+    assert r.status_code == 200, r.text
+    assert (r.json()["state"], r.json()["plate"]) == ("IDENTIFYING", "B 9123 KXA")  # tag awaited
