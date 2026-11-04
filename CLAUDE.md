@@ -87,6 +87,7 @@ Baca task di `docs/TASKS.md`; orchestrator/sync: test/skenario dulu; `make check
 - `handoff`: when the session is long, to write the PROGRESS entry and the next-session prompt.
 - `write-adr`: a decision with lasting impact.
 - `new-module`: scaffold a new module.
+- `local-app-qa`: run the built web app and a test edge (photo camera) and check flows in your own headless Chrome.
 - `template-update`: pull a new template version into this repo.
 - `write-skill`: capture a repeated procedure as a skill.
 - `rule-reviewer`: review a diff against the coding standard.
