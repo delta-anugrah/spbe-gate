@@ -11,8 +11,7 @@ Per **4 November 2026**. Urutan dan definisi selesai (DoD) tiap milestone tetap 
 - [ ] **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang
   satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah.
 - [ ] **Integrasi kode:** repo sudah ada di [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate)
-  (private), tapi `main` baru berisi blueprint. Pilih satu PR `m4-anpr-app` → `main`, atau PR per
-  milestone (aturan `CLAUDE.md`: satu milestone = satu branch = satu PR).
+  (private), tapi `main` baru berisi blueprint. Perbarui `main` dari `dev` (PR) saat siap.
 - [ ] **RFID:** kapan dimulai (sekarang ditunda, fokus wajah dan plat).
 - [ ] Open questions #1–#11 di [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md): protokol Chainway
   UR4, format dokumen SPA/LO dari ERP, jumlah lajur, auto-close palang, retensi foto, hosting pusat,

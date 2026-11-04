@@ -10,7 +10,7 @@ yang belum dikerjakan ada di [todo.md](todo.md).
 - **Belum ada:** alur gate lengkap (orchestrator, RFID, palang/IO, dokumen), login petugas, sinkron
   ke pusat, dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
-  Pekerjaan terbaru di branch `m4-anpr-app`; `main` baru berisi import blueprint, belum ada PR.
+  Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
 
 ## Status milestone
 

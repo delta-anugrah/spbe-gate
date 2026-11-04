@@ -1,6 +1,6 @@
 # TASKS
 
-Kerjakan berurutan. Satu milestone = satu branch = satu PR. Centang `[x]` saat selesai.
+Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]` saat selesai.
 "DoD" = definition of done; milestone belum selesai sampai semua DoD terpenuhi.
 
 ---

@@ -85,7 +85,7 @@ Kalau Makefile target belum ada, buat sebagai bagian dari M0.
 3. Jalankan `make test-edge` / `make test-central` sampai hijau.
 4. Centang task yang selesai di `docs/TASKS.md`.
 5. Ringkas: apa yang dibuat, asumsi yang diambil, apa yang belum.
-6. Satu milestone = satu branch `m<N>-<slug>` = satu PR.
+6. Branch: kerja di `dev`; `main` hanya diperbarui dari `dev` (lewat PR).
 
 ## Glossary
 
