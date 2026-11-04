@@ -27,11 +27,11 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 
 ## M2 — Bus & device sim
 
-- [ ] bus.py: publish/subscribe typed (pydantic) in-process (asyncio), nilai terakhir `state` disimpan
-- [ ] Interface device (`edge/spbe_edge/devices/base.py`) + `rfid_sim`, `io_sim`, `file_source`
-- [ ] Aturan RFID (min_rssi, dedup, cross-lane) + test
-- [ ] Safety palang di driver IO (tolak close saat loop occupied) + test
-- [ ] `Clock` abstraksi (real + fake) untuk test
+- [x] bus.py: publish/subscribe typed (pydantic) in-process (asyncio), nilai terakhir `state` disimpan
+- [x] Interface device (`edge/spbe_edge/devices/base.py`) + `rfid_sim`, `io_sim`, `file_source`
+- [x] Aturan RFID (min_rssi, dedup, cross-lane) + test
+- [x] Safety palang di driver IO (tolak close saat loop occupied) + test
+- [x] `Clock` abstraksi (real + fake) untuk test
       **DoD**: test unit device lulus tanpa hardware.
 
 ## M3 — Orchestrator _(inti — test dulu)_

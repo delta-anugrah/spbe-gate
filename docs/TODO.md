@@ -29,7 +29,6 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Later
 
-- [ ] T-19 **M2:** event bus, `rfid_sim`, `io_sim`, aturan RFID, safety palang di driver IO, `Clock` ([TASKS](TASKS.md))
 - [ ] T-20 **M3:** 16 skenario YAML + simulator (tools/sim.py), outbox dalam transaksi yang sama ([TASKS](TASKS.md))
 - [ ] T-21 **M4:** login PIN/JWT, Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint tulis ([TASKS](TASKS.md))
 - [ ] T-22 **M5:** service face lewat bus; **M6:** publish `anpr` ke bus, mode `camera_http` ([TASKS](TASKS.md))

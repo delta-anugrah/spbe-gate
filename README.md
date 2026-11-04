@@ -13,6 +13,8 @@ edge/            Python 3.11: service proses per SPBE (device, vision, orchestra
   spbe_edge/
     config.py        load YAML + env
     bus.py           event bus in-process (asyncio, pesan typed pydantic)
+    topics.py        topik bus dan payload-nya (SPEC-EDGE §2)
+    clock.py         waktu edge: asli, atau palsu untuk test dan simulator
     db/              SQLAlchemy 2 models, repo
     devices/         rfid, io (palang + loop), camera: masing2 punya implementasi real + sim
     vision/anpr/     deteksi plat + OCR + normalisasi plat Indonesia

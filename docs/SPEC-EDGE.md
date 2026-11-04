@@ -131,18 +131,21 @@ class FrameSource(Protocol):
 | IO     | modbus_tcp.py — pymodbus; coil = relay palang, discrete input = loop. Poll input tiap 100 ms, publish hanya saat berubah (debounce 200 ms).                                                                                                                             | io_sim.py                                                                         |
 | Kamera | rtsp.py — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s; `driver: webcam` = kamera laptop/USB (`url` = index device, mis. `"0"`) untuk dev/demo, dibuka hanya selama ada yang membaca frame dan ditutup 5 s setelah baca terakhir | file_source.py — baca gambar/video dari folder                                    |
 
+Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menerapkan §3.3 lalu publish `rfid`; `edge/spbe_edge/devices/io.py` mem-poll loop tiap 100 ms (debounce 200 ms), menjalankan barrier/cmd dan menerapkan §3.4.
+
 ### 3.3 Aturan RFID
 
 - Map `(reader, antenna)` → lane dari config.
 - Buang read dengan `rssi < min_rssi`.
-- Dedup EPC yang sama di lane yang sama dalam 2 s.
-- Kalau 1 EPC terbaca di 2 lane dalam 500 ms → assign ke lane dengan RSSI tertinggi.
+- Dedup EPC yang sama di lane yang sama dalam 2 s: tag yang tetap terbaca diteruskan lagi tiap 2 s (OQ #17).
+- Kalau 1 EPC terbaca di 2 lane dalam 500 ms → assign ke lane dengan RSSI tertinggi (RSSI sama: read pertama). Karena itu read diteruskan 500 ms setelah terbaca.
 
 ### 3.4 Safety palang
 
-- `close` ditolak driver IO jika loop `occupied` (log warning, publish alert `BARRIER_CLOSE_BLOCKED`).
+- `close` ditolak driver IO jika loop `occupied` (log warning, publish alert `BARRIER_CLOSE_BLOCKED`); juga selama loop belum stabil clear (debounce) atau tidak terbaca.
 - Default barrier menutup sendiri (auto-close) setelah loop clear; orchestrator hanya kirim `open` pulse.
   Kalau barrier tipe tanpa auto-close, pakai `set_coil` hold + close setelah loop clear.
+- barrier/state = perintah terakhir yang berhasil (`fault` bila modul IO gagal); setelah `open` jadi `closed` begitu loop clear (auto-close, OQ #4).
 
 ---
 

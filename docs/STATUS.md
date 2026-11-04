@@ -20,10 +20,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | M0 Scaffolding       | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `tools/dev.py`.                                                     |
 | M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                |
-| M2 Bus & device sim  | belum    | baru `file_source` (kamera dari folder foto) dan kamera video/webcam                                                                                                                                     |
+| M2 Bus & device sim  | selesai  | bus in-process bertipe, `Clock` (asli + palsu), reader RFID dan modul IO sim, aturan RFID §3.3, loop + palang per lajur dengan safety §3.4 (32 test, tanpa hardware). Lajur gate belum memakainya (M3)   |
 | M3 Orchestrator      | sebagian | lane IN dan OUT: state machine tanpa I/O (40 test) + service yang mencatat attempt, visit, GR/GI dan logbook. Belum: 16 skenario YAML, tools/sim.py, outbox                                              |
 | M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 8 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
-| M5 Face              | hampir   | semua kecuali service face lewat bus (menunggu M2). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                           |
+| M5 Face              | hampir   | semua kecuali service face lewat bus (bus sudah ada sejak M2). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                |
 | M6 ANPR              | sebagian | aturan plat Indonesia, OCR, voting multi-frame. Belum: publish ke bus, mode `camera_http`, model deteksi plat (YOLOX)                                                                                    |
 | M7–M11               | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                      |
 
@@ -145,7 +145,7 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 | Bagian  | Isi                                        | Status |
 | ------- | ------------------------------------------ | ------ |
-| edge    | ruff, mypy `--strict`, pytest (272 test)   | hijau  |
+| edge    | ruff, mypy `--strict`, pytest (291 test)   | hijau  |
 | tablet  | eslint, tsc, vitest (3 test), `next build` | hijau  |
 | central | baru scaffold M0                           | —      |
 

@@ -29,6 +29,37 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · edge · M2 bus & device sim (T-19)
+
+**1. Result**
+
+- `edge/spbe_edge/bus.py`: bus in-process bertipe (pydantic) per lajur; topik retained memberi nilai terakhirnya ke subscriber baru. Topik device di `edge/spbe_edge/topics.py` (rfid, loop, barrier/cmd, barrier/state, alert).
+- `edge/spbe_edge/clock.py`: `SystemClock` dan `FakeClock` (waktu maju hanya lewat `advance`, untuk test dan simulator).
+- Interface `RfidReader` dan `IoModule` di `edge/spbe_edge/devices/base.py`, sim-nya `edge/spbe_edge/devices/rfid_sim.py` (tag disuntik) dan `edge/spbe_edge/devices/io_sim.py` (coil dan input di memori).
+- `edge/spbe_edge/devices/rfid.py`: aturan RFID §3.3 (min_rssi, dedup 2 s, lajur dengan RSSI tertinggi dalam 500 ms) dan pompa reader ke bus.
+- `edge/spbe_edge/devices/io.py`: loop dipoll tiap 100 ms dengan debounce 200 ms; palang dibuka dengan pulse; close ditolak saat loop occupied, belum stabil clear atau tidak terbaca (alert `BARRIER_CLOSE_BLOCKED`).
+- Lajur gate (`edge/spbe_edge/api/lanes.py`) belum memakainya: itu M3.
+- Docs: SPEC-EDGE §3.2–3.4 (letak aturan, arti dedup, tie-break, kapan close ditolak), OQ #17, TASKS, STATUS, README, TODO.
+
+**2. Tests**
+
+| Check            | Result                                |
+| ---------------- | ------------------------------------- |
+| `make test-edge` | pass: ruff, mypy, 291 tests (32 baru) |
+
+**3. Needed from you**
+
+- [ ] Jawab OQ #17: read RFID tanpa loop occupied memulai attempt atau tidak.
+
+**4. Next**
+
+- M3 (T-20): lajur gate memakai bus, device sim dan `Clock`; 16 skenario YAML.
+
+**Decisions**
+
+- Polling dan debounce loop di `edge/spbe_edge/devices/io.py`, bukan di tiap driver: driver Modbus (M7) cukup membaca dan menulis coil/input.
+- Topik anpr, face, face/request dan state diberi tipe bersama service yang menerbitkannya (M6, M5, M3).
+
 ## 2026-11-04 · web · Data ke Next.js (T-2)
 
 **1. Result**
