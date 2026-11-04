@@ -1,0 +1,50 @@
+# TODO — SPBE Gate
+
+Per **4 November 2026**. Urutan dan definisi selesai (DoD) tiap milestone tetap di
+[docs/TASKS.md](docs/TASKS.md); yang sudah jalan ada di [progress.md](progress.md).
+
+## Perlu keputusan dulu
+
+- [ ] **Absen dicatat sebagai apa?** Halaman Absen sekarang hanya menampilkan hasil cek, belum
+  menyimpan riwayat. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya
+  ikut tersinkron ke pusat.
+- [ ] **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang
+  satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah.
+- [ ] **Integrasi kode:** repo belum punya remote. Tentukan repo GitHub-nya, lalu merge ke `main` atau
+  buka PR per milestone (aturan `CLAUDE.md`: satu milestone = satu branch = satu PR).
+- [ ] **RFID:** kapan dimulai (sekarang ditunda, fokus wajah dan plat).
+- [ ] Open questions #1–#11 di [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md): protokol Chainway
+  UR4, format dokumen SPA/LO dari ERP, jumlah lajur, auto-close palang, retensi foto, hosting pusat,
+  dan lainnya.
+
+## Lanjutan dari pekerjaan terakhir
+
+- [ ] Uji alur Daftar → Absen dengan webcam asli dan beberapa orang (alur lengkap baru diuji dengan
+  foto uji).
+- [ ] Preview kamera tetap mengalir di tab browser yang tidak terlihat, jadi webcam tetap menyala
+  selama halaman Absen/Daftar terbuka di tab mana pun. Hentikan preview saat tab disembunyikan.
+- [ ] Cek wajah lebih stabil saat laptop sibuk: uji detektor wajah (YuNet) dengan 4 thread,
+  sekarang 16.
+- [ ] Kalibrasi quality gate wajah (ketajaman diukur di 112 px, OQ #11) dengan kamera gate asli.
+- [ ] Ukur akurasi plat dengan data berlabel, lalu siapkan model deteksi plat YOLOX
+  (`edge/models/plate_det.onnx`) lewat `tools/anpr/collect.py` dan `tools/anpr/TRAINING.md`.
+- [ ] Plat kuning di video uji ("N 9951 U…") sering terbaca sebagian.
+- [ ] Makefile: target `tablet-install` dan `test-tablet` (disebut di `CLAUDE.md`) baru ada di
+  `.PHONY`, isinya belum dibuat.
+
+## Milestone tersisa (ringkas dari TASKS.md)
+
+- [ ] **M0:** `deploy/docker-compose.dev.yml`, GitHub Actions (lint + test).
+- [ ] **M2:** `bus.py`, `rfid_sim`, `io_sim`, aturan RFID, safety palang di driver IO, `Clock`.
+- [ ] **M3:** orchestrator lajur IN/OUT dengan 16 skenario uji, mode `warn|block`, simpan
+  visit/event + outbox dalam satu transaksi.
+- [ ] **M4:** login PIN/JWT, Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint
+  tulis.
+- [ ] **M5:** service face lewat bus.
+- [ ] **M6:** publish `anpr` ke bus, mode `camera_http`.
+- [ ] **M7:** driver RTSP, Modbus TCP, Chainway UR4, `/api/health` per device.
+- [ ] **M8:** sync edge ↔ pusat (outbox uplink, downlink master dan dokumen).
+- [ ] **M9:** API pusat (sync, admin, KPI, RBAC, ERP mock).
+- [ ] **M10:** dashboard + data demo 7 hari.
+- [ ] **M11:** hardening & deploy (compose prod, backup, TLS, metrics, runbook).
+- [ ] **Fase 3:** kolektor ATG Modbus, counter tabung otomatis, ERP asli.
