@@ -35,7 +35,15 @@
     "faceCamera": "Kamera wajah",
     "wib": "WIB",
     "site": "SPBE-DEMO",
-    "subtitle": "{site} · {subtitle}",
+    "app": "SPBE Gate",
+    "fold": "Ciutkan menu",
+    "unfold": "Lebarkan menu",
+    "down": "terputus",
+    "groups": {
+      "operations": "Operasional",
+      "identify": "Identifikasi",
+      "master": "Data master"
+    },
     "nav": {
       "gate": "Gate",
       "process": "Proses",

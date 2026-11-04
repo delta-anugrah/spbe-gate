@@ -35,7 +35,15 @@
     "faceCamera": "Face camera",
     "wib": "WIB",
     "site": "SPBE-DEMO",
-    "subtitle": "{site} · {subtitle}",
+    "app": "SPBE Gate",
+    "fold": "Collapse menu",
+    "unfold": "Expand menu",
+    "down": "offline",
+    "groups": {
+      "operations": "Operations",
+      "identify": "Identify",
+      "master": "Master data"
+    },
     "nav": {
       "gate": "Gate",
       "process": "Process",

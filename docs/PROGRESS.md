@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · web · Sidebar dan header baru
+
+**1. Result**
+
+- Menu samping seperti referensi di ui-ref (sidebar1/sidebar2): logo + nama SPBE, halaman per kelompok, halaman aktif menyala biru; tombol menciutkan menu jadi ikon. Pilihan itu diingat per perangkat (cookie `sidebar`), dan server langsung merender halaman berikutnya dalam keadaan yang sama, jadi tidak ada loncatan saat halaman dimuat.
+- Header putih yang tetap terlihat saat scroll: SPBE dan kelompok halaman, judul, status database dan kamera wajah ("terputus" bila mati), jam WIB dengan tanggal.
+- Kelompok halaman ada di `apps/web/src/components/views.tsx`: halaman baru wajib punya kelompok (dicek TypeScript).
+- Docs: STATUS.
+
+**2. Tests**
+
+| Check                                                                         | Result                                                                           |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `make lint typecheck check-comments dup-check check-docs fmt-check web-build` | pass                                                                             |
+| `pnpm exec vitest run --project web`                                          | pass: 86 tests                                                                   |
+| Cek browser (Chrome headless, build produksi + edge uji)                      | pass: 15 cek (ciut/lebar, cookie, tanpa loncatan, header sticky, tablet, ponsel) |
+
+**3. Needed from you**
+
+- [ ] Lihat tampilannya dan bilang kalau ada yang mau diubah.
+
+**4. Next**
+
+- Saat digabung dengan T-3: halaman Perusahaan masuk kelompok Data master.
+
 ## 2026-11-04 · web · Data ke Next.js (T-2)
 
 **1. Result**

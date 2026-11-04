@@ -39,7 +39,7 @@
 }
 
 /* The look of the AutoGrade operator console (delta-anugrah/autograde, console.html): a white
-   left rail of pages, a header with the page title, status pills and the clock, then rounded
+   sidebar of pages in groups, a header with the page title, status pills and the clock, then rounded
    cards on a quiet page. Light by default and text at 6:1 or more: the tablet stands at a gate,
    often in the sun. One accent (the logo blue) for actions, selection and focus. */
 
@@ -107,7 +107,8 @@
   --lift: 0 1px 2px rgba(12, 19, 16, 0.05), 0 3px 10px rgba(12, 19, 16, 0.07);
   --button-h: 44px;
   --header-h: 48px;
-  --rail: 96px;
+  --side: 248px;
+  --side-folded: 76px;
   --pad: 20px;
 }
 
@@ -119,7 +120,6 @@ html {
 }
 body {
   margin: 0;
-  padding-left: var(--rail);
   background: var(--bg);
   color: var(--fg);
   font: 1rem/1.5 var(--font);
@@ -134,56 +134,116 @@ body {
   color: var(--muted);
 }
 
-/* ---- left rail: one entry per page, icon above the word ---- */
-.rail {
-  position: fixed;
+/* ---- sidebar: the pages in groups; folds to its icons (cookie, lib/sidebar.ts) ---- */
+.app {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  min-height: 100vh;
+}
+html[data-sidebar="folded"] {
+  --side: var(--side-folded);
+}
+.sidebar {
+  position: sticky;
+  top: 0;
   z-index: 35;
-  inset: 0 auto 0 0;
-  width: var(--rail);
+  height: 100vh;
   overflow: hidden auto;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding: 16px 10px;
+  gap: 18px;
+  padding: 16px 12px;
   background: var(--card);
   border-right: 1px solid var(--line);
 }
-.rail .logo {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 2px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.brand .logo {
   display: grid;
+  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
-  margin: 0 auto 14px;
   border-radius: 14px;
   background: var(--brand);
   color: var(--brand-ink);
   font-weight: 800;
+  box-shadow: 0 6px 16px rgba(2, 91, 176, 0.28);
 }
-.rail a {
+.brand-name {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 10px 4px;
-  border-radius: 14px;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-decoration: none;
+  min-width: 0;
+  line-height: 1.25;
 }
-.rail a:hover {
+.brand-name b {
+  font-size: 1rem;
+  font-weight: 800;
+}
+.brand-name span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.fold {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  cursor: pointer;
+}
+.fold:hover {
   background: var(--panel2);
   color: var(--fg);
 }
-.rail a[aria-current="page"] {
-  background: var(--brand-tint);
-  color: var(--brand);
-  font-weight: 800;
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.rail svg {
-  width: 24px;
-  height: 24px;
+.group-name {
+  padding: 0 12px 6px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sidebar a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.sidebar a:hover {
+  background: var(--panel2);
+  color: var(--fg);
+}
+.sidebar a[aria-current="page"] {
+  background: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 6px 16px rgba(2, 91, 176, 0.25);
+}
+.sidebar svg {
+  width: 22px;
+  height: 22px;
   flex: none;
   fill: none;
   stroke: currentColor;
@@ -191,46 +251,116 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-@media (max-width: 760px) {
-  body {
-    padding-left: 0;
+/* folded: icons only; each name stays for screen readers and as the link's tooltip */
+@media (min-width: 761px) {
+  html[data-sidebar="folded"] .sidebar {
+    padding: 16px 10px;
   }
-  .rail {
-    position: sticky;
-    top: 0;
-    width: auto;
+  html[data-sidebar="folded"] .brand {
+    flex-direction: column;
+  }
+  html[data-sidebar="folded"] .fold {
+    margin-left: 0;
+  }
+  html[data-sidebar="folded"] .brand-name,
+  html[data-sidebar="folded"] .group-name {
+    display: none;
+  }
+  html[data-sidebar="folded"] .nav-group + .nav-group {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  html[data-sidebar="folded"] .sidebar a {
+    justify-content: center;
+    padding: 0;
+  }
+  html[data-sidebar="folded"] .nav-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app {
+    transition: grid-template-columns 0.18s ease;
+  }
+}
+@media (max-width: 760px) {
+  .app {
+    display: block;
+  }
+  .sidebar {
+    height: auto;
     flex-direction: row;
-    overflow-x: auto;
+    align-items: center;
+    gap: 4px;
     padding: 6px;
+    overflow: auto hidden;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
-  .rail .logo {
-    margin: 0 8px 0 0;
+  .brand {
+    padding: 0 6px 0 0;
+    border-bottom: 0;
   }
-  .rail a {
+  .brand-name,
+  .fold,
+  .group-name {
+    display: none;
+  }
+  .nav-group {
+    flex-direction: row;
+  }
+  .sidebar a {
     flex: none;
-    min-width: 76px;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 72px;
+    min-height: 0;
+    padding: 8px 4px;
+    font-size: 0.72rem;
+  }
+  .topbar {
+    position: static;
   }
 }
 
-/* ---- header: page title, site, status pills, clock ---- */
+/* ---- header: where you are, the edge's health and the time; stays in view while scrolling ---- */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 14px;
-  padding: 14px var(--pad) 12px;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+  padding: 12px var(--pad);
+  background: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(12px);
 }
 .topbar .title {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
+  min-width: 0;
+}
+.eyebrow {
+  color: var(--brand);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .topbar h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 800;
+  line-height: 1.2;
   letter-spacing: -0.015em;
 }
 .topbar .title .muted {
@@ -240,20 +370,34 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-left: auto;
+}
+.statuses {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
 }
 .status {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--header-h);
+  min-height: 38px;
   padding: 0 14px;
   border-radius: 999px;
-  background: var(--card);
-  border: 1px solid var(--line);
   font-size: 0.85rem;
   font-weight: 700;
+}
+.status.down {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.status .state {
+  font-weight: 800;
 }
 .dot {
   flex: none;
@@ -261,16 +405,35 @@ body {
   height: 8px;
   border-radius: 50%;
   background: var(--bad);
+  box-shadow: 0 0 0 4px var(--bad-bg);
 }
-.dot.ok {
+.status.ok .dot {
   background: var(--ok);
+  box-shadow: 0 0 0 4px var(--ok-bg);
 }
-.status.clock {
-  gap: 6px;
+.clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 196px;
+  min-height: var(--header-h);
   padding: 0 16px;
+  border-radius: 16px;
+  background: var(--inset);
+  color: var(--plate-fg);
 }
-.status.clock b {
-  font: 600 1.3rem/1.1 var(--figures);
+.clock b {
+  font: 600 1.6rem/1 var(--figures);
+}
+.clock-day {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.clock-day span {
+  color: #9fb0c6;
 }
 
 /* ---- page body: cards ---- */

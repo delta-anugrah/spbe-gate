@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
 
-/** The side rail, one entry per page; the labels are messages shell.nav.<id>. */
+/** The sidebar's groups, top to bottom; their names are messages shell.groups.<id>. */
+export const GROUPS = ["operations", "identify", "master"] as const;
+export type Group = (typeof GROUPS)[number];
+
+/** The sidebar, one entry per page; the labels are messages shell.nav.<id>. */
 export const VIEWS = [
   {
     id: "gate",
     href: "/gate",
+    group: "operations",
     icon: (
       <>
         <path d="M5 21V4" />
@@ -17,6 +22,7 @@ export const VIEWS = [
   {
     id: "process",
     href: "/proses",
+    group: "operations",
     icon: (
       <>
         <circle cx="12" cy="13" r="8" />
@@ -28,6 +34,7 @@ export const VIEWS = [
   {
     id: "logbook",
     href: "/logbook",
+    group: "operations",
     icon: (
       <>
         <path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z" />
@@ -39,6 +46,7 @@ export const VIEWS = [
   {
     id: "check",
     href: "/",
+    group: "identify",
     icon: (
       <>
         <path d="M3 8V6a3 3 0 0 1 3-3h2" />
@@ -53,6 +61,7 @@ export const VIEWS = [
   {
     id: "register",
     href: "/daftar",
+    group: "identify",
     icon: (
       <>
         <circle cx="9" cy="8" r="4" />
@@ -64,6 +73,7 @@ export const VIEWS = [
   {
     id: "plate",
     href: "/plat",
+    group: "identify",
     icon: (
       <>
         <rect x="2" y="7" width="20" height="10" rx="2" />
@@ -74,6 +84,7 @@ export const VIEWS = [
   {
     id: "vehicles",
     href: "/kendaraan",
+    group: "master",
     icon: (
       <>
         <path d="M2 6h12v10H2z" />
@@ -86,6 +97,7 @@ export const VIEWS = [
   {
     id: "documents",
     href: "/dokumen",
+    group: "master",
     icon: (
       <>
         <path d="M6 2h8l5 5v15H6z" />
@@ -94,6 +106,6 @@ export const VIEWS = [
       </>
     ),
   },
-] as const satisfies readonly { id: string; href: string; icon: ReactNode }[];
+] as const satisfies readonly { id: string; href: string; group: Group; icon: ReactNode }[];
 
 export type View = (typeof VIEWS)[number]["id"];

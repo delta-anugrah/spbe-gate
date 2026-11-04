@@ -123,6 +123,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Web (`apps/web`): Next.js; data perusahaan, kendaraan, dokumen, Proses dan logbook lewat route handler
   dengan SQL langsung ke Postgres edge (`apps/web/src/server`), sisa /api diteruskan ke FastAPI. Tampilan mengikuti AutoGrade, font ikut
   di-bundle sehingga jalan tanpa internet.
+- Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master) yang bisa
+  diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`), header tetap terlihat saat
+  scroll dengan status database dan kamera wajah serta jam WIB. Di ponsel menu jadi baris di atas.
 
 ## Angka terukur (laptop dev, CPU)
 
