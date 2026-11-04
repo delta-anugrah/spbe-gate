@@ -21,5 +21,8 @@ edge/data/
 # Local dev/demo data (encrypted face templates, dev keys, local Postgres)
 .devdata/
 edge/.pgtest/
+# client gate videos (ANPR test input) and UI reference material: local only
+video/
+ui-ref/
 
 .env

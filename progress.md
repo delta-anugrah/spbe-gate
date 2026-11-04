@@ -9,8 +9,8 @@ yang belum dikerjakan ada di [todo.md](todo.md).
   Face ID, Plat), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Belum ada:** alur gate lengkap (orchestrator, RFID, palang/IO, dokumen), login petugas, sinkron
   ke pusat, dashboard.
-- **Kode:** semua di branch lokal `m4-anpr-app`, 26 commit di atas `main` (`main` baru berisi import
-  blueprint). Repo belum punya remote: belum di-push, belum ada PR.
+- **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
+  Pekerjaan terbaru di branch `m4-anpr-app`; `main` baru berisi import blueprint, belum ada PR.
 
 ## Status milestone
 
