@@ -7,7 +7,7 @@ type Ask = {
   message?: string;
   confirmLabel: string;
   danger?: boolean; // a destructive action: red button
-  input?: { label: string; placeholder?: string }; // ask for a value, like a prompt
+  input?: { label: string; placeholder?: string; minLength?: number }; // ask for a value, like a prompt
 };
 
 /** The app's own dialogs, centered over the page, instead of the browser's confirm/prompt that
@@ -38,6 +38,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [value, setValue] = useState("");
+  const enough = value.trim().length >= Math.max(1, ask.input?.minLength ?? 1);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -48,7 +49,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!ask.input) onClose("");
-    else if (value.trim()) onClose(value); // Enter works too: a desk RFID reader ends with one
+    else if (enough) onClose(value); // Enter works too: a desk RFID reader ends with one
   }
 
   return (
@@ -68,6 +69,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
         {ask.input && (
           <input
             type="text"
+            name="answer"
             autoComplete="off"
             aria-label={ask.input.label}
             placeholder={ask.input.placeholder}
@@ -82,7 +84,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
           <button
             type="submit"
             className={ask.danger ? "danger" : "primary"}
-            disabled={ask.input !== undefined && !value.trim()}
+            disabled={ask.input !== undefined && !enough}
           >
             {ask.confirmLabel}
           </button>

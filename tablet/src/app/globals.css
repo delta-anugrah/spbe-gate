@@ -160,6 +160,23 @@ label.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin
 .tag.warn { background: var(--warn-bg); color: var(--warn); }
 .tag.bad { background: var(--bad-bg); color: var(--bad); }
 
+/* ---- gate lane: the steps, the state, a HOLD, the vehicle's details ---- */
+.steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.steps li { padding: 6px 12px; border-radius: 999px; background: var(--panel2); color: var(--muted); font-size: 0.85rem; font-weight: 700; }
+.steps li.done { background: var(--ok-bg); color: var(--ok); }
+.steps li.now { background: var(--brand-tint); color: var(--brand); }
+.steps li.stop { background: var(--bad-bg); color: var(--bad); }
+.lane-state { margin: 0 0 12px; font-size: 1.2rem; font-weight: 800; }
+.lane-state.bad { color: var(--bad); }
+.hold { display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; border-radius: var(--r-md); background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger-fg); }
+.hold .acts { grid-column: auto; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; align-items: center; margin: 0 0 14px; }
+.kv dt { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+.kv dd { margin: 0; }
+.kv dd.tags { margin: 0; }
+.device-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.kv + .viewer, .kv + form { margin-top: 4px; }
+
 /* ---- vehicle list: the plate as on the vehicle, then its RFID tag ---- */
 .vehicle { display: grid; grid-template-columns: minmax(10rem, auto) 1fr; gap: 10px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .epc { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.02em; }

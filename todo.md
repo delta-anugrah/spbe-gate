@@ -20,6 +20,15 @@ Per **4 November 2026**. Urutan dan definisi selesai (DoD) tiap milestone tetap 
 
 ## Lanjutan dari pekerjaan terakhir
 
+- [ ] **Gate keluar (lane OUT, langkah 3 dari slide):** penerimaan → parameter bongkar awal/akhir
+  (level, tekanan, suhu) lalu Good Received; penyaluran → QC sampling + tanda tangan agen dan
+  jumlah tabung isi sesuai LO lalu Good Issue; visit selesai, dokumen jadi `CONSUMED`.
+- [ ] **Halaman Logbook (langkah 4):** riwayat visit dan tiap tahap gate (`gate_events`),
+  pengganti logbook manual.
+- [ ] Gate masuk: foto segel wajib untuk penerimaan (SPEC-EDGE §4.1) belum ada; mode
+  `enforcement: block` baru diuji di test, belum di tablet; status lajur masih polling 1 detik
+  (WebSocket nanti, M4).
+
 - [ ] Uji alur Daftar → Absen dengan webcam asli dan beberapa orang (alur lengkap baru diuji dengan
   foto uji).
 - [ ] Preview kamera tetap mengalir di tab browser yang tidak terlihat, jadi webcam tetap menyala
@@ -39,8 +48,8 @@ Per **4 November 2026**. Urutan dan definisi selesai (DoD) tiap milestone tetap 
 
 - [ ] **M0:** `deploy/docker-compose.dev.yml`, GitHub Actions (lint + test).
 - [ ] **M2:** `bus.py`, `rfid_sim`, `io_sim`, aturan RFID, safety palang di driver IO, `Clock`.
-- [ ] **M3:** orchestrator lajur IN/OUT dengan 16 skenario uji, mode `warn|block`, simpan
-  visit/event + outbox dalam satu transaksi.
+- [ ] **M3:** lane IN sudah (state machine + service). Sisa: lane OUT, 16 skenario YAML +
+  `tools/sim.py`, outbox dalam transaksi yang sama.
 - [ ] **M4:** login PIN/JWT, Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint
   tulis.
 - [ ] **M5:** service face lewat bus.

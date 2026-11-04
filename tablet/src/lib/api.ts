@@ -57,6 +57,36 @@ export type Document = {
   status: "OPEN" | "IN_USE" | "CONSUMED" | "CANCELLED";
 };
 
+export type LaneState =
+  | "IDLE"
+  | "IDENTIFYING"
+  | "DOC_CHECK"
+  | "FACE_CHECK"
+  | "CHECKLIST"
+  | "OPENING"
+  | "PASSING"
+  | "HOLD"
+  | "REJECTED";
+
+export type LaneInfo = { id: string; direction: string; purpose: string; face_required: boolean };
+
+export type Lane = {
+  lane: string;
+  state: LaneState;
+  since: string | null;
+  flow: "RECEIVING" | "DISPATCH" | null;
+  vehicle: { id: string; plate: string; type: string } | null;
+  rfid_epc: string | null;
+  plate: string | null; // read by the ANPR or typed
+  document: { type: string; number: string; qty: number; uom: string } | null;
+  crew: { code: string; name: string } | null;
+  face: { reason: string; score: number; live: number } | null;
+  hold: string | null;
+  can_allow: boolean;
+  flags: string[];
+  barrier: "open" | "closed"; // simulated until the IO driver
+};
+
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
@@ -129,6 +159,18 @@ export const edge = {
     valid_to: string;
   }) => call<Document>("/documents", send("POST", body)),
   cancelDocument: (id: string) => call<Document>(`/documents/${id}/cancel`, { method: "POST" }),
+  lanes: () => call<LaneInfo[]>("/lanes"),
+  lane: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}`),
+  laneArrive: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}/arrive`, { method: "POST" }),
+  laneLeave: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}/leave`, { method: "POST" }),
+  laneRfid: (id: string, epc: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
+  lanePlate: (id: string, plate: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/plate`, send("POST", { plate })),
+  laneChecklist: (id: string, body: { apd_ok: boolean; seal_ok?: boolean; qty_ok?: boolean; notes?: string }) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
+  laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
+  laneRetryFace: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}/retry-face`, { method: "POST" }),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) => call<{ playing: boolean }>(`/anpr/playback?source=${encodeURIComponent(source)}`),
   setPlayback: (source: string, playing: boolean) =>

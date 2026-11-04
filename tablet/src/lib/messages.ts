@@ -46,6 +46,27 @@ const MESSAGES: Record<string, string> = {
   DOCUMENT_NOT_FOUND: "Dokumen tidak ditemukan",
   DOCUMENT_NOT_OPEN: "Dokumen sudah dipakai, selesai, atau dibatalkan",
   NO_SITE: "Data site belum ada di edge",
+  UNKNOWN_LANE: "Lajur gate tidak dikenal",
+  NOT_IN_HOLD: "Lajur tidak sedang menunggu keputusan",
+  NOTHING_TO_ALLOW: "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
+  NOT_AT_CHECKLIST: "Lajur tidak sedang di checklist",
+  NOT_A_FACE_HOLD: "Cek wajah hanya bisa diulang saat wajah bermasalah",
+};
+
+/** What a lane HOLD (or a flag) means, for the gate keeper (SPEC-EDGE §4.1 codes). */
+export const HOLD_TEXT: Record<string, string> = {
+  VEHICLE_UNKNOWN: "Kendaraan tidak dikenal: tag dan plat tidak terdaftar",
+  RFID_MISSING: "Tag RFID tidak terbaca, hanya plat",
+  PLATE_RFID_MISMATCH: "Plat dan tag RFID milik kendaraan yang berbeda",
+  DOC_NOT_FOUND: "Tidak ada SPA/LO aktif untuk kendaraan ini",
+  FACE_MISMATCH: "Wajah tidak cocok dengan awak yang terdaftar",
+  FACE_TIMEOUT: "Wajah tidak terlihat jelas sampai waktu habis",
+  LIVENESS_FAIL: "Wajah tidak lolos uji keaslian (foto atau layar?)",
+  NO_ENROLLED_CREW: "Belum ada awak terdaftar (dengan wajah) untuk kendaraan ini",
+  CHECKLIST_TIMEOUT: "Checklist belum diisi",
+  ANPR_MISS: "Plat tidak terbaca kamera",
+  DOC_MULTIPLE: "Ada lebih dari satu dokumen aktif, dipakai yang paling awal",
+  OVERRIDE: "Diizinkan gate keeper",
 };
 
 export const VEHICLE_TYPE: Record<string, string> = { SKID_TANK: "Skid tank", AGENT_TRUCK: "Truk agen" };

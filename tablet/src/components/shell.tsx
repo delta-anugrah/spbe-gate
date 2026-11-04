@@ -8,6 +8,19 @@ import { edge, type Health } from "@/lib/api";
 // the page being left (an MJPEG <img> removed by React can keep its connection open).
 const VIEWS = [
   {
+    id: "gate",
+    href: "/gate/",
+    label: "Gate",
+    icon: (
+      <>
+        <path d="M5 21V4" />
+        <path d="M2 21h6" />
+        <path d="M5 7h16v3H5" />
+        <path d="M10 7l-2 3M15 7l-2 3M20 7l-2 3" />
+      </>
+    ),
+  },
+  {
     id: "check",
     href: "/",
     label: "Absen",
