@@ -40,6 +40,23 @@ export type Vehicle = {
   tags: { epc: string; status: string }[]; // RFID tags, the ACTIVE one first
 };
 
+export type DocumentType = "SPA" | "LO" | "DO" | "SPP" | "BPPK";
+
+export type Document = {
+  id: string;
+  type: DocumentType;
+  number: string;
+  company_code: string;
+  company_name: string;
+  vehicle_plate: string | null; // an SPA's skid tank; null: any truck of the company
+  qty: number;
+  uom: "KG" | "CYL";
+  product: string;
+  valid_from: string; // UTC ISO-8601
+  valid_to: string;
+  status: "OPEN" | "IN_USE" | "CONSUMED" | "CANCELLED";
+};
+
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
@@ -100,6 +117,18 @@ export const edge = {
     call<Vehicle>("/vehicles", send("POST", body)),
   setVehicleTag: (id: string, epc: string) => call<Vehicle>(`/vehicles/${id}/tag`, send("PUT", { epc })),
   deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),
+  documents: () => call<Document[]>("/documents"),
+  createDocument: (body: {
+    type: DocumentType;
+    number: string;
+    company_code?: string;
+    vehicle_plate?: string;
+    qty: number;
+    product: string;
+    valid_from: string;
+    valid_to: string;
+  }) => call<Document>("/documents", send("POST", body)),
+  cancelDocument: (id: string) => call<Document>(`/documents/${id}/cancel`, { method: "POST" }),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) => call<{ playing: boolean }>(`/anpr/playback?source=${encodeURIComponent(source)}`),
   setPlayback: (source: string, playing: boolean) =>

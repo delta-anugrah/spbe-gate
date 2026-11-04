@@ -5,8 +5,8 @@ yang belum dikerjakan ada di [todo.md](todo.md).
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 4 halaman (Absen Face ID, Daftar
-  Face ID, Plat, Kendaraan), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
+- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 5 halaman (Absen Face ID, Daftar
+  Face ID, Plat, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Belum ada:** alur gate lengkap (orchestrator, RFID, palang/IO, dokumen), login petugas, sinkron
   ke pusat, dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
@@ -20,7 +20,7 @@ yang belum dikerjakan ada di [todo.md](todo.md).
 | M1 Data model edge | selesai | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver) |
 | M2 Bus & device sim | belum | baru `file_source` (kamera dari folder foto) dan kamera video/webcam |
 | M3 Orchestrator | belum | |
-| M4 Edge API + tablet | sebagian | API wajah, plat & kendaraan, 4 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
+| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan & dokumen, 5 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
 | M5 Face | hampir | semua kecuali service face lewat bus (menunggu M2). Latensi 24 ms per frame (batas DoD 150 ms) |
 | M6 ANPR | sebagian | aturan plat Indonesia, OCR, voting multi-frame. Belum: publish ke bus, mode `camera_http`, model deteksi plat (YOLOX) |
 | M7–M11 | belum | driver hardware, sync, API pusat, dashboard, deploy |
@@ -62,6 +62,14 @@ yang belum dikerjakan ada di [todo.md](todo.md).
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
 - Kendaraan yang didaftarkan langsung berstatus *Terdaftar* di halaman Plat saat platnya terbaca.
 
+### Dokumen
+
+- SPA (penerimaan): milik satu skid tank, perusahaannya ikut kendaraan, LPG curah dalam kg.
+- LO (penyaluran): milik agen dan berlaku untuk semua trucknya (atau satu truck), tabung 3/5,5/12/50 kg.
+- DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal WIB.
+- Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Batalkan hanya
+  untuk dokumen yang belum dipakai. Aturannya sama dengan yang dipakai gate untuk mencari dokumen.
+
 ### Edge & tablet
 
 - Edge: FastAPI + SQLAlchemy async + Postgres lokal (pgserver). `tools/dev.py` menyiapkan DB,
@@ -90,7 +98,7 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 | Bagian | Isi | Status |
 |---|---|---|
-| edge | ruff, mypy `--strict`, pytest (208 test) | hijau |
+| edge | ruff, mypy `--strict`, pytest (222 test) | hijau |
 | tablet | eslint, tsc, vitest (3 test), `next build` | hijau |
 | central | baru scaffold M0 | — |
 
@@ -124,4 +132,4 @@ edge/.venv/Scripts/python tools/dev.py stop          # setelah Ctrl+C: matikan P
 | Tanggal | Yang selesai |
 |---|---|
 | 3 Nov 2026 | blueprint; scaffolding M0; data model M1; modul wajah M5; modul ANPR M6; API dan tablet wajah + plat; preview lebih lancar dan OCR plat ±4× lebih cepat; perbaikan daftar wajah (ketajaman diukur di 112 px); halaman terpisah dengan sidebar; hapus crew; panel hasil plat; putar/jeda video |
-| 4 Nov 2026 | webcam mati saat tidak dipakai; tombol on/off kamera; halaman Absen dan Daftar terpisah, daftar wajah dulu baru data; repo GitHub (`dev` + `main`); halaman Kendaraan (plat + tag RFID) |
+| 4 Nov 2026 | webcam mati saat tidak dipakai; tombol on/off kamera; halaman Absen dan Daftar terpisah, daftar wajah dulu baru data; repo GitHub (`dev` + `main`); halaman Kendaraan (plat + tag RFID); modal sendiri (bukan pop-up browser); branch `core-fitur`; halaman Dokumen (SPA/LO/DO/SPP/BPPK) |

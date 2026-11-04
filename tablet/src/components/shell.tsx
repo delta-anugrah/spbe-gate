@@ -58,6 +58,18 @@ const VIEWS = [
       </>
     ),
   },
+  {
+    id: "documents",
+    href: "/dokumen/",
+    label: "Dokumen",
+    icon: (
+      <>
+        <path d="M6 2h8l5 5v15H6z" />
+        <path d="M14 2v5h5" />
+        <path d="M9 12h7M9 16h7" />
+      </>
+    ),
+  },
 ] as const;
 
 export type View = (typeof VIEWS)[number]["id"];

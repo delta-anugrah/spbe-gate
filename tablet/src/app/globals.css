@@ -123,7 +123,8 @@ fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border
 :is(a, button, input, select):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .choices button[aria-pressed="true"] { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); }
-input[type="text"], select { width: 100%; }
+input[type="text"], input[type="number"], input[type="date"], select { width: 100%; }
+label.field { display: grid; gap: 4px; }
 form { display: grid; gap: 12px; margin-bottom: 16px; padding: 14px; border-radius: var(--r-md); background: var(--panel2); border: 1px solid var(--line); }
 form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 label.check { display: flex; gap: 12px; align-items: flex-start; font-size: 0.9rem; }
@@ -150,7 +151,7 @@ label.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin
 .crew { display: grid; grid-template-columns: 44px 1fr; gap: 10px 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line-strong); font-size: 0.85rem; font-weight: 800; }
 .who strong { display: block; }
-.who span { color: var(--muted); font-size: 0.85rem; }
+.who span, .who .meta { color: var(--muted); font-size: 0.85rem; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; } /* own line: up to four buttons */
 .acts button { padding: 8px 14px; font-size: 0.9rem; }

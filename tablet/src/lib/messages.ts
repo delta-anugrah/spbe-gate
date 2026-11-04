@@ -35,9 +35,28 @@ const MESSAGES: Record<string, string> = {
   BAD_EPC: "Kode RFID tidak valid (heksadesimal, 8–64 karakter)",
   EPC_TAKEN: "Tag RFID ini sudah dipakai kendaraan lain",
   VEHICLE_NOT_FOUND: "Kendaraan tidak ditemukan",
+  BAD_VALIDITY: "Tanggal berlaku sampai harus sesudah tanggal berlaku dari",
+  PRODUCT_MISMATCH: "Produk tidak cocok (SPA untuk LPG curah, LO untuk tabung)",
+  SPA_NEEDS_SKID_TANK: "SPA harus untuk satu skid tank yang terdaftar",
+  UNKNOWN_VEHICLE: "Kendaraan tidak terdaftar (daftarkan dulu di halaman Kendaraan)",
+  UNKNOWN_COMPANY: "Perusahaan tidak dikenal",
+  LO_NEEDS_AGENT: "LO harus untuk perusahaan agen",
+  VEHICLE_COMPANY_MISMATCH: "Kendaraan bukan milik perusahaan ini",
+  DOCUMENT_TAKEN: "Nomor dokumen ini sudah ada",
+  DOCUMENT_NOT_FOUND: "Dokumen tidak ditemukan",
+  DOCUMENT_NOT_OPEN: "Dokumen sudah dipakai, selesai, atau dibatalkan",
+  NO_SITE: "Data site belum ada di edge",
 };
 
 export const VEHICLE_TYPE: Record<string, string> = { SKID_TANK: "Skid tank", AGENT_TRUCK: "Truk agen" };
+
+export const PRODUCT: Record<string, string> = {
+  LPG_BULK: "LPG curah",
+  LPG_3KG: "LPG 3 kg",
+  LPG_5_5KG: "LPG 5,5 kg",
+  LPG_12KG: "LPG 12 kg",
+  LPG_50KG: "LPG 50 kg",
+};
 
 export function message(reason: string): string {
   return MESSAGES[reason] ?? `Terjadi kesalahan (${reason})`;
