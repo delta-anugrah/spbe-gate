@@ -5,8 +5,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 8 halaman (Gate masuk/keluar, Proses,
-  Logbook, Absen Face ID, Daftar Face ID, Plat, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
+- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 9 halaman (Gate masuk/keluar, Proses,
+  Logbook, Absen Face ID, Daftar Face ID, Plat, Perusahaan, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
 - **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), login petugas, sinkron ke pusat,
@@ -22,7 +22,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                |
 | M2 Bus & device sim  | belum    | baru `file_source` (kamera dari folder foto) dan kamera video/webcam                                                                                                                                     |
 | M3 Orchestrator      | sebagian | lane IN dan OUT: state machine tanpa I/O (40 test) + service yang mencatat attempt, visit, GR/GI dan logbook. Belum: 16 skenario YAML, tools/sim.py, outbox                                              |
-| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 8 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
+| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 9 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
 | M5 Face              | hampir   | semua kecuali service face lewat bus (menunggu M2). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                           |
 | M6 ANPR              | sebagian | aturan plat Indonesia, OCR, voting multi-frame. Belum: publish ke bus, mode `camera_http`, model deteksi plat (YOLOX)                                                                                    |
 | M7–M11               | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                      |
@@ -99,6 +99,14 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv3 (onnxruntime) + aturan plat Indonesia.
   Detektor plat khusus (YOLOX) dipakai otomatis begitu edge/models/plate_det.onnx ada.
 
+### Perusahaan
+
+- Daftar transportir dan agen: kode otomatis per jenis (`TRP-001`, `AGT-001`, …), nama, jenis, dan
+  jumlah kendaraan, crew serta dokumen aktif miliknya.
+- Tambah (nama + jenis; nama tidak boleh sama dengan perusahaan lain) dan ganti nama (kode dan jenis
+  tetap). Hapus: soft delete, hanya bila tidak ada lagi kendaraan, crew, atau dokumen aktif miliknya;
+  kodenya tidak dipakai lagi.
+
 ### Kendaraan
 
 - Daftar kendaraan: plat (ditulis bebas, disimpan dalam format plat Indonesia, sama seperti hasil
@@ -143,26 +151,26 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 ## Tes
 
-| Bagian  | Isi                                        | Status |
-| ------- | ------------------------------------------ | ------ |
-| edge    | ruff, mypy `--strict`, pytest (272 test)   | hijau  |
-| tablet  | eslint, tsc, vitest (3 test), `next build` | hijau  |
-| central | baru scaffold M0                           | —      |
+| Bagian  | Isi                                                                             | Status                                         |
+| ------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
+| edge    | ruff, mypy `--strict`, pytest (259 test)                                        | hijau                                          |
+| web     | eslint, tsc, `make test` (259 test), `make test-web-db` (19 test), `next build` | hijau, kecuali 5 test logger di Windows (T-30) |
+| central | baru scaffold M0                                                                | —                                              |
 
 ## Cara menjalankan (tanpa Docker)
 
 ```bash
-make models                                          # sekali: model ONNX ke edge/models
-cd tablet && corepack pnpm install && corepack pnpm build && cd ..
-edge/.venv/Scripts/python tools/dev.py --port 8010   # buka http://127.0.0.1:8010/
-edge/.venv/Scripts/python tools/dev.py stop          # setelah Ctrl+C: matikan Postgres lokal
+make models                                    # sekali: model ONNX ke edge/models
+make setup && make edge-install                # sekali: dependency web (pnpm) dan edge (uv)
+make dev                                       # halaman: http://localhost:8010/, proses edge: port 8001
+edge/.venv/Scripts/python tools/dev.py stop    # setelah Ctrl+C: matikan Postgres lokal
 ```
 
-- Port default `tools/dev.py` adalah 8000. Di laptop dev ini port 8000 dipakai aplikasi lain, jadi
-  pakai 8010.
-- Video uji ANPR (`video/anpr/mobilspbejalan.mp4`) dan ui-ref/ hanya ada lokal, tidak di git.
-- `uv` tidak ada di PATH laptop dev ini: jalankan tool langsung dari `edge/.venv/Scripts/` (ruff,
-  mypy, `python -m pytest`).
+- Buka halaman lewat `localhost`, bukan 127.0.0.1 (lihat trap di CLAUDE.md). Port 8000 dipakai
+  aplikasi lain di laptop dev, jadi web memakai 8010.
+- Video uji ANPR (video/anpr/mobilspbejalan.mp4) dan ui-ref/ hanya ada lokal, tidak di git.
+- `make`, `uv` dan `pnpm` belum ada di PATH laptop dev ini (T-4): jalankan perintah target-nya
+  langsung, lihat skill `new-worktree`.
 
 ## Keputusan yang sudah diambil
 

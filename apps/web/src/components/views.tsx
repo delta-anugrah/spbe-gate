@@ -72,6 +72,18 @@ export const VIEWS = [
     ),
   },
   {
+    id: "companies",
+    href: "/perusahaan",
+    icon: (
+      <>
+        <path d="M4 21V4h9v17" />
+        <path d="M13 9h7v12" />
+        <path d="M2 21h20" />
+        <path d="M7 8h3M7 12h3M7 16h3M16 13h1M16 17h1" />
+      </>
+    ),
+  },
+  {
     id: "vehicles",
     href: "/kendaraan",
     icon: (

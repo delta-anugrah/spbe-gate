@@ -43,6 +43,7 @@
       "check": "Check",
       "register": "Register",
       "plate": "Plate",
+      "companies": "Companies",
       "vehicles": "Vehicles",
       "documents": "Documents"
     }
@@ -69,6 +70,10 @@
   "vehicleType": {
     "SKID_TANK": "Skid tank",
     "AGENT_TRUCK": "Agent truck"
+  },
+  "companyKind": {
+    "TRANSPORTER": "Transporter",
+    "AGENT": "Agent"
   },
   "product": {
     "LPG_BULK": "Bulk LPG",
@@ -146,6 +151,9 @@
     "SPA_NEEDS_SKID_TANK": "An SPA must be for one registered skid tank",
     "UNKNOWN_VEHICLE": "Unregistered vehicle (register it on the Vehicles page first)",
     "UNKNOWN_COMPANY": "Unknown company",
+    "COMPANY_NAME_TAKEN": "This company name is already in use",
+    "COMPANY_IN_USE": "The company still has vehicles, crews or active documents",
+    "COMPANY_NOT_FOUND": "Company not found",
     "LO_NEEDS_AGENT": "An LO must be for an agent company",
     "VEHICLE_COMPANY_MISMATCH": "The vehicle does not belong to this company",
     "DOCUMENT_TAKEN": "This document number already exists",
@@ -251,6 +259,30 @@
     "registered": "Registered",
     "vehicleLine": "{type} · {company}",
     "unregistered": "Not in the vehicle register"
+  },
+  "companies": {
+    "title": "Companies",
+    "subtitle": "Transporters and agents",
+    "saved": "{name} registered as {code}",
+    "addTitle": "Add a company",
+    "addHint": "A transporter has skid tanks and AMTs, an agent has agent trucks and drivers. The code is made automatically.",
+    "namePlaceholder": "Company name, e.g. PT Trans Gas Nusantara",
+    "name": "Company name",
+    "kind": "Company type",
+    "saving": "Saving…",
+    "save": "Save company",
+    "listTitle": "Registered companies",
+    "count": "{count} companies",
+    "empty": "No companies yet.",
+    "usage": "{vehicles} vehicles · {crews} crews · {documents} active documents",
+    "rename": "Rename",
+    "renameTitle": "Rename {name}",
+    "saveName": "Save name",
+    "renamed": "Renamed to {name}",
+    "remove": "Delete",
+    "confirmRemove": "Delete company {name}?",
+    "removeHint": "Only possible while it has no vehicles, crews or active documents.",
+    "removed": "Company {name} deleted"
   },
   "vehicles": {
     "title": "Vehicles",

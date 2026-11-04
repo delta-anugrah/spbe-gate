@@ -6,8 +6,8 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 ## Now
 
 - [ ] T-1 Push `dev` (8 commit lokal, pesannya sudah ditulis ulang tanpa atribusi; versi lama di branch chore/dev-backup-before-reword, hapus setelah push), lalu PR chore/adopt-project-template ke `dev` ([ADR 0001](adr/0001-template-and-process-split.md))
-- [ ] T-3 Fitur pendaftaran yang belum ada: perusahaan; kendaraan (blokir/aktifkan, kapasitas, masa berlaku KIR, AMT ↔ skid tank, tag hilang); ubah data crew (SIM dan masa berlakunya); petugas + login PIN (M4) ([TASKS](TASKS.md))
-- [ ] T-4 Laptop dev Windows: python3.exe di PATH (hard link ke python.exe di folder Python312; `make ai-lint` memanggilnya lewat Node, jadi skrip bash tidak cukup), integrasi fnm di `~/.bashrc` (Node 26.12.1 dari `.nvmrc`), Docker untuk `make ci` ([README](../README.md))
+- [ ] T-3 Fitur pendaftaran yang belum ada: kendaraan (blokir/aktifkan, kapasitas, masa berlaku KIR, AMT ↔ skid tank, tag hilang); ubah data crew (SIM dan masa berlakunya); petugas + login PIN (M4) ([TASKS](TASKS.md))
+- [ ] T-4 Laptop dev Windows: python3.exe di PATH (hard link ke python.exe di folder Python312; `make ai-lint` memanggilnya lewat Node, jadi skrip bash tidak cukup), integrasi fnm di `~/.bashrc` (Node 26.12.1 dari `.nvmrc`), `make`, `uv`, `pnpm` dan `gitleaks` di PATH (gitleaks terpasang lewat WinGet tapi foldernya tidak di PATH, jadi hook pre-commit gagal; yang lain tidak ada di bash, cmd maupun PowerShell; sementara pakai perintah target-nya langsung, lihat skill `new-worktree`), Docker untuk `make ci` ([README](../README.md))
 
 ## Next
 
@@ -40,4 +40,5 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 - [ ] T-27 **M11:** hardening & deploy (compose prod, backup, TLS, metrics, runbook) ([TASKS](TASKS.md))
 - [ ] T-28 **Fase 3:** kolektor ATG Modbus, counter tabung otomatis, ERP asli ([TASKS](TASKS.md))
 - [ ] T-30 Move to template: di Windows 5 test logger (`packages/core/src/logger/logger.test.ts`, pemisah path Windows) dan 8 hook test (`.claude/hooks/hooklib.py` memanggil os.killpg) gagal, jadi `make check` tidak bisa hijau di Windows
+- [ ] T-32 Move to template: bagian umum skill `new-worktree` (session Claude kedua di worktree sendiri, `make setup`, port `WEB_PORT` dan `E2E_WEB_PORT` per session)
 - [ ] T-29 Move to template: tempat untuk workflow CI milik proyek (sekarang `.github/workflows/python.yml` ada di folder yang dikelola template) dan dukungan komponen Python (uv, ruff, mypy, pytest) di `make check`

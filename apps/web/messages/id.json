@@ -43,6 +43,7 @@
       "check": "Absen",
       "register": "Daftar",
       "plate": "Plat",
+      "companies": "Perusahaan",
       "vehicles": "Kendaraan",
       "documents": "Dokumen"
     }
@@ -69,6 +70,10 @@
   "vehicleType": {
     "SKID_TANK": "Skid tank",
     "AGENT_TRUCK": "Truk agen"
+  },
+  "companyKind": {
+    "TRANSPORTER": "Transportir",
+    "AGENT": "Agen"
   },
   "product": {
     "LPG_BULK": "LPG curah",
@@ -146,6 +151,9 @@
     "SPA_NEEDS_SKID_TANK": "SPA harus untuk satu skid tank yang terdaftar",
     "UNKNOWN_VEHICLE": "Kendaraan tidak terdaftar (daftarkan dulu di halaman Kendaraan)",
     "UNKNOWN_COMPANY": "Perusahaan tidak dikenal",
+    "COMPANY_NAME_TAKEN": "Nama perusahaan ini sudah dipakai",
+    "COMPANY_IN_USE": "Perusahaan masih punya kendaraan, crew, atau dokumen aktif",
+    "COMPANY_NOT_FOUND": "Perusahaan tidak ditemukan",
     "LO_NEEDS_AGENT": "LO harus untuk perusahaan agen",
     "VEHICLE_COMPANY_MISMATCH": "Kendaraan bukan milik perusahaan ini",
     "DOCUMENT_TAKEN": "Nomor dokumen ini sudah ada",
@@ -251,6 +259,30 @@
     "registered": "Terdaftar",
     "vehicleLine": "{type} · {company}",
     "unregistered": "Tidak terdaftar di data kendaraan"
+  },
+  "companies": {
+    "title": "Perusahaan",
+    "subtitle": "Transportir dan agen",
+    "saved": "{name} terdaftar dengan kode {code}",
+    "addTitle": "Tambah perusahaan",
+    "addHint": "Transportir punya skid tank dan AMT, agen punya truk agen dan driver. Kode dibuat otomatis.",
+    "namePlaceholder": "Nama perusahaan, mis. PT Trans Gas Nusantara",
+    "name": "Nama perusahaan",
+    "kind": "Jenis perusahaan",
+    "saving": "Menyimpan…",
+    "save": "Simpan perusahaan",
+    "listTitle": "Perusahaan terdaftar",
+    "count": "{count} perusahaan",
+    "empty": "Belum ada perusahaan.",
+    "usage": "{vehicles} kendaraan · {crews} crew · {documents} dokumen aktif",
+    "rename": "Ubah nama",
+    "renameTitle": "Ubah nama {name}",
+    "saveName": "Simpan nama",
+    "renamed": "Nama diubah menjadi {name}",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus perusahaan {name}?",
+    "removeHint": "Hanya bisa dihapus bila tidak punya kendaraan, crew, atau dokumen aktif.",
+    "removed": "Perusahaan {name} dihapus"
   },
   "vehicles": {
     "title": "Kendaraan",

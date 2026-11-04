@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CompanySelect } from "@/components/company-select";
+import { FormPanel } from "@/components/form-panel";
 import { TextInput } from "@/components/inputs";
 import { type Company, edge, type Vehicle, type VehicleType } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
@@ -96,49 +97,41 @@ export function AddVehicle(props: AddVehicleProps) {
   const t = useTranslations("vehicles");
   const f = useVehicleForm(props);
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>{t("addTitle")}</h2>
-      </div>
-      <p className="hint">{t("addHint")}</p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void f.save();
-        }}
+    <FormPanel
+      title={t("addTitle")}
+      hint={t("addHint")}
+      saving={f.saving}
+      onSubmit={() => void f.save()}
+    >
+      <TextInput
+        name="plate"
+        placeholder={t("platePlaceholder")}
+        aria-label={t("plate")}
+        value={f.plate}
+        onValue={f.setPlate}
+        required
+      />
+      <TypeCompany
+        type={f.type}
+        setType={f.setType}
+        company={f.company}
+        setCompany={f.setCompanyCode}
+        fitting={f.fitting}
+      />
+      <TextInput
+        name="epc"
+        placeholder={t("epcPlaceholder")}
+        aria-label={t("epc")}
+        value={f.epc}
+        onValue={f.setEpc}
+      />
+      <button
+        type="submit"
+        className="primary"
+        disabled={f.plate.trim().length < PLATE_MIN || !f.company}
       >
-        <fieldset disabled={f.saving}>
-          <TextInput
-            name="plate"
-            placeholder={t("platePlaceholder")}
-            aria-label={t("plate")}
-            value={f.plate}
-            onValue={f.setPlate}
-            required
-          />
-          <TypeCompany
-            type={f.type}
-            setType={f.setType}
-            company={f.company}
-            setCompany={f.setCompanyCode}
-            fitting={f.fitting}
-          />
-          <TextInput
-            name="epc"
-            placeholder={t("epcPlaceholder")}
-            aria-label={t("epc")}
-            value={f.epc}
-            onValue={f.setEpc}
-          />
-          <button
-            type="submit"
-            className="primary"
-            disabled={f.plate.trim().length < PLATE_MIN || !f.company}
-          >
-            {f.saving ? t("saving") : t("save")}
-          </button>
-        </fieldset>
-      </form>
-    </section>
+        {f.saving ? t("saving") : t("save")}
+      </button>
+    </FormPanel>
   );
 }

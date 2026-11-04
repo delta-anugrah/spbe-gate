@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · web · Halaman Perusahaan (T-3) dan worktree untuk session kedua
+
+**1. Result**
+
+- Halaman Perusahaan (/perusahaan): tambah transportir/agen (kode otomatis `TRP-NNN`/`AGT-NNN`), ganti nama, hapus (soft delete, ditolak bila masih punya kendaraan, crew, atau dokumen aktif); daftar menampilkan jumlah ketiganya.
+- `FormPanel` (`apps/web/src/components/form-panel.tsx`) dipakai form Kendaraan dan Perusahaan: kerangka form tidak lagi disalin.
+- Worktree ../spbe-gate-edge (branch feat/event-bus) untuk session edge (M2), dengan skill `new-worktree`.
+- Docs: STATUS (halaman Perusahaan, tabel tes, cara menjalankan), SPEC-EDGE §7, TODO (T-3, T-4, T-32), CLAUDE.md §6 (trap eslint timeout, localhost) dan §7.
+
+**2. Tests**
+
+| Check                                                                           | Result                                              |
+| ------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `make test-web-db`                                                              | pass: 19 test (3 baru: perusahaan)                  |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build` | pass                                                |
+| `make test`                                                                     | fail: 5 test logger Windows (T-30); 254 lulus       |
+| `make ai-lint`                                                                  | fail: `python3` = alias Microsoft Store (T-4)       |
+| Halaman Perusahaan di browser (tambah, ganti nama, hapus, tolak hapus)          | pass                                                |
+| `make e2e`                                                                      | not run: halaman butuh edge uji di webServer (T-31) |
+
+**3. Needed from you**
+
+- [ ] Izinkan commit dan push branch feat/company-page lalu PR (setelah T-1 dan T-2).
+
+**4. Next**
+
+- T-3: ubah kendaraan (blokir, KIR, kapasitas, tag hilang, AMT) dan ubah crew (SIM).
+- T-3: petugas + login PIN.
+
+**Decisions**
+
+- Kode perusahaan dibuat otomatis per jenis, seperti kode crew; kode perusahaan yang dihapus tidak dipakai lagi (kolom `code` unik untuk semua baris).
+- Jenis perusahaan tidak bisa diubah: kendaraan dan crew sudah dicek terhadap jenisnya.
+
 ## 2026-11-04 · web · Data ke Next.js (T-2)
 
 **1. Result**

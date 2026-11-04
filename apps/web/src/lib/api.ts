@@ -13,7 +13,15 @@ export type Crew = {
   templates: number;
 };
 
-export type Company = { code: string; name: string; kind: "TRANSPORTER" | "AGENT" };
+export type Company = {
+  id: string;
+  code: string; // TRP-001, AGT-001, …
+  name: string;
+  kind: "TRANSPORTER" | "AGENT";
+  vehicles: number; // what still belongs to it: vehicles and crews in use, open documents
+  crews: number;
+  documents: number;
+};
 
 export type VerifyResult = {
   reason: string;
@@ -185,6 +193,11 @@ function send(method: string, body: unknown): RequestInit {
 export const edge = {
   crews: () => call<Crew[]>("/crews"),
   companies: () => call<Company[]>("/companies"),
+  createCompany: (body: { name: string; kind: Company["kind"] }) =>
+    call<Company>("/companies", send("POST", body)),
+  renameCompany: (id: string, name: string) =>
+    call<Company>(`/companies/${id}`, send("PATCH", { name })),
+  deleteCompany: (id: string) => call<void>(`/companies/${id}`, { method: "DELETE" }),
   faceCameras: () => call<FaceCamera[]>("/face/cameras"),
   setFaceCamera: (lane: string, on: boolean) =>
     call<FaceCamera>(`/face/cameras/${encodeURIComponent(lane)}`, send("PUT", { on })),
