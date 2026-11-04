@@ -6,3 +6,8 @@ import { loadProcessConfig } from "@spbe-gate/core";
 export function processUrl(path: string): string {
   return `${loadProcessConfig().EDGE_PROCESS_URL}/api${path}`;
 }
+
+/** Where the files the DB refers to go (QC signatures). */
+export function dataDir(): string {
+  return loadProcessConfig().SPBE_DATA_DIR;
+}

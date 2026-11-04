@@ -24,6 +24,7 @@ from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
 from spbe_edge.vision.anpr.fakes import FakeDetector
 from spbe_edge.vision.anpr.pipeline import FrameReading, read_frame, read_plate
+from spbe_edge.vision.anpr.plate_rules import normalize
 
 router = APIRouter(prefix="/anpr")
 TEST_VIDEOS_ENV = "SPBE_ANPR_TEST_VIDEOS"  # optional: folder of extra recorded gate videos
@@ -48,6 +49,11 @@ class VehicleOut(BaseModel):
     plate: str
     type: str
     company: str
+
+
+class PlateOut(BaseModel):
+    display: str  # B 9123 KXA
+    key: str  # B9123KXA, what the gate matches a reading on
 
 
 class ReadIn(BaseModel):
@@ -241,6 +247,14 @@ async def capture_picture(source: str, svc: Svc) -> Response:
         None, lambda: stream.jpeg(_draw_plates(c.frame, ([], c.reading)))
     )
     return Response(jpg, media_type="image/jpeg")
+
+
+@router.get("/plate")
+async def plate(text: str) -> PlateOut:
+    """A typed plate in the form the ANPR reads it: the web app registers vehicles with it."""
+    if (p := normalize(text)) is None:
+        raise HTTPException(422, {"reason": "BAD_PLATE"})
+    return PlateOut(display=p.display, key=p.key)
 
 
 @router.post("/read")

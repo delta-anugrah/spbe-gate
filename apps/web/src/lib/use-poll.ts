@@ -2,8 +2,7 @@
 
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
-/** `load` now and every `everyMs` while mounted (null: paused); the latest answer, null before it and after a
-    failure, and a setter for an answer that arrived another way (an action's response). */
+/** `load` now and every `everyMs` while mounted (null: paused): the latest answer (null before it and after a failure) and a setter for one that came another way. */
 export function usePoll<T>(
   load: (() => Promise<T>) | null,
   everyMs: number,

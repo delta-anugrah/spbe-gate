@@ -1,8 +1,6 @@
 import { processUrl } from "@/server/config";
 
-// Everything under /api this app does not answer itself goes on to the edge's processing service
-// (FastAPI: camera streams, ANPR, face, gate lanes), streamed both ways. Its URL is read at run
-// time (EDGE_PROCESS_URL), not baked into the build.
+// the /api routes with no handler here go on to the edge processing service, streamed both ways
 export const dynamic = "force-dynamic";
 
 const HOP = ["host", "connection", "content-length", "transfer-encoding", "content-encoding"];

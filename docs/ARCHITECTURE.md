@@ -10,7 +10,7 @@
 │ Antena RFID ─┴─ Reader UR4 (di gatehouse)   │──▶│        │                                    │   │  - master data CRUD       │
 │ Loop detector (DI)                          │──▶│ devices/io (Modbus TCP relay/DI module)     │   │  - KPI                    │
 │ Boom barrier  (DO relay pulse)              │◀──│        │                                    │   │  - ERP adapter (mock dulu)│
-│ Tablet gate keeper (browser)                │◀─▶│ api (FastAPI + WS)  ◀── tablet PWA          │   │ PostgreSQL                │
+│ Tablet gate keeper (browser)                │◀─▶│ apps/web (Next.js) ──▶ api proses (FastAPI) │   │ PostgreSQL                │
 └─────────────────────────────────────────────┘   │        ▼                                    │   │ apps/dashboard (Next.js)  │
                                                   │ event bus in-process (asyncio)               │   └───────────▲───────────────┘
                                                   │        ▼                                    │               │

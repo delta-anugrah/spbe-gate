@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · web · Data ke Next.js (T-2)
+
+**1. Result**
+
+- Route data di `apps/web/src/server` (SQL langsung lewat pg): perusahaan, kendaraan + tag RFID, dokumen, Proses (bongkar, QC + tanda tangan PNG), logbook; path dan JSON sama, halaman tidak berubah.
+- FastAPI tinggal proses: modul dokumen, kendaraan, visits dan daftar perusahaan dihapus dari `edge/spbe_edge/api`; baru `GET /api/anpr/plate`, supaya aturan plat tetap satu tempat.
+- Batas hari logbook dihitung di Node (Intl), karena Postgres lokal (pgserver, Windows) tidak punya data zona waktu.
+- `make test-web-db`: test data web di Postgres asli dengan skema migrasi edge, juga di CI (python.yml).
+- Docs: SPEC-EDGE §7 (layanan per baris), ADR 0001, STATUS, ARCHITECTURE, README, CLAUDE.md, DOCS-MAP, TODO.
+
+**2. Tests**
+
+| Check                                                                                           | Result                                                              |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `make test-web-db`                                                                              | pass: 16 tests                                                      |
+| `make test-edge`                                                                                | pass: 259 tests                                                     |
+| `make test`                                                                                     | fail: 5 test logger template di Windows; 254 lulus                  |
+| `make lint typecheck dup-check check-docs check-comments fmt-check check-env-example web-build` | pass                                                                |
+| Uji browser (build produksi + edge uji)                                                         | pass: kendaraan, dokumen, gate masuk, bongkar, gate keluar, logbook |
+
+**3. Needed from you**
+
+- [ ] Izin push dan PR (T-1).
+
+**4. Next**
+
+- T-3: fitur pendaftaran yang belum ada.
+- T-31: `make e2e` dengan edge uji.
+
+**Decisions**
+
+- Crew tetap di FastAPI: datanya terikat ke template wajah (kunci `FACE_TEMPLATE_KEY`, model wajah aktif, draft wajah).
+- Aturan tag EPC (2 baris) ada di web (`epcOf`) dan di lajur edge (`lanes._epc`); aturan plat dipanggil dari FastAPI.
+
 ## 2026-11-04 · repo · Adopsi project-template v0.4.0
 
 **1. Result**

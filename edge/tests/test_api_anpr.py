@@ -117,6 +117,14 @@ async def test_a_test_video_can_be_played_and_paused_a_live_camera_cannot(db: Se
     assert r.status_code == 409 and r.json()["detail"]["reason"] == "NOT_A_VIDEO"
 
 
+async def test_a_typed_plate_gets_the_form_the_anpr_reads(http: httpx.AsyncClient) -> None:
+    ok = await http.get("/api/anpr/plate", params={"text": "b9123kxa"})
+    bad = await http.get("/api/anpr/plate", params={"text": "bukan plat"})
+
+    assert ok.json() == {"display": "B 9123 KXA", "key": "B9123KXA"}
+    assert (bad.status_code, bad.json()["detail"]["reason"]) == (422, "BAD_PLATE")
+
+
 async def test_read_votes_a_plate_and_finds_the_registered_vehicle(http: httpx.AsyncClient) -> None:
     r = await http.post("/api/anpr/read", json={"source": "lane:IN-1"})
 

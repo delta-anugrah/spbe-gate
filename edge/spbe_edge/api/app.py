@@ -1,7 +1,7 @@
-"""Edge HTTP API (SPEC-EDGE §7) under /api, plus the tablet's static export at /.
+"""Edge processing API (SPEC-EDGE §7) under /api: cameras, ANPR, faces, the gate lanes.
 
-So far: face enrollment and face test. Only reachable from this machine (127.0.0.1) until
-PIN/JWT login lands with the rest of M4."""
+Pages and data are the web app's (apps/web), which forwards the rest of /api here. Only
+reachable from this machine (127.0.0.1) until PIN/JWT login lands with the rest of M4."""
 
 import os
 from collections.abc import AsyncIterator, Callable
@@ -12,7 +12,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, documents, face, lanes, vehicles, visits
+from spbe_edge.api import anpr, face, lanes
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -55,10 +55,7 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
     app.include_router(system, prefix="/api")
     app.include_router(face.router, prefix="/api")
     app.include_router(anpr.router, prefix="/api")
-    app.include_router(vehicles.router, prefix="/api")
-    app.include_router(documents.router, prefix="/api")
     app.include_router(lanes.router, prefix="/api")
-    app.include_router(visits.router, prefix="/api")
     return app
 
 
@@ -78,7 +75,6 @@ def create_app_from_env() -> FastAPI:
         cameras=CameraRegistry(),
         face_key=load_face_key(),
         anpr=plate_models,
-        data_dir=Path(os.environ.get("SPBE_DATA_DIR", "data")),
     )
 
     @asynccontextmanager

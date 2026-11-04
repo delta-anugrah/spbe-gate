@@ -6,12 +6,12 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 ## Now
 
 - [ ] T-1 Push `dev` (8 commit lokal, pesannya sudah ditulis ulang tanpa atribusi; versi lama di branch chore/dev-backup-before-reword, hapus setelah push), lalu PR chore/adopt-project-template ke `dev` ([ADR 0001](adr/0001-template-and-process-split.md))
-- [ ] T-2 Pindahkan data dari FastAPI ke Next.js (`apps/web`): dokumen, kendaraan, perusahaan, crew (data), Proses, logbook; SQL langsung ke Postgres, skema tetap milik Alembic ([CLAUDE](../CLAUDE.md))
 - [ ] T-3 Fitur pendaftaran yang belum ada: perusahaan; kendaraan (blokir/aktifkan, kapasitas, masa berlaku KIR, AMT ↔ skid tank, tag hilang); ubah data crew (SIM dan masa berlakunya); petugas + login PIN (M4) ([TASKS](TASKS.md))
 - [ ] T-4 Laptop dev Windows: python3.exe di PATH (hard link ke python.exe di folder Python312; `make ai-lint` memanggilnya lewat Node, jadi skrip bash tidak cukup), integrasi fnm di `~/.bashrc` (Node 26.12.1 dari `.nvmrc`), Docker untuk `make ci` ([README](../README.md))
 
 ## Next
 
+- [ ] T-31 `make e2e`: halaman memanggil /api, jadi Playwright perlu edge uji (kamera dari foto, Postgres sementara) di webServer; Chromium Playwright belum terpasang di laptop dev
 - [ ] T-5 **Absen dicatat sebagai apa?** Halaman Absen hanya menampilkan hasil cek, belum menyimpan riwayat. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya ikut tersinkron ke pusat
 - [ ] T-6 **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-7 **Integrasi kode:** `main` baru berisi blueprint; perbarui `main` dari `dev` (PR) saat siap

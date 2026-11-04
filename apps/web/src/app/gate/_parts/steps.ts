@@ -16,8 +16,7 @@ export const IDENTITY_HOLDS = [
 export const VISIT_HOLDS = ["NO_OPEN_VISIT", "UNLOADING_INCOMPLETE", "QC_MISSING"]; // recorded later: check again
 const EXIT_HOLDS = ["UNLOADING_INCOMPLETE", "QC_MISSING", "QTY_MISMATCH"];
 const DOC_HOLDS = ["DOC_NOT_FOUND", "KIR_EXPIRED"];
-// lane IN: the crew's face on screen from arrival to the checklist (the check itself takes about a
-// second; the gate keeper also looks at the crew's APD)
+// lane IN: the face on screen from arrival to the checklist (the check takes ~1 s; APD is looked at too)
 const FACE_SHOWN: LaneState[] = ["IDENTIFYING", "DOC_CHECK", "FACE_CHECK", "CHECKLIST", "HOLD"];
 
 const STEPS_IN: LaneState[] = ["IDENTIFYING", "DOC_CHECK", "FACE_CHECK", "CHECKLIST", "PASSING"];

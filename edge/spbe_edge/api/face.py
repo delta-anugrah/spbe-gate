@@ -42,12 +42,6 @@ CODE_PREFIX = {"AMT": "AMT", "DRIVER": "DRV"}
 COMPANY_KIND = {"AMT": "TRANSPORTER", "DRIVER": "AGENT"}
 
 
-class CompanyOut(BaseModel):
-    code: str
-    name: str
-    kind: str
-
-
 class CrewOut(BaseModel):
     id: uuid.UUID
     code: str
@@ -275,15 +269,6 @@ async def _candidates(
             raise _problem(500, "TEMPLATE_KEY_MISMATCH") from e
         out.setdefault(str(t.crew_id), []).append(np.frombuffer(plain, np.float32))
     return out
-
-
-@router.get("/companies")
-async def list_companies(svc: Svc) -> list[CompanyOut]:
-    async with svc.sessions() as s:
-        rows = await s.scalars(
-            select(Company).where(Company.deleted_at.is_(None)).order_by(Company.code)
-        )
-        return [CompanyOut(code=c.code, name=c.name, kind=c.kind) for c in rows]
 
 
 @router.get("/crews")

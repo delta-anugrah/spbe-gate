@@ -21,9 +21,10 @@ The repo follows project-template v0.4.0 (component web, `.copier-answers.yml`).
 ## Consequences
 
 - `make check` and CI follow the template; the Python services keep their tooling (`project.mk`, `.github/workflows/python.yml`).
-- Until T-2, the data endpoints still run in FastAPI and `apps/web` forwards its API calls to it.
+- The data routes (companies, vehicles, documents, Proses, logbook) are the web app's (`apps/web/src/server`); crews stay with the face processing, as they carry the encrypted face templates (`FACE_TEMPLATE_KEY`, the face model, the face drafts); `apps/web` forwards the rest of /api to FastAPI.
+- Plate rules stay in one place: the web app asks the processing service (`GET /api/anpr/plate`) for the form the ANPR reads.
 - Template-owned files change only upstream; on Windows some template tests fail (T-4).
 
 ## Enforced by
 
-`make check` (template checks) and `make test-edge`; `.template-owned`; the split is in `CLAUDE.md` (Conventions).
+`make check` (template checks), `make test-edge` and `make test-web-db`; `.template-owned`; the split is in `CLAUDE.md` (Conventions).

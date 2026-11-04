@@ -35,11 +35,14 @@ docs/            spec (sumber kebenaran desain) + docs dari template
 ```bash
 make edge-install    # cd edge && uv sync
 make test-edge       # ruff + mypy + pytest
+make test-web-db     # web data routes on a real Postgres with the edge schema (apps/web/.pgtest)
 make edge-dev        # Postgres lokal (pgserver) + migrate + seed + FastAPI proses (python tools/dev.py)
 make models          # download model ONNX (YuNet, SFace, MiniFASNet)
 make central-install # central/api: uv sync
 make test-central    # central/api: ruff + mypy + pytest
 ```
+
+The web app's data routes (`apps/web/src/server`) query the edge's Postgres directly (`DATABASE_URL`) and keep QC signatures under `SPBE_DATA_DIR`; `make web-dev` sets both for the local Postgres of `tools/dev.py`.
 
 On Windows the dev laptop also needs a `python3` command (the Claude hooks) and fnm with Node 26.12.1 (`.nvmrc`); `make dev` starts the web app on port 8010 and the edge's processing service on 8001.
 

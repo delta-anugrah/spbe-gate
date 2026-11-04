@@ -27,7 +27,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 - `make web-dev`, `make web-build`: the web app in watch mode, and a production build (`make check` runs it).
 - `make e2e`: Playwright against a production build, desktop and mobile; `make check` and `make ci` do not run it, so run it when a user flow changes. Install the browser once with `pnpm exec playwright install chromium`. Specs live in `e2e/` and import `test` from `e2e/fixtures.ts` (template-owned), whose page guard fails a test on a console error or a failed request and blocks other origins; focused or skipped tests (`only`, `skip`) and `waitForTimeout` fail lint.
 - `make help`: list every target.
-- Python services (edge, central/api), from `project.mk`: `make edge-install`, `make test-edge`, `make edge-dev`, `make models`, `make central-install`, `make test-central` (see `README.md`).
+- Python services (edge, central/api) and the web data tests, from `project.mk`: `make edge-install`, `make test-edge`, `make test-web-db`, `make edge-dev`, `make models`, `make central-install`, `make test-central` (see `README.md`).
 
 ## 4. Rules
 
@@ -63,7 +63,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 
 ### Workflow per milestone
 
-Baca task di `docs/TASKS.md`; orchestrator/sync: test/skenario dulu; `make check` + `make test-edge` / `make test-central` sampai hijau; centang task; lapor dengan format bagian 8 (yang dibuat, asumsi, yang belum). Branch `<type>/<kebab>` dari `dev`, PR ke `dev`; `main` hanya dari `dev` lewat PR.
+Baca task di `docs/TASKS.md`; orchestrator/sync: test/skenario dulu; `make check` + `make test-edge` / `make test-web-db` / `make test-central` sampai hijau; centang task; lapor dengan format bagian 8 (yang dibuat, asumsi, yang belum). Branch `<type>/<kebab>` dari `dev`, PR ke `dev`; `main` hanya dari `dev` lewat PR.
 
 ## 5. Never do
 

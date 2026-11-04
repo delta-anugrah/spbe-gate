@@ -106,7 +106,6 @@ def main() -> int:
     os.environ.update(
         SPBE_CONFIG=str(args.config),
         SPBE_DB__URL=url,
-        SPBE_DATA_DIR=str(args.data),  # QC signatures
         FACE_TEMPLATE_KEY=base64.b64encode(key).decode(),
     )
     print(

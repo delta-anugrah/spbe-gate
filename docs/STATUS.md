@@ -118,9 +118,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Edge & tablet
 
-- Edge: FastAPI + SQLAlchemy async + Postgres lokal (pgserver). `tools/dev.py` menyiapkan DB,
-  migrasi, seed, lalu menjalankan edge.
-- Tablet: Next.js static export yang disajikan edge. Tampilan mengikuti AutoGrade, font ikut
+- Edge: FastAPI proses (kamera, ANPR, wajah dan crew, lajur gate) + SQLAlchemy async + Postgres lokal
+  (pgserver). `tools/dev.py` menyiapkan DB, migrasi, seed, lalu menjalankan service proses.
+- Web (`apps/web`): Next.js; data perusahaan, kendaraan, dokumen, Proses dan logbook lewat route handler
+  dengan SQL langsung ke Postgres edge (`apps/web/src/server`), sisa /api diteruskan ke FastAPI. Tampilan mengikuti AutoGrade, font ikut
   di-bundle sehingga jalan tanpa internet.
 
 ## Angka terukur (laptop dev, CPU)
@@ -165,7 +166,7 @@ edge/.venv/Scripts/python tools/dev.py stop          # setelah Ctrl+C: matikan P
 
 ## Keputusan yang sudah diambil
 
-- API edge dan pusat: FastAPI (Python).
+- API proses edge dan API pusat: FastAPI (Python); data web: route handler Next.js + pg.
 - Tanpa MQTT: event bus in-process (asyncio).
 - Dev: Postgres lokal via pgserver, tanpa Docker.
 - Demo: webcam laptop = kamera wajah, video `mobilspbejalan` = kamera ANPR.

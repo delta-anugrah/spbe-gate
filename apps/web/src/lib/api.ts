@@ -1,4 +1,4 @@
-/** Typed calls to the edge API. Same origin: the edge serves this app. */
+/** Typed calls to /api: the data routes are this app's (src/app/api), the rest go on to the edge processing service. */
 
 export type Role = "AMT" | "DRIVER";
 

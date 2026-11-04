@@ -9,6 +9,7 @@ come due as the tablet polls the lane."""
 
 import asyncio
 import logging
+import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
@@ -24,7 +25,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.api import face as face_api
 from spbe_edge.api.deps import Services, Svc
-from spbe_edge.api.vehicles import _epc
 from spbe_edge.config import LaneConfig
 from spbe_edge.db import repo
 from spbe_edge.db.models import (
@@ -63,12 +63,21 @@ from spbe_edge.vision.anpr.plate_rules import normalize
 from spbe_edge.vision.face.verifier import verify
 
 router = APIRouter(prefix="/lanes")
+EPC = re.compile(r"[0-9A-F]{8,64}")  # hex; a Gen2 tag's EPC is usually 96 bits, 24 characters
 log = logging.getLogger(__name__)
 Event = Callable[[LaneIn, datetime], list[Effect]]
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _epc(raw: str) -> str:
+    """A tag as the reader or its label prints it; the web app registers tags with the same rule."""
+    epc = re.sub(r"[\s:-]", "", raw).upper()
+    if not EPC.fullmatch(epc):
+        raise HTTPException(422, {"reason": "BAD_EPC"})
+    return epc
 
 
 def _today(svc: Services) -> date:
