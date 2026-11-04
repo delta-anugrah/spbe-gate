@@ -1,7 +1,7 @@
 """What the API handlers need, built once per process (or per test with fakes)."""
 
 from dataclasses import dataclass, field
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -24,6 +24,7 @@ class Services:
     anpr: tuple[PlateDetector, PlateOcr] | None = None  # None until `make models` fetched OCR
     plates: PlateCaptures = field(default_factory=PlateCaptures)  # last plate picture per source
     face_drafts: FaceDrafts = field(default_factory=FaceDrafts)  # faces of crews not saved yet
+    lanes: dict[str, Any] = field(default_factory=dict)  # api.lanes.LaneService per lane, lazily
 
 
 def _services(request: Request) -> Services:

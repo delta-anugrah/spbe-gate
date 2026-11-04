@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, documents, face, vehicles
+from spbe_edge.api import anpr, documents, face, lanes, vehicles
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -61,6 +61,7 @@ def create_app(
     app.include_router(anpr.router, prefix="/api")
     app.include_router(vehicles.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
+    app.include_router(lanes.router, prefix="/api")
     if tablet_dir is not None and tablet_dir.is_dir():
         app.mount("/", StaticFiles(directory=tablet_dir, html=True), name="tablet")
     return app
@@ -89,6 +90,7 @@ def create_app_from_env() -> FastAPI:
             if lane.face_camera is not None:
                 services.cameras.get(lane.face_camera)
         yield
+        await lanes.stop_lanes(services)  # their background reads use the cameras and the DB
         services.cameras.stop()
         await engine.dispose()
 

@@ -268,7 +268,8 @@ class Checklist(Entity):
     attempt_id: Mapped[uuid.UUID] = fk("attempts")
     user_id: Mapped[uuid.UUID | None] = fk("users")
     apd_ok: Mapped[bool]
-    seal_ok: Mapped[bool | None]
+    seal_ok: Mapped[bool | None]  # skid tank: the seals are intact
+    qty_ok: Mapped[bool | None]  # agent truck: the cylinders brought match its LO
     notes: Mapped[str | None]
     photo_refs: Mapped[list[str]] = mapped_column(server_default=EMPTY)
 
