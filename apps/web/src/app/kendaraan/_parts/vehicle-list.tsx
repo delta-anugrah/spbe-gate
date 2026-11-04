@@ -2,21 +2,12 @@
 
 import { useTranslations } from "next-intl";
 
+import { ExpiryTag } from "@/components/expiry-tag";
 import type { Vehicle } from "@/lib/api";
-import { todayWib } from "@/lib/clock";
-import { DAY, NUM } from "@/lib/format";
+import { NUM } from "@/lib/format";
 
 import { unitOf } from "./edit-vehicle";
 import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
-
-/** The KIR as the gate reads it: held once today (WIB) is past its last valid day. */
-function KirTag({ until }: { until: string | null }) {
-  const t = useTranslations("vehicles");
-  if (until === null) return <span className="tag warn">{t("noKir")}</span>;
-  const day = DAY.format(new Date(until));
-  if (until < todayWib()) return <span className="tag bad">{t("kirExpired", { day })}</span>;
-  return <span className="tag ok">{t("kirUntil", { day })}</span>;
-}
 
 function VehicleTags({ v }: { v: Vehicle }) {
   const t = useTranslations("vehicles");
@@ -33,7 +24,12 @@ function VehicleTags({ v }: { v: Vehicle }) {
           {lost ? t("tagLostBadge") : t("noTag")}
         </span>
       )}
-      <KirTag until={v.kir_valid_until} />
+      <ExpiryTag
+        until={v.kir_valid_until}
+        missing={t("noKir")}
+        valid={(day) => t("kirUntil", { day })}
+        expired={(day) => t("kirExpired", { day })}
+      />
       {v.status !== "ACTIVE" && <span className="tag bad">{t("blocked")}</span>}
     </div>
   );

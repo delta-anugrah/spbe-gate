@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 
-import type { Crew } from "@/lib/api";
+import { ExpiryTag } from "@/components/expiry-tag";
+import type { Crew, CrewLicense } from "@/lib/api";
 
 import { type CrewActions, useCrewActions } from "./crew-actions";
 
@@ -17,15 +18,14 @@ function initials(name: string): string {
     .join("");
 }
 
-function CrewButtons({
-  crew,
-  lane,
-  actions,
-}: {
+interface ButtonsProps {
   crew: Crew;
   lane: string | null;
   actions: CrewActions;
-}) {
+  onEditLicense: (crew: Crew) => void;
+}
+
+function CrewButtons({ crew, lane, actions, onEditLicense }: ButtonsProps) {
   const t = useTranslations("register");
   const idle = actions.busy === null;
   const enrollLabel = crew.templates > 0 ? t("reenroll") : t("enroll");
@@ -46,6 +46,9 @@ function CrewButtons({
       <button disabled={!idle} onClick={() => void actions.toggleConsent(crew)}>
         {crew.consent ? t("revoke") : t("grant")}
       </button>
+      <button disabled={!idle} onClick={() => onEditLicense(crew)}>
+        {t("editLicense")}
+      </button>
       <button className="danger" disabled={!idle} onClick={() => void actions.removeCrew(crew)}>
         {t("removeCrew")}
       </button>
@@ -53,15 +56,8 @@ function CrewButtons({
   );
 }
 
-function CrewCard({
-  crew,
-  lane,
-  actions,
-}: {
-  crew: Crew;
-  lane: string | null;
-  actions: CrewActions;
-}) {
+function CrewCard(props: ButtonsProps & { license: CrewLicense | undefined }) {
+  const { crew, license } = props;
   const t = useTranslations("register");
   const role = useTranslations("role");
   return (
@@ -79,24 +75,40 @@ function CrewCard({
           <span className={`tag ${crew.templates > 0 ? "ok" : "bad"}`}>
             {crew.templates > 0 ? t("templates", { count: crew.templates }) : t("noFace")}
           </span>
+          <ExpiryTag
+            until={license?.license_valid_until ?? null}
+            missing={t("noLicense")}
+            valid={(day) => t("licenseValid", { day })}
+            expired={(day) => t("licenseExpired", { day })}
+          />
         </div>
       </div>
-      <CrewButtons crew={crew} lane={lane} actions={actions} />
+      <CrewButtons {...props} />
     </div>
   );
 }
 
 interface CrewListProps {
   crews: Crew[];
+  licenses: CrewLicense[];
   lane: string | null;
   reload: () => Promise<void>;
   onNotice: (text: string | null) => void;
+  onEditLicense: (crew: Crew) => void;
 }
 
-/** The registered crews: register the face again, delete it, give or revoke consent, delete the crew. */
-export function CrewList({ crews, lane, reload, onNotice }: CrewListProps) {
+/** The registered crews: register the face again, delete it, give or revoke consent, the SIM, delete the crew. */
+export function CrewList({
+  crews,
+  licenses,
+  lane,
+  reload,
+  onNotice,
+  onEditLicense,
+}: CrewListProps) {
   const t = useTranslations("register");
   const actions = useCrewActions(reload, onNotice);
+  const byCrew = new Map(licenses.map((l) => [l.id, l]));
   const summary = {
     crews: crews.length,
     faces: crews.filter((c) => c.templates > 0).length,
@@ -111,7 +123,14 @@ export function CrewList({ crews, lane, reload, onNotice }: CrewListProps) {
       {crews.length === 0 && <p className="muted">{t("empty")}</p>}
       <div className="crews wide">
         {crews.map((crew) => (
-          <CrewCard key={crew.id} crew={crew} lane={lane} actions={actions} />
+          <CrewCard
+            key={crew.id}
+            crew={crew}
+            lane={lane}
+            actions={actions}
+            onEditLicense={onEditLicense}
+            license={byCrew.get(crew.id)}
+          />
         ))}
       </div>
       {actions.modal}

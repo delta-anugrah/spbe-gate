@@ -20,6 +20,15 @@ export const testPlates: NormalizePlate = (text) => {
   return Promise.resolve(text === "-" ? null : { display, key: display.replaceAll(" ", "") });
 };
 
+/** A new AMT of TRP-001 without a face, as the edge's crew registration writes it. */
+export async function newCrew(): Promise<string> {
+  const id = newId();
+  const sql = `INSERT INTO crews (id, code, name, role, company_id)
+    SELECT $1, $2, 'Crew Uji', 'AMT', id FROM companies WHERE code = 'TRP-001'`;
+  await db().query(sql, [id, `UJI-${unique()}`]);
+  return id;
+}
+
 /** Hex, new on every call: the test DB lives on between runs. */
 export function unique(): string {
   return newId().replaceAll("-", "").slice(-HEX).toUpperCase();

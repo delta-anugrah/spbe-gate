@@ -84,7 +84,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
 - **Kelola crew** (di halaman Daftar): daftar ulang wajah, hapus wajah, cabut/beri izin (cabut =
-  wajah dihapus), hapus crew (soft delete, template wajah dihapus permanen).
+  wajah dihapus), SIM (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
+  hapus crew (soft delete, template wajah dihapus permanen).
 - **Kamera wajah:** webcam hanya menyala selama ada yang membaca frame dan mati 5 detik sesudahnya.
   Tombol _Matikan/Nyalakan kamera_ mematikannya langsung di edge.
 - **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,

@@ -240,7 +240,18 @@
     "removeCrewAlsoFace": "The face data is deleted too.",
     "crewRemoved": "Crew {name} deleted",
     "enrolled": "{name}'s face registered",
-    "enrollLook": "{name}: look straight at the face camera, photos are taken automatically…"
+    "enrollLook": "{name}: look straight at the face camera, photos are taken automatically…",
+    "editLicense": "Edit licence",
+    "licenseTitle": "{name}'s driving licence",
+    "licenseHint": "The gate holds a crew whose driving licence (SIM) is past its date (it can be allowed with a reason). Leave empty if there is none yet.",
+    "licenseNo": "Licence number",
+    "licenseUntil": "Licence valid until",
+    "saveLicense": "Save licence",
+    "cancelEdit": "Cancel",
+    "licenseSaved": "{name}'s licence saved",
+    "noLicense": "No licence yet",
+    "licenseValid": "Licence until {day}",
+    "licenseExpired": "Licence expired {day}"
   },
   "plate": {
     "title": "Number plate",

@@ -13,6 +13,12 @@ export type Crew = {
   templates: number;
 };
 
+export type CrewLicense = {
+  id: string; // the crew
+  license_no: string | null; // the SIM
+  license_valid_until: string | null; // YYYY-MM-DD, its last valid day (WIB)
+};
+
 export type Company = {
   id: string;
   code: string; // TRP-001, AGT-001, …
@@ -196,6 +202,9 @@ function send(method: string, body: unknown): RequestInit {
 
 export const edge = {
   crews: () => call<Crew[]>("/crews"),
+  crewLicenses: () => call<CrewLicense[]>("/crews/licenses"),
+  setCrewLicense: (id: string, body: Omit<CrewLicense, "id">) =>
+    call<CrewLicense>(`/crews/${id}/license`, send("PUT", body)),
   companies: () => call<Company[]>("/companies"),
   createCompany: (body: { name: string; kind: Company["kind"] }) =>
     call<Company>("/companies", send("POST", body)),

@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · web · SIM crew (T-3)
+
+**1. Result**
+
+- Halaman Daftar, tombol _Ubah SIM_ di tiap crew: nomor SIM dan berlaku sampai; kartu crew menampilkan SIM habis/berlaku/belum diisi.
+- API Next.js: `GET /api/crews/licenses`, `PUT /api/crews/{id}/license`; daftar crew lainnya tetap dari layanan proses (route crew FastAPI tetap lewat).
+- `ExpiryTag` (`apps/web/src/components/expiry-tag.tsx`): satu aturan tanggal untuk KIR dan SIM.
+- Docs: STATUS (Kelola crew), SPEC-EDGE §7, TODO (T-3).
+
+**2. Tests**
+
+| Check                                                                           | Result                                          |
+| ------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `make test-web-db`                                                              | pass: 24 test (2 baru: SIM)                     |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build` | pass                                            |
+| `make test`                                                                     | fail: 5 test logger Windows (T-30); 254 lulus   |
+| Halaman Daftar di Chrome headless (skrip lokal), dengan edge proses jalan       | pass: SIM habis, SIM berlaku, nomor lama terisi |
+| `PUT /api/crews/{id}/consent` lewat web app                                     | pass: HTTP 200 dari layanan proses              |
+
+**3. Needed from you**
+
+- [ ] Izinkan push dan PR (setelah branch sebelumnya).
+
+**4. Next**
+
+- T-3: AMT ↔ skid tank; petugas + login PIN.
+
 ## 2026-11-04 · web · Ubah data kendaraan dan tag hilang (T-3)
 
 **1. Result**

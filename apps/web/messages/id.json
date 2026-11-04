@@ -240,7 +240,18 @@
     "removeCrewAlsoFace": "Data wajahnya ikut dihapus.",
     "crewRemoved": "Crew {name} dihapus",
     "enrolled": "Wajah {name} terdaftar",
-    "enrollLook": "{name}: lihat lurus ke kamera wajah, foto diambil otomatis…"
+    "enrollLook": "{name}: lihat lurus ke kamera wajah, foto diambil otomatis…",
+    "editLicense": "Ubah SIM",
+    "licenseTitle": "SIM {name}",
+    "licenseHint": "Gate menahan awak yang SIM-nya lewat tanggal berlaku (bisa diizinkan dengan alasan). Kosongkan bila belum ada.",
+    "licenseNo": "Nomor SIM",
+    "licenseUntil": "SIM berlaku sampai",
+    "saveLicense": "Simpan SIM",
+    "cancelEdit": "Batal",
+    "licenseSaved": "SIM {name} disimpan",
+    "noLicense": "SIM belum diisi",
+    "licenseValid": "SIM s.d. {day}",
+    "licenseExpired": "SIM habis {day}"
   },
   "plate": {
     "title": "Nomor plat",
