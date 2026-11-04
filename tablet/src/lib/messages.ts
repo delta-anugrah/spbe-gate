@@ -51,6 +51,17 @@ const MESSAGES: Record<string, string> = {
   NOTHING_TO_ALLOW: "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
   NOT_AT_CHECKLIST: "Lajur tidak sedang di checklist",
   NOT_A_FACE_HOLD: "Cek wajah hanya bisa diulang saat wajah bermasalah",
+  NOT_AN_OUT_LANE: "Hanya untuk lajur keluar",
+  NOT_AT_EXIT_CHECK: "Lajur tidak sedang menunggu jumlah keluar",
+  NOT_A_VISIT_HOLD: "Cek ulang hanya untuk kunjungan yang belum lengkap",
+  QTY_REQUIRED: "Isi jumlah tabung isi yang dibawa keluar",
+  UNKNOWN_VISIT: "Kunjungan tidak ditemukan",
+  VISIT_CLOSED: "Kendaraan sudah keluar",
+  NOT_RECEIVING: "Parameter bongkar hanya untuk skid tank",
+  NOT_DISPATCH: "QC sampling hanya untuk truk agen",
+  START_FIRST: "Isi parameter awal bongkar dulu",
+  ALREADY_RECORDED: "Sudah dicatat sebelumnya",
+  BAD_SIGNATURE: "Tanda tangan tidak terbaca, ulangi",
 };
 
 /** What a lane HOLD (or a flag) means, for the gate keeper (SPEC-EDGE §4.1 codes). */
@@ -67,6 +78,15 @@ export const HOLD_TEXT: Record<string, string> = {
   ANPR_MISS: "Plat tidak terbaca kamera",
   DOC_MULTIPLE: "Ada lebih dari satu dokumen aktif, dipakai yang paling awal",
   OVERRIDE: "Diizinkan gate keeper",
+  NO_OPEN_VISIT: "Tidak ada catatan kendaraan ini masuk",
+  UNLOADING_INCOMPLETE: "Parameter bongkar (awal dan akhir) belum diisi di halaman Proses",
+  QC_MISSING: "QC sampling belum dicatat di halaman Proses",
+  QTY_MISMATCH: "Jumlah tabung isi tidak sama dengan LO",
+};
+
+export const FLOW_TEXT: Record<string, string> = {
+  RECEIVING: "Penerimaan (skid tank)",
+  DISPATCH: "Penyaluran (truk agen)",
 };
 
 export const VEHICLE_TYPE: Record<string, string> = { SKID_TANK: "Skid tank", AGENT_TRUCK: "Truk agen" };

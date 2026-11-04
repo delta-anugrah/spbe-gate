@@ -5,15 +5,22 @@ import { type FormEvent, useEffect, useState } from "react";
 import { FaceView, useFaceCamera } from "@/components/face-camera";
 import { useModal } from "@/components/modal";
 import { Shell } from "@/components/shell";
-import { edge, type FaceCamera, type Lane, type LaneState, type Vehicle } from "@/lib/api";
-import { errorText, HOLD_TEXT, message, VEHICLE_TYPE } from "@/lib/messages";
+import { edge, type FaceCamera, type Lane, type LaneInfo, type LaneState, type Vehicle } from "@/lib/api";
+import { errorText, FLOW_TEXT, HOLD_TEXT, message, VEHICLE_TYPE } from "@/lib/messages";
 
 const POLL_MS = 1000;
-const STEPS: { state: LaneState; label: string }[] = [
+type Step = { state: LaneState; label: string };
+const STEPS_IN: Step[] = [
   { state: "IDENTIFYING", label: "Identifikasi" },
   { state: "DOC_CHECK", label: "Dokumen" },
   { state: "FACE_CHECK", label: "Wajah awak" },
   { state: "CHECKLIST", label: "Checklist" },
+  { state: "PASSING", label: "Palang" },
+];
+const STEPS_OUT: Step[] = [
+  { state: "IDENTIFYING", label: "Identifikasi" },
+  { state: "VISIT_CHECK", label: "Kunjungan" },
+  { state: "EXIT_CHECK", label: "Cek keluar" },
   { state: "PASSING", label: "Palang" },
 ];
 const STATE_TEXT: Record<LaneState, string> = {
@@ -26,11 +33,16 @@ const STATE_TEXT: Record<LaneState, string> = {
   PASSING: "Palang terbuka, kendaraan silakan lewat",
   HOLD: "Perlu keputusan gate keeper",
   REJECTED: "Ditolak, palang tetap tertutup",
+  VISIT_CHECK: "Mencari catatan kendaraan ini saat masuk",
+  EXIT_CHECK: "Isi jumlah yang dibawa keluar",
 };
-const FLOW_TEXT: Record<string, string> = { RECEIVING: "Penerimaan (skid tank)", DISPATCH: "Penyaluran (truk agen)" };
+const DIRECTION_TEXT: Record<string, string> = { IN: "masuk", OUT: "keluar" };
 const FACE_HOLDS = ["FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"];
 const IDENTITY_HOLDS = ["VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"];
+const VISIT_HOLDS = ["NO_OPEN_VISIT", "UNLOADING_INCOMPLETE", "QC_MISSING"]; // recorded later: check again
+const EXIT_HOLDS = ["UNLOADING_INCOMPLETE", "QC_MISSING", "QTY_MISMATCH"];
 const QTY = new Intl.NumberFormat("id-ID");
+const LANE_KEY = "gate-lane"; // the lane last worked on: back on it after a trip to Proses
 
 type Run = (action: () => Promise<Lane>) => Promise<boolean>;
 
@@ -38,9 +50,12 @@ function amount(qty: number, uom: string): string {
   return `${QTY.format(qty)} ${uom === "KG" ? "kg" : "tabung"}`;
 }
 
-/** Gate masuk: the vehicle at the lane, from tag and plate to the open barrier (SPEC-EDGE §4.1). */
+/** Gate: the vehicle at a lane, from tag and plate to the open barrier. In (SPEC-EDGE §4.1): its
+    document, its crew's face, the checklist. Out (§4.2): its visit, what was recorded inside,
+    the amount for the Good Received / Good Issue. */
 export default function GatePage() {
   const [notice, setNotice] = useState<string | null>(null);
+  const [lanes, setLanes] = useState<LaneInfo[]>([]);
   const [laneId, setLaneId] = useState<string | null>(null);
   const [lane, setLane] = useState<Lane | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -48,8 +63,10 @@ export default function GatePage() {
 
   useEffect(() => {
     Promise.all([edge.lanes(), edge.vehicles()])
-      .then(([lanes, vehicleList]) => {
-        setLaneId(lanes[0]?.id ?? null);
+      .then(([laneList, vehicleList]) => {
+        setLanes(laneList);
+        const last = localStorage.getItem(LANE_KEY);
+        setLaneId(laneList.find((l) => l.id === last)?.id ?? laneList[0]?.id ?? null);
         setVehicles(vehicleList);
       })
       .catch((e: unknown) => setNotice(errorText(e)));
@@ -83,14 +100,35 @@ export default function GatePage() {
     }
   };
 
+  function choose(id: string) {
+    setNotice(null);
+    setLane(null); // not the other lane's vehicle while this one loads
+    setLaneId(id);
+    localStorage.setItem(LANE_KEY, id);
+  }
+
+  const info = lanes.find((l) => l.id === laneId);
   return (
-    <Shell view="gate" title="Gate masuk" subtitle={laneId ? `Lajur ${laneId}` : "Lajur gate"}>
+    <Shell
+      view="gate"
+      title={info ? `Gate ${DIRECTION_TEXT[info.direction] ?? ""}` : "Gate"}
+      subtitle={laneId ? `Lajur ${laneId}` : "Lajur gate"}
+    >
+      {lanes.length > 1 && (
+        <div className="choices" role="group" aria-label="Lajur">
+          {lanes.map((l) => (
+            <button key={l.id} aria-pressed={l.id === laneId} onClick={() => choose(l.id)}>
+              {l.id} · {DIRECTION_TEXT[l.direction] ?? l.direction}
+            </button>
+          ))}
+        </div>
+      )}
       {notice && (
         <p className="notice" role="status">
           {notice}
         </p>
       )}
-      {laneId && lane ? (
+      {laneId && lane && lane.lane === laneId ? (
         <div className="columns">
           <LanePanel lane={lane} laneId={laneId} camera={camera} run={run} />
           <DevicePanel lane={lane} laneId={laneId} vehicles={vehicles} run={run} />
@@ -102,12 +140,18 @@ export default function GatePage() {
   );
 }
 
+function stepsOf(lane: Lane): Step[] {
+  return lane.direction === "OUT" ? STEPS_OUT : STEPS_IN;
+}
+
 function stepOf(lane: Lane): number {
-  const at = (s: LaneState) => STEPS.findIndex((x) => x.state === s);
+  const at = (s: LaneState) => stepsOf(lane).findIndex((x) => x.state === s);
   if (lane.state === "OPENING") return at("PASSING");
   if (lane.state === "HOLD") {
     const hold = lane.hold ?? "";
     if (hold === "DOC_NOT_FOUND") return at("DOC_CHECK");
+    if (hold === "NO_OPEN_VISIT") return at("VISIT_CHECK");
+    if (EXIT_HOLDS.includes(hold)) return at("EXIT_CHECK");
     if (FACE_HOLDS.includes(hold)) return at("FACE_CHECK");
     if (hold === "CHECKLIST_TIMEOUT") return at("CHECKLIST");
     return at("IDENTIFYING");
@@ -151,7 +195,7 @@ function LanePanel({
         </span>
       </div>
       <ol className="steps" aria-label="Tahap">
-        {STEPS.map((s, k) => (
+        {stepsOf(lane).map((s, k) => (
           <li key={s.state} className={k < step ? "done" : k === step ? (hold ? "stop" : "now") : undefined}>
             {s.label}
           </li>
@@ -172,6 +216,17 @@ function LanePanel({
             {FACE_HOLDS.includes(hold) && (
               <button onClick={() => void run(() => edge.laneRetryFace(laneId))}>Ulangi cek wajah</button>
             )}
+            {VISIT_HOLDS.includes(hold) && (
+              <button onClick={() => void run(() => edge.laneRecheck(laneId))}>Cek ulang</button>
+            )}
+            {hold === "QTY_MISMATCH" && (
+              <button onClick={() => void run(() => edge.laneRecheck(laneId))}>Hitung ulang</button>
+            )}
+            {(hold === "UNLOADING_INCOMPLETE" || hold === "QC_MISSING") && (
+              <a className="button" href="/proses/">
+                Buka Proses
+              </a>
+            )}
             <button className="danger" onClick={() => void decide("reject")}>
               Tolak
             </button>
@@ -181,6 +236,7 @@ function LanePanel({
       {lane.state !== "IDLE" && <Details lane={lane} />}
       {faceStage && <FaceView camera={camera} />}
       {lane.state === "CHECKLIST" && <ChecklistForm lane={lane} laneId={laneId} run={run} />}
+      {lane.state === "EXIT_CHECK" && <ExitForm key={lane.visit_id} lane={lane} laneId={laneId} run={run} />}
       {modal}
     </section>
   );
@@ -208,9 +264,15 @@ function Details({ lane }: { lane: Lane }) {
       <dt>Plat terbaca</dt>
       <dd>{lane.plate ?? "–"}</dd>
       <dt>Dokumen</dt>
-      <dd>{d ? `${d.type} ${d.number} · ${amount(d.qty, d.uom)}` : "–"}</dd>
-      <dt>Awak</dt>
-      <dd>{lane.crew ? `${lane.crew.name} (${lane.crew.code})` : lane.face ? message(lane.face.reason) : "–"}</dd>
+      <dd>{d ? `${d.number.startsWith(d.type) ? "" : `${d.type} `}${d.number} · ${amount(d.qty, d.uom)}` : "–"}</dd>
+      {lane.direction === "IN" && (
+        <>
+          <dt>Awak</dt>
+          <dd>
+            {lane.crew ? `${lane.crew.name} (${lane.crew.code})` : lane.face ? message(lane.face.reason) : "–"}
+          </dd>
+        </>
+      )}
       {lane.flags.length > 0 && (
         <>
           <dt>Catatan</dt>
@@ -289,6 +351,45 @@ function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: string; run:
       </form>
       {modal}
     </>
+  );
+}
+
+function ExitForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+  const [qty, setQty] = useState("");
+  const receiving = lane.flow === "RECEIVING";
+  const d = lane.document;
+  const value = qty.trim() === "" ? null : Number(qty);
+  const valid = value === null ? receiving : Number.isFinite(value) && value > 0;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    await run(() => edge.laneExitQty(laneId, value));
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <label className="field">
+        <span className="label">
+          {receiving
+            ? `LPG diterima (kg)${d ? `: kosongkan bila sesuai SPA, ${amount(d.qty, d.uom)}` : ""}`
+            : `Jumlah tabung isi yang dibawa keluar${d ? ` (LO: ${amount(d.qty, d.uom)})` : ""}`}
+        </span>
+        <input
+          type="number"
+          name="qty"
+          inputMode="decimal"
+          min="0"
+          step={receiving ? "any" : "1"}
+          autoComplete="off"
+          required={!receiving}
+          value={qty}
+          onChange={(e) => setQty(e.target.value)}
+        />
+      </label>
+      <button type="submit" className="primary" disabled={!valid}>
+        {receiving ? "Catat Good Received, buka palang" : "Catat Good Issue, buka palang"}
+      </button>
+    </form>
   );
 }
 

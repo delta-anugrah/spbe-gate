@@ -21,6 +21,30 @@ const VIEWS = [
     ),
   },
   {
+    id: "process",
+    href: "/proses/",
+    label: "Proses",
+    icon: (
+      <>
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 13l4-3" />
+        <path d="M9 3h6" />
+      </>
+    ),
+  },
+  {
+    id: "logbook",
+    href: "/logbook/",
+    label: "Logbook",
+    icon: (
+      <>
+        <path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z" />
+        <path d="M5 19a2 2 0 0 1 2-2h12" />
+        <path d="M9 7h6M9 11h6" />
+      </>
+    ),
+  },
+  {
     id: "check",
     href: "/",
     label: "Absen",

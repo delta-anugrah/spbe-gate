@@ -125,3 +125,14 @@ def test_a_skid_tank_without_a_measured_amount_is_received_as_its_spa_says() -> 
     g.visit_found(at(1), UNLOADED)
 
     assert CloseVisit(UNLOADED, 15000, ()) in g.exit(at(5), None)
+
+
+def test_a_miscount_can_be_counted_again() -> None:
+    g = lane()
+    identified(g, TRUCK)
+    g.visit_found(at(1), FILLED)
+    g.exit(at(5), 550)
+
+    g.recheck(at(9))  # the gate keeper typed it wrong: back to the exit check
+    assert (state(g), g.hold) == (State.EXIT_CHECK, None)
+    assert CloseVisit(FILLED, 560, ()) in g.exit(at(12), 560)

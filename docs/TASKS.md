@@ -33,8 +33,8 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 
 ## M3 — Orchestrator  *(inti — test dulu)*
 - [ ] Tulis 16 skenario YAML di SPEC-EDGE §9 (semua kecuali `offline_then_sync`, itu M8) + fixture `run_scenario`
-- [ ] `LaneController` IN & OUT sesuai SPEC-EDGE §4.1–4.2
-- [ ] Mode `enforcement: warn|block`
+- [x] `LaneController` IN & OUT sesuai SPEC-EDGE §4.1–4.2 (`orchestrator/lane_in.py`, `lane_out.py` + service `api/lanes.py`)
+- [x] Mode `enforcement: warn|block`
 - [ ] Persist attempts, visits, gate_events, transactions + outbox dalam satu transaksi
 - [ ] Publish snapshot `state` (retained) & `alert`
 - [ ] `tools/sim.py run <scenario>` untuk demo manual

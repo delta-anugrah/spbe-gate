@@ -15,9 +15,10 @@ from spbe_edge.orchestrator.lane_in import (
     VisitRef,
 )
 
-__all__ = ["VISIT_HOLDS", "LaneOut", "VisitRef"]
+__all__ = ["RECHECKS", "LaneOut", "VisitRef"]
 
 VISIT_HOLDS = {"NO_OPEN_VISIT", "UNLOADING_INCOMPLETE", "QC_MISSING"}  # recheck once recorded
+RECHECKS = VISIT_HOLDS | {"QTY_MISMATCH"}  # holds `recheck` answers
 
 
 @dataclass
@@ -54,9 +55,13 @@ class LaneOut(LaneIn):
         return self._go(now, State.OPENING)
 
     def recheck(self, now: datetime) -> list[Effect]:
-        """Look at the visit again: the missing readings or QC were recorded meanwhile."""
-        if self.state is not State.HOLD or self.hold not in VISIT_HOLDS:
+        """Look at the visit again: the missing readings or QC were recorded meanwhile; or, after
+        QTY_MISMATCH, count again (a typo, cylinders still being loaded)."""
+        if self.state is not State.HOLD or self.hold not in RECHECKS:
             return []
+        if self.hold == "QTY_MISMATCH":
+            self.hold = self.resume = self.exit_qty = None
+            return self._go(now, State.EXIT_CHECK, "RECOUNT")
         self.hold = self.resume = self.visit = None
         return self._go(now, State.VISIT_CHECK, "RECHECK")
 

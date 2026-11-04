@@ -66,12 +66,15 @@ export type LaneState =
   | "OPENING"
   | "PASSING"
   | "HOLD"
-  | "REJECTED";
+  | "REJECTED"
+  | "VISIT_CHECK" // lane OUT: looking for the vehicle's visit inside
+  | "EXIT_CHECK"; // lane OUT: waiting for the amount (cylinders / kg)
 
 export type LaneInfo = { id: string; direction: string; purpose: string; face_required: boolean };
 
 export type Lane = {
   lane: string;
+  direction: "IN" | "OUT";
   state: LaneState;
   since: string | null;
   flow: "RECEIVING" | "DISPATCH" | null;
@@ -85,7 +88,46 @@ export type Lane = {
   can_allow: boolean;
   flags: string[];
   barrier: "open" | "closed"; // simulated until the IO driver
+  visit_id: string | null; // lane OUT: the visit found for the vehicle
 };
+
+export type QcSample = { weight_kg: number; leak_ok: boolean };
+
+export type Reading = { phase: "START" | "END"; level_pct: number; pressure_kgcm2: number; temp_c: number };
+
+export type Visit = {
+  id: string;
+  flow: "RECEIVING" | "DISPATCH";
+  state: "IN_SITE" | "COMPLETED" | "CANCELLED";
+  plate: string;
+  vehicle_type: string;
+  company: string;
+  document: string | null; // number
+  document_qty: number | null;
+  uom: "KG" | "CYL" | null;
+  crew: string | null;
+  gate_in_at: string; // UTC ISO-8601
+  gate_out_at: string | null;
+  flags: string[];
+  unloading: (Reading & { ts: string })[];
+  qc: { samples: QcSample[]; agent_rep_name: string; at: string } | null;
+  transaction: { kind: "GR" | "GI"; qty: number; uom: string; qty_document: number | null; variance: number | null } | null;
+};
+
+export type LogEntry = {
+  id: string; // the attempt
+  lane: string;
+  direction: "IN" | "OUT";
+  started_at: string;
+  ended_at: string | null;
+  outcome: "PASSED" | "REJECTED" | "ABANDONED" | null; // null: still at the gate
+  flags: string[];
+  plate: string | null;
+  vehicle_type: string | null;
+  visit: Visit | null; // opened (IN) or closed (OUT) by this pass
+};
+
+export type LogStep = { type: string; payload: Record<string, unknown>; ts: string };
 
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
@@ -171,6 +213,15 @@ export const edge = {
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
   laneRetryFace: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}/retry-face`, { method: "POST" }),
+  laneExitQty: (id: string, qty: number | null) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/exit-qty`, send("POST", qty === null ? {} : { qty })),
+  laneRecheck: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}/recheck`, { method: "POST" }),
+  visits: () => call<Visit[]>("/visits"), // the vehicles inside
+  recordUnloading: (id: string, reading: Reading) => call<Visit>(`/visits/${id}/unloading`, send("POST", reading)),
+  recordQc: (id: string, body: { samples: QcSample[]; agent_rep_name: string; signature_png: string }) =>
+    call<Visit>(`/visits/${id}/qc`, send("POST", body)),
+  logbook: (day: string) => call<LogEntry[]>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
+  logbookSteps: (attempt: string) => call<LogStep[]>(`/logbook/${attempt}`),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) => call<{ playing: boolean }>(`/anpr/playback?source=${encodeURIComponent(source)}`),
   setPlayback: (source: string, playing: boolean) =>

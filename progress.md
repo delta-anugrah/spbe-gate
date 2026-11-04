@@ -5,10 +5,11 @@ yang belum dikerjakan ada di [todo.md](todo.md).
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 6 halaman (Gate, Absen Face ID,
-  Daftar Face ID, Plat, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
-- **Belum ada:** gate keluar (parameter bongkar / QC, Good Received / Good Issue), halaman logbook,
-  driver perangkat gate (reader RFID, loop, palang masih simulasi), login petugas, sinkron ke pusat,
+- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 8 halaman (Gate masuk/keluar, Proses,
+  Logbook, Absen Face ID, Daftar Face ID, Plat, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
+- **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
+  keluar dengan Good Received / Good Issue → logbook.
+- **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), login petugas, sinkron ke pusat,
   dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
   Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
@@ -20,8 +21,8 @@ yang belum dikerjakan ada di [todo.md](todo.md).
 | M0 Scaffolding | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `tools/dev.py`. |
 | M1 Data model edge | selesai | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver) |
 | M2 Bus & device sim | belum | baru `file_source` (kamera dari folder foto) dan kamera video/webcam |
-| M3 Orchestrator | sebagian | lane IN: state machine tanpa I/O (28 test) + service yang mencatat attempt, visit dan logbook. Belum: lane OUT, 16 skenario YAML, `tools/sim.py` |
-| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen & lane gate, 6 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
+| M3 Orchestrator | sebagian | lane IN dan OUT: state machine tanpa I/O (40 test) + service yang mencatat attempt, visit, GR/GI dan logbook. Belum: 16 skenario YAML, `tools/sim.py`, outbox |
+| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 8 halaman tablet, edge menyajikan tablet di `/`. Belum: login PIN/JWT, Idempotency-Key, WebSocket, lane board, panel aksi |
 | M5 Face | hampir | semua kecuali service face lewat bus (menunggu M2). Latensi 24 ms per frame (batas DoD 150 ms) |
 | M6 ANPR | sebagian | aturan plat Indonesia, OCR, voting multi-frame. Belum: publish ke bus, mode `camera_http`, model deteksi plat (YOLOX) |
 | M7–M11 | belum | driver hardware, sync, API pusat, dashboard, deploy |
@@ -41,6 +42,31 @@ yang belum dikerjakan ada di [todo.md](todo.md).
   dan logbook (`gate_events` per tahap).
 - Loop detector, reader RFID gate dan palang belum terhubung: diganti tombol simulasi di halaman
   Gate (reader RFID meja mode keyboard bisa mengetik ke kolom tag).
+
+### Gate keluar (lane OUT-1)
+
+- Kendaraan dikenali seperti di gate masuk, lalu dicari kunjungannya (visit `IN_SITE`).
+- Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
+  yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
+- Truk agen: QC sampling harus sudah dicatat; jumlah tabung isi wajib diisi dan harus sama dengan
+  LO → **Good Issue**. Beda jumlah jadi HOLD (juga di mode warn): *Hitung ulang*, *Izinkan* dengan
+  alasan, atau *Tolak*.
+- Belum lengkap / tidak ada catatan masuk → HOLD dengan tombol *Cek ulang* dan *Buka Proses*.
+- Lewat: visit `COMPLETED`, dokumen jadi `CONSUMED` (selesai), palang terbuka (simulasi).
+
+### Proses (`/proses/`)
+
+- Daftar kendaraan di dalam SPBE dengan status bongkar/QC.
+- Skid tank: parameter awal lalu akhir bongkar (level %, tekanan kg/cm², suhu °C), masing-masing
+  sekali, dikonfirmasi lewat modal.
+- Truk agen: sampel tabung (berat, uji bocor), nama wakil agen, tanda tangan di layar (PNG di
+  folder data edge, OQ #15).
+
+### Logbook (`/logbook/`)
+
+- Semua kendaraan yang lewat gate per tanggal (WIB): jam, lajur masuk/keluar, plat, hasil (lewat,
+  ditolak, mundur), catatan, dokumen, GR/GI dengan selisih. *Langkah* menampilkan tiap tahap
+  dari `gate_events` (cek dokumen, wajah, HOLD, keputusan gate keeper beserta alasannya, palang).
 
 ### Face ID
 
@@ -113,7 +139,7 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 | Bagian | Isi | Status |
 |---|---|---|
-| edge | ruff, mypy `--strict`, pytest (255 test) | hijau |
+| edge | ruff, mypy `--strict`, pytest (272 test) | hijau |
 | tablet | eslint, tsc, vitest (3 test), `next build` | hijau |
 | central | baru scaffold M0 | — |
 
@@ -147,4 +173,4 @@ edge/.venv/Scripts/python tools/dev.py stop          # setelah Ctrl+C: matikan P
 | Tanggal | Yang selesai |
 |---|---|
 | 3 Nov 2026 | blueprint; scaffolding M0; data model M1; modul wajah M5; modul ANPR M6; API dan tablet wajah + plat; preview lebih lancar dan OCR plat ±4× lebih cepat; perbaikan daftar wajah (ketajaman diukur di 112 px); halaman terpisah dengan sidebar; hapus crew; panel hasil plat; putar/jeda video |
-| 4 Nov 2026 | webcam mati saat tidak dipakai; tombol on/off kamera; halaman Absen dan Daftar terpisah, daftar wajah dulu baru data; repo GitHub (`dev` + `main`); halaman Kendaraan (plat + tag RFID); modal sendiri (bukan pop-up browser); branch `core-fitur`; halaman Dokumen (SPA/LO/DO/SPP/BPPK); Gate masuk (lane IN: kendaraan, dokumen, wajah awak, checklist, palang simulasi, logbook) |
+| 4 Nov 2026 | webcam mati saat tidak dipakai; tombol on/off kamera; halaman Absen dan Daftar terpisah, daftar wajah dulu baru data; repo GitHub (`dev` + `main`); halaman Kendaraan (plat + tag RFID); modal sendiri (bukan pop-up browser); branch `core-fitur`; halaman Dokumen (SPA/LO/DO/SPP/BPPK); Gate masuk (lane IN: kendaraan, dokumen, wajah awak, checklist, palang simulasi, logbook); gate keluar (lane OUT, Good Received / Good Issue); halaman Proses (bongkar, QC + tanda tangan) dan Logbook |

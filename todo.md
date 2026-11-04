@@ -20,11 +20,11 @@ Per **4 November 2026**. Urutan dan definisi selesai (DoD) tiap milestone tetap 
 
 ## Lanjutan dari pekerjaan terakhir
 
-- [ ] **Gate keluar (lane OUT, langkah 3 dari slide):** penerimaan → parameter bongkar awal/akhir
-  (level, tekanan, suhu) lalu Good Received; penyaluran → QC sampling + tanda tangan agen dan
-  jumlah tabung isi sesuai LO lalu Good Issue; visit selesai, dokumen jadi `CONSUMED`.
-- [ ] **Halaman Logbook (langkah 4):** riwayat visit dan tiap tahap gate (`gate_events`),
-  pengganti logbook manual.
+- [ ] **Good Received skid tank** (OQ #14): kg dari mana (jembatan timbang, flowmeter, selisih level)?
+  Sekarang diketik gate keeper atau sama dengan SPA.
+- [ ] **Tanda tangan QC** (OQ #15): belum ikut sync ke pusat, belum ada retensi, belum bisa dilihat
+  ulang di tablet.
+- [ ] Logbook: ekspor (CSV/PDF) untuk pengganti logbook kertas, filter per lajur/kendaraan.
 - [ ] Gate masuk: foto segel wajib untuk penerimaan (SPEC-EDGE §4.1) belum ada; mode
   `enforcement: block` baru diuji di test, belum di tablet; status lajur masih polling 1 detik
   (WebSocket nanti, M4).

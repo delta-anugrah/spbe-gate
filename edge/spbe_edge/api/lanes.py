@@ -617,11 +617,12 @@ async def exit_qty(lane_id: str, body: ExitQtyIn, svc: Svc) -> LaneOut:
 
 @router.post("/{lane_id}/recheck")
 async def recheck(lane_id: str, svc: Svc) -> LaneOut:
-    """Lane OUT: look at the visit again, once the unloading readings or the QC are recorded."""
+    """Lane OUT: look at the visit again, once the unloading readings or the QC are recorded;
+    after QTY_MISMATCH, count again."""
     lane = _lane(svc, lane_id)
 
     def check(m: LaneIn) -> None:
-        if m.state is not State.HOLD or m.hold not in lane_out.VISIT_HOLDS:
+        if m.state is not State.HOLD or m.hold not in lane_out.RECHECKS:
             raise HTTPException(409, {"reason": "NOT_A_VISIT_HOLD"})
 
     await lane.act(lambda m, now: _exit(m).recheck(now), check)
