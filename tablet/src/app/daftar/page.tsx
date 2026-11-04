@@ -3,6 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
 import { CameraSwitch, FaceView, useFaceCamera } from "@/components/face-camera";
+import { useModal } from "@/components/modal";
 import { Shell } from "@/components/shell";
 import { ApiError, type Company, type Crew, edge, type FaceCamera, type FaceDraft, type Role } from "@/lib/api";
 import { errorText } from "@/lib/messages";
@@ -234,6 +235,7 @@ function CrewList({
   onNotice: (text: string | null) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const { confirm, modal } = useModal();
 
   async function act(crew: Crew, run: () => Promise<unknown>, done: string, start: string | null = null) {
     setBusy(crew.id);
@@ -247,6 +249,36 @@ function CrewList({
     } finally {
       setBusy(null);
     }
+  }
+
+  async function removeFace(crew: Crew) {
+    const ok = await confirm({ title: `Hapus wajah ${crew.name}?`, confirmLabel: "Hapus wajah", danger: true });
+    if (ok) await act(crew, () => edge.deleteFace(crew.id), `Wajah ${crew.name} dihapus`);
+  }
+
+  async function toggleConsent(crew: Crew) {
+    const ok =
+      !crew.consent || // giving consent needs no confirmation
+      (await confirm({
+        title: `Cabut izin ${crew.name}?`,
+        message: crew.templates > 0 ? "Wajahnya ikut dihapus." : undefined,
+        confirmLabel: "Cabut izin",
+        danger: true,
+      }));
+    if (ok) {
+      const done = crew.consent ? `Izin ${crew.name} dicabut, wajah dihapus` : `Izin ${crew.name} dicatat`;
+      await act(crew, () => edge.setConsent(crew.id, !crew.consent), done);
+    }
+  }
+
+  async function removeCrew(crew: Crew) {
+    const ok = await confirm({
+      title: `Hapus crew ${crew.name} (${crew.code})?`,
+      message: "Data wajahnya ikut dihapus.",
+      confirmLabel: "Hapus crew",
+      danger: true,
+    });
+    if (ok) await act(crew, () => edge.deleteCrew(crew.id), `Crew ${crew.name} dihapus`);
   }
 
   return (
@@ -292,45 +324,21 @@ function CrewList({
                 {busy === crew.id ? "Memproses…" : crew.templates > 0 ? "Daftar ulang" : "Daftarkan wajah"}
               </button>
               {crew.templates > 0 && (
-                <button
-                  className="danger"
-                  disabled={busy !== null}
-                  onClick={() =>
-                    window.confirm(`Hapus wajah ${crew.name}?`) &&
-                    act(crew, () => edge.deleteFace(crew.id), `Wajah ${crew.name} dihapus`)
-                  }
-                >
+                <button className="danger" disabled={busy !== null} onClick={() => void removeFace(crew)}>
                   Hapus wajah
                 </button>
               )}
-              <button
-                disabled={busy !== null}
-                onClick={() =>
-                  (!crew.consent ||
-                    window.confirm(`Cabut izin ${crew.name}?${crew.templates > 0 ? " Wajahnya ikut dihapus." : ""}`)) &&
-                  act(
-                    crew,
-                    () => edge.setConsent(crew.id, !crew.consent),
-                    crew.consent ? `Izin ${crew.name} dicabut, wajah dihapus` : `Izin ${crew.name} dicatat`,
-                  )
-                }
-              >
+              <button disabled={busy !== null} onClick={() => void toggleConsent(crew)}>
                 {crew.consent ? "Cabut izin" : "Beri izin"}
               </button>
-              <button
-                className="danger"
-                disabled={busy !== null}
-                onClick={() =>
-                  window.confirm(`Hapus crew ${crew.name} (${crew.code})? Data wajahnya ikut dihapus.`) &&
-                  act(crew, () => edge.deleteCrew(crew.id), `Crew ${crew.name} dihapus`)
-                }
-              >
+              <button className="danger" disabled={busy !== null} onClick={() => void removeCrew(crew)}>
                 Hapus crew
               </button>
             </div>
           </div>
         ))}
       </div>
+      {modal}
     </section>
   );
 }

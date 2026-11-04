@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 
+import { useModal } from "@/components/modal";
 import { Shell } from "@/components/shell";
 import { type Company, edge, type Vehicle, type VehicleType } from "@/lib/api";
 import { errorText, VEHICLE_TYPE } from "@/lib/messages";
@@ -157,6 +158,7 @@ function VehicleList({
   onNotice: (text: string | null) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const { confirm, prompt, modal } = useModal();
 
   async function act(v: Vehicle, run: () => Promise<unknown>, done: string) {
     setBusy(v.id);
@@ -172,10 +174,25 @@ function VehicleList({
     }
   }
 
-  function changeTag(v: Vehicle) {
-    // a desk RFID reader in keyboard mode can type the code straight into this prompt
-    const epc = window.prompt(`Kode tag RFID untuk ${v.plate}`);
-    if (epc?.trim()) void act(v, () => edge.setVehicleTag(v.id, epc), `Tag RFID ${v.plate} disimpan`);
+  async function changeTag(v: Vehicle, replacing: boolean) {
+    // a desk RFID reader in keyboard mode types the code into the field; its Enter saves
+    const epc = await prompt({
+      title: `${replacing ? "Ganti" : "Isi"} tag RFID ${v.plate}`,
+      message: replacing ? "Tag lama dicabut dan tidak dikenali gate lagi." : undefined,
+      input: { label: "Kode tag RFID", placeholder: "Kode tag RFID (EPC), mis. E28011700000020A1B2C3D01" },
+      confirmLabel: "Simpan tag",
+    });
+    if (epc) await act(v, () => edge.setVehicleTag(v.id, epc), `Tag RFID ${v.plate} disimpan`);
+  }
+
+  async function remove(v: Vehicle) {
+    const ok = await confirm({
+      title: `Hapus kendaraan ${v.plate}?`,
+      message: "Tag RFID-nya ikut dicabut.",
+      confirmLabel: "Hapus",
+      danger: true,
+    });
+    if (ok) await act(v, () => edge.deleteVehicle(v.id), `Kendaraan ${v.plate} dihapus`);
   }
 
   return (
@@ -206,17 +223,10 @@ function VehicleList({
                 </div>
               </div>
               <div className="acts">
-                <button disabled={busy !== null} onClick={() => changeTag(v)}>
+                <button disabled={busy !== null} onClick={() => void changeTag(v, tag !== undefined)}>
                   {tag ? "Ganti tag" : "Isi tag"}
                 </button>
-                <button
-                  className="danger"
-                  disabled={busy !== null}
-                  onClick={() =>
-                    window.confirm(`Hapus kendaraan ${v.plate}? Tag RFID-nya ikut dicabut.`) &&
-                    act(v, () => edge.deleteVehicle(v.id), `Kendaraan ${v.plate} dihapus`)
-                  }
-                >
+                <button className="danger" disabled={busy !== null} onClick={() => void remove(v)}>
                   Hapus
                 </button>
               </div>
@@ -224,6 +234,7 @@ function VehicleList({
           );
         })}
       </div>
+      {modal}
     </section>
   );
 }

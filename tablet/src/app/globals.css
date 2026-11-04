@@ -129,6 +129,21 @@ form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 label.check { display: flex; gap: 12px; align-items: flex-start; font-size: 0.9rem; }
 label.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin-top: 2px; padding: 0; }
 
+/* ---- modal: the app's own confirm/prompt, centered over the dimmed page (not the browser's,
+   which drop from the top of the window) ---- */
+.modal { width: min(460px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: var(--r-card); background: var(--card); color: var(--fg); box-shadow: 0 24px 64px rgba(10, 18, 32, 0.28); }
+.modal::backdrop { background: rgba(10, 18, 32, 0.45); }
+.modal form { gap: 14px; margin: 0; padding: 22px 22px 18px; border: 0; border-radius: 0; background: none; }
+.modal h2 { margin: 0; font-size: 1.2rem; font-weight: 800; }
+.modal p { margin: 0; color: var(--muted); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .modal[open] { animation: modal-in 0.16s ease-out; }
+  .modal[open]::backdrop { animation: fade-in 0.16s ease-out; }
+}
+@keyframes modal-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes fade-in { from { opacity: 0; } }
+
 /* ---- crew list ---- */
 .crews { display: grid; gap: 10px; }
 .crews.wide { grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); }
