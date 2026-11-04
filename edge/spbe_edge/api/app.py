@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, documents, face, lanes, vehicles
+from spbe_edge.api import anpr, documents, face, lanes, vehicles, visits
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -62,13 +62,15 @@ def create_app(
     app.include_router(vehicles.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
     app.include_router(lanes.router, prefix="/api")
+    app.include_router(visits.router, prefix="/api")
     if tablet_dir is not None and tablet_dir.is_dir():
         app.mount("/", StaticFiles(directory=tablet_dir, html=True), name="tablet")
     return app
 
 
 def create_app_from_env() -> FastAPI:
-    """uvicorn factory: config from SPBE_CONFIG (+ SPBE_* env), key from FACE_TEMPLATE_KEY."""
+    """uvicorn factory: config from SPBE_CONFIG (+ SPBE_* env), key from FACE_TEMPLATE_KEY, files
+    under SPBE_DATA_DIR."""
     cfg = load_config(os.environ.get("SPBE_CONFIG", "config.yaml"))
     engine = create_async_engine(cfg.db.url, pool_pre_ping=True)
     try:
@@ -82,6 +84,7 @@ def create_app_from_env() -> FastAPI:
         cameras=CameraRegistry(),
         face_key=load_face_key(),
         anpr=plate_models,
+        data_dir=Path(os.environ.get("SPBE_DATA_DIR", "data")),
     )
 
     @asynccontextmanager

@@ -1,6 +1,7 @@
 """What the API handlers need, built once per process (or per test with fakes)."""
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, Request
@@ -25,6 +26,7 @@ class Services:
     plates: PlateCaptures = field(default_factory=PlateCaptures)  # last plate picture per source
     face_drafts: FaceDrafts = field(default_factory=FaceDrafts)  # faces of crews not saved yet
     lanes: dict[str, Any] = field(default_factory=dict)  # api.lanes.LaneService per lane, lazily
+    data_dir: Path = Path("data")  # files the DB refers to: QC signatures (later frames/)
 
 
 def _services(request: Request) -> Services:

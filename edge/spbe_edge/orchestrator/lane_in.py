@@ -19,6 +19,8 @@ class State(StrEnum):
     PASSING = "PASSING"  # gate open, until the vehicle has passed
     HOLD = "HOLD"  # a problem: the gate keeper allows or rejects
     REJECTED = "REJECTED"  # gate stays shut until the vehicle leaves
+    VISIT_CHECK = "VISIT_CHECK"  # lane OUT: waiting for the service's open visit
+    EXIT_CHECK = "EXIT_CHECK"  # lane OUT: waiting for the amount (kg received / cylinders)
 
 
 # what `enforcement: warn` turns into a flag instead of a HOLD; the others stop the lane anyway
@@ -96,7 +98,30 @@ class EndAttempt:
     flags: tuple[str, ...]
 
 
-Effect = Transition | LoadDocuments | CheckFace | OpenGate | EndAttempt
+@dataclass(frozen=True)
+class VisitRef:
+    """A vehicle's open visit, as lane OUT needs it."""
+
+    id: uuid.UUID
+    flow: str  # RECEIVING | DISPATCH
+    document: DocRef | None
+    unloading_done: bool  # START and END readings recorded (RECEIVING)
+    qc_done: bool  # QC sampling recorded (DISPATCH)
+
+
+@dataclass(frozen=True)
+class LoadVisit:
+    vehicle: VehicleRef
+
+
+@dataclass(frozen=True)
+class CloseVisit:
+    visit: VisitRef | None  # None: let out without one, after an override
+    qty: float | None  # kg received (GR) or cylinders filled (GI)
+    flags: tuple[str, ...]
+
+
+Effect = Transition | LoadDocuments | CheckFace | OpenGate | EndAttempt | LoadVisit | CloseVisit
 
 
 @dataclass(frozen=True)
@@ -207,8 +232,8 @@ class LaneIn:
             return self._go(now, State.REJECTED, "CHECKLIST_FAIL")
         return self._go(now, State.OPENING)
 
-    def opened(self, now: datetime, visit_id: uuid.UUID) -> list[Effect]:
-        """The service recorded the visit and opened the gate."""
+    def opened(self, now: datetime, visit_id: uuid.UUID | None) -> list[Effect]:
+        """The service recorded (lane OUT: closed) the visit and opened the gate."""
         if self.state is not State.OPENING:
             return []
         self.outcome = "PASSED"
@@ -281,9 +306,13 @@ class LaneIn:
     ) -> list[Effect]:
         self.vehicle = vehicle
         self.hold = self.resume = None
+        after = self._after_identity()
         if doubt is not None:
-            return self._stop(now, doubt, State.DOC_CHECK)
-        return self._go(now, State.DOC_CHECK)
+            return self._stop(now, doubt, after)
+        return self._go(now, after)
+
+    def _after_identity(self) -> State:
+        return State.DOC_CHECK
 
     def _stop(self, now: datetime, code: str, resume: State | None) -> list[Effect]:
         """A problem: a HOLD for the gate keeper, or in warn mode a flag and on to `resume`."""
@@ -295,16 +324,18 @@ class LaneIn:
 
     def _go(self, now: datetime, to: State, reason: str | None = None) -> list[Effect]:
         before, self.state, self.since = self.state, to, now
-        out: list[Effect] = [Transition(before, to, reason)]
+        return [Transition(before, to, reason), *self._entering(to)]
+
+    def _entering(self, to: State) -> list[Effect]:
+        """What the service must do as the lane enters `to`."""
         if to is State.DOC_CHECK and self.vehicle is not None:
-            out.append(LoadDocuments(self.vehicle))
-        elif to is State.FACE_CHECK and self.vehicle is not None:
-            out.append(CheckFace(self.vehicle))
-        elif to is State.OPENING and self.vehicle is not None and self.flow is not None:
-            out.append(
-                OpenGate(self.flow, self.vehicle, self.document, self.crew, tuple(self.flags))
-            )
-        return out
+            return [LoadDocuments(self.vehicle)]
+        if to is State.FACE_CHECK and self.vehicle is not None:
+            return [CheckFace(self.vehicle)]
+        if to is State.OPENING and self.vehicle is not None and self.flow is not None:
+            flags = tuple(self.flags)
+            return [OpenGate(self.flow, self.vehicle, self.document, self.crew, flags)]
+        return []
 
     def _flag(self, code: str) -> None:
         if code not in self.flags:

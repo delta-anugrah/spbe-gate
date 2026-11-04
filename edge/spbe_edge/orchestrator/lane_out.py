@@ -1,0 +1,75 @@
+"""Lane OUT (SPEC-EDGE §4.2): the vehicle leaving, as a state machine with no I/O. It is identified
+as at lane IN; then its open visit must show what happened inside: the unloading readings (skid
+tank) or the QC sampling (agent truck). The gate keeper enters the amount for the Good Received /
+Good Issue; an agent truck's filled cylinders must match its LO."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from spbe_edge.orchestrator.lane_in import (
+    CloseVisit,
+    Effect,
+    LaneIn,
+    LoadVisit,
+    State,
+    VisitRef,
+)
+
+__all__ = ["VISIT_HOLDS", "LaneOut", "VisitRef"]
+
+VISIT_HOLDS = {"NO_OPEN_VISIT", "UNLOADING_INCOMPLETE", "QC_MISSING"}  # recheck once recorded
+
+
+@dataclass
+class LaneOut(LaneIn):
+    visit: VisitRef | None = None
+    exit_qty: float | None = None
+
+    @property
+    def flow(self) -> str | None:
+        return self.visit.flow if self.visit else super().flow
+
+    def visit_found(self, now: datetime, visit: VisitRef | None) -> list[Effect]:
+        """The vehicle's open visit (repo.open_visit), with what was recorded inside."""
+        if self.state is not State.VISIT_CHECK:
+            return []
+        if visit is None:  # an allow lets it out without a visit to close
+            return self._stop(now, "NO_OPEN_VISIT", State.OPENING)
+        self.visit, self.document = visit, visit.document
+        if visit.flow == "RECEIVING" and not visit.unloading_done:
+            return self._stop(now, "UNLOADING_INCOMPLETE", State.EXIT_CHECK)
+        if visit.flow == "DISPATCH" and not visit.qc_done:
+            return self._stop(now, "QC_MISSING", State.EXIT_CHECK)
+        return self._go(now, State.EXIT_CHECK)
+
+    def exit(self, now: datetime, qty: float | None) -> list[Effect]:
+        """kg received (skid tank; None: the SPA's, OQ #14) or cylinders filled (agent truck),
+        for the GR / GI."""
+        if self.state is not State.EXIT_CHECK:
+            return []
+        doc = self.document
+        self.exit_qty = qty if qty is not None or doc is None else doc.qty
+        if self.flow == "DISPATCH" and doc is not None and self.exit_qty != doc.qty:
+            return self._stop(now, "QTY_MISMATCH", State.OPENING)
+        return self._go(now, State.OPENING)
+
+    def recheck(self, now: datetime) -> list[Effect]:
+        """Look at the visit again: the missing readings or QC were recorded meanwhile."""
+        if self.state is not State.HOLD or self.hold not in VISIT_HOLDS:
+            return []
+        self.hold = self.resume = self.visit = None
+        return self._go(now, State.VISIT_CHECK, "RECHECK")
+
+    def _after_identity(self) -> State:
+        return State.VISIT_CHECK
+
+    def _entering(self, to: State) -> list[Effect]:
+        if to is State.VISIT_CHECK and self.vehicle is not None:
+            return [LoadVisit(self.vehicle)]
+        if to is State.OPENING:
+            return [CloseVisit(self.visit, self.exit_qty, tuple(self.flags))]
+        return []
+
+    def _reset(self) -> None:
+        super()._reset()
+        self.visit, self.exit_qty = None, None

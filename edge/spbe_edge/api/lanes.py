@@ -1,6 +1,7 @@
-"""The gate lanes for the tablet (SPEC-EDGE §4, §7). A LaneService per lane IN runs the state
-machine (orchestrator/lane_in.py) and carries out its effects: the DB lookups, the plate read and
-the face check on the lane's cameras, the visit, and the logbook (gate_events).
+"""The gate lanes for the tablet (SPEC-EDGE §4, §7). A LaneService per lane runs its state machine
+(orchestrator/lane_in.py, lane_out.py) and carries out the effects: the DB lookups, the plate read
+and the face check on the lane's cameras, the visit (opened at IN, closed at OUT with its Good
+Received / Good Issue), and the logbook (gate_events).
 
 Until the device drivers exist (M2/M7), the tablet reports the loop (arrive/leave), the RFID tag
 (a desk reader or typed) and, if the ANPR misses, the plate; the barrier is simulated. Timeouts
@@ -12,11 +13,13 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import update
+from sqlalchemy import exists, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.api import face as face_api
 from spbe_edge.api.deps import Services, Svc
@@ -29,23 +32,30 @@ from spbe_edge.db.models import (
     Document,
     GateEvent,
     Override,
+    QcSampling,
+    Transaction,
+    UnloadingParam,
     Vehicle,
     Visit,
 )
+from spbe_edge.orchestrator import lane_out
 from spbe_edge.orchestrator.lane_in import (
     FACE_HOLDS,
     CheckFace,
+    CloseVisit,
     CrewRef,
     DocRef,
     Effect,
     EndAttempt,
     LaneIn,
     LoadDocuments,
+    LoadVisit,
     OpenGate,
     Rules,
     State,
     Transition,
     VehicleRef,
+    VisitRef,
 )
 from spbe_edge.vision.anpr.pipeline import read_plate
 from spbe_edge.vision.anpr.plate_rules import normalize
@@ -68,7 +78,8 @@ class LaneService:
     def __init__(self, svc: Services, lane: LaneConfig) -> None:
         t = svc.cfg.timeouts
         rules = Rules(svc.cfg.site.enforcement, lane.face_required, t.identify_s, t.checklist_s)
-        self.svc, self.lane, self.machine = svc, lane, LaneIn(rules)
+        machine = lane_out.LaneOut(rules) if lane.direction == "OUT" else LaneIn(rules)
+        self.svc, self.lane, self.machine = svc, lane, machine
         self.attempt_id: uuid.UUID | None = None
         self.barrier = "closed"  # simulated until the IO driver (M7)
         self._lock = asyncio.Lock()
@@ -121,6 +132,10 @@ class LaneService:
             elif isinstance(e, OpenGate):
                 visit_id = await self._open(e)
                 await self._apply(self.machine.opened(_now(), visit_id))
+            elif isinstance(e, LoadVisit):
+                await self._apply(_exit(self.machine).visit_found(_now(), await self._visit(e)))
+            elif isinstance(e, CloseVisit):
+                await self._apply(self.machine.opened(_now(), await self._close(e)))
             elif isinstance(e, EndAttempt):
                 await self._end(e)
 
@@ -204,6 +219,54 @@ class LaneService:
         self.barrier = "open"
         return visit_id
 
+    async def _visit(self, e: LoadVisit) -> VisitRef | None:
+        async with self.svc.sessions() as s:
+            visit = await repo.open_visit(s, e.vehicle.id)
+            return await visit_ref(s, visit) if visit else None
+
+    async def _close(self, e: CloseVisit) -> uuid.UUID | None:
+        """Visit COMPLETED, its document CONSUMED, the GR (kg) / GI (cylinders); the gate opens."""
+        _, lane_id = await self.db_ids()
+        now, v = _now(), e.visit
+        async with self.svc.sessions() as s, s.begin():
+            if v is not None:
+                visit = await s.get(Visit, v.id)
+                assert visit is not None
+                visit.state, visit.gate_out_at = "COMPLETED", now
+                visit.out_attempt_id = self.attempt_id
+                visit.flags = [*visit.flags, *(f for f in e.flags if f not in visit.flags)]
+                d = v.document
+                if e.qty is not None:
+                    qty = Decimal(str(e.qty))
+                    doc_qty = Decimal(str(d.qty)) if d else None
+                    s.add(
+                        Transaction(
+                            visit_id=v.id,
+                            kind="GR" if v.flow == "RECEIVING" else "GI",
+                            document_id=d.id if d else None,
+                            qty=qty,
+                            uom="KG" if v.flow == "RECEIVING" else "CYL",
+                            qty_document=doc_qty,
+                            variance=qty - doc_qty if doc_qty is not None else None,
+                        )
+                    )
+                if d is not None:
+                    await s.execute(
+                        update(Document).where(Document.id == d.id).values(status="CONSUMED")
+                    )
+            s.add(
+                GateEvent(
+                    attempt_id=self.attempt_id,
+                    visit_id=v.id if v else None,
+                    lane_id=lane_id,
+                    type="BARRIER",
+                    payload={"action": "open", "simulated": True},
+                    ts=now,
+                )
+            )
+        self.barrier = "open"
+        return v.id if v else None
+
     async def _end(self, e: EndAttempt) -> None:
         async with self.svc.sessions() as s, s.begin():
             await s.execute(
@@ -262,6 +325,28 @@ class LaneService:
                 await self._apply(self.machine.plate(_now(), r.plate, vehicle))
 
 
+async def visit_ref(s: AsyncSession, visit: Visit) -> VisitRef:
+    """What lane OUT needs of a visit: its document, and what was recorded inside."""
+    d = await s.get(Document, visit.document_id) if visit.document_id else None
+    phases = set(
+        await s.scalars(select(UnloadingParam.phase).where(UnloadingParam.visit_id == visit.id))
+    )
+    qc = await s.scalar(select(exists().where(QcSampling.visit_id == visit.id)))
+    return VisitRef(
+        visit.id,
+        visit.flow,
+        DocRef(d.id, d.type, d.number, float(d.qty), d.uom) if d else None,
+        unloading_done={"START", "END"} <= phases,
+        qc_done=bool(qc),
+    )
+
+
+def _exit(m: LaneIn) -> lane_out.LaneOut:
+    if not isinstance(m, lane_out.LaneOut):
+        raise HTTPException(409, {"reason": "NOT_AN_OUT_LANE"})
+    return m
+
+
 # --- API ----------------------------------------------------------------------------------------
 
 
@@ -298,6 +383,7 @@ class FaceOut(BaseModel):
 
 class LaneOut(BaseModel):
     lane: str
+    direction: str  # IN | OUT
     state: str
     since: datetime | None
     flow: str | None  # RECEIVING (skid tank) | DISPATCH (agent truck)
@@ -311,6 +397,7 @@ class LaneOut(BaseModel):
     can_allow: bool  # the HOLD can be allowed (not for an unknown vehicle)
     flags: list[str]
     barrier: str  # open | closed (simulated)
+    visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
 
 
 class RfidIn(BaseModel):
@@ -328,6 +415,10 @@ class ChecklistIn(BaseModel):
     notes: str | None = Field(default=None, max_length=500)
 
 
+class ExitQtyIn(BaseModel):
+    qty: float | None = Field(default=None, gt=0)  # cylinders (required) or kg (None: the SPA's)
+
+
 class OverrideIn(BaseModel):
     action: Literal["allow", "reject"]
     reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
@@ -336,7 +427,7 @@ class OverrideIn(BaseModel):
 def _lane(svc: Services, lane_id: str) -> LaneService:
     found = svc.lanes.get(lane_id)
     if found is None:
-        cfg = next((c for c in svc.cfg.lanes if c.id == lane_id and c.direction == "IN"), None)
+        cfg = next((c for c in svc.cfg.lanes if c.id == lane_id), None)
         if cfg is None:
             raise HTTPException(404, {"reason": "UNKNOWN_LANE"})
         found = svc.lanes[lane_id] = LaneService(svc, cfg)
@@ -346,8 +437,10 @@ def _lane(svc: Services, lane_id: str) -> LaneService:
 def _out(lane: LaneService) -> LaneOut:
     m = lane.machine
     v, d, c, f = m.vehicle, m.document, m.crew, m.face_result
+    visit = m.visit if isinstance(m, lane_out.LaneOut) else None
     return LaneOut(
         lane=lane.lane.id,
+        direction=lane.lane.direction,
         state=m.state,
         since=m.since,
         flow=m.flow,
@@ -361,6 +454,7 @@ def _out(lane: LaneService) -> LaneOut:
         can_allow=m.state is State.HOLD and m.resume is not None,
         flags=list(m.flags),
         barrier=lane.barrier,
+        visit_id=visit.id if visit else None,
     )
 
 
@@ -383,7 +477,6 @@ async def list_lanes(svc: Svc) -> list[LaneInfo]:
     return [
         LaneInfo(id=c.id, direction=c.direction, purpose=c.purpose, face_required=c.face_required)
         for c in svc.cfg.lanes
-        if c.direction == "IN"
     ]
 
 
@@ -503,4 +596,33 @@ async def leave(lane_id: str, svc: Svc) -> LaneOut:
     """The loop is clear again: the vehicle passed, or backed out (simulated)."""
     lane = _lane(svc, lane_id)
     await lane.act(lambda m, now: m.leave(now))
+    return _out(lane)
+
+
+@router.post("/{lane_id}/exit-qty")
+async def exit_qty(lane_id: str, body: ExitQtyIn, svc: Svc) -> LaneOut:
+    """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg
+    received (OQ #14), for the Good Issue / Good Received."""
+    lane = _lane(svc, lane_id)
+
+    def check(m: LaneIn) -> None:
+        _exit(m)
+        _require(State.EXIT_CHECK, "NOT_AT_EXIT_CHECK")(m)
+        if m.flow == "DISPATCH" and body.qty is None:
+            raise HTTPException(422, {"reason": "QTY_REQUIRED"})
+
+    await lane.act(lambda m, now: _exit(m).exit(now, body.qty), check)
+    return _out(lane)
+
+
+@router.post("/{lane_id}/recheck")
+async def recheck(lane_id: str, svc: Svc) -> LaneOut:
+    """Lane OUT: look at the visit again, once the unloading readings or the QC are recorded."""
+    lane = _lane(svc, lane_id)
+
+    def check(m: LaneIn) -> None:
+        if m.state is not State.HOLD or m.hold not in lane_out.VISIT_HOLDS:
+            raise HTTPException(409, {"reason": "NOT_A_VISIT_HOLD"})
+
+    await lane.act(lambda m, now: _exit(m).recheck(now), check)
     return _out(lane)

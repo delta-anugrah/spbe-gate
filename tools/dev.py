@@ -5,7 +5,8 @@
     edge\\.venv\\Scripts\\python tools\\dev.py stop         stop the local Postgres
 
 Local data lives in .devdata/ (gitignored): pg/ (PostgreSQL via pgserver, keeps running between
-runs) and face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set). The tablet
+runs), face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set) and signatures/
+(QC). The tablet
 is served from tablet/out; build it once: cd tablet && corepack pnpm install && corepack pnpm build
 """
 
@@ -100,6 +101,7 @@ def main() -> int:
     os.environ.update(
         SPBE_CONFIG=str(args.config),
         SPBE_DB__URL=url,
+        SPBE_DATA_DIR=str(args.data),  # QC signatures
         FACE_TEMPLATE_KEY=base64.b64encode(key).decode(),
     )
     if not (ROOT / "tablet" / "out").is_dir():

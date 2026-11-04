@@ -46,19 +46,22 @@ class Gate:
     http: httpx.AsyncClient
     camera: ListSource
     db: Sessions
+    data: Path  # the edge's data dir (QC signatures)
 
-    async def post(self, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-        r = await self.http.post(f"/api/lanes/IN-1/{path}", json=body or {})
+    async def post(
+        self, path: str, body: dict[str, Any] | None = None, lane: str = "IN-1"
+    ) -> dict[str, Any]:
+        r = await self.http.post(f"/api/lanes/{lane}/{path}", json=body or {})
         assert r.status_code == 200, r.text
-        lane: dict[str, Any] = r.json()
-        return lane
+        out: dict[str, Any] = r.json()
+        return out
 
-    async def until(self, state: str) -> dict[str, Any]:
+    async def until(self, state: str, lane_id: str = "IN-1") -> dict[str, Any]:
         """The lane once it reached `state` (or after WAIT_S): the face check runs in the
         background, timeouts come due as the tablet polls."""
         deadline = time.monotonic() + WAIT_S
         while True:
-            lane: dict[str, Any] = (await self.http.get("/api/lanes/IN-1")).json()
+            lane: dict[str, Any] = (await self.http.get(f"/api/lanes/{lane_id}")).json()
             if lane["state"] == state or time.monotonic() > deadline:
                 return lane
             await asyncio.sleep(0.05)
@@ -66,7 +69,7 @@ class Gate:
 
 @pytest.fixture
 async def gate(
-    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> AsyncIterator[Gate]:
     monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
     camera = ListSource([])
@@ -76,10 +79,11 @@ async def gate(
         face=Scripted(SCRIPT).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
         face_key=face_key,
+        data_dir=tmp_path,
     )
     transport = httpx.ASGITransport(app=create_app(svc, tablet_dir=None))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
-        yield Gate(http, camera, db)
+        yield Gate(http, camera, db, tmp_path)
     await lanes_api.stop_lanes(svc)
 
 
@@ -209,7 +213,7 @@ async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
     checklist = await gate.http.post("/api/lanes/IN-1/checklist", json={"apd_ok": True})
     unknown = await gate.http.get("/api/lanes/XX-9")
 
-    assert [lane["id"] for lane in lanes] == ["IN-1"]  # the OUT lane comes with gate-out
+    assert [(lane["id"], lane["direction"]) for lane in lanes] == [("IN-1", "IN"), ("OUT-1", "OUT")]
     assert short.status_code == 422  # an override says why, in at least 10 characters
     assert (idle.status_code, idle.json()["detail"]["reason"]) == (409, "NOT_IN_HOLD")
     assert (checklist.status_code, checklist.json()["detail"]["reason"]) == (
@@ -217,3 +221,159 @@ async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
         "NOT_AT_CHECKLIST",
     )
     assert (unknown.status_code, unknown.json()["detail"]["reason"]) == (404, "UNKNOWN_LANE")
+
+
+# --- lane OUT: what happened inside, then the Good Received / Good Issue -------------------------
+
+PNG = (  # a 1x1 picture, as the signature pad sends it
+    "data:image/png;base64,"
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+)
+
+
+async def through_in(gate: Gate, tag: str, plate: str, checks: dict[str, bool]) -> str:
+    """A vehicle let in at IN-1 (no enrolled crew: flagged in warn mode); its visit's id."""
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": tag})
+    await gate.post("plate", {"plate": plate})
+    await gate.until("CHECKLIST")
+    await gate.post("checklist", {"apd_ok": True, **checks})
+    await gate.post("leave")
+    visits = (await gate.http.get("/api/visits")).json()
+    assert len(visits) == 1
+    visit_id: str = visits[0]["id"]
+    return visit_id
+
+
+async def at_out(gate: Gate, tag: str, plate: str, state: str) -> dict[str, Any]:
+    await gate.post("arrive", lane="OUT-1")
+    await gate.post("rfid", {"epc": tag}, lane="OUT-1")
+    await gate.post("plate", {"plate": plate}, lane="OUT-1")
+    return await gate.until(state, "OUT-1")
+
+
+async def test_a_skid_tank_leaves_once_unloaded_with_its_good_received(gate: Gate) -> None:
+    visit_id = await through_in(gate, SKID_TAG, "B 9123 KXA", {"seal_ok": True})
+
+    held = await at_out(gate, SKID_TAG, "B 9123 KXA", "HOLD")
+    for phase, level in (("START", 85.0), ("END", 12.5)):
+        reading = {"phase": phase, "level_pct": level, "pressure_kgcm2": 7.2, "temp_c": 29.5}
+        r = await gate.http.post(f"/api/visits/{visit_id}/unloading", json=reading)
+        assert r.status_code == 200, r.text
+    lane = await gate.post("recheck", lane="OUT-1")
+    passing = await gate.post("exit-qty", {"qty": 14950}, lane="OUT-1")
+    await gate.post("leave", lane="OUT-1")
+
+    assert (held["hold"], held["direction"], held["visit_id"]) == (
+        "UNLOADING_INCOMPLETE",
+        "OUT",
+        visit_id,
+    )
+    assert (lane["state"], lane["document"]["number"]) == ("EXIT_CHECK", "SPA-2026-000123")
+    assert (passing["state"], passing["barrier"]) == ("PASSING", "open")
+    async with gate.db() as s:
+        visit = await s.scalar(select(m.Visit))
+        gr = await s.scalar(select(m.Transaction))
+        assert visit is not None and gr is not None
+        doc = await s.get(m.Document, visit.document_id)
+        out = await s.get(m.Attempt, visit.out_attempt_id)
+    assert doc is not None and out is not None
+    assert (visit.state, visit.gate_out_at is not None, doc.status) == (
+        "COMPLETED",
+        True,
+        "CONSUMED",
+    )
+    assert (gr.kind, gr.qty, gr.uom, gr.qty_document, gr.variance) == (
+        "GR",
+        14950,
+        "KG",
+        15000,
+        -50,
+    )
+    assert out.outcome == "PASSED"
+    assert (await gate.http.get("/api/visits")).json() == []  # nobody inside any more
+
+
+async def test_an_agent_truck_short_of_its_lo_leaves_only_when_allowed(gate: Gate) -> None:
+    visit_id = await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})
+
+    held = await at_out(gate, TRUCK_TAG, "D 8123 ABC", "HOLD")
+    qc = {
+        "samples": [{"weight_kg": 8.1, "leak_ok": True}, {"weight_kg": 8.0, "leak_ok": True}],
+        "agent_rep_name": "Budi Santoso",
+        "signature_png": PNG,
+    }
+    recorded = await gate.http.post(f"/api/visits/{visit_id}/qc", json=qc)
+    await gate.post("recheck", lane="OUT-1")
+    no_count = await gate.http.post("/api/lanes/OUT-1/exit-qty", json={})
+    short = await gate.post("exit-qty", {"qty": 550}, lane="OUT-1")
+    allowed = await gate.post(
+        "override", {"action": "allow", "reason": "10 tabung bocor ditahan"}, lane="OUT-1"
+    )
+
+    assert held["hold"] == "QC_MISSING"
+    assert recorded.status_code == 200 and recorded.json()["qc"]["agent_rep_name"] == "Budi Santoso"
+    assert (no_count.status_code, no_count.json()["detail"]["reason"]) == (422, "QTY_REQUIRED")
+    assert (short["hold"], allowed["state"]) == ("QTY_MISMATCH", "PASSING")
+    async with gate.db() as s:
+        visit = await s.scalar(select(m.Visit))
+        gi = await s.scalar(select(m.Transaction))
+        sampling = await s.scalar(select(m.QcSampling))
+    assert visit is not None and gi is not None and sampling is not None
+    assert (gi.kind, gi.qty, gi.uom, gi.variance) == ("GI", 550, "CYL", -10)
+    assert {"QTY_MISMATCH", "OVERRIDE"} <= set(visit.flags)
+    assert (gate.data / sampling.signature_ref).read_bytes()[:4] == b"\x89PNG"
+
+
+async def test_a_vehicle_with_no_visit_inside_holds_at_the_exit(gate: Gate) -> None:
+    held = await at_out(gate, SKID_TAG, "B 9123 KXA", "HOLD")
+
+    assert (held["hold"], held["can_allow"]) == ("NO_OPEN_VISIT", True)
+
+
+async def test_the_proses_records_refuse_what_does_not_fit_the_visit(gate: Gate) -> None:
+    visit_id = await through_in(gate, SKID_TAG, "B 9123 KXA", {"seal_ok": True})
+    url = f"/api/visits/{visit_id}"
+    reading = {"level_pct": 85.0, "pressure_kgcm2": 7.2, "temp_c": 29.5}
+
+    end_first = await gate.http.post(f"{url}/unloading", json={"phase": "END", **reading})
+    qc = await gate.http.post(
+        f"{url}/qc",
+        json={
+            "samples": [{"weight_kg": 8, "leak_ok": True}],
+            "agent_rep_name": "Budi",
+            "signature_png": PNG,
+        },
+    )
+    level = await gate.http.post(
+        f"{url}/unloading", json={"phase": "START", **reading, "level_pct": 120}
+    )
+    await gate.http.post(f"{url}/unloading", json={"phase": "START", **reading})
+    twice = await gate.http.post(f"{url}/unloading", json={"phase": "START", **reading})
+
+    assert (end_first.status_code, end_first.json()["detail"]["reason"]) == (409, "START_FIRST")
+    assert (qc.status_code, qc.json()["detail"]["reason"]) == (409, "NOT_DISPATCH")
+    assert level.status_code == 422  # a level is a percentage
+    assert (twice.status_code, twice.json()["detail"]["reason"]) == (409, "ALREADY_RECORDED")
+
+
+async def test_the_logbook_shows_each_pass_through_the_gate_with_its_steps(gate: Gate) -> None:
+    await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": "E2800000DEADBEEF"})
+    await gate.until("HOLD")
+    await gate.post("override", {"action": "reject", "reason": "tidak terdaftar"})
+    await gate.post("leave")
+
+    day = (await gate.http.get("/api/logbook")).json()
+    steps = (await gate.http.get(f"/api/logbook/{day[-1]['id']}")).json()
+
+    assert [(a["lane"], a["outcome"], a["plate"]) for a in day] == [
+        ("IN-1", "REJECTED", None),  # newest first
+        ("IN-1", "PASSED", "D 8123 ABC"),
+    ]
+    assert day[1]["visit"]["document"] == "LO-2026-000456"
+    assert [e["payload"].get("to") for e in steps if e["type"] == "STATE_CHANGE"][:2] == [
+        "IDENTIFYING",
+        "DOC_CHECK",
+    ]
