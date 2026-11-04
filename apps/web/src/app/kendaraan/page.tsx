@@ -9,16 +9,13 @@ import { type Company, edge, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
 import { AddVehicle } from "./_parts/add-vehicle";
+import { EditVehicle } from "./_parts/edit-vehicle";
 import { VehicleList } from "./_parts/vehicle-list";
 
-/** Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
-export default function VehiclesPage() {
-  const t = useTranslations("vehicles");
-  const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+/** The vehicles and the companies they can belong to; `onError` must be stable (it runs the load). */
+function useVehiclesData(onError: (e: unknown) => void) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-
   const reload = useCallback(async () => setVehicles(await edge.vehicles()), []);
 
   useEffect(() => {
@@ -27,8 +24,20 @@ export default function VehiclesPage() {
         setCompanies(companyList);
         setVehicles(vehicleList);
       })
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch(onError);
+  }, [onError]);
+
+  return { vehicles, companies, reload };
+}
+
+/** Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
+export default function VehiclesPage() {
+  const t = useTranslations("vehicles");
+  const { errorText } = useReasonText();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Vehicle | null>(null);
+  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const { vehicles, companies, reload } = useVehiclesData(onError);
 
   async function saved(v: Vehicle) {
     const tag = v.tags.find((x) => x.status === "ACTIVE");
@@ -40,16 +49,28 @@ export default function VehiclesPage() {
     await reload();
   }
 
+  async function detailsSaved(v: Vehicle) {
+    setEditing(null);
+    setNotice(t("detailsSaved", { plate: v.plate }));
+    await reload();
+  }
+
   return (
     <Shell view="vehicles" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
       <div className="columns">
-        <AddVehicle
-          companies={companies}
-          onSaved={saved}
-          onError={(e) => setNotice(errorText(e))}
-        />
-        <VehicleList vehicles={vehicles} reload={reload} onNotice={setNotice} />
+        {editing ? (
+          <EditVehicle
+            key={editing.id}
+            vehicle={editing}
+            onSaved={detailsSaved}
+            onCancel={() => setEditing(null)}
+            onError={onError}
+          />
+        ) : (
+          <AddVehicle companies={companies} onSaved={saved} onError={onError} />
+        )}
+        <VehicleList vehicles={vehicles} reload={reload} onNotice={setNotice} onEdit={setEditing} />
       </div>
     </Shell>
   );

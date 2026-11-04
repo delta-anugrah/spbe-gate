@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-04 · web · Ubah data kendaraan dan tag hilang (T-3)
+
+**1. Result**
+
+- Halaman Kendaraan, tombol _Ubah data_: status (diblokir = ditahan gate), KIR berlaku sampai, kapasitas (kg / tabung utuh); kartu menampilkan KIR habis/berlaku/belum diisi dan kapasitas.
+- Tombol _Tag hilang_: tag aktif jadi `LOST`, tidak dikenali gate lagi; kartu meminta tag baru.
+- API: `PATCH /api/vehicles/{id}`, `DELETE /api/vehicles/{id}/tag`.
+- Docs: STATUS (Kendaraan), SPEC-EDGE §7, TODO (T-3).
+
+**2. Tests**
+
+| Check                                                                           | Result                                                             |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `make test-web-db`                                                              | pass: 22 test (3 baru: kendaraan)                                  |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build` | pass                                                               |
+| `make test`                                                                     | fail: 5 test logger Windows (T-30); 254 lulus                      |
+| Halaman Kendaraan di Chrome headless (Playwright, skrip lokal)                  | pass: ubah data, blokir, KIR habis, tag hilang, 5,5 tabung ditolak |
+| Gate menahan kendaraan yang diblokir lewat halaman ini                          | not run: logika gate sudah diuji di edge (OQ #16)                  |
+
+**3. Needed from you**
+
+- [ ] Izinkan push dan PR (setelah T-1, T-2, dan branch Perusahaan).
+
+**4. Next**
+
+- T-3: SIM crew (nomor + masa berlaku) dan AMT ↔ skid tank.
+- T-3: petugas + login PIN.
+
 ## 2026-11-04 · web · Halaman Perusahaan (T-3) dan worktree untuk session kedua
 
 **1. Result**

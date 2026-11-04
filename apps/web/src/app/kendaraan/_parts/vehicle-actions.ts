@@ -11,10 +11,11 @@ export interface VehicleActions {
   busy: string | null;
   modal: ReactNode;
   changeTag: (v: Vehicle, replacing: boolean) => Promise<void>;
+  loseTag: (v: Vehicle) => Promise<void>;
   remove: (v: Vehicle) => Promise<void>;
 }
 
-/** Set or change a vehicle's RFID tag (a desk reader types into the modal), or delete the vehicle. */
+/** Set or change a vehicle's RFID tag (a desk reader types into the modal), mark it lost, or delete the vehicle. */
 export function useVehicleActions(
   reload: () => Promise<void>,
   onNotice: (text: string | null) => void,
@@ -38,6 +39,15 @@ export function useVehicleActions(
       });
       if (epc)
         await act(v.id, () => edge.setVehicleTag(v.id, epc), t("tagSaved", { plate: v.plate }));
+    },
+    async loseTag(v) {
+      const ok = await confirm({
+        title: t("confirmLoseTag", { plate: v.plate }),
+        message: t("loseTagHint"),
+        confirmLabel: t("loseTag"),
+        danger: true,
+      });
+      if (ok) await act(v.id, () => edge.loseVehicleTag(v.id), t("tagLost", { plate: v.plate }));
     },
     async remove(v) {
       const ok = await confirm({

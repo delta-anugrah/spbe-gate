@@ -6,7 +6,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 ## Now
 
 - [ ] T-1 Push `dev` (8 commit lokal, pesannya sudah ditulis ulang tanpa atribusi; versi lama di branch chore/dev-backup-before-reword, hapus setelah push), lalu PR chore/adopt-project-template ke `dev` ([ADR 0001](adr/0001-template-and-process-split.md))
-- [ ] T-3 Fitur pendaftaran yang belum ada: kendaraan (blokir/aktifkan, kapasitas, masa berlaku KIR, AMT ↔ skid tank, tag hilang); ubah data crew (SIM dan masa berlakunya); petugas + login PIN (M4) ([TASKS](TASKS.md))
+- [ ] T-3 Fitur pendaftaran yang belum ada: AMT ↔ skid tank (AMT transportir lain yang boleh membawa skid tank itu); ubah data crew (SIM dan masa berlakunya); petugas + login PIN (M4) ([TASKS](TASKS.md))
 - [ ] T-4 Laptop dev Windows: python3.exe di PATH (hard link ke python.exe di folder Python312; `make ai-lint` memanggilnya lewat Node, jadi skrip bash tidak cukup), integrasi fnm di `~/.bashrc` (Node 26.12.1 dari `.nvmrc`), `make`, `uv`, `pnpm` dan `gitleaks` di PATH (gitleaks terpasang lewat WinGet tapi foldernya tidak di PATH, jadi hook pre-commit gagal; yang lain tidak ada di bash, cmd maupun PowerShell; sementara pakai perintah target-nya langsung, lihat skill `new-worktree`), Docker untuk `make ci` ([README](../README.md))
 
 ## Next

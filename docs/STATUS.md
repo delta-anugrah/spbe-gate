@@ -114,6 +114,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   (EPC heksadesimal; boleh diisi nanti).
 - Ganti tag: tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
+- Ubah data: status (diblokir = ditahan di gate, `VEHICLE_BLOCKED`), KIR berlaku sampai (lewat
+  tanggalnya = ditahan, `KIR_EXPIRED`), kapasitas (kg untuk skid tank, tabung utuh untuk truk agen).
+  Kartu kendaraan menampilkan KIR habis, berlaku, atau belum diisi.
+- Tag hilang: tag aktif jadi `LOST` dan tidak dikenali gate lagi; isi tag baru sesudahnya.
 - Kendaraan yang didaftarkan langsung berstatus _Terdaftar_ di halaman Plat saat platnya terbaca.
 
 ### Dokumen

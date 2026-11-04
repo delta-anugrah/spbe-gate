@@ -13,6 +13,7 @@ import type { NormalizePlate } from "./plates";
 const COMPANY_KIND = { SKID_TANK: "TRANSPORTER", AGENT_TRUCK: "AGENT" } as const;
 // hex; a Gen2 tag holds a 96-bit EPC, 24 characters, as a rule
 const EPC = /^[0-9A-F]{8,64}$/;
+const CAPACITY_MAX = 100_000; // kg or cylinders, far above any skid tank or truck
 
 export const vehicleIn = z.object({
   plate: z.string(),
@@ -21,12 +22,19 @@ export const vehicleIn = z.object({
   epc: z.string().nullish(), // its RFID tag; can also be set later
 });
 export const tagIn = z.object({ epc: z.string() });
+export const detailsIn = z.object({
+  status: z.enum(["ACTIVE", "BLOCKED"]),
+  kir_valid_until: z.iso.date().nullable(), // the KIR's last valid day, WIB
+  capacity: z.number().positive().max(CAPACITY_MAX).nullable(), // kg (skid tank) or cylinders (truck)
+});
 type VehicleIn = z.infer<typeof vehicleIn>;
+type DetailsIn = z.infer<typeof detailsIn>;
 type TagRow = { id: string; vehicle_id: string; status: string; deleted_at: Date | null };
 
 const LIST = `
   SELECT v.id, v.plate_display AS plate, v.plate_key, v.type, c.code AS company_code,
-         c.name AS company_name, v.status,
+         c.name AS company_name, v.status, v.kir_valid_until::text AS kir_valid_until,
+         COALESCE(v.capacity_kg, v.capacity_cylinders)::float8 AS capacity,
          COALESCE((SELECT json_agg(json_build_object('epc', t.epc, 'status', t.status)
                                    ORDER BY t.status, t.issued_at DESC NULLS LAST)
                    FROM rfid_tags t WHERE t.vehicle_id = v.id AND t.deleted_at IS NULL), '[]') AS tags
@@ -56,10 +64,12 @@ async function one(q: Queryable, id: string): Promise<Vehicle> {
   return vehicle;
 }
 
-async function lock(tx: PoolClient, id: string): Promise<void> {
-  const sql = "SELECT 1 FROM vehicles WHERE id = $1 AND deleted_at IS NULL FOR UPDATE";
-  if ((await tx.query(sql, [id])).rowCount === 0)
-    throw new Problem(HTTP.NOT_FOUND, "VEHICLE_NOT_FOUND");
+/** The vehicle in use, locked for the transaction: its type, or 404 VEHICLE_NOT_FOUND. */
+async function lock(tx: PoolClient, id: string): Promise<VehicleIn["type"]> {
+  const sql = "SELECT type FROM vehicles WHERE id = $1 AND deleted_at IS NULL FOR UPDATE";
+  const [found] = (await tx.query<{ type: VehicleIn["type"] }>(sql, [id])).rows;
+  if (found === undefined) throw new Problem(HTTP.NOT_FOUND, "VEHICLE_NOT_FOUND");
+  return found.type;
 }
 
 function inUse(tag: TagRow): boolean {
@@ -133,6 +143,32 @@ export async function setTag(pool: Pool, id: string, raw: string): Promise<Vehic
   await inTx(pool, async (tx) => {
     await lock(tx, id);
     await attach(tx, id, epc);
+  });
+  return one(pool, id);
+}
+
+/** What the gate checks besides the plate and the tag: BLOCKED is held, so is a KIR past its day. */
+export async function setDetails(pool: Pool, id: string, input: DetailsIn): Promise<Vehicle> {
+  await inTx(pool, async (tx) => {
+    const truck = (await lock(tx, id)) === "AGENT_TRUCK";
+    if (truck && input.capacity !== null && !Number.isInteger(input.capacity))
+      throw new Problem(HTTP.UNPROCESSABLE, "INVALID_INPUT");
+    const [kg, cylinders] = truck ? [null, input.capacity] : [input.capacity, null];
+    const sql = `UPDATE vehicles SET status = $2, kir_valid_until = $3, capacity_kg = $4,
+      capacity_cylinders = $5, updated_at = now() WHERE id = $1`;
+    await tx.query(sql, [id, input.status, input.kir_valid_until, kg, cylinders]);
+  });
+  return one(pool, id);
+}
+
+/** Its ACTIVE tag is lost: the gate stops knowing it (only ACTIVE tags open it); setTag gives a new one. */
+export async function loseTag(pool: Pool, id: string): Promise<Vehicle> {
+  await inTx(pool, async (tx) => {
+    await lock(tx, id);
+    const sql = `UPDATE rfid_tags SET status = 'LOST', updated_at = now()
+      WHERE vehicle_id = $1 AND status = 'ACTIVE' AND deleted_at IS NULL`;
+    if ((await tx.query(sql, [id])).rowCount === 0)
+      throw new Problem(HTTP.CONFLICT, "NO_ACTIVE_TAG");
   });
   return one(pool, id);
 }
