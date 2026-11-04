@@ -144,7 +144,12 @@ label.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin
 .tag.warn { background: var(--warn-bg); color: var(--warn); }
 .tag.bad { background: var(--bad-bg); color: var(--bad); }
 
+/* ---- vehicle list: the plate as on the vehicle, then its RFID tag ---- */
+.vehicle { display: grid; grid-template-columns: minmax(10rem, auto) 1fr; gap: 10px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.epc { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0.02em; }
+
 /* ---- plate read ---- */
 .capture { display: grid; gap: 10px; }
 .capture p { margin: 0; }
 .plate { justify-self: start; margin-top: 4px; padding: 6px 22px; border: 3px solid #3a4250; border-radius: 12px; background: var(--plate-bg); color: var(--plate-fg); font: 700 2.75rem/1.1 var(--figures); letter-spacing: 0.06em; }
+.plate.small { justify-self: stretch; margin: 0; padding: 2px 12px; text-align: center; border-width: 2px; border-radius: 8px; font-size: 1.35rem; }

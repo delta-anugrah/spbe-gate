@@ -5,9 +5,8 @@ import { useEffect, useState } from "react";
 import { Shell } from "@/components/shell";
 import { Viewer } from "@/components/viewer";
 import { type AnprSource, edge, type PlateCapture, plateCaptureUrl, platePreviewUrl } from "@/lib/api";
-import { errorText } from "@/lib/messages";
+import { errorText, VEHICLE_TYPE } from "@/lib/messages";
 
-const VEHICLE_TYPE: Record<string, string> = { SKID_TANK: "Skid tank", AGENT_TRUCK: "Truk agen" };
 const TIME = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
   hour: "2-digit",

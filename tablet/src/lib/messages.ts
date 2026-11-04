@@ -29,7 +29,15 @@ const MESSAGES: Record<string, string> = {
   UNKNOWN_SOURCE: "Sumber kamera/video tidak dikenal",
   NO_ANPR_MODELS: "Model ANPR belum ada (jalankan make models)",
   NOT_A_VIDEO: "Sumber ini kamera langsung, tidak bisa dijeda",
+  BAD_PLATE: "Nomor plat tidak sesuai format plat Indonesia",
+  COMPANY_TYPE_MISMATCH: "Jenis tidak cocok dengan perusahaan (skid tank di transportir, truk agen di agen)",
+  PLATE_TAKEN: "Plat ini sudah terdaftar",
+  BAD_EPC: "Kode RFID tidak valid (heksadesimal, 8–64 karakter)",
+  EPC_TAKEN: "Tag RFID ini sudah dipakai kendaraan lain",
+  VEHICLE_NOT_FOUND: "Kendaraan tidak ditemukan",
 };
+
+export const VEHICLE_TYPE: Record<string, string> = { SKID_TANK: "Skid tank", AGENT_TRUCK: "Truk agen" };
 
 export function message(reason: string): string {
   return MESSAGES[reason] ?? `Terjadi kesalahan (${reason})`;

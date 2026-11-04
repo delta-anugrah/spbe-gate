@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, face
+from spbe_edge.api import anpr, face, vehicles
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -59,6 +59,7 @@ def create_app(
     app.include_router(system, prefix="/api")
     app.include_router(face.router, prefix="/api")
     app.include_router(anpr.router, prefix="/api")
+    app.include_router(vehicles.router, prefix="/api")
     if tablet_dir is not None and tablet_dir.is_dir():
         app.mount("/", StaticFiles(directory=tablet_dir, html=True), name="tablet")
     return app

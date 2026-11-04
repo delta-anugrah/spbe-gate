@@ -12,7 +12,8 @@ Per **4 November 2026**. Urutan dan definisi selesai (DoD) tiap milestone tetap 
   satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah.
 - [ ] **Integrasi kode:** repo sudah ada di [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate)
   (private), tapi `main` baru berisi blueprint. Perbarui `main` dari `dev` (PR) saat siap.
-- [ ] **RFID:** kapan dimulai (sekarang ditunda, fokus wajah dan plat).
+- [ ] **RFID di gate:** kapan mulai membaca tag dari reader di lajur (M2 `rfid_sim`, M7 Chainway UR4)?
+  Kode tag sudah bisa didaftarkan di halaman Kendaraan.
 - [ ] Open questions #1–#11 di [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md): protokol Chainway
   UR4, format dokumen SPA/LO dari ERP, jumlah lajur, auto-close palang, retensi foto, hosting pusat,
   dan lainnya.
@@ -29,6 +30,8 @@ Per **4 November 2026**. Urutan dan definisi selesai (DoD) tiap milestone tetap 
 - [ ] Ukur akurasi plat dengan data berlabel, lalu siapkan model deteksi plat YOLOX
   (`edge/models/plate_det.onnx`) lewat `tools/anpr/collect.py` dan `tools/anpr/TRAINING.md`.
 - [ ] Plat kuning di video uji ("N 9951 U…") sering terbaca sebagian.
+- [ ] Halaman Kendaraan: belum ada blokir/aktifkan kendaraan, kapasitas, dan masa berlaku KIR (kolomnya
+  sudah ada di database).
 - [ ] Makefile: target `tablet-install` dan `test-tablet` (disebut di `CLAUDE.md`) baru ada di
   `.PHONY`, isinya belum dibuat.
 

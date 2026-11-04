@@ -27,6 +27,19 @@ export type FaceCamera = { lane: string; on: boolean }; // on false: switched of
 
 export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
 
+export type VehicleType = "SKID_TANK" | "AGENT_TRUCK";
+
+export type Vehicle = {
+  id: string;
+  plate: string; // as the ANPR reads it, e.g. "B 9123 KXA"
+  plate_key: string;
+  type: VehicleType;
+  company_code: string;
+  company_name: string;
+  status: string; // ACTIVE | BLOCKED
+  tags: { epc: string; status: string }[]; // RFID tags, the ACTIVE one first
+};
+
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
@@ -82,6 +95,11 @@ export const edge = {
   deleteCrew: (id: string) => call<void>(`/crews/${id}`, { method: "DELETE" }),
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
   health: () => call<Health>("/health"),
+  vehicles: () => call<Vehicle[]>("/vehicles"),
+  createVehicle: (body: { plate: string; type: VehicleType; company_code: string; epc?: string }) =>
+    call<Vehicle>("/vehicles", send("POST", body)),
+  setVehicleTag: (id: string, epc: string) => call<Vehicle>(`/vehicles/${id}/tag`, send("PUT", { epc })),
+  deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) => call<{ playing: boolean }>(`/anpr/playback?source=${encodeURIComponent(source)}`),
   setPlayback: (source: string, playing: boolean) =>

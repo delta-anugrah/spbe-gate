@@ -45,6 +45,19 @@ const VIEWS = [
       </>
     ),
   },
+  {
+    id: "vehicles",
+    href: "/kendaraan/",
+    label: "Kendaraan",
+    icon: (
+      <>
+        <path d="M2 6h12v10H2z" />
+        <path d="M14 9h4.5l3.5 3.5V16h-8" />
+        <circle cx="6.5" cy="17.5" r="1.8" />
+        <circle cx="17.5" cy="17.5" r="1.8" />
+      </>
+    ),
+  },
 ] as const;
 
 export type View = (typeof VIEWS)[number]["id"];

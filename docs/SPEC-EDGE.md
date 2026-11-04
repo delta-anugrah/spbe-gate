@@ -337,6 +337,7 @@ Auth: gate keeper login PIN → JWT lokal (8 jam). Role: `GATE_KEEPER`, `SITE_SU
 | GET | `/visits` | filter `state`, `date`, `flow` |
 | POST | `/crews/{id}/enroll` | ambil N frame dari kamera lane tertentu / upload foto |
 | GET/POST/PUT/DELETE | `/crews`, `/crews/{id}`, `/crews/{id}/consent`, `/crews/{id}/face` | edge-lokal sampai crew datang dari pusat (sync): daftar, tambah, hapus crew (soft delete; template wajah dihapus permanen), izin biometrik (cabut = wajah dihapus), hapus wajah |
+| GET/POST/PUT/DELETE | `/vehicles`, `/vehicles/{id}/tag` `{epc}`, `/vehicles/{id}` | edge-lokal sampai master data datang dari pusat (sync): daftar kendaraan (plat dinormalisasi ke format plat Indonesia, perusahaan sesuai jenis), pasang/ganti tag RFID (tag lama jadi `REVOKED`), hapus (soft delete, tag dicabut; plat dan tag bisa didaftarkan lagi) |
 | POST | `/face/drafts?lane=` `{consent}` → `POST /crews {…, face_token}` | daftar crew baru, wajah dulu: izin dicentang sebelum wajah diambil (UU PDP); hanya embedding disimpan sementara di memori (sekali pakai, maks 10 menit), lalu disimpan terenkripsi bersama crew saat form disimpan |
 | GET/PUT | `/face/cameras`, `/face/cameras/{lane}` `{on}` | kamera wajah per lane + saklar on/off dari tablet: off = kamera langsung ditutup dan tetap tertutup (verifikasi/enroll → 409 `CAMERA_OFF`); status di memori, kembali on saat edge restart |
 | POST | `/anpr/hook/{lane}` | event ANPR on-camera (mode camera_http) |
