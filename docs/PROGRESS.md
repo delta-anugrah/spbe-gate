@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Latar: skid tank seperti foto acuan, di tengah
+
+**1. Result**
+
+- Skid tank di latar digambar ulang mengikuti foto acuan pemilik: traktor _cab-over_ merah, tangki putih dengan tulisan LPG merah di _semi-trailer_ tiga gandar, tangga dan _walkway_; tangki timbun LPG samar di belakangnya. Logo dan nama merek tidak digambar.
+- Posisi di tengah bawah area konten (digeser setengah lebar menu samping); di halaman Masuk dan ponsel di tengah layar.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                                         | Result                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------ |
+| Chrome headless di build produksi (Masuk, Dokumen, Kendaraan, Proses, ponsel) | pass: latar di tengah, tanpa console error |
+| format, check-docs, web build                                                 | pass                                       |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Logo resmi di tangki, kalau ada izin dan file resminya.
+
 ## 2026-11-05 · web · Tabel ringkas seperti NextAdmin/TailAdmin
 
 **1. Result**

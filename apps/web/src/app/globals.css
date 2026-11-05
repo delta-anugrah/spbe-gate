@@ -81,7 +81,7 @@
     "Barlow Condensed", "Arial Narrow", sans-serif; /* numbers and plates, tabular digits */
   --bg: #eef2f7;
   --card: #ffffff;
-  --glass: rgb(255 255 255 / 0.86); /* a panel over the gate scene */
+  --glass: rgb(255 255 255 / 0.86); /* a panel over the skid tank scene */
   --panel2: #f3f6fa;
   --inset: #0a111c;
   --fg: #0a1220;
@@ -121,12 +121,20 @@ html {
 }
 body {
   margin: 0;
-  /* the gate scene, fixed to the bottom of the window: the pages scroll over it */
-  background: var(--bg) url("./images/gate-scene.svg") right bottom / min(1400px, 82vw) auto
-    no-repeat fixed;
+  /* the skid tank scene, fixed to the bottom of the window: the pages scroll over it */
+  background: var(--bg) url("./images/gate-scene.svg") calc(50% + var(--scene-shift, 0px)) bottom /
+    min(1400px, 82vw) auto no-repeat fixed;
   color: var(--fg);
   font: 1rem/1.5 var(--font);
   font-variant-numeric: tabular-nums;
+}
+body:has(.sidebar) {
+  --scene-shift: calc(var(--side) / 2); /* centred in the content, beside the sidebar */
+}
+@media (max-width: 760px) {
+  body:has(.sidebar) {
+    --scene-shift: 0px; /* the sidebar is a row on top */
+  }
 }
 .muted {
   color: var(--muted);
