@@ -40,7 +40,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 
 ### Conventions (proyek)
 
-- Python: type hints wajib, `ruff` + `mypy --strict` untuk `edge/spbe_edge/orchestrator/`, `edge/spbe_edge/vision/`, `edge/spbe_edge/sync/`. Async di semua I/O. Logging via `structlog` (JSON). Config via pydantic-settings.
+- Python: type hints wajib, `ruff` + `mypy --strict` untuk `edge/spbe_edge/orchestrator/`, `edge/spbe_edge/vision/`, `edge/spbe_edge/sync/`. Async di semua I/O. Logging via modul `logging` standar (`logging.getLogger(__name__)`). Config via pydantic-settings.
 - TypeScript (web, dashboard): `strict: true`, zod untuk validasi input.
 - Semua timestamp UTC ISO-8601 di data; tampilkan WIB di UI.
 - Semua event punya `event_id` UUIDv7 (idempotent saat sync).

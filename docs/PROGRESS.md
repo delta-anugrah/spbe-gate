@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-06 · docs · Docs basi dibetulkan (T-36, branch docs/stale-status-docs)
+
+**1. Result**
+
+- `docs/STATUS.md`: GitHub Actions sudah ada (M0), halaman disajikan web app Next.js (14 halaman, bukan "tablet"), Cara menjalankan menyebut `SUPERVISOR_PIN` dan langkah `torch` di `make models`, jumlah test web 272.
+- `tools/dev.py`: docstring pakai `make edge-dev` dan path Mac/Linux, port bawaan 8001 sama dengan Makefile.
+- `CLAUDE.md`: logging edge = modul `logging` standar, bukan `structlog`.
+- Docs: entri ini, TODO (T-36 keluar), OPEN_QUESTIONS #18 (SPEC-EDGE masih menyebut `structlog`, spec tidak diubah).
+
+**2. Tests**
+
+| Check                                 | Result                      |
+| ------------------------------------- | --------------------------- |
+| `fnm exec --using=26.12.1 make check` | pass: exit 0, 272 unit test |
+
+**3. Needed from you**
+
+- [ ] Jawab OQ #18: tetap `logging` standar atau pindah ke `structlog`.
+
+**4. Next**
+
+- T-37: batas login hanya hitung yang gagal.
+
 ## 2026-11-06 · web · HOLD SIM kadaluarsa tanpa "Ulangi cek wajah" (T-38, branch fix/license-expired-no-face-retry)
 
 **1. Result**

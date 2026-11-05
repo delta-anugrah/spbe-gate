@@ -1,13 +1,14 @@
 # Status: SPBE Gate
 
-Status per **4 November 2026**. Checklist milestone resmi tetap di [TASKS](TASKS.md);
+Status per **6 November 2026**. Checklist milestone resmi tetap di [TASKS](TASKS.md);
 yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PROGRESS.md).
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 12 halaman (Gate masuk/keluar, Proses,
-  Skid tank, Truk agen, Logbook, Uji Face ID, Daftar Face ID Driver, Plat, Perusahaan, Kendaraan, Dokumen,
-  Petugas) plus halaman Masuk, disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
+- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan 14 halaman (Gate, Gate langsung,
+  Proses, Skid tank, Truk agen, Logbook, Uji Face ID, Daftar Face ID Driver, Plat, Perusahaan, Kendaraan,
+  Dokumen, Petugas, Akun) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
 - **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), sinkron ke pusat,
@@ -17,22 +18,22 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Status milestone
 
-| Milestone            | Status   | Catatan                                                                                                                                                                                                                                     |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0 Scaffolding       | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `make up` (`tools/stack.py`) atau `make dev`.                                                          |
-| M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                                                   |
-| M2 Bus & device sim  | selesai  | bus in-process bertipe, `Clock` (asli + palsu), reader RFID dan modul IO sim, aturan RFID §3.3, loop + palang per lajur dengan safety §3.4 (32 test, tanpa hardware). Lajur gate belum memakainya (M3)                                      |
-| M3 Orchestrator      | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 16 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>` |
-| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 10 halaman tablet, edge menyajikan tablet di `/`. login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                   |
-| M5 Face              | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                          |
-| M6 ANPR              | sebagian | aturan plat Indonesia, OCR, voting multi-frame, publish `anpr` per pass. Belum: mode `camera_http`, model deteksi plat (YOLOX)                                                                                                              |
-| M7–M11               | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                                                         |
+| Milestone           | Status   | Catatan                                                                                                                                                                                                                                                                     |
+| ------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0 Scaffolding      | sebagian | edge, central, web, Makefile, config loader, GitHub Actions (`.github/workflows/ci.yml` dan `.github/workflows/python.yml`, jalan di PR dan push `dev`). Belum: `deploy/docker-compose.dev.yml`. Dev jalan tanpa Docker lewat `make up` (`tools/stack.py`) atau `make dev`. |
+| M1 Data model edge  | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                                                                                   |
+| M2 Bus & device sim | selesai  | bus in-process bertipe, `Clock` (asli + palsu), reader RFID dan modul IO sim, aturan RFID §3.3, loop + palang per lajur dengan safety §3.4 (32 test, tanpa hardware). Lajur gate belum memakainya (M3)                                                                      |
+| M3 Orchestrator     | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 16 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>`                                 |
+| M4 Edge API + web   | sebagian | API proses edge (wajah, plat, lane gate); data (kendaraan, dokumen, visit bongkar/QC, logbook) dan 14 halaman di web app Next.js; login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                                                  |
+| M5 Face             | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                                                          |
+| M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, publish `anpr` per pass. Belum: mode `camera_http`, model deteksi plat (YOLOX)                                                                                                                                              |
+| M7–M11              | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                                                                                         |
 
 ## Yang sudah jalan
 
 ### Gate dan Gate langsung
 
-- Gate (/gate/): lajur dikerjakan dari tablet, perangkatnya disimulasikan di panel samping sampai alat asli
+- Gate (/gate/): lajur dikerjakan dari halaman Gate, perangkatnya disimulasikan di panel samping sampai alat asli
   terpasang (M7).
 - Gate langsung (/gate-langsung/): lajur yang sama tanpa panel simulasi, seperti nanti dengan alat asli; gate
   keeper juga bisa membukanya.
@@ -171,12 +172,12 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
   skid tank diredupkan di mode gelap.
 
-### Edge & tablet
+### Edge & web
 
 - Edge: FastAPI proses (kamera, ANPR, wajah dan crew, lajur gate) + SQLAlchemy async + Postgres lokal
   (pgserver). `tools/dev.py` menyiapkan DB, migrasi, seed, lalu menjalankan service proses.
 - Lajur gate berjalan di atas bus in-process: satu controller per lajur; cek wajah dan baca plat adalah service yang
-  menjawab lewat bus; timeout memakai jam edge, tidak menunggu tablet polling. Device lajur masih disimulasikan dari tablet.
+  menjawab lewat bus; timeout memakai jam edge, tidak menunggu halaman polling. Device lajur masih disimulasikan dari halaman Gate.
 - Web (`apps/web`): Next.js; data perusahaan, kendaraan, dokumen, Proses dan logbook lewat route handler
   dengan SQL langsung ke Postgres edge (`apps/web/src/server`), sisa /api diteruskan ke FastAPI. Tampilan mengikuti AutoGrade, font ikut
   di-bundle sehingga jalan tanpa internet.
@@ -214,20 +215,24 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 | Bagian  | Isi                                                                             | Status                                         |
 | ------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
 | edge    | ruff, mypy `--strict`, pytest (315 test)                                        | hijau                                          |
-| web     | eslint, tsc, `make test` (259 test), `make test-web-db` (30 test), `next build` | hijau, kecuali 5 test logger di Windows (T-30) |
+| web     | eslint, tsc, `make test` (272 test), `make test-web-db` (30 test), `next build` | hijau, kecuali 5 test logger di Windows (T-30) |
 | central | baru scaffold M0                                                                | —                                              |
 
 ## Cara menjalankan (tanpa Docker)
 
 ```bash
 make setup     # sekali: dependency web (pnpm), edge (uv) dan model ONNX
-make up        # nyala di background; halaman: http://localhost:8010/, proses edge: port 8001
+SUPERVISOR_PIN=<4-8 angka> make up   # nyala di background; halaman: http://localhost:8010/, proses edge: port 8001
 make status    # apa yang sedang jalan; make logs: ikuti log
 make down      # matikan web, edge dan Postgres lokal (data di .devdata tetap)
 make reset     # down lalu hapus .devdata (DB lokal diisi ulang data contoh saat up berikutnya)
 ```
 
 - Untuk ngoding: `make dev` (di depan, Ctrl+C), lalu `make down` untuk mematikan Postgres lokal.
+- Login pertama: seed tidak punya petugas, jadi isi `SUPERVISOR_PIN` lalu masuk sebagai SPV-001 dengan PIN itu;
+  kosongkan lagi sesudah supervisor pertama ada.
+- `make models` juga mengekspor MiniFASNet lewat `torch` (unduhan besar, Python 3.11 via uv); tanpa
+  `edge/models/minifasnet_fused.onnx` edge gagal start.
 
 - Buka halaman lewat `localhost`, bukan 127.0.0.1 (lihat trap di CLAUDE.md). Port 8000 dipakai
   aplikasi lain di laptop dev, jadi web memakai 8010.

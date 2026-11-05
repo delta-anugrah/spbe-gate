@@ -10,7 +10,6 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Next
 
-- [ ] T-36 Docs basi: `docs/STATUS.md` (M0 bilang belum ada GitHub Actions padahal `.github/workflows/ci.yml` dan `.github/workflows/python.yml` jalan di push `dev`; masih menyebut "tablet" dan "edge menyajikan tablet di /"; jumlah halaman 12 lawan 10; bagian Cara menjalankan memakai path Windows dan belum menyebut `SUPERVISOR_PIN` serta langkah torch di `make models`), docstring `tools/dev.py` (port 8000 padahal Makefile 8001, path Windows), CLAUDE.md menyebut logging `structlog` padahal edge memakai `logging` standar
 - [ ] T-37 Login: batas 5 percobaan per kode per 5 menit ikut menghitung login yang benar dan hanya per kode (`apps/web/src/server/sign-in.ts`), jadi siapa pun yang tahu kode SPV-001 bisa mengunci supervisor 5 menit. Usul: hitung hanya yang gagal, tambah batas per IP
 - [ ] T-34 **Track edge:** catat petugas di checklist dan override: layanan proses menerima `x-staff-id` dari proxy web app dan menyimpannya sebagai `user_id` (`edge/spbe_edge/api/lanes.py`)
 - [ ] T-31 `make e2e`: halaman memanggil /api, jadi Playwright perlu edge uji (kamera dari foto, Postgres sementara) di webServer; Chromium Playwright belum terpasang di laptop dev; tes juga perlu masuk dulu (petugas uji). Untuk HOLD wajah, edge uji perlu `enforcement: block` (mode warn hanya memberi flag) dan `live_threshold` di bawah 0.68 (foto uji tidak lolos cek wajah asli 0.80)
