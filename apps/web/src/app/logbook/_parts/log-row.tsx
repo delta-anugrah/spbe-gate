@@ -20,6 +20,20 @@ export const LOG_COLUMNS = [
   "outcome",
 ] as const;
 
+export const LOG_VALUE: Record<(typeof LOG_COLUMNS)[number], (e: LogEntry) => string | number> = {
+  time: (e) => e.started_at,
+  plate: (e) => e.plate ?? "",
+  lane: (e) => e.lane,
+  company: (e) => e.visit?.company ?? "",
+  document: (e) => e.visit?.document ?? "",
+  crew: (e) => e.visit?.crew ?? "",
+  transaction: (e) => e.visit?.transaction?.qty ?? -1,
+  outcome: (e) => e.outcome ?? "AT_GATE",
+};
+
+export const logText = (e: LogEntry): string =>
+  [e.plate, e.lane, e.visit?.company, e.visit?.document, e.visit?.crew].filter(Boolean).join(" ");
+
 const TONE: Record<string, string> = { PASSED: "ok", REJECTED: "bad", ABANDONED: "warn" };
 
 /** On the way out: the GR/GI the pass closed, and its variance against the document. */

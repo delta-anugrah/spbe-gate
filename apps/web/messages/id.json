@@ -720,7 +720,15 @@
     "usePlate": "Pakai plat"
   },
   "table": {
-    "actions": "Aksi untuk {name}"
+    "actions": "Aksi untuk {name}",
+    "search": "Cari…",
+    "show": "Tampilkan",
+    "rows": "baris",
+    "showing": "{from}–{to} dari {total}",
+    "pages": "Halaman tabel",
+    "prev": "Halaman sebelumnya",
+    "next": "Halaman berikutnya",
+    "noMatch": "Tidak ada yang cocok dengan “{query}”."
   },
   "load": {
     "tank": {

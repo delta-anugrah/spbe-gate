@@ -9,8 +9,9 @@ import { Shell } from "@/components/shell";
 import { edge, type LogEntry } from "@/lib/api";
 import { todayWib } from "@/lib/clock";
 import { useReasonText } from "@/lib/reasons";
+import { useTable } from "@/lib/use-table";
 
-import { LOG_COLUMNS, LogRow } from "./_parts/log-row";
+import { LOG_COLUMNS, LOG_VALUE, LogRow, logText } from "./_parts/log-row";
 
 /** The day's passes, asked again on reload(); a failure goes to onNotice. */
 function useLogbook(day: string, onNotice: (text: string | null) => void) {
@@ -42,6 +43,12 @@ export default function LogbookPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [day, setDay] = useState(() => todayWib());
   const { entries, reload } = useLogbook(day, setNotice);
+  const table = useTable(entries, {
+    columns: LOG_COLUMNS,
+    label: (c) => t(`col.${c}`),
+    value: LOG_VALUE,
+    text: logText,
+  });
   const passed = entries.filter((e) => e.outcome === "PASSED");
   const summary = {
     events: entries.length,
@@ -53,7 +60,7 @@ export default function LogbookPage() {
       <Notice text={notice} />
       <DataTable
         title={t("summary", summary)}
-        columns={LOG_COLUMNS.map((c) => t(`col.${c}`))}
+        table={table}
         empty={entries.length === 0 ? t("empty") : null}
         tools={
           <>
@@ -68,7 +75,7 @@ export default function LogbookPage() {
           </>
         }
       >
-        {entries.map((e) => (
+        {table.rows.map((e) => (
           <LogRow key={e.id} entry={e} onNotice={setNotice} />
         ))}
       </DataTable>

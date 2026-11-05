@@ -10,10 +10,24 @@ import { type Document, edge } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { DAY, INT } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
+import { useTable } from "@/lib/use-table";
 
 import { DOC_TONE, docState } from "./document-state";
 
 const COLUMNS = ["type", "number", "company", "vehicle", "amount", "validity", "status"] as const;
+
+const VALUE: Record<(typeof COLUMNS)[number], (d: Document) => string | number> = {
+  type: (d) => d.type,
+  number: (d) => d.number,
+  company: (d) => d.company_name,
+  vehicle: (d) => d.vehicle_plate ?? "",
+  amount: (d) => d.qty,
+  validity: (d) => d.valid_from,
+  status: (d) => d.status,
+};
+
+const TEXT = (d: Document) =>
+  [d.type, d.number, d.company_name, d.vehicle_plate ?? "", d.product].join(" ");
 
 interface RowProps {
   d: Document;
@@ -71,13 +85,12 @@ interface DocumentListProps {
   onAdd: () => void;
 }
 
-/** Every document with where it stands; an open one can be cancelled (entered wrong, order cancelled). */
-export function DocumentList({ documents, reload, onNotice, onAdd }: DocumentListProps) {
+/** Cancel an open document after the app's confirmation; `busy` while it goes. */
+function useCancel(reload: () => Promise<void>, onNotice: (text: string | null) => void) {
   const t = useTranslations("documents");
   const { errorText } = useReasonText();
   const [busy, setBusy] = useState<string | null>(null);
   const { confirm, modal } = useModal();
-  const nowMs = browserClock.now().getTime();
 
   async function cancel(d: Document) {
     const what = { type: d.type, number: d.number };
@@ -101,16 +114,31 @@ export function DocumentList({ documents, reload, onNotice, onAdd }: DocumentLis
     }
   }
 
+  return { busy, cancel, modal };
+}
+
+/** Every document with where it stands; an open one can be cancelled (entered wrong, order cancelled). */
+export function DocumentList({ documents, reload, onNotice, onAdd }: DocumentListProps) {
+  const t = useTranslations("documents");
+  const { busy, cancel, modal } = useCancel(reload, onNotice);
+  const nowMs = browserClock.now().getTime();
+  const table = useTable(documents, {
+    columns: COLUMNS,
+    label: (c) => t(`col.${c}`),
+    value: VALUE,
+    text: TEXT,
+  });
+
   return (
     <>
       <DataTable
         title={t("listTitle")}
         count={t("count", { count: documents.length })}
-        columns={COLUMNS.map((c) => t(`col.${c}`))}
+        table={table}
         empty={documents.length === 0 ? t("empty") : null}
         add={{ label: t("addTitle"), onClick: onAdd }}
       >
-        {documents.map((d) => (
+        {table.rows.map((d) => (
           <DocumentRow
             key={d.id}
             d={d}

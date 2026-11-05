@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Tabel: cari, urut, halaman
+
+**1. Result**
+
+- Setiap tabel (Kendaraan, Perusahaan, Petugas, Dokumen, Daftar, Proses, Logbook, Plat) punya kotak cari, urut per kolom (naik, turun, lalu urutan asal; `aria-sort`), halaman dengan nomor, dan pilihan 10/25/50 baris; kaki tabel menulis "1–10 dari 23".
+- Satu sumber: `apps/web/src/lib/arrange.ts` (cari, urut, potong halaman; dites) dan `apps/web/src/lib/use-table.ts`; `DataTable` merender toolbar, judul kolom dan kaki tabel.
+- Panel lebih transparan (putih 72%) agar latar terlihat.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                       | Result                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| `vitest` arrange                                            | pass: 4 test                                                     |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 12 cek cari/urut/halaman + 35 data master + 21 operasional |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                             |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Filter per kolom (mis. status, jenis) bila dibutuhkan.
+
 ## 2026-11-05 · web · Latar: skid tank seperti foto acuan, di tengah
 
 **1. Result**

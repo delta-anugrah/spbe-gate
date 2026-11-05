@@ -6,10 +6,22 @@ import { DataTable } from "@/components/data-table";
 import { ExpiryTag } from "@/components/expiry-tag";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Crew, CrewLicense } from "@/lib/api";
+import { useTable } from "@/lib/use-table";
 
 import { type CrewActions, useCrewActions } from "./crew-actions";
 
 const COLUMNS = ["code", "name", "role", "company", "consent", "face", "license"] as const;
+
+const VALUE: Record<Exclude<(typeof COLUMNS)[number], "license">, (c: Crew) => string | number> = {
+  code: (c) => c.code,
+  name: (c) => c.name,
+  role: (c) => c.role,
+  company: (c) => c.company_name,
+  consent: (c) => Number(c.consent),
+  face: (c) => c.templates,
+};
+
+const TEXT = (c: Crew) => [c.code, c.name, c.role, c.company_name].join(" ");
 
 interface ButtonsProps {
   crew: Crew;
@@ -106,6 +118,12 @@ export function CrewList({
   const t = useTranslations("register");
   const actions = useCrewActions(reload, onNotice);
   const byCrew = new Map(licenses.map((l) => [l.id, l]));
+  const table = useTable(crews, {
+    columns: COLUMNS,
+    label: (c) => t(`col.${c}`),
+    value: { ...VALUE, license: (c) => byCrew.get(c.id)?.license_valid_until ?? "" },
+    text: TEXT,
+  });
   const summary = {
     crews: crews.length,
     faces: crews.filter((c) => c.templates > 0).length,
@@ -116,10 +134,10 @@ export function CrewList({
       <DataTable
         title={t("listTitle")}
         count={t("listSummary", summary)}
-        columns={COLUMNS.map((c) => t(`col.${c}`))}
+        table={table}
         empty={crews.length === 0 ? t("empty") : null}
       >
-        {crews.map((crew) => (
+        {table.rows.map((crew) => (
           <CrewRow
             key={crew.id}
             crew={crew}

@@ -7,11 +7,22 @@ import { ExpiryTag } from "@/components/expiry-tag";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Vehicle } from "@/lib/api";
 import { NUM } from "@/lib/format";
+import { useTable } from "@/lib/use-table";
 
 import { unitOf } from "./edit-vehicle";
 import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
 
 const COLUMNS = ["plate", "type", "company", "tag", "kir", "capacity", "status"] as const;
+
+const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> = {
+  plate: (v) => v.plate,
+  type: (v) => v.type,
+  company: (v) => v.company_name,
+  tag: (v) => v.tags.find((x) => x.status === "ACTIVE")?.epc ?? "",
+  kir: (v) => v.kir_valid_until ?? "",
+  capacity: (v) => v.capacity ?? -1,
+  status: (v) => v.status,
+};
 
 function TagCell({ v }: { v: Vehicle }) {
   const t = useTranslations("vehicles");
@@ -92,17 +103,24 @@ interface VehicleListProps {
 /** The registered vehicles with their active RFID tag, KIR and status. */
 export function VehicleList({ vehicles, reload, onNotice, onEdit, onAdd }: VehicleListProps) {
   const t = useTranslations("vehicles");
+  const types = useTranslations("vehicleType");
   const actions = useVehicleActions(reload, onNotice);
+  const table = useTable(vehicles, {
+    columns: COLUMNS,
+    label: (c) => t(`col.${c}`),
+    value: VALUE,
+    text: (v) => [v.plate, types(v.type), v.company_name, ...v.tags.map((x) => x.epc)].join(" "),
+  });
   return (
     <>
       <DataTable
         title={t("listTitle")}
         count={t("count", { count: vehicles.length })}
-        columns={COLUMNS.map((c) => t(`col.${c}`))}
+        table={table}
         empty={vehicles.length === 0 ? t("empty") : null}
         add={{ label: t("addTitle"), onClick: onAdd }}
       >
-        {vehicles.map((v) => (
+        {table.rows.map((v) => (
           <VehicleRow key={v.id} v={v} actions={actions} onEdit={onEdit} />
         ))}
       </DataTable>

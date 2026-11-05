@@ -170,7 +170,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertulisan LPG di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.
-- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯);
+- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯)
+  dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
   di ponsel tabel bergulir di dalam panelnya. Form tambah dan
   ubah (data master, Proses, SIM) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
   form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian.

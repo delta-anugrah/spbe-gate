@@ -1,52 +1,183 @@
+"use client";
+
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+
+import { pageWindow } from "@/lib/arrange";
+import { PAGE_SIZES, type TableState } from "@/lib/use-table";
 
 interface DataTableProps {
   title: string;
   count?: string;
-  columns: string[]; // plus one unnamed column at the end, for the row's buttons
+  table: TableState; // the columns, the search, the sort and the page (lib/use-table.ts)
   buttons?: boolean; // false: the rows have none, so no column for them
-  empty: string | null; // shown instead of the table while there are no rows
+  empty: string | null; // shown instead of the table while there are no rows at all
   add?: { label: string; onClick: () => void };
   tools?: ReactNode; // other controls for the head: a day picker, a reload button
-  children: ReactNode; // the rows
+  children: ReactNode; // the rows of the current page
 }
 
-/** A panel with one table of records, their count, and the controls in its head (the add button opens the form). */
+function TableHead({
+  title,
+  count,
+  add,
+  tools,
+}: Pick<DataTableProps, "title" | "count" | "add" | "tools">) {
+  return (
+    <div className="table-head">
+      <div>
+        <h2>{title}</h2>
+        {count && <p className="muted">{count}</p>}
+      </div>
+      <div className="table-tools">
+        {tools}
+        {add && (
+          <button type="button" className="primary" onClick={add.onClick}>
+            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            {add.label}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The search box and how many rows a page shows. */
+function TableToolbar({ table }: { table: TableState }) {
+  const t = useTranslations("table");
+  return (
+    <div className="table-toolbar">
+      <label className="table-search">
+        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-4-4" />
+        </svg>
+        <input
+          type="search"
+          name="q"
+          autoComplete="off"
+          placeholder={t("search")}
+          aria-label={t("search")}
+          value={table.query}
+          onChange={(e) => table.search(e.target.value)}
+        />
+      </label>
+      <label className="table-size">
+        <span>{t("show")}</span>
+        <select
+          name="size"
+          value={table.size}
+          onChange={(e) => table.resize(Number(e.target.value))}
+        >
+          {PAGE_SIZES.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <span>{t("rows")}</span>
+      </label>
+    </div>
+  );
+}
+
+/** A column head that sorts the table: up, down, then back to the order the rows came in. */
+function SortHead({ head, table }: { head: TableState["heads"][number]; table: TableState }) {
+  const on = table.sort?.key === head.key;
+  const order = on ? (table.sort?.desc ? "descending" : "ascending") : "none";
+  return (
+    <th aria-sort={order}>
+      <button type="button" className="th-sort" onClick={() => table.sortBy(head.key)}>
+        {head.label}
+        <svg className="icon sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path className="up" d="M8 10l4-4 4 4" />
+          <path className="down" d="M8 14l4 4 4-4" />
+        </svg>
+      </button>
+    </th>
+  );
+}
+
+/** Which rows are shown out of how many, and the pages. */
+function TableFooter({ table }: { table: TableState }) {
+  const t = useTranslations("table");
+  if (table.total === 0) return null;
+  const to = Math.min(table.start + table.size, table.total);
+  return (
+    <div className="table-foot">
+      <span className="muted">
+        {t("showing", { from: table.start + 1, to, total: table.total })}
+      </span>
+      <nav className="pager" aria-label={t("pages")}>
+        <button
+          type="button"
+          aria-label={t("prev")}
+          disabled={table.page === 1}
+          onClick={() => table.goTo(table.page - 1)}
+        >
+          ‹
+        </button>
+        {pageWindow(table.page, table.pages).map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-current={p === table.page ? "page" : undefined}
+            onClick={() => table.goTo(p)}
+          >
+            {p}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-label={t("next")}
+          disabled={table.page === table.pages}
+          onClick={() => table.goTo(table.page + 1)}
+        >
+          ›
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+/** A panel with one table of records: its head (count, add button), a search, sortable columns and pages. */
 export function DataTable(props: DataTableProps) {
-  const { title, count, columns, buttons = true, empty, add, tools, children } = props;
+  const { table, buttons = true, empty, children } = props;
+  const t = useTranslations("table");
+  const span = table.heads.length + (buttons ? 1 : 0);
+  const query = table.query.trim(); // nothing found is said only for a search
   return (
     <section className="panel table-panel">
-      <div className="table-head">
-        <div>
-          <h2>{title}</h2>
-          {count && <p className="muted">{count}</p>}
-        </div>
-        <div className="table-tools">
-          {tools}
-          {add && (
-            <button type="button" className="primary" onClick={add.onClick}>
-              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              {add.label}
-            </button>
-          )}
-        </div>
-      </div>
+      <TableHead title={props.title} count={props.count} add={props.add} tools={props.tools} />
       {empty === null ? (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                {columns.map((c) => (
-                  <th key={c}>{c}</th>
-                ))}
-                {buttons && <th />}
-              </tr>
-            </thead>
-            <tbody>{children}</tbody>
-          </table>
-        </div>
+        <>
+          <TableToolbar table={table} />
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  {table.heads.map((h) => (
+                    <SortHead key={h.key} head={h} table={table} />
+                  ))}
+                  {buttons && <th />}
+                </tr>
+              </thead>
+              <tbody>
+                {table.total > 0 && children}
+                {table.total === 0 && query && (
+                  <tr>
+                    <td colSpan={span} className="table-none">
+                      {t("noMatch", { query })}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <TableFooter table={table} />
+        </>
       ) : (
         <p className="table-empty muted">{empty}</p>
       )}

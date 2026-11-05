@@ -81,7 +81,7 @@
     "Barlow Condensed", "Arial Narrow", sans-serif; /* numbers and plates, tabular digits */
   --bg: #eef2f7;
   --card: #ffffff;
-  --glass: rgb(255 255 255 / 0.86); /* a panel over the skid tank scene */
+  --glass: rgb(255 255 255 / 0.72); /* a panel over the skid tank scene, which shows through */
   --panel2: #f3f6fa;
   --inset: #0a111c;
   --fg: #0a1220;
@@ -1301,6 +1301,110 @@ input[type="file"] {
   margin: 0;
   padding: 20px;
 }
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.table-search {
+  position: relative;
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  max-width: 360px;
+}
+.table-search .icon {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.table-search input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px 8px 38px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+.table-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.table-size select {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.th-sort:hover:not(:disabled) {
+  color: var(--fg);
+  box-shadow: none;
+  transform: none;
+}
+.sort-icon {
+  width: 12px;
+  height: 12px;
+}
+.sort-icon path {
+  opacity: 0.35;
+}
+.table th[aria-sort="ascending"],
+.table th[aria-sort="descending"] {
+  color: var(--fg);
+}
+th[aria-sort="ascending"] .sort-icon .up,
+th[aria-sort="descending"] .sort-icon .down {
+  opacity: 1;
+}
+.table td.table-none {
+  padding: 24px 20px;
+  text-align: center;
+}
+.table-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.pager {
+  display: inline-flex;
+  gap: 4px;
+}
+.pager button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+.pager button[aria-current="page"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
+}
 .table-wrap {
   overflow-x: auto;
 }
@@ -1310,7 +1414,7 @@ input[type="file"] {
   font-size: 0.875rem;
 }
 .table th {
-  padding: 12px 16px;
+  padding: 12px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.75rem;
@@ -1319,7 +1423,7 @@ input[type="file"] {
   white-space: nowrap;
 }
 .table td {
-  padding: 12px 16px;
+  padding: 12px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   vertical-align: middle;
@@ -1362,7 +1466,7 @@ input[type="file"] {
   font-weight: 600;
 }
 .table tbody tr:hover td {
-  background: var(--panel2);
+  background: rgb(243 246 250 / 0.7);
 }
 .table td.actions {
   width: 1%;

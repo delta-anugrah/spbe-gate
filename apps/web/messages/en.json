@@ -720,7 +720,15 @@
     "usePlate": "Use plate"
   },
   "table": {
-    "actions": "Actions for {name}"
+    "actions": "Actions for {name}",
+    "search": "Search…",
+    "show": "Show",
+    "rows": "rows",
+    "showing": "{from}–{to} of {total}",
+    "pages": "Table pages",
+    "prev": "Previous page",
+    "next": "Next page",
+    "noMatch": "Nothing matches “{query}”."
   },
   "load": {
     "tank": {
