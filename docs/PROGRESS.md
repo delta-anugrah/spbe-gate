@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Halaman Skid tank memakai truk latar
+
+**1. Result**
+
+- Gambar di halaman Skid tank diganti dengan skid tank gaya latar: traktor _cab-over_ merah, tangki putih bulat dengan LPG merah, trailer tiga gandar; isi LPG terlihat lewat jendela di tengah tangki dan naik sesuai liter.
+- Traktor di `apps/web/src/components/load/tractor.tsx`; kabin putih bergaris, gradien dan gaya CSS gambar lama yang tak terpakai dihapus (Truk agen tidak berubah).
+- Docs: STATUS (Skid tank).
+
+**2. Tests**
+
+| Check                                                       | Result                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: Skid tank 0/75/100 %, Truk agen, tanpa console error |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                       |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010/skid-tank (Ctrl+Shift+R).
+
+**4. Next**
+
+- Truk agen dengan gaya yang sama, kalau diinginkan.
+
 ## 2026-11-05 · web · Tabel: cari, urut, halaman
 
 **1. Result**

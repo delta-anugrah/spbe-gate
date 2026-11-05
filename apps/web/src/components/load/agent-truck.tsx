@@ -37,7 +37,7 @@ export function AgentTruck({ count, label, title, sign }: AgentTruckProps) {
       <text className="load-count" x="44" y="62">
         {label}
       </text>
-      <InFront id={id} cab="yellow" />
+      <InFront id={id} />
       <RoofSign text={sign} />
     </svg>
   );

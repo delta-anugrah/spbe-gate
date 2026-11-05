@@ -484,12 +484,6 @@ html[data-sidebar="folded"] {
 .load-steel-side {
   fill: #353e4c;
 }
-.load-cab-top.white {
-  fill: #f8fafc;
-}
-.load-cab-side.white {
-  fill: #b9c3d0;
-}
 .load-cab-top.yellow {
   fill: #ffe07a;
 }
@@ -512,17 +506,6 @@ html[data-sidebar="folded"] {
 .load-lamp {
   fill: #ffd166;
 }
-.load-dome {
-  fill: #c7d1dd;
-  stroke: #8492a6;
-}
-.load-valve {
-  fill: #8a97a8;
-  stroke: #5b6779;
-}
-.load-saddle {
-  fill: #3a4452;
-}
 .load-inside {
   fill: #a3b0c0;
 }
@@ -530,49 +513,6 @@ html[data-sidebar="folded"] {
   fill: none;
   stroke: rgba(30, 41, 59, 0.6);
   stroke-width: 2;
-}
-.load-band.blue {
-  fill: #1559a8;
-}
-.load-band.red {
-  fill: #e3262f;
-}
-.load-band.green {
-  fill: #7cb342;
-}
-.load-diamond {
-  fill: #e0312b;
-  stroke: #ffffff;
-  stroke-width: 1.2;
-}
-.load-flame {
-  fill: #ffffff;
-}
-.load-diamond-text {
-  font: 700 8px var(--figures);
-  fill: #ffffff;
-}
-.load-product {
-  font: 800 19px var(--font);
-  fill: #1559a8;
-}
-.load-warning {
-  font: 800 8.5px var(--font);
-  letter-spacing: 0.06em;
-  fill: #c62828;
-}
-.load-placard {
-  fill: #f7941d;
-  stroke: #1c232d;
-  stroke-width: 1.5;
-}
-.load-placard-line {
-  stroke: #1c232d;
-  stroke-width: 1.5;
-}
-.load-placard-text {
-  font: 700 10px var(--figures);
-  fill: #1c232d;
 }
 .load-sign {
   fill: #1f8a4c;
@@ -588,18 +528,9 @@ html[data-sidebar="folded"] {
   letter-spacing: 0.04em;
   fill: #ffffff;
 }
-.load-tank-back {
-  stroke: #6f7d91;
-  stroke-width: 1.5;
-}
 .load-surface {
   fill: #e6f6ff;
   opacity: 0.9;
-}
-.load-rim {
-  fill: none;
-  stroke: #6c7a8f;
-  stroke-width: 2;
 }
 .load-percent {
   font: 700 34px var(--figures);
@@ -607,6 +538,10 @@ html[data-sidebar="folded"] {
   stroke: rgba(255, 255, 255, 0.9);
   stroke-width: 5px;
   paint-order: stroke;
+}
+.load-percent.big {
+  font-size: 72px; /* the skid tank picture is drawn twice as large */
+  stroke-width: 8px;
 }
 .load-count {
   font: 700 24px var(--figures);

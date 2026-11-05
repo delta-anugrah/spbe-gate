@@ -108,9 +108,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Skid tank (/skid-tank/) dan Truk agen (/truk-agen/)
 
 - Dua halaman di menu Operasional, masing-masing satu gambar ala 3D (SVG, tanpa library 3D).
-- Skid tank: tangki putih bergaris biru-merah-hijau, tanda gas mudah terbakar 2.1, pelat UN 23/1075,
-  tulisan LPG dan MUDAH TERBAKAR. Isinya terlihat lewat potongan di tengah tangki, naik sesuai liter
-  yang diatur (dan kapasitasnya).
+- Skid tank: digambar seperti skid tank di latar halaman (traktor merah, tangki putih bulat di semi-trailer
+  tiga gandar), tulisan LPG dan MUDAH TERBAKAR merah, pelat UN 23/1075, tanda gas mudah terbakar 2.
+  Isinya terlihat lewat jendela di tengah tangki, naik sesuai liter yang diatur (dan kapasitasnya).
 - Truk agen: kabin kuning, papan AGEN LPG 3 KG di atap, bak berkerangkeng besi. Tabung LPG 3 kg
   bertumpuk sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
 - Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
