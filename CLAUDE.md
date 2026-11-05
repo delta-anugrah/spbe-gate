@@ -15,14 +15,12 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 
 ## 3. Commands
 
-- `make doctor`: check local tools and versions.
-- `make setup`: install dependencies.
+- `make doctor`, `make setup`: check local tools and versions, then install dependencies.
 - `make check`: the gate. Run it before saying a task is done.
 - `make ci`: what CI runs (needs Docker).
 - `make test`: unit tests, with the coverage gate (80% lines, 75% branches for `packages/core/src`).
 - `make ai-lint`: check the Claude files (agents, skills, hooks, settings).
-- `make check-env-example`: check `.env.example` lists exactly the config keys.
-- `make test-hooks`: run the hook tests.
+- `make check-env-example`: check `.env.example` lists exactly the config keys; `make test-hooks`: run the hook tests.
 - `make dev`: start the web app and the edge's processing service at once.
 - `make web-dev`, `make web-build`: the web app in watch mode, and a production build (`make check` runs it).
 - `make e2e`: Playwright against a production build, desktop and mobile; `make check` and `make ci` do not run it, so run it when a user flow changes. Install the browser once with `pnpm exec playwright install chromium`. Specs live in `e2e/` and import `test` from `e2e/fixtures.ts` (template-owned), whose page guard fails a test on a console error or a failed request and blocks other origins; focused or skipped tests (`only`, `skip`) and `waitForTimeout` fail lint.
