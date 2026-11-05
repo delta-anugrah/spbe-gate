@@ -50,6 +50,17 @@ describe("signing in", () => {
     expect(await signIn(db(), { code: staff.code, pin: PIN })).toEqual(staff);
   });
 
+  it("lets only 5 of many parallel guesses through to the PIN check", async () => {
+    const staff = await newStaff("GATE_KEEPER", PIN);
+    const guesses = Array.from({ length: CODE_FAILS * 2 }, () =>
+      refusal(signIn(db(), { code: staff.code, pin: WRONG })),
+    );
+    const answers = await Promise.all(guesses);
+
+    const wrong = answers.filter((answer) => JSON.stringify(answer) === '[401,"WRONG_PIN"]');
+    expect(wrong).toHaveLength(CODE_FAILS);
+  });
+
   it("stops an IP after 20 wrong PINs across codes, other IPs still get in", async () => {
     const ip = `198.51.100.${unique()}`;
     const staff = await newStaff("GATE_KEEPER", PIN);

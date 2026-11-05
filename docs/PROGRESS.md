@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- `apps/web/src/server/sign-in.ts`: hanya PIN salah yang dihitung, 5 per kode dan 20 per IP per 5 menit; PIN benar menghapus hitungan kodenya. Login yang benar tidak lagi ikut mengunci.
+- `apps/web/src/server/sign-in.ts`: hanya PIN salah yang dihitung, 5 per kode dan 20 per IP per 5 menit; PIN benar menghapus hitungan kodenya. Login yang benar tidak lagi ikut mengunci. Percobaan dihitung sebelum PIN dicek (lalu ditarik bila benar), jadi tebakan paralel tidak lolos semua.
 - `apps/web/src/server/failure-limit.ts` (baru): penghitung gagal per kunci di memori; `apps/web/src/platform/rate-limit.ts` milik template, jadi tidak diubah.
 - IP = alamat terakhir `X-Forwarded-For` (`clientIp`); tanpa header (belum ada reverse proxy) batas IP tidak dipakai, supaya semua klien tidak berbagi satu hitungan.
 - Pesan `TOO_MANY_TRIES` tidak lagi menyebut "kode ini".
@@ -43,8 +43,8 @@ Newest first. Every entry follows this format:
 
 | Check                                       | Result                 |
 | ------------------------------------------- | ---------------------- |
-| `fnm exec --using=26.12.1 make test-web-db` | pass: 8 file, 33 test  |
-| `fnm exec --using=26.12.1 make check`       | pass: exit 0, 276 test |
+| `fnm exec --using=26.12.1 make test-web-db` | pass: 8 file, 34 test  |
+| `fnm exec --using=26.12.1 make check`       | pass: exit 0, 277 test |
 
 **3. Needed from you**
 

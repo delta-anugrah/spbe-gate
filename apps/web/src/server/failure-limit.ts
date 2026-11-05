@@ -4,6 +4,8 @@ export interface FailureLimit {
   /** True once `limit` failures fell inside the current window for this key. */
   blocked(key: string): boolean;
   fail(key: string): void;
+  /** Takes back one failure, for an attempt counted up front that turned out right. */
+  forgive(key: string): void;
   clear(key: string): void;
 }
 
@@ -43,6 +45,10 @@ export function createFailureLimit(options: Options): FailureLimit {
         if (!oldest.done) windows.delete(oldest.value);
       }
       windows.set(key, { startedAt: clock.now().getTime(), count: 1 });
+    },
+    forgive(key) {
+      const window = current(key);
+      if (window && window.count > 0) window.count -= 1;
     },
     clear: (key) => void windows.delete(key),
   };

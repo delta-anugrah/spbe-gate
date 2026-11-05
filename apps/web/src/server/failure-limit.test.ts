@@ -35,6 +35,16 @@ describe("failure limit", () => {
     expect(fails.blocked("a")).toBe(false);
   });
 
+  it("takes back one failure on forgive", () => {
+    const { fails } = limitAt(2);
+    fails.fail("a");
+    fails.fail("a");
+    fails.forgive("a");
+    expect(fails.blocked("a")).toBe(false);
+    fails.forgive("b");
+    expect(fails.blocked("b")).toBe(false);
+  });
+
   it("drops the oldest key when full", () => {
     const { fails } = limitAt(1, 1);
     fails.fail("a");

@@ -56,13 +56,17 @@ export async function signIn(pool: Pool, input: LoginIn, ip?: string): Promise<S
   const ipKey = ip ?? NO_IP;
   if (codeFails.blocked(input.code) || (ip !== undefined && ipFails.blocked(ipKey)))
     throw new Problem(HTTP.TOO_MANY, "TOO_MANY_TRIES");
-  const staff = await check(pool, input);
-  if (staff === undefined) {
-    codeFails.fail(input.code);
-    if (ip !== undefined) ipFails.fail(ipKey);
-    throw new Problem(HTTP.UNAUTHORIZED, "WRONG_PIN");
-  }
+  // counted before the await, so parallel guesses cannot all pass the check above
+  codeFails.fail(input.code);
+  if (ip !== undefined) ipFails.fail(ipKey);
+  const staff = await check(pool, input).catch((error: unknown) => {
+    codeFails.forgive(input.code);
+    if (ip !== undefined) ipFails.forgive(ipKey);
+    throw error;
+  });
+  if (staff === undefined) throw new Problem(HTTP.UNAUTHORIZED, "WRONG_PIN");
   codeFails.clear(input.code);
+  if (ip !== undefined) ipFails.forgive(ipKey);
   return staff;
 }
 
