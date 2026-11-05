@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
+import { Dialog } from "@/components/dialog";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type Visit } from "@/lib/api";
@@ -12,40 +13,38 @@ import { Qc } from "./_parts/qc";
 import { Unloading } from "./_parts/unloading";
 import { VisitList } from "./_parts/visit-list";
 
-function VisitPanel({
-  visit,
-  onSaved,
-  onNotice,
-}: {
-  visit: Visit | null;
+interface VisitDialogProps {
+  visit: Visit;
+  notice: string | null;
   onSaved: (v: Visit, what: string) => Promise<void>;
   onNotice: (t: string) => void;
-}) {
+  onClose: () => void;
+}
+
+/** One vehicle's unloading readings or QC sampling, in a modal over the list. */
+function VisitDialog({ visit, notice, onSaved, onNotice, onClose }: VisitDialogProps) {
   const t = useTranslations("process");
   const types = useTranslations("vehicleType");
-  if (!visit)
-    return (
-      <section className="panel">
-        <p className="muted">{t("pick")}</p>
-      </section>
-    );
+  const modal = useTranslations("modal");
+  const titleId = useId();
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>{`${types(visit.vehicle_type)} ${visit.plate}`}</h2>
-        <span className="muted">{visit.document}</span>
+    <Dialog titleId={titleId} onClose={onClose} form>
+      <div className="modal-body">
+        <h2 id={titleId}>{`${types(visit.vehicle_type)} ${visit.plate}`}</h2>
+        <p>{visit.document ?? t("noDocument")}</p>
+        <Notice text={notice} />
+        {visit.flow === "RECEIVING" ? (
+          <Unloading visit={visit} onSaved={onSaved} onNotice={onNotice} />
+        ) : (
+          <Qc visit={visit} onSaved={onSaved} onNotice={onNotice} />
+        )}
+        <div className="modal-actions">
+          <button type="button" onClick={onClose}>
+            {modal("close")}
+          </button>
+        </div>
       </div>
-      {visit.flow === "RECEIVING" ? (
-        <Unloading
-          key={visit.id + String(visit.unloading.length)}
-          visit={visit}
-          onSaved={onSaved}
-          onNotice={onNotice}
-        />
-      ) : (
-        <Qc key={visit.id} visit={visit} onSaved={onSaved} onNotice={onNotice} />
-      )}
-    </section>
+    </Dialog>
   );
 }
 
@@ -67,26 +66,32 @@ export default function ProcessPage() {
   }, [errorText]);
 
   async function saved(v: Visit, what: string) {
+    setChosen(null);
     setNotice(t("saved", { what, plate: v.plate }));
     await reload();
   }
 
+  const visit = visits.find((v) => v.id === chosen);
   return (
     <Shell view="process" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
-      <div className="columns">
-        <VisitList
-          visits={visits}
-          chosen={chosen}
-          onChoose={setChosen}
-          onReload={() => void reload().catch((e: unknown) => setNotice(errorText(e)))}
-        />
-        <VisitPanel
-          visit={visits.find((v) => v.id === chosen) ?? null}
+      <VisitList
+        visits={visits}
+        onChoose={(id) => {
+          setNotice(null); // from here the notice is the modal's own: why its save failed
+          setChosen(id);
+        }}
+        onReload={() => void reload().catch((e: unknown) => setNotice(errorText(e)))}
+      />
+      {visit && (
+        <VisitDialog
+          visit={visit}
+          notice={notice}
           onSaved={saved}
           onNotice={setNotice}
+          onClose={() => setChosen(null)}
         />
-      </div>
+      )}
     </Shell>
   );
 }

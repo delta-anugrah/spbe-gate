@@ -736,7 +736,9 @@ label.check input {
 .modal::backdrop {
   background: rgba(10, 18, 32, 0.45);
 }
-.modal form {
+.modal > form,
+.modal-body {
+  display: grid;
   gap: 14px;
   margin: 0;
   padding: 22px 22px 18px;
@@ -779,42 +781,7 @@ label.check input {
   }
 }
 
-/* ---- crew list ---- */
-.crews {
-  display: grid;
-  gap: 10px;
-}
-.crews.wide {
-  grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr));
-}
-.crew {
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 10px 12px;
-  align-items: center;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-}
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--panel2);
-  border: 1px solid var(--line-strong);
-  font-size: 0.85rem;
-  font-weight: 800;
-}
-.who strong {
-  display: block;
-}
-.who span,
-.who .meta {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
+/* ---- tags and row buttons ---- */
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -959,16 +926,7 @@ input[type="file"] {
   margin-top: 4px;
 }
 
-/* ---- vehicle list: the plate as on the vehicle, then its RFID tag ---- */
-.vehicle {
-  display: grid;
-  grid-template-columns: minmax(10rem, auto) 1fr;
-  gap: 10px 14px;
-  align-items: center;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-}
+/* ---- codes: RFID tags, company and staff codes ---- */
 .epc {
   font-family: ui-monospace, Consolas, monospace;
   letter-spacing: 0.02em;
@@ -1031,23 +989,8 @@ input[type="file"] {
 }
 
 /* ---- logbook: one pass per row, its steps below ---- */
-.log {
-  display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr) auto;
-  gap: 10px 14px;
-  align-items: start;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-}
-.panel-head .device-row {
-  margin: 0;
-}
 .panel-head input[type="date"] {
   width: auto;
-}
-.log-time {
-  font: 600 1.4rem/1.2 var(--figures);
 }
 .log-steps {
   margin: 10px 0 0;
@@ -1080,7 +1023,11 @@ input[type="file"] {
   padding: 0;
   border: 0;
 }
-.panel-head > .primary {
+.table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
 }
 .table-panel {
@@ -1113,6 +1060,9 @@ input[type="file"] {
 .table .tag,
 .table .nowrap {
   white-space: nowrap;
+}
+.table .tags .tag {
+  white-space: normal; /* a row of reasons (logbook) wraps, or the table outgrows the page */
 }
 .table tbody tr:hover td {
   background: var(--panel2);

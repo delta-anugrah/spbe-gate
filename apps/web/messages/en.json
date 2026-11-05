@@ -72,7 +72,8 @@
     "clear": "Clear signature"
   },
   "modal": {
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "role": {
     "AMT": "AMT",
@@ -304,11 +305,19 @@
     "licenseNo": "Licence number",
     "licenseUntil": "Licence valid until",
     "saveLicense": "Save licence",
-    "cancelEdit": "Cancel",
     "licenseSaved": "{name}'s licence saved",
-    "noLicense": "No licence yet",
-    "licenseValid": "Licence until {day}",
-    "licenseExpired": "Licence expired {day}"
+    "noLicense": "Not set",
+    "licenseValid": "Until {day}",
+    "licenseExpired": "Expired {day}",
+    "col": {
+      "code": "Code",
+      "name": "Name",
+      "role": "Role",
+      "company": "Company",
+      "consent": "Biometric consent",
+      "face": "Face",
+      "license": "SIM"
+    }
   },
   "plate": {
     "title": "Number plate",
@@ -327,7 +336,17 @@
     "conf": "conf {conf} · OCR “{raw}”",
     "registered": "Registered",
     "vehicleLine": "{type} · {company}",
-    "unregistered": "Not in the vehicle register"
+    "unregistered": "Not in the vehicle register",
+    "readsTitle": "Plates read",
+    "readsCount": "{count} since this page opened",
+    "readsEmpty": "No plate read since this page opened.",
+    "col": {
+      "time": "Time",
+      "plate": "Plate",
+      "conf": "Conf",
+      "raw": "OCR text",
+      "vehicle": "Vehicle record"
+    }
   },
   "companies": {
     "title": "Companies",
@@ -485,10 +504,9 @@
     "reload": "Reload",
     "empty": "No vehicles on this date yet.",
     "unknownVehicle": "Unknown vehicle",
-    "laneIn": "in {lane}",
-    "laneOut": "out {lane}",
-    "noDocument": "no document",
-    "visitLine": "{flow} · {company} · {document}",
+    "laneIn": "In {lane}",
+    "laneOut": "Out {lane}",
+    "noDocument": "No document",
     "transaction": "{kind} {qty} {unit}",
     "variance": "(difference {value})",
     "kind": {
@@ -520,7 +538,17 @@
     "barrierOpen": "Barrier opened",
     "barrierClose": "Barrier closed",
     "allowed": "Allowed by the gate keeper ({hold}): {reason}",
-    "rejected": "Rejected by the gate keeper ({hold}): {reason}"
+    "rejected": "Rejected by the gate keeper ({hold}): {reason}",
+    "col": {
+      "time": "Time",
+      "plate": "Plate",
+      "lane": "Lane",
+      "company": "Company",
+      "document": "Document",
+      "crew": "Crew",
+      "transaction": "Transaction",
+      "outcome": "Outcome"
+    }
   },
   "process": {
     "title": "Process",
@@ -529,9 +557,7 @@
     "inside": "Vehicles inside",
     "reload": "Reload",
     "none": "No vehicles inside the SPBE.",
-    "noDocument": "no document",
-    "visitLine": "{company} · {document} · in at {time}",
-    "pick": "Pick a vehicle on the left.",
+    "noDocument": "No document",
     "progress": {
       "unloadNone": "Unloading not recorded",
       "unloadStart": "Unloading: start recorded",
@@ -578,7 +604,16 @@
     "confirmQc": "Save the QC sampling?",
     "qcSummary": "{count} samples{leaks}, signed by {agent}. Cannot be changed once saved.",
     "qcLeaks": ", {count} leaking",
-    "qcSaved": "QC sampling"
+    "qcSaved": "QC sampling",
+    "count": "{count} vehicles",
+    "col": {
+      "plate": "Plate",
+      "flow": "Flow",
+      "company": "Company",
+      "document": "Document",
+      "inAt": "In at",
+      "status": "Status"
+    }
   },
   "gate": {
     "title": {

@@ -9,34 +9,30 @@ import { useReasonText } from "@/lib/reasons";
 
 import { useStepText } from "./step-text";
 
+export const LOG_COLUMNS = [
+  "time",
+  "plate",
+  "lane",
+  "company",
+  "document",
+  "crew",
+  "transaction",
+  "outcome",
+] as const;
+
 const TONE: Record<string, string> = { PASSED: "ok", REJECTED: "bad", ABANDONED: "warn" };
 
-/** The visit a pass opened or closed: flow, company, document and, on the way out, the GR/GI. */
-function VisitLine({ entry }: { entry: LogEntry }) {
+/** On the way out: the GR/GI the pass closed, and its variance against the document. */
+function Transaction({ entry }: { entry: LogEntry }) {
   const t = useTranslations("logbook");
-  const flows = useTranslations("flow");
   const units = useTranslations("unit");
-  const v = entry.visit;
-  if (!v) return null;
-  const tx = entry.direction === "OUT" ? v.transaction : null;
+  const tx = entry.direction === "OUT" ? entry.visit?.transaction : null;
+  if (!tx) return null;
   const parts = [
-    t("visitLine", {
-      flow: flows(v.flow),
-      company: v.company,
-      document: v.document ?? t("noDocument"),
-    }),
+    t("transaction", { kind: t(`kind.${tx.kind}`), qty: NUM.format(tx.qty), unit: units(tx.uom) }),
   ];
-  if (v.crew) parts.push(v.crew);
-  if (tx)
-    parts.push(
-      t("transaction", {
-        kind: t(`kind.${tx.kind}`),
-        qty: NUM.format(tx.qty),
-        unit: units(tx.uom),
-      }),
-    );
-  if (tx?.variance) parts.push(t("variance", { value: NUM.format(tx.variance) }));
-  return <span className="meta">{parts.join(" · ")}</span>;
+  if (tx.variance) parts.push(t("variance", { value: NUM.format(tx.variance) }));
+  return parts.join(" ");
 }
 
 function Steps({ steps }: { steps: LogStep[] }) {
@@ -49,23 +45,6 @@ function Steps({ steps }: { steps: LogStep[] }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-function Headline({ entry }: { entry: LogEntry }) {
-  const t = useTranslations("logbook");
-  const types = useTranslations("vehicleType");
-  const lane =
-    entry.direction === "IN"
-      ? t("laneIn", { lane: entry.lane })
-      : t("laneOut", { lane: entry.lane });
-  const where = [lane, entry.vehicle_type ? types(entry.vehicle_type) : null]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <strong>
-      {entry.plate ?? t("unknownVehicle")} <span className="muted">· {where}</span>
-    </strong>
   );
 }
 
@@ -85,7 +64,40 @@ function Tags({ entry }: { entry: LogEntry }) {
   );
 }
 
-/** One pass through a gate: when, which vehicle and lane, how it ended, and its steps on demand. */
+/** When, which vehicle and lane, the visit the pass opened or closed, and how it ended. */
+function LogCells({ entry }: { entry: LogEntry }) {
+  const t = useTranslations("logbook");
+  const v = entry.visit;
+  const lane = { lane: entry.lane };
+  return (
+    <>
+      <td className="nowrap">
+        <b>{timeOf(entry.started_at)}</b>
+      </td>
+      <td>
+        {entry.plate ? (
+          <span className="plate small">{entry.plate}</span>
+        ) : (
+          <span className="muted">{t("unknownVehicle")}</span>
+        )}
+      </td>
+      <td className="nowrap">
+        {entry.direction === "IN" ? t("laneIn", lane) : t("laneOut", lane)}
+      </td>
+      <td>{v?.company}</td>
+      <td className="nowrap">{v && (v.document ?? t("noDocument"))}</td>
+      <td>{v?.crew}</td>
+      <td>
+        <Transaction entry={entry} />
+      </td>
+      <td>
+        <Tags entry={entry} />
+      </td>
+    </>
+  );
+}
+
+/** One pass through a gate as a table row; its steps in a row below, on demand. */
 export function LogRow({
   entry,
   onNotice,
@@ -107,17 +119,24 @@ export function LogRow({
   }
 
   return (
-    <div className="log">
-      <b className="log-time">{timeOf(entry.started_at)}</b>
-      <div className="who">
-        <Headline entry={entry} />
-        <VisitLine entry={entry} />
-        <Tags entry={entry} />
-        {steps && <Steps steps={steps} />}
-      </div>
-      <button aria-expanded={steps !== null} onClick={() => void toggle()}>
-        {steps ? t("close") : t("steps")}
-      </button>
-    </div>
+    <>
+      <tr>
+        <LogCells entry={entry} />
+        <td>
+          <div className="acts">
+            <button aria-expanded={steps !== null} onClick={() => void toggle()}>
+              {steps ? t("close") : t("steps")}
+            </button>
+          </div>
+        </td>
+      </tr>
+      {steps && (
+        <tr>
+          <td colSpan={LOG_COLUMNS.length + 1}>
+            <Steps steps={steps} />
+          </td>
+        </tr>
+      )}
+    </>
   );
 }

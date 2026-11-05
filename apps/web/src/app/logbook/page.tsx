@@ -3,13 +3,14 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { DataTable } from "@/components/data-table";
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type LogEntry } from "@/lib/api";
 import { todayWib } from "@/lib/clock";
 import { useReasonText } from "@/lib/reasons";
 
-import { LogRow } from "./_parts/log-row";
+import { LOG_COLUMNS, LogRow } from "./_parts/log-row";
 
 /** The day's passes, asked again on reload(); a failure goes to onNotice. */
 function useLogbook(day: string, onNotice: (text: string | null) => void) {
@@ -50,10 +51,12 @@ export default function LogbookPage() {
   return (
     <Shell view="logbook" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
-      <section className="panel">
-        <div className="panel-head">
-          <h2>{t("summary", summary)}</h2>
-          <div className="device-row">
+      <DataTable
+        title={t("summary", summary)}
+        columns={LOG_COLUMNS.map((c) => t(`col.${c}`))}
+        empty={entries.length === 0 ? t("empty") : null}
+        tools={
+          <>
             <input
               type="date"
               name="day"
@@ -62,18 +65,13 @@ export default function LogbookPage() {
               onChange={(e) => setDay(e.target.value)}
             />
             <button onClick={reload}>{t("reload")}</button>
-          </div>
-        </div>
-        {entries.length === 0 ? (
-          <p className="muted">{t("empty")}</p>
-        ) : (
-          <div className="crews">
-            {entries.map((e) => (
-              <LogRow key={e.id} entry={e} onNotice={setNotice} />
-            ))}
-          </div>
-        )}
-      </section>
+          </>
+        }
+      >
+        {entries.map((e) => (
+          <LogRow key={e.id} entry={e} onNotice={setNotice} />
+        ))}
+      </DataTable>
     </Shell>
   );
 }

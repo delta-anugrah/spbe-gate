@@ -2,21 +2,13 @@
 
 import { useTranslations } from "next-intl";
 
+import { DataTable } from "@/components/data-table";
 import { ExpiryTag } from "@/components/expiry-tag";
 import type { Crew, CrewLicense } from "@/lib/api";
 
 import { type CrewActions, useCrewActions } from "./crew-actions";
 
-const INITIALS = 2;
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, INITIALS)
-    .map((w) => w.charAt(0).toUpperCase())
-    .join("");
-}
+const COLUMNS = ["code", "name", "role", "company", "consent", "face", "license"] as const;
 
 interface ButtonsProps {
   crew: Crew;
@@ -56,35 +48,42 @@ function CrewButtons({ crew, lane, actions, onEditLicense }: ButtonsProps) {
   );
 }
 
-function CrewCard(props: ButtonsProps & { license: CrewLicense | undefined }) {
+function CrewRow(props: ButtonsProps & { license: CrewLicense | undefined }) {
   const { crew, license } = props;
   const t = useTranslations("register");
   const role = useTranslations("role");
   return (
-    <div className="crew">
-      <span className="avatar">{initials(crew.name)}</span>
-      <div className="who">
+    <tr>
+      <td>
+        <span className="epc">{crew.code}</span>
+      </td>
+      <td>
         <strong>{crew.name}</strong>
-        <span>
-          {t("crewLine", { code: crew.code, role: role(crew.role), company: crew.company_name })}
+      </td>
+      <td>{role(crew.role)}</td>
+      <td>{crew.company_name}</td>
+      <td>
+        <span className={`tag ${crew.consent ? "ok" : "warn"}`}>
+          {crew.consent ? t("consentOk") : t("consentMissing")}
         </span>
-        <div className="tags">
-          <span className={`tag ${crew.consent ? "ok" : "warn"}`}>
-            {crew.consent ? t("consentOk") : t("consentMissing")}
-          </span>
-          <span className={`tag ${crew.templates > 0 ? "ok" : "bad"}`}>
-            {crew.templates > 0 ? t("templates", { count: crew.templates }) : t("noFace")}
-          </span>
-          <ExpiryTag
-            until={license?.license_valid_until ?? null}
-            missing={t("noLicense")}
-            valid={(day) => t("licenseValid", { day })}
-            expired={(day) => t("licenseExpired", { day })}
-          />
-        </div>
-      </div>
-      <CrewButtons {...props} />
-    </div>
+      </td>
+      <td>
+        <span className={`tag ${crew.templates > 0 ? "ok" : "bad"}`}>
+          {crew.templates > 0 ? t("templates", { count: crew.templates }) : t("noFace")}
+        </span>
+      </td>
+      <td>
+        <ExpiryTag
+          until={license?.license_valid_until ?? null}
+          missing={t("noLicense")}
+          valid={(day) => t("licenseValid", { day })}
+          expired={(day) => t("licenseExpired", { day })}
+        />
+      </td>
+      <td>
+        <CrewButtons {...props} />
+      </td>
+    </tr>
   );
 }
 
@@ -115,15 +114,15 @@ export function CrewList({
     consents: crews.filter((c) => c.consent).length,
   };
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>{t("listTitle")}</h2>
-        <span className="muted">{t("listSummary", summary)}</span>
-      </div>
-      {crews.length === 0 && <p className="muted">{t("empty")}</p>}
-      <div className="crews wide">
+    <>
+      <DataTable
+        title={t("listTitle")}
+        count={t("listSummary", summary)}
+        columns={COLUMNS.map((c) => t(`col.${c}`))}
+        empty={crews.length === 0 ? t("empty") : null}
+      >
         {crews.map((crew) => (
-          <CrewCard
+          <CrewRow
             key={crew.id}
             crew={crew}
             lane={lane}
@@ -132,8 +131,8 @@ export function CrewList({
             license={byCrew.get(crew.id)}
           />
         ))}
-      </div>
+      </DataTable>
       {actions.modal}
-    </section>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 interface DialogProps {
   titleId: string;
@@ -13,9 +13,9 @@ interface DialogProps {
 export function Dialog({ titleId, onClose, form = false, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
-    dialog?.showModal();
+    dialog?.showModal(); // before the children's effects: a canvas inside measures itself open, not hidden
     return () => dialog?.close();
   }, []);
 
@@ -25,6 +25,7 @@ export function Dialog({ titleId, onClose, form = false, children }: DialogProps
       className={form ? "modal wide" : "modal"}
       aria-labelledby={titleId}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return; // Esc on a question opened from inside this dialog
         e.preventDefault(); // Esc: closed through state, like the buttons
         onClose();
       }}

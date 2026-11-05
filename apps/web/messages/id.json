@@ -72,7 +72,8 @@
     "clear": "Hapus tanda tangan"
   },
   "modal": {
-    "cancel": "Batal"
+    "cancel": "Batal",
+    "close": "Tutup"
   },
   "role": {
     "AMT": "AMT",
@@ -304,11 +305,19 @@
     "licenseNo": "Nomor SIM",
     "licenseUntil": "SIM berlaku sampai",
     "saveLicense": "Simpan SIM",
-    "cancelEdit": "Batal",
     "licenseSaved": "SIM {name} disimpan",
-    "noLicense": "SIM belum diisi",
-    "licenseValid": "SIM s.d. {day}",
-    "licenseExpired": "SIM habis {day}"
+    "noLicense": "Belum diisi",
+    "licenseValid": "s.d. {day}",
+    "licenseExpired": "Habis {day}",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "role": "Peran",
+      "company": "Perusahaan",
+      "consent": "Izin biometrik",
+      "face": "Wajah",
+      "license": "SIM"
+    }
   },
   "plate": {
     "title": "Nomor plat",
@@ -327,7 +336,17 @@
     "conf": "conf {conf} · OCR “{raw}”",
     "registered": "Terdaftar",
     "vehicleLine": "{type} · {company}",
-    "unregistered": "Tidak terdaftar di data kendaraan"
+    "unregistered": "Tidak terdaftar di data kendaraan",
+    "readsTitle": "Plat terbaca",
+    "readsCount": "{count} sejak halaman dibuka",
+    "readsEmpty": "Belum ada plat terbaca sejak halaman dibuka.",
+    "col": {
+      "time": "Jam",
+      "plate": "Plat",
+      "conf": "Conf",
+      "raw": "Teks OCR",
+      "vehicle": "Data kendaraan"
+    }
   },
   "companies": {
     "title": "Perusahaan",
@@ -485,10 +504,9 @@
     "reload": "Muat ulang",
     "empty": "Belum ada kendaraan di tanggal ini.",
     "unknownVehicle": "Kendaraan tidak dikenal",
-    "laneIn": "masuk {lane}",
-    "laneOut": "keluar {lane}",
-    "noDocument": "tanpa dokumen",
-    "visitLine": "{flow} · {company} · {document}",
+    "laneIn": "Masuk {lane}",
+    "laneOut": "Keluar {lane}",
+    "noDocument": "Tanpa dokumen",
     "transaction": "{kind} {qty} {unit}",
     "variance": "(selisih {value})",
     "kind": {
@@ -520,7 +538,17 @@
     "barrierOpen": "Palang dibuka",
     "barrierClose": "Palang ditutup",
     "allowed": "Diizinkan gate keeper ({hold}): {reason}",
-    "rejected": "Ditolak gate keeper ({hold}): {reason}"
+    "rejected": "Ditolak gate keeper ({hold}): {reason}",
+    "col": {
+      "time": "Jam",
+      "plate": "Plat",
+      "lane": "Lajur",
+      "company": "Perusahaan",
+      "document": "Dokumen",
+      "crew": "Awak",
+      "transaction": "Transaksi",
+      "outcome": "Hasil"
+    }
   },
   "process": {
     "title": "Proses",
@@ -529,9 +557,7 @@
     "inside": "Kendaraan di dalam",
     "reload": "Muat ulang",
     "none": "Tidak ada kendaraan di dalam SPBE.",
-    "noDocument": "tanpa dokumen",
-    "visitLine": "{company} · {document} · masuk {time}",
-    "pick": "Pilih kendaraan di sebelah kiri.",
+    "noDocument": "Tanpa dokumen",
     "progress": {
       "unloadNone": "Bongkar belum dicatat",
       "unloadStart": "Bongkar: awal tercatat",
@@ -578,7 +604,16 @@
     "confirmQc": "Simpan QC sampling?",
     "qcSummary": "{count} sampel{leaks}, ditandatangani {agent}. Tidak bisa diubah sesudah disimpan.",
     "qcLeaks": ", {count} bocor",
-    "qcSaved": "QC sampling"
+    "qcSaved": "QC sampling",
+    "count": "{count} kendaraan",
+    "col": {
+      "plate": "Plat",
+      "flow": "Alur",
+      "company": "Perusahaan",
+      "document": "Dokumen",
+      "inAt": "Masuk",
+      "status": "Status"
+    }
   },
   "gate": {
     "title": {

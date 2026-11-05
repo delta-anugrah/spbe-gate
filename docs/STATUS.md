@@ -61,7 +61,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Proses (/proses/)
 
-- Daftar kendaraan di dalam SPBE dengan status bongkar/QC.
+- Tabel kendaraan di dalam SPBE dengan status bongkar/QC; _Isi bongkar_ / _Isi QC_ membuka form-nya di modal.
 - Skid tank: parameter awal lalu akhir bongkar (level %, tekanan kg/cm², suhu °C), masing-masing
   sekali, dikonfirmasi lewat modal.
 - Truk agen: sampel tabung (berat, uji bocor), nama wakil agen, tanda tangan di layar (PNG di
@@ -70,9 +70,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Logbook (/logbook/)
 
-- Semua kendaraan yang lewat gate per tanggal (WIB): jam, lajur masuk/keluar, plat, hasil (lewat,
-  ditolak, mundur), catatan, dokumen, GR/GI dengan selisih. _Langkah_ menampilkan tiap tahap
-  dari `gate_events` (cek dokumen, wajah, HOLD, keputusan gate keeper beserta alasannya, palang).
+- Tabel semua kendaraan yang lewat gate per tanggal (WIB): jam, plat, lajur, perusahaan, dokumen, awak,
+  GR/GI dengan selisih, hasil (lewat, ditolak, mundur) dan catatannya. _Langkah_ membuka tiap tahap di
+  baris bawahnya, dari `gate_events` (cek dokumen, wajah, HOLD, keputusan gate keeper beserta alasannya,
+  palang).
 
 ### Face ID
 
@@ -84,8 +85,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
-- **Kelola crew** (di halaman Daftar): daftar ulang wajah, hapus wajah, cabut/beri izin (cabut =
-  wajah dihapus), SIM (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
+- **Kelola crew** (tabel di halaman Daftar): daftar ulang wajah, hapus wajah, cabut/beri izin (cabut =
+  wajah dihapus), SIM lewat modal (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
   hapus crew (soft delete, template wajah dihapus permanen).
 - **Kamera wajah:** webcam hanya menyala selama ada yang membaca frame dan mati 5 detik sesudahnya.
   Tombol _Matikan/Nyalakan kamera_ mematikannya langsung di edge.
@@ -98,6 +99,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Kanan: frame saat plat terbaca, plat hasil normalisasi, conf, teks OCR mentah, dan status
   _Terdaftar/Tidak terdaftar_ dari data kendaraan. Gambar baru berganti saat plat lain terbaca
   (dikonfirmasi 2 dari 3 frame).
+- Bawah: tabel plat terbaca sejak halaman dibuka (jam, plat, conf, teks OCR, data kendaraan). Edge hanya
+  menyimpan bacaan terakhir, jadi tabel mulai kosong lagi setiap halaman dimuat.
 - Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv3 (onnxruntime) + aturan plat Indonesia.
   Detektor plat khusus (YOLOX) dipakai otomatis begitu edge/models/plate_det.onnx ada.
 
@@ -152,9 +155,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master) yang bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`), header tetap terlihat saat
   scroll dengan status database dan kamera wajah serta jam WIB. Di ponsel menu jadi baris di atas.
-- Data master (Perusahaan, Kendaraan, Dokumen, Petugas): daftarnya berupa tabel; tambah dan ubah data
-  lewat modal dari tombol di kepala tabel, pesan gagal simpan tampil di dalam modal. Modal form tertutup
-  lewat Batal atau Esc saja, klik di luar tidak membuang isian.
+- Daftar data di semua halaman berupa tabel; di ponsel tabel bergulir di dalam panelnya. Form tambah dan
+  ubah (data master, Proses, SIM) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
+  form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian.
 
 ## Angka terukur (laptop dev, CPU)
 

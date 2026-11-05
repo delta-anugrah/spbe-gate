@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Proses, Logbook, Daftar, Plat jadi tabel
+
+**1. Result**
+
+- Proses: tabel kendaraan di dalam; form bongkar / QC terbuka di modal per kendaraan (konfirmasi simpan tetap, Esc di konfirmasi tidak menutup form).
+- Logbook: tabel per lintasan (jam, plat, lajur, perusahaan, dokumen, awak, transaksi, hasil); _Langkah_ membuka tahapnya di baris bawah.
+- Daftar: tabel crew; _Ubah SIM_ jadi modal. Langkah ambil wajah dan data crew tetap di halaman (kamera harus terlihat untuk daftar ulang wajah).
+- Plat: tabel plat terbaca sejak halaman dibuka, di bawah kamera dan hasil terakhir (edge hanya menyimpan bacaan terakhir).
+- Dialog dibuka sebelum isinya mengukur diri (kanvas tanda tangan QC di modal). CSS kartu lama yang tak terpakai dihapus.
+- Docs: STATUS (Proses, Logbook, Face ID, Plat, kerangka halaman).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 21 cek halaman baru + 32 cek data master (regresi), tanpa menulis data |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                                         |
+| unit test                                                   | pass, kecuali 5 test logger Windows (T-30)                                   |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010.
+
+**4. Next**
+
+- Cek di track edge: data review punya 3 kunjungan terbuka sekaligus untuk B 9123 KXA.
+
 ## 2026-11-05 · web · Data master: daftar jadi tabel, form di modal
 
 **1. Result**

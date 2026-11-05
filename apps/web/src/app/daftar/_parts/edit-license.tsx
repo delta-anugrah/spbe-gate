@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FormPanel } from "@/components/form-panel";
+import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { type Crew, type CrewLicense, edge } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
@@ -14,6 +14,7 @@ interface EditLicenseProps {
   onSaved: (crew: Crew) => Promise<void>;
   onCancel: () => void;
   onError: (e: unknown) => void;
+  notice: string | null;
 }
 
 /** The form's state, from the SIM as it is, and its save. */
@@ -35,11 +36,13 @@ export function EditLicense(props: EditLicenseProps) {
   const t = useTranslations("register");
   const f = useLicenseForm(props);
   return (
-    <FormPanel
+    <FormDialog
       title={t("licenseTitle", { name: props.crew.name })}
       hint={t("licenseHint")}
+      notice={props.notice}
       saving={f.saving}
       onSubmit={() => void f.save()}
+      onClose={props.onCancel}
     >
       <label className="field">
         <span className="label">{t("licenseNo")}</span>
@@ -55,14 +58,9 @@ export function EditLicense(props: EditLicenseProps) {
           onChange={(e) => f.setUntil(e.target.value)}
         />
       </label>
-      <div className="row">
-        <button type="submit" className="primary">
-          {f.saving ? t("saving") : t("saveLicense")}
-        </button>
-        <button type="button" onClick={props.onCancel}>
-          {t("cancelEdit")}
-        </button>
-      </div>
-    </FormPanel>
+      <button type="submit" className="primary">
+        {f.saving ? t("saving") : t("saveLicense")}
+      </button>
+    </FormDialog>
   );
 }

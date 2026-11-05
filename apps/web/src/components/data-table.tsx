@@ -2,23 +2,31 @@ import type { ReactNode } from "react";
 
 interface DataTableProps {
   title: string;
-  count: string;
+  count?: string;
   columns: string[]; // plus one unnamed column at the end, for the row's buttons
+  buttons?: boolean; // false: the rows have none, so no column for them
   empty: string | null; // shown instead of the table while there are no rows
-  add: { label: string; onClick: () => void };
+  add?: { label: string; onClick: () => void };
+  tools?: ReactNode; // other controls for the head: a day picker, a reload button
   children: ReactNode; // the rows
 }
 
-/** A panel with one table of records, their count, and the button that opens the add form. */
-export function DataTable({ title, count, columns, empty, add, children }: DataTableProps) {
+/** A panel with one table of records, their count, and the controls in its head (the add button opens the form). */
+export function DataTable(props: DataTableProps) {
+  const { title, count, columns, buttons = true, empty, add, tools, children } = props;
   return (
     <section className="panel table-panel">
       <div className="panel-head">
         <h2>{title}</h2>
-        <span className="muted">{count}</span>
-        <button type="button" className="primary" onClick={add.onClick}>
-          {add.label}
-        </button>
+        {count && <span className="muted">{count}</span>}
+        <div className="table-tools">
+          {tools}
+          {add && (
+            <button type="button" className="primary" onClick={add.onClick}>
+              {add.label}
+            </button>
+          )}
+        </div>
       </div>
       {empty === null ? (
         <div className="table-wrap">
@@ -28,7 +36,7 @@ export function DataTable({ title, count, columns, empty, add, children }: DataT
                 {columns.map((c) => (
                   <th key={c}>{c}</th>
                 ))}
-                <th />
+                {buttons && <th />}
               </tr>
             </thead>
             <tbody>{children}</tbody>

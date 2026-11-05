@@ -107,18 +107,7 @@ export default function RegisterPage() {
           setDraft={r.setDraft}
           onNotice={setNotice}
         />
-        {editing ? (
-          <EditLicense
-            key={editing.id}
-            crew={editing}
-            license={licenses.find((l) => l.id === editing.id)}
-            onSaved={licenseSaved}
-            onCancel={() => setEditing(null)}
-            onError={onError}
-          />
-        ) : (
-          <CrewStep companies={companies} draft={r.draft} onSaved={r.saved} onError={r.failed} />
-        )}
+        <CrewStep companies={companies} draft={r.draft} onSaved={r.saved} onError={r.failed} />
       </div>
       <CrewList
         crews={crews}
@@ -126,8 +115,21 @@ export default function RegisterPage() {
         lane={lane}
         reload={reload}
         onNotice={setNotice}
-        onEditLicense={setEditing}
+        onEditLicense={(crew) => {
+          setNotice(null); // from here the notice is the modal's own: why its save failed
+          setEditing(crew);
+        }}
       />
+      {editing && (
+        <EditLicense
+          crew={editing}
+          license={licenses.find((l) => l.id === editing.id)}
+          notice={notice}
+          onSaved={licenseSaved}
+          onCancel={() => setEditing(null)}
+          onError={onError}
+        />
+      )}
     </Shell>
   );
 }
