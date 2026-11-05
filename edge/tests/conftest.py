@@ -15,6 +15,7 @@ from sqlalchemy.pool import NullPool
 from spbe_edge.config import load_config
 from spbe_edge.db.models import Base
 from spbe_edge.db.seed import load_seed_file
+from spbe_edge.db.url import with_database
 
 if TYPE_CHECKING:
     from spbe_edge.sim.scenario import Played
@@ -46,7 +47,7 @@ def pg_url() -> Iterator[str]:
     server = _server_url()
     name = f"spbe_test_{uuid.uuid4().hex[:8]}"
     asyncio.run(_admin(server, f'CREATE DATABASE "{name}"'))
-    url = f"{server.rsplit('/', 1)[0]}/{name}"
+    url = with_database(server, name)
     cfg = Config(str(EDGE / "alembic.ini"))
     cfg.set_main_option("sqlalchemy.url", url)
     command.upgrade(cfg, "head")

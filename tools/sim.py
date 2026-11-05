@@ -21,6 +21,7 @@ from sqlalchemy.pool import NullPool
 from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.db.seed import load_seed_file
+from spbe_edge.db.url import with_database
 from spbe_edge.sim.scenario import Outcome, Scenario, differences, load_scenario, play
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,7 +77,7 @@ async def run(path: Path, data: Path) -> int:
     name = f"spbe_sim_{uuid.uuid4().hex[:8]}"
     await _admin(base, f'CREATE DATABASE "{name}"')
     try:
-        outcome = await _play(sc, f"{base.rsplit('/', 1)[0]}/{name}")
+        outcome = await _play(sc, with_database(base, name))
     finally:
         await _admin(base, f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
     wrong = differences(sc.expect, outcome)

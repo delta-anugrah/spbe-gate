@@ -30,6 +30,7 @@ from sqlalchemy.pool import NullPool
 from spbe_edge.config import load_config
 from spbe_edge.db.models import Site
 from spbe_edge.db.seed import load_seed_file
+from spbe_edge.db.url import with_database
 from spbe_edge.vision.face.crypto import load_face_key
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +54,7 @@ async def prepare(server_url: str, key: bytes) -> str:
         if not await conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = 'spbe_edge'")):
             await conn.execute(text("CREATE DATABASE spbe_edge"))
     await admin.dispose()
-    url = f"{server_url.rsplit('/', 1)[0]}/spbe_edge"
+    url = with_database(server_url, "spbe_edge")
     alembic_cfg = Config(str(EDGE / "alembic.ini"))
     alembic_cfg.set_main_option("sqlalchemy.url", url)
     await asyncio.to_thread(command.upgrade, alembic_cfg, "head")  # env.py runs its own loop
