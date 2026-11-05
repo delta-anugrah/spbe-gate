@@ -29,6 +29,28 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Nama aplikasi NEXIO SPBE Gate
+
+**1. Result**
+
+- Merek di menu samping jadi tiga baris setinggi logo: NEXIO (kecil, warna brand), SPBE Gate, nama site (SPBE-DEMO); judul tab browser NEXIO SPBE Gate.
+- Docs: tidak ada yang menyebut nama tampilan aplikasi selain entri ini.
+
+**2. Tests**
+
+| Check                             | Result                                         |
+| --------------------------------- | ---------------------------------------------- |
+| Chrome headless di build produksi | pass: judul tab, merek di menu (terang, gelap) |
+| lint, format, test locale         | pass                                           |
+
+**3. Needed from you**
+
+- [ ] Logo "SG" tetap; ganti bila NEXIO punya logo sendiri.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-11-05 · web · Mode gelap dan terang, halaman Akun
 
 **1. Result**

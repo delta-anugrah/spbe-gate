@@ -229,6 +229,12 @@ html[data-sidebar="folded"] {
   font-size: 0.78rem;
   font-weight: 600;
 }
+.brand-name .brand-maker {
+  color: var(--brand);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
 .fold {
   display: grid;
   flex: none;

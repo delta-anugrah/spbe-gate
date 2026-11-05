@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "SPBE Gate",
+    "title": "NEXIO SPBE Gate",
     "description": "Gate otomatis SPBE: plat, tag RFID, wajah awak, dokumen"
   },
   "notFound": {
@@ -63,7 +63,8 @@
     },
     "account": "Akun",
     "toDark": "Mode gelap",
-    "toLight": "Mode terang"
+    "toLight": "Mode terang",
+    "maker": "NEXIO"
   },
   "camera": {
     "camera": "Kamera",

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "SPBE Gate",
+    "title": "NEXIO SPBE Gate",
     "description": "Automatic SPBE gate: plate, RFID tag, crew face, documents"
   },
   "notFound": {
@@ -63,7 +63,8 @@
     },
     "account": "Account",
     "toDark": "Dark mode",
-    "toLight": "Light mode"
+    "toLight": "Light mode",
+    "maker": "NEXIO"
   },
   "camera": {
     "camera": "Camera",

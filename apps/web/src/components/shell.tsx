@@ -76,6 +76,7 @@ function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
         {t("logo")}
       </span>
       <span className="brand-name">
+        <span className="brand-maker">{t("maker")}</span>
         <b>{t("app")}</b>
         <span>{t("site")}</span>
       </span>
