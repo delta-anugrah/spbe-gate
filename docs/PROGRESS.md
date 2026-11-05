@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Latar halaman: skid tank di gate SPBE
+
+**1. Result**
+
+- Latar semua halaman (termasuk Masuk): ilustrasi skid tank LPG menghadap palang gate dan kamera ANPR, tangki bola, tangki _bullet_ dan kanopi samar di belakangnya; menempel di bawah layar, memudar ke atas dan ke kiri.
+- SVG buatan sendiri (`apps/web/src/app/images/gate-scene.svg`), di-bundle Next ke _next/static sehingga tampil tanpa login dan jalan offline. Gambar di ui-ref hanya acuan gaya.
+- Panel jadi kaca (putih 86% + blur); padat lagi dengan `prefers-reduced-transparency`.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                                               | Result                                  |
+| ----------------------------------------------------------------------------------- | --------------------------------------- |
+| Chrome headless di build produksi (Masuk, Dokumen, Kendaraan, Gate, Proses, ponsel) | pass: latar tampil, tanpa console error |
+| format, check-docs, web build                                                       | pass                                    |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Uji gulir di tablet gate: blur panel di atas latar tetap butuh GPU.
+
 ## 2026-11-05 · web · Proses, Logbook, Daftar, Plat jadi tabel
 
 **1. Result**

@@ -81,6 +81,7 @@
     "Barlow Condensed", "Arial Narrow", sans-serif; /* numbers and plates, tabular digits */
   --bg: #eef2f7;
   --card: #ffffff;
+  --glass: rgb(255 255 255 / 0.86); /* a panel over the gate scene */
   --panel2: #f3f6fa;
   --inset: #0a111c;
   --fg: #0a1220;
@@ -120,7 +121,9 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
+  /* the gate scene, fixed to the bottom of the window: the pages scroll over it */
+  background: var(--bg) url("./images/gate-scene.svg") right bottom / min(1400px, 82vw) auto
+    no-repeat fixed;
   color: var(--fg);
   font: 1rem/1.5 var(--font);
   font-variant-numeric: tabular-nums;
@@ -444,10 +447,17 @@ html[data-sidebar="folded"] {
 }
 .panel {
   padding: 18px 20px 22px;
-  background: var(--card);
+  background: var(--glass);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .panel {
+    background: var(--card);
+    backdrop-filter: none;
+  }
 }
 .panel-head {
   display: flex;
