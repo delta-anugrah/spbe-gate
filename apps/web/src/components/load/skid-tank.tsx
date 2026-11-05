@@ -1,3 +1,4 @@
+import { RigPaints } from "./rig-paints";
 import { usePictureId } from "./scene";
 import { Tractor, Wheel } from "./tractor";
 
@@ -28,7 +29,7 @@ export function SkidTank({ ratio, label, title, marks }: SkidTankProps) {
   const id = usePictureId();
   return (
     <svg className="load-svg" viewBox={VIEW} role="img" aria-label={title}>
-      <Paints id={id} />
+      <RigPaints id={id} />
       <ellipse cx="800" cy="522" rx="570" ry="16" fill={`url(#${id}-shadow)`} />
       <rect x="560" y="410" width="740" height="18" rx="3" fill="#2a2f38" />
       <rect {...TANK} fill={`url(#${id}-tank)`} stroke="#b8c3d1" strokeWidth="1.5" />
@@ -40,98 +41,6 @@ export function SkidTank({ ratio, label, title, marks }: SkidTankProps) {
       <TrailerChassis />
       <Tractor id={id} />
     </svg>
-  );
-}
-
-type Stop = [string, string, string?]; // offset, colour, opacity
-
-const DOWN = { x1: "0", y1: "0", x2: "0", y2: "1" };
-const ACROSS = { x1: "0", y1: "0", x2: "1", y2: "0" };
-const SLANT = { x1: "0", y1: "0", x2: "1", y2: "1" };
-const EDGE = "#8fa1b6";
-
-// The picture's gradients: name, direction, stops.
-const PAINTS: [string, typeof DOWN, Stop[]][] = [
-  [
-    "tank",
-    DOWN,
-    [
-      ["0", "#ffffff"],
-      ["0.4", "#f6f8fb"],
-      ["0.8", "#d9e1ea"],
-      ["1", "#bcc8d6"],
-    ],
-  ],
-  [
-    "ends",
-    ACROSS,
-    [
-      ["0", EDGE, "0.45"],
-      ["0.07", EDGE, "0"],
-      ["0.93", EDGE, "0"],
-      ["1", EDGE, "0.4"],
-    ],
-  ],
-  [
-    "red",
-    DOWN,
-    [
-      ["0", "#ef5045"],
-      ["0.55", "#d42a24"],
-      ["1", "#a81c1a"],
-    ],
-  ],
-  [
-    "chrome",
-    DOWN,
-    [
-      ["0", "#f4f6f9"],
-      ["0.5", "#c9d1db"],
-      ["1", "#8f9aa8"],
-    ],
-  ],
-  [
-    "glass",
-    SLANT,
-    [
-      ["0", "#a9bdd1"],
-      ["0.55", "#5f7d9c"],
-      ["1", "#3d566f"],
-    ],
-  ],
-  [
-    "liquid",
-    DOWN,
-    [
-      ["0", "#9ad8ff"],
-      ["1", "#1f7fd6"],
-    ],
-  ],
-];
-const SHADOW: Stop[] = [
-  ["0", "#0a1220", "0.32"],
-  ["1", "#0a1220", "0"],
-];
-
-function Stops({ colours }: { colours: Stop[] }) {
-  return colours.map(([offset, colour, opacity = "1"]) => (
-    <stop key={offset} offset={offset} stopColor={colour} stopOpacity={opacity} />
-  ));
-}
-
-/** The picture's paints; `id` keeps two pictures on a page apart. */
-function Paints({ id }: { id: string }) {
-  return (
-    <defs>
-      {PAINTS.map(([name, way, stops]) => (
-        <linearGradient key={name} id={`${id}-${name}`} {...way}>
-          <Stops colours={stops} />
-        </linearGradient>
-      ))}
-      <radialGradient id={`${id}-shadow`} cx="0.5" cy="0.5" r="0.5">
-        <Stops colours={SHADOW} />
-      </radialGradient>
-    </defs>
   );
 }
 

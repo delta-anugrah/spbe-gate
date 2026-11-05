@@ -111,8 +111,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Skid tank: digambar seperti skid tank di latar halaman (traktor merah, tangki putih bulat di semi-trailer
   tiga gandar), tulisan LPG dan MUDAH TERBAKAR merah, pelat UN 23/1075, tanda gas mudah terbakar 2.
   Isinya terlihat lewat jendela di tengah tangki, naik sesuai liter yang diatur (dan kapasitasnya).
-- Truk agen: kabin kuning, papan AGEN LPG 3 KG di atap, bak berkerangkeng besi. Tabung LPG 3 kg
-  bertumpuk sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
+- Truk agen: digambar seperti truk agen di video gate: kabin merah, bak besi merah dengan kerangkeng tinggi,
+  spanduk hijau AGEN LPG 3 KG, tanda gas 2, rel pengaman kuning. Tabung 3 kg yang terlihat dari samping
+  bertambah sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
 - Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
 - Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Proses, Logbook, Absen).
 

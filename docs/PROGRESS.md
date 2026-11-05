@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Truk agen seperti di video gate
+
+**1. Result**
+
+- Halaman Truk agen menggambar truk agen seperti di video gate: kabin _cab-over_ merah, bak besi merah dengan kerangkeng tinggi, spanduk hijau, tanda gas, rel pengaman kuning; tabung hijau yang terlihat dari samping mengikuti jumlah muatan (`cylinderSlots`, baris terdekat).
+- Gradien bersama di `apps/web/src/components/load/rig-paints.tsx`; gambar 3D lama, `scene.tsx` selain `usePictureId`, dan gaya CSS-nya dihapus.
+- Docs: STATUS (Truk agen).
+
+**2. Tests**
+
+| Check                                                       | Result                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 0/10/140/150/560 tabung tampil 0/1/14/15/56; Skid tank tetap |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                               |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010/truk-agen (Ctrl+Shift+R).
+
+**4. Next**
+
+- Halaman Gate tanpa panel simulasi.
+
 ## 2026-11-05 · web · Halaman Skid tank memakai truk latar
 
 **1. Result**

@@ -1,9 +1,20 @@
-import { cylinderSlots } from "@/lib/load";
+import { BED, cylinderSlots } from "@/lib/load";
 
-import { InFront, Paints, Underneath, usePictureId, VIEWBOX } from "./scene";
+import { AgentCab } from "./agent-cab";
+import { RigPaints } from "./rig-paints";
+import { usePictureId } from "./scene";
+import { Wheel } from "./tractor";
 
-// Where the cylinders stand: the bed's corner, the step along the truck, across it and up.
-const STACK = { x: 46, deck: 207, pitch: 24, h: 28, rowX: 3.4, rowY: -2 } as const;
+// The truck side on, as on the gate videos: the red cab, the red steel bed with its high cage.
+const VIEW = "250 110 1100 430";
+// Where a cylinder stands seen from the side: the near row only, columns from the cab back, layers up.
+const STACK = { x: 528, deck: 430, pitch: 52, w: 44, h: 56 } as const;
+const POSTS = ["516", "640", "764", "888", "1012", "1136", "1258"];
+const RAILS = ["206", "262", "318"];
+const RIB = { from: 556, step: 40, count: 18 } as const;
+const RIBS = Array.from({ length: RIB.count }, (_, i) => RIB.from + i * RIB.step);
+const RED = "#c8231e";
+const DARK = "#2a2f38";
 
 interface AgentTruckProps {
   count: number;
@@ -12,33 +23,33 @@ interface AgentTruckProps {
   sign: string;
 }
 
-/** A yellow agent truck with `count` cylinders of LPG 3 kg in the steel cage on its bed. */
+/** A red agent truck like those on the gate videos, `count` cylinders of LPG 3 kg in the cage on its bed. */
 export function AgentTruck({ count, label, title, sign }: AgentTruckProps) {
   const id = usePictureId();
+  const seen = cylinderSlots(count).filter((s) => s.row === 0);
   return (
-    <svg className="load-svg" viewBox={VIEWBOX} role="img" aria-label={title}>
-      <Paints id={id} />
+    <svg className="load-svg" viewBox={VIEW} role="img" aria-label={title}>
+      <RigPaints id={id} />
       <Cylinder id={id} />
-      <Underneath />
-      <Bed />
-      <g>
-        {cylinderSlots(count).map((s) => (
-          <use
-            key={`${s.layer}-${s.row}-${s.col}`}
-            className="load-cyl"
-            href={`#${id}-cyl`}
-            x={STACK.x + s.col * STACK.pitch + s.row * STACK.rowX}
-            y={STACK.deck - (s.layer + 1) * STACK.h + s.row * STACK.rowY}
-          />
-        ))}
-      </g>
-      <CageSide />
-      <Headboard />
-      <text className="load-count" x="44" y="62">
+      <ellipse cx="790" cy="522" rx="520" ry="16" fill={`url(#${id}-shadow)`} />
+      <Chassis id={id} />
+      <rect x="506" y="140" width="14" height="306" rx="3" fill="#9e1b18" />
+      {seen.map((s) => (
+        <use
+          key={`${s.layer}-${s.col}`}
+          className="load-cyl"
+          href={`#${id}-cyl`}
+          x={STACK.x + (BED.cols - 1 - s.col) * STACK.pitch}
+          y={STACK.deck - (s.layer + 1) * STACK.h}
+          width={STACK.w}
+          height={STACK.h}
+        />
+      ))}
+      <Cage sign={sign} />
+      <text className="load-count big" x="300" y="208">
         {label}
       </text>
-      <InFront id={id} />
-      <RoofSign text={sign} />
+      <AgentCab id={id} />
     </svg>
   );
 }
@@ -47,7 +58,7 @@ export function AgentTruck({ count, label, title, sign }: AgentTruckProps) {
 function Cylinder({ id }: { id: string }) {
   return (
     <defs>
-      <symbol id={`${id}-cyl`} viewBox="0 0 20 28" width="20" height="28" overflow="visible">
+      <symbol id={`${id}-cyl`} viewBox="0 0 20 28" overflow="visible">
         <rect
           x="1"
           y="7"
@@ -69,57 +80,76 @@ function Cylinder({ id }: { id: string }) {
   );
 }
 
-/** The bed and the far side of its cage, under and behind the load. */
-function Bed() {
+/** The frame, the fuel tank, the yellow side guard, the rear wheel and the rear lamps. */
+function Chassis({ id }: { id: string }) {
+  const guard = "M1036 478 Q1038 432 1080 432 H1100 Q1142 432 1144 478";
   return (
     <g>
-      <polygon className="load-steel-top" points="40,206 392,206 426,186 74,186" />
-      <rect className="load-steel" x="40" y="206" width="352" height="12" />
-      <polygon className="load-steel-side" points="392,206 426,186 426,198 392,218" />
-      <CageSide far />
-      <polygon className="load-rail far" points="40,88 44,88 78,68 74,68" />
+      <rect x="320" y="446" width="950" height="14" rx="3" fill={DARK} />
+      <rect
+        x="540"
+        y="458"
+        width="76"
+        height="22"
+        rx="10"
+        fill={`url(#${id}-chrome)`}
+        stroke="#8b96a6"
+      />
+      <rect x="640" y="462" width="380" height="7" rx="3" fill="#f2c230" />
+      <rect x="1160" y="462" width="90" height="7" rx="3" fill="#f2c230" />
+      <path d={guard} fill="none" stroke={DARK} strokeWidth="8" strokeLinecap="round" />
+      <Wheel x={1090} />
+      <rect x="1262" y="446" width="22" height="32" rx="3" fill={DARK} />
+      <rect x="1274" y="450" width="9" height="9" rx="2" fill="#e04848" />
     </g>
   );
 }
 
-/** One side of the cage, rails and posts; the far side is the same one the truck's width back. */
-function CageSide({ far = false }: { far?: boolean }) {
+/** The near side of the bed: the ribbed steel wall, the cage's posts and rails, the agent's banner, the gas diamond. */
+function Cage({ sign }: { sign: string }) {
   return (
-    <g
-      className={far ? "load-rail far" : "load-rail"}
-      transform={far ? "translate(34 -20)" : undefined}
-    >
-      {["88", "124", "160", "194"].map((y) => (
-        <rect key={y} x="40" y={y} width="352" height="4" />
+    <g>
+      <rect x="516" y="410" width="750" height="36" fill={RED} stroke="#8f1714" />
+      {RIBS.map((x) => (
+        <rect key={x} x={x} y="412" width="4" height="32" fill="#9e1b18" />
       ))}
-      {["40", "125", "210", "295"].map((x) => (
-        <rect key={x} x={x} y="88" width="4" height="118" />
+      {POSTS.map((x) => (
+        <rect key={x} x={x} y="150" width="8" height="262" fill={RED} />
       ))}
-    </g>
-  );
-}
-
-/** The cage's front wall, behind the cab. */
-function Headboard() {
-  return (
-    <g>
-      <polygon className="load-steel-side" points="392,88 426,68 426,186 392,206" />
-      <polygon className="load-steel-top" points="386,88 392,88 426,68 420,68" />
-      <rect className="load-steel" x="386" y="88" width="6" height="118" />
-    </g>
-  );
-}
-
-/** The agent's sign standing on the cab roof. */
-function RoofSign({ text }: { text: string }) {
-  return (
-    <g>
-      <polygon className="load-sign-top" points="413,120 493,120 498,117 418,117" />
-      <polygon className="load-sign-side" points="493,120 498,117 498,137 493,140" />
-      <rect className="load-sign" x="413" y="120" width="80" height="20" rx="1.5" />
-      <text className="load-sign-text" x="453" y="133.5" textAnchor="middle">
-        {text}
+      <rect x="516" y="146" width="750" height="10" rx="3" fill={RED} />
+      {RAILS.map((y) => (
+        <rect key={y} x="516" y={y} width="750" height="5" fill={RED} />
+      ))}
+      <rect
+        x="560"
+        y="160"
+        width="330"
+        height="40"
+        rx="3"
+        fill="#1f9a4a"
+        stroke="#ffffff"
+        strokeWidth="2"
+      />
+      <text
+        x="725"
+        y="188"
+        textAnchor="middle"
+        fontFamily="Arial Black, Arial, sans-serif"
+        fontSize="22"
+        fill="#ffffff"
+      >
+        {sign}
       </text>
+      <rect
+        x="-12"
+        y="-12"
+        width="24"
+        height="24"
+        fill="#e04848"
+        stroke="#ffffff"
+        strokeWidth="2"
+        transform="translate(1222 428) rotate(45)"
+      />
     </g>
   );
 }
