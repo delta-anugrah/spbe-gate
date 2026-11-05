@@ -16,6 +16,7 @@ export default function DocumentsPage() {
   const t = useTranslations("documents");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -33,6 +34,7 @@ export default function DocumentsPage() {
   }, [errorText]);
 
   async function saved(d: Document) {
+    setAdding(false);
     setNotice(t("saved", { type: d.type, number: d.number }));
     await reload();
   }
@@ -40,15 +42,25 @@ export default function DocumentsPage() {
   return (
     <Shell view="documents" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
-      <div className="columns">
+      <DocumentList
+        documents={documents}
+        reload={reload}
+        onNotice={setNotice}
+        onAdd={() => {
+          setNotice(null);
+          setAdding(true);
+        }}
+      />
+      {adding && (
         <AddDocument
           companies={companies}
           vehicles={vehicles}
+          notice={notice}
           onSaved={saved}
           onError={(e) => setNotice(errorText(e))}
+          onClose={() => setAdding(false)}
         />
-        <DocumentList documents={documents} reload={reload} onNotice={setNotice} />
-      </div>
+      )}
     </Shell>
   );
 }

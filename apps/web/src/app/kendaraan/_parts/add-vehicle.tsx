@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CompanySelect } from "@/components/company-select";
-import { FormPanel } from "@/components/form-panel";
+import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { type Company, edge, type Vehicle, type VehicleType } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
@@ -19,6 +19,8 @@ interface AddVehicleProps {
   companies: Company[];
   onSaved: (v: Vehicle) => Promise<void>;
   onError: (e: unknown) => void;
+  notice: string | null;
+  onClose: () => void;
 }
 
 interface TypeCompanyProps {
@@ -73,8 +75,6 @@ function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
         company_code: company,
         ...(epc.trim() ? { epc } : {}),
       });
-      setPlate("");
-      setEpc("");
       await onSaved(v);
     });
   return {
@@ -97,11 +97,13 @@ export function AddVehicle(props: AddVehicleProps) {
   const t = useTranslations("vehicles");
   const f = useVehicleForm(props);
   return (
-    <FormPanel
+    <FormDialog
       title={t("addTitle")}
       hint={t("addHint")}
+      notice={props.notice}
       saving={f.saving}
       onSubmit={() => void f.save()}
+      onClose={props.onClose}
     >
       <TextInput
         name="plate"
@@ -132,6 +134,6 @@ export function AddVehicle(props: AddVehicleProps) {
       >
         {f.saving ? t("saving") : t("save")}
       </button>
-    </FormPanel>
+    </FormDialog>
   );
 }

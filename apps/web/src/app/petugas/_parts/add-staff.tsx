@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FormPanel } from "@/components/form-panel";
+import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { edge, type Staff, type StaffRole } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
@@ -15,6 +15,8 @@ const NAME_MIN = 3; // the edge's rules too (server/staff-admin.ts)
 interface AddStaffProps {
   onSaved: (s: Staff) => Promise<void>;
   onError: (e: unknown) => void;
+  notice: string | null;
+  onClose: () => void;
 }
 
 /** The form's state and its save. */
@@ -26,8 +28,6 @@ function useStaffForm({ onSaved, onError }: AddStaffProps) {
   const save = () =>
     submit(async () => {
       const staff = await edge.createStaff({ name, role, pin });
-      setName("");
-      setPin("");
       await onSaved(staff);
     });
   return { name, setName, role, setRole, pin, setPin, saving, save };
@@ -40,11 +40,13 @@ export function AddStaff(props: AddStaffProps) {
   const f = useStaffForm(props);
   const ready = f.name.trim().length >= NAME_MIN && f.pin.length >= PIN_MIN;
   return (
-    <FormPanel
+    <FormDialog
       title={t("formTitle")}
       hint={t("formHint")}
+      notice={props.notice}
       saving={f.saving}
       onSubmit={() => void f.save()}
+      onClose={props.onClose}
     >
       <TextInput
         name="name"
@@ -78,6 +80,6 @@ export function AddStaff(props: AddStaffProps) {
       <button type="submit" className="primary" disabled={!ready}>
         {f.saving ? t("saving") : t("save")}
       </button>
-    </FormPanel>
+    </FormDialog>
   );
 }

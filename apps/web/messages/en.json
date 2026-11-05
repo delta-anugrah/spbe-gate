@@ -115,7 +115,12 @@
     "deactivate": "Switch off",
     "confirmDeactivate": "Switch off {name} ({code})?",
     "deactivateHint": "This staff member can no longer sign in, at once, open sessions included.",
-    "deactivated": "{name} switched off"
+    "deactivated": "{name} switched off",
+    "col": {
+      "code": "Code",
+      "name": "Name",
+      "role": "Role"
+    }
   },
   "companyKind": {
     "TRANSPORTER": "Transporter",
@@ -338,7 +343,6 @@
     "listTitle": "Registered companies",
     "count": "{count} companies",
     "empty": "No companies yet.",
-    "usage": "{vehicles} vehicles · {crews} crews · {documents} active documents",
     "rename": "Rename",
     "renameTitle": "Rename {name}",
     "saveName": "Save name",
@@ -346,14 +350,22 @@
     "remove": "Delete",
     "confirmRemove": "Delete company {name}?",
     "removeHint": "Only possible while it has no vehicles, crews or active documents.",
-    "removed": "Company {name} deleted"
+    "removed": "Company {name} deleted",
+    "col": {
+      "code": "Code",
+      "name": "Name",
+      "kind": "Kind",
+      "vehicles": "Vehicles",
+      "crews": "Crews",
+      "documents": "Active documents"
+    }
   },
   "vehicles": {
     "title": "Vehicles",
     "subtitle": "Number plates and RFID tags",
     "savedWithTag": "{plate} registered with RFID tag {epc}",
     "savedNoTag": "{plate} registered, no RFID tag yet",
-    "addTitle": "Register a vehicle",
+    "addTitle": "Add a vehicle",
     "addHint": "Type the plate any way (e.g. b9123kxa); it is saved in the Indonesian plate format. The RFID tag code can be left empty and filled in later.",
     "platePlaceholder": "Number plate, e.g. B 9123 KXA",
     "plate": "Number plate",
@@ -387,18 +399,26 @@
     "statusActive": "Active",
     "kir": "KIR valid until",
     "capacity": "Capacity ({unit})",
-    "capacityLine": "Capacity {capacity} {unit}",
+    "capacityLine": "{capacity} {unit}",
     "saveDetails": "Save details",
-    "cancelEdit": "Cancel",
     "detailsSaved": "{plate}'s details saved",
-    "noKir": "No KIR date yet",
-    "kirUntil": "KIR until {day}",
-    "kirExpired": "KIR expired {day}",
+    "noKir": "Not set",
+    "kirUntil": "Until {day}",
+    "kirExpired": "Expired {day}",
     "loseTag": "Tag lost",
     "tagLostBadge": "Tag lost, set a new one",
     "confirmLoseTag": "Is {plate}'s RFID tag lost?",
     "loseTagHint": "The gate no longer knows this tag. Set a new tag afterwards.",
-    "tagLost": "{plate}'s RFID tag marked lost"
+    "tagLost": "{plate}'s RFID tag marked lost",
+    "col": {
+      "plate": "Plate",
+      "type": "Type",
+      "company": "Company",
+      "tag": "RFID tag",
+      "kir": "KIR",
+      "capacity": "Capacity",
+      "status": "Status"
+    }
   },
   "documents": {
     "title": "Documents",
@@ -431,22 +451,31 @@
     "listTitle": "Documents",
     "count": "{count} documents",
     "empty": "No documents yet.",
-    "allTrucks": "all trucks",
-    "ownerLine": "{company} · {vehicle}",
-    "amountLine": "{qty} {unit} {product} · {from} – {to}",
+    "allTrucks": "All trucks",
+    "amountLine": "{qty} {unit} {product}",
     "state": {
       "CANCELLED": "Cancelled",
       "CONSUMED": "Done",
       "IN_USE": "In use",
       "NOT_YET": "Not valid yet",
       "EXPIRED": "Expired",
-      "ACTIVE": "Active, usable at the gate"
+      "ACTIVE": "Active"
     },
     "cancel": "Cancel",
     "confirmCancel": "Cancel {type} {number}?",
     "cancelHint": "This document can no longer be used at the gate.",
     "cancelConfirm": "Cancel document",
-    "cancelled": "{type} {number} cancelled"
+    "cancelled": "{type} {number} cancelled",
+    "validityLine": "{from} – {to}",
+    "col": {
+      "type": "Type",
+      "number": "Number",
+      "company": "Company",
+      "vehicle": "Vehicle",
+      "amount": "Amount",
+      "validity": "Valid",
+      "status": "Status"
+    }
   },
   "logbook": {
     "title": "Logbook",

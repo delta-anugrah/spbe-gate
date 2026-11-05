@@ -16,6 +16,7 @@ export default function CompaniesPage() {
   const t = useTranslations("companies");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [companies, setCompanies] = useState<Company[]>([]);
 
   const reload = useCallback(async () => setCompanies(await edge.companies()), []);
@@ -28,6 +29,7 @@ export default function CompaniesPage() {
   }, [errorText]);
 
   async function saved(c: Company) {
+    setAdding(false);
     setNotice(t("saved", { name: c.name, code: c.code }));
     await reload();
   }
@@ -35,10 +37,23 @@ export default function CompaniesPage() {
   return (
     <Shell view="companies" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
-      <div className="columns">
-        <AddCompany onSaved={saved} onError={(e) => setNotice(errorText(e))} />
-        <CompanyList companies={companies} reload={reload} onNotice={setNotice} />
-      </div>
+      <CompanyList
+        companies={companies}
+        reload={reload}
+        onNotice={setNotice}
+        onAdd={() => {
+          setNotice(null);
+          setAdding(true);
+        }}
+      />
+      {adding && (
+        <AddCompany
+          notice={notice}
+          onSaved={saved}
+          onError={(e) => setNotice(errorText(e))}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </Shell>
   );
 }

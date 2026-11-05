@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FormPanel } from "@/components/form-panel";
+import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { type Company, edge } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
@@ -15,6 +15,8 @@ type Kind = Company["kind"];
 interface AddCompanyProps {
   onSaved: (c: Company) => Promise<void>;
   onError: (e: unknown) => void;
+  notice: string | null;
+  onClose: () => void;
 }
 
 /** The form's state and its save. */
@@ -25,7 +27,6 @@ function useCompanyForm({ onSaved, onError }: AddCompanyProps) {
   const save = () =>
     submit(async () => {
       const company = await edge.createCompany({ name, kind });
-      setName("");
       await onSaved(company);
     });
   return { name, setName, kind, setKind, saving, save };
@@ -37,11 +38,13 @@ export function AddCompany(props: AddCompanyProps) {
   const kinds = useTranslations("companyKind");
   const f = useCompanyForm(props);
   return (
-    <FormPanel
+    <FormDialog
       title={t("addTitle")}
       hint={t("addHint")}
+      notice={props.notice}
       saving={f.saving}
       onSubmit={() => void f.save()}
+      onClose={props.onClose}
     >
       <TextInput
         name="name"
@@ -64,6 +67,6 @@ export function AddCompany(props: AddCompanyProps) {
       <button type="submit" className="primary" disabled={f.name.trim().length < NAME_MIN}>
         {f.saving ? t("saving") : t("save")}
       </button>
-    </FormPanel>
+    </FormDialog>
   );
 }

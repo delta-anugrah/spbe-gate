@@ -1,7 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
+
+import { Dialog } from "./dialog";
 
 type Ask = {
   title: string;
@@ -36,16 +38,9 @@ export function useModal() {
 }
 
 function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [value, setValue] = useState("");
   const enough = value.trim().length >= Math.max(1, ask.input?.minLength ?? 1);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal(); // the platform's modal: dims and locks the page, keeps focus inside
-    return () => dialog?.close();
-  }, []);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -54,16 +49,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
   }
 
   return (
-    <dialog
-      ref={ref}
-      className="modal"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault(); // Esc: closed through state, like the buttons
-        onClose(null);
-      }}
-      onClick={(e) => e.target === e.currentTarget && onClose(null)} // the dimmed page around it
-    >
+    <Dialog titleId={titleId} onClose={() => onClose(null)}>
       <form onSubmit={submit}>
         <h2 id={titleId}>{ask.title}</h2>
         {ask.message && <p>{ask.message}</p>}
@@ -85,7 +71,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
           onCancel={() => onClose(null)}
         />
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

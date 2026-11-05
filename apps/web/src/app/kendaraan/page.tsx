@@ -12,6 +12,8 @@ import { AddVehicle } from "./_parts/add-vehicle";
 import { EditVehicle } from "./_parts/edit-vehicle";
 import { VehicleList } from "./_parts/vehicle-list";
 
+type Form = "add" | Vehicle; // the open modal: a new vehicle, or this vehicle's details
+
 /** The vehicles and the companies they can belong to; `onError` must be stable (it runs the load). */
 function useVehiclesData(onError: (e: unknown) => void) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -30,48 +32,86 @@ function useVehiclesData(onError: (e: unknown) => void) {
   return { vehicles, companies, reload };
 }
 
+interface VehicleFormProps {
+  form: Form;
+  companies: Company[];
+  notice: string | null;
+  onError: (e: unknown) => void;
+  onDone: (text: string) => Promise<void>;
+  onClose: () => void;
+}
+
+/** The open modal; `onDone` gets what to tell the user once it saved. */
+function VehicleForm({ form, companies, notice, onError, onDone, onClose }: VehicleFormProps) {
+  const t = useTranslations("vehicles");
+  if (form !== "add") {
+    return (
+      <EditVehicle
+        vehicle={form}
+        notice={notice}
+        onSaved={(v) => onDone(t("detailsSaved", { plate: v.plate }))}
+        onCancel={onClose}
+        onError={onError}
+      />
+    );
+  }
+  const savedText = (v: Vehicle) => {
+    const tag = v.tags.find((x) => x.status === "ACTIVE");
+    return tag
+      ? t("savedWithTag", { plate: v.plate, epc: tag.epc })
+      : t("savedNoTag", { plate: v.plate });
+  };
+  return (
+    <AddVehicle
+      companies={companies}
+      notice={notice}
+      onSaved={(v) => onDone(savedText(v))}
+      onError={onError}
+      onClose={onClose}
+    />
+  );
+}
+
 /** Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
 export default function VehiclesPage() {
   const t = useTranslations("vehicles");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Vehicle | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
   const { vehicles, companies, reload } = useVehiclesData(onError);
 
-  async function saved(v: Vehicle) {
-    const tag = v.tags.find((x) => x.status === "ACTIVE");
-    setNotice(
-      tag
-        ? t("savedWithTag", { plate: v.plate, epc: tag.epc })
-        : t("savedNoTag", { plate: v.plate }),
-    );
-    await reload();
+  function open(f: Form) {
+    setNotice(null); // from here the notice is the form's own: why its save failed
+    setForm(f);
   }
 
-  async function detailsSaved(v: Vehicle) {
-    setEditing(null);
-    setNotice(t("detailsSaved", { plate: v.plate }));
+  async function done(text: string) {
+    setForm(null);
+    setNotice(text);
     await reload();
   }
 
   return (
     <Shell view="vehicles" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
-      <div className="columns">
-        {editing ? (
-          <EditVehicle
-            key={editing.id}
-            vehicle={editing}
-            onSaved={detailsSaved}
-            onCancel={() => setEditing(null)}
-            onError={onError}
-          />
-        ) : (
-          <AddVehicle companies={companies} onSaved={saved} onError={onError} />
-        )}
-        <VehicleList vehicles={vehicles} reload={reload} onNotice={setNotice} onEdit={setEditing} />
-      </div>
+      <VehicleList
+        vehicles={vehicles}
+        reload={reload}
+        onNotice={setNotice}
+        onAdd={() => open("add")}
+        onEdit={open}
+      />
+      {form && (
+        <VehicleForm
+          form={form}
+          companies={companies}
+          notice={notice}
+          onError={onError}
+          onDone={done}
+          onClose={() => setForm(null)}
+        />
+      )}
     </Shell>
   );
 }

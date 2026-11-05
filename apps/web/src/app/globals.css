@@ -725,6 +725,7 @@ label.check input {
    which drop from the top of the window) ---- */
 .modal {
   width: min(460px, calc(100vw - 32px));
+  margin: auto; /* centered: Tailwind's preflight sets margin 0 on every element, dialogs too */
   padding: 0;
   border: 0;
   border-radius: var(--r-card);
@@ -1066,4 +1067,64 @@ input[type="file"] {
 .status button {
   padding: 4px 10px;
   font-size: 0.85rem;
+}
+
+/* ---- data pages: the records in a table, a form in a modal ---- */
+.modal.wide {
+  width: min(560px, calc(100vw - 32px));
+}
+.modal fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.panel-head > .primary {
+  margin-left: auto;
+}
+.table-panel {
+  min-width: 0; /* a grid item: the table scrolls in .table-wrap instead of widening the page */
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.table th {
+  padding: 8px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.table .plate,
+.table .tag,
+.table .nowrap {
+  white-space: nowrap;
+}
+.table tbody tr:hover td {
+  background: var(--panel2);
+}
+.table .acts {
+  display: grid;
+  grid-template-columns: repeat(2, auto); /* two per line: rows stay low however narrow the page */
+  justify-content: end;
+  gap: 6px;
+}
+.table .acts button {
+  padding: 5px 10px;
+  font-size: 0.82rem;
+  white-space: nowrap;
 }

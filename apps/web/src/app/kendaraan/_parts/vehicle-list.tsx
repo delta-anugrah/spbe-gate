@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { DataTable } from "@/components/data-table";
 import { ExpiryTag } from "@/components/expiry-tag";
 import type { Vehicle } from "@/lib/api";
 import { NUM } from "@/lib/format";
@@ -9,74 +10,85 @@ import { NUM } from "@/lib/format";
 import { unitOf } from "./edit-vehicle";
 import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
 
-function VehicleTags({ v }: { v: Vehicle }) {
+const COLUMNS = ["plate", "type", "company", "tag", "kir", "capacity", "status"] as const;
+
+function TagCell({ v }: { v: Vehicle }) {
   const t = useTranslations("vehicles");
   const tag = v.tags.find((x) => x.status === "ACTIVE");
+  if (tag) return <span className="epc">{tag.epc}</span>;
   const lost = v.tags.some((x) => x.status === "LOST");
   return (
-    <div className="tags">
-      {tag ? (
-        <span className="tag ok">
-          {t("rfid")} <span className="epc">{tag.epc}</span>
-        </span>
-      ) : (
-        <span className={`tag ${lost ? "bad" : "warn"}`}>
-          {lost ? t("tagLostBadge") : t("noTag")}
-        </span>
-      )}
-      <ExpiryTag
-        until={v.kir_valid_until}
-        missing={t("noKir")}
-        valid={(day) => t("kirUntil", { day })}
-        expired={(day) => t("kirExpired", { day })}
-      />
-      {v.status !== "ACTIVE" && <span className="tag bad">{t("blocked")}</span>}
-    </div>
+    <span className={`tag ${lost ? "bad" : "warn"}`}>{lost ? t("tagLostBadge") : t("noTag")}</span>
   );
 }
 
-interface CardProps {
+interface RowProps {
   v: Vehicle;
   actions: VehicleActions;
   onEdit: (v: Vehicle) => void;
 }
 
-function VehicleCard({ v, actions, onEdit }: CardProps) {
+function RowActions({ v, actions, onEdit }: RowProps) {
   const t = useTranslations("vehicles");
-  const types = useTranslations("vehicleType");
-  const units = useTranslations("unit");
   const tag = v.tags.some((x) => x.status === "ACTIVE");
   const idle = actions.busy === null;
   return (
-    <div className="vehicle">
-      <span className="plate small">{v.plate}</span>
-      <div className="who">
-        <strong>{types(v.type)}</strong>
-        <span>{v.company_name}</span>
-        {v.capacity !== null && (
-          <span className="meta">
-            {t("capacityLine", { capacity: NUM.format(v.capacity), unit: units(unitOf(v)) })}
-          </span>
-        )}
-        <VehicleTags v={v} />
-      </div>
-      <div className="acts">
-        <button disabled={!idle} onClick={() => onEdit(v)}>
-          {t("edit")}
+    <div className="acts">
+      <button disabled={!idle} onClick={() => onEdit(v)}>
+        {t("edit")}
+      </button>
+      <button disabled={!idle} onClick={() => void actions.changeTag(v, tag)}>
+        {tag ? t("changeTag") : t("setTag")}
+      </button>
+      {tag && (
+        <button disabled={!idle} onClick={() => void actions.loseTag(v)}>
+          {t("loseTag")}
         </button>
-        <button disabled={!idle} onClick={() => void actions.changeTag(v, tag)}>
-          {tag ? t("changeTag") : t("setTag")}
-        </button>
-        {tag && (
-          <button disabled={!idle} onClick={() => void actions.loseTag(v)}>
-            {t("loseTag")}
-          </button>
-        )}
-        <button className="danger" disabled={!idle} onClick={() => void actions.remove(v)}>
-          {t("remove")}
-        </button>
-      </div>
+      )}
+      <button className="danger" disabled={!idle} onClick={() => void actions.remove(v)}>
+        {t("remove")}
+      </button>
     </div>
+  );
+}
+
+function VehicleRow(props: RowProps) {
+  const { v } = props;
+  const t = useTranslations("vehicles");
+  const types = useTranslations("vehicleType");
+  const units = useTranslations("unit");
+  const blocked = v.status !== "ACTIVE";
+  return (
+    <tr>
+      <td>
+        <span className="plate small">{v.plate}</span>
+      </td>
+      <td>{types(v.type)}</td>
+      <td>{v.company_name}</td>
+      <td>
+        <TagCell v={v} />
+      </td>
+      <td>
+        <ExpiryTag
+          until={v.kir_valid_until}
+          missing={t("noKir")}
+          valid={(day) => t("kirUntil", { day })}
+          expired={(day) => t("kirExpired", { day })}
+        />
+      </td>
+      <td className="nowrap">
+        {v.capacity !== null &&
+          t("capacityLine", { capacity: NUM.format(v.capacity), unit: units(unitOf(v)) })}
+      </td>
+      <td>
+        <span className={`tag ${blocked ? "bad" : "ok"}`}>
+          {blocked ? t("blocked") : t("statusActive")}
+        </span>
+      </td>
+      <td>
+        <RowActions {...props} />
+      </td>
+    </tr>
   );
 }
 
@@ -85,25 +97,27 @@ interface VehicleListProps {
   reload: () => Promise<void>;
   onNotice: (text: string | null) => void;
   onEdit: (v: Vehicle) => void;
+  onAdd: () => void;
 }
 
 /** The registered vehicles with their active RFID tag, KIR and status. */
-export function VehicleList({ vehicles, reload, onNotice, onEdit }: VehicleListProps) {
+export function VehicleList({ vehicles, reload, onNotice, onEdit, onAdd }: VehicleListProps) {
   const t = useTranslations("vehicles");
   const actions = useVehicleActions(reload, onNotice);
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>{t("listTitle")}</h2>
-        <span className="muted">{t("count", { count: vehicles.length })}</span>
-      </div>
-      {vehicles.length === 0 && <p className="muted">{t("empty")}</p>}
-      <div className="crews">
+    <>
+      <DataTable
+        title={t("listTitle")}
+        count={t("count", { count: vehicles.length })}
+        columns={COLUMNS.map((c) => t(`col.${c}`))}
+        empty={vehicles.length === 0 ? t("empty") : null}
+        add={{ label: t("addTitle"), onClick: onAdd }}
+      >
         {vehicles.map((v) => (
-          <VehicleCard key={v.id} v={v} actions={actions} onEdit={onEdit} />
+          <VehicleRow key={v.id} v={v} actions={actions} onEdit={onEdit} />
         ))}
-      </div>
+      </DataTable>
       {actions.modal}
-    </section>
+    </>
   );
 }

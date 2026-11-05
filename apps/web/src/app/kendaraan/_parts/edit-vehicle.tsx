@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FormPanel } from "@/components/form-panel";
+import { FormDialog } from "@/components/form-dialog";
 import { NumberInput } from "@/components/inputs";
 import { edge, type Vehicle } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
@@ -16,6 +16,7 @@ interface EditVehicleProps {
   onSaved: (v: Vehicle) => Promise<void>;
   onCancel: () => void;
   onError: (e: unknown) => void;
+  notice: string | null;
 }
 
 /** The form's state, from the vehicle as it is, and its save. */
@@ -78,21 +79,18 @@ export function EditVehicle(props: EditVehicleProps) {
   const t = useTranslations("vehicles");
   const f = useDetailsForm(props);
   return (
-    <FormPanel
+    <FormDialog
       title={t("editTitle", { plate: props.vehicle.plate })}
       hint={t("editHint")}
+      notice={props.notice}
       saving={f.saving}
       onSubmit={() => void f.save()}
+      onClose={props.onCancel}
     >
       <DetailFields f={f} vehicle={props.vehicle} />
-      <div className="row">
-        <button type="submit" className="primary">
-          {f.saving ? t("saving") : t("saveDetails")}
-        </button>
-        <button type="button" onClick={props.onCancel}>
-          {t("cancelEdit")}
-        </button>
-      </div>
-    </FormPanel>
+      <button type="submit" className="primary">
+        {f.saving ? t("saving") : t("saveDetails")}
+      </button>
+    </FormDialog>
   );
 }

@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Data master: daftar jadi tabel, form di modal
+
+**1. Result**
+
+- Kendaraan, Perusahaan, Dokumen, Petugas: daftar berupa tabel (satu kolom per data, aksi per baris); tambah data (dan ubah data kendaraan) dibuka sebagai modal dari tombol di kepala tabel dan tertutup sesudah tersimpan.
+- Pesan gagal simpan tampil di dalam modal; membuka modal mengosongkan pesan lama. Modal form tertutup lewat Batal atau Esc saja (klik di luar tidak membuang isian).
+- Komponen bersama: `apps/web/src/components/data-table.tsx`, `apps/web/src/components/form-dialog.tsx`, `apps/web/src/components/dialog.tsx` (juga dipakai modal konfirmasi).
+- Semua modal kini di tengah layar: preflight Tailwind membuang `margin: auto` bawaan dialog.
+- Di ponsel tabel bergulir di dalam panelnya, halaman tidak melebar. Dokumen: kolom Pemilik dipecah jadi Perusahaan dan Kendaraan.
+- Docs: STATUS (data master, Kendaraan).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 32 cek (tabel, modal tambah/ubah, galat di modal, klik di luar, posisi, ponsel) |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                                                  |
+| unit test                                                   | pass, kecuali 5 test logger Windows (T-30)                                            |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010.
+
+**4. Next**
+
+- T-33: Proses menulis outbox.
+
 ## 2026-11-05 · web · Bongkar dan QC mencatat petugas
 
 **1. Result**

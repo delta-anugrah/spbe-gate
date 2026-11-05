@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
 
+import { FormDialog } from "@/components/form-dialog";
 import { type Company, type Document, type DocumentType, edge, type Vehicle } from "@/lib/api";
+import { useSubmit } from "@/lib/use-submit";
 
 import { type DocumentForm, useDocumentForm } from "./document-form";
 
@@ -167,47 +168,34 @@ function Validity({ f }: { f: DocumentForm }) {
 interface AddDocumentProps {
   companies: Company[];
   vehicles: Vehicle[];
+  notice: string | null;
   onSaved: (d: Document) => Promise<void>;
   onError: (e: unknown) => void;
+  onClose: () => void;
 }
 
 /** A new SPA, LO, DO, SPP or BPPK, valid for whole days in WIB. */
-export function AddDocument({ companies, vehicles, onSaved, onError }: AddDocumentProps) {
+export function AddDocument(props: AddDocumentProps) {
   const t = useTranslations("documents");
-  const f = useDocumentForm(companies, vehicles);
-  const [saving, setSaving] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const d = await edge.createDocument(f.body());
-      f.clear();
-      await onSaved(d);
-    } catch (err) {
-      onError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
-
+  const f = useDocumentForm(props.companies, props.vehicles);
+  const { saving, submit } = useSubmit(props.onError);
+  const save = () => submit(async () => props.onSaved(await edge.createDocument(f.body())));
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>{t("addTitle")}</h2>
-      </div>
-      <p className="hint">{t("addHint")}</p>
-      <form onSubmit={(e) => void submit(e)}>
-        <fieldset disabled={saving}>
-          <TypeNumber f={f} />
-          {f.spa ? <SkidTank f={f} /> : <CompanyVehicle f={f} />}
-          <ProductQty f={f} />
-          <Validity f={f} />
-          <button type="submit" className="primary" disabled={!f.ready}>
-            {saving ? t("saving") : t("save")}
-          </button>
-        </fieldset>
-      </form>
-    </section>
+    <FormDialog
+      title={t("addTitle")}
+      hint={t("addHint")}
+      notice={props.notice}
+      saving={saving}
+      onSubmit={() => void save()}
+      onClose={props.onClose}
+    >
+      <TypeNumber f={f} />
+      {f.spa ? <SkidTank f={f} /> : <CompanyVehicle f={f} />}
+      <ProductQty f={f} />
+      <Validity f={f} />
+      <button type="submit" className="primary" disabled={!f.ready}>
+        {saving ? t("saving") : t("save")}
+      </button>
+    </FormDialog>
   );
 }

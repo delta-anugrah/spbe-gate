@@ -115,7 +115,12 @@
     "deactivate": "Nonaktifkan",
     "confirmDeactivate": "Nonaktifkan {name} ({code})?",
     "deactivateHint": "Petugas ini langsung tidak bisa masuk lagi, termasuk sesi yang sedang terbuka.",
-    "deactivated": "{name} dinonaktifkan"
+    "deactivated": "{name} dinonaktifkan",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "role": "Peran"
+    }
   },
   "companyKind": {
     "TRANSPORTER": "Transportir",
@@ -338,7 +343,6 @@
     "listTitle": "Perusahaan terdaftar",
     "count": "{count} perusahaan",
     "empty": "Belum ada perusahaan.",
-    "usage": "{vehicles} kendaraan · {crews} crew · {documents} dokumen aktif",
     "rename": "Ubah nama",
     "renameTitle": "Ubah nama {name}",
     "saveName": "Simpan nama",
@@ -346,14 +350,22 @@
     "remove": "Hapus",
     "confirmRemove": "Hapus perusahaan {name}?",
     "removeHint": "Hanya bisa dihapus bila tidak punya kendaraan, crew, atau dokumen aktif.",
-    "removed": "Perusahaan {name} dihapus"
+    "removed": "Perusahaan {name} dihapus",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "kind": "Jenis",
+      "vehicles": "Kendaraan",
+      "crews": "Crew",
+      "documents": "Dokumen aktif"
+    }
   },
   "vehicles": {
     "title": "Kendaraan",
     "subtitle": "Plat nomor dan tag RFID",
     "savedWithTag": "{plate} terdaftar dengan tag RFID {epc}",
     "savedNoTag": "{plate} terdaftar, tag RFID belum diisi",
-    "addTitle": "Daftar kendaraan",
+    "addTitle": "Tambah kendaraan",
     "addHint": "Plat boleh ditulis bebas (mis. b9123kxa), disimpan dalam format plat Indonesia. Kode tag RFID boleh dikosongkan dan diisi nanti.",
     "platePlaceholder": "Nomor plat, mis. B 9123 KXA",
     "plate": "Nomor plat",
@@ -387,18 +399,26 @@
     "statusActive": "Aktif",
     "kir": "KIR berlaku sampai",
     "capacity": "Kapasitas ({unit})",
-    "capacityLine": "Kapasitas {capacity} {unit}",
+    "capacityLine": "{capacity} {unit}",
     "saveDetails": "Simpan data",
-    "cancelEdit": "Batal",
     "detailsSaved": "Data {plate} disimpan",
-    "noKir": "KIR belum diisi",
-    "kirUntil": "KIR s.d. {day}",
-    "kirExpired": "KIR habis {day}",
+    "noKir": "Belum diisi",
+    "kirUntil": "s.d. {day}",
+    "kirExpired": "Habis {day}",
     "loseTag": "Tag hilang",
     "tagLostBadge": "Tag hilang, isi tag baru",
     "confirmLoseTag": "Tag RFID {plate} hilang?",
     "loseTagHint": "Tag ini tidak dikenali gate lagi. Isi tag baru sesudahnya.",
-    "tagLost": "Tag RFID {plate} ditandai hilang"
+    "tagLost": "Tag RFID {plate} ditandai hilang",
+    "col": {
+      "plate": "Plat",
+      "type": "Jenis",
+      "company": "Perusahaan",
+      "tag": "Tag RFID",
+      "kir": "KIR",
+      "capacity": "Kapasitas",
+      "status": "Status"
+    }
   },
   "documents": {
     "title": "Dokumen",
@@ -431,22 +451,31 @@
     "listTitle": "Daftar dokumen",
     "count": "{count} dokumen",
     "empty": "Belum ada dokumen.",
-    "allTrucks": "semua truk",
-    "ownerLine": "{company} · {vehicle}",
-    "amountLine": "{qty} {unit} {product} · {from} – {to}",
+    "allTrucks": "Semua truk",
+    "amountLine": "{qty} {unit} {product}",
     "state": {
       "CANCELLED": "Dibatalkan",
       "CONSUMED": "Selesai",
       "IN_USE": "Sedang dipakai",
       "NOT_YET": "Belum berlaku",
       "EXPIRED": "Kedaluwarsa",
-      "ACTIVE": "Aktif, bisa dipakai di gate"
+      "ACTIVE": "Aktif"
     },
     "cancel": "Batalkan",
     "confirmCancel": "Batalkan {type} {number}?",
     "cancelHint": "Dokumen ini tidak bisa dipakai di gate lagi.",
     "cancelConfirm": "Batalkan dokumen",
-    "cancelled": "{type} {number} dibatalkan"
+    "cancelled": "{type} {number} dibatalkan",
+    "validityLine": "{from} – {to}",
+    "col": {
+      "type": "Jenis",
+      "number": "Nomor",
+      "company": "Perusahaan",
+      "vehicle": "Kendaraan",
+      "amount": "Jumlah",
+      "validity": "Berlaku",
+      "status": "Status"
+    }
   },
   "logbook": {
     "title": "Logbook",

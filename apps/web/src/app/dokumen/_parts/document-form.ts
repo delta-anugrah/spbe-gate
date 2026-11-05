@@ -65,10 +65,6 @@ export function useDocumentForm(companies: Company[], vehicles: Vehicle[]) {
     valid_from: `${from}T00:00:00+07:00`, // whole days, WIB
     valid_to: `${to}T23:59:59+07:00`,
   });
-  const clear = () => {
-    setNumber("");
-    setQty("");
-  };
   return {
     type,
     setType,
@@ -86,7 +82,6 @@ export function useDocumentForm(companies: Company[], vehicles: Vehicle[]) {
     ...c,
     ready,
     body,
-    clear,
   };
 }
 

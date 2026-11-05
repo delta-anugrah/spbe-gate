@@ -16,6 +16,7 @@ export default function StaffPage() {
   const t = useTranslations("staffPage");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
 
   const reload = useCallback(async () => setStaff(await edge.staff()), []);
@@ -28,6 +29,7 @@ export default function StaffPage() {
   }, [errorText]);
 
   async function saved(s: Staff) {
+    setAdding(false);
     setNotice(t("saved", { name: s.name, code: s.code }));
     await reload();
   }
@@ -35,10 +37,23 @@ export default function StaffPage() {
   return (
     <Shell view="staff" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
-      <div className="columns">
-        <AddStaff onSaved={saved} onError={(e) => setNotice(errorText(e))} />
-        <StaffList staff={staff} reload={reload} onNotice={setNotice} />
-      </div>
+      <StaffList
+        staff={staff}
+        reload={reload}
+        onNotice={setNotice}
+        onAdd={() => {
+          setNotice(null);
+          setAdding(true);
+        }}
+      />
+      {adding && (
+        <AddStaff
+          notice={notice}
+          onSaved={saved}
+          onError={(e) => setNotice(errorText(e))}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </Shell>
   );
 }

@@ -118,7 +118,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
 - Ubah data: status (diblokir = ditahan di gate, `VEHICLE_BLOCKED`), KIR berlaku sampai (lewat
   tanggalnya = ditahan, `KIR_EXPIRED`), kapasitas (kg untuk skid tank, tabung utuh untuk truk agen).
-  Kartu kendaraan menampilkan KIR habis, berlaku, atau belum diisi.
+  Tabel kendaraan menampilkan KIR habis, berlaku, atau belum diisi.
 - Tag hilang: tag aktif jadi `LOST` dan tidak dikenali gate lagi; isi tag baru sesudahnya.
 - Kendaraan yang didaftarkan langsung berstatus _Terdaftar_ di halaman Plat saat platnya terbaca.
 
@@ -152,6 +152,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master) yang bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`), header tetap terlihat saat
   scroll dengan status database dan kamera wajah serta jam WIB. Di ponsel menu jadi baris di atas.
+- Data master (Perusahaan, Kendaraan, Dokumen, Petugas): daftarnya berupa tabel; tambah dan ubah data
+  lewat modal dari tombol di kepala tabel, pesan gagal simpan tampil di dalam modal. Modal form tertutup
+  lewat Batal atau Esc saja, klik di luar tidak membuang isian.
 
 ## Angka terukur (laptop dev, CPU)
 
