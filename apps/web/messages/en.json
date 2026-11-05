@@ -60,7 +60,10 @@
       "tank": "Skid tank",
       "truck": "Agent truck",
       "gateLive": "Live gate"
-    }
+    },
+    "account": "Account",
+    "toDark": "Dark mode",
+    "toLight": "Light mode"
   },
   "camera": {
     "camera": "Camera",
@@ -242,7 +245,8 @@
     "NOT_IDENTIFYING": "The lane is not identifying a vehicle (press Vehicle passed first)",
     "PROCESS_DOWN": "The edge's processing service (cameras, ANPR, face, lanes) cannot be reached",
     "unknown": "Something went wrong ({code})",
-    "unreachable": "The edge cannot be reached"
+    "unreachable": "The edge cannot be reached",
+    "CURRENT_PIN_WRONG": "The current PIN is wrong"
   },
   "check": {
     "title": "Driver Face ID test",
@@ -755,5 +759,29 @@
       "full": "The bed is full: {max} cylinders at most",
       "sign": "LPG 3 KG AGENT"
     }
+  },
+  "account": {
+    "title": "Account",
+    "subtitle": "Profile, look and PIN",
+    "profile": "Profile",
+    "code": "Code",
+    "name": "Name",
+    "role": "Role",
+    "look": "Look",
+    "lookHint": "Kept on this device.",
+    "themes": {
+      "system": "Follow the system",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "pinTitle": "Change PIN",
+    "pinHint": "Type the current PIN, then the new one twice.",
+    "current": "Current PIN",
+    "next": "New PIN",
+    "again": "New PIN again",
+    "mismatch": "The new PINs differ",
+    "save": "Save PIN",
+    "saving": "Saving…",
+    "saved": "PIN changed. Use the new one next time you sign in."
   }
 }

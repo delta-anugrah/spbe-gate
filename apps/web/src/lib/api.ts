@@ -213,6 +213,8 @@ export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
   logout: () => call<void>("/auth/logout", { method: "POST" }),
   me: () => call<Staff>("/auth/me"),
+  changeOwnPin: (current: string, pin: string) =>
+    call<void>("/auth/pin", send("PUT", { current, pin })),
   staff: () => call<Staff[]>("/staff"),
   createStaff: (body: { name: string; role: StaffRole; pin: string }) =>
     call<Staff>("/staff", send("POST", body)),

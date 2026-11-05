@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
 import { edge, type Staff } from "@/lib/api";
@@ -10,7 +11,10 @@ import { GATE_KEEPER_PAGES } from "@/lib/pages";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { usePoll } from "@/lib/use-poll";
 
+import { ThemeToggle } from "./theme-toggle";
 import { GROUPS, type View, VIEWS } from "./views";
+
+type ShellView = View | "account"; // the account page is opened from the staff menu, not the sidebar
 
 const CLOCK_TICK_MS = 15_000;
 const HEALTH_POLL_MS = 10_000;
@@ -98,7 +102,7 @@ const mayOpen = (staff: Staff | null, href: string): boolean =>
   staff?.role === "SITE_SUPERVISOR" || GATE_KEEPER_PAGES.includes(href);
 
 interface SidebarProps {
-  view: View;
+  view: ShellView;
   folded: boolean;
   onFold: () => void;
   staff: Staff | null;
@@ -174,7 +178,9 @@ function StaffMenu({ staff }: { staff: Staff | null }) {
   const signOut = () => void edge.logout().finally(() => window.location.assign("/login"));
   return (
     <span className="status">
-      {t("staff", { name: staff.name, role: roles(staff.role) })}
+      <Link href="/akun" className="staff-link" title={t("account")}>
+        {t("staff", { name: staff.name, role: roles(staff.role) })}
+      </Link>
       <button type="button" onClick={signOut}>
         {t("logout")}
       </button>
@@ -193,13 +199,14 @@ function StatusRow({ staff }: { staff: Staff | null }) {
         <Status ok={camerasOk} label={t("faceCamera")} />
       </span>
       <Clock />
+      <ThemeToggle />
       <StaffMenu staff={staff} />
     </div>
   );
 }
 
 interface HeaderProps {
-  view: View;
+  view: ShellView;
   title: string;
   subtitle: string;
   staff: Staff | null;
@@ -229,7 +236,7 @@ export function Shell({
   subtitle,
   children,
 }: {
-  view: View;
+  view: ShellView;
   title: string;
   subtitle: string;
   children: ReactNode;

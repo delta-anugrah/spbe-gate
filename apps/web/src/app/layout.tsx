@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { ErrorReporter } from "@/components/error-reporter";
 import { FOLDED, SIDEBAR_COOKIE } from "@/lib/sidebar";
+import { THEME_COOKIE, themeOf } from "@/lib/theme";
 import { failLayoutOnTestSwitch } from "@/platform/test-only";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,9 +20,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   await failLayoutOnTestSwitch();
   const locale = await getLocale();
-  const folded = (await cookies()).get(SIDEBAR_COOKIE)?.value === FOLDED;
+  const jar = await cookies();
+  const folded = jar.get(SIDEBAR_COOKIE)?.value === FOLDED;
+  const theme = themeOf(jar.get(THEME_COOKIE)?.value);
   return (
-    <html lang={locale} data-sidebar={folded ? FOLDED : undefined}>
+    <html
+      lang={locale}
+      data-sidebar={folded ? FOLDED : undefined}
+      data-theme={theme === "system" ? undefined : theme}
+    >
       <body className="antialiased">
         <ErrorReporter />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>

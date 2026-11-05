@@ -157,11 +157,19 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (6–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
-- Gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
+- Gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID, Akun (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
   halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
 - Percobaan PIN dibatasi 5 per kode per 5 menit.
 - Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri).
+
+### Akun dan tampilan
+
+- Akun (/akun/, dibuka dari nama petugas di header): profil (kode, nama, peran), tampilan, dan ganti PIN
+  sendiri (PIN lama dicek, PIN baru dua kali; 5 percobaan per 5 menit).
+- Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
+  Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
+  skid tank diredupkan di mode gelap.
 
 ### Edge & tablet
 

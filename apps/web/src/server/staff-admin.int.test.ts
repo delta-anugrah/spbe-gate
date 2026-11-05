@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { signIn } from "./sign-in";
 import { findStaff } from "./staff";
-import { createStaff, deactivateStaff, listStaff, setPin } from "./staff-admin";
+import { changeOwnPin, createStaff, deactivateStaff, listStaff, setPin } from "./staff-admin";
 import { refusal, unique } from "./testing";
 
 const PIN = "112233";
@@ -37,6 +37,15 @@ describe("staff", () => {
     await setPin(db(), staff.id, { pin: NEW_PIN });
 
     expect(await refusal(signIn(db(), { code: staff.code, pin: PIN }))).toEqual([401, "WRONG_PIN"]);
+    expect(await signIn(db(), { code: staff.code, pin: NEW_PIN })).toEqual(staff);
+  });
+
+  it("lets a staff change its own PIN, only with its current one", async () => {
+    const staff = await createStaff(db(), gateKeeper());
+    const wrong = changeOwnPin(db(), staff.id, { current: NEW_PIN, pin: NEW_PIN });
+
+    expect(await refusal(wrong)).toEqual([422, "CURRENT_PIN_WRONG"]);
+    await changeOwnPin(db(), staff.id, { current: PIN, pin: NEW_PIN });
     expect(await signIn(db(), { code: staff.code, pin: NEW_PIN })).toEqual(staff);
   });
 

@@ -23,6 +23,8 @@ describe("who may do what", () => {
     expect(allowed("GATE_KEEPER", "GET", "/api/vehicles")).toBe(true);
     expect(allowed("GATE_KEEPER", "GET", "/gate")).toBe(true);
     expect(allowed("GATE_KEEPER", "GET", "/gate-langsung")).toBe(true);
+    expect(allowed("GATE_KEEPER", "GET", "/akun")).toBe(true);
+    expect(allowed("GATE_KEEPER", "PUT", "/api/auth/pin")).toBe(true);
   });
 
   it("keeps the data, the crews and the staff for a supervisor", () => {

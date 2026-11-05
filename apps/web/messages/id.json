@@ -60,7 +60,10 @@
       "tank": "Skid tank",
       "truck": "Truk agen",
       "gateLive": "Gate langsung"
-    }
+    },
+    "account": "Akun",
+    "toDark": "Mode gelap",
+    "toLight": "Mode terang"
   },
   "camera": {
     "camera": "Kamera",
@@ -242,7 +245,8 @@
     "NOT_IDENTIFYING": "Lajur sedang tidak mengenali kendaraan (tekan Kendaraan lewat dulu)",
     "PROCESS_DOWN": "Layanan proses edge (kamera, ANPR, wajah, lajur) tidak bisa dihubungi",
     "unknown": "Terjadi kesalahan ({code})",
-    "unreachable": "Edge tidak bisa dihubungi"
+    "unreachable": "Edge tidak bisa dihubungi",
+    "CURRENT_PIN_WRONG": "PIN lama salah"
   },
   "check": {
     "title": "Uji Face ID Driver",
@@ -755,5 +759,29 @@
       "full": "Bak penuh: paling banyak {max} tabung",
       "sign": "AGEN LPG 3 KG"
     }
+  },
+  "account": {
+    "title": "Akun",
+    "subtitle": "Profil, tampilan dan PIN",
+    "profile": "Profil",
+    "code": "Kode",
+    "name": "Nama",
+    "role": "Peran",
+    "look": "Tampilan",
+    "lookHint": "Disimpan di perangkat ini.",
+    "themes": {
+      "system": "Ikuti sistem",
+      "light": "Terang",
+      "dark": "Gelap"
+    },
+    "pinTitle": "Ganti PIN",
+    "pinHint": "Masukkan PIN lama, lalu PIN baru dua kali.",
+    "current": "PIN lama",
+    "next": "PIN baru",
+    "again": "Ulangi PIN baru",
+    "mismatch": "PIN baru tidak sama",
+    "save": "Simpan PIN",
+    "saving": "Menyimpan…",
+    "saved": "PIN diganti. Pakai PIN baru saat masuk berikutnya."
   }
 }

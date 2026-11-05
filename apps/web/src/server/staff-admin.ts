@@ -1,11 +1,12 @@
 import "server-only";
 
-import { hash } from "@node-rs/argon2";
-import { newId } from "@spbe-gate/core";
+import { hash, verify } from "@node-rs/argon2";
+import { newId, systemClock } from "@spbe-gate/core";
 import type { Pool } from "pg";
 import { z } from "zod";
 
 import type { Staff, StaffRole } from "../lib/api";
+import { createRateLimiter } from "../platform/rate-limit";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
@@ -17,6 +18,11 @@ const NAME_MIN = 3;
 const NAME_MAX = 100;
 
 export const pinIn = z.object({ pin: z.string().regex(PIN) });
+export const ownPinIn = pinIn.extend({ current: z.string().regex(PIN) });
+
+const TRIES = 5;
+const TRY_WINDOW_MS = 300_000; // 5 minutes, as at sign-in
+const pinTries = createRateLimiter({ limit: TRIES, windowMs: TRY_WINDOW_MS, clock: systemClock });
 export const staffIn = pinIn.extend({
   name: z.string().trim().min(NAME_MIN).max(NAME_MAX),
   role: z.enum(["GATE_KEEPER", "SITE_SUPERVISOR"]),
@@ -45,6 +51,21 @@ export async function setPin(pool: Pool, id: string, input: z.infer<typeof pinIn
   const sql = `UPDATE users SET pin_hash = $2, updated_at = now() WHERE id = $1 AND ${IN_SERVICE}`;
   if ((await pool.query(sql, [id, await hash(input.pin)])).rowCount === 0)
     throw new Problem(HTTP.NOT_FOUND, "STAFF_NOT_FOUND");
+}
+
+/** The signed-in staff's new PIN, once its current one checks out: 422 CURRENT_PIN_WRONG, 429 TOO_MANY_TRIES past 5 tries in 5 minutes. */
+export async function changeOwnPin(
+  pool: Pool,
+  id: string,
+  input: z.infer<typeof ownPinIn>,
+): Promise<void> {
+  if (!pinTries.allow(id)) throw new Problem(HTTP.TOO_MANY, "TOO_MANY_TRIES");
+  const sql = `SELECT pin_hash FROM users WHERE id = $1 AND ${IN_SERVICE}`;
+  const [row] = (await pool.query<{ pin_hash: string }>(sql, [id])).rows;
+  if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "STAFF_NOT_FOUND");
+  if (!(await verify(row.pin_hash, input.current)))
+    throw new Problem(HTTP.UNPROCESSABLE, "CURRENT_PIN_WRONG");
+  await setPin(pool, id, input);
 }
 
 /** Switched off (soft delete): it no longer signs in and its open session stops at once; never oneself. */

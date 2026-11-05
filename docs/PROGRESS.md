@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Mode gelap dan terang, halaman Akun
+
+**1. Result**
+
+- Mode gelap dan terang: setiap token warna punya pasangan gelap (`light-dark()`); tombol matahari/bulan di header, pilihan Ikuti sistem / Terang / Gelap di Akun; disimpan per perangkat (cookie `theme`, dibaca saat render, tanpa kedip). Latar skid tank diredupkan di mode gelap.
+- Halaman Akun (/akun, dari nama petugas di header, semua peran): profil, tampilan, ganti PIN sendiri lewat `PUT /api/auth/pin` (PIN lama dicek dengan argon2, 422 `CURRENT_PIN_WRONG`, 5 percobaan per 5 menit).
+- Docs: STATUS (Akun dan tampilan, peran), SPEC-EDGE §7 (route, peran).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `make test-web-db`                                          | pass: 31 test (ganti PIN sendiri: PIN lama salah ditolak, benar mengganti)                |
+| `vitest` access                                             | pass: gate keeper boleh /akun dan PUT /api/auth/pin                                       |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: tombol gelap/terang, tetap sesudah muat ulang, Ikuti sistem, PIN lama salah ditolak |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                                                      |
+
+**3. Needed from you**
+
+- [ ] Review di http://localhost:8010 (tombol matahari/bulan di header, nama Anda membuka Akun).
+
+**4. Next**
+
+- Tampilan disimpan per perangkat; simpan per akun bila petugas berpindah tablet.
+
 ## 2026-11-05 · web · Nama halaman Face ID
 
 **1. Result**

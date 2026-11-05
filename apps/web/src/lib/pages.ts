@@ -5,5 +5,6 @@ export const GATE_KEEPER_PAGES: readonly string[] = [
   "/gate-langsung",
   "/proses",
   "/logbook",
+  "/akun",
 ];
 export const GATE_KEEPER_HOME = "/gate";
