@@ -1,0 +1,18 @@
+name: exit_receiving_happy
+site: SPBE-DEMO
+lane: OUT-1
+seed: fixtures/seed_basic.yaml
+given:
+  inside: { plate: "B 9123 KXA", unloading: true }
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -47 } }
+  - { at: 0.5, anpr: { plate: "B 9123 KXA", conf: 0.92 } }
+  - { at: 2.0, tablet.exit_qty: {} }
+  - { at: 4.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: COMPLETED, flow: RECEIVING }
+  transaction: { kind: GR, qty: 15000, variance: 0 }
+  outcome: PASSED

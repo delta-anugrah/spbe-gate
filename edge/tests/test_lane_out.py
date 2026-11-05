@@ -27,7 +27,7 @@ FILLED = VisitRef(uuid.uuid4(), "DISPATCH", LO, unloading_done=False, qc_done=Tr
 
 
 def lane(enforcement: str = "block") -> LaneOut:
-    return LaneOut(Rules(enforcement, False, identify_s=6, checklist_s=300))
+    return LaneOut(Rules(enforcement, False, identify_s=6, checklist_s=300, face_s=15))
 
 
 def at(s: float) -> datetime:

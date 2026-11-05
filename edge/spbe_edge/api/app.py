@@ -82,6 +82,7 @@ def create_app_from_env() -> FastAPI:
         for lane in cfg.lanes:  # an RTSP camera grabs from now on; a webcam waits for a reader
             if lane.face_camera is not None:
                 services.cameras.get(lane.face_camera)
+        lanes.start_lanes(services)  # on the bus from the start, not only once the tablet asks
         yield
         await lanes.stop_lanes(services)  # their background reads use the cameras and the DB
         services.cameras.stop()

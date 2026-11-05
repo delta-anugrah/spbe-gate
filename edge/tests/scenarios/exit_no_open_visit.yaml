@@ -1,0 +1,13 @@
+name: exit_no_open_visit
+site: SPBE-DEMO
+lane: OUT-1
+seed: fixtures/seed_basic.yaml
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D02", rssi: -50 } }
+  - { at: 0.5, anpr: { plate: "B 9124 KXA", conf: 0.9 } }
+expect:
+  final_state: HOLD
+  barrier_opened: false
+  holds: [NO_OPEN_VISIT]
+  visit: null

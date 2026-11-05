@@ -49,7 +49,7 @@ Newest first. Every entry follows this format:
 
 **4. Next**
 
-- T-33 (track edge): checklist dan override juga mencatat `x-staff-id`.
+- T-34 (track edge): checklist dan override juga mencatat `x-staff-id`.
 
 ## 2026-11-04 · web · Halaman Petugas
 
@@ -74,7 +74,7 @@ Newest first. Every entry follows this format:
 
 **4. Next**
 
-- T-33 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
+- T-34 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
 - Bongkar/QC di halaman Proses mencatat petugas (`user_id`).
 
 ## 2026-11-04 · web · Login petugas (PIN) dan peran
@@ -85,7 +85,7 @@ Newest first. Every entry follows this format:
 - Peran di `apps/web/src/server/access.ts`: gate keeper (Gate, Proses, Logbook, Absen; mengubah lajur, bongkar/QC, cek wajah, kamera, ANPR) dan supervisor (semua). Untuk /api proxy juga mengecek ke DB, jadi petugas yang dinonaktifkan langsung tertolak.
 - Proxy meneruskan id petugas ke layanan proses (`x-staff-id`, kiriman klien dibuang); /api punya matcher sendiri supaya header prefetch tidak bisa melewati cek.
 - Env baru `SESSION_SECRET` dan `SUPERVISOR_PIN` (supervisor pertama SPV-001).
-- Docs: SPEC-EDGE §7 (Auth), STATUS, README, TODO (T-3, T-21, T-31, T-33).
+- Docs: SPEC-EDGE §7 (Auth), STATUS, README, TODO (T-3, T-21, T-31, T-34).
 
 **2. Tests**
 
@@ -104,7 +104,7 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Halaman Petugas (tambah, ganti PIN, nonaktifkan).
-- T-33 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
+- T-34 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
 
 **Decisions**
 
@@ -198,6 +198,71 @@ Newest first. Every entry follows this format:
 
 - Kode perusahaan dibuat otomatis per jenis, seperti kode crew; kode perusahaan yang dihapus tidak dipakai lagi (kolom `code` unik untuk semua baris).
 - Jenis perusahaan tidak bisa diubah: kendaraan dan crew sudah dicek terhadap jenisnya.
+
+## 2026-11-04 · edge · M3 orchestrator di atas bus (T-20)
+
+**1. Result**
+
+- `edge/spbe_edge/orchestrator/controller.py`: satu controller per lajur, menggantikan service di `edge/spbe_edge/api/lanes.py` (sekarang hanya HTTP). Input dari tablet dan dari bus (rfid, loop, anpr, face); timeout berjalan di jam edge.
+- Satu event = satu transaksi DB: attempt, visit, gate_events, checklist, override, transaksi GR/GI dan outbox-nya bersama (`edge/spbe_edge/db/outbox.py`: kind = tabel, payload = isi baris). Gagal di tengah: tidak ada yang tercatat, lajur kembali ke keadaan sebelumnya.
+- Bus: snapshot `state` (retained, sama dengan GET /lanes/{lane} + `attempt_id`), alert saat HOLD dan BARRIER_STUCK, face/request, barrier/cmd; semuanya setelah commit.
+- Cek wajah dan baca plat jadi service bus: `edge/spbe_edge/vision/face/service.py` (M5 selesai), `edge/spbe_edge/vision/anpr/service.py` (publish `anpr`, M6).
+- 16 skenario SPEC-EDGE §9 di `edge/tests/scenarios/`, runner `edge/spbe_edge/sim/scenario.py` (device sim, jam palsu, menunggu DB nyata tiap 0,1 s), `tools/sim.py run <skenario>` untuk demo.
+- Docs: SPEC-EDGE §2 (payload anpr, face, state), §4.3 (transaksi + format outbox), §7, §9; TASKS (M3, M5, M6), STATUS, README, TODO (T-33 baru).
+
+**2. Tests**
+
+| Check                                                 | Result                                           |
+| ----------------------------------------------------- | ------------------------------------------------ |
+| `make test-edge`                                      | pass: ruff, mypy, 315 tests                      |
+| coverage (pytest-cov sekali jalan, branch)            | orchestrator 92% (controller 90%, lane_in 94%)   |
+| `tools/sim.py run plate_rfid_mismatch_override_allow` | PASS, langkah lajur tercetak per detik           |
+| Uji app berjalan (web :8020 -> edge :8002)            | pass: 2 pass lajur IN, logbook web, baris outbox |
+
+**3. Needed from you**
+
+- [ ] OQ #17 (RFID tanpa loop) tetap terbuka.
+
+**4. Next**
+
+- M4: WebSocket untuk snapshot `state` (tablet masih polling), login PIN.
+- M7: driver device asli; `/api/sim/{lane}` untuk device sim di app.
+
+**Decisions**
+
+- Cek wajah dan baca plat lewat bus (service sendiri), bukan dipanggil lajur langsung: sesuai SPEC-EDGE §2, dan skenario bisa menyuntik hasilnya.
+- Outbox: satu baris per perubahan, berisi isi baris saat itu; pusat meng-upsert per id, event_id menjaga idempotensi.
+
+## 2026-11-04 · edge · M2 bus & device sim (T-19)
+
+**1. Result**
+
+- `edge/spbe_edge/bus.py`: bus in-process bertipe (pydantic) per lajur; topik retained memberi nilai terakhirnya ke subscriber baru. Topik device di `edge/spbe_edge/topics.py` (rfid, loop, barrier/cmd, barrier/state, alert).
+- `edge/spbe_edge/clock.py`: `SystemClock` dan `FakeClock` (waktu maju hanya lewat `advance`, untuk test dan simulator).
+- Interface `RfidReader` dan `IoModule` di `edge/spbe_edge/devices/base.py`, sim-nya `edge/spbe_edge/devices/rfid_sim.py` (tag disuntik) dan `edge/spbe_edge/devices/io_sim.py` (coil dan input di memori).
+- `edge/spbe_edge/devices/rfid.py`: aturan RFID §3.3 (min_rssi, dedup 2 s, lajur dengan RSSI tertinggi dalam 500 ms) dan pompa reader ke bus.
+- `edge/spbe_edge/devices/io.py`: loop dipoll tiap 100 ms dengan debounce 200 ms; palang dibuka dengan pulse; close ditolak saat loop occupied, belum stabil clear atau tidak terbaca (alert `BARRIER_CLOSE_BLOCKED`).
+- Lajur gate (`edge/spbe_edge/api/lanes.py`) belum memakainya: itu M3.
+- Docs: SPEC-EDGE §3.2–3.4 (letak aturan, arti dedup, tie-break, kapan close ditolak), OQ #17, TASKS, STATUS, README, TODO.
+
+**2. Tests**
+
+| Check            | Result                                |
+| ---------------- | ------------------------------------- |
+| `make test-edge` | pass: ruff, mypy, 291 tests (32 baru) |
+
+**3. Needed from you**
+
+- [ ] Jawab OQ #17: read RFID tanpa loop occupied memulai attempt atau tidak.
+
+**4. Next**
+
+- M3 (T-20): lajur gate memakai bus, device sim dan `Clock`; 16 skenario YAML.
+
+**Decisions**
+
+- Polling dan debounce loop di `edge/spbe_edge/devices/io.py`, bukan di tiap driver: driver Modbus (M7) cukup membaca dan menulis coil/input.
+- Topik anpr, face, face/request dan state diberi tipe bersama service yang menerbitkannya (M6, M5, M3).
 
 ## 2026-11-04 · web · Data ke Next.js (T-2)
 

@@ -11,11 +11,12 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Next
 
-- [ ] T-33 **Track edge:** catat petugas di checklist dan override: layanan proses menerima `x-staff-id` dari proxy web app dan menyimpannya sebagai `user_id` (`edge/spbe_edge/api/lanes.py`)
+- [ ] T-34 **Track edge:** catat petugas di checklist dan override: layanan proses menerima `x-staff-id` dari proxy web app dan menyimpannya sebagai `user_id` (`edge/spbe_edge/api/lanes.py`)
 - [ ] T-31 `make e2e`: halaman memanggil /api, jadi Playwright perlu edge uji (kamera dari foto, Postgres sementara) di webServer; Chromium Playwright belum terpasang di laptop dev; tes juga perlu masuk dulu (petugas uji)
 - [ ] T-5 **Absen dicatat sebagai apa?** Halaman Absen hanya menampilkan hasil cek, belum menyimpan riwayat. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya ikut tersinkron ke pusat
 - [ ] T-6 **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-7 **Integrasi kode:** `main` baru berisi blueprint; perbarui `main` dari `dev` (PR) saat siap
+- [ ] T-33 Halaman Proses (web) menulis parameter bongkar dan QC tanpa baris outbox, jadi belum ikut sync ke pusat (M8): tulis outbox di transaksi yang sama, seperti lajur gate (`edge/spbe_edge/db/outbox.py`, SPEC-EDGE §4.3)
 - [ ] T-8 **RFID di gate:** kapan mulai membaca tag dari reader di lajur (M2 `rfid_sim`, M7 Chainway UR4)? Kode tag sudah bisa didaftarkan di halaman Kendaraan
 - [ ] T-9 Open questions #1–#11, #14–#16: protokol Chainway UR4, format dokumen SPA/LO dari ERP, jumlah lajur, auto-close palang, retensi foto, hosting pusat, kg Good Received, penyimpanan tanda tangan QC, aturan kendaraan diblokir/KIR/SIM ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-10 **Tanda tangan QC** (OQ #15): belum ikut sync ke pusat, belum ada retensi, belum bisa dilihat ulang di tablet
@@ -30,10 +31,8 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Later
 
-- [ ] T-19 **M2:** event bus, `rfid_sim`, `io_sim`, aturan RFID, safety palang di driver IO, `Clock` ([TASKS](TASKS.md))
-- [ ] T-20 **M3:** 16 skenario YAML + simulator (tools/sim.py), outbox dalam transaksi yang sama ([TASKS](TASKS.md))
 - [ ] T-21 **M4:** Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint tulis ([TASKS](TASKS.md))
-- [ ] T-22 **M5:** service face lewat bus; **M6:** publish `anpr` ke bus, mode `camera_http` ([TASKS](TASKS.md))
+- [ ] T-22 **M6:** mode `camera_http` (ANPR on-camera lewat POST /anpr/hook/{lane}) ([TASKS](TASKS.md))
 - [ ] T-23 **M7:** driver RTSP, Modbus TCP, Chainway UR4, health per device ([TASKS](TASKS.md))
 - [ ] T-24 **M8:** sync edge ↔ pusat (outbox uplink, downlink master dan dokumen) ([TASKS](TASKS.md))
 - [ ] T-25 **M9:** API pusat (sync, admin, KPI, RBAC, ERP mock) ([TASKS](TASKS.md))

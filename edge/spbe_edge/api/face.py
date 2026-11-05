@@ -15,7 +15,6 @@ from typing import Annotated, Literal
 
 import cv2
 import numpy as np
-from cryptography.exceptions import InvalidTag
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -29,8 +28,9 @@ from spbe_edge.db.models import Company, Crew, FaceTemplate
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
 from spbe_edge.vision.face.base import Embedding, FaceEngine
-from spbe_edge.vision.face.crypto import decrypt_template, encrypt_template
+from spbe_edge.vision.face.crypto import encrypt_template
 from spbe_edge.vision.face.enroll import EnrollError, Template, enroll
+from spbe_edge.vision.face.templates import TemplateKeyMismatch, load_templates
 from spbe_edge.vision.face.verifier import FrameAnalysis, analyze_frame, verify
 
 router = APIRouter()
@@ -248,27 +248,10 @@ def _decode(data: bytes) -> Image:
 async def _candidates(
     s: AsyncSession, svc: Services, crew_ids: Sequence[uuid.UUID] | None
 ) -> dict[str, list[Embedding]]:
-    q = (
-        select(FaceTemplate)
-        .join(Crew, Crew.id == FaceTemplate.crew_id)
-        .where(
-            FaceTemplate.model_name == svc.face.embedder.name,
-            FaceTemplate.deleted_at.is_(None),
-            Crew.deleted_at.is_(None),
-            Crew.status == "ACTIVE",
-            Crew.consent_at.is_not(None),
-        )
-    )
-    if crew_ids is not None:
-        q = q.where(FaceTemplate.crew_id.in_(crew_ids))
-    out: dict[str, list[Embedding]] = {}
-    for t in await s.scalars(q):
-        try:
-            plain = decrypt_template(t.embedding_enc, svc.face_key, t.crew_id)
-        except InvalidTag as e:  # wrong FACE_TEMPLATE_KEY, or a tampered row
-            raise _problem(500, "TEMPLATE_KEY_MISMATCH") from e
-        out.setdefault(str(t.crew_id), []).append(np.frombuffer(plain, np.float32))
-    return out
+    try:
+        return await load_templates(s, svc.face.embedder.name, svc.face_key, crew_ids)
+    except TemplateKeyMismatch as e:
+        raise _problem(500, "TEMPLATE_KEY_MISMATCH") from e
 
 
 @router.get("/crews")

@@ -84,17 +84,17 @@ face:
 
 Prefix: `lane/{lane}/`
 
-| Topic         | Publisher    | Payload                                                                         |
-| ------------- | ------------ | ------------------------------------------------------------------------------- |
-| `rfid`        | devices/rfid | `{event_id, ts, epc, antenna, rssi}`                                            |
-| `loop`        | devices/io   | `{event_id, ts, state: "occupied"\|"clear"}`                                    |
-| `anpr`        | vision/anpr  | `{event_id, ts, plate, conf, raw_text, frame_ref}`                              |
-| `face`        | vision/face  | `{event_id, ts, crew_id\|null, score, live_score, quality, frame_ref}`          |
-| face/request  | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}`                          |
-| barrier/cmd   | orchestrator | `{event_id, action: "open"\|"close", reason}`                                   |
-| barrier/state | devices/io   | `{ts, state: "open"\|"closed"\|"fault"}`                                        |
-| `state`       | orchestrator | snapshot state lane (lihat §4.4); nilai terakhir disimpan untuk subscriber baru |
-| `alert`       | orchestrator | `{event_id, ts, code, message, severity}`                                       |
+| Topic         | Publisher    | Payload                                                                                                                                                                                      |
+| ------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rfid`        | devices/rfid | `{event_id, ts, epc, antenna, rssi}`                                                                                                                                                         |
+| `loop`        | devices/io   | `{event_id, ts, state: "occupied"\|"clear"}`                                                                                                                                                 |
+| `anpr`        | vision/anpr  | `{event_id, ts, plate, conf, raw_text, frame_ref, attempt_id}`; attempt_id = pass yang dibaca (null dari ANPR on-camera)                                                                     |
+| `face`        | vision/face  | `{event_id, ts, attempt_id, reason, crew_id\|null, score, live_score}`; reason `MATCH\|NO_MATCH\|NOT_LIVE\|NO_FACE\|TIMEOUT\|NO_CANDIDATES`. Tanpa frame: foto wajah tidak disimpan (UU PDP) |
+| face/request  | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}`                                                                                                                                       |
+| barrier/cmd   | orchestrator | `{event_id, action: "open"\|"close", reason}`                                                                                                                                                |
+| barrier/state | devices/io   | `{ts, state: "open"\|"closed"\|"fault"}`                                                                                                                                                     |
+| `state`       | orchestrator | snapshot lane (lihat §4.4), sama dengan jawaban GET /lanes/{lane}; nilai terakhir disimpan untuk subscriber baru                                                                             |
+| `alert`       | orchestrator | `{event_id, ts, code, message, severity}`                                                                                                                                                    |
 
 `frame_ref` = path relatif file JPEG di data/frames/YYYY/MM/DD/ (retensi default 90 hari).
 
@@ -131,18 +131,21 @@ class FrameSource(Protocol):
 | IO     | modbus_tcp.py — pymodbus; coil = relay palang, discrete input = loop. Poll input tiap 100 ms, publish hanya saat berubah (debounce 200 ms).                                                                                                                             | io_sim.py                                                                         |
 | Kamera | rtsp.py — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s; `driver: webcam` = kamera laptop/USB (`url` = index device, mis. `"0"`) untuk dev/demo, dibuka hanya selama ada yang membaca frame dan ditutup 5 s setelah baca terakhir | file_source.py — baca gambar/video dari folder                                    |
 
+Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menerapkan §3.3 lalu publish `rfid`; `edge/spbe_edge/devices/io.py` mem-poll loop tiap 100 ms (debounce 200 ms), menjalankan barrier/cmd dan menerapkan §3.4.
+
 ### 3.3 Aturan RFID
 
 - Map `(reader, antenna)` → lane dari config.
 - Buang read dengan `rssi < min_rssi`.
-- Dedup EPC yang sama di lane yang sama dalam 2 s.
-- Kalau 1 EPC terbaca di 2 lane dalam 500 ms → assign ke lane dengan RSSI tertinggi.
+- Dedup EPC yang sama di lane yang sama dalam 2 s: tag yang tetap terbaca diteruskan lagi tiap 2 s (OQ #17).
+- Kalau 1 EPC terbaca di 2 lane dalam 500 ms → assign ke lane dengan RSSI tertinggi (RSSI sama: read pertama). Karena itu read diteruskan 500 ms setelah terbaca.
 
 ### 3.4 Safety palang
 
-- `close` ditolak driver IO jika loop `occupied` (log warning, publish alert `BARRIER_CLOSE_BLOCKED`).
+- `close` ditolak driver IO jika loop `occupied` (log warning, publish alert `BARRIER_CLOSE_BLOCKED`); juga selama loop belum stabil clear (debounce) atau tidak terbaca.
 - Default barrier menutup sendiri (auto-close) setelah loop clear; orchestrator hanya kirim `open` pulse.
   Kalau barrier tipe tanpa auto-close, pakai `set_coil` hold + close setelah loop clear.
+- barrier/state = perintah terakhir yang berhasil (`fault` bila modul IO gagal); setelah `open` jadi `closed` begitu loop clear (auto-close, OQ #4).
 
 ---
 
@@ -216,6 +219,10 @@ OPENING → PASSING → tutup Visit (state=COMPLETED), buat Transaction GR/GI, d
 ### 4.3 Persistensi
 
 Setiap transisi → insert `gate_events` (`type=STATE_CHANGE`, from, to, reason, flags) + outbox.
+Satu event (bus atau tablet) = satu transaksi DB: barisnya, gate_events-nya dan outbox-nya bersama; bus baru menerima
+hasilnya (snapshot, alert, face/request, barrier/cmd) setelah commit. Outbox: kind = nama tabel (attempts, visits,
+gate_events, checklists, overrides, transactions), payload = isi baris saat itu (uuid dan Decimal sebagai teks), supaya
+pusat meng-upsert per id.
 Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya dibuat saat OPENING di lane IN.
 
 ### 4.4 Snapshot state (bus `state` + WS tablet)
@@ -354,7 +361,7 @@ Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2
 | GET/POST/PUT/DELETE         | /crews, `/crews/{id}`, `/crews/{id}/consent`, `/crews/{id}/face`                                                                                                              | edge-lokal sampai crew datang dari pusat (sync): daftar, tambah, hapus crew (soft delete; template wajah dihapus permanen), izin biometrik (cabut = wajah dihapus), hapus wajah                                                                                                                                                                                              |
 | GET/POST/PUT/DELETE **web** | /vehicles, `/vehicles/{id}/tag` `{epc}`, `/vehicles/{id}`                                                                                                                     | edge-lokal sampai master data datang dari pusat (sync): daftar kendaraan (plat dinormalisasi ke format plat Indonesia, perusahaan sesuai jenis), pasang/ganti tag RFID (tag lama jadi `REVOKED`), hapus (soft delete, tag dicabut; plat dan tag bisa didaftarkan lagi)                                                                                                       |
 | PATCH/DELETE **web**        | `/vehicles/{id}` `{status, kir_valid_until, capacity}`, `/vehicles/{id}/tag`                                                                                                  | ubah data: status ACTIVE atau BLOCKED (BLOCKED ditahan gate), KIR berlaku sampai (tanggal WIB; lewat = `KIR_EXPIRED`), kapasitas (kg skid tank, tabung utuh truk agen; pecahan = 422); DELETE tag = tag aktif hilang (`LOST`, tidak dikenali gate; tanpa tag aktif = 409 `NO_ACTIVE_TAG`)                                                                                    |
-| GET/POST                    | /lanes, `/lanes/{lane}`, `/lanes/{lane}/arrive`, `/rfid {epc}`, `/plate {plate}`, `/checklist {apd_ok, seal_ok?, qty_ok?}`, `/override {action, reason}`, /retry-face, /leave | lane IN (§4.1) dijalankan edge (`edge/spbe_edge/orchestrator/lane_in.py`). Sampai driver device ada (M2/M7): tablet melaporkan loop (arrive/leave), tag RFID (reader meja atau diketik) dan plat bila ANPR meleset; palang disimulasikan; timeout jalan saat tablet polling                                                                                                  |
+| GET/POST                    | /lanes, `/lanes/{lane}`, `/lanes/{lane}/arrive`, `/rfid {epc}`, `/plate {plate}`, `/checklist {apd_ok, seal_ok?, qty_ok?}`, `/override {action, reason}`, /retry-face, /leave | lane IN (§4.1) dijalankan edge (`edge/spbe_edge/orchestrator/controller.py`, di atas bus). Sampai driver device ada (M7): tablet melaporkan loop (arrive/leave), tag RFID (reader meja atau diketik) dan plat bila ANPR meleset; palang disimulasikan; timeout jalan di jam edge                                                                                             |
 | POST                        | `/lanes/{lane}/plate-photo` (multipart `photo`)                                                                                                                               | simulasi kamera ANPR: foto truk dibaca seperti satu frame kamera (`read_frame`), plat masuk ke lajur seperti hasil ANPR; lajur idle = kendaraan datang. Foto tidak disimpan. 422 `NO_PLATE_IN_PHOTO` / `BAD_IMAGE`, 409 `NOT_IDENTIFYING`, 503 `NO_ANPR_MODELS`                                                                                                              |
 | GET/POST                    | `/lanes/{lane}/exit-qty {qty?}`, `/lanes/{lane}/recheck`                                                                                                                      | lane OUT (§4.2, `edge/spbe_edge/orchestrator/lane_out.py`): truk agen wajib jumlah tabung isi (beda dari LO → `QTY_MISMATCH`), skid tank boleh kg terukur (kosong = qty SPA, OQ #14); `recheck` mengulang cek visit setelah `UNLOADING_INCOMPLETE`/`QC_MISSING`/`NO_OPEN_VISIT`. Lewat: visit `COMPLETED`, transaksi GR/GI (qty, qty_document, variance), dokumen `CONSUMED` |
 | GET/POST **web**            | /visits?state=IN_SITE\|COMPLETED\|CANCELLED\|ALL&flow=, `/visits/{id}/unloading`, `/visits/{id}/qc`                                                                           | halaman Proses: parameter bongkar START lalu END (masing-masing sekali, source MANUAL), QC sampling sekali per visit; tanda tangan PNG (data URL, ≤ 200 kB) disimpan di SPBE_DATA_DIR/signatures/ (OQ #15); keduanya dicatat dengan petugas yang masuk (`user_id`)                                                                                                           |
@@ -409,6 +416,12 @@ expect:
   visit: { state: IN_SITE, flow: RECEIVING }
   flags: []
 ```
+
+Selain contoh di atas, skenario boleh memakai `enforcement`, `start` (waktu mulai jam palsu), given.inside
+(kendaraan yang sudah di dalam, dengan bongkar atau QC tercatat), langkah tablet.override, tablet.exit_qty,
+tablet.recheck, tablet.retry_face dan barrier (perintah langsung ke driver IO), dan expect `holds`, `outcome`,
+`transaction`, `alerts`. Langkah face memakai kode crew; runner menjawab seperti service face. Runner:
+`edge/spbe_edge/sim/scenario.py`.
 
 Skenario wajib (folder `edge/tests/scenarios/`):
 `receiving_happy`, `dispatch_happy`, `exit_receiving_happy`, `exit_dispatch_happy`,
