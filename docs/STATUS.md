@@ -99,11 +99,15 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv3 (onnxruntime) + aturan plat Indonesia.
   Detektor plat khusus (YOLOX) dipakai otomatis begitu edge/models/plate_det.onnx ada.
 
-### Muatan (/muatan/)
+### Skid tank (/skid-tank/) dan Truk agen (/truk-agen/)
 
-- Gambar ala 3D (SVG, tanpa library 3D): skid tank yang terisi sesuai liter yang diatur (dan kapasitasnya),
-  dan truk agen dengan tabung LPG 3 kg bertumpuk di baknya sesuai jumlah yang diisi (maks 560, 4 lapis,
-  dimuat dari sisi kabin). Belum terhubung ke data: angkanya diisi di halaman itu.
+- Dua halaman di menu Operasional, masing-masing satu gambar ala 3D (SVG, tanpa library 3D).
+- Skid tank: tangki putih bergaris biru-merah-hijau, tanda gas mudah terbakar 2.1, pelat UN 23/1075,
+  tulisan LPG dan MUDAH TERBAKAR. Isinya terlihat lewat potongan di tengah tangki, naik sesuai liter
+  yang diatur (dan kapasitasnya).
+- Truk agen: kabin kuning, papan AGEN LPG 3 KG di atap, bak berkerangkeng besi. Tabung LPG 3 kg
+  bertumpuk sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
+- Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
 
 ### Kendaraan
 

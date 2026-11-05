@@ -436,7 +436,7 @@ html[data-sidebar="folded"] {
   color: #9fb0c6;
 }
 
-/* ---- Muatan: a skid tank and an agent truck as they would look (SVG, oblique 3D) ---- */
+/* ---- Skid tank and agent truck pictures (SVG, oblique 3D) ---- */
 .load-stage {
   overflow: hidden;
   margin-bottom: 14px;
@@ -473,11 +473,17 @@ html[data-sidebar="folded"] {
 .load-steel-side {
   fill: #353e4c;
 }
-.load-cab-top {
-  fill: #4f97df;
+.load-cab-top.white {
+  fill: #f8fafc;
 }
-.load-cab-side {
-  fill: #01427f;
+.load-cab-side.white {
+  fill: #b9c3d0;
+}
+.load-cab-top.yellow {
+  fill: #ffe07a;
+}
+.load-cab-side.yellow {
+  fill: #c98a00;
 }
 .load-window {
   fill: #bfe2ff;
@@ -499,11 +505,77 @@ html[data-sidebar="folded"] {
   fill: #c7d1dd;
   stroke: #8492a6;
 }
+.load-valve {
+  fill: #8a97a8;
+  stroke: #5b6779;
+}
 .load-saddle {
   fill: #3a4452;
 }
 .load-inside {
-  fill: #cbd5e1;
+  fill: #a3b0c0;
+}
+.load-cut {
+  fill: none;
+  stroke: rgba(30, 41, 59, 0.6);
+  stroke-width: 2;
+}
+.load-band.blue {
+  fill: #1559a8;
+}
+.load-band.red {
+  fill: #e3262f;
+}
+.load-band.green {
+  fill: #7cb342;
+}
+.load-diamond {
+  fill: #e0312b;
+  stroke: #ffffff;
+  stroke-width: 1.2;
+}
+.load-flame {
+  fill: #ffffff;
+}
+.load-diamond-text {
+  font: 700 8px var(--figures);
+  fill: #ffffff;
+}
+.load-product {
+  font: 800 19px var(--font);
+  fill: #1559a8;
+}
+.load-warning {
+  font: 800 8.5px var(--font);
+  letter-spacing: 0.06em;
+  fill: #c62828;
+}
+.load-placard {
+  fill: #f7941d;
+  stroke: #1c232d;
+  stroke-width: 1.5;
+}
+.load-placard-line {
+  stroke: #1c232d;
+  stroke-width: 1.5;
+}
+.load-placard-text {
+  font: 700 10px var(--figures);
+  fill: #1c232d;
+}
+.load-sign {
+  fill: #1f8a4c;
+}
+.load-sign-top {
+  fill: #45b06f;
+}
+.load-sign-side {
+  fill: #13603a;
+}
+.load-sign-text {
+  font: 800 8px var(--font);
+  letter-spacing: 0.04em;
+  fill: #ffffff;
 }
 .load-tank-back {
   stroke: #6f7d91;
@@ -514,17 +586,9 @@ html[data-sidebar="folded"] {
   opacity: 0.9;
 }
 .load-rim {
+  fill: none;
   stroke: #6c7a8f;
   stroke-width: 2;
-}
-.load-shine {
-  fill: #ffffff;
-  opacity: 0.65;
-}
-.load-tick {
-  stroke: #ffffff;
-  stroke-width: 2;
-  opacity: 0.8;
 }
 .load-percent {
   font: 700 34px var(--figures);
@@ -556,11 +620,6 @@ html[data-sidebar="folded"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
-}
-@media (min-width: 1101px) {
-  .columns.even {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 .load-full {
   margin: 10px 0 0;

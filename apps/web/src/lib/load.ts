@@ -1,4 +1,4 @@
-// The Muatan pictures: how full a skid tank is, and where an agent truck's cylinders stand.
+// The load pictures: how full a skid tank is, and where an agent truck's cylinders stand.
 
 export const PERCENT = 100;
 
@@ -13,6 +13,9 @@ export interface Slot {
   row: number; // 0 nearest the eye
   layer: number; // 0 on the bed
 }
+
+/** A typed amount as a number, 0 while the field is empty or not a number. */
+export const amountOf = (text: string): number => Math.max(Number(text) || 0, 0);
 
 /** `amount` as a share of `capacity`, from 0 (empty) to 1 (full). */
 export function fillRatio(amount: number, capacity: number): number {
