@@ -44,6 +44,20 @@ export const VIEWS = [
     ),
   },
   {
+    id: "load",
+    href: "/muatan",
+    group: "operations",
+    icon: (
+      <>
+        <path d="M3 15v-5a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v5" />
+        <path d="M17 10h2.5l2.5 3v2h-5" />
+        <path d="M2 15h20" />
+        <circle cx="6.5" cy="17.5" r="1.8" />
+        <circle cx="17.5" cy="17.5" r="1.8" />
+      </>
+    ),
+  },
+  {
     id: "check",
     href: "/",
     group: "identify",

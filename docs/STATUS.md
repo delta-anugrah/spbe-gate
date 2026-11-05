@@ -5,7 +5,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 8 halaman (Gate masuk/keluar, Proses,
+- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 9 halaman (Gate masuk/keluar, Proses, Muatan,
   Logbook, Absen Face ID, Daftar Face ID, Plat, Kendaraan, Dokumen), disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
@@ -98,6 +98,12 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   (dikonfirmasi 2 dari 3 frame).
 - Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv3 (onnxruntime) + aturan plat Indonesia.
   Detektor plat khusus (YOLOX) dipakai otomatis begitu edge/models/plate_det.onnx ada.
+
+### Muatan (/muatan/)
+
+- Gambar ala 3D (SVG, tanpa library 3D): skid tank yang terisi sesuai liter yang diatur (dan kapasitasnya),
+  dan truk agen dengan tabung LPG 3 kg bertumpuk di baknya sesuai jumlah yang diisi (maks 560, 4 lapis,
+  dimuat dari sisi kabin). Belum terhubung ke data: angkanya diisi di halaman itu.
 
 ### Kendaraan
 

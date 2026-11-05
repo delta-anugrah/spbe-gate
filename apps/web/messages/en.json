@@ -48,6 +48,7 @@
       "gate": "Gate",
       "process": "Process",
       "logbook": "Logbook",
+      "load": "Load",
       "check": "Check",
       "register": "Register",
       "plate": "Plate",
@@ -546,5 +547,24 @@
     "platePlaceholder": "Plate, if the camera does not read it",
     "plateLabel": "Manual plate",
     "usePlate": "Use plate"
+  },
+  "load": {
+    "title": "Load",
+    "subtitle": "What a skid tank and an agent truck hold, as they would look",
+    "tank": {
+      "title": "Skid tank",
+      "liters": "Tank contents (liters)",
+      "capacity": "Tank capacity (liters)",
+      "summary": "{liters} of {capacity} liters",
+      "picture": "Skid tank {percent} percent full"
+    },
+    "truck": {
+      "title": "LPG agent truck",
+      "count": "LPG 3 kg cylinders",
+      "summary": "{count} of {max} cylinders, {layers} layers",
+      "label": "{count} cylinders",
+      "picture": "Agent truck carrying {count} LPG 3 kg cylinders",
+      "full": "The bed is full: {max} cylinders at most"
+    }
   }
 }

@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Halaman Muatan (gambar ala 3D)
+
+**1. Result**
+
+- Halaman baru Muatan (`apps/web/src/app/muatan/page.tsx`, menu Operasional): skid tank yang terisi sesuai liter yang diatur, dan truk agen dengan tabung LPG 3 kg di baknya sesuai jumlah yang diisi.
+- Gambar SVG dengan tampilan 3D miring, tanpa library baru; isi naik dan tabung jatuh dengan animasi (dimatikan bila perangkat meminta gerak dikurangi).
+- Tata letak tabung di `apps/web/src/lib/load.ts`: 14 x 10 x 4 = 560 tabung, dimuat dari sisi kabin, lapis demi lapis.
+- Docs: STATUS.
+
+**2. Tests**
+
+| Check                                                              | Result                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `make lint typecheck check-comments dup-check fmt-check web-build` | pass                                                                |
+| `pnpm exec vitest run --project web`                               | pass: 89 tests (3 baru)                                             |
+| Cek browser (Chrome headless, build produksi)                      | pass: isi 15/78/100%, 40/141/420/560 tabung, ponsel, 0 error konsol |
+
+**3. Needed from you**
+
+- [ ] Lihat tampilannya; bilang kalau gambar ini mau dipasang di gate keluar atau Proses (jumlah dari data).
+
+**4. Next**
+
+- Pasang gambar di gate keluar (kg diterima, tabung terisi) dan Proses (level bongkar).
+
 ## 2026-11-04 · web · Sidebar dan header baru
 
 **1. Result**

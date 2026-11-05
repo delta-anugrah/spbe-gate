@@ -48,6 +48,7 @@
       "gate": "Gate",
       "process": "Proses",
       "logbook": "Logbook",
+      "load": "Muatan",
       "check": "Absen",
       "register": "Daftar",
       "plate": "Plat",
@@ -546,5 +547,24 @@
     "platePlaceholder": "Plat, jika kamera tidak membacanya",
     "plateLabel": "Plat manual",
     "usePlate": "Pakai plat"
+  },
+  "load": {
+    "title": "Muatan",
+    "subtitle": "Isi skid tank dan tabung di truk agen, seperti terlihat",
+    "tank": {
+      "title": "Skid tank",
+      "liters": "Isi tangki (liter)",
+      "capacity": "Kapasitas tangki (liter)",
+      "summary": "{liters} dari {capacity} liter",
+      "picture": "Skid tank terisi {percent} persen"
+    },
+    "truck": {
+      "title": "Truk agen LPG",
+      "count": "Tabung LPG 3 kg",
+      "summary": "{count} dari {max} tabung, {layers} lapis",
+      "label": "{count} tabung",
+      "picture": "Truk agen membawa {count} tabung LPG 3 kg",
+      "full": "Bak penuh: paling banyak {max} tabung"
+    }
   }
 }

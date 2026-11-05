@@ -436,6 +436,164 @@ html[data-sidebar="folded"] {
   color: #9fb0c6;
 }
 
+/* ---- Muatan: a skid tank and an agent truck as they would look (SVG, oblique 3D) ---- */
+.load-stage {
+  overflow: hidden;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, #fafcfe 0%, #eef3f8 68%, #dfe7f0 100%);
+}
+.load-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.load-shadow {
+  fill: rgba(10, 18, 32, 0.16);
+}
+.load-wheel .tyre {
+  fill: #1c232d;
+}
+.load-wheel .hub {
+  fill: #a5b1c0;
+}
+.load-wheel.far .tyre {
+  fill: #0f141b;
+}
+.load-wheel.far .hub {
+  fill: #626e7e;
+}
+.load-steel {
+  fill: #4a5568;
+}
+.load-steel-top {
+  fill: #6b778b;
+}
+.load-steel-side {
+  fill: #353e4c;
+}
+.load-cab-top {
+  fill: #4f97df;
+}
+.load-cab-side {
+  fill: #01427f;
+}
+.load-window {
+  fill: #bfe2ff;
+  stroke: #013766;
+  stroke-width: 1.5;
+}
+.load-door {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 1.5;
+}
+.load-bumper {
+  fill: #2a313c;
+}
+.load-lamp {
+  fill: #ffd166;
+}
+.load-dome {
+  fill: #c7d1dd;
+  stroke: #8492a6;
+}
+.load-saddle {
+  fill: #3a4452;
+}
+.load-inside {
+  fill: #cbd5e1;
+}
+.load-tank-back {
+  stroke: #6f7d91;
+  stroke-width: 1.5;
+}
+.load-surface {
+  fill: #e6f6ff;
+  opacity: 0.9;
+}
+.load-rim {
+  stroke: #6c7a8f;
+  stroke-width: 2;
+}
+.load-shine {
+  fill: #ffffff;
+  opacity: 0.65;
+}
+.load-tick {
+  stroke: #ffffff;
+  stroke-width: 2;
+  opacity: 0.8;
+}
+.load-percent {
+  font: 700 34px var(--figures);
+  fill: var(--fg);
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 5px;
+  paint-order: stroke;
+}
+.load-count {
+  font: 700 24px var(--figures);
+  fill: var(--fg);
+}
+.load-rail {
+  fill: #5a6577;
+}
+.load-rail.far {
+  fill: #3e4757;
+}
+.load-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.load-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+@media (min-width: 1101px) {
+  .columns.even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.load-full {
+  margin: 10px 0 0;
+  color: var(--warn);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+input[type="range"] {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--brand);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .load-liquid,
+  .load-surface {
+    transition:
+      y 0.5s ease,
+      height 0.5s ease;
+  }
+  .load-cyl {
+    animation: load-drop 0.3s ease-out both;
+  }
+}
+@keyframes load-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
 /* ---- page body: cards ---- */
 .view {
   display: grid;
