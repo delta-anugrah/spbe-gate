@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-06 · web · HOLD SIM kadaluarsa tanpa "Ulangi cek wajah" (T-38, branch fix/license-expired-no-face-retry)
+
+**1. Result**
+
+- Gate: tombol "Ulangi cek wajah" hanya untuk HOLD yang diterima edge (`canRetryFace` di `apps/web/src/app/gate/_parts/steps.ts`, sama dengan `lane_in.FACE_HOLDS`); `LICENSE_EXPIRED` tetap tampil di langkah Wajah awak, dengan Izinkan dan Tolak saja.
+- Test unit `canRetryFace` di `apps/web/src/app/gate/_parts/steps.test.ts`.
+- Docs: entri ini, TODO (T-38 keluar, catatan edge uji di T-31).
+
+**2. Tests**
+
+| Check                                                           | Result                                                                                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `fnm exec --using=26.12.1 make check`                           | pass: exit 0, 272 unit test (42 file)                                                                                         |
+| `fnm exec --using=26.12.1 make e2e`                             | pass: 22 test (desktop + mobile)                                                                                              |
+| skrip Playwright ke build lokal + edge uji (skill local-app-qa) | pass: NO_ENROLLED_CREW tampil tombol, retry-face 200; LICENSE_EXPIRED tanpa tombol, Izinkan ke CHECKLIST; tanpa error console |
+| `make test-edge`                                                | not run: kode edge tidak berubah                                                                                              |
+
+**3. Needed from you**
+
+- [ ] Merge PR #2, #3, lalu PR branch ini (ditumpuk di atas #3).
+
+**4. Next**
+
+- T-36: betulkan docs yang basi.
+- T-37: batas login hanya hitung yang gagal.
+
 ## 2026-11-06 · repo · make check hijau di Mac (T-35, branch fix/eslint-ignore-remember)
 
 **1. Result**
