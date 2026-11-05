@@ -5,8 +5,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 10 halaman (Gate masuk/keluar, Proses,
-  Logbook, Absen Face ID, Daftar Face ID, Plat, Perusahaan, Kendaraan, Dokumen, Petugas) plus halaman Masuk, disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
+- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 12 halaman (Gate masuk/keluar, Proses,
+  Skid tank, Truk agen, Logbook, Absen Face ID, Daftar Face ID, Plat, Perusahaan, Kendaraan, Dokumen,
+  Petugas) plus halaman Masuk, disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
 - **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), sinkron ke pusat,
@@ -103,6 +104,17 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   menyimpan bacaan terakhir, jadi tabel mulai kosong lagi setiap halaman dimuat.
 - Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv3 (onnxruntime) + aturan plat Indonesia.
   Detektor plat khusus (YOLOX) dipakai otomatis begitu edge/models/plate_det.onnx ada.
+
+### Skid tank (/skid-tank/) dan Truk agen (/truk-agen/)
+
+- Dua halaman di menu Operasional, masing-masing satu gambar ala 3D (SVG, tanpa library 3D).
+- Skid tank: tangki putih bergaris biru-merah-hijau, tanda gas mudah terbakar 2.1, pelat UN 23/1075,
+  tulisan LPG dan MUDAH TERBAKAR. Isinya terlihat lewat potongan di tengah tangki, naik sesuai liter
+  yang diatur (dan kapasitasnya).
+- Truk agen: kabin kuning, papan AGEN LPG 3 KG di atap, bak berkerangkeng besi. Tabung LPG 3 kg
+  bertumpuk sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
+- Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
+- Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Proses, Logbook, Absen).
 
 ### Perusahaan
 

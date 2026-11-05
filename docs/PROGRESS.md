@@ -176,6 +176,61 @@ Newest first. Every entry follows this format:
 
 - T-34 (track edge): checklist dan override juga mencatat `x-staff-id`.
 
+## 2026-11-05 · web · Skid tank dan truk agen, satu halaman masing-masing
+
+**1. Result**
+
+- Muatan dipecah jadi dua halaman di menu Operasional: Skid tank (`apps/web/src/app/skid-tank/page.tsx`) dan Truk agen (`apps/web/src/app/truk-agen/page.tsx`).
+- Skid tank dibuat mirip skid tank Pertamina: tangki putih bergaris biru-merah-hijau, tanda gas mudah terbakar 2.1, pelat UN 23/1075, tulisan LPG dan MUDAH TERBAKAR; isinya terlihat lewat potongan di tengah tangki.
+- Truk agen dibuat mirip truk agen gas: kabin kuning, papan AGEN LPG 3 KG di atap, bak berkerangkeng besi berisi tabung bertumpuk.
+- Gambar dan bingkainya pindah ke `apps/web/src/components/load/`, dipakai kedua halaman.
+- Docs: STATUS.
+
+**2. Tests**
+
+| Check                                                              | Result                                                                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `make lint typecheck check-comments dup-check fmt-check web-build` | pass                                                                                          |
+| `pnpm exec vitest run --project web`                               | 87 pass, 2 timeout di client-errors (CPU sibuk); diulang sendiri: 3/3 pass                    |
+| Cek browser (Chrome headless, build produksi)                      | pass: isi 0/15/60/100%, 0/141/280/560 tabung, ponsel, menu aktif, /muatan 404, 0 error konsol |
+
+**3. Needed from you**
+
+- [ ] Lihat /skid-tank dan /truk-agen; kirim aset logo resmi kalau logo Pertamina mau dipasang.
+
+**4. Next**
+
+- Hubungkan angkanya ke data: isi skid tank dari timbangan atau SPA, jumlah tabung dari LO di gate keluar.
+
+**Decisions**
+
+- Logo dan nama Pertamina tidak digambar (merek dagang); kemiripan cukup dari warna, garis dan tanda bahaya.
+
+## 2026-11-05 · web · Halaman Muatan (gambar ala 3D)
+
+**1. Result**
+
+- Halaman baru Muatan (menu Operasional): skid tank yang terisi sesuai liter yang diatur, dan truk agen dengan tabung LPG 3 kg di baknya sesuai jumlah yang diisi.
+- Gambar SVG dengan tampilan 3D miring, tanpa library baru; isi naik dan tabung jatuh dengan animasi (dimatikan bila perangkat meminta gerak dikurangi).
+- Tata letak tabung di `apps/web/src/lib/load.ts`: 14 x 10 x 4 = 560 tabung, dimuat dari sisi kabin, lapis demi lapis.
+- Docs: STATUS.
+
+**2. Tests**
+
+| Check                                                              | Result                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `make lint typecheck check-comments dup-check fmt-check web-build` | pass                                                                |
+| `pnpm exec vitest run --project web`                               | pass: 89 tests (3 baru)                                             |
+| Cek browser (Chrome headless, build produksi)                      | pass: isi 15/78/100%, 40/141/420/560 tabung, ponsel, 0 error konsol |
+
+**3. Needed from you**
+
+- [ ] Lihat tampilannya; bilang kalau gambar ini mau dipasang di gate keluar atau Proses (jumlah dari data).
+
+**4. Next**
+
+- Pasang gambar di gate keluar (kg diterima, tabung terisi) dan Proses (level bongkar).
+
 ## 2026-11-04 · web · Halaman Petugas
 
 **1. Result**

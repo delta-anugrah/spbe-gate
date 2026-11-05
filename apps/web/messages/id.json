@@ -56,7 +56,9 @@
       "companies": "Perusahaan",
       "vehicles": "Kendaraan",
       "documents": "Dokumen",
-      "staff": "Petugas"
+      "staff": "Petugas",
+      "tank": "Skid tank",
+      "truck": "Truk agen"
     }
   },
   "camera": {
@@ -719,5 +721,29 @@
   },
   "table": {
     "actions": "Aksi untuk {name}"
+  },
+  "load": {
+    "tank": {
+      "title": "Skid tank",
+      "subtitle": "Isi LPG di tangki, mengikuti liter yang diatur",
+      "panel": "Isi LPG",
+      "liters": "Isi tangki (liter)",
+      "capacity": "Kapasitas tangki (liter)",
+      "summary": "{liters} dari {capacity} liter",
+      "picture": "Skid tank terisi {percent} persen",
+      "product": "LPG",
+      "flammable": "MUDAH TERBAKAR"
+    },
+    "truck": {
+      "title": "Truk agen",
+      "subtitle": "Tabung LPG 3 kg di bak truk agen, sesuai jumlah yang diisi",
+      "panel": "Muatan tabung",
+      "count": "Tabung LPG 3 kg",
+      "summary": "{count} dari {max} tabung, {layers} lapis",
+      "label": "{count} tabung",
+      "picture": "Truk agen membawa {count} tabung LPG 3 kg",
+      "full": "Bak penuh: paling banyak {max} tabung",
+      "sign": "AGEN LPG 3 KG"
+    }
   }
 }

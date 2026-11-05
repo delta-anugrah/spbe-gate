@@ -447,6 +447,223 @@ html[data-sidebar="folded"] {
   color: #9fb0c6;
 }
 
+/* ---- Skid tank and agent truck pictures (SVG, oblique 3D) ---- */
+.load-stage {
+  overflow: hidden;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, #fafcfe 0%, #eef3f8 68%, #dfe7f0 100%);
+}
+.load-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.load-shadow {
+  fill: rgba(10, 18, 32, 0.16);
+}
+.load-wheel .tyre {
+  fill: #1c232d;
+}
+.load-wheel .hub {
+  fill: #a5b1c0;
+}
+.load-wheel.far .tyre {
+  fill: #0f141b;
+}
+.load-wheel.far .hub {
+  fill: #626e7e;
+}
+.load-steel {
+  fill: #4a5568;
+}
+.load-steel-top {
+  fill: #6b778b;
+}
+.load-steel-side {
+  fill: #353e4c;
+}
+.load-cab-top.white {
+  fill: #f8fafc;
+}
+.load-cab-side.white {
+  fill: #b9c3d0;
+}
+.load-cab-top.yellow {
+  fill: #ffe07a;
+}
+.load-cab-side.yellow {
+  fill: #c98a00;
+}
+.load-window {
+  fill: #bfe2ff;
+  stroke: #013766;
+  stroke-width: 1.5;
+}
+.load-door {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.25);
+  stroke-width: 1.5;
+}
+.load-bumper {
+  fill: #2a313c;
+}
+.load-lamp {
+  fill: #ffd166;
+}
+.load-dome {
+  fill: #c7d1dd;
+  stroke: #8492a6;
+}
+.load-valve {
+  fill: #8a97a8;
+  stroke: #5b6779;
+}
+.load-saddle {
+  fill: #3a4452;
+}
+.load-inside {
+  fill: #a3b0c0;
+}
+.load-cut {
+  fill: none;
+  stroke: rgba(30, 41, 59, 0.6);
+  stroke-width: 2;
+}
+.load-band.blue {
+  fill: #1559a8;
+}
+.load-band.red {
+  fill: #e3262f;
+}
+.load-band.green {
+  fill: #7cb342;
+}
+.load-diamond {
+  fill: #e0312b;
+  stroke: #ffffff;
+  stroke-width: 1.2;
+}
+.load-flame {
+  fill: #ffffff;
+}
+.load-diamond-text {
+  font: 700 8px var(--figures);
+  fill: #ffffff;
+}
+.load-product {
+  font: 800 19px var(--font);
+  fill: #1559a8;
+}
+.load-warning {
+  font: 800 8.5px var(--font);
+  letter-spacing: 0.06em;
+  fill: #c62828;
+}
+.load-placard {
+  fill: #f7941d;
+  stroke: #1c232d;
+  stroke-width: 1.5;
+}
+.load-placard-line {
+  stroke: #1c232d;
+  stroke-width: 1.5;
+}
+.load-placard-text {
+  font: 700 10px var(--figures);
+  fill: #1c232d;
+}
+.load-sign {
+  fill: #1f8a4c;
+}
+.load-sign-top {
+  fill: #45b06f;
+}
+.load-sign-side {
+  fill: #13603a;
+}
+.load-sign-text {
+  font: 800 8px var(--font);
+  letter-spacing: 0.04em;
+  fill: #ffffff;
+}
+.load-tank-back {
+  stroke: #6f7d91;
+  stroke-width: 1.5;
+}
+.load-surface {
+  fill: #e6f6ff;
+  opacity: 0.9;
+}
+.load-rim {
+  fill: none;
+  stroke: #6c7a8f;
+  stroke-width: 2;
+}
+.load-percent {
+  font: 700 34px var(--figures);
+  fill: var(--fg);
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 5px;
+  paint-order: stroke;
+}
+.load-count {
+  font: 700 24px var(--figures);
+  fill: var(--fg);
+}
+.load-rail {
+  fill: #5a6577;
+}
+.load-rail.far {
+  fill: #3e4757;
+}
+.load-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.load-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.load-full {
+  margin: 10px 0 0;
+  color: var(--warn);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+input[type="range"] {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--brand);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .load-liquid,
+  .load-surface {
+    transition:
+      y 0.5s ease,
+      height 0.5s ease;
+  }
+  .load-cyl {
+    animation: load-drop 0.3s ease-out both;
+  }
+}
+@keyframes load-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
 /* ---- page body: cards ---- */
 .view {
   display: grid;

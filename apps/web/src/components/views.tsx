@@ -44,6 +44,36 @@ export const VIEWS = [
     ),
   },
   {
+    id: "tank",
+    href: "/skid-tank",
+    group: "operations",
+    icon: (
+      <>
+        <path d="M3 15v-5a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v5" />
+        <path d="M17 10h2.5l2.5 3v2h-5" />
+        <path d="M2 15h20" />
+        <circle cx="6.5" cy="17.5" r="1.8" />
+        <circle cx="17.5" cy="17.5" r="1.8" />
+      </>
+    ),
+  },
+  {
+    id: "truck",
+    href: "/truk-agen",
+    group: "operations",
+    icon: (
+      <>
+        <path d="M3.5 15V8.5a1.75 1.75 0 0 1 3.5 0V15" />
+        <path d="M9 15V8.5a1.75 1.75 0 0 1 3.5 0V15" />
+        <path d="M5.25 6.75V5M10.75 6.75V5" />
+        <path d="M15 15V9h3.5l3.5 3.5V15" />
+        <path d="M2 15h20" />
+        <circle cx="6.5" cy="17.5" r="1.8" />
+        <circle cx="17.5" cy="17.5" r="1.8" />
+      </>
+    ),
+  },
+  {
     id: "check",
     href: "/",
     group: "identify",

@@ -56,7 +56,9 @@
       "companies": "Companies",
       "vehicles": "Vehicles",
       "documents": "Documents",
-      "staff": "Staff"
+      "staff": "Staff",
+      "tank": "Skid tank",
+      "truck": "Agent truck"
     }
   },
   "camera": {
@@ -719,5 +721,29 @@
   },
   "table": {
     "actions": "Actions for {name}"
+  },
+  "load": {
+    "tank": {
+      "title": "Skid tank",
+      "subtitle": "The LPG in the tank, following the liters set",
+      "panel": "LPG contents",
+      "liters": "Tank contents (liters)",
+      "capacity": "Tank capacity (liters)",
+      "summary": "{liters} of {capacity} liters",
+      "picture": "Skid tank {percent} percent full",
+      "product": "LPG",
+      "flammable": "FLAMMABLE"
+    },
+    "truck": {
+      "title": "Agent truck",
+      "subtitle": "LPG 3 kg cylinders on the agent truck's bed, as many as entered",
+      "panel": "Cylinder load",
+      "count": "LPG 3 kg cylinders",
+      "summary": "{count} of {max} cylinders, {layers} layers",
+      "label": "{count} cylinders",
+      "picture": "Agent truck carrying {count} LPG 3 kg cylinders",
+      "full": "The bed is full: {max} cylinders at most",
+      "sign": "LPG 3 KG AGENT"
+    }
   }
 }
