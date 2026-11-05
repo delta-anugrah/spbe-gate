@@ -19,7 +19,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 | Milestone            | Status   | Catatan                                                                                                                                                                                                                                     |
 | -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0 Scaffolding       | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `tools/dev.py`.                                                                                        |
+| M0 Scaffolding       | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `make up` (`tools/stack.py`) atau `make dev`.                                                          |
 | M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                                                   |
 | M2 Bus & device sim  | selesai  | bus in-process bertipe, `Clock` (asli + palsu), reader RFID dan modul IO sim, aturan RFID §3.3, loop + palang per lajur dengan safety §3.4 (32 test, tanpa hardware). Lajur gate belum memakainya (M3)                                      |
 | M3 Orchestrator      | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 16 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>` |
@@ -220,16 +220,19 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 ## Cara menjalankan (tanpa Docker)
 
 ```bash
-make models                                    # sekali: model ONNX ke edge/models
-make setup && make edge-install                # sekali: dependency web (pnpm) dan edge (uv)
-make dev                                       # halaman: http://localhost:8010/, proses edge: port 8001
-edge/.venv/Scripts/python tools/dev.py stop    # setelah Ctrl+C: matikan Postgres lokal
+make setup     # sekali: dependency web (pnpm), edge (uv) dan model ONNX
+make up        # nyala di background; halaman: http://localhost:8010/, proses edge: port 8001
+make status    # apa yang sedang jalan; make logs: ikuti log
+make down      # matikan web, edge dan Postgres lokal (data di .devdata tetap)
+make reset     # down lalu hapus .devdata (DB lokal diisi ulang data contoh saat up berikutnya)
 ```
+
+- Untuk ngoding: `make dev` (di depan, Ctrl+C), lalu `make down` untuk mematikan Postgres lokal.
 
 - Buka halaman lewat `localhost`, bukan 127.0.0.1 (lihat trap di CLAUDE.md). Port 8000 dipakai
   aplikasi lain di laptop dev, jadi web memakai 8010.
 - Video uji ANPR (video/anpr/mobilspbejalan.mp4) dan ui-ref/ hanya ada lokal, tidak di git.
-- `make`, `uv` dan `pnpm` belum ada di PATH laptop dev ini (T-4): jalankan perintah target-nya
+- Laptop Windows: `make`, `uv` dan `pnpm` belum ada di PATH (T-4): jalankan perintah target-nya
   langsung, lihat skill `new-worktree`.
 
 ## Keputusan yang sudah diambil
