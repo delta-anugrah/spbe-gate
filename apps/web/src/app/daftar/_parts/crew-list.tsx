@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { DataTable } from "@/components/data-table";
 import { ExpiryTag } from "@/components/expiry-tag";
+import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Crew, CrewLicense } from "@/lib/api";
 
 import { type CrewActions, useCrewActions } from "./crew-actions";
@@ -19,33 +20,30 @@ interface ButtonsProps {
 
 function CrewButtons({ crew, lane, actions, onEditLicense }: ButtonsProps) {
   const t = useTranslations("register");
-  const idle = actions.busy === null;
-  const enrollLabel = crew.templates > 0 ? t("reenroll") : t("enroll");
-  return (
-    <div className="acts">
-      <button
-        className="primary"
-        disabled={!crew.consent || !lane || !idle}
-        onClick={() => lane && void actions.enroll(crew, lane)}
-      >
-        {actions.busy === crew.id ? t("processing") : enrollLabel}
-      </button>
-      {crew.templates > 0 && (
-        <button className="danger" disabled={!idle} onClick={() => void actions.removeFace(crew)}>
-          {t("removeFace")}
-        </button>
-      )}
-      <button disabled={!idle} onClick={() => void actions.toggleConsent(crew)}>
-        {crew.consent ? t("revoke") : t("grant")}
-      </button>
-      <button disabled={!idle} onClick={() => onEditLicense(crew)}>
-        {t("editLicense")}
-      </button>
-      <button className="danger" disabled={!idle} onClick={() => void actions.removeCrew(crew)}>
-        {t("removeCrew")}
-      </button>
-    </div>
+  const face = crew.templates > 0;
+  const items: MenuItem[] = [
+    {
+      label: face ? t("reenroll") : t("enroll"),
+      disabled: !crew.consent || !lane, // taking a face needs the consent and the camera on
+      onSelect: () => lane && void actions.enroll(crew, lane),
+    },
+  ];
+  if (face) {
+    items.push({
+      label: t("removeFace"),
+      danger: true,
+      onSelect: () => void actions.removeFace(crew),
+    });
+  }
+  items.push(
+    {
+      label: crew.consent ? t("revoke") : t("grant"),
+      onSelect: () => void actions.toggleConsent(crew),
+    },
+    { label: t("editLicense"), onSelect: () => onEditLicense(crew) },
+    { label: t("removeCrew"), danger: true, onSelect: () => void actions.removeCrew(crew) },
   );
+  return <RowMenu name={crew.name} items={items} disabled={actions.busy !== null} />;
 }
 
 function CrewRow(props: ButtonsProps & { license: CrewLicense | undefined }) {
@@ -80,7 +78,7 @@ function CrewRow(props: ButtonsProps & { license: CrewLicense | undefined }) {
           expired={(day) => t("licenseExpired", { day })}
         />
       </td>
-      <td>
+      <td className="actions">
         <CrewButtons {...props} />
       </td>
     </tr>

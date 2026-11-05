@@ -281,7 +281,6 @@
     "consentMissing": "No consent",
     "templates": "{count} templates",
     "noFace": "No face yet",
-    "processing": "Working…",
     "reenroll": "Register again",
     "enroll": "Register face",
     "removeFace": "Delete face",
@@ -717,5 +716,8 @@
     "platePlaceholder": "Plate, if the camera does not read it",
     "plateLabel": "Manual plate",
     "usePlate": "Use plate"
+  },
+  "table": {
+    "actions": "Actions for {name}"
   }
 }

@@ -27,10 +27,8 @@ function VisitRow({ v, onChoose }: { v: Visit; onChoose: (id: string) => void })
       <td>
         <span className={`tag ${p.done ? "ok" : "warn"}`}>{t(`progress.${p.key}`)}</span>
       </td>
-      <td>
-        <div className="acts">
-          <button onClick={() => onChoose(v.id)}>{p.done ? t("view") : fill}</button>
-        </div>
+      <td className="actions">
+        <button onClick={() => onChoose(v.id)}>{p.done ? t("view") : fill}</button>
       </td>
     </tr>
   );

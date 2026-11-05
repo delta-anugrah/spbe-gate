@@ -16,13 +16,18 @@ export function DataTable(props: DataTableProps) {
   const { title, count, columns, buttons = true, empty, add, tools, children } = props;
   return (
     <section className="panel table-panel">
-      <div className="panel-head">
-        <h2>{title}</h2>
-        {count && <span className="muted">{count}</span>}
+      <div className="table-head">
+        <div>
+          <h2>{title}</h2>
+          {count && <p className="muted">{count}</p>}
+        </div>
         <div className="table-tools">
           {tools}
           {add && (
             <button type="button" className="primary" onClick={add.onClick}>
+              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               {add.label}
             </button>
           )}
@@ -43,7 +48,7 @@ export function DataTable(props: DataTableProps) {
           </table>
         </div>
       ) : (
-        <p className="muted">{empty}</p>
+        <p className="table-empty muted">{empty}</p>
       )}
     </section>
   );

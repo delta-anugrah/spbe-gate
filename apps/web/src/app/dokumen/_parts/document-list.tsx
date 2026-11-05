@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { useModal } from "@/components/modal";
+import { RowMenu } from "@/components/row-menu";
 import { type Document, edge } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { DAY, INT } from "@/lib/format";
@@ -50,13 +51,13 @@ function DocumentRow({ d, nowMs, busy, onCancel }: RowProps) {
       <td>
         <span className={`tag ${DOC_TONE[state]}`}>{t(`state.${state}`)}</span>
       </td>
-      <td>
+      <td className="actions">
         {d.status === "OPEN" && (
-          <div className="acts">
-            <button className="danger" disabled={busy} onClick={() => onCancel(d)}>
-              {t("cancel")}
-            </button>
-          </div>
+          <RowMenu
+            name={`${d.type} ${d.number}`}
+            disabled={busy}
+            items={[{ label: t("cancel"), danger: true, onSelect: () => onCancel(d) }]}
+          />
         )}
       </td>
     </tr>

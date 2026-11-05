@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { DataTable } from "@/components/data-table";
 import { ExpiryTag } from "@/components/expiry-tag";
+import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Vehicle } from "@/lib/api";
 import { NUM } from "@/lib/format";
 
@@ -31,25 +32,13 @@ interface RowProps {
 function RowActions({ v, actions, onEdit }: RowProps) {
   const t = useTranslations("vehicles");
   const tag = v.tags.some((x) => x.status === "ACTIVE");
-  const idle = actions.busy === null;
-  return (
-    <div className="acts">
-      <button disabled={!idle} onClick={() => onEdit(v)}>
-        {t("edit")}
-      </button>
-      <button disabled={!idle} onClick={() => void actions.changeTag(v, tag)}>
-        {tag ? t("changeTag") : t("setTag")}
-      </button>
-      {tag && (
-        <button disabled={!idle} onClick={() => void actions.loseTag(v)}>
-          {t("loseTag")}
-        </button>
-      )}
-      <button className="danger" disabled={!idle} onClick={() => void actions.remove(v)}>
-        {t("remove")}
-      </button>
-    </div>
-  );
+  const items: MenuItem[] = [
+    { label: t("edit"), onSelect: () => onEdit(v) },
+    { label: tag ? t("changeTag") : t("setTag"), onSelect: () => void actions.changeTag(v, tag) },
+  ];
+  if (tag) items.push({ label: t("loseTag"), onSelect: () => void actions.loseTag(v) });
+  items.push({ label: t("remove"), danger: true, onSelect: () => void actions.remove(v) });
+  return <RowMenu name={v.plate} items={items} disabled={actions.busy !== null} />;
 }
 
 function VehicleRow(props: RowProps) {
@@ -85,7 +74,7 @@ function VehicleRow(props: RowProps) {
           {blocked ? t("blocked") : t("statusActive")}
         </span>
       </td>
-      <td>
+      <td className="actions">
         <RowActions {...props} />
       </td>
     </tr>

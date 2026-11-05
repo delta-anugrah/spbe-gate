@@ -281,7 +281,6 @@
     "consentMissing": "Belum izin",
     "templates": "{count} template",
     "noFace": "Belum ada wajah",
-    "processing": "Memproses…",
     "reenroll": "Daftar ulang",
     "enroll": "Daftarkan wajah",
     "removeFace": "Hapus wajah",
@@ -717,5 +716,8 @@
     "platePlaceholder": "Plat, jika kamera tidak membacanya",
     "plateLabel": "Plat manual",
     "usePlate": "Pakai plat"
+  },
+  "table": {
+    "actions": "Aksi untuk {name}"
   }
 }

@@ -999,9 +999,6 @@ input[type="file"] {
 }
 
 /* ---- logbook: one pass per row, its steps below ---- */
-.panel-head input[type="date"] {
-  width: auto;
-}
 .log-steps {
   margin: 10px 0 0;
   padding-left: 18px;
@@ -1033,15 +1030,51 @@ input[type="file"] {
   padding: 0;
   border: 0;
 }
+.table-panel {
+  min-width: 0; /* a grid item: the table scrolls in .table-wrap instead of widening the page */
+  padding: 0;
+  overflow: hidden;
+}
+.table-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.table-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.table-head p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
 .table-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
 }
-.table-panel {
-  min-width: 0; /* a grid item: the table scrolls in .table-wrap instead of widening the page */
+.table-tools button,
+.table-tools input {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+.table-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.table-empty {
+  margin: 0;
+  padding: 20px;
 }
 .table-wrap {
   overflow-x: auto;
@@ -1049,42 +1082,150 @@ input[type="file"] {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: 0.875rem;
 }
 .table th {
-  padding: 8px;
-  border-bottom: 1px solid var(--line-strong);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  font-weight: 600;
   text-align: left;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .table td {
-  padding: 10px 8px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--line);
+  color: var(--muted);
   vertical-align: middle;
+}
+.table tr > :first-child {
+  padding-left: 20px;
+}
+.table tr > :last-child {
+  padding-right: 20px;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table td strong,
+.table td b,
+.table .epc {
+  color: var(--fg);
+  font-weight: 600;
 }
 .table .plate,
 .table .tag,
 .table .nowrap {
   white-space: nowrap;
 }
-.table .tags .tag {
-  white-space: normal; /* a row of reasons (logbook) wraps, or the table outgrows the page */
+.table .reasons {
+  min-width: 14rem;
+  margin-top: 4px;
+  color: var(--warn);
+  font-size: 0.75rem;
+}
+.table .plate.small {
+  padding: 1px 8px;
+  border-width: 1.5px;
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+.table .tag {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 .table tbody tr:hover td {
   background: var(--panel2);
 }
-.table .acts {
-  display: grid;
-  grid-template-columns: repeat(2, auto); /* two per line: rows stay low however narrow the page */
-  justify-content: end;
-  gap: 6px;
-}
-.table .acts button {
-  padding: 5px 10px;
-  font-size: 0.82rem;
+.table td.actions {
+  width: 1%;
+  text-align: right;
   white-space: nowrap;
+}
+.table td.actions > button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+.table td.actions > .row-menu-button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.table td.actions > .row-menu-button:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--card);
+  box-shadow: none;
+  transform: none;
+}
+.icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.row-menu-button .icon {
+  stroke-width: 3.2; /* the three dots */
+}
+
+/* ---- a row's actions: the platform's popover, under its button where anchoring is supported ---- */
+.row-menu {
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: 0 14px 36px rgba(10, 18, 32, 0.18);
+}
+.row-menu:popover-open {
+  display: grid;
+  gap: 2px;
+}
+.row-menu button {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+.row-menu button:hover:not(:disabled) {
+  background: var(--panel2);
+  box-shadow: none;
+  transform: none;
+}
+.row-menu button.danger {
+  background: none;
+  color: var(--danger-fg);
+}
+.row-menu button.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+@supports (anchor-scope: all) {
+  .table tbody tr {
+    anchor-scope: --row-menu;
+  }
+  .row-menu-button {
+    anchor-name: --row-menu;
+  }
+  .row-menu {
+    position-anchor: --row-menu;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    margin: 4px 0;
+  }
 }

@@ -48,19 +48,18 @@ function Steps({ steps }: { steps: LogStep[] }) {
   );
 }
 
-function Tags({ entry }: { entry: LogEntry }) {
+/** How the pass ended, and below it in small print the holds it met on the way. */
+function Outcome({ entry }: { entry: LogEntry }) {
   const t = useTranslations("logbook");
   const { hold } = useReasonText();
   const outcome = entry.outcome ?? "AT_GATE";
   return (
-    <div className="tags">
+    <>
       <span className={`tag ${TONE[outcome] ?? "warn"}`}>{t(`outcome.${outcome}`)}</span>
-      {entry.flags.map((f) => (
-        <span key={f} className="tag warn">
-          {hold(f)}
-        </span>
-      ))}
-    </div>
+      {entry.flags.length > 0 && (
+        <div className="reasons">{entry.flags.map((f) => hold(f)).join(" · ")}</div>
+      )}
+    </>
   );
 }
 
@@ -91,7 +90,7 @@ function LogCells({ entry }: { entry: LogEntry }) {
         <Transaction entry={entry} />
       </td>
       <td>
-        <Tags entry={entry} />
+        <Outcome entry={entry} />
       </td>
     </>
   );
@@ -122,12 +121,10 @@ export function LogRow({
     <>
       <tr>
         <LogCells entry={entry} />
-        <td>
-          <div className="acts">
-            <button aria-expanded={steps !== null} onClick={() => void toggle()}>
-              {steps ? t("close") : t("steps")}
-            </button>
-          </div>
+        <td className="actions">
+          <button aria-expanded={steps !== null} onClick={() => void toggle()}>
+            {steps ? t("close") : t("steps")}
+          </button>
         </td>
       </tr>
       {steps && (

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { DataTable } from "@/components/data-table";
+import { RowMenu } from "@/components/row-menu";
 import type { Staff } from "@/lib/api";
 
 import { type StaffActions, useStaffActions } from "./staff-actions";
@@ -22,15 +23,15 @@ function StaffRow({ s, actions }: { s: Staff; actions: StaffActions }) {
         <strong>{s.name}</strong>
       </td>
       <td>{roles(s.role)}</td>
-      <td>
-        <div className="acts">
-          <button disabled={!idle} onClick={() => void actions.changePin(s)}>
-            {t("changePin")}
-          </button>
-          <button className="danger" disabled={!idle} onClick={() => void actions.deactivate(s)}>
-            {t("deactivate")}
-          </button>
-        </div>
+      <td className="actions">
+        <RowMenu
+          name={s.name}
+          disabled={!idle}
+          items={[
+            { label: t("changePin"), onSelect: () => void actions.changePin(s) },
+            { label: t("deactivate"), danger: true, onSelect: () => void actions.deactivate(s) },
+          ]}
+        />
       </td>
     </tr>
   );

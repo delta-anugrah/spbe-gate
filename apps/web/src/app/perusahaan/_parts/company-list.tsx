@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { DataTable } from "@/components/data-table";
+import { RowMenu } from "@/components/row-menu";
 import type { Company } from "@/lib/api";
 
 import { type CompanyActions, useCompanyActions } from "./company-actions";
@@ -25,15 +26,15 @@ function CompanyRow({ c, actions }: { c: Company; actions: CompanyActions }) {
       <td>{c.vehicles}</td>
       <td>{c.crews}</td>
       <td>{c.documents}</td>
-      <td>
-        <div className="acts">
-          <button disabled={!idle} onClick={() => void actions.rename(c)}>
-            {t("rename")}
-          </button>
-          <button className="danger" disabled={!idle} onClick={() => void actions.remove(c)}>
-            {t("remove")}
-          </button>
-        </div>
+      <td className="actions">
+        <RowMenu
+          name={c.name}
+          disabled={!idle}
+          items={[
+            { label: t("rename"), onSelect: () => void actions.rename(c) },
+            { label: t("remove"), danger: true, onSelect: () => void actions.remove(c) },
+          ]}
+        />
       </td>
     </tr>
   );

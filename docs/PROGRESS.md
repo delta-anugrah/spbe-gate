@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Tabel ringkas seperti NextAdmin/TailAdmin
+
+**1. Result**
+
+- Aksi per baris di balik satu tombol ⋯ (popover bawaan browser, menempel di bawah tombolnya; tertutup lewat pilihan, Esc atau klik di luar). Proses dan Logbook tetap satu tombol kecil.
+- Ukuran mengikuti referensi: teks sel 14 px, judul kolom 12 px huruf biasa, sel 12×16 px, badge 12 px, plat kecil; kepala kartu berisi judul + keterangan, tombol + Tambah berikon, tabel penuh selebar kartu. Baris Kendaraan 59 px (sebelumnya sekitar 115 px).
+- Logbook: alasan tahan jadi teks kecil di bawah badge hasil.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                       | Result                                                          |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 35 cek data master (termasuk menu ⋯) + 21 cek operasional |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                            |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Kalau perlu, cari dan filter di kepala tabel seperti referensi.
+
 ## 2026-11-05 · web · Latar halaman: skid tank di gate SPBE
 
 **1. Result**
