@@ -58,7 +58,8 @@
       "documents": "Dokumen",
       "staff": "Petugas",
       "tank": "Skid tank",
-      "truck": "Truk agen"
+      "truck": "Truk agen",
+      "gateLive": "Gate langsung"
     }
   },
   "camera": {
@@ -717,7 +718,8 @@
     "readPhoto": "Baca plat dari foto",
     "platePlaceholder": "Plat, jika kamera tidak membacanya",
     "plateLabel": "Plat manual",
-    "usePlate": "Pakai plat"
+    "usePlate": "Pakai plat",
+    "liveSubtitle": "Lajur {lane} · tanpa simulasi"
   },
   "table": {
     "actions": "Aksi untuk {name}",

@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Gate langsung (tanpa simulasi)
+
+**1. Result**
+
+- Halaman baru Gate langsung (/gate-langsung, menu Operasional): lajur yang sama dengan Gate, tanpa panel simulasi perangkat; gate keeper boleh membukanya.
+- Satu komponen untuk keduanya: `apps/web/src/app/gate/_parts/gate-view.tsx` (dengan atau tanpa simulasi); data kendaraan untuk simulasi tag hanya dimuat di Gate.
+- Docs: STATUS (Gate dan Gate langsung, peran).
+
+**2. Tests**
+
+| Check                                                       | Result                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
+| `vitest` access                                             | pass: gate keeper boleh membuka /gate-langsung             |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: Gate langsung tanpa panel simulasi, Gate masih punya |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                       |
+
+**3. Needed from you**
+
+- [ ] Review di http://localhost:8010/gate-langsung; putuskan apakah gate keeper langsung masuk ke halaman ini sesudah login (sekarang ke Gate).
+
+**4. Next**
+
+- Driver alat asli (M7) supaya Gate langsung bergerak tanpa simulasi.
+
 ## 2026-11-05 · web · Truk agen seperti di video gate
 
 **1. Result**

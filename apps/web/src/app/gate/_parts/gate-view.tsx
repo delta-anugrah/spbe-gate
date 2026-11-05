@@ -1,0 +1,117 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useState } from "react";
+
+import { useFaceCamera } from "@/components/face-camera";
+import { Notice } from "@/components/notice";
+import { Shell } from "@/components/shell";
+import { edge, type LaneInfo, type Vehicle } from "@/lib/api";
+import { useReasonText } from "@/lib/reasons";
+import { usePoll } from "@/lib/use-poll";
+
+import { DevicePanel } from "./device-panel";
+import { LanePanel } from "./lane-panel";
+import type { Run } from "./run";
+
+const POLL_MS = 1000;
+const LANE_KEY = "gate-lane"; // the lane last worked on: back on it after a trip to Proses
+
+function LaneChoices({
+  lanes,
+  laneId,
+  onChoose,
+}: {
+  lanes: LaneInfo[];
+  laneId: string | null;
+  onChoose: (id: string) => void;
+}) {
+  const t = useTranslations("gate");
+  if (lanes.length <= 1) return null;
+  return (
+    <div className="choices" role="group" aria-label={t("lanes")}>
+      {lanes.map((l) => (
+        <button key={l.id} aria-pressed={l.id === laneId} onClick={() => onChoose(l.id)}>
+          {t("laneChoice", { lane: l.id, direction: t(`direction.${l.direction}`) })}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The site's lanes (the one last worked on picked again) and, to simulate tags, the vehicles. */
+function useLanes(onNotice: (text: string | null) => void, simulate: boolean) {
+  const { errorText } = useReasonText();
+  const [lanes, setLanes] = useState<LaneInfo[]>([]);
+  const [laneId, setLaneId] = useState<string | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+
+  useEffect(() => {
+    Promise.all([edge.lanes(), simulate ? edge.vehicles() : Promise.resolve([])])
+      .then(([laneList, vehicleList]) => {
+        setLanes(laneList);
+        const last = localStorage.getItem(LANE_KEY);
+        setLaneId(laneList.find((l) => l.id === last)?.id ?? laneList[0]?.id ?? null);
+        setVehicles(vehicleList);
+      })
+      .catch((e: unknown) => onNotice(errorText(e)));
+  }, [onNotice, errorText, simulate]);
+
+  return { lanes, laneId, setLaneId, vehicles };
+}
+
+/** The gate page, with the device simulation (simulate) or without it, as it will run on real devices. The vehicle at a lane, from tag and plate to the open barrier. In (SPEC-EDGE §4.1): its document, its crew's face, the checklist. Out (§4.2): its visit, what was recorded inside, the amount for the Good Received / Good Issue. */
+export function GateView({ view, simulate }: { view: "gate" | "gateLive"; simulate: boolean }) {
+  const t = useTranslations("gate");
+  const { errorText } = useReasonText();
+  const [notice, setNotice] = useState<string | null>(null);
+  const { lanes, laneId, setLaneId, vehicles } = useLanes(setNotice, simulate);
+  const { camera } = useFaceCamera(setNotice);
+  // the lane, every second: its timeouts come due on the edge as it is polled
+  const load = useCallback(() => edge.lane(laneId ?? ""), [laneId]);
+  const [lane, setLane] = usePoll(laneId ? load : null, POLL_MS);
+
+  const run: Run = async (action) => {
+    setNotice(null);
+    try {
+      setLane(await action());
+      return true;
+    } catch (e) {
+      setNotice(errorText(e));
+      return false;
+    }
+  };
+
+  function choose(id: string) {
+    setNotice(null);
+    setLane(null); // not the other lane's vehicle while this one loads
+    setLaneId(id);
+    localStorage.setItem(LANE_KEY, id);
+  }
+
+  const info = lanes.find((l) => l.id === laneId);
+  return (
+    <Shell
+      view={view}
+      title={t(`title.${info?.direction ?? "none"}`)}
+      subtitle={
+        laneId ? t(simulate ? "laneSubtitle" : "liveSubtitle", { lane: laneId }) : t("laneGeneric")
+      }
+    >
+      <LaneChoices lanes={lanes} laneId={laneId} onChoose={choose} />
+      <Notice text={notice} />
+      {laneId && lane && lane.lane === laneId ? (
+        simulate ? (
+          <div className="columns">
+            <LanePanel lane={lane} laneId={laneId} camera={camera} run={run} />
+            <DevicePanel lane={lane} laneId={laneId} vehicles={vehicles} run={run} />
+          </div>
+        ) : (
+          <LanePanel lane={lane} laneId={laneId} camera={camera} run={run} />
+        )
+      ) : (
+        <p className="muted">{t("loading")}</p>
+      )}
+    </Shell>
+  );
+}

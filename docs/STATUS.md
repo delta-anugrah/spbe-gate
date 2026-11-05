@@ -30,6 +30,13 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Yang sudah jalan
 
+### Gate dan Gate langsung
+
+- Gate (/gate/): lajur dikerjakan dari tablet, perangkatnya disimulasikan di panel samping sampai alat asli
+  terpasang (M7).
+- Gate langsung (/gate-langsung/): lajur yang sama tanpa panel simulasi, seperti nanti dengan alat asli; gate
+  keeper juga bisa membukanya.
+
 ### Gate masuk (lane IN-1)
 
 - Alur sesuai SPEC-EDGE §4.1 dan slide usulan klien: kenali kendaraan dari tag RFID + plat →
@@ -115,7 +122,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   spanduk hijau AGEN LPG 3 KG, tanda gas 2, rel pengaman kuning. Tabung 3 kg yang terlihat dari samping
   bertambah sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
 - Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
-- Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Proses, Logbook, Absen).
+- Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Gate langsung, Proses, Logbook, Absen).
 
 ### Perusahaan
 
@@ -150,7 +157,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (6–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
-- Gate keeper: Gate, Proses, Logbook, Absen (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
+- Gate keeper: Gate, Gate langsung, Proses, Logbook, Absen (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
   halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
 - Percobaan PIN dibatasi 5 per kode per 5 menit.
 - Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,

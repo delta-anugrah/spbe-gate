@@ -20,6 +20,20 @@ export const VIEWS = [
     ),
   },
   {
+    id: "gateLive",
+    href: "/gate-langsung",
+    group: "operations",
+    icon: (
+      <>
+        <path d="M5 21V4" />
+        <path d="M2 21h6" />
+        <path d="M5 7h16v3H5" />
+        <path d="M10 7l-2 3M15 7l-2 3M20 7l-2 3" />
+        <circle cx="19" cy="17" r="2.5" />
+      </>
+    ),
+  },
+  {
     id: "process",
     href: "/proses",
     group: "operations",
