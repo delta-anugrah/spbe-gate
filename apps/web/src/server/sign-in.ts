@@ -10,7 +10,7 @@ import { createRateLimiter } from "../platform/rate-limit";
 import { HTTP, Problem } from "./http";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
 
-export const PIN = /^\d{6,8}$/;
+export const PIN = /^\d{4,8}$/;
 const CODE_MAX = 20;
 const TRIES = 5;
 const TRY_WINDOW_MS = 300_000; // 5 minutes

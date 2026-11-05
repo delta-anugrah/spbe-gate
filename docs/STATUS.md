@@ -155,7 +155,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Login petugas
 
-- Semua halaman wajib masuk dengan kode petugas + PIN (6–8 angka); sesi 8 jam. Supervisor pertama
+- Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
 - Gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID, Akun (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
   halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.

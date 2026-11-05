@@ -11,7 +11,7 @@ import { GATE_KEEPER_HOME } from "@/lib/pages";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 
-const PIN_MIN = 6; // the edge's rule too (server/sign-in.ts)
+const PIN_MIN = 4; // the edge's rule too (server/sign-in.ts)
 
 /** Where to go once signed in: the page asked for, when it is one of this site's. */
 function nextPage(): string {
