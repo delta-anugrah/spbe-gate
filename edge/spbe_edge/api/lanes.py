@@ -1,0 +1,216 @@
+"""The gate lanes for the tablet (SPEC-EDGE §7): each lane's LaneController
+(orchestrator/controller.py) behind HTTP, its snapshot as the answer. Until the device drivers
+run (M7), the tablet reports the loop (arrive/leave), the RFID tag (a desk reader or typed) and,
+if the ANPR misses, the plate; the barrier is simulated."""
+
+import asyncio
+import re
+from collections.abc import Awaitable
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
+
+from spbe_edge.api import face as face_api
+from spbe_edge.api.deps import Services, Svc
+from spbe_edge.orchestrator.controller import LaneController, Refused
+from spbe_edge.topics import LaneSnapshot
+from spbe_edge.vision.anpr.pipeline import read_frame
+from spbe_edge.vision.anpr.plate_rules import normalize
+from spbe_edge.vision.anpr.service import AnprService
+from spbe_edge.vision.face.service import FaceService
+
+router = APIRouter(prefix="/lanes")
+EPC = re.compile(r"[0-9A-F]{8,64}")  # hex; a Gen2 tag's EPC is usually 96 bits, 24 characters
+
+
+def _epc(raw: str) -> str:
+    """A tag as the reader or its label prints it; the web app registers tags with the same rule."""
+    epc = re.sub(r"[\s:-]", "", raw).upper()
+    if not EPC.fullmatch(epc):
+        raise HTTPException(422, {"reason": "BAD_EPC"})
+    return epc
+
+
+def start_lanes(svc: Services) -> None:
+    """A controller per configured lane on the bus, with the face check and the plate read that
+    answer it; once per process."""
+    if svc.lanes:
+        return
+    for lane in svc.cfg.lanes:
+        svc.lanes[lane.id] = LaneController(lane, svc.cfg, svc.sessions, svc.bus, svc.clock)
+    face = FaceService(
+        svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
+    )
+    jobs = [*(c.run() for c in svc.lanes.values()), face.run()]
+    if svc.anpr is not None:
+        detector, ocr = svc.anpr
+        jobs.append(AnprService(svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock).run())
+    svc.tasks.extend(asyncio.create_task(job) for job in jobs)
+
+
+async def stop_lanes(svc: Services) -> None:
+    """Stop the lanes and their services (shutdown, tests): they use the cameras and the DB."""
+    for task in svc.tasks:
+        task.cancel()
+    await asyncio.gather(*svc.tasks, return_exceptions=True)
+    svc.tasks.clear()
+    svc.lanes.clear()
+
+
+class LaneInfo(BaseModel):
+    id: str
+    direction: str
+    purpose: str
+    face_required: bool
+
+
+class PlateReadOut(BaseModel):
+    conf: float
+    raw_text: str  # what the OCR saw, before the Indonesian plate rules
+
+
+class PlatePhotoOut(LaneSnapshot):
+    plate_read: PlateReadOut
+
+
+class RfidIn(BaseModel):
+    epc: str
+
+
+class PlateIn(BaseModel):
+    plate: str
+
+
+class ChecklistIn(BaseModel):
+    apd_ok: bool
+    seal_ok: bool | None = None  # skid tank
+    qty_ok: bool | None = None  # agent truck
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class ExitQtyIn(BaseModel):
+    qty: float | None = Field(default=None, gt=0)  # cylinders (required) or kg (None: the SPA's)
+
+
+class OverrideIn(BaseModel):
+    action: Literal["allow", "reject"]
+    reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
+
+
+def _lane(svc: Services, lane_id: str) -> LaneController:
+    start_lanes(svc)
+    lane = svc.lanes.get(lane_id)
+    if lane is None:
+        raise HTTPException(404, {"reason": "UNKNOWN_LANE"})
+    return lane
+
+
+async def _answer(lane: LaneController, action: Awaitable[None]) -> LaneSnapshot:
+    try:
+        await action
+    except Refused as e:
+        raise HTTPException(e.status, {"reason": e.reason}) from e
+    return lane.snapshot()
+
+
+@router.get("")
+async def list_lanes(svc: Svc) -> list[LaneInfo]:
+    return [
+        LaneInfo(id=c.id, direction=c.direction, purpose=c.purpose, face_required=c.face_required)
+        for c in svc.cfg.lanes
+    ]
+
+
+@router.get("/{lane_id}")
+async def lane_state(lane_id: str, svc: Svc) -> LaneSnapshot:
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.tick())  # timeouts also come due as the tablet polls
+
+
+@router.post("/{lane_id}/arrive")
+async def arrive(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """A vehicle on the loop (simulated until the IO driver)."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.arrive())
+
+
+@router.post("/{lane_id}/rfid")
+async def rfid(lane_id: str, body: RfidIn, svc: Svc) -> LaneSnapshot:
+    """A tag read: a desk reader typing into the tablet, until the gate reader's driver."""
+    lane, epc = _lane(svc, lane_id), _epc(body.epc)
+    return await _answer(lane, lane.rfid(epc))
+
+
+@router.post("/{lane_id}/plate")
+async def plate(lane_id: str, body: PlateIn, svc: Svc) -> LaneSnapshot:
+    """A plate typed by the gate keeper (the ANPR's own reads come over the bus)."""
+    lane = _lane(svc, lane_id)
+    if (p := normalize(body.plate)) is None:
+        raise HTTPException(422, {"reason": "BAD_PLATE"})
+    return await _answer(lane, lane.plate(p))
+
+
+@router.post("/{lane_id}/plate-photo")
+async def plate_photo(
+    lane_id: str, svc: Svc, photo: Annotated[UploadFile, File()]
+) -> PlatePhotoOut:
+    """A truck photo read the way the lane's ANPR camera would read a frame (simulation, until the
+    gate camera is in). On an idle lane the truck arrives with it. The photo is not kept."""
+    lane = _lane(svc, lane_id)
+    if svc.anpr is None:
+        raise HTTPException(503, {"reason": "NO_ANPR_MODELS"})
+    detector, ocr = svc.anpr
+    img = face_api._decode(await photo.read())
+    loop = asyncio.get_running_loop()
+    r = await loop.run_in_executor(None, read_frame, img, detector, ocr, svc.cfg.anpr)
+    if r is None:
+        raise HTTPException(422, {"reason": "NO_PLATE_IN_PHOTO"})
+    snap = await _answer(lane, lane.plate(r.plate, arriving=True))
+    read = PlateReadOut(conf=r.conf, raw_text=r.raw_text)
+    return PlatePhotoOut(**snap.model_dump(), plate_read=read)
+
+
+@router.post("/{lane_id}/checklist")
+async def checklist(lane_id: str, body: ChecklistIn, svc: Svc) -> LaneSnapshot:
+    lane = _lane(svc, lane_id)
+    done = lane.checklist(
+        apd_ok=body.apd_ok, seal_ok=body.seal_ok, qty_ok=body.qty_ok, notes=body.notes
+    )
+    return await _answer(lane, done)
+
+
+@router.post("/{lane_id}/override")
+async def override(lane_id: str, body: OverrideIn, svc: Svc) -> LaneSnapshot:
+    """The gate keeper's answer to a HOLD, with the reason (SPEC-EDGE §4.1)."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.override(body.action, body.reason))
+
+
+@router.post("/{lane_id}/retry-face")
+async def retry_face(lane_id: str, svc: Svc) -> LaneSnapshot:
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.retry_face())
+
+
+@router.post("/{lane_id}/leave")
+async def leave(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """The loop is clear again: the vehicle passed, or backed out (simulated)."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.leave())
+
+
+@router.post("/{lane_id}/exit-qty")
+async def exit_qty(lane_id: str, body: ExitQtyIn, svc: Svc) -> LaneSnapshot:
+    """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg
+    received (OQ #14), for the Good Issue / Good Received."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.exit_qty(body.qty))
+
+
+@router.post("/{lane_id}/recheck")
+async def recheck(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """Lane OUT: look at the visit again, once the unloading readings or the QC are recorded;
+    after QTY_MISMATCH, count again."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.recheck())

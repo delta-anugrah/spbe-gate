@@ -1,0 +1,19 @@
+_commit: v0.4.0
+_src_path: gh:delta-anugrah/project-template
+components:
+- web
+database: none
+default_locale: id
+deploy_target: later
+description: ''
+domain_production: ''
+domain_staging: ''
+github_owner: delta-anugrah
+github_plan: team
+github_repo: spbe-gate
+maintainers: vickiazwar001
+notifications_discord: false
+project_name: spbe-gate
+project_slug: spbe-gate
+required_approvals: 1
+visibility: private

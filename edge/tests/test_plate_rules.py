@@ -73,8 +73,7 @@ def test_normalizes_ocr_text(raw: str, display: str) -> None:
         "B 0123 XY",
         "B 01",
         "BO 1234",  # 'BO' is no region and 'B 0123' starts with 0
-        # a region read only as digits ('8' for B) counts when the OCR set it apart ('8 9123 KXA');
-        # otherwise its letter was missed and the 8 starts the number: 'N 8635 UH' read '8635UH'
+        # a region read as a digit counts only set apart ('8 9123 KXA'): '8635UH' lost its N
         "8635UH",
         "8635-UH",
         " 8764BI",

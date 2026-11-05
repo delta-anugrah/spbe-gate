@@ -1,0 +1,16 @@
+name: vehicle_unknown_reject
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E2800000DEADBEEF", rssi: -49 } }
+  - { at: 0.5, anpr: { plate: "B 1234 ZZZ", conf: 0.9 } }
+  - { at: 7.0, tablet.override: { action: reject, reason: "kendaraan tidak terdaftar di SPBE" } }
+  - { at: 9.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: false
+  holds: [VEHICLE_UNKNOWN]
+  visit: null
+  outcome: REJECTED

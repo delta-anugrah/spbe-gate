@@ -1,0 +1,4 @@
+# managed by project-template: change it upstream
+rules:
+  self-repository:
+    disable: true

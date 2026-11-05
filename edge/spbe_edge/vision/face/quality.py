@@ -11,8 +11,7 @@ from spbe_edge.config import FaceConfig
 from spbe_edge.vision.face.base import FaceBox, Image
 
 NOSE_DEPTH = 0.5  # nose-tip depth / eye distance: turns the nose's sideways offset into a rough yaw
-# Sharpness is judged on the face scaled to SFace's input size. Per camera pixel a face looks
-# blurrier the closer it comes: on a soft laptop webcam most faces wider than ~150 px read < 60.
+# Sharpness at SFace's input size: per camera pixel a nearer face looks blurrier (OQ #11)
 BLUR_PX = 112
 
 

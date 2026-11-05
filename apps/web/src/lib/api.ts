@@ -1,0 +1,333 @@
+/** Typed calls to /api: the data routes are this app's (src/app/api), the rest go on to the edge processing service. */
+
+export type Role = "AMT" | "DRIVER";
+
+export type StaffRole = "GATE_KEEPER" | "SITE_SUPERVISOR";
+
+export type Staff = { id: string; code: string; name: string; role: StaffRole };
+
+export type Crew = {
+  id: string;
+  code: string;
+  name: string;
+  role: Role;
+  company_code: string;
+  company_name: string;
+  consent: boolean;
+  templates: number;
+};
+
+export type CrewLicense = {
+  id: string; // the crew
+  license_no: string | null; // the SIM
+  license_valid_until: string | null; // YYYY-MM-DD, its last valid day (WIB)
+};
+
+export type Company = {
+  id: string;
+  code: string; // TRP-001, AGT-001, …
+  name: string;
+  kind: "TRANSPORTER" | "AGENT";
+  vehicles: number; // what still belongs to it: vehicles and crews in use, open documents
+  crews: number;
+  documents: number;
+};
+
+export type VerifyResult = {
+  reason: string;
+  crew: Crew | null;
+  score: number;
+  live_score: number;
+  frames_used: number;
+};
+
+export type FaceCamera = { lane: string; on: boolean }; // on false: switched off, stays closed
+
+export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
+
+export type VehicleType = "SKID_TANK" | "AGENT_TRUCK";
+
+export type Vehicle = {
+  id: string;
+  plate: string; // as the ANPR reads it, e.g. "B 9123 KXA"
+  plate_key: string;
+  type: VehicleType;
+  company_code: string;
+  company_name: string;
+  status: "ACTIVE" | "BLOCKED"; // BLOCKED: held at the gate
+  kir_valid_until: string | null; // YYYY-MM-DD, the KIR's last valid day (WIB)
+  capacity: number | null; // kg (skid tank) or cylinders (agent truck)
+  tags: { epc: string; status: string }[]; // RFID tags, the ACTIVE one first
+};
+
+export type VehicleDetails = Pick<Vehicle, "status" | "kir_valid_until" | "capacity">;
+
+export type DocumentType = "SPA" | "LO" | "DO" | "SPP" | "BPPK";
+
+export type Document = {
+  id: string;
+  type: DocumentType;
+  number: string;
+  company_code: string;
+  company_name: string;
+  vehicle_plate: string | null; // an SPA's skid tank; null: any truck of the company
+  qty: number;
+  uom: "KG" | "CYL";
+  product: string;
+  valid_from: string; // UTC ISO-8601
+  valid_to: string;
+  status: "OPEN" | "IN_USE" | "CONSUMED" | "CANCELLED";
+};
+
+export type LaneState =
+  | "IDLE"
+  | "IDENTIFYING"
+  | "DOC_CHECK"
+  | "FACE_CHECK"
+  | "CHECKLIST"
+  | "OPENING"
+  | "PASSING"
+  | "HOLD"
+  | "REJECTED"
+  | "VISIT_CHECK" // lane OUT: looking for the vehicle's visit inside
+  | "EXIT_CHECK"; // lane OUT: waiting for the amount (cylinders / kg)
+
+export type LaneInfo = { id: string; direction: string; purpose: string; face_required: boolean };
+
+export type Lane = {
+  lane: string;
+  direction: "IN" | "OUT";
+  state: LaneState;
+  since: string | null;
+  flow: "RECEIVING" | "DISPATCH" | null;
+  vehicle: { id: string; plate: string; type: string } | null;
+  rfid_epc: string | null;
+  plate: string | null; // read by the ANPR or typed
+  document: { type: string; number: string; qty: number; uom: string } | null;
+  crew: { code: string; name: string } | null;
+  face: { reason: string; score: number; live: number } | null;
+  hold: string | null;
+  can_allow: boolean;
+  flags: string[];
+  barrier: "open" | "closed"; // simulated until the IO driver
+  visit_id: string | null; // lane OUT: the visit found for the vehicle
+};
+
+export type QcSample = { weight_kg: number; leak_ok: boolean };
+
+export type Reading = {
+  phase: "START" | "END";
+  level_pct: number;
+  pressure_kgcm2: number;
+  temp_c: number;
+};
+
+export type Visit = {
+  id: string;
+  flow: "RECEIVING" | "DISPATCH";
+  state: "IN_SITE" | "COMPLETED" | "CANCELLED";
+  plate: string;
+  vehicle_type: string;
+  company: string;
+  document: string | null; // number
+  document_qty: number | null;
+  uom: "KG" | "CYL" | null;
+  crew: string | null;
+  gate_in_at: string; // UTC ISO-8601
+  gate_out_at: string | null;
+  flags: string[];
+  unloading: (Reading & { ts: string })[];
+  qc: { samples: QcSample[]; agent_rep_name: string; at: string } | null;
+  transaction: {
+    kind: "GR" | "GI";
+    qty: number;
+    uom: string;
+    qty_document: number | null;
+    variance: number | null;
+  } | null;
+};
+
+export type LogEntry = {
+  id: string; // the attempt
+  lane: string;
+  direction: "IN" | "OUT";
+  started_at: string;
+  ended_at: string | null;
+  outcome: "PASSED" | "REJECTED" | "ABANDONED" | null; // null: still at the gate
+  flags: string[];
+  plate: string | null;
+  vehicle_type: string | null;
+  visit: Visit | null; // opened (IN) or closed (OUT) by this pass
+};
+
+export type LogStep = { type: string; payload: Record<string, unknown>; ts: string };
+
+export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
+
+export type PlateCapture = {
+  plate: string;
+  key: string;
+  conf: number;
+  raw_text: string;
+  at: string; // UTC ISO-8601: when this plate was first read
+  vehicle: { plate: string; type: string; company: string } | null;
+};
+
+export type Health = { status: string; db: boolean; cameras: Record<string, boolean> };
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly reason: string,
+  ) {
+    super(reason);
+  }
+}
+
+const HTTP_NO_CONTENT = 204;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_UNPROCESSABLE = 422;
+const LOGIN = "/auth/login";
+
+function reasonOf(body: unknown, status: number): string {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (detail && typeof detail === "object" && "reason" in detail) return String(detail.reason);
+  return status === HTTP_UNPROCESSABLE ? "INVALID_INPUT" : `HTTP_${status}`;
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, init);
+  // the session ran out or the staff was switched off: sign in again, then come back here
+  if (res.status === HTTP_UNAUTHORIZED && path !== LOGIN)
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  if (!res.ok)
+    throw new ApiError(res.status, reasonOf(await res.json().catch(() => null), res.status));
+  return (res.status === HTTP_NO_CONTENT ? undefined : await res.json()) as T;
+}
+
+function send(method: string, body: unknown): RequestInit {
+  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
+
+export const edge = {
+  login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
+  logout: () => call<void>("/auth/logout", { method: "POST" }),
+  me: () => call<Staff>("/auth/me"),
+  changeOwnPin: (current: string, pin: string) =>
+    call<void>("/auth/pin", send("PUT", { current, pin })),
+  staff: () => call<Staff[]>("/staff"),
+  createStaff: (body: { name: string; role: StaffRole; pin: string }) =>
+    call<Staff>("/staff", send("POST", body)),
+  setStaffPin: (id: string, pin: string) => call<void>(`/staff/${id}/pin`, send("PUT", { pin })),
+  deactivateStaff: (id: string) => call<void>(`/staff/${id}`, { method: "DELETE" }),
+  crews: () => call<Crew[]>("/crews"),
+  crewLicenses: () => call<CrewLicense[]>("/crews/licenses"),
+  setCrewLicense: (id: string, body: Omit<CrewLicense, "id">) =>
+    call<CrewLicense>(`/crews/${id}/license`, send("PUT", body)),
+  companies: () => call<Company[]>("/companies"),
+  createCompany: (body: { name: string; kind: Company["kind"] }) =>
+    call<Company>("/companies", send("POST", body)),
+  renameCompany: (id: string, name: string) =>
+    call<Company>(`/companies/${id}`, send("PATCH", { name })),
+  deleteCompany: (id: string) => call<void>(`/companies/${id}`, { method: "DELETE" }),
+  faceCameras: () => call<FaceCamera[]>("/face/cameras"),
+  setFaceCamera: (lane: string, on: boolean) =>
+    call<FaceCamera>(`/face/cameras/${encodeURIComponent(lane)}`, send("PUT", { on })),
+  createCrew: (body: {
+    name: string;
+    role: Role;
+    company_code: string;
+    consent: boolean;
+    face_token?: string;
+  }) => call<Crew>("/crews", send("POST", body)),
+  captureFace: (lane: string, consent: boolean) =>
+    call<FaceDraft>(`/face/drafts?lane=${encodeURIComponent(lane)}`, send("POST", { consent })),
+  setConsent: (id: string, consent: boolean) =>
+    call<Crew>(`/crews/${id}/consent`, send("PUT", { consent })),
+  enroll: (id: string, lane: string) =>
+    call<{ templates: number }>(`/crews/${id}/enroll?lane=${encodeURIComponent(lane)}`, {
+      method: "POST",
+    }),
+  deleteFace: (id: string) => call<void>(`/crews/${id}/face`, { method: "DELETE" }),
+  deleteCrew: (id: string) => call<void>(`/crews/${id}`, { method: "DELETE" }),
+  verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
+  health: () => call<Health>("/health"),
+  vehicles: () => call<Vehicle[]>("/vehicles"),
+  createVehicle: (body: { plate: string; type: VehicleType; company_code: string; epc?: string }) =>
+    call<Vehicle>("/vehicles", send("POST", body)),
+  setVehicleTag: (id: string, epc: string) =>
+    call<Vehicle>(`/vehicles/${id}/tag`, send("PUT", { epc })),
+  setVehicleDetails: (id: string, body: VehicleDetails) =>
+    call<Vehicle>(`/vehicles/${id}`, send("PATCH", body)),
+  loseVehicleTag: (id: string) => call<Vehicle>(`/vehicles/${id}/tag`, { method: "DELETE" }),
+  deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),
+  documents: () => call<Document[]>("/documents"),
+  createDocument: (body: {
+    type: DocumentType;
+    number: string;
+    company_code?: string;
+    vehicle_plate?: string;
+    qty: number;
+    product: string;
+    valid_from: string;
+    valid_to: string;
+  }) => call<Document>("/documents", send("POST", body)),
+  cancelDocument: (id: string) => call<Document>(`/documents/${id}/cancel`, { method: "POST" }),
+  lanes: () => call<LaneInfo[]>("/lanes"),
+  lane: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}`),
+  laneArrive: (id: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/arrive`, { method: "POST" }),
+  laneLeave: (id: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/leave`, { method: "POST" }),
+  laneRfid: (id: string, epc: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
+  lanePlate: (id: string, plate: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/plate`, send("POST", { plate })),
+  lanePlatePhoto: (id: string, photo: File) => {
+    const form = new FormData();
+    form.append("photo", photo);
+    return call<Lane & { plate_read: { conf: number; raw_text: string } }>(
+      `/lanes/${encodeURIComponent(id)}/plate-photo`,
+      { method: "POST", body: form },
+    );
+  },
+  laneChecklist: (
+    id: string,
+    body: { apd_ok: boolean; seal_ok?: boolean; qty_ok?: boolean; notes?: string },
+  ) => call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
+  laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
+  laneRetryFace: (id: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/retry-face`, { method: "POST" }),
+  laneExitQty: (id: string, qty: number | null) =>
+    call<Lane>(
+      `/lanes/${encodeURIComponent(id)}/exit-qty`,
+      send("POST", qty === null ? {} : { qty }),
+    ),
+  laneRecheck: (id: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/recheck`, { method: "POST" }),
+  visits: () => call<Visit[]>("/visits"), // the vehicles inside
+  recordUnloading: (id: string, reading: Reading) =>
+    call<Visit>(`/visits/${id}/unloading`, send("POST", reading)),
+  recordQc: (
+    id: string,
+    body: { samples: QcSample[]; agent_rep_name: string; signature_png: string },
+  ) => call<Visit>(`/visits/${id}/qc`, send("POST", body)),
+  logbook: (day: string) => call<LogEntry[]>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
+  logbookSteps: (attempt: string) => call<LogStep[]>(`/logbook/${attempt}`),
+  anprSources: () => call<AnprSource[]>("/anpr/sources"),
+  playback: (source: string) =>
+    call<{ playing: boolean }>(`/anpr/playback?source=${encodeURIComponent(source)}`),
+  setPlayback: (source: string, playing: boolean) =>
+    call<{ playing: boolean }>("/anpr/playback", send("PUT", { source, playing })),
+  plateCapture: (source: string) =>
+    call<PlateCapture | null>(`/anpr/capture?source=${encodeURIComponent(source)}`),
+};
+
+export const facePreviewUrl = (lane: string) =>
+  `/api/cameras/${encodeURIComponent(lane)}/face.mjpg`;
+export const platePreviewUrl = (source: string) =>
+  `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
+// `at` in the URL: the picture is fetched again only when a different plate was read
+export const plateCaptureUrl = (source: string, at: string) =>
+  `/api/anpr/capture.jpg?source=${encodeURIComponent(source)}&v=${encodeURIComponent(at)}`;

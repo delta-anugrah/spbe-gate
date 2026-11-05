@@ -1,12 +1,14 @@
-"""Run the edge on this machine without Docker (dev/demo).
+"""Run the edge's processing service on this machine without Docker (dev/demo); make dev runs it
+next to the web app (make web-dev), which serves the pages.
 
-    edge\\.venv\\Scripts\\python tools\\dev.py              Postgres + migrate + seed + edge, http://127.0.0.1:8000
+    edge\\.venv\\Scripts\\python tools\\dev.py              Postgres + migrate + seed + FastAPI, http://127.0.0.1:8000/api
     edge\\.venv\\Scripts\\python tools\\dev.py --config X   same with another edge config
     edge\\.venv\\Scripts\\python tools\\dev.py stop         stop the local Postgres
+    edge\\.venv\\Scripts\\python tools\\dev.py url          same, then print its URL (DATABASE_URL)
 
 Local data lives in .devdata/ (gitignored): pg/ (PostgreSQL via pgserver, keeps running between
-runs) and face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set). The tablet
-is served from tablet/out; build it once: cd tablet && corepack pnpm install && corepack pnpm build
+runs), face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set) and signatures/
+(QC).
 """
 
 import argparse
@@ -21,13 +23,15 @@ import pgserver
 import uvicorn
 from alembic import command
 from alembic.config import Config
-from spbe_edge.config import load_config
-from spbe_edge.db.models import Site
-from spbe_edge.db.seed import load_seed_file
-from spbe_edge.vision.face.crypto import load_face_key
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
+
+from spbe_edge.config import load_config
+from spbe_edge.db.models import Site
+from spbe_edge.db.seed import load_seed_file
+from spbe_edge.db.url import alembic_url, with_database
+from spbe_edge.vision.face.crypto import load_face_key
 
 ROOT = Path(__file__).resolve().parents[1]
 EDGE = ROOT / "edge"
@@ -50,9 +54,9 @@ async def prepare(server_url: str, key: bytes) -> str:
         if not await conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = 'spbe_edge'")):
             await conn.execute(text("CREATE DATABASE spbe_edge"))
     await admin.dispose()
-    url = f"{server_url.rsplit('/', 1)[0]}/spbe_edge"
+    url = with_database(server_url, "spbe_edge")
     alembic_cfg = Config(str(EDGE / "alembic.ini"))
-    alembic_cfg.set_main_option("sqlalchemy.url", url)
+    alembic_cfg.set_main_option("sqlalchemy.url", alembic_url(url))
     await asyncio.to_thread(command.upgrade, alembic_cfg, "head")  # env.py runs its own loop
     engine = create_async_engine(url, poolclass=NullPool)
     async with async_sessionmaker(engine)() as s, s.begin():
@@ -66,7 +70,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("command", nargs="?", choices=["run", "stop"], default="run")
+    parser.add_argument("command", nargs="?", choices=["run", "stop", "url"], default="run")
     parser.add_argument("--config", type=Path, default=EDGE / "config.dev.yaml")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument(
@@ -94,6 +98,9 @@ def main() -> int:
     url = asyncio.run(
         prepare(str(server.get_uri()).replace("postgresql://", "postgresql+asyncpg://", 1), key)
     )
+    if args.command == "url":
+        print(url.replace("postgresql+asyncpg://", "postgresql://", 1))  # the web app's pg driver
+        return 0
     for lane in load_config(args.config).lanes:  # the dev ANPR camera is a local video, not in git
         if lane.anpr_camera.driver == "file" and not Path(lane.anpr_camera.url).exists():
             print(f"Video ANPR {lane.id} tidak ditemukan: {lane.anpr_camera.url}")
@@ -102,9 +109,9 @@ def main() -> int:
         SPBE_DB__URL=url,
         FACE_TEMPLATE_KEY=base64.b64encode(key).decode(),
     )
-    if not (ROOT / "tablet" / "out").is_dir():
-        print("Tablet belum di-build: cd tablet && corepack pnpm install && corepack pnpm build")
-    print(f"Buka http://127.0.0.1:{args.port}/   (Ctrl+C untuk berhenti)")
+    print(
+        f"Proses edge: http://127.0.0.1:{args.port}/api; halaman: make web-dev  (Ctrl+C: berhenti)"
+    )
     uvicorn.run(
         "spbe_edge.api.app:create_app_from_env", factory=True, host="127.0.0.1", port=args.port
     )

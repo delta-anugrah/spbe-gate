@@ -1,0 +1,3 @@
+# managed by project-template: change it upstream
+gitleaks git --pre-commit --staged --redact --no-banner
+pnpm exec lint-staged

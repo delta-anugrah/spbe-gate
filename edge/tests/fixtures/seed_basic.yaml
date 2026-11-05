@@ -12,19 +12,85 @@ companies:
   - { code: AGT-001, name: PT Agen Elpiji Sejahtera, kind: AGENT }
 
 vehicles:
-  - { plate: B 9123 KXA, type: SKID_TANK, company: TRP-001, capacity_kg: 15000, epc: E28011700000020A1B2C3D01 }
-  - { plate: B 9124 KXA, type: SKID_TANK, company: TRP-001, capacity_kg: 15000, epc: E28011700000020A1B2C3D02 }
-  - { plate: D 8123 ABC, type: AGENT_TRUCK, company: AGT-001, capacity_cylinders: 560, epc: E28011700000020A1B2C3D11 }
-  - { plate: D 8124 ABC, type: AGENT_TRUCK, company: AGT-001, capacity_cylinders: 560, epc: E28011700000020A1B2C3D12 }
+  - {
+      plate: B 9123 KXA,
+      type: SKID_TANK,
+      company: TRP-001,
+      capacity_kg: 15000,
+      epc: E28011700000020A1B2C3D01,
+    }
+  - {
+      plate: B 9124 KXA,
+      type: SKID_TANK,
+      company: TRP-001,
+      capacity_kg: 15000,
+      epc: E28011700000020A1B2C3D02,
+    }
+  - {
+      plate: D 8123 ABC,
+      type: AGENT_TRUCK,
+      company: AGT-001,
+      capacity_cylinders: 560,
+      epc: E28011700000020A1B2C3D11,
+    }
+  - {
+      plate: D 8124 ABC,
+      type: AGENT_TRUCK,
+      company: AGT-001,
+      capacity_cylinders: 560,
+      epc: E28011700000020A1B2C3D12,
+    }
 
 crews:
-  - { code: AMT-001, name: Budi Santoso, role: AMT, company: TRP-001, consent_at: "2026-10-01T00:00:00Z", vehicles: [B 9123 KXA] }
-  - { code: AMT-002, name: Agus Wijaya, role: AMT, company: TRP-001, consent_at: "2026-10-01T00:00:00Z" }
-  - { code: DRV-001, name: Slamet Riyadi, role: DRIVER, company: AGT-001, consent_at: "2026-10-01T00:00:00Z" }
-  - { code: DRV-002, name: Joko Prasetyo, role: DRIVER, company: AGT-001, consent_at: "2026-10-01T00:00:00Z" }
+  - {
+      code: AMT-001,
+      name: Budi Santoso,
+      role: AMT,
+      company: TRP-001,
+      consent_at: "2026-10-01T00:00:00Z",
+      vehicles: [B 9123 KXA],
+    }
+  - {
+      code: AMT-002,
+      name: Agus Wijaya,
+      role: AMT,
+      company: TRP-001,
+      consent_at: "2026-10-01T00:00:00Z",
+    }
+  - {
+      code: DRV-001,
+      name: Slamet Riyadi,
+      role: DRIVER,
+      company: AGT-001,
+      consent_at: "2026-10-01T00:00:00Z",
+    }
+  - {
+      code: DRV-002,
+      name: Joko Prasetyo,
+      role: DRIVER,
+      company: AGT-001,
+      consent_at: "2026-10-01T00:00:00Z",
+    }
 
 documents:
-  - { type: SPA, number: SPA-2026-000123, company: TRP-001, vehicle: B 9123 KXA, qty: 15000, uom: KG,
-      product: LPG_BULK, valid_from: "2026-11-01T00:00:00Z", valid_to: "2026-11-30T23:59:59Z" }
-  - { type: LO, number: LO-2026-000456, company: AGT-001, qty: 560, uom: CYL,
-      product: LPG_3KG, valid_from: "2026-11-01T00:00:00Z", valid_to: "2026-11-30T23:59:59Z" }
+  - {
+      type: SPA,
+      number: SPA-2026-000123,
+      company: TRP-001,
+      vehicle: B 9123 KXA,
+      qty: 15000,
+      uom: KG,
+      product: LPG_BULK,
+      valid_from: "2026-11-01T00:00:00Z",
+      valid_to: "2026-11-30T23:59:59Z",
+    }
+  - {
+      type: LO,
+      number: LO-2026-000456,
+      company: AGT-001,
+      qty: 560,
+      uom: CYL,
+      product: LPG_3KG,
+      valid_from: "2026-11-01T00:00:00Z",
+      valid_to: "2026-11-30T23:59:59Z",
+    }

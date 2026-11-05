@@ -1,25 +1,20 @@
+# managed by project-template: change it upstream
 name: ci
 
 on:
-  push:
-    branches: [main]
   pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: central/web/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: make dev-up
-      - run: make edge-install test-edge
-        env:
-          SPBE_TEST_PG_URL: postgresql+asyncpg://spbe:spbe@localhost:5432/postgres
-      - run: make central-install test-central
-      - run: make tablet-install test-tablet
+  verify:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_verify.yml

@@ -1,7 +1,7 @@
-"""Edge HTTP API (SPEC-EDGE §7) under /api, plus the tablet's static export at /.
+"""Edge processing API (SPEC-EDGE §7) under /api: cameras, ANPR, faces, the gate lanes.
 
-So far: face enrollment and face test. Only reachable from this machine (127.0.0.1) until
-PIN/JWT login lands with the rest of M4."""
+Pages and data are the web app's (apps/web), which forwards the rest of /api here. Only
+reachable from this machine (127.0.0.1) until PIN/JWT login lands with the rest of M4."""
 
 import os
 from collections.abc import AsyncIterator, Callable
@@ -9,11 +9,10 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, face, vehicles
+from spbe_edge.api import anpr, face, lanes
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -23,7 +22,6 @@ from spbe_edge.vision.face.crypto import load_face_key
 from spbe_edge.vision.face.engine import load_face_engine
 
 EDGE = Path(__file__).resolve().parents[2]
-TABLET_OUT = EDGE.parent / "tablet" / "out"
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
 system = APIRouter()
@@ -51,22 +49,19 @@ def _camera_ok(source: FrameSource) -> bool:
     return source.latest() is not None
 
 
-def create_app(
-    services: Services, *, tablet_dir: Path | None = TABLET_OUT, lifespan: Lifespan | None = None
-) -> FastAPI:
+def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastAPI:
     app = FastAPI(title="SPBE Gate edge", lifespan=lifespan)
     app.state.services = services
     app.include_router(system, prefix="/api")
     app.include_router(face.router, prefix="/api")
     app.include_router(anpr.router, prefix="/api")
-    app.include_router(vehicles.router, prefix="/api")
-    if tablet_dir is not None and tablet_dir.is_dir():
-        app.mount("/", StaticFiles(directory=tablet_dir, html=True), name="tablet")
+    app.include_router(lanes.router, prefix="/api")
     return app
 
 
 def create_app_from_env() -> FastAPI:
-    """uvicorn factory: config from SPBE_CONFIG (+ SPBE_* env), key from FACE_TEMPLATE_KEY."""
+    """uvicorn factory: config from SPBE_CONFIG (+ SPBE_* env), key from FACE_TEMPLATE_KEY, files
+    under SPBE_DATA_DIR."""
     cfg = load_config(os.environ.get("SPBE_CONFIG", "config.yaml"))
     engine = create_async_engine(cfg.db.url, pool_pre_ping=True)
     try:
@@ -87,7 +82,9 @@ def create_app_from_env() -> FastAPI:
         for lane in cfg.lanes:  # an RTSP camera grabs from now on; a webcam waits for a reader
             if lane.face_camera is not None:
                 services.cameras.get(lane.face_camera)
+        lanes.start_lanes(services)  # on the bus from the start, not only once the tablet asks
         yield
+        await lanes.stop_lanes(services)  # their background reads use the cameras and the DB
         services.cameras.stop()
         await engine.dispose()
 

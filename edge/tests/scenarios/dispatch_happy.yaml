@@ -1,0 +1,17 @@
+name: dispatch_happy
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D11", rssi: -50 } }
+  - { at: 0.5, anpr: { plate: "D 8123 ABC", conf: 0.91 } }
+  - { at: 2.0, face: { crew_id: "DRV-001", score: 0.58, live_score: 0.95 } }
+  - { at: 4.0, tablet.checklist: { apd_ok: true, qty_ok: true } }
+  - { at: 6.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: DISPATCH }
+  flags: []
+  outcome: PASSED

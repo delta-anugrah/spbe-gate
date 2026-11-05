@@ -4,15 +4,12 @@ from pathlib import Path
 
 import onnxruntime as ort
 
-# Several models run at the same time (face and plate previews, plate reads). With the default of
-# one thread per core they fight over the CPU: on a 6P+4E laptop 2 threads per session read a
-# plate ~1.7x faster than the default, 1 or 4 threads were slower than 2.
+# models run side by side; 2 threads each read a plate ~1.7x faster than one per core (6P+4E)
 THREADS = 2
 
 
 def session(model: Path) -> ort.InferenceSession:
     options = ort.SessionOptions()
     options.intra_op_num_threads = THREADS
-    # threads keep spinning (the default): turning it off cut the plate preview's CPU 316 -> 183%
-    # of a core but made a plate read ~40% slower (1.2 -> 1.7 s)
+    # spinning threads (the default): off saved 1.3 cores of preview CPU but read plates ~40% slower
     return ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])

@@ -1,0 +1,13 @@
+name: vehicle_reverses
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 2.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: false
+  visit: null
+  outcome: ABANDONED

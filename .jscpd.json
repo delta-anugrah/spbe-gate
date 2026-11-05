@@ -1,0 +1,22 @@
+{
+  "minTokens": 70,
+  "threshold": 0,
+  "gitignore": true,
+  "ignore": [
+    "pnpm-lock.yaml",
+    "**/*.test.ts",
+    "**/*.test.mjs",
+    "**/generated/**",
+    "**/openapi.json",
+    "**/*.gen.ts",
+    "postman/collections/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/fonts/OFL-*.txt",
+    "docs/**",
+    "edge/migrations/**",
+    "**/tests/**",
+    "tools/face/minifasnet_arch.py"
+  ]
+}

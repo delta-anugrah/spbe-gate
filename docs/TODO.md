@@ -1,0 +1,44 @@
+# TODO
+
+Open work only. Finished items move to [PROGRESS](PROGRESS.md). Urutan dan definisi selesai (DoD) tiap
+milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md).
+
+## Now
+
+- [ ] T-1 Push `dev` (8 commit lokal, pesannya sudah ditulis ulang tanpa atribusi; versi lama di branch chore/dev-backup-before-reword, hapus setelah push), lalu PR chore/adopt-project-template ke `dev` ([ADR 0001](adr/0001-template-and-process-split.md))
+- [ ] T-3 Fitur pendaftaran yang belum ada: AMT ↔ skid tank (AMT transportir lain yang boleh membawa skid tank itu, menunggu OQ #5) ([TASKS](TASKS.md))
+- [ ] T-4 Laptop dev Windows: python3.exe di PATH (hard link ke python.exe di folder Python312; `make ai-lint` memanggilnya lewat Node, jadi skrip bash tidak cukup), integrasi fnm di `~/.bashrc` (Node 26.12.1 dari `.nvmrc`), `make`, `uv`, `pnpm` dan `gitleaks` di PATH (gitleaks terpasang lewat WinGet tapi foldernya tidak di PATH, jadi hook pre-commit gagal; yang lain tidak ada di bash, cmd maupun PowerShell; sementara pakai perintah target-nya langsung, lihat skill `new-worktree`), Docker untuk `make ci` ([README](../README.md))
+
+## Next
+
+- [ ] T-34 **Track edge:** catat petugas di checklist dan override: layanan proses menerima `x-staff-id` dari proxy web app dan menyimpannya sebagai `user_id` (`edge/spbe_edge/api/lanes.py`)
+- [ ] T-31 `make e2e`: halaman memanggil /api, jadi Playwright perlu edge uji (kamera dari foto, Postgres sementara) di webServer; Chromium Playwright belum terpasang di laptop dev; tes juga perlu masuk dulu (petugas uji)
+- [ ] T-5 **Absen dicatat sebagai apa?** Halaman Uji Face ID (dulu Absen) hanya menampilkan hasil cek, belum menyimpan riwayat; pemilik (2026-11-05) menyebut fungsinya untuk menguji Face ID driver, jadi riwayat mungkin tidak perlu. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya ikut tersinkron ke pusat
+- [ ] T-6 **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
+- [ ] T-7 **Integrasi kode:** `main` baru berisi blueprint; perbarui `main` dari `dev` (PR) saat siap
+- [ ] T-33 Halaman Proses (web) menulis parameter bongkar dan QC tanpa baris outbox, jadi belum ikut sync ke pusat (M8): tulis outbox di transaksi yang sama, seperti lajur gate (`edge/spbe_edge/db/outbox.py`, SPEC-EDGE §4.3)
+- [ ] T-8 **RFID di gate:** kapan mulai membaca tag dari reader di lajur (M2 `rfid_sim`, M7 Chainway UR4)? Kode tag sudah bisa didaftarkan di halaman Kendaraan
+- [ ] T-9 Open questions #1–#11, #14–#16: protokol Chainway UR4, format dokumen SPA/LO dari ERP, jumlah lajur, auto-close palang, retensi foto, hosting pusat, kg Good Received, penyimpanan tanda tangan QC, aturan kendaraan diblokir/KIR/SIM ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
+- [ ] T-10 **Tanda tangan QC** (OQ #15): belum ikut sync ke pusat, belum ada retensi, belum bisa dilihat ulang di tablet
+- [ ] T-11 Logbook: ekspor (CSV/PDF) untuk pengganti logbook kertas, filter per lajur/kendaraan
+- [ ] T-12 Gate masuk: foto segel wajib untuk penerimaan (SPEC-EDGE §4.1); mode `enforcement: block` baru diuji di test, belum di tablet; status lajur masih polling 1 detik (WebSocket nanti, M4)
+- [ ] T-13 Uji alur Daftar Face ID Driver → Uji Face ID dengan webcam asli dan beberapa orang (alur lengkap baru diuji dengan foto uji)
+- [ ] T-14 Preview kamera tetap mengalir di tab browser yang tidak terlihat, jadi webcam tetap menyala selama halaman Uji Face ID/Daftar terbuka di tab mana pun. Hentikan preview saat tab disembunyikan
+- [ ] T-15 Cek wajah lebih stabil saat laptop sibuk: uji detektor wajah (YuNet) dengan 4 thread, sekarang 16
+- [ ] T-16 Kalibrasi quality gate wajah (ketajaman diukur di 112 px, OQ #11) dengan kamera gate asli
+- [ ] T-17 Ukur akurasi plat dengan data berlabel, lalu siapkan model deteksi plat YOLOX (plate_det.onnx di `edge/models/`) lewat `tools/anpr/collect.py` dan `tools/anpr/TRAINING.md`
+- [ ] T-18 Plat kuning di video uji ("N 9951 U…") sering terbaca sebagian
+
+## Later
+
+- [ ] T-21 **M4:** Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint tulis ([TASKS](TASKS.md))
+- [ ] T-22 **M6:** mode `camera_http` (ANPR on-camera lewat POST /anpr/hook/{lane}) ([TASKS](TASKS.md))
+- [ ] T-23 **M7:** driver RTSP, Modbus TCP, Chainway UR4, health per device ([TASKS](TASKS.md))
+- [ ] T-24 **M8:** sync edge ↔ pusat (outbox uplink, downlink master dan dokumen) ([TASKS](TASKS.md))
+- [ ] T-25 **M9:** API pusat (sync, admin, KPI, RBAC, ERP mock) ([TASKS](TASKS.md))
+- [ ] T-26 **M10:** dashboard pusat (app kedua di `apps/`, mengikuti `apps/web`) + data demo 7 hari ([TASKS](TASKS.md))
+- [ ] T-27 **M11:** hardening & deploy (compose prod, backup, TLS, metrics, runbook) ([TASKS](TASKS.md))
+- [ ] T-28 **Fase 3:** kolektor ATG Modbus, counter tabung otomatis, ERP asli ([TASKS](TASKS.md))
+- [ ] T-30 Move to template: di Windows 5 test logger (`packages/core/src/logger/logger.test.ts`, pemisah path Windows) dan 8 hook test (`.claude/hooks/hooklib.py` memanggil os.killpg) gagal, jadi `make check` tidak bisa hijau di Windows
+- [ ] T-32 Move to template: bagian umum skill `new-worktree` (session Claude kedua di worktree sendiri, `make setup`, port `WEB_PORT` dan `E2E_WEB_PORT` per session)
+- [ ] T-29 Move to template: tempat untuk workflow CI milik proyek (sekarang `.github/workflows/python.yml` ada di folder yang dikelola template) dan dukungan komponen Python (uv, ruff, mypy, pytest) di `make check`

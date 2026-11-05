@@ -1,0 +1,758 @@
+# Progress
+
+Newest first. Every entry follows this format:
+
+```markdown
+## YYYY-MM-DD · area · title (PR #n / tag)
+
+**1. Result**
+
+- <what changed or now works, one line each>
+- Docs: <docs changed, or one sentence why none>
+
+**2. Tests**
+
+| Check             | Result         |
+| ----------------- | -------------- |
+| `<exact command>` | pass: <counts> |
+
+**3. Needed from you**
+
+- [ ] <concrete action, or "Nothing.">
+
+**4. Next**
+
+- <up to 3 next steps, most important first>
+
+**Decisions** (only when one was made)
+
+- <decision and reason>
+```
+
+## 2026-11-05 · web · Nama aplikasi NEXIO SPBE Gate
+
+**1. Result**
+
+- Merek di menu samping jadi tiga baris setinggi logo: NEXIO (kecil, warna brand), SPBE Gate, nama site (SPBE-DEMO); judul tab browser NEXIO SPBE Gate.
+- Docs: tidak ada yang menyebut nama tampilan aplikasi selain entri ini.
+
+**2. Tests**
+
+| Check                             | Result                                         |
+| --------------------------------- | ---------------------------------------------- |
+| Chrome headless di build produksi | pass: judul tab, merek di menu (terang, gelap) |
+| lint, format, test locale         | pass                                           |
+
+**3. Needed from you**
+
+- [ ] Logo "SG" tetap; ganti bila NEXIO punya logo sendiri.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-11-05 · web · Mode gelap dan terang, halaman Akun
+
+**1. Result**
+
+- Mode gelap dan terang: setiap token warna punya pasangan gelap (`light-dark()`); tombol matahari/bulan di header, pilihan Ikuti sistem / Terang / Gelap di Akun; disimpan per perangkat (cookie `theme`, dibaca saat render, tanpa kedip). Latar skid tank diredupkan di mode gelap.
+- Halaman Akun (/akun, dari nama petugas di header, semua peran): profil, tampilan, ganti PIN sendiri lewat `PUT /api/auth/pin` (PIN lama dicek dengan argon2, 422 `CURRENT_PIN_WRONG`, 5 percobaan per 5 menit).
+- Docs: STATUS (Akun dan tampilan, peran), SPEC-EDGE §7 (route, peran).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                                    |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `make test-web-db`                                          | pass: 31 test (ganti PIN sendiri: PIN lama salah ditolak, benar mengganti)                |
+| `vitest` access                                             | pass: gate keeper boleh /akun dan PUT /api/auth/pin                                       |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: tombol gelap/terang, tetap sesudah muat ulang, Ikuti sistem, PIN lama salah ditolak |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                                                      |
+
+**3. Needed from you**
+
+- [ ] Review di http://localhost:8010 (tombol matahari/bulan di header, nama Anda membuka Akun).
+
+**4. Next**
+
+- Tampilan disimpan per perangkat; simpan per akun bila petugas berpindah tablet.
+
+## 2026-11-05 · web · Nama halaman Face ID
+
+**1. Result**
+
+- Absen jadi Uji Face ID (judul Uji Face ID Driver): halaman untuk menguji pengenalan wajah driver. Daftar jadi Daftar Face ID Driver. Rute tetap / dan /daftar.
+- Docs: STATUS, TODO (T-5, T-13, T-14).
+
+**2. Tests**
+
+| Check                                  | Result                                  |
+| -------------------------------------- | --------------------------------------- |
+| Chrome headless di build produksi      | pass: label menu dan judul halaman baru |
+| lint, format, komentar, docs, test web | pass                                    |
+
+**3. Needed from you**
+
+- [ ] T-5: apakah hasil Uji Face ID perlu dicatat, sekarang fungsinya untuk menguji?
+
+**4. Next**
+
+- Nothing.
+
+## 2026-11-05 · web · Gate langsung (tanpa simulasi)
+
+**1. Result**
+
+- Halaman baru Gate langsung (/gate-langsung, menu Operasional): lajur yang sama dengan Gate, tanpa panel simulasi perangkat; gate keeper boleh membukanya.
+- Satu komponen untuk keduanya: `apps/web/src/app/gate/_parts/gate-view.tsx` (dengan atau tanpa simulasi); data kendaraan untuk simulasi tag hanya dimuat di Gate.
+- Docs: STATUS (Gate dan Gate langsung, peran).
+
+**2. Tests**
+
+| Check                                                       | Result                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
+| `vitest` access                                             | pass: gate keeper boleh membuka /gate-langsung             |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: Gate langsung tanpa panel simulasi, Gate masih punya |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                       |
+
+**3. Needed from you**
+
+- [ ] Review di http://localhost:8010/gate-langsung; putuskan apakah gate keeper langsung masuk ke halaman ini sesudah login (sekarang ke Gate).
+
+**4. Next**
+
+- Driver alat asli (M7) supaya Gate langsung bergerak tanpa simulasi.
+
+## 2026-11-05 · web · Truk agen seperti di video gate
+
+**1. Result**
+
+- Halaman Truk agen menggambar truk agen seperti di video gate: kabin _cab-over_ merah, bak besi merah dengan kerangkeng tinggi, spanduk hijau, tanda gas, rel pengaman kuning; tabung hijau yang terlihat dari samping mengikuti jumlah muatan (`cylinderSlots`, baris terdekat).
+- Gradien bersama di `apps/web/src/components/load/rig-paints.tsx`; gambar 3D lama, isi `apps/web/src/components/load/scene.tsx` selain `usePictureId`, dan gaya CSS-nya dihapus.
+- Docs: STATUS (Truk agen).
+
+**2. Tests**
+
+| Check                                                       | Result                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 0/10/140/150/560 tabung tampil 0/1/14/15/56; Skid tank tetap |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                               |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010/truk-agen (Ctrl+Shift+R).
+
+**4. Next**
+
+- Halaman Gate tanpa panel simulasi.
+
+## 2026-11-05 · web · Halaman Skid tank memakai truk latar
+
+**1. Result**
+
+- Gambar di halaman Skid tank diganti dengan skid tank gaya latar: traktor _cab-over_ merah, tangki putih bulat dengan LPG merah, trailer tiga gandar; isi LPG terlihat lewat jendela di tengah tangki dan naik sesuai liter.
+- Traktor di `apps/web/src/components/load/tractor.tsx`; kabin putih bergaris, gradien dan gaya CSS gambar lama yang tak terpakai dihapus (Truk agen tidak berubah).
+- Docs: STATUS (Skid tank).
+
+**2. Tests**
+
+| Check                                                       | Result                                                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: Skid tank 0/75/100 %, Truk agen, tanpa console error |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                       |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010/skid-tank (Ctrl+Shift+R).
+
+**4. Next**
+
+- Truk agen dengan gaya yang sama, kalau diinginkan.
+
+## 2026-11-05 · web · Tabel: cari, urut, halaman
+
+**1. Result**
+
+- Setiap tabel (Kendaraan, Perusahaan, Petugas, Dokumen, Daftar, Proses, Logbook, Plat) punya kotak cari, urut per kolom (naik, turun, lalu urutan asal; `aria-sort`), halaman dengan nomor, dan pilihan 10/25/50 baris; kaki tabel menulis "1–10 dari 23".
+- Satu sumber: `apps/web/src/lib/arrange.ts` (cari, urut, potong halaman; dites) dan `apps/web/src/lib/use-table.ts`; `DataTable` merender toolbar, judul kolom dan kaki tabel.
+- Panel lebih transparan (putih 72%) agar latar terlihat.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                       | Result                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| `vitest` arrange                                            | pass: 4 test                                                     |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 12 cek cari/urut/halaman + 35 data master + 21 operasional |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                             |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Filter per kolom (mis. status, jenis) bila dibutuhkan.
+
+## 2026-11-05 · web · Latar: skid tank seperti foto acuan, di tengah
+
+**1. Result**
+
+- Skid tank di latar digambar ulang mengikuti foto acuan pemilik: traktor _cab-over_ merah, tangki putih dengan tulisan LPG merah di _semi-trailer_ tiga gandar, tangga dan _walkway_; tangki timbun LPG samar di belakangnya. Logo dan nama merek tidak digambar.
+- Posisi di tengah bawah area konten (digeser setengah lebar menu samping); di halaman Masuk dan ponsel di tengah layar.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                                         | Result                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------ |
+| Chrome headless di build produksi (Masuk, Dokumen, Kendaraan, Proses, ponsel) | pass: latar di tengah, tanpa console error |
+| format, check-docs, web build                                                 | pass                                       |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Logo resmi di tangki, kalau ada izin dan file resminya.
+
+## 2026-11-05 · web · Tabel ringkas seperti NextAdmin/TailAdmin
+
+**1. Result**
+
+- Aksi per baris di balik satu tombol ⋯ (popover bawaan browser, menempel di bawah tombolnya; tertutup lewat pilihan, Esc atau klik di luar). Proses dan Logbook tetap satu tombol kecil.
+- Ukuran mengikuti referensi: teks sel 14 px, judul kolom 12 px huruf biasa, sel 12×16 px, badge 12 px, plat kecil; kepala kartu berisi judul + keterangan, tombol + Tambah berikon, tabel penuh selebar kartu. Baris Kendaraan 59 px (sebelumnya sekitar 115 px).
+- Logbook: alasan tahan jadi teks kecil di bawah badge hasil.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                       | Result                                                          |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 35 cek data master (termasuk menu ⋯) + 21 cek operasional |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                            |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Kalau perlu, cari dan filter di kepala tabel seperti referensi.
+
+## 2026-11-05 · web · Latar halaman: skid tank di gate SPBE
+
+**1. Result**
+
+- Latar semua halaman (termasuk Masuk): ilustrasi skid tank LPG menghadap palang gate dan kamera ANPR, tangki bola, tangki _bullet_ dan kanopi samar di belakangnya; menempel di bawah layar, memudar ke atas dan ke kiri.
+- SVG buatan sendiri (`apps/web/src/app/images/gate-scene.svg`), di-bundle Next ke _next/static sehingga tampil tanpa login dan jalan offline. Gambar di ui-ref hanya acuan gaya.
+- Panel jadi kaca (putih 86% + blur); padat lagi dengan `prefers-reduced-transparency`.
+- Docs: STATUS (kerangka halaman).
+
+**2. Tests**
+
+| Check                                                                               | Result                                  |
+| ----------------------------------------------------------------------------------- | --------------------------------------- |
+| Chrome headless di build produksi (Masuk, Dokumen, Kendaraan, Gate, Proses, ponsel) | pass: latar tampil, tanpa console error |
+| format, check-docs, web build                                                       | pass                                    |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010 (Ctrl+Shift+R).
+
+**4. Next**
+
+- Uji gulir di tablet gate: blur panel di atas latar tetap butuh GPU.
+
+## 2026-11-05 · web · Proses, Logbook, Daftar, Plat jadi tabel
+
+**1. Result**
+
+- Proses: tabel kendaraan di dalam; form bongkar / QC terbuka di modal per kendaraan (konfirmasi simpan tetap, Esc di konfirmasi tidak menutup form).
+- Logbook: tabel per lintasan (jam, plat, lajur, perusahaan, dokumen, awak, transaksi, hasil); _Langkah_ membuka tahapnya di baris bawah.
+- Daftar: tabel crew; _Ubah SIM_ jadi modal. Langkah ambil wajah dan data crew tetap di halaman (kamera harus terlihat untuk daftar ulang wajah).
+- Plat: tabel plat terbaca sejak halaman dibuka, di bawah kamera dan hasil terakhir (edge hanya menyimpan bacaan terakhir).
+- Dialog dibuka sebelum isinya mengukur diri (kanvas tanda tangan QC di modal). CSS kartu lama yang tak terpakai dihapus.
+- Docs: STATUS (Proses, Logbook, Face ID, Plat, kerangka halaman).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 21 cek halaman baru + 32 cek data master (regresi), tanpa menulis data |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                                         |
+| unit test                                                   | pass, kecuali 5 test logger Windows (T-30)                                   |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010.
+
+**4. Next**
+
+- Cek di track edge: data review punya 3 kunjungan terbuka sekaligus untuk B 9123 KXA.
+
+## 2026-11-05 · web · Data master: daftar jadi tabel, form di modal
+
+**1. Result**
+
+- Kendaraan, Perusahaan, Dokumen, Petugas: daftar berupa tabel (satu kolom per data, aksi per baris); tambah data (dan ubah data kendaraan) dibuka sebagai modal dari tombol di kepala tabel dan tertutup sesudah tersimpan.
+- Pesan gagal simpan tampil di dalam modal; membuka modal mengosongkan pesan lama. Modal form tertutup lewat Batal atau Esc saja (klik di luar tidak membuang isian).
+- Komponen bersama: `apps/web/src/components/data-table.tsx`, `apps/web/src/components/form-dialog.tsx`, `apps/web/src/components/dialog.tsx` (juga dipakai modal konfirmasi).
+- Semua modal kini di tengah layar: preflight Tailwind membuang `margin: auto` bawaan dialog.
+- Di ponsel tabel bergulir di dalam panelnya, halaman tidak melebar. Dokumen: kolom Pemilik dipecah jadi Perusahaan dan Kendaraan.
+- Docs: STATUS (data master, Kendaraan).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Chrome headless (Playwright, skrip lokal) di build produksi | pass: 32 cek (tabel, modal tambah/ubah, galat di modal, klik di luar, posisi, ponsel) |
+| lint, typecheck, format, jscpd, komentar, docs, web build   | pass                                                                                  |
+| unit test                                                   | pass, kecuali 5 test logger Windows (T-30)                                            |
+
+**3. Needed from you**
+
+- [ ] Review tampilan di http://localhost:8010.
+
+**4. Next**
+
+- T-33: Proses menulis outbox.
+
+## 2026-11-05 · web · Bongkar dan QC mencatat petugas
+
+**1. Result**
+
+- Parameter bongkar dan QC sampling di halaman Proses tersimpan dengan `user_id` petugas yang masuk (dari `x-staff-id` yang dipasang proxy).
+- Docs: STATUS (Proses), SPEC-EDGE §7.
+
+**2. Tests**
+
+| Check                                 | Result                                       |
+| ------------------------------------- | -------------------------------------------- |
+| `make test-web-db`                    | pass: 30 test (bongkar dan QC cek `user_id`) |
+| lint, typecheck, `make check` lainnya | pass, kecuali 5 test logger Windows (T-30)   |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- T-34 (track edge): checklist dan override juga mencatat `x-staff-id`.
+
+## 2026-11-05 · web · Skid tank dan truk agen, satu halaman masing-masing
+
+**1. Result**
+
+- Muatan dipecah jadi dua halaman di menu Operasional: Skid tank (`apps/web/src/app/skid-tank/page.tsx`) dan Truk agen (`apps/web/src/app/truk-agen/page.tsx`).
+- Skid tank dibuat mirip skid tank Pertamina: tangki putih bergaris biru-merah-hijau, tanda gas mudah terbakar 2.1, pelat UN 23/1075, tulisan LPG dan MUDAH TERBAKAR; isinya terlihat lewat potongan di tengah tangki.
+- Truk agen dibuat mirip truk agen gas: kabin kuning, papan AGEN LPG 3 KG di atap, bak berkerangkeng besi berisi tabung bertumpuk.
+- Gambar dan bingkainya pindah ke `apps/web/src/components/load/`, dipakai kedua halaman.
+- Docs: STATUS.
+
+**2. Tests**
+
+| Check                                                              | Result                                                                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `make lint typecheck check-comments dup-check fmt-check web-build` | pass                                                                                          |
+| `pnpm exec vitest run --project web`                               | 87 pass, 2 timeout di client-errors (CPU sibuk); diulang sendiri: 3/3 pass                    |
+| Cek browser (Chrome headless, build produksi)                      | pass: isi 0/15/60/100%, 0/141/280/560 tabung, ponsel, menu aktif, /muatan 404, 0 error konsol |
+
+**3. Needed from you**
+
+- [ ] Lihat /skid-tank dan /truk-agen; kirim aset logo resmi kalau logo Pertamina mau dipasang.
+
+**4. Next**
+
+- Hubungkan angkanya ke data: isi skid tank dari timbangan atau SPA, jumlah tabung dari LO di gate keluar.
+
+**Decisions**
+
+- Logo dan nama Pertamina tidak digambar (merek dagang); kemiripan cukup dari warna, garis dan tanda bahaya.
+
+## 2026-11-05 · web · Halaman Muatan (gambar ala 3D)
+
+**1. Result**
+
+- Halaman baru Muatan (menu Operasional): skid tank yang terisi sesuai liter yang diatur, dan truk agen dengan tabung LPG 3 kg di baknya sesuai jumlah yang diisi.
+- Gambar SVG dengan tampilan 3D miring, tanpa library baru; isi naik dan tabung jatuh dengan animasi (dimatikan bila perangkat meminta gerak dikurangi).
+- Tata letak tabung di `apps/web/src/lib/load.ts`: 14 x 10 x 4 = 560 tabung, dimuat dari sisi kabin, lapis demi lapis.
+- Docs: STATUS.
+
+**2. Tests**
+
+| Check                                                              | Result                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `make lint typecheck check-comments dup-check fmt-check web-build` | pass                                                                |
+| `pnpm exec vitest run --project web`                               | pass: 89 tests (3 baru)                                             |
+| Cek browser (Chrome headless, build produksi)                      | pass: isi 15/78/100%, 40/141/420/560 tabung, ponsel, 0 error konsol |
+
+**3. Needed from you**
+
+- [ ] Lihat tampilannya; bilang kalau gambar ini mau dipasang di gate keluar atau Proses (jumlah dari data).
+
+**4. Next**
+
+- Pasang gambar di gate keluar (kg diterima, tabung terisi) dan Proses (level bongkar).
+
+## 2026-11-04 · web · Halaman Petugas
+
+**1. Result**
+
+- Halaman Petugas (/petugas, supervisor): tambah gate keeper / supervisor (kode otomatis GK-NNN / SPV-NNN, PIN di-hash argon2), ganti PIN lewat modal tersamar, nonaktifkan (langsung berlaku; tidak bisa akun sendiri).
+- `nextCode` (`apps/web/src/server/codes.ts`): satu aturan kode berikutnya untuk perusahaan dan petugas.
+- Docs: STATUS (Login petugas), SPEC-EDGE §7, TODO (T-3), CLAUDE.md §6 (test client-errors ikut timeout saat CPU sibuk).
+
+**2. Tests**
+
+| Check                                                                                      | Result                                                                            |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `make test-web-db`                                                                         | pass: 30 test (3 baru: petugas)                                                   |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build`            | pass                                                                              |
+| `make test`                                                                                | fail: 5 test logger Windows (T-30); 2 test client-errors timeout, lulus sendirian |
+| Chrome headless: tambah, ganti PIN, masuk dengan PIN baru, nonaktifkan, tolak diri sendiri | pass                                                                              |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- T-34 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
+- Bongkar/QC di halaman Proses mencatat petugas (`user_id`).
+
+## 2026-11-04 · web · Login petugas (PIN) dan peran
+
+**1. Result**
+
+- Semua halaman dan /api wajib masuk: kode petugas + PIN (argon2), cookie sesi HMAC 8 jam (httpOnly, SameSite=Strict); percobaan PIN dibatasi 5 per kode per 5 menit.
+- Peran di `apps/web/src/server/access.ts`: gate keeper (Gate, Proses, Logbook, Absen; mengubah lajur, bongkar/QC, cek wajah, kamera, ANPR) dan supervisor (semua). Untuk /api proxy juga mengecek ke DB, jadi petugas yang dinonaktifkan langsung tertolak.
+- Proxy meneruskan id petugas ke layanan proses (`x-staff-id`, kiriman klien dibuang); /api punya matcher sendiri supaya header prefetch tidak bisa melewati cek.
+- Env baru `SESSION_SECRET` dan `SUPERVISOR_PIN` (supervisor pertama SPV-001).
+- Docs: SPEC-EDGE §7 (Auth), STATUS, README, TODO (T-3, T-21, T-31, T-34).
+
+**2. Tests**
+
+| Check                                                                                                | Result                                                 |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `make test-web-db`                                                                                   | pass: 27 test (3 baru: login)                          |
+| `make test`                                                                                          | fail: 5 test logger Windows (T-30); 259 lulus (5 baru) |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, check-env-example, `next build`   | pass                                                   |
+| curl ke server tes: tanpa sesi, header prefetch, cookie palsu, gate keeper 403, nonaktif 401, keluar | pass: 22 kasus                                         |
+| Chrome headless: masuk, kembali ke halaman yang diminta, menu per peran, Keluar, PIN salah           | pass                                                   |
+
+**3. Needed from you**
+
+- [ ] Isi `SESSION_SECRET` (acak, minimal 32 karakter) dan `SUPERVISOR_PIN` di env edge; kosongkan `SUPERVISOR_PIN` setelah supervisor pertama masuk.
+
+**4. Next**
+
+- Halaman Petugas (tambah, ganti PIN, nonaktifkan).
+- T-34 (track edge): simpan `x-staff-id` sebagai `user_id` di checklist dan override.
+
+**Decisions**
+
+- Sesi berupa cookie bertanda tangan HMAC, bukan JWT (SPEC-EDGE §7 diperbarui): layanan proses tidak memeriksa token sendiri, proxy yang meneruskan id petugas.
+
+## 2026-11-04 · web · SIM crew (T-3)
+
+**1. Result**
+
+- Halaman Daftar, tombol _Ubah SIM_ di tiap crew: nomor SIM dan berlaku sampai; kartu crew menampilkan SIM habis/berlaku/belum diisi.
+- API Next.js: `GET /api/crews/licenses`, `PUT /api/crews/{id}/license`; daftar crew lainnya tetap dari layanan proses (route crew FastAPI tetap lewat).
+- `ExpiryTag` (`apps/web/src/components/expiry-tag.tsx`): satu aturan tanggal untuk KIR dan SIM.
+- Docs: STATUS (Kelola crew), SPEC-EDGE §7, TODO (T-3).
+
+**2. Tests**
+
+| Check                                                                           | Result                                          |
+| ------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `make test-web-db`                                                              | pass: 24 test (2 baru: SIM)                     |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build` | pass                                            |
+| `make test`                                                                     | fail: 5 test logger Windows (T-30); 254 lulus   |
+| Halaman Daftar di Chrome headless (skrip lokal), dengan edge proses jalan       | pass: SIM habis, SIM berlaku, nomor lama terisi |
+| `PUT /api/crews/{id}/consent` lewat web app                                     | pass: HTTP 200 dari layanan proses              |
+
+**3. Needed from you**
+
+- [ ] Izinkan push dan PR (setelah branch sebelumnya).
+
+**4. Next**
+
+- T-3: AMT ↔ skid tank; petugas + login PIN.
+
+## 2026-11-04 · web · Ubah data kendaraan dan tag hilang (T-3)
+
+**1. Result**
+
+- Halaman Kendaraan, tombol _Ubah data_: status (diblokir = ditahan gate), KIR berlaku sampai, kapasitas (kg / tabung utuh); kartu menampilkan KIR habis/berlaku/belum diisi dan kapasitas.
+- Tombol _Tag hilang_: tag aktif jadi `LOST`, tidak dikenali gate lagi; kartu meminta tag baru.
+- API: `PATCH /api/vehicles/{id}`, `DELETE /api/vehicles/{id}/tag`.
+- Docs: STATUS (Kendaraan), SPEC-EDGE §7, TODO (T-3).
+
+**2. Tests**
+
+| Check                                                                           | Result                                                             |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `make test-web-db`                                                              | pass: 22 test (3 baru: kendaraan)                                  |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build` | pass                                                               |
+| `make test`                                                                     | fail: 5 test logger Windows (T-30); 254 lulus                      |
+| Halaman Kendaraan di Chrome headless (Playwright, skrip lokal)                  | pass: ubah data, blokir, KIR habis, tag hilang, 5,5 tabung ditolak |
+| Gate menahan kendaraan yang diblokir lewat halaman ini                          | not run: logika gate sudah diuji di edge (OQ #16)                  |
+
+**3. Needed from you**
+
+- [ ] Izinkan push dan PR (setelah T-1, T-2, dan branch Perusahaan).
+
+**4. Next**
+
+- T-3: SIM crew (nomor + masa berlaku) dan AMT ↔ skid tank.
+- T-3: petugas + login PIN.
+
+## 2026-11-04 · web · Halaman Perusahaan (T-3) dan worktree untuk session kedua
+
+**1. Result**
+
+- Halaman Perusahaan (/perusahaan): tambah transportir/agen (kode otomatis `TRP-NNN`/`AGT-NNN`), ganti nama, hapus (soft delete, ditolak bila masih punya kendaraan, crew, atau dokumen aktif); daftar menampilkan jumlah ketiganya.
+- `FormPanel` (`apps/web/src/components/form-panel.tsx`) dipakai form Kendaraan dan Perusahaan: kerangka form tidak lagi disalin.
+- Worktree ../spbe-gate-edge (branch feat/event-bus) untuk session edge (M2), dengan skill `new-worktree`.
+- Docs: STATUS (halaman Perusahaan, tabel tes, cara menjalankan), SPEC-EDGE §7, TODO (T-3, T-4, T-32), CLAUDE.md §6 (trap eslint timeout, localhost) dan §7.
+
+**2. Tests**
+
+| Check                                                                           | Result                                              |
+| ------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `make test-web-db`                                                              | pass: 19 test (3 baru: perusahaan)                  |
+| fmt-check, lint, typecheck, dup-check, check-docs, check-comments, `next build` | pass                                                |
+| `make test`                                                                     | fail: 5 test logger Windows (T-30); 254 lulus       |
+| `make ai-lint`                                                                  | fail: `python3` = alias Microsoft Store (T-4)       |
+| Halaman Perusahaan di browser (tambah, ganti nama, hapus, tolak hapus)          | pass                                                |
+| `make e2e`                                                                      | not run: halaman butuh edge uji di webServer (T-31) |
+
+**3. Needed from you**
+
+- [ ] Izinkan commit dan push branch feat/company-page lalu PR (setelah T-1 dan T-2).
+
+**4. Next**
+
+- T-3: ubah kendaraan (blokir, KIR, kapasitas, tag hilang, AMT) dan ubah crew (SIM).
+- T-3: petugas + login PIN.
+
+**Decisions**
+
+- Kode perusahaan dibuat otomatis per jenis, seperti kode crew; kode perusahaan yang dihapus tidak dipakai lagi (kolom `code` unik untuk semua baris).
+- Jenis perusahaan tidak bisa diubah: kendaraan dan crew sudah dicek terhadap jenisnya.
+
+## 2026-11-04 · edge · M3 orchestrator di atas bus (T-20)
+
+**1. Result**
+
+- `edge/spbe_edge/orchestrator/controller.py`: satu controller per lajur, menggantikan service di `edge/spbe_edge/api/lanes.py` (sekarang hanya HTTP). Input dari tablet dan dari bus (rfid, loop, anpr, face); timeout berjalan di jam edge.
+- Satu event = satu transaksi DB: attempt, visit, gate_events, checklist, override, transaksi GR/GI dan outbox-nya bersama (`edge/spbe_edge/db/outbox.py`: kind = tabel, payload = isi baris). Gagal di tengah: tidak ada yang tercatat, lajur kembali ke keadaan sebelumnya.
+- Bus: snapshot `state` (retained, sama dengan GET /lanes/{lane} + `attempt_id`), alert saat HOLD dan BARRIER_STUCK, face/request, barrier/cmd; semuanya setelah commit.
+- Cek wajah dan baca plat jadi service bus: `edge/spbe_edge/vision/face/service.py` (M5 selesai), `edge/spbe_edge/vision/anpr/service.py` (publish `anpr`, M6).
+- 16 skenario SPEC-EDGE §9 di `edge/tests/scenarios/`, runner `edge/spbe_edge/sim/scenario.py` (device sim, jam palsu, menunggu DB nyata tiap 0,1 s), `tools/sim.py run <skenario>` untuk demo.
+- Docs: SPEC-EDGE §2 (payload anpr, face, state), §4.3 (transaksi + format outbox), §7, §9; TASKS (M3, M5, M6), STATUS, README, TODO (T-33 baru).
+
+**2. Tests**
+
+| Check                                                 | Result                                           |
+| ----------------------------------------------------- | ------------------------------------------------ |
+| `make test-edge`                                      | pass: ruff, mypy, 315 tests                      |
+| coverage (pytest-cov sekali jalan, branch)            | orchestrator 92% (controller 90%, lane_in 94%)   |
+| `tools/sim.py run plate_rfid_mismatch_override_allow` | PASS, langkah lajur tercetak per detik           |
+| Uji app berjalan (web :8020 -> edge :8002)            | pass: 2 pass lajur IN, logbook web, baris outbox |
+
+**3. Needed from you**
+
+- [ ] OQ #17 (RFID tanpa loop) tetap terbuka.
+
+**4. Next**
+
+- M4: WebSocket untuk snapshot `state` (tablet masih polling), login PIN.
+- M7: driver device asli; `/api/sim/{lane}` untuk device sim di app.
+
+**Decisions**
+
+- Cek wajah dan baca plat lewat bus (service sendiri), bukan dipanggil lajur langsung: sesuai SPEC-EDGE §2, dan skenario bisa menyuntik hasilnya.
+- Outbox: satu baris per perubahan, berisi isi baris saat itu; pusat meng-upsert per id, event_id menjaga idempotensi.
+
+## 2026-11-04 · edge · M2 bus & device sim (T-19)
+
+**1. Result**
+
+- `edge/spbe_edge/bus.py`: bus in-process bertipe (pydantic) per lajur; topik retained memberi nilai terakhirnya ke subscriber baru. Topik device di `edge/spbe_edge/topics.py` (rfid, loop, barrier/cmd, barrier/state, alert).
+- `edge/spbe_edge/clock.py`: `SystemClock` dan `FakeClock` (waktu maju hanya lewat `advance`, untuk test dan simulator).
+- Interface `RfidReader` dan `IoModule` di `edge/spbe_edge/devices/base.py`, sim-nya `edge/spbe_edge/devices/rfid_sim.py` (tag disuntik) dan `edge/spbe_edge/devices/io_sim.py` (coil dan input di memori).
+- `edge/spbe_edge/devices/rfid.py`: aturan RFID §3.3 (min_rssi, dedup 2 s, lajur dengan RSSI tertinggi dalam 500 ms) dan pompa reader ke bus.
+- `edge/spbe_edge/devices/io.py`: loop dipoll tiap 100 ms dengan debounce 200 ms; palang dibuka dengan pulse; close ditolak saat loop occupied, belum stabil clear atau tidak terbaca (alert `BARRIER_CLOSE_BLOCKED`).
+- Lajur gate (`edge/spbe_edge/api/lanes.py`) belum memakainya: itu M3.
+- Docs: SPEC-EDGE §3.2–3.4 (letak aturan, arti dedup, tie-break, kapan close ditolak), OQ #17, TASKS, STATUS, README, TODO.
+
+**2. Tests**
+
+| Check            | Result                                |
+| ---------------- | ------------------------------------- |
+| `make test-edge` | pass: ruff, mypy, 291 tests (32 baru) |
+
+**3. Needed from you**
+
+- [ ] Jawab OQ #17: read RFID tanpa loop occupied memulai attempt atau tidak.
+
+**4. Next**
+
+- M3 (T-20): lajur gate memakai bus, device sim dan `Clock`; 16 skenario YAML.
+
+**Decisions**
+
+- Polling dan debounce loop di `edge/spbe_edge/devices/io.py`, bukan di tiap driver: driver Modbus (M7) cukup membaca dan menulis coil/input.
+- Topik anpr, face, face/request dan state diberi tipe bersama service yang menerbitkannya (M6, M5, M3).
+
+## 2026-11-04 · web · Sidebar dan header baru
+
+**1. Result**
+
+- Menu samping seperti referensi di ui-ref (sidebar1/sidebar2): logo + nama SPBE, halaman per kelompok, halaman aktif menyala biru; tombol menciutkan menu jadi ikon. Pilihan itu diingat per perangkat (cookie `sidebar`), dan server langsung merender halaman berikutnya dalam keadaan yang sama, jadi tidak ada loncatan saat halaman dimuat.
+- Header putih yang tetap terlihat saat scroll: SPBE dan kelompok halaman, judul, status database dan kamera wajah ("terputus" bila mati), jam WIB dengan tanggal.
+- Kelompok halaman ada di `apps/web/src/components/views.tsx`: halaman baru wajib punya kelompok (dicek TypeScript).
+- Docs: STATUS.
+
+**2. Tests**
+
+| Check                                                                         | Result                                                                           |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `make lint typecheck check-comments dup-check check-docs fmt-check web-build` | pass                                                                             |
+| `pnpm exec vitest run --project web`                                          | pass: 86 tests                                                                   |
+| Cek browser (Chrome headless, build produksi + edge uji)                      | pass: 15 cek (ciut/lebar, cookie, tanpa loncatan, header sticky, tablet, ponsel) |
+
+**3. Needed from you**
+
+- [ ] Lihat tampilannya dan bilang kalau ada yang mau diubah.
+
+**4. Next**
+
+- Saat digabung dengan T-3: halaman Perusahaan masuk kelompok Data master.
+
+## 2026-11-04 · web · Data ke Next.js (T-2)
+
+**1. Result**
+
+- Route data di `apps/web/src/server` (SQL langsung lewat pg): perusahaan, kendaraan + tag RFID, dokumen, Proses (bongkar, QC + tanda tangan PNG), logbook; path dan JSON sama, halaman tidak berubah.
+- FastAPI tinggal proses: modul dokumen, kendaraan, visits dan daftar perusahaan dihapus dari `edge/spbe_edge/api`; baru `GET /api/anpr/plate`, supaya aturan plat tetap satu tempat.
+- Batas hari logbook dihitung di Node (Intl), karena Postgres lokal (pgserver, Windows) tidak punya data zona waktu.
+- `make test-web-db`: test data web di Postgres asli dengan skema migrasi edge, juga di CI (python.yml).
+- Docs: SPEC-EDGE §7 (layanan per baris), ADR 0001, STATUS, ARCHITECTURE, README, CLAUDE.md, DOCS-MAP, TODO.
+
+**2. Tests**
+
+| Check                                                                                           | Result                                                              |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `make test-web-db`                                                                              | pass: 16 tests                                                      |
+| `make test-edge`                                                                                | pass: 259 tests                                                     |
+| `make test`                                                                                     | fail: 5 test logger template di Windows; 254 lulus                  |
+| `make lint typecheck dup-check check-docs check-comments fmt-check check-env-example web-build` | pass                                                                |
+| Uji browser (build produksi + edge uji)                                                         | pass: kendaraan, dokumen, gate masuk, bongkar, gate keluar, logbook |
+
+**3. Needed from you**
+
+- [ ] Izin push dan PR (T-1).
+
+**4. Next**
+
+- T-3: fitur pendaftaran yang belum ada.
+- T-31: `make e2e` dengan edge uji.
+
+**Decisions**
+
+- Crew tetap di FastAPI: datanya terikat ke template wajah (kunci `FACE_TEMPLATE_KEY`, model wajah aktif, draft wajah).
+- Aturan tag EPC (2 baris) ada di web (`epcOf`) dan di lajur edge (`lanes._epc`); aturan plat dipanggil dari FastAPI.
+
+## 2026-11-04 · repo · Adopsi project-template v0.4.0
+
+**1. Result**
+
+- Struktur project-template v0.4.0 (komponen web): pnpm monorepo, `packages/core`, `packages/tooling`, Makefile + `project.mk`, CI template + `.github/workflows/python.yml`, husky, lapisan `.claude`.
+- tablet/ jadi `apps/web` (Next.js 16, next-intl, Tailwind 4); teks UI di `apps/web/messages/`; /api diteruskan ke FastAPI proses (port 8001); `make dev` menjalankan keduanya.
+- FastAPI tidak lagi menyajikan halaman; aturan file/fungsi template dipenuhi (komponen dan hook dipecah); komentar satu baris.
+- 8 commit `dev` yang belum di-push ditulis ulang: Conventional Commits bahasa Inggris, tanpa atribusi AI (isi sama).
+- Docs: CLAUDE.md (gabungan template + aturan proyek), README (peta repo, perintah Python), GLOSSARY, ADR 0001, DOCS-MAP, STATUS, TODO.
+
+**2. Tests**
+
+| Check                                                                                  | Result                                                                            |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `make check`                                                                           | fail: 5 test logger template gagal di Windows (pemisah path); 251 test lain lulus |
+| `make dup-check check-docs check-comments check-workflows check-env-example web-build` | pass: 0 clone, 101 file, 5 key, 13 halaman                                        |
+| `make ai-lint`                                                                         | fail: 8 hook test template (os.killpg tidak ada di Windows)                       |
+| `pnpm exec commitlint --from ad69b64`                                                  | pass: 8 commit                                                                    |
+
+**3. Needed from you**
+
+- [ ] Izinkan push `dev`, lalu PR chore/adopt-project-template ke `dev` (T-1).
+- [ ] Pasang python3.exe dan fnm di laptop (T-4).
+
+**4. Next**
+
+- T-2: data dari FastAPI ke Next.js (SQL langsung).
+- T-3: fitur pendaftaran yang belum ada.
+
+**Decisions**
+
+- ADR 0001: ikut project-template; FastAPI hanya untuk proses, halaman dan data di Next.js, skema tetap milik Alembic.
+
+## 2026-11-04 · gate · Gate masuk dan keluar, Proses, Logbook
+
+**1. Result**
+
+- Webcam mati saat tidak dipakai, tombol on/off kamera; halaman Absen dan Daftar terpisah (daftar wajah dulu, baru data).
+- Halaman Kendaraan (plat + tag RFID), modal sendiri (bukan pop-up browser), halaman Dokumen (SPA/LO/DO/SPP/BPPK).
+- Gate masuk (lane IN): kendaraan, dokumen, wajah awak, checklist, palang simulasi, logbook; kendaraan diblokir, KIR dan SIM kedaluwarsa ditahan (OQ #16).
+- Gate keluar (lane OUT): Good Received / Good Issue, visit selesai, dokumen `CONSUMED`; Hitung ulang setelah jumlah tabung beda.
+- Halaman Proses (parameter bongkar, QC + tanda tangan) dan Logbook (kejadian per tanggal dan langkahnya).
+- Simulasi plat dari foto truk; kamera wajah tampil dari kendaraan datang sampai checklist.
+- Repo GitHub delta-anugrah/spbe-gate (`dev` + `main`), branch `core-fitur`.
+- Docs: SPEC-EDGE (baris API), SPEC-DATA (`qty_ok`), OPEN_QUESTIONS #11–#16, STATUS, TODO.
+
+**2. Tests**
+
+| Check                                 | Result                                   |
+| ------------------------------------- | ---------------------------------------- |
+| `edge: ruff, mypy, pytest`            | pass: 282 tests                          |
+| `tablet: eslint, tsc, vitest, build`  | pass: 3 tests                            |
+| Uji browser di edge uji (foto kamera) | pass: gate masuk/keluar, Proses, Logbook |
+
+**3. Needed from you**
+
+- [ ] Daftarkan AMT dengan wajah untuk skid tank, supaya cek wajah benar-benar mencocokkan.
+
+**4. Next**
+
+- Adopsi project-template, lalu pindahkan data ke Next.js.
+
+**Decisions**
+
+- FastAPI hanya untuk proses (kamera, ANPR, wajah, lajur gate); halaman dan data ke Next.js dengan SQL langsung (pg); skema tetap milik Alembic.
+- Kg Good Received skid tank boleh kosong (= SPA), OQ #14; tanda tangan QC sebagai PNG di folder data edge, OQ #15.
+
+## 2026-11-03 · edge · Blueprint, data model, Face ID dan ANPR
+
+**1. Result**
+
+- Blueprint; scaffolding M0; data model M1 (SQLAlchemy, Alembic, repository, enkripsi template wajah, seed).
+- Modul wajah M5 (YuNet, SFace, MiniFASNet, quality gate di 112 px) dan modul ANPR M6 (aturan plat Indonesia, OCR, voting).
+- API dan tablet wajah + plat; preview lebih lancar, OCR plat ±4× lebih cepat; halaman terpisah dengan sidebar; hapus crew; panel hasil plat; putar/jeda video.
+- Docs: blueprint (ARCHITECTURE, TASKS, SPEC-EDGE, SPEC-DATA, SPEC-CENTRAL, OPEN_QUESTIONS).
+
+**2. Tests**
+
+| Check                      | Result |
+| -------------------------- | ------ |
+| `edge: ruff, mypy, pytest` | pass   |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- Gate masuk (lane IN) dan halaman pendaftaran.

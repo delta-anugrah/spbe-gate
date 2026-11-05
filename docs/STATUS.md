@@ -1,0 +1,243 @@
+# Status: SPBE Gate
+
+Status per **4 November 2026**. Checklist milestone resmi tetap di [TASKS](TASKS.md);
+yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PROGRESS.md).
+
+## Ringkasan
+
+- **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 12 halaman (Gate masuk/keluar, Proses,
+  Skid tank, Truk agen, Logbook, Uji Face ID, Daftar Face ID Driver, Plat, Perusahaan, Kendaraan, Dokumen,
+  Petugas) plus halaman Masuk, disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
+- **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
+  keluar dengan Good Received / Good Issue → logbook.
+- **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), sinkron ke pusat,
+  dashboard.
+- **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
+  Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
+
+## Status milestone
+
+| Milestone            | Status   | Catatan                                                                                                                                                                                                                                     |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0 Scaffolding       | sebagian | edge, central, tablet, Makefile, config loader. Belum: `deploy/docker-compose.dev.yml`, GitHub Actions. Dev jalan tanpa Docker lewat `tools/dev.py`.                                                                                        |
+| M1 Data model edge   | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                                                   |
+| M2 Bus & device sim  | selesai  | bus in-process bertipe, `Clock` (asli + palsu), reader RFID dan modul IO sim, aturan RFID §3.3, loop + palang per lajur dengan safety §3.4 (32 test, tanpa hardware). Lajur gate belum memakainya (M3)                                      |
+| M3 Orchestrator      | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 16 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>` |
+| M4 Edge API + tablet | sebagian | API wajah, plat, kendaraan, dokumen, lane gate, visit (bongkar, QC) & logbook, 10 halaman tablet, edge menyajikan tablet di `/`. login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                   |
+| M5 Face              | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                          |
+| M6 ANPR              | sebagian | aturan plat Indonesia, OCR, voting multi-frame, publish `anpr` per pass. Belum: mode `camera_http`, model deteksi plat (YOLOX)                                                                                                              |
+| M7–M11               | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                                                         |
+
+## Yang sudah jalan
+
+### Gate dan Gate langsung
+
+- Gate (/gate/): lajur dikerjakan dari tablet, perangkatnya disimulasikan di panel samping sampai alat asli
+  terpasang (M7).
+- Gate langsung (/gate-langsung/): lajur yang sama tanpa panel simulasi, seperti nanti dengan alat asli; gate
+  keeper juga bisa membukanya.
+
+### Gate masuk (lane IN-1)
+
+- Alur sesuai SPEC-EDGE §4.1 dan slide usulan klien: kenali kendaraan dari tag RFID + plat →
+  cari SPA (skid tank) atau LO (truk agen) yang aktif → cek wajah awak (kandidat: AMT
+  transportir / driver agen) → checklist gate keeper (APD; segel untuk skid tank, jumlah tabung
+  sesuai LO untuk truk agen) → palang terbuka → kendaraan lewat.
+- Masalah (kendaraan tidak dikenal, plat ≠ tag, dokumen tidak ada, wajah tidak cocok, …) jadi
+  HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 10 huruf, lewat modal), atau
+  _Ulangi cek wajah_. Mode `enforcement: warn` mengubah masalah ringan jadi catatan dan lanjut.
+- Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
+  dan logbook (`gate_events` per tahap).
+- Loop detector, reader RFID gate dan palang belum terhubung: diganti tombol simulasi di halaman
+  Gate (reader RFID meja mode keyboard bisa mengetik ke kolom tag). Kamera ANPR bisa diganti
+  **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
+- Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya
+  (gate keeper juga melihat APD awak). Cek wajah hanya jalan bila kendaraan punya awak dengan
+  wajah terdaftar (AMT transportir / driver agen); kalau tidak, di mode warn langsung dicatat
+  "Belum ada awak terdaftar".
+
+### Gate keluar (lane OUT-1)
+
+- Kendaraan dikenali seperti di gate masuk, lalu dicari kunjungannya (visit `IN_SITE`).
+- Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
+  yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
+- Truk agen: QC sampling harus sudah dicatat; jumlah tabung isi wajib diisi dan harus sama dengan
+  LO → **Good Issue**. Beda jumlah jadi HOLD (juga di mode warn): _Hitung ulang_, _Izinkan_ dengan
+  alasan, atau _Tolak_.
+- Belum lengkap / tidak ada catatan masuk → HOLD dengan tombol _Cek ulang_ dan _Buka Proses_.
+- Lewat: visit `COMPLETED`, dokumen jadi `CONSUMED` (selesai), palang terbuka (simulasi).
+
+### Proses (/proses/)
+
+- Tabel kendaraan di dalam SPBE dengan status bongkar/QC; _Isi bongkar_ / _Isi QC_ membuka form-nya di modal.
+- Skid tank: parameter awal lalu akhir bongkar (level %, tekanan kg/cm², suhu °C), masing-masing
+  sekali, dikonfirmasi lewat modal.
+- Truk agen: sampel tabung (berat, uji bocor), nama wakil agen, tanda tangan di layar (PNG di
+  folder data edge, OQ #15).
+- Bongkar dan QC tercatat atas nama petugas yang masuk (`user_id`).
+
+### Logbook (/logbook/)
+
+- Tabel semua kendaraan yang lewat gate per tanggal (WIB): jam, plat, lajur, perusahaan, dokumen, awak,
+  GR/GI dengan selisih, hasil (lewat, ditolak, mundur) dan catatannya. _Langkah_ membuka tiap tahap di
+  baris bawahnya, dari `gate_events` (cek dokumen, wajah, HOLD, keputusan gate keeper beserta alasannya,
+  palang).
+
+### Face ID
+
+- **Uji Face ID** (`/`, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
+  kode, peran, perusahaan, skor, liveness, jumlah frame).
+- **Daftar** (/daftar/): wajah dulu, lalu data crew.
+  1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_: 5 foto bagus diambil otomatis (lolos
+     quality gate dan liveness).
+  2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
+  - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
+    Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
+- **Kelola crew** (tabel di halaman Daftar Face ID Driver): daftar ulang wajah, hapus wajah, cabut/beri izin (cabut =
+  wajah dihapus), SIM lewat modal (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
+  hapus crew (soft delete, template wajah dihapus permanen).
+- **Kamera wajah:** webcam hanya menyala selama ada yang membaca frame dan mati 5 detik sesudahnya.
+  Tombol _Matikan/Nyalakan kamera_ mematikannya langsung di edge.
+- **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,
+  tidak pernah di-log.
+
+### Plat (ANPR)
+
+- Kiri: video/kamera langsung tanpa kotak, tombol putar/jeda untuk video uji.
+- Kanan: frame saat plat terbaca, plat hasil normalisasi, conf, teks OCR mentah, dan status
+  _Terdaftar/Tidak terdaftar_ dari data kendaraan. Gambar baru berganti saat plat lain terbaca
+  (dikonfirmasi 2 dari 3 frame).
+- Bawah: tabel plat terbaca sejak halaman dibuka (jam, plat, conf, teks OCR, data kendaraan). Edge hanya
+  menyimpan bacaan terakhir, jadi tabel mulai kosong lagi setiap halaman dimuat.
+- Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv3 (onnxruntime) + aturan plat Indonesia.
+  Detektor plat khusus (YOLOX) dipakai otomatis begitu edge/models/plate_det.onnx ada.
+
+### Skid tank (/skid-tank/) dan Truk agen (/truk-agen/)
+
+- Dua halaman di menu Operasional, masing-masing satu gambar ala 3D (SVG, tanpa library 3D).
+- Skid tank: digambar seperti skid tank di latar halaman (traktor merah, tangki putih bulat di semi-trailer
+  tiga gandar), tulisan LPG dan MUDAH TERBAKAR merah, pelat UN 23/1075, tanda gas mudah terbakar 2.
+  Isinya terlihat lewat jendela di tengah tangki, naik sesuai liter yang diatur (dan kapasitasnya).
+- Truk agen: digambar seperti truk agen di video gate: kabin merah, bak besi merah dengan kerangkeng tinggi,
+  spanduk hijau AGEN LPG 3 KG, tanda gas 2, rel pengaman kuning. Tabung 3 kg yang terlihat dari samping
+  bertambah sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
+- Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
+- Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID).
+
+### Perusahaan
+
+- Daftar transportir dan agen: kode otomatis per jenis (`TRP-001`, `AGT-001`, …), nama, jenis, dan
+  jumlah kendaraan, crew serta dokumen aktif miliknya.
+- Tambah (nama + jenis; nama tidak boleh sama dengan perusahaan lain) dan ganti nama (kode dan jenis
+  tetap). Hapus: soft delete, hanya bila tidak ada lagi kendaraan, crew, atau dokumen aktif miliknya;
+  kodenya tidak dipakai lagi.
+
+### Kendaraan
+
+- Daftar kendaraan: plat (ditulis bebas, disimpan dalam format plat Indonesia, sama seperti hasil
+  ANPR), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kode tag RFID
+  (EPC heksadesimal; boleh diisi nanti).
+- Ganti tag: tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
+  tagnya dicabut; plat dan tag bisa didaftarkan lagi.
+- Ubah data: status (diblokir = ditahan di gate, `VEHICLE_BLOCKED`), KIR berlaku sampai (lewat
+  tanggalnya = ditahan, `KIR_EXPIRED`), kapasitas (kg untuk skid tank, tabung utuh untuk truk agen).
+  Tabel kendaraan menampilkan KIR habis, berlaku, atau belum diisi.
+- Tag hilang: tag aktif jadi `LOST` dan tidak dikenali gate lagi; isi tag baru sesudahnya.
+- Kendaraan yang didaftarkan langsung berstatus _Terdaftar_ di halaman Plat saat platnya terbaca.
+
+### Dokumen
+
+- SPA (penerimaan): milik satu skid tank, perusahaannya ikut kendaraan, LPG curah dalam kg.
+- LO (penyaluran): milik agen dan berlaku untuk semua trucknya (atau satu truck), tabung 3/5,5/12/50 kg.
+- DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal WIB.
+- Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Batalkan hanya
+  untuk dokumen yang belum dipakai. Aturannya sama dengan yang dipakai gate untuk mencari dokumen.
+
+### Login petugas
+
+- Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
+  (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
+- Gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID, Akun (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
+  halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
+- Percobaan PIN dibatasi 5 per kode per 5 menit.
+- Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,
+  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri).
+
+### Akun dan tampilan
+
+- Akun (/akun/, dibuka dari nama petugas di header): profil (kode, nama, peran), tampilan, dan ganti PIN
+  sendiri (PIN lama dicek, PIN baru dua kali; 5 percobaan per 5 menit).
+- Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
+  Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
+  skid tank diredupkan di mode gelap.
+
+### Edge & tablet
+
+- Edge: FastAPI proses (kamera, ANPR, wajah dan crew, lajur gate) + SQLAlchemy async + Postgres lokal
+  (pgserver). `tools/dev.py` menyiapkan DB, migrasi, seed, lalu menjalankan service proses.
+- Lajur gate berjalan di atas bus in-process: satu controller per lajur; cek wajah dan baca plat adalah service yang
+  menjawab lewat bus; timeout memakai jam edge, tidak menunggu tablet polling. Device lajur masih disimulasikan dari tablet.
+- Web (`apps/web`): Next.js; data perusahaan, kendaraan, dokumen, Proses dan logbook lewat route handler
+  dengan SQL langsung ke Postgres edge (`apps/web/src/server`), sisa /api diteruskan ke FastAPI. Tampilan mengikuti AutoGrade, font ikut
+  di-bundle sehingga jalan tanpa internet.
+- Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master) yang bisa
+  diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`), header tetap terlihat saat
+  scroll dengan status database dan kamera wajah serta jam WIB. Di ponsel menu jadi baris di atas.
+- Latar halaman: skid tank LPG (traktor merah, tangki putih bertulisan LPG di semi-trailer tiga gandar) di
+  depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
+  di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.
+- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯)
+  dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
+  di ponsel tabel bergulir di dalam panelnya. Form tambah dan
+  ubah (data master, Proses, SIM) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
+  form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian.
+
+## Angka terukur (laptop dev, CPU)
+
+| Ukuran                                                                       | Hasil                                                    |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Analisis 1 frame wajah (deteksi, kualitas, liveness, embedding, banding 1:N) | 24 ms                                                    |
+| Cek wajah sampai cocok (wajah jelas, laptop tidak sibuk)                     | 0,22–0,32 s (7 frame)                                    |
+| Cek wajah saat laptop sibuk program lain                                     | 1,0–1,5 s                                                |
+| Webcam menyala dari mati                                                     | 0,85–1,5 s                                               |
+| Daftar wajah (5 foto)                                                        | ±2,4 s                                                   |
+| Baca plat (`POST /api/anpr/read`, voting 5 frame)                            | ±1,1–1,3 s                                               |
+| Uji plat di video uji (68 jendela voting)                                    | 24 plat lengkap benar, 41 tanpa plat terlihat, 3 lainnya |
+| CPU edge tanpa halaman terbuka                                               | ±0% (webcam mati)                                        |
+| CPU edge dengan halaman Uji Face ID/Daftar terbuka                           | ±2,6–3,2 core                                            |
+| CPU edge dengan halaman Plat terbuka (video jalan)                           | ±3,2 core                                                |
+
+Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
+
+## Tes
+
+| Bagian  | Isi                                                                             | Status                                         |
+| ------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
+| edge    | ruff, mypy `--strict`, pytest (315 test)                                        | hijau                                          |
+| web     | eslint, tsc, `make test` (259 test), `make test-web-db` (30 test), `next build` | hijau, kecuali 5 test logger di Windows (T-30) |
+| central | baru scaffold M0                                                                | —                                              |
+
+## Cara menjalankan (tanpa Docker)
+
+```bash
+make models                                    # sekali: model ONNX ke edge/models
+make setup && make edge-install                # sekali: dependency web (pnpm) dan edge (uv)
+make dev                                       # halaman: http://localhost:8010/, proses edge: port 8001
+edge/.venv/Scripts/python tools/dev.py stop    # setelah Ctrl+C: matikan Postgres lokal
+```
+
+- Buka halaman lewat `localhost`, bukan 127.0.0.1 (lihat trap di CLAUDE.md). Port 8000 dipakai
+  aplikasi lain di laptop dev, jadi web memakai 8010.
+- Video uji ANPR (video/anpr/mobilspbejalan.mp4) dan ui-ref/ hanya ada lokal, tidak di git.
+- `make`, `uv` dan `pnpm` belum ada di PATH laptop dev ini (T-4): jalankan perintah target-nya
+  langsung, lihat skill `new-worktree`.
+
+## Keputusan yang sudah diambil
+
+- API proses edge dan API pusat: FastAPI (Python); data web: route handler Next.js + pg.
+- Tanpa MQTT: event bus in-process (asyncio).
+- Dev: Postgres lokal via pgserver, tanpa Docker.
+- Demo: webcam laptop = kamera wajah, video `mobilspbejalan` = kamera ANPR.
+- RFID ditunda dulu; fokus wajah dan plat.
+- Daftar wajah: izin dicentang sebelum wajah diambil (UU PDP), nama dan data lain sesudahnya.
+- Lisensi: tanpa `ultralytics` dan model pretrained `insightface` di produksi.

@@ -1,0 +1,189 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+
+import { edge, type Lane, type Vehicle } from "@/lib/api";
+
+import type { Run } from "./run";
+import { identifying } from "./steps";
+
+const PERCENT = 100;
+
+interface DeviceProps {
+  lane: Lane;
+  laneId: string;
+  run: Run;
+}
+
+function TagForm({ lane, laneId, run, vehicles }: DeviceProps & { vehicles: Vehicle[] }) {
+  const t = useTranslations("gate");
+  const [epc, setEpc] = useState("");
+  const open = lane.state === "IDLE" || identifying(lane);
+  const tagged = vehicles.flatMap((v) => {
+    const tag = v.tags.find((x) => x.status === "ACTIVE");
+    return v.status === "ACTIVE" && tag ? [{ plate: v.plate, epc: tag.epc }] : [];
+  });
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (await run(() => edge.laneRfid(laneId, epc))) setEpc("");
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)}>
+      <select
+        name="simulate"
+        autoComplete="off"
+        aria-label={t("pickTag")}
+        value=""
+        onChange={(e) => setEpc(e.target.value)}
+      >
+        <option value="">{t("pickTagOption")}</option>
+        {tagged.map((x) => (
+          <option key={x.epc} value={x.epc}>
+            {t("tagOption", { plate: x.plate, epc: x.epc })}
+          </option>
+        ))}
+      </select>
+      <input
+        type="text"
+        name="epc"
+        autoComplete="off"
+        placeholder={t("epcPlaceholder")}
+        aria-label={t("epcLabel")}
+        value={epc}
+        onChange={(e) => setEpc(e.target.value)}
+      />
+      <button type="submit" disabled={!epc.trim() || !open}>
+        {t("readTag")}
+      </button>
+    </form>
+  );
+}
+
+function PhotoPicker({ onPick }: { onPick: (file: File | null) => void }) {
+  const t = useTranslations("gate");
+  return (
+    <label className="field">
+      <span className="label">{t("photo")}</span>
+      <input
+        type="file"
+        name="photo"
+        accept="image/*"
+        onChange={(e) => onPick(e.target.files?.[0] ?? null)}
+      />
+    </label>
+  );
+}
+
+/** A truck photo read as the lane's ANPR camera would read a frame; the photo stays in the browser. */
+function PhotoForm({ lane, laneId, run }: DeviceProps) {
+  const t = useTranslations("gate");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [read, setRead] = useState<string | null>(null);
+  const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  useEffect(
+    () => () => {
+      if (preview) URL.revokeObjectURL(preview);
+    },
+    [preview],
+  );
+
+  async function submit(e: FormEvent, file: File) {
+    e.preventDefault();
+    setRead(null);
+    await run(async () => {
+      const r = await edge.lanePlatePhoto(laneId, file);
+      const said = {
+        plate: r.plate ?? "",
+        conf: Math.round(r.plate_read.conf * PERCENT),
+        known: r.vehicle ? t("known") : t("unknown"),
+      };
+      setRead(t("photoRead", said));
+      return r;
+    });
+  }
+
+  return (
+    <form onSubmit={(e) => (photo ? void submit(e, photo) : e.preventDefault())}>
+      <PhotoPicker
+        onPick={(file) => {
+          setPhoto(file);
+          setRead(null);
+        }}
+      />
+      {preview && <img className="photo-preview" src={preview} alt={t("photoAlt")} />}
+      {read && (
+        <p className="tag ok" role="status">
+          {read}
+        </p>
+      )}
+      <button type="submit" disabled={!photo || !(lane.state === "IDLE" || identifying(lane))}>
+        {t("readPhoto")}
+      </button>
+    </form>
+  );
+}
+
+function PlateForm({ lane, laneId, run }: DeviceProps) {
+  const t = useTranslations("gate");
+  const [plate, setPlate] = useState("");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (await run(() => edge.lanePlate(laneId, plate))) setPlate("");
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)}>
+      <input
+        type="text"
+        name="plate"
+        autoComplete="off"
+        placeholder={t("platePlaceholder")}
+        aria-label={t("plateLabel")}
+        value={plate}
+        onChange={(e) => setPlate(e.target.value)}
+      />
+      <button type="submit" disabled={!plate.trim() || !identifying(lane)}>
+        {t("usePlate")}
+      </button>
+    </form>
+  );
+}
+
+/** The gate's devices, simulated from the tablet until they are installed (M2/M7): loop, tag, ANPR, plate. */
+export function DevicePanel({
+  lane,
+  laneId,
+  vehicles,
+  run,
+}: DeviceProps & { vehicles: Vehicle[] }) {
+  const t = useTranslations("gate");
+  const idle = lane.state === "IDLE";
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>{t("devices")}</h2>
+        <span className="muted">{t("devicesHint")}</span>
+      </div>
+      <p className="hint">{t("devicesText")}</p>
+      <div className="device-row">
+        <button
+          className="primary"
+          disabled={!idle}
+          onClick={() => void run(() => edge.laneArrive(laneId))}
+        >
+          {t("arrive")}
+        </button>
+        <button disabled={idle} onClick={() => void run(() => edge.laneLeave(laneId))}>
+          {t("leave")}
+        </button>
+      </div>
+      <TagForm lane={lane} laneId={laneId} run={run} vehicles={vehicles} />
+      <PhotoForm lane={lane} laneId={laneId} run={run} />
+      <PlateForm lane={lane} laneId={laneId} run={run} />
+    </section>
+  );
+}

@@ -1,0 +1,16 @@
+# Glossary
+
+| Istilah       | Arti                                                              |
+| ------------- | ----------------------------------------------------------------- |
+| SPBE          | Stasiun Pengisian Bulk Elpiji: tempat LPG bulk diisi ke tabung    |
+| Skid tank     | Truk tangki LPG bulk yang mengirim ke SPBE (alur **RECEIVING**)   |
+| Truk agen     | Truk agen LPG yang mengambil tabung terisi (alur **DISPATCH**)    |
+| AMT           | Awak Mobil Tangki (sopir/kru skid tank)                           |
+| SPA           | Dokumen surat jalan skid tank (dasar penerimaan)                  |
+| LO            | Loading Order: dasar penyaluran ke agen (jumlah tabung)           |
+| DO, SPP, BPPK | Dokumen lain; ditangani generik sebagai `document_type`           |
+| APD           | Alat Pelindung Diri                                               |
+| GR / GI       | Good Received / Good Issue: transaksi penerimaan / penyaluran     |
+| Gate keeper   | Petugas pos gate, memakai tablet                                  |
+| Visit         | Satu sesi kendaraan dari gate-in sampai gate-out                  |
+| Lane          | Satu lajur gate (punya kamera, antena RFID, palang, loop sendiri) |

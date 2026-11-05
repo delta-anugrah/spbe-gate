@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" preserveAspectRatio="xMidYMax meet">
+  <!-- The page backdrop: an LPG skid tank (red tractor, white tank trailer) in front of the SPBE storage. Drawn for this app. -->
+  <defs>
+    <linearGradient id="fade-top-g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#fff" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="fade-x-g" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.1" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="0.9" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="fade-top" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="560">
+      <rect width="1600" height="560" fill="url(#fade-top-g)"/>
+    </mask>
+    <mask id="fade-x" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="560">
+      <rect width="1600" height="560" fill="url(#fade-x-g)"/>
+    </mask>
+    <linearGradient id="tank" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#f6f8fb"/>
+      <stop offset="0.8" stop-color="#d9e1ea"/>
+      <stop offset="1" stop-color="#bcc8d6"/>
+    </linearGradient>
+    <linearGradient id="tank-ends" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8fa1b6" stop-opacity="0.45"/>
+      <stop offset="0.07" stop-color="#8fa1b6" stop-opacity="0"/>
+      <stop offset="0.93" stop-color="#8fa1b6" stop-opacity="0"/>
+      <stop offset="1" stop-color="#8fa1b6" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ef5045"/>
+      <stop offset="0.55" stop-color="#d42a24"/>
+      <stop offset="1" stop-color="#a81c1a"/>
+    </linearGradient>
+    <linearGradient id="red-side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7d1210" stop-opacity="0.35"/>
+      <stop offset="0.12" stop-color="#7d1210" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f6f9"/>
+      <stop offset="0.5" stop-color="#c9d1db"/>
+      <stop offset="1" stop-color="#8f9aa8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a9bdd1"/>
+      <stop offset="0.55" stop-color="#5f7d9c"/>
+      <stop offset="1" stop-color="#3d566f"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dde4ed" stop-opacity="0"/>
+      <stop offset="0.3" stop-color="#dde4ed"/>
+      <stop offset="1" stop-color="#cfd9e4"/>
+    </linearGradient>
+    <radialGradient id="shadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#0a1220" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#0a1220" stop-opacity="0"/>
+    </radialGradient>
+    <g id="wheel">
+      <circle r="40" fill="#20262f"/>
+      <circle r="33" fill="none" stroke="#323b48" stroke-width="3"/>
+      <circle r="21" fill="#d3dae3" stroke="#9aa6b5" stroke-width="2"/>
+      <circle r="7" fill="#7d8898"/>
+    </g>
+  </defs>
+
+  <g mask="url(#fade-x)">
+    <g mask="url(#fade-top)">
+      <!-- far: the storage bullets, pale -->
+      <g opacity="0.55">
+        <rect y="430" width="1600" height="40" fill="#e3e9f0"/>
+        <rect x="40" y="236" width="660" height="94" rx="47" fill="url(#tank)" stroke="#c6d0db" stroke-width="2"/>
+        <rect x="900" y="236" width="660" height="94" rx="47" fill="url(#tank)" stroke="#c6d0db" stroke-width="2"/>
+        <g fill="#cfd7e1">
+          <rect x="120" y="326" width="30" height="104"/>
+          <rect x="590" y="326" width="30" height="104"/>
+          <rect x="980" y="326" width="30" height="104"/>
+          <rect x="1450" y="326" width="30" height="104"/>
+        </g>
+        <g font-family="Arial Black, Arial, sans-serif" font-size="40" font-weight="900" letter-spacing="6" fill="#9fb2c8" text-anchor="middle">
+          <text x="170" y="298">LPG</text>
+          <text x="1440" y="298">LPG</text>
+        </g>
+      </g>
+
+      <!-- the lane -->
+      <rect y="470" width="1600" height="90" fill="url(#road)"/>
+      <line x1="0" y1="542" x2="1600" y2="542" stroke="#ffffff" stroke-width="5" stroke-dasharray="56 44" opacity="0.8"/>
+      <ellipse cx="800" cy="522" rx="570" ry="16" fill="url(#shadow)"/>
+
+      <!-- the tank trailer -->
+      <rect x="560" y="410" width="740" height="18" rx="3" fill="#2a2f38"/>
+      <rect x="525" y="212" width="775" height="200" rx="72" ry="100" fill="url(#tank)" stroke="#b8c3d1" stroke-width="1.5"/>
+      <rect x="525" y="212" width="775" height="200" rx="72" ry="100" fill="url(#tank-ends)"/>
+      <g fill="#8c99ab" opacity="0.18">
+        <rect x="700" y="212" width="6" height="200"/>
+        <rect x="1150" y="212" width="6" height="200"/>
+      </g>
+      <rect x="600" y="228" width="625" height="8" rx="4" fill="#ffffff" opacity="0.9"/>
+      <text x="912" y="304" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-size="74" font-weight="900" letter-spacing="20" fill="#d7262b">LPG</text>
+      <path d="M612 322 H1212" stroke="#e7ecf2" stroke-width="2"/>
+      <g transform="translate(1236 362) rotate(45)">
+        <rect x="-15" y="-15" width="30" height="30" fill="#e04848" stroke="#ffffff" stroke-width="2.5"/>
+      </g>
+      <text x="1236" y="368" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">2</text>
+      <rect x="630" y="206" width="560" height="7" rx="2" fill="#c3ccd8"/>
+      <path d="M640 190 H1180 M640 190 V207 M730 190 V207 M820 190 V207 M910 190 V207 M1000 190 V207 M1090 190 V207 M1180 190 V207" stroke="#9aa7b7" stroke-width="3" fill="none"/>
+      <rect x="760" y="198" width="50" height="10" rx="4" fill="#e8edf3" stroke="#b8c3d1" stroke-width="1.5"/>
+      <rect x="1010" y="198" width="50" height="10" rx="4" fill="#e8edf3" stroke="#b8c3d1" stroke-width="1.5"/>
+      <path d="M1302 228 V420 M1316 228 V420 M1302 252 H1316 M1302 278 H1316 M1302 304 H1316 M1302 330 H1316 M1302 356 H1316 M1302 382 H1316 M1302 408 H1316" stroke="#8b96a6" stroke-width="3" fill="none"/>
+      <rect x="860" y="414" width="120" height="44" rx="4" fill="#dfe6ee" stroke="#b8c3d1" stroke-width="1.5"/>
+      <path d="M920 418 V454 M876 436 H904 M936 436 H964" stroke="#c3ccd8" stroke-width="2"/>
+      <rect x="760" y="446" width="90" height="6" rx="3" fill="#b5c0ce"/>
+      <rect x="990" y="446" width="50" height="6" rx="3" fill="#b5c0ce"/>
+      <rect x="736" y="428" width="10" height="44" fill="#3a4452"/>
+      <rect x="728" y="470" width="26" height="6" rx="2" fill="#3a4452"/>
+      <path d="M1046 478 Q1048 432 1090 432 H1250 Q1292 432 1294 478" fill="none" stroke="#2a2f38" stroke-width="8" stroke-linecap="round"/>
+      <rect x="1296" y="440" width="24" height="36" rx="3" fill="#2a2f38"/>
+      <rect x="1310" y="444" width="9" height="9" rx="2" fill="#e04848"/>
+      <use href="#wheel" x="1090" y="480"/>
+      <use href="#wheel" x="1170" y="480"/>
+      <use href="#wheel" x="1250" y="480"/>
+
+      <!-- the red tractor, facing left -->
+      <rect x="300" y="446" width="360" height="16" rx="3" fill="#2a2f38"/>
+      <rect x="560" y="436" width="84" height="12" rx="3" fill="#3a4452"/>
+      <path d="M535 478 Q537 432 580 432 H660 Q703 432 705 478" fill="none" stroke="#2a2f38" stroke-width="8" stroke-linecap="round"/>
+      <rect x="512" y="196" width="9" height="250" fill="url(#chrome)"/>
+      <rect x="508" y="190" width="17" height="10" rx="2" fill="#8f9aa8"/>
+      <rect x="430" y="452" width="82" height="26" rx="12" fill="url(#chrome)" stroke="#8b96a6" stroke-width="1.5"/>
+      <path d="M372 220 Q398 192 468 188 Q494 190 498 212 L476 214 Z" fill="#b8211d"/>
+      <path d="M312 452 L300 316 Q296 240 326 226 L476 212 Q500 212 504 236 L508 452 Z" fill="url(#red)" stroke="#8f1714" stroke-width="1.5"/>
+      <path d="M312 452 L300 316 Q296 240 326 226 L476 212 Q500 212 504 236 L508 452 Z" fill="url(#red-side)"/>
+      <path d="M316 252 Q318 244 328 243 L392 240 V312 L313 316 Z" fill="url(#glass)"/>
+      <path d="M342 242 H358 L332 314 H316 Z" fill="#ffffff" opacity="0.25"/>
+      <rect x="420" y="250" width="56" height="40" rx="6" fill="url(#glass)" opacity="0.7"/>
+      <path d="M402 238 V444" stroke="#9e1b18" stroke-width="2"/>
+      <rect x="380" y="330" width="16" height="4" rx="2" fill="#f4c9c6"/>
+      <rect x="298" y="414" width="56" height="38" rx="4" fill="#2a2f38"/>
+      <rect x="354" y="442" width="154" height="10" fill="#2a2f38"/>
+      <rect x="360" y="428" width="34" height="4" rx="2" fill="#8b96a6"/>
+      <rect x="360" y="440" width="34" height="4" rx="2" fill="#8b96a6"/>
+      <rect x="296" y="396" width="9" height="18" rx="2" fill="#fff4c2"/>
+      <rect x="470" y="398" width="8" height="10" rx="2" fill="#f2b705"/>
+      <path d="M304 262 L286 258" stroke="#2a2f38" stroke-width="4"/>
+      <rect x="276" y="246" width="12" height="46" rx="3" fill="#2a2f38"/>
+      <path d="M332 452 A48 48 0 0 1 428 452 Z" fill="#2a2f38"/>
+      <use href="#wheel" x="380" y="480"/>
+      <use href="#wheel" x="580" y="480"/>
+      <use href="#wheel" x="660" y="480"/>
+    </g>
+  </g>
+</svg>

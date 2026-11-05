@@ -1,0 +1,45 @@
+# Project-specific make targets. Owned by the project.
+# The Python services (edge, central/api) use uv; their checks run here and in .github/workflows/python.yml,
+# while make check covers the TypeScript side.
+
+.PHONY: dev-up edge-install test-edge test-web-db edge-dev models central-install test-central
+
+COMPOSE = docker compose -f deploy/docker-compose.dev.yml
+# The edge venv's python (uv sync makes it), for tools/dev.py when uv is not on PATH.
+EDGE_PY = $(firstword $(wildcard edge/.venv/Scripts/python.exe edge/.venv/bin/python) python3)
+# The edge's processing service (FastAPI); the web app forwards the /api routes it does not answer to it.
+EDGE_PROCESS_PORT ?= 8001
+# The address people open is the web app's; 8000 is taken on the dev laptop.
+WEB_PORT = 8010
+
+DEV_TARGETS += edge-dev
+
+dev-up: ## Start the dev Postgres in Docker (CI and Docker users; make edge-dev runs a local one without Docker)
+	$(COMPOSE) up -d --wait
+
+edge-install: ## Install the edge (Python, uv)
+	cd edge && uv sync
+
+test-edge: ## Edge checks: ruff, mypy, pytest
+	cd edge && uv run ruff check . && uv run mypy . && uv run pytest
+
+test-web-db: ## Web data tests on a real Postgres: the edge schema in apps/web/.pgtest (needs make edge-install)
+	url="$$($(EDGE_PY) tools/dev.py url --data apps/web/.pgtest)" && DATABASE_URL="$$url" APP_ENV=test pnpm exec vitest run --config vitest.int.config.ts
+
+edge-dev: ## Start a local Postgres (pgserver), migrate, seed, then the edge's processing service on EDGE_PROCESS_PORT
+	$(EDGE_PY) tools/dev.py --port $(EDGE_PROCESS_PORT)
+
+# The web app reads the edge's Postgres and calls its processing service; tools/dev.py url starts that Postgres if needed.
+web-dev: export DATABASE_URL = $(shell $(EDGE_PY) tools/dev.py url)
+web-dev: export EDGE_PROCESS_URL = http://127.0.0.1:$(EDGE_PROCESS_PORT)
+web-dev: export SPBE_DATA_DIR = $(CURDIR)/.devdata
+
+models: ## Download the ONNX models (YuNet, SFace, MiniFASNet) into edge/models
+	uv run --project edge python tools/models.py
+	uv run --no-project --python 3.11 --with torch --with onnx --with onnxruntime --with numpy python tools/face/export_minifasnet.py
+
+central-install: ## Install the central api (Python, uv)
+	cd central/api && uv sync
+
+test-central: ## Central api checks: ruff, mypy, pytest
+	cd central/api && uv run ruff check . && uv run mypy && uv run pytest

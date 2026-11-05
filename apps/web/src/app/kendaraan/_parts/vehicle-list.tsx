@@ -1,0 +1,130 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
+import { DataTable } from "@/components/data-table";
+import { ExpiryTag } from "@/components/expiry-tag";
+import { type MenuItem, RowMenu } from "@/components/row-menu";
+import type { Vehicle } from "@/lib/api";
+import { NUM } from "@/lib/format";
+import { useTable } from "@/lib/use-table";
+
+import { unitOf } from "./edit-vehicle";
+import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
+
+const COLUMNS = ["plate", "type", "company", "tag", "kir", "capacity", "status"] as const;
+
+const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> = {
+  plate: (v) => v.plate,
+  type: (v) => v.type,
+  company: (v) => v.company_name,
+  tag: (v) => v.tags.find((x) => x.status === "ACTIVE")?.epc ?? "",
+  kir: (v) => v.kir_valid_until ?? "",
+  capacity: (v) => v.capacity ?? -1,
+  status: (v) => v.status,
+};
+
+function TagCell({ v }: { v: Vehicle }) {
+  const t = useTranslations("vehicles");
+  const tag = v.tags.find((x) => x.status === "ACTIVE");
+  if (tag) return <span className="epc">{tag.epc}</span>;
+  const lost = v.tags.some((x) => x.status === "LOST");
+  return (
+    <span className={`tag ${lost ? "bad" : "warn"}`}>{lost ? t("tagLostBadge") : t("noTag")}</span>
+  );
+}
+
+interface RowProps {
+  v: Vehicle;
+  actions: VehicleActions;
+  onEdit: (v: Vehicle) => void;
+}
+
+function RowActions({ v, actions, onEdit }: RowProps) {
+  const t = useTranslations("vehicles");
+  const tag = v.tags.some((x) => x.status === "ACTIVE");
+  const items: MenuItem[] = [
+    { label: t("edit"), onSelect: () => onEdit(v) },
+    { label: tag ? t("changeTag") : t("setTag"), onSelect: () => void actions.changeTag(v, tag) },
+  ];
+  if (tag) items.push({ label: t("loseTag"), onSelect: () => void actions.loseTag(v) });
+  items.push({ label: t("remove"), danger: true, onSelect: () => void actions.remove(v) });
+  return <RowMenu name={v.plate} items={items} disabled={actions.busy !== null} />;
+}
+
+function VehicleRow(props: RowProps) {
+  const { v } = props;
+  const t = useTranslations("vehicles");
+  const types = useTranslations("vehicleType");
+  const units = useTranslations("unit");
+  const blocked = v.status !== "ACTIVE";
+  return (
+    <tr>
+      <td>
+        <span className="plate small">{v.plate}</span>
+      </td>
+      <td>{types(v.type)}</td>
+      <td>{v.company_name}</td>
+      <td>
+        <TagCell v={v} />
+      </td>
+      <td>
+        <ExpiryTag
+          until={v.kir_valid_until}
+          missing={t("noKir")}
+          valid={(day) => t("kirUntil", { day })}
+          expired={(day) => t("kirExpired", { day })}
+        />
+      </td>
+      <td className="nowrap">
+        {v.capacity !== null &&
+          t("capacityLine", { capacity: NUM.format(v.capacity), unit: units(unitOf(v)) })}
+      </td>
+      <td>
+        <span className={`tag ${blocked ? "bad" : "ok"}`}>
+          {blocked ? t("blocked") : t("statusActive")}
+        </span>
+      </td>
+      <td className="actions">
+        <RowActions {...props} />
+      </td>
+    </tr>
+  );
+}
+
+interface VehicleListProps {
+  vehicles: Vehicle[];
+  reload: () => Promise<void>;
+  onNotice: (text: string | null) => void;
+  onEdit: (v: Vehicle) => void;
+  onAdd: () => void;
+}
+
+/** The registered vehicles with their active RFID tag, KIR and status. */
+export function VehicleList({ vehicles, reload, onNotice, onEdit, onAdd }: VehicleListProps) {
+  const t = useTranslations("vehicles");
+  const types = useTranslations("vehicleType");
+  const actions = useVehicleActions(reload, onNotice);
+  const table = useTable(vehicles, {
+    columns: COLUMNS,
+    label: (c) => t(`col.${c}`),
+    value: VALUE,
+    text: (v) => [v.plate, types(v.type), v.company_name, ...v.tags.map((x) => x.epc)].join(" "),
+  });
+  return (
+    <>
+      <DataTable
+        title={t("listTitle")}
+        count={t("count", { count: vehicles.length })}
+        table={table}
+        empty={vehicles.length === 0 ? t("empty") : null}
+        add={{ label: t("addTitle"), onClick: onAdd }}
+      >
+        {table.rows.map((v) => (
+          <VehicleRow key={v.id} v={v} actions={actions} onEdit={onEdit} />
+        ))}
+      </DataTable>
+      {actions.modal}
+    </>
+  );
+}

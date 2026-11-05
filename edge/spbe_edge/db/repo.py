@@ -21,22 +21,27 @@ async def lane_by_code(s: AsyncSession, site_code: str, lane_code: str) -> Lane 
     )
 
 
-def _usable_vehicle() -> tuple[ColumnElement[bool], ColumnElement[bool]]:
-    return Vehicle.status == "ACTIVE", Vehicle.deleted_at.is_(None)
+def _usable_vehicle(blocked: bool) -> list[ColumnElement[bool]]:
+    alive: list[ColumnElement[bool]] = [Vehicle.deleted_at.is_(None)]
+    return alive if blocked else [*alive, Vehicle.status == "ACTIVE"]
 
 
-async def vehicle_by_epc(s: AsyncSession, epc: str) -> Vehicle | None:
-    """Vehicle of an ACTIVE tag; blocked or deleted vehicles don't resolve."""
+async def vehicle_by_epc(s: AsyncSession, epc: str, *, blocked: bool = False) -> Vehicle | None:
+    """Vehicle of an ACTIVE tag; deleted vehicles don't resolve, nor blocked ones unless asked
+    for (the gate names a blocked vehicle, then refuses it)."""
     return await s.scalar(
         select(Vehicle)
         .join(RfidTag, RfidTag.vehicle_id == Vehicle.id)
         .where(RfidTag.epc == epc, RfidTag.status == "ACTIVE", RfidTag.deleted_at.is_(None))
-        .where(*_usable_vehicle())
+        .where(*_usable_vehicle(blocked))
     )
 
 
-async def vehicle_by_plate_key(s: AsyncSession, plate_key: str) -> Vehicle | None:
-    return await s.scalar(select(Vehicle).where(Vehicle.plate_key == plate_key, *_usable_vehicle()))
+async def vehicle_by_plate_key(
+    s: AsyncSession, plate_key: str, *, blocked: bool = False
+) -> Vehicle | None:
+    q = select(Vehicle).where(Vehicle.plate_key == plate_key, *_usable_vehicle(blocked))
+    return await s.scalar(q)
 
 
 async def active_documents(

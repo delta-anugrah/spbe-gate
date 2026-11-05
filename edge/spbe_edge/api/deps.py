@@ -1,13 +1,17 @@
 """What the API handlers need, built once per process (or per test with fakes)."""
 
+import asyncio
 from dataclasses import dataclass, field
 from typing import Annotated
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from spbe_edge.bus import Bus
+from spbe_edge.clock import Clock, SystemClock
 from spbe_edge.config import Settings
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
 from spbe_edge.vision.face.base import FaceEngine
@@ -24,6 +28,10 @@ class Services:
     anpr: tuple[PlateDetector, PlateOcr] | None = None  # None until `make models` fetched OCR
     plates: PlateCaptures = field(default_factory=PlateCaptures)  # last plate picture per source
     face_drafts: FaceDrafts = field(default_factory=FaceDrafts)  # faces of crews not saved yet
+    bus: Bus = field(default_factory=Bus)
+    clock: Clock = field(default_factory=SystemClock)
+    lanes: dict[str, LaneController] = field(default_factory=dict)  # by lane id, once started
+    tasks: list[asyncio.Task[None]] = field(default_factory=list)  # the lanes and their services
 
 
 def _services(request: Request) -> Services:

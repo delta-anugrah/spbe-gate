@@ -1,105 +1,150 @@
-# SPBE Gate — Project Guide for Claude Code
+# spbe-gate
 
-Sistem gate otomatis untuk SPBE (Stasiun Pengisian Bulk Elpiji). Setiap kendaraan yang masuk/keluar
-divalidasi otomatis: **plat (ANPR) + tag RFID + wajah awak + dokumen aktif**. Semua kejadian tercatat
-(menggantikan logbook manual), lalu disinkron ke server pusat untuk dashboard dan ERP.
+## 1. What this is
 
-Baca dulu sebelum mengerjakan apa pun:
-1. `docs/ARCHITECTURE.md` — gambaran sistem
-2. `docs/TASKS.md` — milestone dan task; kerjakan HANYA milestone yang diminta
-3. Spec yang relevan: `docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md`, `docs/SPEC-CENTRAL.md`
+SPBE Gate: gate otomatis untuk SPBE (Stasiun Pengisian Bulk Elpiji). Setiap kendaraan yang masuk/keluar divalidasi otomatis: **plat (ANPR) + tag RFID + wajah awak + dokumen aktif**. Semua kejadian tercatat (menggantikan logbook manual), lalu disinkron ke server pusat untuk dashboard dan ERP.
 
-## Repo map
+A monorepo made from project-template (component: web). The TypeScript rules live in `docs/CODING-STANDARD.md`; the Python services (edge, central/api) keep their own tooling (uv, ruff, mypy, pytest).
 
-```
-edge/            Python 3.11 — service per SPBE (device, vision, orchestrator, API lokal, sync)
-  spbe_edge/
-    config.py        load YAML + env
-    bus.py           event bus in-process (asyncio, pesan typed pydantic)
-    db/              SQLAlchemy 2 models, repo, Alembic migrations
-    devices/         rfid, io (palang + loop), camera — masing2 punya implementasi real + sim
-    vision/anpr/     deteksi plat + OCR + normalisasi plat Indonesia
-    vision/face/     detector, embedder, liveness, verifier, enrollment
-    orchestrator/    state machine per lajur + rules
-    sync/            outbox uplink + master-data downlink (HTTPS ke pusat)
-    api/             FastAPI: endpoint tablet + WebSocket
-    main.py
-  tests/             pytest; tests/scenarios/*.yaml = skenario end-to-end via simulator
-  models/            file ONNX (gitignored) — download via `make models`
-tablet/          Next.js (static export) — PWA gate keeper, di-serve oleh edge
-central/
-  api/             Python 3.11 — FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (package spbe_central)
-  web/             Next.js dashboard (TypeScript, pnpm)
-deploy/          docker-compose dev/prod
-tools/           sim CLI, skrip benchmark & konversi model
-docs/            spec (sumber kebenaran desain)
-```
+Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA milestone yang diminta), spec yang relevan (`docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md`, `docs/SPEC-CENTRAL.md`).
 
-## Commands
+## 2. How to answer
 
-```bash
-make dev-up          # postgres (docker compose)
-make edge-install    # cd edge && uv sync
-make test-edge       # ruff + mypy + pytest
-make sim S=edge/tests/scenarios/receiving_happy.yaml   # jalankan 1 skenario
-make models          # download model ONNX (YuNet, SFace, MiniFASNet)
-make central-install # api: uv sync; web: pnpm install
-make test-central    # api: ruff + mypy + pytest; web: eslint + tsc + vitest
-make tablet-install  # cd tablet && pnpm install
-make test-tablet     # eslint + tsc + vitest + next build (static export -> tablet/out, di-serve edge di /)
-python tools/dev.py  # tanpa Docker: Postgres lokal (pgserver) + migrate + seed + edge di http://127.0.0.1:8000
-```
+- Answer in the user's language, direct and to the point.
+- Use an analogy when something is complex.
 
-Kalau Makefile target belum ada, buat sebagai bagian dari M0.
+## 3. Commands
 
-## Conventions
+- `make doctor`, `make setup`: check local tools and versions, then install dependencies.
+- `make check`: the gate. Run it before saying a task is done.
+- `make ci`: what CI runs (needs Docker).
+- `make test`: unit tests, with the coverage gate (80% lines, 75% branches for `packages/core/src`).
+- `make ai-lint`: check the Claude files (agents, skills, hooks, settings).
+- `make check-env-example`: check `.env.example` lists exactly the config keys; `make test-hooks`: run the hook tests.
+- `make dev`: start the web app and the edge's processing service at once.
+- `make web-dev`, `make web-build`: the web app in watch mode, and a production build (`make check` runs it).
+- `make e2e`: Playwright against a production build, desktop and mobile; `make check` and `make ci` do not run it, so run it when a user flow changes. Install the browser once with `pnpm exec playwright install chromium`. Specs live in `e2e/` and import `test` from `e2e/fixtures.ts` (template-owned), whose page guard fails a test on a console error or a failed request and blocks other origins; focused or skipped tests (`only`, `skip`) and `waitForTimeout` fail lint.
+- `make help`: list every target.
+- Python services (edge, central/api) and the web data tests, from `project.mk`: `make edge-install`, `make test-edge`, `make test-web-db`, `make edge-dev`, `make models`, `make central-install`, `make test-central` (see `README.md`).
 
-- Python: type hints wajib, `ruff` + `mypy --strict` untuk `orchestrator/`, `vision/`, `sync/`.
-  Async di semua I/O. Logging via `structlog` (JSON). Config via pydantic-settings.
-- TypeScript (tablet, dashboard): `strict: true`, zod untuk validasi input.
+## 4. Rules
+
+- MAINT-7: docs change with the code (`docs/DOCS-MAP.md`).
+- MAINT-8: comments only where the why is not obvious, one line max.
+- MAINT-9: SOLID, one responsibility per module and function.
+- MAINT-10: DRY, one source of truth.
+- GIT-1: Conventional Commits in English, no AI attribution anywhere.
+- GIT-2: branches are named `<type>/<kebab>`.
+- SEC-1: validate every external input with a schema at the edge.
+- Skills: when a procedure is complex, has many steps, or comes up a second time, capture it right away as a skill in `.claude/skills/<name>/SKILL.md` with the `write-skill` skill, and name it in the final report. Generic skills go in `docs/TODO.md` as "move to template".
+
+### Conventions (proyek)
+
+- Python: type hints wajib, `ruff` + `mypy --strict` untuk `edge/spbe_edge/orchestrator/`, `edge/spbe_edge/vision/`, `edge/spbe_edge/sync/`. Async di semua I/O. Logging via `structlog` (JSON). Config via pydantic-settings.
+- TypeScript (web, dashboard): `strict: true`, zod untuk validasi input.
 - Semua timestamp UTC ISO-8601 di data; tampilkan WIB di UI.
 - Semua event punya `event_id` UUIDv7 (idempotent saat sync).
-- Unit: tekanan `kg/cm²`, suhu `°C`, level `%`, berat `kg`.
+- Unit: tekanan kg/cm², suhu °C, level %, berat kg.
 - Kode & identifier bahasa Inggris; teks UI bahasa Indonesia.
-- Setiap device punya interface di `devices/base.py` + implementasi `sim`. Test TIDAK boleh butuh hardware.
+- Setiap device punya interface di `edge/spbe_edge/devices/base.py` + implementasi `sim`. Test TIDAK boleh butuh hardware.
+- Pembagian: FastAPI (`edge/`) hanya untuk proses (kamera, ANPR, wajah, lajur gate, sync); halaman dan data (master data, dokumen, Proses, logbook) di Next.js (`apps/web`), SQL langsung ke Postgres yang sama. Skema dan migrasi tetap milik Alembic (`edge/migrations/`).
 
-## Hard rules
+### Hard rules (proyek)
 
-1. **Lisensi** — dependency produksi hanya yang aman komersial:
+1. **Lisensi**: dependency produksi hanya yang aman komersial:
    - ✅ OpenCV (YuNet, SFace), onnxruntime, MiniFASNet (Silent-Face, Apache-2.0), PaddleOCR, YOLOX
-   - ❌ JANGAN masukkan `ultralytics` (AGPL) atau model pretrained `insightface` ke dependency produksi.
-     Boleh hanya di `tools/benchmark/` sebagai optional extra `[benchmark]`.
-2. **Data wajah** = data biometrik (UU 27/2022 PDP). Simpan **embedding terenkripsi** (AES-256-GCM,
-   key dari env `FACE_TEMPLATE_KEY`), bukan foto mentah. Foto enrollment dihapus setelah embedding dibuat
-   kecuali `face.keep_enrollment_photos: true`. Jangan log embedding atau foto wajah.
-3. **Safety palang**: palang tidak boleh menutup saat loop detector `occupied`. Logic ini ada di
-   orchestrator DAN dicek ulang di driver IO.
+   - ❌ JANGAN masukkan `ultralytics` (AGPL) atau model pretrained `insightface` ke dependency produksi. Boleh hanya di `tools/benchmark/` sebagai optional extra `[benchmark]`.
+2. **Data wajah** = data biometrik (UU 27/2022 PDP). Simpan **embedding terenkripsi** (AES-256-GCM, key dari env `FACE_TEMPLATE_KEY`), bukan foto mentah. Foto enrollment dihapus setelah embedding dibuat kecuali `face.keep_enrollment_photos: true`. Jangan log embedding atau foto wajah.
+3. **Safety palang**: palang tidak boleh menutup saat loop detector `occupied`. Logic ini ada di orchestrator DAN dicek ulang di driver IO.
 4. Edge harus **tetap jalan offline** dari pusat (cache master data + outbox).
-5. Jangan ubah spec di `docs/` diam-diam. Kalau spec ambigu atau salah, tulis pertanyaan di
-   `docs/OPEN_QUESTIONS.md` dan pilih asumsi paling aman, sebutkan di ringkasan.
+5. Jangan ubah spec di `docs/` diam-diam. Kalau spec ambigu atau salah, tulis pertanyaan di `docs/OPEN_QUESTIONS.md` dan pilih asumsi paling aman, sebutkan di ringkasan.
 
-## Workflow per milestone
+### Workflow per milestone
 
-1. Baca task milestone di `docs/TASKS.md`.
-2. Untuk orchestrator/sync: tulis test/skenario dulu, baru implementasi.
-3. Jalankan `make test-edge` / `make test-central` sampai hijau.
-4. Centang task yang selesai di `docs/TASKS.md`.
-5. Ringkas: apa yang dibuat, asumsi yang diambil, apa yang belum.
-6. Branch: kerja di `dev`; `main` hanya diperbarui dari `dev` (lewat PR).
+Baca task di `docs/TASKS.md`; orchestrator/sync: test/skenario dulu; `make check` + `make test-edge` / `make test-web-db` / `make test-central` sampai hijau; centang task; lapor dengan format bagian 8 (yang dibuat, asumsi, yang belum). Branch `<type>/<kebab>` dari `dev`, PR ke `dev`; `main` hanya dari `dev` lewat PR.
 
-## Glossary
+## 5. Never do
 
-| Istilah | Arti |
-|---|---|
-| SPBE | Stasiun Pengisian Bulk Elpiji — tempat LPG bulk diisi ke tabung |
-| Skid tank | Truk tangki LPG bulk yang mengirim ke SPBE (alur **RECEIVING**) |
-| Truk agen | Truk agen LPG yang mengambil tabung terisi (alur **DISPATCH**) |
-| AMT | Awak Mobil Tangki (sopir/kru skid tank) |
-| SPA | Dokumen surat jalan skid tank (dasar penerimaan) |
-| LO | Loading Order — dasar penyaluran ke agen (jumlah tabung) |
-| DO, SPP, BPPK | Dokumen lain; ditangani generik sebagai `document_type` |
-| APD | Alat Pelindung Diri |
-| GR / GI | Good Received / Good Issue — transaksi penerimaan / penyaluran |
-| Gate keeper | Petugas pos gate, memakai tablet |
-| Visit | Satu sesi kendaraan dari gate-in sampai gate-out |
-| Lane | Satu lajur gate (punya kamera, antena RFID, palang, loop sendiri) |
+- Push, tag, release, promote, roll back, `ssh` or `scp` without the owner's go-ahead (the guard asks).
+- Force-push in any form, `git reset --hard`, `git diff --output`, `git diff --no-index`.
+- `docker compose down -v` or any destructive `rm` (`rm -rf /`, `~`, `.`, `*`).
+- Read or edit env files (all except `.env.example`), `*.pem`, `*.key`, `~/.ssh`, `~/.aws`.
+- Hand-edit lockfiles, generated files or applied migrations.
+- Add an MCP server config or turn on all project MCP servers.
+
+## 6. Traps
+
+- 2026-10-27: a deny rule beats an allow rule in settings.json, so never add a broad `.env.*` deny.
+- 2026-11-04: on Windows the Claude hooks and `make test-hooks` call `python3`; Windows only ships `python`, so a `python3` command (shim) must be on PATH, or the hooks do not run.
+- 2026-11-04: when pytest or another session's checks load the CPU, 2 eslint tests in `packages/tooling/` and the client-errors route tests time out during `make test`; re-run them alone before debugging.
+- 2026-11-04: open the dev pages at `localhost`, not 127.0.0.1: Next dev blocks its dev resources (HMR, fonts) for another origin, so the page's JavaScript never runs and its lists stay empty.
+
+## 7. When to read what
+
+- `kickoff`: first session of a new project.
+- `verify`: before claiming a task works (quick or full).
+- `pre-pr`: before opening a PR.
+- `handoff`: when the session is long, to write the PROGRESS entry and the next-session prompt.
+- `write-adr`: a decision with lasting impact.
+- `new-module`: scaffold a new module.
+- `new-worktree`: a second Claude session on this repo, in its own folder and branch.
+- `local-app-qa`: run the built web app and a test edge (photo camera) and check flows in your own headless Chrome.
+- `template-update`: pull a new template version into this repo.
+- `write-skill`: capture a repeated procedure as a skill.
+- `rule-reviewer`: review a diff against the coding standard.
+- `security-reviewer`: review a diff or audit the repo for security problems.
+- `qa-runner`: run the checks and report RAN, NOT RUN and VERDICT.
+- `release-gate`: GO or NO-GO before a release. It never tags. Run `docs-sync` first and pass it the result; none means NO-GO.
+- `docs-sync`: check every doc against the code.
+- `db-reviewer`: review migrations and queries when `db/**` changes.
+- `qa-explorer`: black-box QA in the browser on local or staging, never prod.
+- `deps-reviewer`: review Renovate PRs.
+
+## 8. Final report
+
+Claude ends every finished task with this report, written in the user's language:
+
+```markdown
+## <Task>: done | partial | failed
+
+**1. Result**
+
+- <what changed or now works, one line each>
+- Docs: <docs changed, or one sentence why none>
+
+**2. Tests**
+
+| Check              | Result            |
+| ------------------ | ----------------- |
+| `<exact command>`  | pass: <counts>    |
+| `<exact command>`  | fail: <key error> |
+| <what was not run> | not run: <reason> |
+
+**3. Needed from you**
+
+- [ ] <concrete action for the dev: manual test, third-party setup, secret, approval>
+- If there is none, write "Nothing."
+
+**4. Next**
+
+- <up to 3 next steps, most important first>
+```
+
+Rules for the report:
+
+- Direct and to the point: one point per line, about 15 lines at most.
+- Results come only from commands that actually ran. Anything that didn't run is "not run" with the reason, never "pass".
+- Questions and decisions waiting on the dev go in part 3.
+- Any project-specific report requirement fits inside these four parts; there is never a second format.
+- Answers that don't close a task (questions, discussion) don't use it.
+
+## 9. Where things are
+
+- Open work: `docs/TODO.md`
+- History (newest first): `docs/PROGRESS.md`
+- Code area to docs map: `docs/DOCS-MAP.md`
+- Rules: `docs/CODING-STANDARD.md`
+- Web: `apps/web` (Next.js, Tailwind, shadcn/ui); CSP and security headers in `apps/web/src/proxy.ts` and `apps/web/src/platform/headers.ts`; error pages show only Next's digest and report the real error through `apps/web/src/components/error-reporter.tsx` (`POST /client-errors`; source maps stay private and the proxy answers 404 for any .map); server errors are logged with their digest by `apps/web/src/instrumentation.ts`; web tests are .test.ts files, never .test.tsx; `apps/web/src/platform/**` and `apps/web/scripts/**` are template-owned
+- Web text: every string comes from `apps/web/messages/<locale>.json` through next-intl (one language, `default_locale`, no locale routing); a test keeps the locales' keys equal and gives every core error code a message; a new project error code needs a message under `errors` in every locale file
+- Repo map and Python commands: `README.md`; glossary: `docs/GLOSSARY.md`
+- The Claude layer, explained for humans: `.claude/README.md`

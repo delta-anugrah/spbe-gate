@@ -1,0 +1,295 @@
+"""Lane IN decisions (SPEC-EDGE §4.1), driven event by event: no DB, no devices, no real clock."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from spbe_edge.orchestrator.lane_in import (
+    CheckFace,
+    CrewRef,
+    DocRef,
+    EndAttempt,
+    LaneIn,
+    LoadDocuments,
+    OpenGate,
+    Rules,
+    State,
+    Transition,
+    VehicleRef,
+)
+
+T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
+SKID = VehicleRef(uuid.uuid4(), "B 9123 KXA", "SKID_TANK")
+TRUCK = VehicleRef(uuid.uuid4(), "D 8123 ABC", "AGENT_TRUCK")
+SPA = DocRef(uuid.uuid4(), "SPA", "SPA-2026-000123", 15000, "KG")
+SPA_LATER = DocRef(uuid.uuid4(), "SPA", "SPA-2026-000124", 15000, "KG")
+LO = DocRef(uuid.uuid4(), "LO", "LO-2026-000456", 560, "CYL")
+AMT = CrewRef(uuid.uuid4(), "AMT-001", "Budi Santoso")
+DRIVER = CrewRef(uuid.uuid4(), "DRV-001", "Slamet Riyadi")
+
+
+def lane(enforcement: str = "block", face_required: bool = True) -> LaneIn:
+    return LaneIn(Rules(enforcement, face_required, identify_s=6, checklist_s=300, face_s=15))
+
+
+def at(s: float) -> datetime:
+    return T0 + timedelta(seconds=s)
+
+
+def state(g: LaneIn) -> State:  # read through a call: mypy keeps no narrowing across events
+    return g.state
+
+
+def identified(g: LaneIn, vehicle: VehicleRef = SKID) -> None:
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", vehicle)
+    g.plate(at(0.8), vehicle.plate, vehicle)
+
+
+def at_face_check(g: LaneIn, vehicle: VehicleRef = SKID, doc: DocRef = SPA) -> None:
+    identified(g, vehicle)
+    g.documents(at(1), [doc])
+
+
+def test_a_skid_tank_with_its_spa_and_amt_passes_the_gate() -> None:
+    g = lane()
+
+    assert g.arrive(at(0)) == [Transition(State.IDLE, State.IDENTIFYING, None)]
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    agreed = g.plate(at(0.8), "B 9123 KXA", SKID)  # tag and plate agree: no wait for the timer
+    assert state(g) is State.DOC_CHECK and LoadDocuments(SKID) in agreed
+    assert CheckFace(SKID) in g.documents(at(0.9), [SPA]) and state(g) is State.FACE_CHECK
+    g.face(at(2), "MATCH", AMT)
+    assert (g.state, g.flow, g.crew) == (State.CHECKLIST, "RECEIVING", AMT)
+    opening = g.checklist(at(10), apd_ok=True, seal_ok=True, qty_ok=None)
+    assert OpenGate("RECEIVING", SKID, SPA, AMT, ()) in opening and state(g) is State.OPENING
+    g.opened(at(10.1), uuid.uuid4())
+    assert state(g) is State.PASSING
+    assert EndAttempt("PASSED", ()) in g.leave(at(20))
+    assert (g.state, g.vehicle) == (State.IDLE, None)  # ready for the next vehicle
+
+
+def test_no_face_answer_within_face_s_is_a_face_timeout() -> None:
+    g = lane(enforcement="block")
+    at_face_check(g)  # since 1 s
+
+    early = g.tick(at(15.9))
+    g.tick(at(16))
+
+    assert early == [] and (g.state, g.hold) == (State.HOLD, "FACE_TIMEOUT")
+
+
+def test_an_agent_truck_needs_its_lo_and_the_cylinder_count_of_the_lo() -> None:
+    g = lane()
+    at_face_check(g, TRUCK, LO)
+    g.face(at(2), "MATCH", DRIVER)
+
+    g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=False)  # cylinders don't match the LO
+
+    assert (g.state, g.flow) == (State.REJECTED, "DISPATCH")
+    assert EndAttempt("REJECTED", ()) in g.leave(at(20))
+
+
+def test_without_its_plate_the_tag_alone_identifies_after_identify_s() -> None:
+    g = lane()
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+
+    assert g.tick(at(5.9)) == [] and state(g) is State.IDENTIFYING
+    g.tick(at(6))
+
+    assert (g.state, g.vehicle, g.flags) == (State.DOC_CHECK, SKID, ["ANPR_MISS"])
+
+
+@pytest.mark.parametrize(
+    ("rfid", "plate", "code", "vehicle"),
+    [
+        (None, SKID, "RFID_MISSING", SKID),  # plate only
+        (SKID, TRUCK, "PLATE_RFID_MISMATCH", SKID),  # the tag is the stronger evidence
+    ],
+)
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_an_identity_doubt_holds_in_block_mode_and_is_a_flag_in_warn_mode(
+    rfid: VehicleRef | None,
+    plate: VehicleRef,
+    code: str,
+    vehicle: VehicleRef,
+    enforcement: str,
+) -> None:
+    g = lane(enforcement)
+    g.arrive(at(0))
+    if rfid is not None:
+        g.rfid(at(0.3), "E28011700000020A1B2C3D01", rfid)
+    g.plate(at(0.8), plate.plate, plate)
+
+    g.tick(at(6))
+
+    if enforcement == "block":
+        assert (g.state, g.hold) == (State.HOLD, code)
+    else:
+        assert (g.state, g.vehicle, g.flags) == (State.DOC_CHECK, vehicle, [code])
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_an_unknown_vehicle_holds_even_in_warn_mode_and_cannot_be_allowed(
+    enforcement: str,
+) -> None:
+    g = lane(enforcement)
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E2800000DEADBEEF", None)  # a tag nobody registered
+
+    g.tick(at(6))
+
+    assert (g.state, g.hold) == (State.HOLD, "VEHICLE_UNKNOWN")
+    with pytest.raises(ValueError, match="NOTHING_TO_ALLOW"):
+        g.override(at(7), "allow", "sopir bilang kendaraan baru")
+
+
+def test_the_gate_keeper_types_the_plate_of_an_unknown_vehicle() -> None:
+    g = lane("warn")
+    g.arrive(at(0))
+    g.tick(at(6))  # no tag, no plate
+
+    g.plate(at(9), "B 9123 KXA", SKID)  # typed on the tablet
+
+    assert (g.state, g.vehicle, g.flags) == (State.DOC_CHECK, SKID, ["RFID_MISSING"])
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_no_document_holds_even_in_warn_mode_and_an_allow_goes_on_without_one(
+    enforcement: str,
+) -> None:
+    g = lane(enforcement)
+    identified(g)
+
+    g.documents(at(1), [])
+    assert (g.state, g.hold) == (State.HOLD, "DOC_NOT_FOUND")
+    allowed = g.override(at(5), "allow", "SPA menyusul dari kantor")
+
+    assert CheckFace(SKID) in allowed and state(g) is State.FACE_CHECK
+    assert (g.document, g.flags) == (None, ["DOC_NOT_FOUND", "OVERRIDE"])
+
+
+def test_two_open_documents_take_the_earliest_and_say_so() -> None:
+    g = lane()
+    identified(g)
+
+    g.documents(at(1), [SPA, SPA_LATER])  # earliest valid_from first, as the repo returns them
+
+    assert (g.document, g.flags) == (SPA, ["DOC_MULTIPLE"])
+
+
+@pytest.mark.parametrize(
+    ("reason", "code"),
+    [
+        ("NO_MATCH", "FACE_MISMATCH"),
+        ("NOT_LIVE", "LIVENESS_FAIL"),
+        ("TIMEOUT", "FACE_TIMEOUT"),
+        ("NO_FACE", "FACE_TIMEOUT"),
+        ("NO_CANDIDATES", "NO_ENROLLED_CREW"),
+    ],
+)
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_a_face_problem_holds_in_block_mode_and_is_a_flag_in_warn_mode(
+    reason: str, code: str, enforcement: str
+) -> None:
+    g = lane(enforcement)
+    at_face_check(g)
+
+    g.face(at(5), reason, None)
+
+    if enforcement == "block":
+        assert (g.state, g.hold) == (State.HOLD, code)
+    else:
+        assert (g.state, g.crew, g.flags) == (State.CHECKLIST, None, [code])
+
+
+def test_the_gate_keeper_can_check_the_face_again() -> None:
+    g = lane()
+    at_face_check(g)
+    g.face(at(5), "NO_MATCH", None)
+
+    again = g.retry_face(at(8))
+
+    assert CheckFace(SKID) in again and (g.state, g.hold) == (State.FACE_CHECK, None)
+
+
+def test_without_a_face_camera_the_document_leads_to_the_checklist() -> None:
+    g = lane(face_required=False)
+    identified(g)
+
+    assert g.documents(at(1), [SPA]) and state(g) is State.CHECKLIST
+
+
+def test_a_rejected_hold_ends_the_attempt_rejected() -> None:
+    g = lane()
+    identified(g)
+    g.documents(at(1), [])
+
+    g.override(at(5), "reject", "SPA tidak ada, kembali ke depot")
+
+    assert state(g) is State.REJECTED
+    assert EndAttempt("REJECTED", ("DOC_NOT_FOUND",)) in g.leave(at(30))
+
+
+def test_a_vehicle_backing_out_before_the_gate_opens_is_abandoned() -> None:
+    g = lane()
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+
+    assert EndAttempt("ABANDONED", ()) in g.leave(at(2)) and state(g) is State.IDLE
+
+
+def test_an_unanswered_checklist_holds_after_checklist_s_and_can_be_resumed() -> None:
+    g = lane()
+    at_face_check(g)
+    g.face(at(2), "MATCH", AMT)
+
+    g.tick(at(302))
+    assert (g.state, g.hold) == (State.HOLD, "CHECKLIST_TIMEOUT")
+    g.override(at(310), "allow", "gate keeper tadi ke toilet")
+
+    assert state(g) is State.CHECKLIST and g.tick(at(311)) == []  # a fresh checklist_s
+
+
+# --- what the registers say about the vehicle and its crew --------------------------------------
+
+BLOCKED = VehicleRef(SKID.id, SKID.plate, SKID.type, blocked=True)
+OLD_KIR = VehicleRef(SKID.id, SKID.plate, SKID.type, kir_expired=True)
+NO_SIM = CrewRef(AMT.id, AMT.code, AMT.name, license_expired=True)
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_a_blocked_vehicle_holds_and_cannot_be_allowed(enforcement: str) -> None:
+    g = lane(enforcement)
+    identified(g, BLOCKED)
+
+    assert (state(g), g.hold, g.resume) == (State.HOLD, "VEHICLE_BLOCKED", None)
+    with pytest.raises(ValueError, match="NOTHING_TO_ALLOW"):
+        g.override(at(5), "allow", "sopir minta lewat saja")
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_an_expired_kir_holds_until_the_gate_keeper_allows_it(enforcement: str) -> None:
+    g = lane(enforcement)
+    identified(g, OLD_KIR)
+    held = g.documents(at(1), [SPA])
+
+    assert (state(g), g.hold) == (State.HOLD, "KIR_EXPIRED")
+    assert not any(isinstance(e, CheckFace) for e in held)
+    again = g.override(at(5), "allow", "KIR sedang diperpanjang, surat ada")
+    assert LoadDocuments(OLD_KIR) in again  # the documents once more, this time on to the face
+    g.documents(at(6), [SPA])
+    assert (state(g), g.document, g.flags) == (State.FACE_CHECK, SPA, ["KIR_EXPIRED", "OVERRIDE"])
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_an_amt_with_an_expired_licence_holds_after_the_face_matches(enforcement: str) -> None:
+    g = lane(enforcement)
+    at_face_check(g)
+
+    g.face(at(2), "MATCH", NO_SIM)
+    assert (state(g), g.hold, g.crew) == (State.HOLD, "LICENSE_EXPIRED", NO_SIM)
+    g.override(at(5), "allow", "SIM baru sudah diambil, fotokopi ada")
+    assert state(g) is State.CHECKLIST

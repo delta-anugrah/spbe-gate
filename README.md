@@ -1,0 +1,74 @@
+# spbe-gate
+
+SPBE Gate: gate otomatis SPBE (plat ANPR, tag RFID, wajah awak, dokumen aktif), logbook digital, sync ke pusat. Status: `docs/STATUS.md`; spec: `docs/ARCHITECTURE.md`.
+
+## Repo map
+
+```
+apps/web/        Next.js (halaman gate keeper + data), di PC edge; /api yang tidak dijawab di sini diteruskan ke FastAPI
+  src/app/         halaman (gate, proses, logbook, absen, daftar, plat, kendaraan, dokumen) + route handler data
+  src/server/      akses Postgres (pg) dan helper route
+  messages/        teks UI (id = bahasa tampilan, en = kunci yang sama)
+edge/            Python 3.11: service proses per SPBE (device, vision, orchestrator, API proses, sync)
+  spbe_edge/
+    config.py        load YAML + env
+    bus.py           event bus in-process (asyncio, pesan typed pydantic)
+    topics.py        topik bus dan payload-nya (SPEC-EDGE §2)
+    clock.py         waktu edge: asli, atau palsu untuk test dan simulator
+    db/              SQLAlchemy 2 models, repo
+    devices/         rfid, io (palang + loop), camera: masing2 punya implementasi real + sim
+    vision/anpr/     deteksi plat + OCR + normalisasi plat Indonesia
+    vision/face/     detector, embedder, liveness, verifier, enrollment
+    orchestrator/    state machine per lajur + controller di atas bus (satu event = satu transaksi + outbox)
+    sim/             skenario gate (SPEC-EDGE §9): device sim + jam palsu, untuk test dan tools/sim.py
+    sync/            outbox uplink + master-data downlink (HTTPS ke pusat)
+    api/             FastAPI: kamera, ANPR, wajah, lajur gate
+  migrations/      Alembic (pemilik skema DB)
+  tests/           pytest; tests/scenarios/*.yaml = skenario end-to-end via simulator
+  models/          file ONNX (gitignored), download via make models
+central/api/     Python 3.11: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (package spbe_central)
+packages/        core + tooling dari project-template (template-owned)
+deploy/          docker-compose dev/prod
+tools/           dev runner, simulator skenario (sim.py run <skenario.yaml>), skrip benchmark & konversi model
+docs/            spec (sumber kebenaran desain) + docs dari template
+```
+
+## Python services
+
+```bash
+make edge-install    # cd edge && uv sync
+make test-edge       # ruff + mypy + pytest
+make test-web-db     # web data routes on a real Postgres with the edge schema (apps/web/.pgtest)
+make edge-dev        # Postgres lokal (pgserver) + migrate + seed + FastAPI proses (python tools/dev.py)
+make models          # download model ONNX (YuNet, SFace, MiniFASNet)
+make central-install # central/api: uv sync
+make test-central    # central/api: ruff + mypy + pytest
+```
+
+The web app's data routes (`apps/web/src/server`) query the edge's Postgres directly (`DATABASE_URL`) and keep QC signatures under `SPBE_DATA_DIR`; `make web-dev` sets both for the local Postgres of `tools/dev.py`.
+
+On Windows the dev laptop also needs a `python3` command (the Claude hooks) and fnm with Node 26.12.1 (`.nvmrc`); `make dev` starts the web app on port 8010 and the edge's processing service on 8001.
+
+## Quick start
+
+1. Install Node 26.12.1 (the version in `.nvmrc`).
+2. Run `npm i -g pnpm@12.15.0`.
+3. Install Docker, gh, gitleaks and Python 3.9 or newer (the Claude hooks need it).
+4. Run `make doctor` to check your setup.
+5. Run `make setup` to install dependencies.
+6. Run `make check` to run every check. `make test` (part of it) enforces the coverage gate: 80% lines and 75% branches for `packages/core/src`.
+7. Open Claude Code in the repo and say "kickoff" for the first session.
+
+Every env var is listed in `.env.example` with a safe placeholder. Config is read and checked only in `packages/core/src/config/load.ts`, against the schema that file builds from `packages/core/src/config/schema.ts` (core keys) and `packages/core/src/config/project-schema.ts` (project keys); `make check` fails if the two lists differ. Add this project's own keys in `packages/core/src/config/project-schema.ts` and its own error codes in `packages/core/src/errors/project-codes.ts`: the rest of `packages/core` belongs to the template, and these two files survive `copier update`. Each new error code also needs a message under `errors` in every `apps/web/messages/<locale>.json`.
+
+The web app signs the staff sessions with `SESSION_SECRET` (prod refuses the change-me placeholder) and, while the edge has no supervisor, creates the first one (code SPV-001) from `SUPERVISOR_PIN`; empty it once that supervisor has signed in.
+
+Run `make configure` to change your answers later, for example when you know the domains and the deploy server, or to add a component (web, api, worker): it then runs `pnpm install` so the pnpm lockfile picks up the new dependencies; review that diff and commit both.
+
+## Web
+
+`apps/web` is a Next.js App Router app with Tailwind and shadcn/ui (the shadcn CLI reads `apps/web/components.json`). Run `make web-dev` to start it in watch mode on port 3001 (`WEB_PORT`; `make web-dev WEB_PORT=4000` picks another) (`make dev` does the same); `make web-build` runs `next build`, and `make check` runs it too. Every response gets a nonce-based CSP and the standard security headers from `apps/web/src/proxy.ts`, and pages render per request so the nonce reaches Next's scripts. The strict style CSP blocks inline `style="..."` attributes in production only (dev allows them), so style with classes. The error pages (`apps/web/src/app/error.tsx`, `apps/web/src/app/global-error.tsx`, `apps/web/src/app/not-found.tsx`) show a generic message and Next's error digest, never the error message. Text lives in `apps/web/messages/<locale>.json` (`en` and `id`) and renders through next-intl in one language, `default_locale`, without locale routing; `apps/web/src/i18n/messages.test.ts` fails when the locales' keys differ, when a core error code has no message, or when a page asks for a key that is missing. Add a language by adding a JSON file to `MESSAGES` in `apps/web/src/i18n/messages.ts`. Errors the browser raises (window errors, unhandled rejections and the error pages) are sent with `sendBeacon` by `apps/web/src/platform/report-client.ts` to `POST /client-errors` (`apps/web/src/app/client-errors/route.ts`), which logs them as `source=frontend`: it takes at most 16 KiB and 30 reports a minute per IP, and at most 120 well-formed reports a minute across all clients, counted only for reports that pass the per-IP limit, so one noisy client cannot use up everyone's budget (in memory, one process; behind a reverse proxy it keys on the last `X-Forwarded-For` address, and without a trusted proxy a client can spoof that header to rotate its key, see `docs/TODO.md`), scrubs emails and long digit runs, and logs the error type (err.type) only for native error names (`TypeError`, `ChunkLoadError` and the like), so any other name becomes `FrontendError` and a client cannot open new error groups. Errors on the server (server components, route handlers, actions) are logged by `onRequestError` in `apps/web/src/instrumentation.ts`, also as `source=frontend`, with the same digest the error page shows, so a user's digest finds the log line; the request body and headers are never logged. The route reads only `APP_ENV`, `APP_VERSION`, `GIT_SHA` and `LOG_LEVEL` (no database settings); with an invalid key it still logs the report, keeps the valid keys (so `env=prod` stays) and defaults only the bad one, with a warning. `next build` keeps its source maps (`productionBrowserSourceMaps`) only to turn minified stacks into source files and lines: `apps/web/scripts/move-source-maps.mjs` moves them to a git-ignored folder named .sourcemaps inside `apps/web`, where they are never served (the proxy also answers 404 for any path ending in .map), so deploy that folder with the app. `make web-build` (and `make web-dev`) first builds `packages/core` with `tsc -b`, because Next bundles core from its `dist` (Turbopack cannot compile core's source, which imports its own files with a .js ending); `make web-build` then runs `next build` and moves the maps. After you change `packages/core`, restart `make web-dev` so the dev server picks up the rebuilt `dist`. `make web-dev` sets `APP_ENV=local` if it is unset. `apps/web/src/platform/**` and `apps/web/scripts/**` are template-owned. The error pages translate too; `apps/web/src/app/global-error.tsx` brings its own provider because it replaces the root layout. `dangerouslySetInnerHTML` and literal text in JSX (MAINT-1: render `t("key")` from the messages) are banned by lint. Write web tests as .test.ts files for now: the web tests run under the `react-server` condition (React's server build, as Next uses for server code), so a .tsx component test would not work, and `make check` fails on any .test.tsx file in `apps/web`. `apps/web/src/platform/**` is template-owned: change it upstream, not here; its modules start with `import "server-only"`, except the ones that also run in the browser: `apps/web/src/platform/report-client.ts`, `apps/web/src/platform/report-limits.ts`, `apps/web/src/platform/test-switches.ts` and `apps/web/src/platform/error-digest.ts` (the digest the error pages show). Platform code never imports from `apps/web/src/lib`, which the project owns.
+
+### End-to-end tests
+
+`make e2e` builds the web app for production and runs the Playwright specs in `e2e/` on a desktop and a mobile Chrome (install the browser once with `pnpm exec playwright install chromium`; CI installs it in `.github/workflows/e2e.yml`, which runs nightly on `dev`, on pull requests that touch `apps/web`, `e2e`, `playwright.config.ts`, `packages/core` or the lockfile, and it can be called by the promote workflow (added in a later release)). Playwright starts the servers itself and stops them afterwards: the build on port 3101 with `APP_ENV=test`, and the same build on port 3102 without it (`E2E_WEB_PORT` change the ports). Every spec imports `test` from `e2e/fixtures.ts` (template-owned): its page guard aborts requests to any other origin and fails the test on a console error, an uncaught error or a failed request; a test that expects an error page's console errors says so with `test.use({ allowedConsoleErrors })`. The specs check the translated texts in `default_locale`, the security headers and the CSP nonce, that source maps are not served, that the error pages and `global-error` never show an error message (a canary), that a browser error reaches the log as `source=frontend`, and axe on the home, 404 and error pages. They reach the error pages through the test-only route `GET /test-only/throw` and a header that makes the root layout throw (`apps/web/src/platform/test-only.ts`); both work only when `APP_ENV=test` and answer 404 or do nothing anywhere else. Traces of failed tests stay in a git-ignored folder named .output inside `e2e` (open one with `pnpm exec playwright show-trace <file>`), next to the test web server's log, web.log. focused or skipped tests (`only`, `skip`) and `waitForTimeout` fail lint, and `forbidOnly` fails the run.
