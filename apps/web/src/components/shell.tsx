@@ -5,14 +5,17 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 
 import { edge, type Staff } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
-import { TIME, WEEKDAY } from "@/lib/format";
+import { DAY, TIME, WEEKDAY } from "@/lib/format";
 import { GATE_KEEPER_PAGES } from "@/lib/pages";
+import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { usePoll } from "@/lib/use-poll";
 
-import { type View, VIEWS } from "./views";
+import { GROUPS, type View, VIEWS } from "./views";
 
 const CLOCK_TICK_MS = 15_000;
 const HEALTH_POLL_MS = 10_000;
+const FOLD_COOKIE_AGE_S = 31_536_000; // a year
+const FOLD_EVENT = "sidebar-fold";
 
 function subscribeClock(onTick: () => void): () => void {
   const id = setInterval(onTick, CLOCK_TICK_MS);
@@ -41,26 +44,126 @@ function useStaff(): Staff | null {
   return staff;
 }
 
-function Rail({ view, staff }: { view: View; staff: Staff | null }) {
+function subscribeFold(onFold: () => void): () => void {
+  window.addEventListener(FOLD_EVENT, onFold);
+  return () => window.removeEventListener(FOLD_EVENT, onFold);
+}
+
+const isFolded = (): boolean => document.documentElement.dataset.sidebar === FOLDED;
+
+/** The sidebar folded to its icons, and the switch; the layout reads the cookie on the next page. */
+function useFold(): [boolean, () => void] {
+  const folded = useSyncExternalStore(subscribeFold, isFolded, () => false);
+  const toggle = (): void => {
+    const next = isFolded() ? UNFOLDED : FOLDED;
+    document.documentElement.dataset.sidebar = next;
+    document.cookie = `${SIDEBAR_COOKIE}=${next}; path=/; max-age=${FOLD_COOKIE_AGE_S}; samesite=lax`;
+    window.dispatchEvent(new Event(FOLD_EVENT));
+  };
+  return [folded, toggle];
+}
+
+function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
   const t = useTranslations("shell");
-  const views = VIEWS.filter(
-    (v) => staff?.role === "SITE_SUPERVISOR" || GATE_KEEPER_PAGES.includes(v.href),
-  );
+  const action = t(folded ? "unfold" : "fold");
   return (
-    // Plain <a>: a full page load closes the camera stream of the page being left.
-    <nav className="rail" aria-label={t("pages")}>
+    <div className="brand">
       <span className="logo" aria-hidden="true">
         {t("logo")}
       </span>
-      {views.map((v) => (
-        <a key={v.id} href={v.href} aria-current={v.id === view ? "page" : undefined}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            {v.icon}
-          </svg>
-          {t(`nav.${v.id}`)}
-        </a>
-      ))}
+      <span className="brand-name">
+        <b>{t("app")}</b>
+        <span>{t("site")}</span>
+      </span>
+      <button
+        type="button"
+        className="fold"
+        onClick={onFold}
+        aria-expanded={!folded}
+        aria-label={action}
+        title={action}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M9 4v16" />
+          <path d={folded ? "M13 10l2 2-2 2" : "M16 10l-2 2 2 2"} />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+/** A page the staff may open: any for a supervisor, the gate keeper's own otherwise (the proxy enforces it). */
+const mayOpen = (staff: Staff | null, href: string): boolean =>
+  staff?.role === "SITE_SUPERVISOR" || GATE_KEEPER_PAGES.includes(href);
+
+interface SidebarProps {
+  view: View;
+  folded: boolean;
+  onFold: () => void;
+  staff: Staff | null;
+}
+
+function Sidebar({ view, folded, onFold, staff }: SidebarProps) {
+  const t = useTranslations("shell");
+  return (
+    // Plain <a>: a full page load closes the camera stream of the page being left.
+    <nav className="sidebar" aria-label={t("pages")}>
+      <Brand folded={folded} onFold={onFold} />
+      {GROUPS.map((group) => {
+        const views = VIEWS.filter((v) => v.group === group && mayOpen(staff, v.href));
+        if (views.length === 0) return null;
+        return (
+          <div key={group} className="nav-group" role="group" aria-label={t(`groups.${group}`)}>
+            <span className="group-name" aria-hidden="true">
+              {t(`groups.${group}`)}
+            </span>
+            {views.map((v) => (
+              <a
+                key={v.id}
+                href={v.href}
+                aria-current={v.id === view ? "page" : undefined}
+                title={folded ? t(`nav.${v.id}`) : undefined}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {v.icon}
+                </svg>
+                <span className="nav-name">{t(`nav.${v.id}`)}</span>
+              </a>
+            ))}
+          </div>
+        );
+      })}
     </nav>
+  );
+}
+
+function Status({ ok, label }: { ok: boolean; label: string }) {
+  const t = useTranslations("shell");
+  return (
+    <span className={`status ${ok ? "ok" : "down"}`}>
+      <i className="dot" aria-hidden="true" />
+      {label}
+      {!ok && <span className="state">{t("down")}</span>}
+    </span>
+  );
+}
+
+function Clock() {
+  const t = useTranslations("shell");
+  const now = useNow();
+  return (
+    <span className="clock">
+      {now && (
+        <>
+          <b>{TIME.format(now)}</b>
+          <span className="clock-day">
+            {WEEKDAY.format(now)}, {DAY.format(now)}
+            <span>{t("wib")}</span>
+          </span>
+        </>
+      )}
+    </span>
   );
 }
 
@@ -81,30 +184,42 @@ function StaffMenu({ staff }: { staff: Staff | null }) {
 
 function StatusRow({ staff }: { staff: Staff | null }) {
   const t = useTranslations("shell");
-  const now = useNow();
   const [health] = usePoll(edge.health, HEALTH_POLL_MS);
   const camerasOk = health !== null && Object.values(health.cameras).every(Boolean);
   return (
     <div className="status-row">
-      <span className="status">
-        <i className={`dot ${health?.db ? "ok" : ""}`} />
-        {t("database")}
+      <span className="statuses">
+        <Status ok={health?.db === true} label={t("database")} />
+        <Status ok={camerasOk} label={t("faceCamera")} />
       </span>
-      <span className="status">
-        <i className={`dot ${camerasOk ? "ok" : ""}`} />
-        {t("faceCamera")}
-      </span>
-      <span className="status clock">
-        {now && (
-          <>
-            <span className="muted">{WEEKDAY.format(now)}</span>
-            <b>{TIME.format(now)}</b>
-            <span className="muted">{t("wib")}</span>
-          </>
-        )}
-      </span>
+      <Clock />
       <StaffMenu staff={staff} />
     </div>
+  );
+}
+
+interface HeaderProps {
+  view: View;
+  title: string;
+  subtitle: string;
+  staff: Staff | null;
+}
+
+function Header({ view, title, subtitle, staff }: HeaderProps) {
+  const t = useTranslations("shell");
+  const group = VIEWS.find((v) => v.id === view)?.group;
+  return (
+    <header className="topbar">
+      <div className="title">
+        <span className="eyebrow">
+          {t("site")}
+          {group !== undefined && <> · {t(`groups.${group}`)}</>}
+        </span>
+        <h1>{title}</h1>
+        <span className="muted">{subtitle}</span>
+      </div>
+      <StatusRow staff={staff} />
+    </header>
   );
 }
 
@@ -119,19 +234,15 @@ export function Shell({
   subtitle: string;
   children: ReactNode;
 }) {
-  const t = useTranslations("shell");
+  const [folded, onFold] = useFold();
   const staff = useStaff();
   return (
-    <>
-      <Rail view={view} staff={staff} />
-      <header className="topbar">
-        <div className="title">
-          <h1>{title}</h1>
-          <span className="muted">{t("subtitle", { site: t("site"), subtitle })}</span>
-        </div>
-        <StatusRow staff={staff} />
-      </header>
-      <main className="view">{children}</main>
-    </>
+    <div className="app">
+      <Sidebar view={view} folded={folded} onFold={onFold} staff={staff} />
+      <div className="page">
+        <Header view={view} title={title} subtitle={subtitle} staff={staff} />
+        <main className="view">{children}</main>
+      </div>
+    </div>
   );
 }
