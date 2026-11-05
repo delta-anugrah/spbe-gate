@@ -7,7 +7,8 @@ import { newStaff, refusal, unique } from "./testing";
 const PIN = "135790";
 const WRONG = "000000";
 const FIRST_PIN = "246813";
-const TRIES = 5;
+const CODE_FAILS = 5;
+const IP_FAILS = 20;
 
 afterAll(() => db().end());
 
@@ -26,15 +27,40 @@ describe("signing in", () => {
     ]);
   });
 
-  it("stops a code after 5 tries in 5 minutes, the right PIN too", async () => {
+  it("stops a code after 5 wrong PINs in 5 minutes, the right PIN too", async () => {
     const staff = await newStaff("GATE_KEEPER", PIN);
-    for (let i = 0; i < TRIES; i += 1)
+    for (let i = 0; i < CODE_FAILS; i += 1)
       await refusal(signIn(db(), { code: staff.code, pin: WRONG }));
 
     expect(await refusal(signIn(db(), { code: staff.code, pin: PIN }))).toEqual([
       429,
       "TOO_MANY_TRIES",
     ]);
+  });
+
+  it("never counts a right PIN, and a right PIN clears the wrong ones", async () => {
+    const staff = await newStaff("GATE_KEEPER", PIN);
+    for (let i = 0; i < CODE_FAILS * 2; i += 1)
+      expect(await signIn(db(), { code: staff.code, pin: PIN })).toEqual(staff);
+    for (let i = 0; i < CODE_FAILS - 1; i += 1)
+      await refusal(signIn(db(), { code: staff.code, pin: WRONG }));
+    await signIn(db(), { code: staff.code, pin: PIN });
+    await refusal(signIn(db(), { code: staff.code, pin: WRONG }));
+
+    expect(await signIn(db(), { code: staff.code, pin: PIN })).toEqual(staff);
+  });
+
+  it("stops an IP after 20 wrong PINs across codes, other IPs still get in", async () => {
+    const ip = `198.51.100.${unique()}`;
+    const staff = await newStaff("GATE_KEEPER", PIN);
+    for (let i = 0; i < IP_FAILS; i += 1)
+      await refusal(signIn(db(), { code: `NO-${unique()}`, pin: WRONG }, ip));
+
+    expect(await refusal(signIn(db(), { code: staff.code, pin: PIN }, ip))).toEqual([
+      429,
+      "TOO_MANY_TRIES",
+    ]);
+    expect(await signIn(db(), { code: staff.code, pin: PIN }, "203.0.113.9")).toEqual(staff);
   });
 
   it("makes the first supervisor from SUPERVISOR_PIN while there is none", async () => {

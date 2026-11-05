@@ -160,7 +160,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
 - Gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID, Akun (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
   halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
-- Percobaan PIN dibatasi 5 per kode per 5 menit.
+- Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 5 menit; PIN benar menghapus hitungan kodenya.
 - Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri).
 

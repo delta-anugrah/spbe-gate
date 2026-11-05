@@ -199,7 +199,7 @@
     "NOT_SIGNED_IN": "Please sign in first",
     "NOT_ALLOWED": "Your role may not do this",
     "WRONG_PIN": "Wrong staff code or PIN",
-    "TOO_MANY_TRIES": "Too many tries for this code, wait 5 minutes",
+    "TOO_MANY_TRIES": "Too many wrong tries, wait 5 minutes",
     "STAFF_NOT_FOUND": "Staff member not found",
     "STAFF_IS_YOU": "You cannot switch off your own account",
     "UNKNOWN_SOURCE": "Unknown camera or video source",

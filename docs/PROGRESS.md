@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-06 · web · Batas login hanya hitung PIN salah, plus batas per IP (T-37, branch fix/login-rate-limit-failed-only)
+
+**1. Result**
+
+- `apps/web/src/server/sign-in.ts`: hanya PIN salah yang dihitung, 5 per kode dan 20 per IP per 5 menit; PIN benar menghapus hitungan kodenya. Login yang benar tidak lagi ikut mengunci.
+- `apps/web/src/server/failure-limit.ts` (baru): penghitung gagal per kunci di memori; `apps/web/src/platform/rate-limit.ts` milik template, jadi tidak diubah.
+- IP = alamat terakhir `X-Forwarded-For` (`clientIp`); tanpa header (belum ada reverse proxy) batas IP tidak dipakai, supaya semua klien tidak berbagi satu hitungan.
+- Pesan `TOO_MANY_TRIES` tidak lagi menyebut "kode ini".
+- Docs: SPEC-EDGE (tabel route web), STATUS, TODO (T-37 keluar).
+
+**2. Tests**
+
+| Check                                       | Result                 |
+| ------------------------------------------- | ---------------------- |
+| `fnm exec --using=26.12.1 make test-web-db` | pass: 8 file, 33 test  |
+| `fnm exec --using=26.12.1 make check`       | pass: exit 0, 276 test |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Ganti PIN (`apps/web/src/server/staff-admin.ts`) masih menghitung semua percobaan, termasuk yang benar; risikonya kecil karena per petugas yang sudah masuk.
+
 ## 2026-11-06 · docs · Docs basi dibetulkan (T-36, branch docs/stale-status-docs)
 
 **1. Result**
