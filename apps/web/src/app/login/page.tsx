@@ -22,6 +22,7 @@ function nextPage(): string {
 /** Masuk: the staff's code and PIN; a session lasts one shift (8 hours). */
 export default function LoginPage() {
   const t = useTranslations("login");
+  const shell = useTranslations("shell");
   const { errorText } = useReasonText();
   const [code, setCode] = useState("");
   const [pin, setPin] = useState("");
@@ -34,6 +35,9 @@ export default function LoginPage() {
     });
   return (
     <main className="view login">
+      <h1 className="login-brand">
+        <span>{shell("maker")}</span> {shell("app")}
+      </h1>
       <Notice text={notice} />
       <FormPanel title={t("title")} hint={t("hint")} saving={saving} onSubmit={() => void signIn()}>
         <TextInput
