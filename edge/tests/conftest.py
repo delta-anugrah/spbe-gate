@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 from spbe_edge.config import load_config
 from spbe_edge.db.models import Base
 from spbe_edge.db.seed import load_seed_file
-from spbe_edge.db.url import with_database
+from spbe_edge.db.url import alembic_url, with_database
 
 if TYPE_CHECKING:
     from spbe_edge.sim.scenario import Played
@@ -49,7 +49,7 @@ def pg_url() -> Iterator[str]:
     asyncio.run(_admin(server, f'CREATE DATABASE "{name}"'))
     url = with_database(server, name)
     cfg = Config(str(EDGE / "alembic.ini"))
-    cfg.set_main_option("sqlalchemy.url", url)
+    cfg.set_main_option("sqlalchemy.url", alembic_url(url))
     command.upgrade(cfg, "head")
     yield url
     asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))

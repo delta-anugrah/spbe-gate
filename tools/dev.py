@@ -30,7 +30,7 @@ from sqlalchemy.pool import NullPool
 from spbe_edge.config import load_config
 from spbe_edge.db.models import Site
 from spbe_edge.db.seed import load_seed_file
-from spbe_edge.db.url import with_database
+from spbe_edge.db.url import alembic_url, with_database
 from spbe_edge.vision.face.crypto import load_face_key
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,7 +56,7 @@ async def prepare(server_url: str, key: bytes) -> str:
     await admin.dispose()
     url = with_database(server_url, "spbe_edge")
     alembic_cfg = Config(str(EDGE / "alembic.ini"))
-    alembic_cfg.set_main_option("sqlalchemy.url", url)
+    alembic_cfg.set_main_option("sqlalchemy.url", alembic_url(url))
     await asyncio.to_thread(command.upgrade, alembic_cfg, "head")  # env.py runs its own loop
     engine = create_async_engine(url, poolclass=NullPool)
     async with async_sessionmaker(engine)() as s, s.begin():

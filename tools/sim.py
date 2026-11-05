@@ -21,7 +21,7 @@ from sqlalchemy.pool import NullPool
 from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.db.seed import load_seed_file
-from spbe_edge.db.url import with_database
+from spbe_edge.db.url import alembic_url, with_database
 from spbe_edge.sim.scenario import Outcome, Scenario, differences, load_scenario, play
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +55,7 @@ async def _steps(sessions: async_sessionmaker[AsyncSession], sc: Scenario) -> li
 
 async def _play(sc: Scenario, url: str) -> Outcome:
     alembic_cfg = Config(str(EDGE / "alembic.ini"))
-    alembic_cfg.set_main_option("sqlalchemy.url", url)
+    alembic_cfg.set_main_option("sqlalchemy.url", alembic_url(url))
     await asyncio.to_thread(command.upgrade, alembic_cfg, "head")
     engine = create_async_engine(url, poolclass=NullPool)
     try:
