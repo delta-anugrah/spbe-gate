@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Halaman Truk agen menggambar truk agen seperti di video gate: kabin _cab-over_ merah, bak besi merah dengan kerangkeng tinggi, spanduk hijau, tanda gas, rel pengaman kuning; tabung hijau yang terlihat dari samping mengikuti jumlah muatan (`cylinderSlots`, baris terdekat).
-- Gradien bersama di `apps/web/src/components/load/rig-paints.tsx`; gambar 3D lama, `scene.tsx` selain `usePictureId`, dan gaya CSS-nya dihapus.
+- Gradien bersama di `apps/web/src/components/load/rig-paints.tsx`; gambar 3D lama, isi `apps/web/src/components/load/scene.tsx` selain `usePictureId`, dan gaya CSS-nya dihapus.
 - Docs: STATUS (Truk agen).
 
 **2. Tests**
