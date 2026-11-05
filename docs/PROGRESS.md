@@ -29,6 +29,119 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-06 · repo · make check hijau di Mac (T-35, branch fix/eslint-ignore-remember)
+
+**1. Result**
+
+- ESLint mengabaikan `.remember/` (file sementara plugin remember); ESLint tidak membaca `.gitignore`.
+- Folder lokal tablet/ (sisa build tablet lama: .next, node_modules, out) dan .vitest/ (laporan tes JSON dari run manual) dipindah keluar repo, atas persetujuan pemilik.
+- T-39 selesai: chore/make-targets di-commit dan dibuka sebagai PR #2 ke `dev`; branch ini ditumpuk di atasnya (merge #2 dulu).
+- Docs: entri ini dan TODO (T-35, T-39 keluar).
+
+**2. Tests**
+
+| Check                                   | Result                                                      |
+| --------------------------------------- | ----------------------------------------------------------- |
+| `fnm exec --using=26.12.1 make check`   | pass: exit 0, 271 unit test (42 file), ai-lint ok, build ok |
+| `make test-edge`, `make e2e`, `make ci` | not run: tidak ada kode edge atau alur web yang berubah     |
+
+**3. Needed from you**
+
+- [ ] Review dan merge PR #2, lalu PR branch ini.
+
+**4. Next**
+
+- T-38: tombol "Ulangi cek wajah" untuk HOLD `LICENSE_EXPIRED`.
+- T-36: betulkan docs yang basi.
+
+## 2026-11-05 · repo · Perintah harian make setup/up/down (PR #2)
+
+**1. Result**
+
+- `project.mk`: `make up`, `down`, `status`, `logs`, `reset`, sama gaya dengan erp-internal dan bpt; kerjanya di `tools/stack.py` (stdlib, Mac dan Windows), log di .devdata/dev.log, pid di .devdata/dev.pid.
+- `make setup` di luar CI (tanpa env CI) juga menjalankan `edge-install` dan `models`; CI tetap hanya pnpm. Makefile (milik template) tidak diubah.
+- `make down` mematikan web + edge yang dinyalakan `make up`, lalu Postgres lokal (dipakai bareng `make dev` di terminal lain).
+- Docs: README (bagian Run it on your computer, Quick start, repo map), CLAUDE.md Commands, docs/STATUS.md Cara menjalankan, skill new-worktree; agen docs-sweep dijalankan dan temuannya dibetulkan.
+
+**2. Tests**
+
+| Check                                                                            | Result                                                                                                          |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| worktree uji: `make setup`, `make up/status/down/reset` di port 8020/8002        | pass: siap dalam satu kali up, down bersih (port kosong), reset batal dan ya jalan                              |
+| `uv run ruff check`, `ruff format --check`, `mypy --strict` untuk tools/stack.py | pass                                                                                                            |
+| `fnm exec --using=26.12.1 make -k check`                                         | fail: hanya tablet/out/ dan `.remember/tmp/last-ndc.ts` (T-35); 271 unit test, ai-lint, check-docs, build lulus |
+| `make logs`                                                                      | not run: mengikuti log terus sampai Ctrl+C                                                                      |
+
+**3. Needed from you**
+
+- [ ] Jawab T-35: boleh hapus folder tablet/ lokal?
+- [ ] Setuju commit + PR chore/make-targets ke `dev` (PROGRESS/TODO ini ikut dev, jangan ikut commit branch ini).
+
+**4. Next**
+
+- Commit file branch ini saja: `project.mk`, `tools/stack.py`, README.md, CLAUDE.md, docs/STATUS.md, skill new-worktree; lalu PR ke `dev`.
+- T-35, lalu `make check` hijau.
+- Di Mac pakai Node 26.12.1 (`fnm use`): di Node 24 test SSRF di packages/core gagal.
+
+## 2026-11-05 · repo · Naskah demo 6 Nov dan cek update dev
+
+**1. Result**
+
+- Branch dev di origin tidak berubah sejak entri di bawah (masih 27a8acf); tidak ada kode yang diubah.
+- Naskah demo untuk 6 Nov 2026 (persiapan, skenario klik per klik, HOLD, fitur per halaman, cara kerja, data contoh, jebakan) dipublish sebagai artifact privat https://claude.ai/artifact/BmzuhR7ps23Yu3kgSCHyJB, disusun dari `apps/web/src/app/gate/_parts/`, `edge/spbe_edge/orchestrator/`, `edge/config.dev.yaml` dan edge yang jalan.
+- Temuan: HOLD `LICENSE_EXPIRED` menampilkan "Ulangi cek wajah", tapi edge menolaknya (T-38).
+- Data dev di Mac: AMT-003 Abel satu-satunya crew dengan wajah (5 template); video uji ANPR (mobilspbejalan.mp4, lokal, tidak di git) tidak ada, jadi halaman Plat kosong dan gate memakai tag (catatan ANPR_MISS).
+- Docs: entri ini dan TODO (T-38 baru).
+
+**2. Tests**
+
+| Check                                      | Result                              |
+| ------------------------------------------ | ----------------------------------- |
+| `curl -s http://127.0.0.1:8001/api/health` | pass: db true, kamera IN-1 true     |
+| `curl` ke preview MJPEG ANPR lajur IN-1    | fail: 200 tapi 0 byte dalam 4 detik |
+| `make check`, `make test-edge`             | not run: tidak ada kode yang diubah |
+
+**3. Needed from you**
+
+- [ ] Sebelum demo: bikin SPA/LO baru setelah latihan (dokumen bawaan jadi CONSUMED begitu kendaraannya keluar), daftarkan wajah ke DRV-001 kalau mau demo truk agen.
+- [ ] Jawab: boleh hapus folder tablet/ lokal (T-35)?
+
+**4. Next**
+
+- T-38: tombol "Ulangi cek wajah" untuk HOLD `LICENSE_EXPIRED`.
+- T-35: `make check` hijau di Mac.
+- T-36: betulkan docs yang basi.
+
+## 2026-11-05 · repo · Cek branch dev di Mac dan cara menjalankannya
+
+**1. Result**
+
+- Branch `dev` (27a8acf, PR #1) dipetakan di MacBook: edge, web, CI dan docs; tidak ada kode yang diubah. T-1 selesai: dev di remote = 27a8acf, branch backup sudah tidak ada.
+- Edge crash saat start karena `edge/models/minifasnet_fused.onnx` belum ada (langkah ke-2 `make models`, export lewat torch); sesudah `make models` edge hidup (`GET /api/health`: db dan kamera IN-1 ok, 4 crew seed).
+- Login pertama butuh `SUPERVISOR_PIN` karena seed tidak punya petugas: `SUPERVISOR_PIN=<pin> make dev`, masuk sebagai SPV-001 di http://localhost:8010.
+- `make dev` aman di run pertama: `$(shell tools/dev.py url)` milik web-dev selesai sebelum edge-dev mulai (dicek dengan Makefile kecil). Dua `tools/dev.py` barengan di folder data baru tetap crash di alembic (duplicate `alembic_version`).
+- Docs: entri ini dan TODO (T-1 keluar, T-35 sampai T-37 baru, catatan di T-23).
+
+**2. Tests**
+
+| Check                          | Result                                                                                                                                                                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`               | pass: ruff, mypy, 318 test                                                                                                                                                                                                                     |
+| `make test-web-db`             | pass: 31 test (8 file)                                                                                                                                                                                                                         |
+| `make -k check` (Node 26.12.1) | fail: fmt-check, lint, dup-check, hanya karena tablet/ untracked dan `.remember/tmp/last-ndc.ts` (T-35); typecheck, 271 unit test (95,12% statements), check-docs, check-comments, check-workflows, check-env-example, ai-lint, web-build pass |
+| `make e2e`, `make ci`          | not run: tidak diminta; butuh Chromium Playwright dan Docker                                                                                                                                                                                   |
+
+**3. Needed from you**
+
+- [ ] Hentikan `make dev` yang lama, jalankan lagi dengan `fnm use` lalu `SUPERVISOR_PIN=<pin> make dev`, masuk sebagai SPV-001.
+- [ ] Setujui T-35 (hapus tablet/ lokal, abaikan `.remember/` di ESLint) supaya `make check` hijau.
+
+**4. Next**
+
+- T-35: `make check` hijau di Mac.
+- T-36: betulkan docs yang basi (STATUS, docstring `tools/dev.py`).
+- T-37: batas login yang bisa mengunci SPV-001.
+
 ## 2026-11-05 · web · Nama aplikasi NEXIO SPBE Gate
 
 **1. Result**
