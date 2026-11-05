@@ -50,8 +50,8 @@
       "gate": "Gate",
       "process": "Process",
       "logbook": "Logbook",
-      "check": "Check",
-      "register": "Register",
+      "check": "Face ID test",
+      "register": "Driver Face ID",
       "plate": "Plate",
       "companies": "Companies",
       "vehicles": "Vehicles",
@@ -245,8 +245,8 @@
     "unreachable": "The edge cannot be reached"
   },
   "check": {
-    "title": "Face ID check",
-    "subtitle": "Check a crew's face for attendance / entry",
+    "title": "Driver Face ID test",
+    "subtitle": "Test the recognition of a registered driver's face",
     "camera": "Face camera",
     "match": "Match: {name}",
     "crewLine": "{code} · {role} · {company}",
@@ -255,7 +255,7 @@
     "check": "Check face"
   },
   "register": {
-    "title": "Face ID registration",
+    "title": "Driver Face ID registration",
     "subtitle": "The face first, then the crew's data",
     "saved": "{name} ({code}) registered with {count} face photos",
     "look": "Look straight at the camera, photos are taken automatically…",

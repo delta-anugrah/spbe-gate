@@ -6,7 +6,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ## Ringkasan
 
 - **Sudah bisa dicoba di satu laptop:** aplikasi tablet dengan 12 halaman (Gate masuk/keluar, Proses,
-  Skid tank, Truk agen, Logbook, Absen Face ID, Daftar Face ID, Plat, Perusahaan, Kendaraan, Dokumen,
+  Skid tank, Truk agen, Logbook, Uji Face ID, Daftar Face ID Driver, Plat, Perusahaan, Kendaraan, Dokumen,
   Petugas) plus halaman Masuk, disajikan oleh edge. Kamera wajah = webcam laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
@@ -85,7 +85,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Face ID
 
-- **Absen** (`/`): kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
+- **Uji Face ID** (`/`, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan, skor, liveness, jumlah frame).
 - **Daftar** (/daftar/): wajah dulu, lalu data crew.
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_: 5 foto bagus diambil otomatis (lolos
@@ -93,7 +93,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
-- **Kelola crew** (tabel di halaman Daftar): daftar ulang wajah, hapus wajah, cabut/beri izin (cabut =
+- **Kelola crew** (tabel di halaman Daftar Face ID Driver): daftar ulang wajah, hapus wajah, cabut/beri izin (cabut =
   wajah dihapus), SIM lewat modal (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
   hapus crew (soft delete, template wajah dihapus permanen).
 - **Kamera wajah:** webcam hanya menyala selama ada yang membaca frame dan mati 5 detik sesudahnya.
@@ -122,7 +122,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   spanduk hijau AGEN LPG 3 KG, tanda gas 2, rel pengaman kuning. Tabung 3 kg yang terlihat dari samping
   bertambah sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
 - Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
-- Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Gate langsung, Proses, Logbook, Absen).
+- Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID).
 
 ### Perusahaan
 
@@ -157,7 +157,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (6–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
-- Gate keeper: Gate, Gate langsung, Proses, Logbook, Absen (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
+- Gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
   halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
 - Percobaan PIN dibatasi 5 per kode per 5 menit.
 - Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,
@@ -196,7 +196,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | Baca plat (`POST /api/anpr/read`, voting 5 frame)                            | ±1,1–1,3 s                                               |
 | Uji plat di video uji (68 jendela voting)                                    | 24 plat lengkap benar, 41 tanpa plat terlihat, 3 lainnya |
 | CPU edge tanpa halaman terbuka                                               | ±0% (webcam mati)                                        |
-| CPU edge dengan halaman Absen/Daftar terbuka                                 | ±2,6–3,2 core                                            |
+| CPU edge dengan halaman Uji Face ID/Daftar terbuka                           | ±2,6–3,2 core                                            |
 | CPU edge dengan halaman Plat terbuka (video jalan)                           | ±3,2 core                                                |
 
 Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.

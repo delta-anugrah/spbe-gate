@@ -13,7 +13,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 - [ ] T-34 **Track edge:** catat petugas di checklist dan override: layanan proses menerima `x-staff-id` dari proxy web app dan menyimpannya sebagai `user_id` (`edge/spbe_edge/api/lanes.py`)
 - [ ] T-31 `make e2e`: halaman memanggil /api, jadi Playwright perlu edge uji (kamera dari foto, Postgres sementara) di webServer; Chromium Playwright belum terpasang di laptop dev; tes juga perlu masuk dulu (petugas uji)
-- [ ] T-5 **Absen dicatat sebagai apa?** Halaman Absen hanya menampilkan hasil cek, belum menyimpan riwayat. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya ikut tersinkron ke pusat
+- [ ] T-5 **Absen dicatat sebagai apa?** Halaman Uji Face ID (dulu Absen) hanya menampilkan hasil cek, belum menyimpan riwayat; pemilik (2026-11-05) menyebut fungsinya untuk menguji Face ID driver, jadi riwayat mungkin tidak perlu. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya ikut tersinkron ke pusat
 - [ ] T-6 **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-7 **Integrasi kode:** `main` baru berisi blueprint; perbarui `main` dari `dev` (PR) saat siap
 - [ ] T-33 Halaman Proses (web) menulis parameter bongkar dan QC tanpa baris outbox, jadi belum ikut sync ke pusat (M8): tulis outbox di transaksi yang sama, seperti lajur gate (`edge/spbe_edge/db/outbox.py`, SPEC-EDGE §4.3)
@@ -22,8 +22,8 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 - [ ] T-10 **Tanda tangan QC** (OQ #15): belum ikut sync ke pusat, belum ada retensi, belum bisa dilihat ulang di tablet
 - [ ] T-11 Logbook: ekspor (CSV/PDF) untuk pengganti logbook kertas, filter per lajur/kendaraan
 - [ ] T-12 Gate masuk: foto segel wajib untuk penerimaan (SPEC-EDGE §4.1); mode `enforcement: block` baru diuji di test, belum di tablet; status lajur masih polling 1 detik (WebSocket nanti, M4)
-- [ ] T-13 Uji alur Daftar → Absen dengan webcam asli dan beberapa orang (alur lengkap baru diuji dengan foto uji)
-- [ ] T-14 Preview kamera tetap mengalir di tab browser yang tidak terlihat, jadi webcam tetap menyala selama halaman Absen/Daftar terbuka di tab mana pun. Hentikan preview saat tab disembunyikan
+- [ ] T-13 Uji alur Daftar Face ID Driver → Uji Face ID dengan webcam asli dan beberapa orang (alur lengkap baru diuji dengan foto uji)
+- [ ] T-14 Preview kamera tetap mengalir di tab browser yang tidak terlihat, jadi webcam tetap menyala selama halaman Uji Face ID/Daftar terbuka di tab mana pun. Hentikan preview saat tab disembunyikan
 - [ ] T-15 Cek wajah lebih stabil saat laptop sibuk: uji detektor wajah (YuNet) dengan 4 thread, sekarang 16
 - [ ] T-16 Kalibrasi quality gate wajah (ketajaman diukur di 112 px, OQ #11) dengan kamera gate asli
 - [ ] T-17 Ukur akurasi plat dengan data berlabel, lalu siapkan model deteksi plat YOLOX (plate_det.onnx di `edge/models/`) lewat `tools/anpr/collect.py` dan `tools/anpr/TRAINING.md`

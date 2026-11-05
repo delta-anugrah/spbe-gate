@@ -81,7 +81,7 @@ function useLicenseEdit(reload: () => Promise<void>, setNotice: (text: string) =
   return { editing, setEditing, licenseSaved };
 }
 
-/** Daftar Face ID: the face first (with the crew's consent), then the crew's data. */
+/** Daftar Face ID Driver: the face first (with the crew's consent), then the crew's data. */
 export default function RegisterPage() {
   const t = useTranslations("register");
   const { errorText } = useReasonText();

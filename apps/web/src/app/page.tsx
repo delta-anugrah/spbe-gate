@@ -35,7 +35,7 @@ function Verdict({ result }: { result: VerifyResult }) {
   );
 }
 
-/** Absen / izin masuk: the crew looks at the camera, the edge says who it is (1:N). */
+/** Uji Face ID: a registered driver looks at the camera, the edge says who it is (1:N); a test of the face check. */
 export default function CheckPage() {
   const t = useTranslations("check");
   const { errorText } = useReasonText();

@@ -50,8 +50,8 @@
       "gate": "Gate",
       "process": "Proses",
       "logbook": "Logbook",
-      "check": "Absen",
-      "register": "Daftar",
+      "check": "Uji Face ID",
+      "register": "Daftar Face ID Driver",
       "plate": "Plat",
       "companies": "Perusahaan",
       "vehicles": "Kendaraan",
@@ -245,8 +245,8 @@
     "unreachable": "Edge tidak bisa dihubungi"
   },
   "check": {
-    "title": "Absen Face ID",
-    "subtitle": "Cek wajah crew untuk absen / izin masuk",
+    "title": "Uji Face ID Driver",
+    "subtitle": "Uji pengenalan wajah driver yang sudah terdaftar",
     "camera": "Kamera wajah",
     "match": "Cocok: {name}",
     "crewLine": "{code} · {role} · {company}",
@@ -255,7 +255,7 @@
     "check": "Cek wajah"
   },
   "register": {
-    "title": "Daftar Face ID",
+    "title": "Daftar Face ID Driver",
     "subtitle": "Wajah dulu, lalu data crew",
     "saved": "{name} ({code}) terdaftar dengan {count} foto wajah",
     "look": "Lihat lurus ke kamera, foto diambil otomatis…",

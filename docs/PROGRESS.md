@@ -29,6 +29,28 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-05 · web · Nama halaman Face ID
+
+**1. Result**
+
+- Absen jadi Uji Face ID (judul Uji Face ID Driver): halaman untuk menguji pengenalan wajah driver. Daftar jadi Daftar Face ID Driver. Rute tetap / dan /daftar.
+- Docs: STATUS, TODO (T-5, T-13, T-14).
+
+**2. Tests**
+
+| Check                                  | Result                                  |
+| -------------------------------------- | --------------------------------------- |
+| Chrome headless di build produksi      | pass: label menu dan judul halaman baru |
+| lint, format, komentar, docs, test web | pass                                    |
+
+**3. Needed from you**
+
+- [ ] T-5: apakah hasil Uji Face ID perlu dicatat, sekarang fungsinya untuk menguji?
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-11-05 · web · Gate langsung (tanpa simulasi)
 
 **1. Result**
