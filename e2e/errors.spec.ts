@@ -42,8 +42,14 @@ test.describe("with the console errors of the error pages", () => {
       );
   });
 
+  test("an unknown page sends a signed-out visitor to the login", async ({ page }) => {
+    await page.goto("/missing");
+    await expect(page).toHaveURL(/\/login\?next=%2Fmissing$/);
+  });
+
   test("not found page is translated", async ({ page }) => {
-    const response = await page.goto("/missing");
+    // test-only is open without signing in, so a missing page under it reaches the not-found page
+    const response = await page.goto("/test-only/missing");
     expect(response?.status()).toBe(NOT_FOUND);
     await expect(page.locator("html")).toHaveAttribute("lang", DEFAULT_LOCALE);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(TEXT.notFound.title);
@@ -67,5 +73,5 @@ test("test route is absent outside the test env", async ({ request, outsideTestU
   expect(await route.text()).not.toContain(TEST_CANARY);
   const home = await request.get(`${outsideTestURL}/`, { headers: { [LAYOUT_THROW_HEADER]: "1" } });
   expect(home.ok()).toBe(true);
-  expect(await home.text()).toContain(TEXT.check.title);
+  expect(await home.text()).toContain(TEXT.meta.title);
 });
