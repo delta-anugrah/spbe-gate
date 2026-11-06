@@ -1,10 +1,12 @@
 """Run the edge's processing service on this machine without Docker (dev/demo); make dev runs it
 next to the web app (make web-dev), which serves the pages.
 
-    edge\\.venv\\Scripts\\python tools\\dev.py              Postgres + migrate + seed + FastAPI, http://127.0.0.1:8000/api
-    edge\\.venv\\Scripts\\python tools\\dev.py --config X   same with another edge config
-    edge\\.venv\\Scripts\\python tools\\dev.py stop         stop the local Postgres
-    edge\\.venv\\Scripts\\python tools\\dev.py url          same, then print its URL (DATABASE_URL)
+    make edge-dev                       Postgres + migrate + seed + FastAPI, http://127.0.0.1:8001/api
+    edge/.venv/bin/python tools/dev.py --config X   same with another edge config
+    edge/.venv/bin/python tools/dev.py stop         stop the local Postgres
+    edge/.venv/bin/python tools/dev.py url          prepare Postgres, then print DATABASE_URL
+
+(Windows: edge\\.venv\\Scripts\\python instead of edge/.venv/bin/python.)
 
 Local data lives in .devdata/ (gitignored): pg/ (PostgreSQL via pgserver, keeps running between
 runs), face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set) and signatures/
@@ -72,7 +74,7 @@ def main() -> int:
     )
     parser.add_argument("command", nargs="?", choices=["run", "stop", "url"], default="run")
     parser.add_argument("--config", type=Path, default=EDGE / "config.dev.yaml")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--port", type=int, default=8001)  # 8000 is often taken on dev laptops
     parser.add_argument(
         "--data", type=Path, default=ROOT / ".devdata", help="local DB + dev key folder"
     )

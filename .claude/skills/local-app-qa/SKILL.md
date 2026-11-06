@@ -14,7 +14,7 @@ The web app (`apps/web`) needs the edge's processing service and its Postgres. R
    ```
 
 2. Build the web app with `make web-build`.
-3. Start the test edge in the background and wait for its "Uvicorn running" line:
+3. Start the test edge in the background and wait for its "Uvicorn running" line (on Mac or Linux the venv python is edge/.venv/bin/python, here and in step 4):
 
    ```bash
    edge/.venv/Scripts/python tools/dev.py --config <scratch>/config.yaml --port 8002

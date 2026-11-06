@@ -1,7 +1,7 @@
 import { baseConfig } from "./packages/tooling/eslint.mjs";
 
 export default [
-  // Python virtualenvs and local dev data hold third-party and generated JS, not this repo's code.
-  { ignores: ["**/.venv/", ".devdata/", "**/.pgtest/"] },
+  // Python virtualenvs, local dev data and the remember plugin's scratch files are not this repo's code.
+  { ignores: ["**/.venv/", ".devdata/", "**/.pgtest/", ".remember/"] },
   ...baseConfig({ tsconfigRootDir: import.meta.dirname }),
 ];

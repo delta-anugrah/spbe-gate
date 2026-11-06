@@ -17,12 +17,12 @@ argument-hint: "<track> <branch> [base]"
 
 3. Copy the ONNX models into the new `edge/models/`, or run `make models` there.
 4. Copy the local test videos folder (video, gitignored) when the session runs the ANPR camera.
-5. In the new folder run `make setup`, then `make edge-install`. Never copy a venv: its editable install still points at the old folder.
+5. In the new folder run `make setup` (it also runs `make edge-install` and `make models`). Never copy a venv: its editable install still points at the old folder.
 6. Run the baseline there: `make test-edge`, then `make test`. Report failures before any work starts.
 7. Give the new session its own ports whenever both sessions run the app. The local Postgres needs nothing: each folder keeps its own in its .devdata folder and picks a free port.
 
    ```bash
-   make dev EDGE_PROCESS_PORT=8002 WEB_PORT=8020
+   make up EDGE_PROCESS_PORT=8002 WEB_PORT=8020
    make e2e E2E_WEB_PORT=3102
    ```
 

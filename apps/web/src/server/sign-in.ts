@@ -6,14 +6,17 @@ import type { Pool } from "pg";
 import { z } from "zod";
 
 import type { Staff } from "../lib/api";
-import { createRateLimiter } from "../platform/rate-limit";
+import { createFailureLimit } from "./failure-limit";
 import { HTTP, Problem } from "./http";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
 
 export const PIN = /^\d{4,8}$/;
 const CODE_MAX = 20;
-const TRIES = 5;
-const TRY_WINDOW_MS = 300_000; // 5 minutes
+const CODE_FAILS = 5;
+const IP_FAILS = 20;
+const FAIL_WINDOW_MS = 300_000; // 5 minutes
+const IP_MAX = 64;
+const NO_IP = "";
 const FIRST_SUPERVISOR = "SPV-001";
 
 export const loginIn = z.object({
@@ -22,7 +25,9 @@ export const loginIn = z.object({
 });
 type LoginIn = z.infer<typeof loginIn>;
 
-const tries = createRateLimiter({ limit: TRIES, windowMs: TRY_WINDOW_MS, clock: systemClock });
+const window = { windowMs: FAIL_WINDOW_MS, clock: systemClock };
+const codeFails = createFailureLimit({ limit: CODE_FAILS, ...window });
+const ipFails = createFailureLimit({ limit: IP_FAILS, ...window });
 let decoy: Promise<string> | undefined; // an unknown code costs as much time as a wrong PIN
 
 const FIRST = `INSERT INTO users (id, code, name, role, pin_hash)
@@ -39,14 +44,37 @@ async function ensureSupervisor(pool: Pool): Promise<void> {
   await pool.query(FIRST, [newId(), FIRST_SUPERVISOR, await hash(pin)]);
 }
 
-/** The staff with this code and PIN; 401 WRONG_PIN for any other pair, 429 TOO_MANY_TRIES past 5 tries in 5 minutes. */
-export async function signIn(pool: Pool, input: LoginIn): Promise<Staff> {
-  if (!tries.allow(input.code)) throw new Problem(HTTP.TOO_MANY, "TOO_MANY_TRIES");
+/** The client address the reverse proxy appended last; undefined without a proxy, where the header is the client's own. */
+export function clientIp(req: Request): string | undefined {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim().slice(0, IP_MAX) || undefined
+  );
+}
+
+/** The staff with this code and PIN, else 401 WRONG_PIN; 429 TOO_MANY_TRIES after 5 wrong per code or 20 per IP in 5 minutes. */
+export async function signIn(pool: Pool, input: LoginIn, ip?: string): Promise<Staff> {
+  const ipKey = ip ?? NO_IP;
+  if (codeFails.blocked(input.code) || (ip !== undefined && ipFails.blocked(ipKey)))
+    throw new Problem(HTTP.TOO_MANY, "TOO_MANY_TRIES");
+  // counted before the await, so parallel guesses cannot all pass the check above
+  codeFails.fail(input.code);
+  if (ip !== undefined) ipFails.fail(ipKey);
+  const staff = await check(pool, input).catch((error: unknown) => {
+    codeFails.forgive(input.code);
+    if (ip !== undefined) ipFails.forgive(ipKey);
+    throw error;
+  });
+  if (staff === undefined) throw new Problem(HTTP.UNAUTHORIZED, "WRONG_PIN");
+  codeFails.clear(input.code);
+  if (ip !== undefined) ipFails.forgive(ipKey);
+  return staff;
+}
+
+async function check(pool: Pool, input: LoginIn): Promise<Staff | undefined> {
   await ensureSupervisor(pool);
   const sql = `SELECT ${STAFF_FIELDS}, pin_hash FROM users WHERE code = $1 AND ${IN_SERVICE}`;
   const [row] = (await pool.query<Staff & { pin_hash: string }>(sql, [input.code])).rows;
   decoy ??= hash("decoy-pin");
   const ok = await verify(row?.pin_hash ?? (await decoy), input.pin);
-  if (row === undefined || !ok) throw new Problem(HTTP.UNAUTHORIZED, "WRONG_PIN");
-  return { id: row.id, code: row.code, name: row.name, role: row.role };
+  return row && ok ? { id: row.id, code: row.code, name: row.name, role: row.role } : undefined;
 }

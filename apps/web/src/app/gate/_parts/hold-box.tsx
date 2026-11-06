@@ -7,7 +7,7 @@ import { edge, type Lane } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
 import type { Run } from "./run";
-import { FACE_HOLDS, VISIT_HOLDS } from "./steps";
+import { canRetryFace, VISIT_HOLDS } from "./steps";
 
 const REASON_MIN = 10;
 
@@ -23,7 +23,7 @@ function SecondChances({ hold, laneId, run }: Omit<HoldProps, "lane">) {
   const t = useTranslations("gate");
   return (
     <>
-      {FACE_HOLDS.includes(hold) && (
+      {canRetryFace(hold) && (
         <button onClick={() => void run(() => edge.laneRetryFace(laneId))}>{t("retryFace")}</button>
       )}
       {VISIT_HOLDS.includes(hold) && (

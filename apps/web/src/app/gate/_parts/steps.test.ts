@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { faceShown, identifying, stepOf } from "./steps";
+import { canRetryFace, faceShown, identifying, stepOf } from "./steps";
+
+describe("canRetryFace", () => {
+  it("offers a new face check only for the holds the edge takes it for", () => {
+    expect(canRetryFace("FACE_MISMATCH")).toBe(true);
+    expect(canRetryFace("NO_ENROLLED_CREW")).toBe(true);
+    expect(canRetryFace("LICENSE_EXPIRED")).toBe(false);
+    expect(canRetryFace("DOC_NOT_FOUND")).toBe(false);
+  });
+});
 
 describe("stepOf", () => {
   it("lights the step a lane IN is at, the barrier for OPENING and none when idle", () => {

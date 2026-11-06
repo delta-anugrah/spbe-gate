@@ -15,7 +15,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 
 ## 3. Commands
 
-- `make doctor`, `make setup`: check local tools and versions, then install dependencies.
+- `make doctor`, `make setup`: check local tools, then install dependencies (web, plus edge and models outside CI). Daily: `make up`, `down`, `status`, `logs`, `reset` (web + edge + local Postgres in the background via `tools/stack.py`; `reset` deletes the .devdata folder after asking; README "Run it on your computer").
 - `make check`: the gate. Run it before saying a task is done.
 - `make ci`: what CI runs (needs Docker).
 - `make test`: unit tests, with the coverage gate (80% lines, 75% branches for `packages/core/src`).
@@ -40,7 +40,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 
 ### Conventions (proyek)
 
-- Python: type hints wajib, `ruff` + `mypy --strict` untuk `edge/spbe_edge/orchestrator/`, `edge/spbe_edge/vision/`, `edge/spbe_edge/sync/`. Async di semua I/O. Logging via `structlog` (JSON). Config via pydantic-settings.
+- Python: type hints wajib, `ruff` + `mypy --strict` untuk `edge/spbe_edge/orchestrator/`, `edge/spbe_edge/vision/`, `edge/spbe_edge/sync/`. Async di semua I/O. Logging via modul `logging` standar (`logging.getLogger(__name__)`). Config via pydantic-settings.
 - TypeScript (web, dashboard): `strict: true`, zod untuk validasi input.
 - Semua timestamp UTC ISO-8601 di data; tampilkan WIB di UI.
 - Semua event punya `event_id` UUIDv7 (idempotent saat sync).

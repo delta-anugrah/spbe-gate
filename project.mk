@@ -2,7 +2,7 @@
 # The Python services (edge, central/api) use uv; their checks run here and in .github/workflows/python.yml,
 # while make check covers the TypeScript side.
 
-.PHONY: dev-up edge-install test-edge test-web-db edge-dev models central-install test-central
+.PHONY: up down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central
 
 COMPOSE = docker compose -f deploy/docker-compose.dev.yml
 # The edge venv's python (uv sync makes it), for tools/dev.py when uv is not on PATH.
@@ -11,8 +11,29 @@ EDGE_PY = $(firstword $(wildcard edge/.venv/Scripts/python.exe edge/.venv/bin/py
 EDGE_PROCESS_PORT ?= 8001
 # The address people open is the web app's; 8000 is taken on the dev laptop.
 WEB_PORT = 8010
+STACK = $(EDGE_PY) -u tools/stack.py --web-port $(WEB_PORT) --edge-port $(EDGE_PROCESS_PORT) --edge-python $(EDGE_PY)
 
 DEV_TARGETS += edge-dev
+
+# A laptop also needs the edge and its models; CI (CI=true) installs only the TypeScript side here.
+ifndef CI
+setup: edge-install models
+endif
+
+up: ## Start web + edge + local Postgres in the background, then print the address (make dev runs them in the foreground)
+	@$(STACK) up --make $(MAKE)
+
+down: ## Stop what make up started, then the local Postgres; the data in .devdata stays
+	@$(STACK) down
+
+status: ## Show whether web, edge and the local Postgres are running
+	@$(STACK) status
+
+logs: ## Follow the log of make up (Ctrl+C stops following, not the stack)
+	@$(STACK) logs
+
+reset: ## Stop everything and delete .devdata (local database, dev face key, QC signatures); asks first
+	@$(STACK) reset
 
 dev-up: ## Start the dev Postgres in Docker (CI and Docker users; make edge-dev runs a local one without Docker)
 	$(COMPOSE) up -d --wait
