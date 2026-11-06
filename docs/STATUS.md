@@ -98,7 +98,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   wajah dihapus), SIM lewat modal (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
   hapus crew (soft delete, template wajah dihapus permanen).
 - **Kamera wajah:** webcam hanya menyala selama ada yang membaca frame dan mati 5 detik sesudahnya.
-  Tombol _Matikan/Nyalakan kamera_ mematikannya langsung di edge.
+  Tombol _Matikan/Nyalakan kamera_ (di Uji Face ID, Daftar Face ID Driver, dan Gate saat cek wajah)
+  mematikannya langsung di edge, untuk semua halaman.
 - **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,
   tidak pernah di-log.
 

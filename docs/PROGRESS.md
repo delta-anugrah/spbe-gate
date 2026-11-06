@@ -29,6 +29,28 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-06 · web · Tombol nyala/mati kamera di Gate (branch fix/gate-camera-switch)
+
+**1. Result**
+
+- Gate (saat cek wajah) sekarang punya tombol _Matikan/Nyalakan kamera_ yang sama dengan Uji Face ID: `apps/web/src/app/gate/_parts/lane-panel.tsx` memakai `CameraSwitch` dan `toggle` dari `useFaceCamera`.
+- PR #2 sampai #6 sudah masuk `dev` (merge commit 885cd8e).
+- Docs: STATUS (kamera wajah).
+
+**2. Tests**
+
+| Check                                 | Result                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| `fnm exec --using=26.12.1 make check` | pass: 277 test (2 tes eslint sempat timeout saat CPU sibuk, lulus saat diulang) |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- T-39: trusted proxy untuk `X-Forwarded-For`.
+
 ## 2026-11-06 · web · Batas login hanya hitung PIN salah, plus batas per IP (T-37, branch fix/login-rate-limit-failed-only)
 
 **1. Result**
