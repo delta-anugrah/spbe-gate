@@ -232,7 +232,7 @@ make reset     # down lalu hapus .devdata (DB lokal diisi ulang data contoh saat
 - Login pertama: seed tidak punya petugas, jadi isi `SUPERVISOR_PIN` lalu masuk sebagai SPV-001 dengan PIN itu;
   kosongkan lagi sesudah supervisor pertama ada.
 - `make models` juga mengekspor MiniFASNet lewat `torch` (unduhan besar, Python 3.11 via uv); tanpa
-  `edge/models/minifasnet_fused.onnx` edge gagal start.
+  edge/models/minifasnet_fused.onnx edge gagal start.
 
 - Buka halaman lewat `localhost`, bukan 127.0.0.1 (lihat trap di CLAUDE.md). Port 8000 dipakai
   aplikasi lain di laptop dev, jadi web memakai 8010.

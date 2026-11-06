@@ -107,7 +107,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- ESLint mengabaikan `.remember/` (file sementara plugin remember); ESLint tidak membaca `.gitignore`.
+- ESLint mengabaikan .remember/ (file sementara plugin remember); ESLint tidak membaca `.gitignore`.
 - Folder lokal tablet/ (sisa build tablet lama: .next, node_modules, out) dan .vitest/ (laporan tes JSON dari run manual) dipindah keluar repo, atas persetujuan pemilik.
 - T-39 selesai: chore/make-targets di-commit dan dibuka sebagai PR #2 ke `dev`; branch ini ditumpuk di atasnya (merge #2 dulu).
 - Docs: entri ini dan TODO (T-35, T-39 keluar).
@@ -139,12 +139,12 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                                                                            | Result                                                                                                          |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| worktree uji: `make setup`, `make up/status/down/reset` di port 8020/8002        | pass: siap dalam satu kali up, down bersih (port kosong), reset batal dan ya jalan                              |
-| `uv run ruff check`, `ruff format --check`, `mypy --strict` untuk tools/stack.py | pass                                                                                                            |
-| `fnm exec --using=26.12.1 make -k check`                                         | fail: hanya tablet/out/ dan `.remember/tmp/last-ndc.ts` (T-35); 271 unit test, ai-lint, check-docs, build lulus |
-| `make logs`                                                                      | not run: mengikuti log terus sampai Ctrl+C                                                                      |
+| Check                                                                            | Result                                                                                                        |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| worktree uji: `make setup`, `make up/status/down/reset` di port 8020/8002        | pass: siap dalam satu kali up, down bersih (port kosong), reset batal dan ya jalan                            |
+| `uv run ruff check`, `ruff format --check`, `mypy --strict` untuk tools/stack.py | pass                                                                                                          |
+| `fnm exec --using=26.12.1 make -k check`                                         | fail: hanya tablet/out/ dan .remember/tmp/last-ndc.ts (T-35); 271 unit test, ai-lint, check-docs, build lulus |
+| `make logs`                                                                      | not run: mengikuti log terus sampai Ctrl+C                                                                    |
 
 **3. Needed from you**
 
@@ -191,24 +191,24 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Branch `dev` (27a8acf, PR #1) dipetakan di MacBook: edge, web, CI dan docs; tidak ada kode yang diubah. T-1 selesai: dev di remote = 27a8acf, branch backup sudah tidak ada.
-- Edge crash saat start karena `edge/models/minifasnet_fused.onnx` belum ada (langkah ke-2 `make models`, export lewat torch); sesudah `make models` edge hidup (`GET /api/health`: db dan kamera IN-1 ok, 4 crew seed).
+- Edge crash saat start karena edge/models/minifasnet_fused.onnx belum ada (langkah ke-2 `make models`, export lewat torch); sesudah `make models` edge hidup (`GET /api/health`: db dan kamera IN-1 ok, 4 crew seed).
 - Login pertama butuh `SUPERVISOR_PIN` karena seed tidak punya petugas: `SUPERVISOR_PIN=<pin> make dev`, masuk sebagai SPV-001 di http://localhost:8010.
 - `make dev` aman di run pertama: `$(shell tools/dev.py url)` milik web-dev selesai sebelum edge-dev mulai (dicek dengan Makefile kecil). Dua `tools/dev.py` barengan di folder data baru tetap crash di alembic (duplicate `alembic_version`).
 - Docs: entri ini dan TODO (T-1 keluar, T-35 sampai T-37 baru, catatan di T-23).
 
 **2. Tests**
 
-| Check                          | Result                                                                                                                                                                                                                                         |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make test-edge`               | pass: ruff, mypy, 318 test                                                                                                                                                                                                                     |
-| `make test-web-db`             | pass: 31 test (8 file)                                                                                                                                                                                                                         |
-| `make -k check` (Node 26.12.1) | fail: fmt-check, lint, dup-check, hanya karena tablet/ untracked dan `.remember/tmp/last-ndc.ts` (T-35); typecheck, 271 unit test (95,12% statements), check-docs, check-comments, check-workflows, check-env-example, ai-lint, web-build pass |
-| `make e2e`, `make ci`          | not run: tidak diminta; butuh Chromium Playwright dan Docker                                                                                                                                                                                   |
+| Check                          | Result                                                                                                                                                                                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`               | pass: ruff, mypy, 318 test                                                                                                                                                                                                                   |
+| `make test-web-db`             | pass: 31 test (8 file)                                                                                                                                                                                                                       |
+| `make -k check` (Node 26.12.1) | fail: fmt-check, lint, dup-check, hanya karena tablet/ untracked dan .remember/tmp/last-ndc.ts (T-35); typecheck, 271 unit test (95,12% statements), check-docs, check-comments, check-workflows, check-env-example, ai-lint, web-build pass |
+| `make e2e`, `make ci`          | not run: tidak diminta; butuh Chromium Playwright dan Docker                                                                                                                                                                                 |
 
 **3. Needed from you**
 
 - [ ] Hentikan `make dev` yang lama, jalankan lagi dengan `fnm use` lalu `SUPERVISOR_PIN=<pin> make dev`, masuk sebagai SPV-001.
-- [ ] Setujui T-35 (hapus tablet/ lokal, abaikan `.remember/` di ESLint) supaya `make check` hijau.
+- [ ] Setujui T-35 (hapus tablet/ lokal, abaikan .remember/ di ESLint) supaya `make check` hijau.
 
 **4. Next**
 
