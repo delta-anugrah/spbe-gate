@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import { FaceView } from "@/components/face-camera";
+import { CameraSwitch, FaceView } from "@/components/face-camera";
 import type { FaceCamera, Lane } from "@/lib/api";
 
 import { ChecklistForm } from "./checklist-form";
@@ -43,12 +43,13 @@ function LaneForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
 interface LanePanelProps {
   lane: Lane;
   laneId: string;
-  camera: FaceCamera | null;
+  face: { camera: FaceCamera | null; toggle: () => Promise<void> };
   run: Run;
 }
 
-/** The vehicle at the lane: the steps, where it stands, a HOLD to answer, its details, the crew's face and the form due now. */
-export function LanePanel({ lane, laneId, camera, run }: LanePanelProps) {
+/** The vehicle at the lane: the steps, where it stands, a HOLD to answer, its details, the crew's face (with its on/off switch) and the form due now. */
+export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
+  const { camera, toggle } = face;
   const t = useTranslations("gate");
   const hold = lane.state === "HOLD" ? lane.hold : null;
   const bad = lane.state === "HOLD" || lane.state === "REJECTED";
@@ -68,6 +69,7 @@ export function LanePanel({ lane, laneId, camera, run }: LanePanelProps) {
       {lane.state !== "IDLE" && <Details lane={lane} />}
       {faceShown(lane) && (
         <div className="gate-face">
+          <CameraSwitch camera={camera} onClick={() => void toggle()} />
           <FaceView camera={camera}>
             <FaceVerdict lane={lane} />
           </FaceView>

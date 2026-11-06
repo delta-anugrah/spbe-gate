@@ -66,7 +66,7 @@ export function GateView({ view, simulate }: { view: "gate" | "gateLive"; simula
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
   const { lanes, laneId, setLaneId, vehicles } = useLanes(setNotice, simulate);
-  const { camera } = useFaceCamera(setNotice);
+  const face = useFaceCamera(setNotice);
   // the lane, every second: its timeouts come due on the edge as it is polled
   const load = useCallback(() => edge.lane(laneId ?? ""), [laneId]);
   const [lane, setLane] = usePoll(laneId ? load : null, POLL_MS);
@@ -103,11 +103,11 @@ export function GateView({ view, simulate }: { view: "gate" | "gateLive"; simula
       {laneId && lane && lane.lane === laneId ? (
         simulate ? (
           <div className="columns">
-            <LanePanel lane={lane} laneId={laneId} camera={camera} run={run} />
+            <LanePanel lane={lane} laneId={laneId} face={face} run={run} />
             <DevicePanel lane={lane} laneId={laneId} vehicles={vehicles} run={run} />
           </div>
         ) : (
-          <LanePanel lane={lane} laneId={laneId} camera={camera} run={run} />
+          <LanePanel lane={lane} laneId={laneId} face={face} run={run} />
         )
       ) : (
         <p className="muted">{t("loading")}</p>
