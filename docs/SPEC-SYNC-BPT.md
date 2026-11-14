@@ -48,6 +48,12 @@ ignored (the SPBE comes from the PC's account). `bongkar`/`qc` need their visit 
 Temporary codes (the agent retries with backoff): `batas-harian`, `bentrok`, `waktu-depan` (never permanent; NTP alarm; `updated_at` more than 5 min ahead of
 the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the PC, alarm).
 
+### Changes after freeze (bpt contract §11; the wire is unchanged, still v1)
+
+- An item with no usable `seq` sorts first and keeps its permanent code, so it never hides behind a later item.
+- `langkah-penuh` is permanent: a visit holds at most 40 child rows (`bongkar` + `qc`); a new one past that is refused
+  and quarantined, an update of a held row still applies. 40 is the bpt on-prem copy's own child cap per parent.
+
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`; `transaksi` `plate`, `document_number`; `override` `lane_code`, `plate`,
 `user_code`; `bongkar`/`qc` `user_code`; `kendaraan`/`awak`/`dokumen` `company_code`, `company_name` (`dokumen` also
