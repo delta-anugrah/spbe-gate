@@ -49,6 +49,34 @@ def _call(
         raise SenderError(f"{urllib.parse.urlsplit(url).path} failed: {type(e).__name__}") from None
 
 
+class Ringkasan:
+    """What a run counted so far. A refused or skipped row stays unsent, so every round fetches it
+    again: `dihitung` makes tolak, lewati and the reasons count once per event."""
+
+    def __init__(self) -> None:
+        self.total: Counter[str] = Counter()
+        self.alasan: Counter[str] = Counter()
+        self.dihitung: set[str] = set()
+
+    def hitung(self, round_: Counter[str], key: str, event_id: str, why: str | None = None) -> None:
+        if key in ("tolak", "lewati"):
+            if event_id in self.dihitung:
+                return
+            self.dihitung.add(event_id)
+        round_[key] += 1
+        self.total[key] += 1
+        if key == "tolak":
+            self.alasan[why or "?"] += 1
+
+    def baris(self) -> str:
+        extra = " ".join(f"{k}={v}" for k, v in sorted(self.alasan.items()))
+        t = self.total
+        line = f"baru={t['baru']} sudah={t['sudah']} tolak={t['tolak']}"
+        if t["lewati"]:
+            line += f" lewati={t['lewati']}"
+        return f"{line} {extra}".strip()
+
+
 def satu_putaran(
     serah: str,
     serah_token: str,
@@ -58,10 +86,11 @@ def satu_putaran(
     host: str | None = None,
     gerbang: str | None = None,
     sertifikat: str | None = None,
-    alasan: Counter[str] | None = None,
+    ringkasan: Ringkasan | None = None,
 ) -> dict[str, int]:
-    """One round; counts per answer (`lewati` = unknown kind, not sent). A temporary code
+    """One round; new counts per answer (`lewati` = unknown kind, not sent). A temporary code
     raises SenderError after the rows that did go through are acknowledged."""
+    ringkasan = ringkasan or Ringkasan()
     auth = {"Authorization": f"Bearer {serah_token}"}
     baris = _call(f"{serah}/serah/v1/ambil?batas=500", auth)["baris"]
     counts: Counter[str] = Counter()
@@ -77,7 +106,7 @@ def satu_putaran(
                 }
             )
         else:
-            counts["lewati"] += 1
+            ringkasan.hitung(counts, "lewati", b["event_id"])
     if not items:
         return dict(counts)
     headers = {"Authorization": f"token {token}"}
@@ -95,9 +124,7 @@ def satu_putaran(
         if h["hasil"] == "tolak" and h.get("alasan") in TEMPORARY:
             wait = wait or h["alasan"]
             continue
-        counts[h["hasil"]] += 1
-        if h["hasil"] == "tolak" and alasan is not None:
-            alasan[h.get("alasan", "?")] += 1
+        ringkasan.hitung(counts, h["hasil"], h["event_id"], h.get("alasan"))
         if h["hasil"] in ("baru", "sudah"):
             acked.append(h["event_id"])
     if acked:
@@ -122,13 +149,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sertifikat-file")
     p.add_argument("--sekali", action="store_true", help="drain once and exit")
     a = p.parse_args(argv)
-    serah_token, token = _read(a.serah_token_file), _read(a.token_file)
-    sertifikat = Path(a.sertifikat_file).read_text() if a.sertifikat_file else None
-    total: Counter[str] = Counter()
-    reasons: Counter[str] = Counter()
+    ringkasan = Ringkasan()
+    status = 0
     try:
+        serah_token, token = _read(a.serah_token_file), _read(a.token_file)
+        if not serah_token or not token:
+            raise SenderError("file token kosong")
+        sertifikat = Path(a.sertifikat_file).read_text() if a.sertifikat_file else None
         while True:
-            assert serah_token and token
             n = satu_putaran(
                 a.serah,
                 serah_token,
@@ -137,21 +165,19 @@ def main(argv: list[str] | None = None) -> int:
                 host=a.host,
                 gerbang=_read(a.gerbang_file),
                 sertifikat=sertifikat,
-                alasan=reasons,
+                ringkasan=ringkasan,
             )
-            total.update(n)
             if not n.get("baru", 0) + n.get("sudah", 0):  # nothing acknowledged: drained or stuck
                 if a.sekali:
                     break
                 time.sleep(5)
     except SenderError as e:
         print(f"error: {e}", file=sys.stderr)
-        return 1
+        status = 1
     except KeyboardInterrupt:
         pass
-    extra = " ".join(f"{k}={v}" for k, v in sorted(reasons.items()))
-    print(f"baru={total['baru']} sudah={total['sudah']} tolak={total['tolak']} {extra}".strip())
-    return 0
+    print(ringkasan.baris())  # also after an error: what went through before it
+    return status
 
 
 if __name__ == "__main__":

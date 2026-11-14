@@ -2,16 +2,16 @@
 
 import json
 import threading
-from collections import Counter
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from spbe_edge.sync.kirim_bpt import SenderError, satu_putaran
+from spbe_edge.sync.kirim_bpt import Ringkasan, SenderError, main, satu_putaran
 
-IDS = ["019a8f3e-7c11-7a2b-9d1e-3f5a6b7c8d01", "019a8f3e-7c11-7a2b-9d1e-3f5a6b7c8d02"]
+IDS = [f"019a8f3e-7c11-7a2b-9d1e-3f5a6b7c8d0{i}" for i in (1, 2, 3)]
 
 
 def serve(handler: type[BaseHTTPRequestHandler]) -> Iterator[ThreadingHTTPServer]:
@@ -91,12 +91,13 @@ def test_round_acks_only_baru_and_sudah(capsys: pytest.CaptureFixture[str]) -> N
         {"event_id": IDS[0], "hasil": "baru"},
         {"event_id": IDS[1], "hasil": "tolak", "alasan": "field-asing"},
     ]
-    alasan: Counter[str] = Counter()
+    ringkasan = Ringkasan()
     counts, s_seen, b_seen = run(
-        ["companies", "vehicles"], answers, sertifikat="-----BEGIN-----\nx\n", alasan=alasan
+        ["companies", "vehicles"], answers, sertifikat="-----BEGIN-----\nx\n", ringkasan=ringkasan
     )
     assert counts == {"baru": 1, "tolak": 1}
-    assert alasan == {"field-asing": 1}
+    assert ringkasan.alasan == {"field-asing": 1}
+    assert ringkasan.baris() == "baru=1 sudah=0 tolak=1 field-asing=1"
     assert s_seen["tandai"] == {"event_ids": [IDS[0]]}
     assert s_seen["get"] == ("/serah/v1/ambil?batas=500", "Bearer " + "a" * 64)
     assert b_seen["headers"]["authorization"] == "token k:s"
@@ -111,6 +112,66 @@ def test_round_acks_only_baru_and_sudah(capsys: pytest.CaptureFixture[str]) -> N
     out = capsys.readouterr()
     assert "k:s" not in out.out + out.err
     assert "a" * 64 not in out.out + out.err
+
+
+def test_a_refused_row_fetched_again_is_counted_once() -> None:
+    answers = [
+        {"event_id": IDS[0], "hasil": "tolak", "alasan": "field-asing"},
+        {"event_id": IDS[1], "hasil": "tolak", "alasan": "field-asing"},
+    ]
+    s_gen = serve(make_serah(["companies", "mystery"], {}))
+    b_gen = serve(make_bpt(answers[:1], {}))
+    s, b = next(s_gen), next(b_gen)
+    ringkasan = Ringkasan()
+    try:
+        rounds = [
+            satu_putaran(url(s), "a" * 64, url(b), "k:s", ringkasan=ringkasan) for _ in range(3)
+        ]
+    finally:
+        next(s_gen, None)
+        next(b_gen, None)
+    assert rounds == [{"lewati": 1, "tolak": 1}, {}, {}]
+    assert ringkasan.baris() == "baru=0 sudah=0 tolak=1 lewati=1 field-asing=1"
+
+
+def test_summary_is_printed_before_exit_1_on_a_temporary_code(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    answers = [
+        {"event_id": IDS[0], "hasil": "baru"},
+        {"event_id": IDS[1], "hasil": "tolak", "alasan": "tunda"},
+    ]
+    s_gen = serve(make_serah(["companies", "mystery", "vehicles"], {}))
+    b_gen = serve(make_bpt(answers, {}))
+    s, b = next(s_gen), next(b_gen)
+    (tmp_path / "serah").write_text("a" * 64)
+    (tmp_path / "bpt").write_text("k:s")
+    try:
+        code = main(
+            ["--serah", url(s), "--serah-token-file", str(tmp_path / "serah"), "--bpt", url(b)]
+            + ["--token-file", str(tmp_path / "bpt"), "--sekali"]
+        )
+    finally:
+        next(s_gen, None)
+        next(b_gen, None)
+    out = capsys.readouterr()
+    assert code == 1
+    assert out.out.strip() == "baru=1 sudah=0 tolak=0 lewati=1"
+    assert "tunda" in out.err and "k:s" not in out.out + out.err
+
+
+def test_an_empty_token_file_is_an_error_not_an_assert(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "serah").write_text("")
+    (tmp_path / "bpt").write_text("k:s")
+    code = main(
+        ["--serah-token-file", str(tmp_path / "serah"), "--bpt", "http://127.0.0.1:1"]
+        + ["--token-file", str(tmp_path / "bpt"), "--sekali"]
+    )
+    out = capsys.readouterr()
+    assert code == 1
+    assert "file token kosong" in out.err
 
 
 def test_unknown_kind_is_skipped_without_ack() -> None:
