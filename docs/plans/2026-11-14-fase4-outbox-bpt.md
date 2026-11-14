@@ -4,35 +4,35 @@
 
 **Goal:** every write to the nine contract tables leaves one outbox row in the contract's `data` shape, in the same
 transaction, numbered by `seq`, and a localhost endpoint hands those rows to `agen-lokasi`, which posts them to
-`bpt.spbe.kirim`.
+bpt.spbe.kirim.
 
 **Architecture:** the outbox for the nine tables moves from application code into PostgreSQL: one Alembic migration
 adds `outbox.seq bigserial`, a SQL function `outbox_data(kind, id)` that builds the contract `data` (display fields
 joined, excluded fields never selected, decimals as text, UTC ISO times), an AFTER INSERT OR UPDATE trigger on each
 of the nine tables that inserts the outbox row, and a BEFORE trigger that sets `updated_at = clock_timestamp()`. So
-the web (TS, raw SQL), the edge controller (`update(Document)`), `face.py` and the seed all enqueue without a call
+the web (TS, raw SQL), the edge controller (`update(Document)`), face.py and the seed all enqueue without a call
 site to forget. The edge-only kinds (`attempts`, `gate_events`, `checklists`) leave the outbox: their consumer (the
 spbe-gate central) is gone, so Python's `enqueue()` and its calls are deleted and the outbox holds only contract
-rows. A second, loopback-only FastAPI app (`spbe_edge/serah.py`, 127.0.0.1:8471, served by the same `spbe-edge`
-process, never behind the web's `/api` proxy) hands the rows to `agen-lokasi` (hand-off interface fixed by the
+rows. A second, loopback-only FastAPI app (spbe_edge/serah.py, 127.0.0.1:8471, served by the same `spbe-edge`
+process, never behind the web's /api proxy) hands the rows to `agen-lokasi` (hand-off interface fixed by the
 Phase 3 plan).
 
 **Tech Stack:** PostgreSQL 16 (pgserver in dev/test), Alembic, SQLAlchemy async, FastAPI, Next.js route handlers +
 zod, vitest (`make test-web-db`), pytest (`make test-edge`).
 
-**Spec:** bpt `docs/superpowers/specs/2026-11-14-kontrak-spbe-v1.md` (sections 2, 4, 8, 9: authoritative), mirror
-`docs/SPEC-SYNC-BPT.md`; device contract `2026-11-14-kontrak-perangkat-v1.md` section 8 (agent); master plan
-bpt `docs/superpowers/plans/2026-11-14-integrasi-lokasi-cloud.md` Task 4.1.
+**Spec:** bpt docs/superpowers/specs/2026-11-14-kontrak-spbe-v1.md (sections 2, 4, 8, 9: authoritative), mirror
+`docs/SPEC-SYNC-BPT.md`; device contract 2026-11-14-kontrak-perangkat-v1.md section 8 (agent); master plan
+bpt docs/superpowers/plans/2026-11-14-integrasi-lokasi-cloud.md Task 4.1.
 
-Branch: `feat/outbox-bpt` from `dev` (`git switch -c feat/outbox-bpt dev`). PR to `dev`.
+Branch: feat/outbox-bpt from `dev` (`git switch -c feat/outbox-bpt dev`). PR to `dev`.
 
 ## Global Constraints
 
-- Contract v1 is frozen: key names, required/optional, formats exactly as bpt `kontrak-spbe-v1.md` §4. A JSON copy
+- Contract v1 is frozen: key names, required/optional, formats exactly as bpt kontrak-spbe-v1.md §4. A JSON copy
   of its §9 schema is the test oracle (`edge/tests/fixtures/spbe-kirim-v1.json`).
 - Never in a payload: `face_templates`/`embedding_enc`, `frame_ref`, `photo_ref`, `photo_refs`, `signature_ref`,
   crew `name`, `license_no`, `agent_rep_name`, `pin_hash`, `payload`, `notes`, `site_id` is allowed (ignored by the cloud).
-- Decimals (`Numeric(14,3)`) as JSON strings; uuids lowercase; timestamps `YYYY-MM-DDTHH:MM:SS.ffffffZ` (UTC);
+- Decimals (`Numeric(14,3)`) as JSON strings; uuids lowercase; timestamps YYYY-MM-DDTHH:MM:SS.ffffffZ (UTC);
   dates `YYYY-MM-DD`.
 - `updated_at` on the nine tables = `clock_timestamp()`, never `now()`.
 - Hand-off (binding, Phase 3 plan): `GET http://127.0.0.1:8471/serah/v1/ambil?batas=1..500` ->
@@ -44,7 +44,7 @@ Branch: `feat/outbox-bpt` from `dev` (`git switch -c feat/outbox-bpt dev`). PR t
 - Free text typed into a form (company name, document number, QC agent representative, licence number, override
   reason, crew name) refuses `` < > " ' & ` `` with reason `UNSAFE_TEXT`, message "Teks tidak boleh berisi tanda < > " ' & atau `."
 - Repo rules: MAINT-7 (docs with code), MAINT-8 (one-line why comments), GIT-1 (Conventional Commits, no AI
-  attribution), no hand edit of applied migrations or lockfiles (`uv add --dev` writes `uv.lock`).
+  attribution), no hand edit of applied migrations or lockfiles (`uv add --dev` writes uv.lock).
 - Shell in this plan: one simple command per call, no `$(...)`, backticks, loops, subshells, no `rm -rf`.
 
 ## Review Focus
@@ -53,7 +53,7 @@ Branch: `feat/outbox-bpt` from `dev` (`git switch -c feat/outbox-bpt dev`). PR t
    row of the nine tables in the contract order (companies first, qc last), or the cloud answers `induk-tidak-ada`
    for children. Test: `test_fill_enqueues_every_row_in_contract_order` (Task 1).
 2. Text stored before this branch with `<` or `>` (a company typed earlier): the cloud refuses it permanently
-   (`teks-tidak-aman`). The fill must not hide it; `tools/outbox_periksa.py`-style audit is out of scope, but Task 5's
+   (`teks-tidak-aman`). The fill must not hide it; tools/outbox_periksa.py-style audit is out of scope, but Task 5's
    runbook step lists `SELECT ... WHERE name ~ '[<>]'` per text column before the first agent start.
 3. Two transactions updating one document (lane IN marks IN_USE while the web cancels it): the later commit must
    carry the later `updated_at`. Test: `test_updated_at_is_clock_time` (Task 1).
@@ -65,22 +65,22 @@ Branch: `feat/outbox-bpt` from `dev` (`git switch -c feat/outbox-bpt dev`). PR t
 
 ## File map
 
-| File                                                                                                                            | Task | Responsibility                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------ |
-| `edge/migrations/versions/0003_outbox_bpt.py` (create)                                                                          | 1    | `seq`, `outbox_uuid7`, `outbox_waktu`, `outbox_data`, triggers, `outbox_isi_awal` + its one call |
-| `edge/spbe_edge/db/models.py` (modify `Outbox`)                                                                                 | 1    | `seq` column, index on unsent by `seq`                                                           |
-| `edge/spbe_edge/db/outbox.py` (delete), `orchestrator/controller.py` (modify: drop every `enqueue`)                             | 1    | the outbox is the triggers' only                                                                 |
-| `edge/tests/test_outbox.py` (modify), `edge/tests/fixtures/spbe-kirim-v1.json` (create)                                         | 1, 2 | contract shape per kind                                                                          |
-| `edge/spbe_edge/text.py` (create)                                                                                               | 2    | `aman(s)`                                                                                        |
-| `edge/spbe_edge/api/lanes.py`, `orchestrator/controller.py`, `api/face.py` (modify)                                             | 2    | override user, unsafe text                                                                       |
-| `edge/tests/test_api_lanes.py`, `test_api_face.py`, `test_scenarios.py` (modify)                                                | 2    |                                                                                                  |
-| `apps/web/src/server/text.ts` (create), `http.ts`, `companies.ts`, `documents.ts`, `visits.ts`, `crews.ts` (modify)             | 3    | `safeText`, `UNSAFE_TEXT`                                                                        |
-| `apps/web/messages/id.json`, `en.json` (modify)                                                                                 | 3    | `errors.UNSAFE_TEXT`                                                                             |
-| `apps/web/src/server/outbox.int.test.ts` (create)                                                                               | 3    | one outbox row per web write                                                                     |
-| `edge/spbe_edge/serah.py` (create), `main.py`, `config.py`, `config.example.yaml`, `config.dev.yaml`, `tools/stack.py` (modify) | 4    | the hand-off on 127.0.0.1:8471                                                                   |
-| `edge/tests/test_serah.py` (create)                                                                                             | 4    |                                                                                                  |
-| `edge/spbe_edge/sync/kirim_bpt.py` (create), `edge/tests/test_kirim_bpt.py` (create)                                            | 5    | minimal sender for the e2e proof                                                                 |
-| `docs/SPEC-EDGE.md` §8, `docs/SPEC-DATA.md`, `docs/SPEC-SYNC-BPT.md`, `docs/PROGRESS.md`, `docs/TODO.md`, `README.md`           | 6    |                                                                                                  |
+| File                                                                                                                    | Task | Responsibility                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------ |
+| `edge/migrations/versions/0003_outbox_bpt.py` (create)                                                                  | 1    | `seq`, `outbox_uuid7`, `outbox_waktu`, `outbox_data`, triggers, `outbox_isi_awal` + its one call |
+| `edge/spbe_edge/db/models.py` (modify `Outbox`)                                                                         | 1    | `seq` column, index on unsent by `seq`                                                           |
+| edge/spbe_edge/db/outbox.py (delete), orchestrator/controller.py (modify: drop every `enqueue`)                         | 1    | the outbox is the triggers' only                                                                 |
+| `edge/tests/test_outbox.py` (modify), `edge/tests/fixtures/spbe-kirim-v1.json` (create)                                 | 1, 2 | contract shape per kind                                                                          |
+| `edge/spbe_edge/text.py` (create)                                                                                       | 2    | `aman(s)`                                                                                        |
+| `edge/spbe_edge/api/lanes.py`, orchestrator/controller.py, api/face.py (modify)                                         | 2    | override user, unsafe text                                                                       |
+| `edge/tests/test_api_lanes.py`, test_api_face.py, test_scenarios.py (modify)                                            | 2    |                                                                                                  |
+| `apps/web/src/server/text.ts` (create), `http.ts`, companies.ts, documents.ts, visits.ts, crews.ts (modify)             | 3    | `safeText`, `UNSAFE_TEXT`                                                                        |
+| `apps/web/messages/id.json`, en.json (modify)                                                                           | 3    | `errors.UNSAFE_TEXT`                                                                             |
+| `apps/web/src/server/outbox.int.test.ts` (create)                                                                       | 3    | one outbox row per web write                                                                     |
+| `edge/spbe_edge/serah.py` (create), main.py, config.py, config.example.yaml, config.dev.yaml, `tools/stack.py` (modify) | 4    | the hand-off on 127.0.0.1:8471                                                                   |
+| `edge/tests/test_serah.py` (create)                                                                                     | 4    |                                                                                                  |
+| `edge/spbe_edge/sync/kirim_bpt.py` (create), `edge/tests/test_kirim_bpt.py` (create)                                    | 5    | minimal sender for the e2e proof                                                                 |
+| `docs/SPEC-EDGE.md` §8, `docs/SPEC-DATA.md`, `docs/SPEC-SYNC-BPT.md`, `docs/PROGRESS.md`, `docs/TODO.md`, `README.md`   | 6    |                                                                                                  |
 
 ---
 
@@ -92,7 +92,7 @@ Branch: `feat/outbox-bpt` from `dev` (`git switch -c feat/outbox-bpt dev`). PR t
 - Modify: `edge/spbe_edge/db/models.py` (class `Outbox`), `edge/spbe_edge/orchestrator/controller.py` (delete the
   `enqueue` import and its six calls), `edge/tests/test_outbox.py`, `edge/tests/test_scenarios.py`,
   `edge/pyproject.toml` (dev dependency `jsonschema`, via `uv add --dev jsonschema`)
-- Delete: `edge/spbe_edge/db/outbox.py` (`git rm`)
+- Delete: edge/spbe_edge/db/outbox.py (`git rm`)
 
 **Interfaces:**
 
@@ -110,10 +110,10 @@ overrides, unloading_params, qc_samplings`.
 
 - [ ] **Step 1: Copy the schema oracle**
 
-Copy the JSON block of bpt `kontrak-spbe-v1.md` §9 verbatim into `edge/tests/fixtures/spbe-kirim-v1.json`. Then:
+Copy the JSON block of bpt kontrak-spbe-v1.md §9 verbatim into `edge/tests/fixtures/spbe-kirim-v1.json`. Then:
 
 Run: `uv add --dev jsonschema` (in `edge/`)
-Expected: `uv.lock` and `pyproject.toml` updated, exit 0.
+Expected: uv.lock and pyproject.toml updated, exit 0.
 
 - [ ] **Step 2: Write the failing tests in `edge/tests/test_outbox.py`**
 
@@ -148,7 +148,7 @@ Tests (each asserts exactly what its name says):
 - `test_updated_at_is_clock_time`: in ONE transaction update a company's name twice with `await asyncio.sleep(0.01)`
   between; the two outbox payloads' `updated_at` strictly increase, and the second is later than `SELECT now()` of
   that transaction.
-- `test_only_contract_kinds_reach_the_outbox`: after playing `receiving_happy.yaml` (`run_scenario`), every outbox
+- `test_only_contract_kinds_reach_the_outbox`: after playing receiving_happy.yaml (`run_scenario`), every outbox
   row's `kind` is one of the nine tables and there is exactly one `visits` row for the visit's id
   (replaces `test_scenarios.py::test_each_change_reaches_the_outbox_with_its_row`, which is deleted).
 - `test_fill_enqueues_every_row_in_contract_order`: `TRUNCATE outbox`, then `SELECT outbox_isi_awal()`; one row per
@@ -164,9 +164,9 @@ Tests (each asserts exactly what its name says):
 Run: `make test-edge`
 Expected: FAIL, `UndefinedColumn: column "seq"` / `function outbox_isi_awal() does not exist`.
 
-- [ ] **Step 4: Write migration `0003_outbox_bpt.py`** (`revision = "0003"`, `down_revision = "0002"`)
+- [ ] **Step 4: Write migration 0003_outbox_bpt.py** (`revision = "0003"`, `down_revision = "0002"`)
 
-`upgrade()` runs, with `op.execute`, in this order:
+`upgrade()` runs, with op.execute, in this order:
 
 1. `ALTER TABLE outbox ADD COLUMN seq bigserial NOT NULL`, `CREATE UNIQUE INDEX uq_outbox_seq ON outbox (seq)`,
    `DROP INDEX ix_outbox_unsent`, `CREATE INDEX ix_outbox_unsent ON outbox (seq) WHERE sent_at IS NULL`.
@@ -227,10 +227,10 @@ on `created_at`.
 
 - [ ] **Step 5: Model, controller, delete `enqueue`**
 
-`models.Outbox`: add `seq: Mapped[int] = mapped_column(BigInteger, server_default=text("nextval('outbox_seq_seq'::regclass)"), unique=True)`,
+models.Outbox: add `seq: Mapped[int] = mapped_column(BigInteger, server_default=text("nextval('outbox_seq_seq'::regclass)"), unique=True)`,
 and the `ix_outbox_unsent` Index on `"seq"` (same `postgresql_where`); comment "agen-lokasi takes unsent rows by seq
-(serah.py); DB triggers write them (migration 0003)". `git rm edge/spbe_edge/db/outbox.py`; in `controller.py`
-remove the import and the six `await enqueue(...)` lines (the `s.add`/`s.flush` around them stay: the rows are still
+(serah.py); DB triggers write them (migration 0003)". `git rm edge/spbe_edge/db/outbox.py`; in controller.py
+remove the import and the six `await enqueue(...)` lines (the s.add/s.flush around them stay: the rows are still
 written). Fix the controller's module docstring ("their outbox events" -> the nine tables' triggers).
 
 - [ ] **Step 6: Run the tests**
@@ -269,7 +269,7 @@ git commit -m "feat(edge): outbox rows in the bpt contract shape from DB trigger
 - [ ] **Step 1: Failing tests**
 
 - `test_api_lanes.py::test_override_records_the_gate_keeper`: drive a lane into HOLD as the existing override test
-  does, POST `/api/lanes/IN-1/override` with header `x-staff-id: <seeded GATE_KEEPER users.id>`; the `overrides`
+  does, POST /api/lanes/IN-1/override with header `x-staff-id: <seeded GATE_KEEPER users.id>`; the `overrides`
   row's `user_id` equals it and its newest outbox payload has `user_code` equal to that user's code.
 - `test_api_lanes.py::test_override_unknown_staff_stays_empty`: header with a random uuid -> 200, `user_id` None.
 - `test_api_lanes.py::test_override_reason_refuses_unsafe_text`: reason `"Plat tidak <terbaca> sama"` -> 422,
@@ -280,22 +280,22 @@ git commit -m "feat(edge): outbox rows in the bpt contract shape from DB trigger
 - `test_api_face.py::test_consent_withdrawn_goes_out_without_face_data`: an enrolled crew, consent false: zero
   `face_templates` rows for it, newest `crews` payload `consent_at is None`, `EXCLUDED.isdisjoint(payload)`.
 - `test_api_face.py::test_crew_name_refuses_unsafe_text`: name `"Budi & Sons"` -> 422 `UNSAFE_TEXT`, no row.
-- `test_scenarios.py::test_documents_in_use_and_consumed_reach_the_outbox`: play `receiving_happy.yaml` then
-  `exit_receiving_happy.yaml` (or the one scenario that covers in and out); the SPA's `documents` outbox payloads
+- `test_scenarios.py::test_documents_in_use_and_consumed_reach_the_outbox`: play receiving_happy.yaml then
+  exit_receiving_happy.yaml (or the one scenario that covers in and out); the SPA's `documents` outbox payloads
   include `status` `IN_USE` and later `CONSUMED`, in `seq` order, each passing `valid("dokumen", ...)`.
 
 - [ ] **Step 2: Run, expect FAIL** (`make test-edge`: user_id None, no 422).
 
 - [ ] **Step 3: Implement**
 
-- `text.py` as in Interfaces (docstring: why; the bpt cloud refuses `<` `>`, the forms refuse all six).
-- `lanes.override`: add `x_staff_id: Annotated[uuid.UUID | None, Header()] = None`; refuse `not aman(body.reason)`
+- text.py as in Interfaces (docstring: why; the bpt cloud refuses `<` `>`, the forms refuse all six).
+- lanes.override: add `x_staff_id: Annotated[uuid.UUID | None, Header()] = None`; refuse `not aman(body.reason)`
   with `HTTPException(422, {"reason": "UNSAFE_TEXT"})` before touching the lane; pass `x_staff_id` on. The web proxy
   deletes and re-sets `x-staff-id` from the session (`apps/web/src/proxy.ts`), so the header is the signed-in staff.
 - `controller.override(..., user_id=None)`: in `save`, `user = await s.get(User, user_id) if user_id else None`,
   `Override(..., user_id=user.id if user else None)`.
 - `face.create_crew`: refuse `not aman(body.name)` with `_problem(422, "UNSAFE_TEXT")` first.
-- Nothing else in `controller.py` or `face.py`: the triggers cover `update(Document)`, consent and delete.
+- Nothing else in controller.py or face.py: the triggers cover `update(Document)`, consent and delete.
 
 - [ ] **Step 4: Run** `make test-edge`. Expected: PASS.
 
@@ -306,8 +306,8 @@ git commit -m "feat(edge): outbox rows in the bpt contract shape from DB trigger
 **Files:**
 
 - Create: `apps/web/src/server/text.ts`, `apps/web/src/server/outbox.int.test.ts`
-- Modify: `apps/web/src/server/http.ts` (`parse`), `companies.ts` (`companyIn.name`), `documents.ts`
-  (`documentIn.number`), `visits.ts` (`qcIn.agent_rep_name`), `crews.ts` (`licenseIn.license_no`),
+- Modify: `apps/web/src/server/http.ts` (`parse`), companies.ts (companyIn.name), documents.ts
+  (documentIn.number), visits.ts (`qcIn.agent_rep_name`), crews.ts (`licenseIn.license_no`),
   `apps/web/messages/id.json`, `apps/web/messages/en.json`
 
 **Interfaces:**
@@ -316,7 +316,7 @@ git commit -m "feat(edge): outbox rows in the bpt contract shape from DB trigger
 issue's message is`"UNSAFE_TEXT"`, else `INVALID_INPUT` as today.
 - Messages: `errors.UNSAFE_TEXT` id `"Teks tidak boleh berisi tanda < > \" ' & atau `."`, en `"Text must not contain < > \" ' & or `."`.
 
-- [ ] **Step 1: Failing tests in `outbox.int.test.ts`** (pattern of `companies.int.test.ts`; helper
+- [ ] **Step 1: Failing tests in outbox.int.test.ts** (pattern of companies.int.test.ts; helper
       `outboxOf(id): Promise<{kind: string; seq: string; payload: Record<string, unknown>}[]>` = `SELECT kind, seq,
 payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq`):
 
@@ -333,13 +333,13 @@ payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq`):
 - [ ] **Step 2: Run** `make test-web-db`. Expected: FAIL on the four `UNSAFE_TEXT` cases only (the row counts already
       pass from Task 1's triggers; if one fails, that write path misses the nine tables: investigate, do not patch the test).
 
-- [ ] **Step 3: Implement** `text.ts`, `parse`, the four schema fields wrapped in `safeText(...)`, both message files.
+- [ ] **Step 3: Implement** text.ts, `parse`, the four schema fields wrapped in `safeText(...)`, both message files.
 
 - [ ] **Step 4: Run** `make test-web-db` then `make check`. Expected: both PASS (the locale-keys test sees the new key in both files).
 
 - [ ] **Step 5: Commit** `git commit -m "feat(web): free text refuses HTML characters; outbox rows per write tested"`.
 
-### Task 4: The hand-off to agen-lokasi (`/serah/v1`, 127.0.0.1:8471)
+### Task 4: The hand-off to agen-lokasi (/serah/v1, 127.0.0.1:8471)
 
 **Files:**
 
@@ -349,10 +349,10 @@ payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq`):
 
 **Interfaces (binding, fixed by the Phase 3 plan):**
 
-- `spbe_edge.serah.JENIS` (Task 1's table), `create_serah_app(sessions: async_sessionmaker[AsyncSession],
+- spbe_edge.serah.JENIS (Task 1's table), `create_serah_app(sessions: async_sessionmaker[AsyncSession],
 token_file: str | None) -> FastAPI`. `main.py` runs it with a second `uvicorn.Server(uvicorn.Config(app,
 host="127.0.0.1", port=cfg.serah.port))` beside the edge's, both under one `asyncio.gather`; the edge app never
-  includes its routes (the web's `/api` proxy targets the edge port only).
+  includes its routes (the web's /api proxy targets the edge port only).
 - `GET /serah/v1/ambil?batas=<1..500, default 500>` -> 200 `{"baris": [{"event_id": "<uuid>", "seq": <int>,
 "kind": "<jenis>", "payload": {...}}]}`: `SELECT event_id, seq, kind, payload FROM outbox WHERE sent_at IS NULL
 ORDER BY seq LIMIT :batas`, `kind` mapped through `JENIS` (Task 1 leaves only the nine kinds unsent; an unknown
@@ -366,9 +366,9 @@ ORDER BY seq LIMIT :batas`, `kind` mapped through `JENIS` (Task 1 leaves only th
   `{"detail": {"reason": "SERAH_TOKEN_FILE"}}` (no setting, file missing or unreadable, mode with any group/other bit
   `st_mode & 0o077`, content not 64 hex). Production path and owner: the Phase 3 installer's choice (0600).
 
-- [ ] **Step 1: Failing tests** (`test_serah.py`, `httpx.AsyncClient(transport=ASGITransport(create_serah_app(db,
+- [ ] **Step 1: Failing tests** (test_serah.py, `httpx.AsyncClient(transport=ASGITransport(create_serah_app(db,
 token_file)))`, a `tmp_path` token file of `secrets.token_hex(32)`, chmod 0o600; `valid` moved from `test_outbox.py`
-      to `helpers.py`):
+      to helpers.py):
   - `test_ambil_returns_unsent_rows_by_seq`: after the seed, `baris` `seq` ascending, every `kind` in
     `JENIS.values()`, each `valid(b["kind"], b["payload"])`.
   - `test_batas`: `?batas=2` -> 2 rows; `?batas=0` and `?batas=501` -> 422.
@@ -379,12 +379,12 @@ token_file)))`, a `tmp_path` token file of `secrets.token_hex(32)`, chmod 0o600;
     (lower `seq` than rows already marked).
   - `test_token_refusals`: no header, `Bearer` + wrong 64 hex, `Basic` scheme -> 401; file 0o640 -> 503; setting None
     -> 503; 63-hex content -> 503.
-  - `test_edge_app_has_no_serah`: `create_app(...)` answers 404 on `/serah/v1/ambil` and on `/api/serah/v1/ambil`.
+  - `test_edge_app_has_no_serah`: `create_app(...)` answers 404 on /serah/v1/ambil and on /api/serah/v1/ambil.
 
 - [ ] **Step 2: Run** `make test-edge`. Expected: FAIL (`ModuleNotFoundError: spbe_edge.serah`).
 
-- [ ] **Step 3: Implement** `serah.py` (module docstring: why loopback, why by event_id), the config section, both
-      yaml files (example: `serah: {port: 8471, token_file: null}`; dev: `.devdata/serah-token`), `main.py`.
+- [ ] **Step 3: Implement** serah.py (module docstring: why loopback, why by event_id), the config section, both
+      yaml files (example: `serah: {port: 8471, token_file: null}`; dev: .devdata/serah-token), main.py.
 
 - [ ] **Step 4: Run** `make test-edge` and `make check`. Expected: PASS.
 
@@ -398,26 +398,26 @@ token_file)))`, a `tmp_path` token file of `secrets.token_hex(32)`, chmod 0o600;
 
 **Interfaces:**
 
-- Consumes: Task 4's endpoint; bpt `bpt.spbe.kirim` (bpt plan `2026-11-14-fase4-spbe-cloud.md` Task 2) and its dev
+- Consumes: Task 4's endpoint; bpt bpt.spbe.kirim (bpt plan 2026-11-14-fase4-spbe-cloud.md Task 2) and its dev
   helper `bpt.spbe.siapkan_uji` (bpt Task 3).
 - Produces: `python -m spbe_edge.sync.kirim_bpt --serah http://127.0.0.1:8471 --serah-token-file <f> --bpt <url>
 --token-file <key:secret file> [--host <site>] [--gerbang-file <f>] [--sertifikat-file <pem>] [--sekali]`.
-  Standard library only (`urllib.request`, `json`); a DEV/TEST stand-in for agen-lokasi, not for sites. One round =
+  Standard library only (urllib.request, `json`); a DEV/TEST stand-in for agen-lokasi, not for sites. One round =
   `GET /serah/v1/ambil?batas=500` -> items `{"event_id", "seq", "jenis": kind, "data": payload}` -> POST
   `{"versi": 1, "kejadian": items}` to `<bpt>/api/method/bpt.spbe.kirim` with
   `Authorization: token <key:secret>`, `X-BPT-Gerbang-Mesin` (file content, dev only: nginx sets it in production),
-  `X-BPT-Sertifikat` (`urllib.parse.quote` of the PEM, dev only), `Host` -> `POST /serah/v1/tandai` the event_ids
+  `X-BPT-Sertifikat` (urllib.parse.quote of the PEM, dev only), `Host` -> `POST /serah/v1/tandai` the event_ids
   answered `baru` or `sudah` -> print `baru=<n> sudah=<n> tolak=<n> <alasan counts>`; stops at the first temporary code (`tunda`,
   `batas-harian`, `bentrok`, `waktu-depan`) or non-200 (exit 1). Never prints a token or a payload.
   `satu_putaran(...) -> dict[str, int]` is the testable unit.
 
-- [ ] **Step 1: Failing test** `test_kirim_bpt.py`: two `http.server.ThreadingHTTPServer` fakes on free ports (fake
+- [ ] **Step 1: Failing test** test_kirim_bpt.py: two `http.server.ThreadingHTTPServer` fakes on free ports (fake
       serah: two `baris`, records the tandai body; fake bpt: answers `baru` and `tolak`/`field-asing`, records headers);
       `satu_putaran` returns `{"baru": 1, "tolak": 1}`, the ack holds only the first event_id, the fake bpt saw
       `Authorization: token k:s` and no token appears in captured stdout.
 - [ ] **Step 2: Run** `make test-edge`. Expected: FAIL (module missing).
 - [ ] **Step 3: Implement**, run `make test-edge`. Expected: PASS.
-- [ ] **Step 4: End-to-end proof** (after bpt Tasks 2-3 are on `feat/spbe-kirim`; record the output in PROGRESS):
+- [ ] **Step 4: End-to-end proof** (after bpt Tasks 2-3 are on feat/spbe-kirim; record the output in PROGRESS):
   1. bpt: `bench --site bpt.localhost set-config bpt_mesin_gerbang <48 hex from a 0600 file>` is done by the
      developer (it reads a secret); then `bench --site bpt.localhost execute bpt.spbe.siapkan_uji --kwargs "{'kode': 'SPBE-UJI', 'mor': 'MOR 3', 'keluar': '/abs/scratch/spbe.key'}"`.
      Expected: prints the SPBE name and the Perangkat Lokasi row name, writes the key file 0600.
@@ -439,9 +439,9 @@ token_file)))`, a `tmp_path` token file of `secrets.token_hex(32)`, chmod 0o600;
       hand-off `GET /serah/v1/ambil` and marks them `POST /serah/v1/tandai` (127.0.0.1:8471, Task 4), then posts to the
       bpt cloud (`docs/SPEC-SYNC-BPT.md`); the outbox holds only the nine contract tables' rows, written by DB triggers
       (migration 0003); the logbook (attempts, gate_events, checklists) stays local". Mark Downlink "not used: master data
-      is entered at the site". Add `/serah/v1` to §7's endpoint list as a separate loopback app.
-- [ ] **Step 2:** SPEC-SYNC-BPT "Hand-off" already says `/serah/v1` (updated with the bpt contract, 2026-11-14):
-      check it matches Task 4 exactly. SPEC-DATA: `outbox.seq`, the triggers, `updated_at = clock_timestamp()` on the nine
+      is entered at the site". Add /serah/v1 to §7's endpoint list as a separate loopback app.
+- [ ] **Step 2:** SPEC-SYNC-BPT "Hand-off" already says /serah/v1 (updated with the bpt contract, 2026-11-14):
+      check it matches Task 4 exactly. SPEC-DATA: outbox.seq, the triggers, `updated_at = clock_timestamp()` on the nine
       tables, edge-only kinds no longer enqueued.
 - [ ] **Step 3:** PROGRESS entry, TODO.
 - [ ] **Step 4:** Run `make check-docs` and `make check`. Expected: PASS.
