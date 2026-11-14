@@ -1,0 +1,399 @@
+# SPEC: Sync to the bpt cloud (contract v1, mirror)
+
+**Source of truth:** bpt repo `docs/superpowers/specs/2026-11-14-kontrak-spbe-v1.md` (payloads) and
+`2026-11-14-kontrak-perangkat-v1.md` (transport, activation, agent). This file mirrors the summary and the JSON
+Schema for this repo; on any difference the bpt files win. Frozen v1, 2026-11-14; a change is a v2.
+
+This replaces SPEC-EDGE §8's uplink (`POST {central}/sync/ingest`): there is no spbe-gate central. The PC SPBE's
+`agen-lokasi` reads this repo's `outbox` and posts to the bpt cloud, `POST
+https://mesin.<domain>/api/method/bpt.spbe.kirim`, with its client certificate and token.
+
+## What spbe-gate must do (Task 4.1)
+
+- Every write to `visits`, `transactions`, `overrides`, `unloading_params`, `qc_samplings`, `vehicles`, `companies`,
+  `documents`, `crews` adds one `outbox` row **in the same SQL transaction** (web and edge alike): `kind` = the table
+  name, `payload` = the row as the schema's `data` for its jenis: excluded keys left out, display fields added,
+  decimals (`Numeric`) as JSON strings, uuids lowercase, timestamps ISO 8601 with zone, dates `YYYY-MM-DD`.
+- New migration: `outbox.seq bigserial`, strictly increasing.
+- `updated_at` on those writes = `clock_timestamp()`, not `now()` (`func.now()` / SQL `now()` is the transaction
+  start; two transactions on one row could store the later write with the earlier time, and the cloud keeps the
+  newer `(updated_at, seq)`).
+- Free text holding `<`, `>`, a quote, an ampersand or a backtick is refused at the forms; the cloud refuses `<` and
+  `>` (`teks-tidak-aman`).
+- Never in a payload: `face_templates`/`embedding_enc`, `frame_ref`, `photo_ref(s)`, `signature_ref`, a crew's
+  `name`, `license_no`, QC `agent_rep_name`, `pin_hash`, `notes` (the cloud answers `field-asing`).
+- Hand-off (the agent never touches PostgreSQL): spbe-edge serves a loopback-only HTTP hand-off on
+  `127.0.0.1:8471`, outside the web's `/api` proxy, `Authorization: Bearer <64 hex>` from a token file (0600, path
+  configurable). `GET /serah/v1/ambil?batas=1..500` -> `{"baris": [{"event_id", "seq", "kind", "payload"}]}`:
+  unsent rows (`sent_at IS NULL`) by `seq`, `kind` = contract `jenis`, `payload` = contract `data`.
+  `POST /serah/v1/tandai {"event_ids": [...]}` sets `sent_at = now()` (= handed over), idempotent. Errors 401, 422, 503. `attempts`, `gate_events`, `checklists` are no longer enqueued. Never a seq cursor or range: a bigserial is
+  taken at insert and committed later.
+- One-off fill of existing rows, in order: `companies`, `vehicles`, `crews`, `documents`, `visits`, `transactions`,
+  `overrides`, `unloading_params`, `qc_samplings`.
+
+kind -> jenis: `visits` `visit`, `transactions` `transaksi`, `overrides` `override`, `unloading_params` `bongkar`,
+`qc_samplings` `qc`, `vehicles` `kendaraan`, `companies` `perusahaan`, `documents` `dokumen`, `crews` `awak`.
+
+## Wire
+
+`{"versi": 1, "kejadian": [{"event_id": <outbox.event_id>, "seq": <outbox.seq>, "jenis": <jenis>, "data":
+<outbox.payload>}]}`, 1..500 items, at most 1 MB. Answer `{"message": {"versi": 1, "id": "<16 hex>", "hasil":
+[{"event_id", "hasil": "baru"|"sudah"|"tolak", "alasan"?}]}}`.
+
+The cloud upserts by `data.id` and keeps the greater `(updated_at, seq)`; equal or older is `sudah`. `site_id` is
+ignored (the SPBE comes from the PC's account). `bongkar`/`qc` need their visit at the cloud (`induk-tidak-ada`).
+Temporary codes (the agent retries with backoff): `batas-harian`, `bentrok`, `waktu-depan` (never permanent; NTP alarm; `updated_at` more than 5 min ahead of
+the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the PC, alarm).
+
+Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
+`document_number`, `crew_code`; `transaksi` `plate`, `document_number`; `override` `lane_code`, `plate`,
+`user_code`; `bongkar`/`qc` `user_code`; `kendaraan`/`awak`/`dokumen` `company_code`, `company_name` (`dokumen` also
+`plate`).
+
+## JSON Schema (draft 2020-12, copy of the bpt contract §9)
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://perta-pas.invalid/schema/spbe-kirim-v1.json",
+  "title": "bpt.spbe.kirim v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versi", "kejadian"],
+  "properties": {
+    "versi": { "const": 1 },
+    "kejadian": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": { "$ref": "#/$defs/kejadian" }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "uuid_n": { "anyOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] },
+    "waktu": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^(20)[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "waktu_n": { "anyOf": [{ "$ref": "#/$defs/waktu" }, { "type": "null" }] },
+    "tanggal_n": {
+      "anyOf": [{ "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }, { "type": "null" }]
+    },
+    "desimal": { "type": "string", "pattern": "^-?[0-9]{1,11}(\\.[0-9]{1,3})?$" },
+    "desimal_n": { "anyOf": [{ "$ref": "#/$defs/desimal" }, { "type": "null" }] },
+    "aman": { "type": "string", "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*$" },
+    "kode": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,20}$" },
+    "kode_n": { "anyOf": [{ "$ref": "#/$defs/kode" }, { "type": "null" }] },
+    "plat": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 20 }] },
+    "plat_n": { "anyOf": [{ "$ref": "#/$defs/plat" }, { "type": "null" }] },
+    "nama_pt": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 100 }] },
+    "no_dok": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 50 }] },
+    "no_dok_n": { "anyOf": [{ "$ref": "#/$defs/no_dok" }, { "type": "null" }] },
+    "erp_n": {
+      "anyOf": [
+        { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 64 }] },
+        { "type": "null" }
+      ]
+    },
+    "baris": {
+      "type": "object",
+      "required": ["id", "created_at", "updated_at"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "created_at": { "$ref": "#/$defs/waktu" },
+        "updated_at": { "$ref": "#/$defs/waktu" },
+        "deleted_at": { "$ref": "#/$defs/waktu_n" }
+      }
+    },
+    "kejadian": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event_id", "seq", "jenis", "data"],
+      "properties": {
+        "event_id": { "$ref": "#/$defs/uuid" },
+        "seq": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+        "jenis": {
+          "enum": [
+            "visit",
+            "transaksi",
+            "override",
+            "bongkar",
+            "qc",
+            "kendaraan",
+            "perusahaan",
+            "dokumen",
+            "awak"
+          ]
+        },
+        "data": { "type": "object" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "jenis": { "const": "visit" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/visit" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "transaksi" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/transaksi" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "override" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/override" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "bongkar" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/bongkar" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "qc" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/qc" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "kendaraan" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/kendaraan" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "perusahaan" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/perusahaan" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "dokumen" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/dokumen" } } }
+        },
+        {
+          "if": { "properties": { "jenis": { "const": "awak" } } },
+          "then": { "properties": { "data": { "$ref": "#/$defs/awak" } } }
+        }
+      ]
+    },
+    "visit": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": [
+        "flow",
+        "vehicle_id",
+        "in_attempt_id",
+        "gate_in_at",
+        "state",
+        "flags",
+        "plate",
+        "vehicle_type",
+        "company_code",
+        "company_name"
+      ],
+      "properties": {
+        "site_id": { "$ref": "#/$defs/uuid_n" },
+        "flow": { "enum": ["RECEIVING", "DISPATCH"] },
+        "vehicle_id": { "$ref": "#/$defs/uuid" },
+        "crew_id": { "$ref": "#/$defs/uuid_n" },
+        "document_id": { "$ref": "#/$defs/uuid_n" },
+        "in_attempt_id": { "$ref": "#/$defs/uuid" },
+        "out_attempt_id": { "$ref": "#/$defs/uuid_n" },
+        "gate_in_at": { "$ref": "#/$defs/waktu" },
+        "gate_out_at": { "$ref": "#/$defs/waktu_n" },
+        "state": { "enum": ["IN_SITE", "COMPLETED", "CANCELLED"] },
+        "flags": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Z0-9_]{1,40}$" }
+        },
+        "plate": { "$ref": "#/$defs/plat" },
+        "vehicle_type": { "enum": ["SKID_TANK", "AGENT_TRUCK"] },
+        "company_code": { "$ref": "#/$defs/kode" },
+        "company_name": { "$ref": "#/$defs/nama_pt" },
+        "document_type": { "enum": ["SPA", "LO", "DO", "SPP", "BPPK", null] },
+        "document_number": { "$ref": "#/$defs/no_dok_n" },
+        "crew_code": { "$ref": "#/$defs/kode_n" }
+      }
+    },
+    "transaksi": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": ["visit_id", "kind", "qty", "uom", "plate"],
+      "properties": {
+        "visit_id": { "$ref": "#/$defs/uuid" },
+        "kind": { "enum": ["GR", "GI"] },
+        "document_id": { "$ref": "#/$defs/uuid_n" },
+        "qty": { "$ref": "#/$defs/desimal" },
+        "uom": { "enum": ["KG", "CYL"] },
+        "qty_document": { "$ref": "#/$defs/desimal_n" },
+        "variance": { "$ref": "#/$defs/desimal_n" },
+        "posted_to_erp_at": { "$ref": "#/$defs/waktu_n" },
+        "erp_ref": { "$ref": "#/$defs/erp_n" },
+        "plate": { "$ref": "#/$defs/plat" },
+        "document_number": { "$ref": "#/$defs/no_dok_n" }
+      }
+    },
+    "override": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": ["attempt_id", "hold_code", "action", "reason", "lane_code"],
+      "properties": {
+        "attempt_id": { "$ref": "#/$defs/uuid" },
+        "user_id": { "$ref": "#/$defs/uuid_n" },
+        "hold_code": { "type": "string", "pattern": "^[A-Z0-9_]{1,40}$" },
+        "action": { "enum": ["ALLOW", "REJECT"] },
+        "reason": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 10, "maxLength": 500 }] },
+        "lane_code": { "$ref": "#/$defs/kode" },
+        "plate": { "$ref": "#/$defs/plat_n" },
+        "user_code": { "$ref": "#/$defs/kode_n" }
+      }
+    },
+    "bongkar": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": ["visit_id", "phase", "level_pct", "pressure_kgcm2", "temp_c", "source", "ts"],
+      "properties": {
+        "visit_id": { "$ref": "#/$defs/uuid" },
+        "phase": { "enum": ["START", "END"] },
+        "level_pct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "pressure_kgcm2": { "type": "number", "minimum": 0, "maximum": 50 },
+        "temp_c": { "type": "number", "minimum": -20, "maximum": 80 },
+        "source": { "enum": ["MANUAL", "ATG"] },
+        "ts": { "$ref": "#/$defs/waktu" },
+        "user_id": { "$ref": "#/$defs/uuid_n" },
+        "user_code": { "$ref": "#/$defs/kode_n" }
+      }
+    },
+    "qc": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": ["visit_id", "samples"],
+      "properties": {
+        "visit_id": { "$ref": "#/$defs/uuid" },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["weight_kg", "leak_ok"],
+            "properties": {
+              "weight_kg": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+              "leak_ok": { "type": "boolean" }
+            }
+          }
+        },
+        "user_id": { "$ref": "#/$defs/uuid_n" },
+        "user_code": { "$ref": "#/$defs/kode_n" }
+      }
+    },
+    "kendaraan": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": [
+        "plate_display",
+        "plate_key",
+        "type",
+        "company_id",
+        "status",
+        "company_code",
+        "company_name"
+      ],
+      "properties": {
+        "plate_display": { "$ref": "#/$defs/plat" },
+        "plate_key": { "type": "string", "pattern": "^[A-Z0-9]{1,15}$" },
+        "type": { "enum": ["SKID_TANK", "AGENT_TRUCK"] },
+        "company_id": { "$ref": "#/$defs/uuid" },
+        "capacity_kg": { "$ref": "#/$defs/desimal_n" },
+        "capacity_cylinders": {
+          "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 100000 }, { "type": "null" }]
+        },
+        "kir_valid_until": { "$ref": "#/$defs/tanggal_n" },
+        "status": { "enum": ["ACTIVE", "BLOCKED"] },
+        "company_code": { "$ref": "#/$defs/kode" },
+        "company_name": { "$ref": "#/$defs/nama_pt" }
+      }
+    },
+    "perusahaan": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": ["code", "name", "kind"],
+      "properties": {
+        "code": { "$ref": "#/$defs/kode" },
+        "name": { "$ref": "#/$defs/nama_pt" },
+        "kind": { "enum": ["TRANSPORTER", "AGENT"] }
+      }
+    },
+    "dokumen": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": [
+        "type",
+        "number",
+        "company_id",
+        "qty",
+        "uom",
+        "product",
+        "valid_from",
+        "valid_to",
+        "status",
+        "company_code",
+        "company_name"
+      ],
+      "properties": {
+        "site_id": { "$ref": "#/$defs/uuid_n" },
+        "type": { "enum": ["SPA", "LO", "DO", "SPP", "BPPK"] },
+        "number": { "$ref": "#/$defs/no_dok" },
+        "company_id": { "$ref": "#/$defs/uuid" },
+        "vehicle_id": { "$ref": "#/$defs/uuid_n" },
+        "qty": { "$ref": "#/$defs/desimal" },
+        "uom": { "enum": ["KG", "CYL"] },
+        "product": { "enum": ["LPG_BULK", "LPG_3KG", "LPG_5_5KG", "LPG_12KG", "LPG_50KG"] },
+        "valid_from": { "$ref": "#/$defs/waktu" },
+        "valid_to": { "$ref": "#/$defs/waktu" },
+        "status": { "enum": ["OPEN", "IN_USE", "CONSUMED", "CANCELLED"] },
+        "erp_ref": { "$ref": "#/$defs/erp_n" },
+        "company_code": { "$ref": "#/$defs/kode" },
+        "company_name": { "$ref": "#/$defs/nama_pt" },
+        "plate": { "$ref": "#/$defs/plat_n" }
+      }
+    },
+    "awak": {
+      "$ref": "#/$defs/baris",
+      "unevaluatedProperties": false,
+      "required": ["code", "role", "company_id", "status", "company_code", "company_name"],
+      "properties": {
+        "code": { "$ref": "#/$defs/kode" },
+        "role": { "enum": ["AMT", "DRIVER"] },
+        "company_id": { "$ref": "#/$defs/uuid" },
+        "license_valid_until": { "$ref": "#/$defs/tanggal_n" },
+        "status": { "enum": ["ACTIVE", "INACTIVE"] },
+        "consent_at": { "$ref": "#/$defs/waktu_n" },
+        "company_code": { "$ref": "#/$defs/kode" },
+        "company_name": { "$ref": "#/$defs/nama_pt" }
+      }
+    },
+    "jawaban": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["versi", "id", "hasil"],
+      "properties": {
+        "versi": { "const": 1 },
+        "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "kode": { "const": "sibuk" },
+        "hasil": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["event_id", "hasil"],
+            "properties": {
+              "event_id": { "$ref": "#/$defs/uuid_n" },
+              "hasil": { "enum": ["baru", "sudah", "tolak"] },
+              "alasan": { "type": "string", "pattern": "^[a-z0-9_-]{1,40}$" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
