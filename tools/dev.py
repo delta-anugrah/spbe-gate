@@ -32,7 +32,6 @@ from spbe_edge.config import load_config
 from spbe_edge.db.models import Site
 from spbe_edge.db.seed import load_seed_file
 from spbe_edge.db.url import alembic_url, with_database
-from spbe_edge.main import serve
 from spbe_edge.vision.face.crypto import load_face_key
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -123,6 +122,8 @@ def main() -> int:
     print(
         f"Proses edge: http://127.0.0.1:{args.port}/api; halaman: make web-dev  (Ctrl+C: berhenti)"
     )
+    from spbe_edge.main import serve  # lazy: stop and url must not load the vision stack
+
     serve(args.port)
     return 0
 

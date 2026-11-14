@@ -5,7 +5,7 @@ Two loopback servers in one process: the edge API (--port), agen-lokasi's hand-o
 import argparse
 import asyncio
 import signal
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from types import FrameType
 
@@ -15,6 +15,7 @@ from spbe_edge.api.app import create_app_from_env
 from spbe_edge.serah import create_serah_app
 
 HOST = "127.0.0.1"
+GRACE_S = 10  # seconds before open connections are cut at a stop
 
 
 class _Server(uvicorn.Server):
@@ -30,19 +31,35 @@ async def _serve(port: int) -> None:
     app = create_app_from_env()
     services = app.state.services
     serah_app = create_serah_app(services.sessions, services.cfg.serah.token_file)
+    serah_port = services.cfg.serah.port
+    if serah_port == port:
+        raise SystemExit(f"serah.port {serah_port} is the edge's own --port; give them two ports")
     await _run(
         [
-            _Server(uvicorn.Config(app, host=HOST, port=port)),
-            _Server(uvicorn.Config(serah_app, host=HOST, port=services.cfg.serah.port)),
+            _Server(uvicorn.Config(app, host=HOST, port=port, timeout_graceful_shutdown=GRACE_S)),
+            _Server(
+                uvicorn.Config(
+                    serah_app, host=HOST, port=serah_port, timeout_graceful_shutdown=GRACE_S
+                )
+            ),
         ]
     )
 
 
-async def _run(servers: list[_Server]) -> None:
-    def stop(_sig: int, _frame: FrameType | None) -> None:
+def _stopper(servers: list[_Server]) -> Callable[[int, FrameType | None], None]:
+    """The signal handler: the first signal stops both servers, a second SIGINT forces them."""
+
+    def stop(sig: int, _frame: FrameType | None) -> None:
         for server in servers:
+            if server.should_exit and sig == signal.SIGINT:
+                server.force_exit = True  # an open MJPEG stream can hold a graceful stop forever
             server.should_exit = True
 
+    return stop
+
+
+async def _run(servers: list[_Server]) -> None:
+    stop = _stopper(servers)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, stop)
     await asyncio.gather(*(server.serve() for server in servers))

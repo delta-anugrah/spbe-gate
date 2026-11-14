@@ -56,7 +56,8 @@ def _read_token(path: str | None) -> bytes:
             data = f.read(1024).strip()
     except OSError:
         raise _refuse(503, "SERAH_TOKEN_FILE") from None
-    if mode & 0o077 or not _HEX64.fullmatch(data):
+    group_other = mode & 0o077 if os.name != "nt" else 0  # Windows has no such mode bits
+    if group_other or not _HEX64.fullmatch(data):
         raise _refuse(503, "SERAH_TOKEN_FILE")
     return data
 
