@@ -6,11 +6,12 @@ import { z } from "zod";
 import type { CrewLicense } from "../lib/api";
 import type { Queryable } from "./db";
 import { HTTP, Problem } from "./http";
+import { safeText } from "./text";
 
 const LICENSE_MAX = 30; // a SIM number is 12 to 14 digits; room for its separators
 
 export const licenseIn = z.object({
-  license_no: z.string().trim().min(1).max(LICENSE_MAX).nullable(),
+  license_no: safeText(z.string().trim().min(1).max(LICENSE_MAX)).nullable(),
   license_valid_until: z.iso.date().nullable(), // the SIM's last valid day, WIB
 });
 type LicenseIn = z.infer<typeof licenseIn>;

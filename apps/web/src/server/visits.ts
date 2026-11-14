@@ -10,6 +10,7 @@ import { z } from "zod";
 import type { Visit } from "../lib/api";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
+import { safeText } from "./text";
 
 const LIMIT = {
   visits: 200,
@@ -46,7 +47,7 @@ const sample = z.object({
 });
 export const qcIn = z.object({
   samples: z.array(sample).min(1).max(LIMIT.samples),
-  agent_rep_name: z.string().trim().min(LIMIT.nameMin).max(LIMIT.nameMax),
+  agent_rep_name: safeText(z.string().trim().min(LIMIT.nameMin).max(LIMIT.nameMax)),
   signature_png: z.string().max(LIMIT.signatureChars), // data:image/png;base64,...
 });
 type Flow = "RECEIVING" | "DISPATCH";

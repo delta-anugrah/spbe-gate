@@ -196,6 +196,7 @@
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (AMT at a transporter, driver at an agent)",
     "TEMPLATE_KEY_MISMATCH": "Face template key does not match (FACE_TEMPLATE_KEY)",
     "INVALID_INPUT": "Incomplete or invalid input",
+    "UNSAFE_TEXT": "Text must not contain < > \" ' & or `.",
     "NOT_SIGNED_IN": "Please sign in first",
     "NOT_ALLOWED": "Your role may not do this",
     "WRONG_PIN": "Wrong staff code or PIN",

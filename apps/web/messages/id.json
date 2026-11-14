@@ -196,6 +196,7 @@
     "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
     "TEMPLATE_KEY_MISMATCH": "Kunci template wajah tidak cocok (FACE_TEMPLATE_KEY)",
     "INVALID_INPUT": "Isian belum lengkap atau tidak valid",
+    "UNSAFE_TEXT": "Teks tidak boleh berisi tanda < > \" ' & atau `.",
     "NOT_SIGNED_IN": "Silakan masuk dulu",
     "NOT_ALLOWED": "Peran Anda tidak boleh melakukan ini",
     "WRONG_PIN": "Kode petugas atau PIN salah",

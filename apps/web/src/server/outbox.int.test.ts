@@ -1,0 +1,175 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { fixedClock } from "@spbe-gate/core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { companyIn, createCompany, deleteCompany, renameCompany } from "./companies";
+import { licenseIn, setLicense } from "./crews";
+import { db } from "./db";
+import { cancelDocument, createDocument, documentIn } from "./documents";
+import { parse } from "./http";
+import { newCrew, newStaff, nowIso, passIn, refusal, testPlates, unique } from "./testing";
+import { createVehicle, deleteVehicle, setDetails } from "./vehicles";
+import { qcIn, recordQc, recordUnloading } from "./visits";
+
+type Row = { kind: string; seq: string; payload: Record<string, unknown> };
+
+const PNG = // a 1x1 picture, as the signature pad sends it
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const UNSAFE = [422, "UNSAFE_TEXT"];
+const clock = fixedClock("2026-11-04T10:00:00Z");
+let by = "";
+
+async function outboxOf(id: string): Promise<Row[]> {
+  const sql = "SELECT kind, seq, payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq";
+  return (await db().query<Row>(sql, [id])).rows;
+}
+
+async function outboxCount(): Promise<number> {
+  return Number((await db().query<{ n: string }>("SELECT count(*) AS n FROM outbox")).rows[0]?.n);
+}
+
+const kinds = (rows: Row[]) => rows.map((r) => r.kind);
+const doc = (number: string) => ({
+  type: "SPA" as const,
+  number,
+  vehicle_plate: "",
+  qty: 8000,
+  product: "LPG_BULK" as const,
+  valid_from: "2026-11-01T00:00:00Z",
+  valid_to: "2026-12-01T00:00:00Z",
+});
+
+beforeAll(async () => {
+  by = (await newStaff("GATE_KEEPER", "135790")).id;
+});
+afterAll(() => db().end());
+
+describe("one outbox row per web write", () => {
+  it("companies: create, rename and delete each leave one row, in the contract shape", async () => {
+    const company = await createCompany(db(), { name: `PT Outbox ${unique()}`, kind: "AGENT" });
+    await renameCompany(db(), company.id, { name: `${company.name} Baru` });
+    await deleteCompany(db(), company.id);
+    const rows = await outboxOf(company.id);
+
+    expect(kinds(rows)).toEqual(["companies", "companies", "companies"]);
+    expect(Object.keys(rows[0]?.payload ?? {}).sort()).toEqual(
+      ["id", "created_at", "updated_at", "deleted_at", "code", "name", "kind"].sort(),
+    );
+    expect(rows[1]?.payload.name).toBe(`${company.name} Baru`);
+    expect(rows[2]?.payload.deleted_at).not.toBeNull();
+    expect(BigInt(rows[0]?.seq ?? 0) < BigInt(rows[2]?.seq ?? 0)).toBe(true);
+  });
+
+  it("vehicles: create, details and delete each leave one row, capacity as text or null", async () => {
+    const vehicle = await createVehicle(
+      db(),
+      { plate: `T ${unique()}`, type: "SKID_TANK", company_code: "TRP-001" },
+      testPlates,
+    );
+    await setDetails(db(), vehicle.id, {
+      status: "ACTIVE",
+      kir_valid_until: null,
+      capacity: 15000,
+    });
+    await deleteVehicle(db(), vehicle.id);
+    const rows = await outboxOf(vehicle.id);
+
+    expect(kinds(rows)).toEqual(["vehicles", "vehicles", "vehicles"]);
+    expect(rows[0]?.payload.capacity_kg).toBeNull();
+    expect(typeof rows[1]?.payload.capacity_kg).toBe("string");
+    expect(rows[2]?.payload.deleted_at).not.toBeNull();
+  });
+
+  it("documents: create and cancel each leave one row, the cancel as CANCELLED", async () => {
+    const vehicle = await createVehicle(
+      db(),
+      { plate: `T ${unique()}`, type: "SKID_TANK", company_code: "TRP-001" },
+      testPlates,
+    );
+    const created = await createDocument(
+      db(),
+      { ...doc(`SPA-${unique()}`), vehicle_plate: vehicle.plate },
+      testPlates,
+    );
+    await cancelDocument(db(), created.id);
+    const rows = await outboxOf(created.id);
+
+    expect(kinds(rows)).toEqual(["documents", "documents"]);
+    expect(rows[0]?.payload.status).toBe("OPEN");
+    expect(rows[1]?.payload.status).toBe("CANCELLED");
+  });
+
+  it("proses records: unloading and QC leave one row each, QC without the name or signature", async () => {
+    const receiving = await passIn("RECEIVING", nowIso());
+    await recordUnloading(db(), receiving.visit, {
+      phase: "START",
+      level_pct: 80,
+      pressure_kgcm2: 7,
+      temp_c: 29,
+      by,
+    });
+    const unloading = (
+      await db().query<{ id: string }>("SELECT id FROM unloading_params WHERE visit_id = $1", [
+        receiving.visit,
+      ])
+    ).rows;
+    const dispatch = await passIn("DISPATCH", nowIso());
+    const files = { dataDir: await mkdtemp(join(tmpdir(), "spbe-ob-")), clock };
+    const qc = { samples: [{ weight_kg: 8, leak_ok: true }], agent_rep_name: "Budi", by };
+    await recordQc(db(), dispatch.visit, { ...qc, signature_png: PNG }, files);
+    const qcRows = (
+      await db().query<{ id: string }>("SELECT id FROM qc_samplings WHERE visit_id = $1", [
+        dispatch.visit,
+      ])
+    ).rows;
+
+    const unloadingOut = await outboxOf(unloading[0]?.id ?? "");
+    const qcOut = await outboxOf(qcRows[0]?.id ?? "");
+    expect(kinds(unloadingOut)).toEqual(["unloading_params"]);
+    expect(kinds(qcOut)).toEqual(["qc_samplings"]);
+    expect(qcOut[0]?.payload).not.toHaveProperty("agent_rep_name");
+    expect(qcOut[0]?.payload).not.toHaveProperty("signature_ref");
+  });
+
+  it("crews: a licence leaves one row without the number", async () => {
+    const id = await newCrew();
+    await setLicense(db(), id, { license_no: "1234567890123", license_valid_until: "2030-01-01" });
+    const rows = (await outboxOf(id)).filter((r) => r.kind === "crews");
+
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect(rows.at(-1)?.payload).not.toHaveProperty("license_no");
+    expect(rows.at(-1)?.payload.license_valid_until).toBe("2030-01-01");
+  });
+});
+
+describe("free text refuses HTML characters", () => {
+  it("refuses them in a company name, a document number, a QC name and a licence number", async () => {
+    const before = await outboxCount();
+    const refused = async (work: () => unknown) => refusal(Promise.resolve().then(work));
+    const results = [
+      await refused(() => parse(companyIn, { name: "PT <b>", kind: "AGENT" })),
+      await refused(() => parse(documentIn, doc("SPA'1"))),
+      await refused(() =>
+        parse(qcIn, {
+          samples: [{ weight_kg: 8, leak_ok: true }],
+          agent_rep_name: "A & B",
+          signature_png: PNG,
+        }),
+      ),
+      await refused(() => parse(licenseIn, { license_no: "B`1", license_valid_until: null })),
+    ];
+
+    expect(results).toEqual([UNSAFE, UNSAFE, UNSAFE, UNSAFE]);
+    expect(await outboxCount()).toBe(before);
+  });
+
+  it("still says INVALID_INPUT for other mistakes, and accepts plain text", () => {
+    expect(() => parse(companyIn, { name: "PT", kind: "AGENT" })).toThrowError("INVALID_INPUT");
+    expect(parse(companyIn, { name: "PT Biasa-1 (Persero)", kind: "AGENT" }).name).toBe(
+      "PT Biasa-1 (Persero)",
+    );
+  });
+});

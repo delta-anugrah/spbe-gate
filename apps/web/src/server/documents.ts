@@ -10,13 +10,14 @@ import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import type { NormalizePlate, Plate } from "./plates";
 import { theSite } from "./site";
+import { safeText } from "./text";
 
 const NUMBER_MAX = 50;
 const BULK = "LPG_BULK";
 
 export const documentIn = z.object({
   type: z.enum(["SPA", "LO", "DO", "SPP", "BPPK"]),
-  number: z.string().trim().min(1).max(NUMBER_MAX),
+  number: safeText(z.string().trim().min(1).max(NUMBER_MAX)),
   company_code: z.string().nullish(), // an SPA belongs to the company of its skid tank
   vehicle_plate: z.string().nullish(), // the skid tank of an SPA; optional for the others
   qty: z.number().positive(), // kg for bulk LPG, cylinders otherwise
