@@ -1,7 +1,7 @@
 # SPEC: Sync to the bpt cloud (contract v1, mirror)
 
-**Source of truth:** bpt repo `docs/superpowers/specs/2026-11-14-kontrak-spbe-v1.md` (payloads) and
-`2026-11-14-kontrak-perangkat-v1.md` (transport, activation, agent). This file mirrors the summary and the JSON
+**Source of truth:** the bpt repo's specs 2026-11-14-kontrak-spbe-v1 (payloads) and
+2026-11-14-kontrak-perangkat-v1 (transport, activation, agent), both under docs/superpowers/specs there. This file mirrors the summary and the JSON
 Schema for this repo; on any difference the bpt files win. Frozen v1, 2026-11-14; a change is a v2.
 
 This replaces SPEC-EDGE §8's uplink (`POST {central}/sync/ingest`): there is no spbe-gate central. The PC SPBE's
@@ -14,7 +14,7 @@ https://mesin.<domain>/api/method/bpt.spbe.kirim`, with its client certificate a
   `documents`, `crews` adds one `outbox` row **in the same SQL transaction** (web and edge alike): `kind` = the table
   name, `payload` = the row as the schema's `data` for its jenis: excluded keys left out, display fields added,
   decimals (`Numeric`) as JSON strings, uuids lowercase, timestamps ISO 8601 with zone, dates `YYYY-MM-DD`.
-- New migration: `outbox.seq bigserial`, strictly increasing.
+- New migration: a bigserial column `seq` on `outbox`, strictly increasing.
 - `updated_at` on those writes = `clock_timestamp()`, not `now()` (`func.now()` / SQL `now()` is the transaction
   start; two transactions on one row could store the later write with the earlier time, and the cloud keeps the
   newer `(updated_at, seq)`).
@@ -23,11 +23,14 @@ https://mesin.<domain>/api/method/bpt.spbe.kirim`, with its client certificate a
 - Never in a payload: `face_templates`/`embedding_enc`, `frame_ref`, `photo_ref(s)`, `signature_ref`, a crew's
   `name`, `license_no`, QC `agent_rep_name`, `pin_hash`, `notes` (the cloud answers `field-asing`).
 - Hand-off (the agent never touches PostgreSQL): spbe-edge serves a loopback-only HTTP hand-off on
-  `127.0.0.1:8471`, outside the web's `/api` proxy, `Authorization: Bearer <64 hex>` from a token file (0600, path
+  `127.0.0.1:8471`, outside the web's /api proxy, `Authorization: Bearer <64 hex>` from a token file (0600, path
   configurable). `GET /serah/v1/ambil?batas=1..500` -> `{"baris": [{"event_id", "seq", "kind", "payload"}]}`:
-  unsent rows (`sent_at IS NULL`) by `seq`, `kind` = contract `jenis`, `payload` = contract `data`.
-  `POST /serah/v1/tandai {"event_ids": [...]}` sets `sent_at = now()` (= handed over), idempotent. Errors 401, 422, 503. `attempts`, `gate_events`, `checklists` are no longer enqueued. Never a seq cursor or range: a bigserial is
-  taken at insert and committed later.
+  unsent rows (`sent_at IS NULL`) by `seq`, `kind` = the edge table name (`KINDS` in serah.py; the agent maps it to the
+  contract `jenis`, table below), `payload` = contract `data`. An unknown stored kind makes `ambil` answer 503
+  `SERAH_KIND` (a code bug only). `POST /serah/v1/tandai {"event_ids": [...]}` (1..500) sets `sent_at = now()`
+  (= handed over), idempotent. Errors 401, 422, 503 (a token file that is missing, open to group/other or not 64 hex
+  is 503 `SERAH_TOKEN_FILE`). `attempts`, `gate_events`, `checklists` are no longer enqueued. Never a seq cursor or
+  range: a bigserial is taken at insert and committed later.
 - One-off fill of existing rows, in order: `companies`, `vehicles`, `crews`, `documents`, `visits`, `transactions`,
   `overrides`, `unloading_params`, `qc_samplings`.
 
@@ -40,7 +43,7 @@ kind -> jenis: `visits` `visit`, `transactions` `transaksi`, `overrides` `overri
 <outbox.payload>}]}`, 1..500 items, at most 1 MB. Answer `{"message": {"versi": 1, "id": "<16 hex>", "hasil":
 [{"event_id", "hasil": "baru"|"sudah"|"tolak", "alasan"?}]}}`.
 
-The cloud upserts by `data.id` and keeps the greater `(updated_at, seq)`; equal or older is `sudah`. `site_id` is
+The cloud upserts by the id in `data` and keeps the greater `(updated_at, seq)`; equal or older is `sudah`. `site_id` is
 ignored (the SPBE comes from the PC's account). `bongkar`/`qc` need their visit at the cloud (`induk-tidak-ada`).
 Temporary codes (the agent retries with backoff): `batas-harian`, `bentrok`, `waktu-depan` (never permanent; NTP alarm; `updated_at` more than 5 min ahead of
 the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the PC, alarm).

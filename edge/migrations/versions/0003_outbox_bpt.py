@@ -187,8 +187,7 @@ BEGIN
       'SELECT outbox_uuid7(), %L, outbox_data(%L, id) FROM %I ORDER BY created_at, id', t, t, t);
   END LOOP;
 END $$""")
-    # Rows of the old shape and the edge-only kinds (attempts, gate_events, checklists) were never
-    # sent and nothing reads them now; the nine tables are filled again below in the new shape.
+    # Old-shape and edge-only rows were never sent and nothing reads them; the nine tables refill below.
     op.execute("UPDATE outbox SET sent_at = now() WHERE sent_at IS NULL")
     op.execute("SELECT outbox_isi_awal()")
 

@@ -26,6 +26,9 @@ central:
   downlink_master_interval_s: 60
   downlink_docs_interval_s: 15
 
+# Serah ke agen-lokasi: hanya 127.0.0.1. token_file = file 0600 berisi 64 hex (None = /serah/v1 jawab 503).
+serah: { port: 8471, token_file: null }
+
 lanes:
   - id: IN-1
     direction: IN # IN | OUT
@@ -218,11 +221,10 @@ OPENING → PASSING → tutup Visit (state=COMPLETED), buat Transaction GR/GI, d
 
 ### 4.3 Persistensi
 
-Setiap transisi → insert `gate_events` (`type=STATE_CHANGE`, from, to, reason, flags) + outbox.
-Satu event (bus atau tablet) = satu transaksi DB: barisnya, gate_events-nya dan outbox-nya bersama; bus baru menerima
-hasilnya (snapshot, alert, face/request, barrier/cmd) setelah commit. Outbox: kind = nama tabel (attempts, visits,
-gate_events, checklists, overrides, transactions), payload = isi baris saat itu (uuid dan Decimal sebagai teks), supaya
-pusat meng-upsert per id.
+Setiap transisi → insert `gate_events` (`type=STATE_CHANGE`, from, to, reason, flags); baris outbox ditulis trigger DB.
+Satu event (bus atau tablet) = satu transaksi DB: barisnya, gate_events-nya dan outbox-nya (dari trigger) bersama; bus
+baru menerima hasilnya (snapshot, alert, face/request, barrier/cmd) setelah commit. Outbox: lihat §8 (hanya sembilan
+tabel kontrak, kind = nama tabel, payload = `data` kontrak).
 Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya dibuat saat OPENING di lane IN.
 
 ### 4.4 Snapshot state (bus `state` + WS tablet)
@@ -379,18 +381,31 @@ Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2
 
 Semua POST tablet idempotent via header `Idempotency-Key`.
 
+**Serah /serah/v1 (app terpisah, bukan bagian /api):** satu proses `spbe-edge` menjalankan dua server uvicorn: API edge
+(`--port`, di belakang proxy web) dan serah di `127.0.0.1:{serah.port}` (8471), yang tidak pernah lewat proxy /api;
+port yang sama dengan `--port` ditolak saat start. `GET /serah/v1/ambil?batas=1..500` dan `POST /serah/v1/tandai`
+(§8), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503.
+
 ---
 
 ## 8. Sync (`edge/spbe_edge/sync/`)
 
-- **Outbox**: tabel `outbox(event_id PK, kind, payload jsonb, created_at, sent_at, attempts, last_error)`,
-  ditulis dalam transaksi DB yang sama dengan perubahan data.
-- **Uplink**: tiap `uplink_interval_s`, ambil ≤ 500 baris belum terkirim (urut created_at) →
-  `POST {central}/sync/ingest` `{site, events:[…]}` → server balas `accepted_ids[]` → set `sent_at`.
-  Retry exponential backoff s/d 5 menit. File foto di-upload terpisah `POST /sync/files` (multipart, by `frame_ref`).
-- **Downlink**: `GET /sync/master?since=<cursor>` (vehicles, tags, crews, agents, crew links,
-  face_templates terenkripsi) dan `GET /sync/documents?since=<cursor>`; upsert by `id`, simpan cursor di tabel `sync_state`.
-- Edge offline → semua validasi pakai data lokal; dashboard pusat menandai site "stale" jika heartbeat > 2 menit.
+- **Outbox**: tabel `outbox(event_id PK, seq bigserial, kind, payload jsonb, created_at, sent_at, attempts,
+last_error)`. Hanya sembilan tabel kontrak (`visits`, `transactions`, `overrides`, `unloading_params`,
+  `qc_samplings`, `vehicles`, `companies`, `documents`, `crews`) yang masuk: trigger DB (migrasi 0003) menulis satu
+  baris per INSERT/UPDATE dalam transaksi yang sama, `kind` = nama tabel, `payload` = `data` kontrak
+  (SPEC-SYNC-BPT). Logbook lokal (`attempts`, `gate_events`, `checklists`) tidak masuk outbox. Tidak ada
+  `BEFORE DELETE` guard: data dihapus lunak saja (`deleted_at`, lewat UPDATE), jadi tidak ada baris yang hilang tanpa
+  jejak; hapus keras lewat SQL langsung tidak tercatat.
+- **Uplink**: `agen-lokasi` mengambil baris dari serah `GET /serah/v1/ambil` (belum terkirim, urut `seq`; item
+  `{event_id, seq, kind, payload}`, `kind` = nama tabel, agen yang memetakannya ke `jenis` kontrak) dan menandainya
+  lewat `POST /serah/v1/tandai {"event_ids": [...]}` (`sent_at = now()`, idempoten; ditandai per event_id, tidak
+  pernah per rentang seq), lalu mengirim ke cloud bpt (`docs/SPEC-SYNC-BPT.md`). `KINDS` di serah.py = sembilan nama
+  itu; `kind` tersimpan di luar daftar membuat `ambil` menjawab 503 `SERAH_KIND` (bug kode saja). Token dari file 0600
+  (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
+  = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (README).
+- **Downlink**: tidak dipakai: data master dimasukkan di site.
+- Edge offline → semua validasi pakai data lokal; outbox menumpuk dan terkirim saat agen jalan lagi.
 
 ---
 

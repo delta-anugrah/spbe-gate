@@ -16,7 +16,6 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 - [ ] T-5 **Absen dicatat sebagai apa?** Halaman Uji Face ID (dulu Absen) hanya menampilkan hasil cek, belum menyimpan riwayat; pemilik (2026-11-05) menyebut fungsinya untuk menguji Face ID driver, jadi riwayat mungkin tidak perlu. Usul: catat setiap cek sebagai kejadian (attempt/gate_event, SPEC-DATA) supaya ikut tersinkron ke pusat
 - [ ] T-6 **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-7 **Integrasi kode:** `main` baru berisi blueprint; perbarui `main` dari `dev` (PR) saat siap
-- [ ] T-33 Halaman Proses (web) menulis parameter bongkar dan QC tanpa baris outbox, jadi belum ikut sync ke pusat (M8): tulis outbox di transaksi yang sama, seperti lajur gate (`edge/spbe_edge/db/outbox.py`, SPEC-EDGE §4.3)
 - [ ] T-8 **RFID di gate:** kapan mulai membaca tag dari reader di lajur (M2 `rfid_sim`, M7 Chainway UR4)? Kode tag sudah bisa didaftarkan di halaman Kendaraan
 - [ ] T-9 Open questions #1–#11, #14–#16: protokol Chainway UR4, format dokumen SPA/LO dari ERP, jumlah lajur, auto-close palang, retensi foto, hosting pusat, kg Good Received, penyimpanan tanda tangan QC, aturan kendaraan diblokir/KIR/SIM ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-10 **Tanda tangan QC** (OQ #15): belum ikut sync ke pusat, belum ada retensi, belum bisa dilihat ulang di tablet
@@ -34,7 +33,8 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 - [ ] T-21 **M4:** Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint tulis ([TASKS](TASKS.md))
 - [ ] T-22 **M6:** mode `camera_http` (ANPR on-camera lewat POST /anpr/hook/{lane}) ([TASKS](TASKS.md))
 - [ ] T-23 **M7:** driver RTSP, Modbus TCP, Chainway UR4, health per device ([TASKS](TASKS.md)); device sim RFID dan IO belum dipasang saat runtime (lajur digerakkan POST arrive/rfid/plate/leave dari halaman Gate, boleh untuk gate keeper), jadi batasi endpoint itu begitu alat asli terpasang
-- [ ] T-24 **M8:** sync edge ↔ pusat (outbox uplink, downlink master dan dokumen) ([TASKS](TASKS.md))
+- [ ] T-24 **M8:** sync edge ↔ cloud bpt: sisi spbe-gate (outbox lengkap + serah) sudah jalan; sisa `agen-lokasi` (Fase 3) dan bukti ujung ke ujung dengan bpt.spbe.kirim (langkah 4 Task 5, pengirim dev: python -m spbe_edge.sync.kirim_bpt, setelah bpt punya method itu) ([TASKS](TASKS.md))
+- [ ] T-40 Outbox: tidak ada guard `BEFORE DELETE` (hapus keras lewat SQL tidak tercatat), `outbox_waktu` berlabel IMMUTABLE padahal `to_char` STABLE (migrasi baru bila perlu), dan `kind` tersimpan di luar `KINDS` membuat `ambil` 503 (bug kode saja) (SPEC-EDGE §8, SPEC-DATA)
 - [ ] T-25 **M9:** API pusat (sync, admin, KPI, RBAC, ERP mock) ([TASKS](TASKS.md))
 - [ ] T-26 **M10:** dashboard pusat (app kedua di `apps/`, mengikuti `apps/web`) + data demo 7 hari ([TASKS](TASKS.md))
 - [ ] T-27 **M11:** hardening & deploy (compose prod, backup, TLS, metrics, runbook) ([TASKS](TASKS.md))

@@ -29,6 +29,39 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-14 · edge · Outbox lengkap untuk cloud bpt dan serah ke agen-lokasi (branch feat/outbox-bpt)
+
+**1. Result**
+
+- Migrasi 0003: kolom seq di `outbox`, trigger DB di sembilan tabel kontrak menulis baris outbox berbentuk `data` kontrak (web, edge, api/face.py, seed ikut tanpa kode tambahan) dan mengisi `updated_at = clock_timestamp()`; baris lama diisi sekali berurutan companies sampai qc_samplings. `attempts`, `gate_events`, `checklists` tidak masuk outbox lagi.
+- Teks bebas menolak `< > " ' & \`` (`UNSAFE_TEXT`) di edge dan web; override mencatat petugasnya.
+- Serah /serah/v1/ambil dan /tandai di `127.0.0.1:8471` (`edge/spbe_edge/serah.py`, `kind` = nama tabel, `KINDS`), server kedua di proses `spbe-edge` (port API edge terpisah), token dari file 0600 (dev: .devdata/serah-token).
+- Pengirim dev python -m spbe_edge.sync.kirim_bpt (hanya pustaka standar): memetakan nama tabel ke `jenis` kontrak, `tandai` hanya `baru` dan `sudah`, berhenti di kode sementara; kind tak dikenal dilewati tanpa ack dan dihitung (`lewati`).
+- Catatan yang ditunda dari review: tidak ada guard `BEFORE DELETE` (hapus lunak saja), `outbox_waktu` IMMUTABLE padahal STABLE (tidak berdampak), `kind` tersimpan tak dikenal = `ambil` 503 (bug kode saja); semuanya di TODO T-40.
+- Docs: SPEC-EDGE §1, §4.3, §7, §8, SPEC-DATA, SPEC-SYNC-BPT (hand-off: `kind` = nama tabel), ARCHITECTURE, README, TODO (T-33 selesai, T-24 dan T-40).
+
+**2. Tests**
+
+| Check                                                                     | Result                                                                                         |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `make test-edge`                                                          | pass: 354 test (4 baru untuk pengirim)                                                         |
+| `vitest run packages/core/src/http/ssrf.test.ts -t "rebinds to loopback"` | gagal juga di `dev` (worktree bersih): `UNAVAILABLE` bukan `VALIDATION`; bukan dari branch ini |
+| langkah 4 Task 5 (ujung ke ujung dengan bpt)                              | belum dites: method bpt.spbe.kirim belum ada di bpt                                            |
+
+**3. Needed from you**
+
+- [ ] Sebelum agen pertama jalan di PC yang sudah punya data: cari teks tersimpan berisi `<` atau `>` di kolom teks sembilan tabel (mis. `SELECT code, name FROM companies WHERE name ~ '[<>]'`, ulangi per kolom teks) dan betulkan lewat form; cloud menolaknya selamanya (`teks-tidak-aman`).
+- [ ] Setelah bpt punya method bpt.spbe.kirim dan bpt.spbe.siapkan_uji: jalankan bukti ujung ke ujung (rencana Task 5 langkah 4; edge dengan `EDGE_PROCESS_PORT=8011 make up` karena port 8001 dipakai bench bpt) dan catat hasilnya di sini.
+
+**4. Next**
+
+- Bukti ujung ke ujung dengan bpt.
+- `agen-lokasi` (Fase 3) memakai serah ini.
+
+**Decisions**
+
+- Serah memberi `kind` = nama tabel (bukan `jenis`): pemetaan ke kontrak ada di agen, jadi serah tidak bergantung pada kontrak.
+
 ## 2026-11-06 · web · Tombol nyala/mati kamera di Gate (branch fix/gate-camera-switch)
 
 **1. Result**
@@ -757,7 +790,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - `edge/spbe_edge/orchestrator/controller.py`: satu controller per lajur, menggantikan service di `edge/spbe_edge/api/lanes.py` (sekarang hanya HTTP). Input dari tablet dan dari bus (rfid, loop, anpr, face); timeout berjalan di jam edge.
-- Satu event = satu transaksi DB: attempt, visit, gate_events, checklist, override, transaksi GR/GI dan outbox-nya bersama (`edge/spbe_edge/db/outbox.py`: kind = tabel, payload = isi baris). Gagal di tengah: tidak ada yang tercatat, lajur kembali ke keadaan sebelumnya.
+- Satu event = satu transaksi DB: attempt, visit, gate_events, checklist, override, transaksi GR/GI dan outbox-nya bersama (waktu itu dari kode edge/spbe_edge/db/outbox.py, sejak 2026-11-14 dari trigger DB: kind = tabel, payload = isi baris). Gagal di tengah: tidak ada yang tercatat, lajur kembali ke keadaan sebelumnya.
 - Bus: snapshot `state` (retained, sama dengan GET /lanes/{lane} + `attempt_id`), alert saat HOLD dan BARRIER_STUCK, face/request, barrier/cmd; semuanya setelah commit.
 - Cek wajah dan baca plat jadi service bus: `edge/spbe_edge/vision/face/service.py` (M5 selesai), `edge/spbe_edge/vision/anpr/service.py` (publish `anpr`, M6).
 - 16 skenario SPEC-EDGE §9 di `edge/tests/scenarios/`, runner `edge/spbe_edge/sim/scenario.py` (device sim, jam palsu, menunggu DB nyata tiap 0,1 s), `tools/sim.py run <skenario>` untuk demo.

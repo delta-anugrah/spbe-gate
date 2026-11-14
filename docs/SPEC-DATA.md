@@ -43,16 +43,26 @@ Enum disimpan sebagai `text` + CHECK constraint.
 
 ## Edge-only
 
-| Tabel        | Kolom                                                                        |
-| ------------ | ---------------------------------------------------------------------------- |
-| `outbox`     | event_id PK, kind, payload jsonb, created_at, sent_at?, attempts, last_error |
-| `sync_state` | key PK (`master_cursor`, `docs_cursor`), value, updated_at                   |
+| Tabel        | Kolom                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `outbox`     | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error |
+| `sync_state` | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                           |
+
+Outbox (migrasi 0003): hanya sembilan tabel kontrak (`companies`, `vehicles`, `crews`, `documents`, `visits`,
+`transactions`, `overrides`, `unloading_params`, `qc_samplings`) yang masuk, lewat trigger AFTER INSERT OR UPDATE per
+tabel (fungsi `outbox_data(kind, id)` membangun `data` kontrak, `docs/SPEC-SYNC-BPT.md`), jadi web, edge, api/face.py
+dan seed ikut tanpa kode tambahan. Trigger BEFORE di sembilan tabel itu mengisi `updated_at = clock_timestamp()`
+(bukan `now()`). `kind` = nama tabel; `attempts`, `gate_events`, `checklists` tidak masuk outbox lagi. `seq`
+hanya untuk urutan; penanda terkirim per `event_id`. Isi awal (`outbox_isi_awal`) memasukkan baris yang sudah ada
+(termasuk yang dihapus lunak) berurutan companies, vehicles, crews, documents, visits, transactions, overrides,
+unloading_params, qc_samplings. Fungsi `outbox_waktu` dideklarasikan IMMUTABLE padahal `to_char` bersifat STABLE:
+tidak dipakai di indeks atau kolom generated, jadi tidak berdampak; perbaikan (STABLE) hanya lewat migrasi baru.
 
 ## Index penting
 
 - `vehicles(plate_key)`, `rfid_tags(epc)`, `documents(site_id, type, status, valid_to)`
 - `visits(site_id, state)`, `visits(vehicle_id, state)`, `gate_events(attempt_id, ts)`
-- `outbox(sent_at) WHERE sent_at IS NULL`
+- `outbox(seq) WHERE sent_at IS NULL`
 
 ## Retensi
 
