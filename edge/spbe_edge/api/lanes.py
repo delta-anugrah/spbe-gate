@@ -5,15 +5,17 @@ if the ANPR misses, the plate; the barrier is simulated."""
 
 import asyncio
 import re
+import uuid
 from collections.abc import Awaitable
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from spbe_edge.api import face as face_api
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.orchestrator.controller import LaneController, Refused
+from spbe_edge.text import aman
 from spbe_edge.topics import LaneSnapshot
 from spbe_edge.vision.anpr.pipeline import read_frame
 from spbe_edge.vision.anpr.plate_rules import normalize
@@ -181,10 +183,18 @@ async def checklist(lane_id: str, body: ChecklistIn, svc: Svc) -> LaneSnapshot:
 
 
 @router.post("/{lane_id}/override")
-async def override(lane_id: str, body: OverrideIn, svc: Svc) -> LaneSnapshot:
-    """The gate keeper's answer to a HOLD, with the reason (SPEC-EDGE §4.1)."""
+async def override(
+    lane_id: str,
+    body: OverrideIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> LaneSnapshot:
+    """The gate keeper's answer to a HOLD, with the reason (SPEC-EDGE §4.1). The web proxy sets
+    x-staff-id from the signed-in session."""
+    if not aman(body.reason):
+        raise HTTPException(422, {"reason": "UNSAFE_TEXT"})
     lane = _lane(svc, lane_id)
-    return await _answer(lane, lane.override(body.action, body.reason))
+    return await _answer(lane, lane.override(body.action, body.reason, x_staff_id))
 
 
 @router.post("/{lane_id}/retry-face")

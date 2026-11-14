@@ -4,7 +4,11 @@ and a fake clock against the seeded DB, then held to its `expect`."""
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from test_outbox import sent, valid
 
+from spbe_edge.db import models as m
 from spbe_edge.sim.scenario import Played, differences
 
 SCENARIOS = Path(__file__).parent / "scenarios"
@@ -30,6 +34,24 @@ REQUIRED = {  # SPEC-EDGE §9 but offline_then_sync, which comes with the sync (
 
 def test_every_scenario_the_spec_asks_for_is_there() -> None:
     assert {p.stem for p in SCENARIOS.glob("*.yaml")} == REQUIRED
+
+
+async def test_documents_in_use_and_consumed_reach_the_outbox(
+    run_scenario: Played, db: async_sessionmaker[AsyncSession]
+) -> None:
+    # exit_receiving_happy lets the skid tank in first (its SPA goes IN_USE), then out (CONSUMED)
+    await run_scenario(SCENARIOS / "exit_receiving_happy.yaml")
+
+    async with db() as s:
+        doc = await s.scalar(
+            select(m.Document).where(m.Document.type == "SPA", m.Document.status == "CONSUMED")
+        )
+        assert doc is not None
+        payloads = [r.payload for r in await sent(s, "documents", doc.id)]
+    statuses = [p["status"] for p in payloads]
+    assert statuses.index("IN_USE") < statuses.index("CONSUMED") and statuses[-1] == "CONSUMED"
+    for p in payloads:
+        valid("dokumen", p)
 
 
 @pytest.mark.parametrize("name", sorted(REQUIRED))

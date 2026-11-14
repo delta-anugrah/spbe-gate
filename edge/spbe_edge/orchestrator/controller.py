@@ -34,6 +34,7 @@ from spbe_edge.db.models import (
     QcSampling,
     Transaction,
     UnloadingParam,
+    User,
     Vehicle,
     Visit,
 )
@@ -187,7 +188,7 @@ class LaneController:
             save,
         )
 
-    async def override(self, action: str, reason: str) -> None:
+    async def override(self, action: str, reason: str, user_id: uuid.UUID | None = None) -> None:
         """The gate keeper's answer to a HOLD (SPEC-EDGE §4.1): allow or reject, with the reason."""
 
         def check(m: LaneIn) -> None:
@@ -198,8 +199,13 @@ class LaneController:
         async def save(s: AsyncSession) -> None:
             _, lane_id = await self._db_ids(s)
             code = self.machine.hold
+            user = await s.get(User, user_id) if user_id else None  # an unknown id stays empty
             row = Override(
-                attempt_id=self.attempt_id, hold_code=code, action=action.upper(), reason=reason
+                attempt_id=self.attempt_id,
+                user_id=user.id if user else None,
+                hold_code=code,
+                action=action.upper(),
+                reason=reason,
             )
             step = GateEvent(
                 attempt_id=self.attempt_id,

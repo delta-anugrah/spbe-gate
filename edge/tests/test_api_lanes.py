@@ -17,6 +17,7 @@ import pytest
 from helpers import ListSource, Scripted, textured
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from test_outbox import sent
 
 from spbe_edge.api import face as face_api
 from spbe_edge.api import lanes as lanes_api
@@ -187,6 +188,67 @@ async def test_an_unknown_tag_holds_until_the_gate_keeper_rejects_it(gate: Gate)
     assert attempt is not None and override is not None
     assert (attempt.outcome, visit) == ("REJECTED", None)
     assert (override.hold_code, override.action) == ("VEHICLE_UNKNOWN", "REJECT")
+
+
+async def _hold(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": "E2800000DEADBEEF"})  # nobody's tag
+    await gate.until("HOLD")
+
+
+async def _gate_keeper(gate: Gate) -> m.User:
+    async with gate.db() as s, s.begin():
+        site_id = await s.scalar(select(m.Lane.site_id).where(m.Lane.code == "IN-1"))
+        user = m.User(code="GK-001", name="Gate", role="GATE_KEEPER", site_id=site_id, pin_hash="x")
+        s.add(user)
+    return user
+
+
+async def test_override_records_the_gate_keeper(gate: Gate) -> None:
+    user = await _gate_keeper(gate)
+    await _hold(gate)
+
+    r = await gate.http.post(
+        "/api/lanes/IN-1/override",
+        json={"action": "reject", "reason": "tidak terdaftar"},
+        headers={"x-staff-id": str(user.id)},
+    )
+
+    assert r.status_code == 200, r.text
+    async with gate.db() as s:
+        override = await s.scalar(select(m.Override))
+        assert override is not None
+        payload = (await sent(s, "overrides", override.id))[-1].payload
+    assert override.user_id == user.id
+    assert payload["user_code"] == "GK-001"
+
+
+async def test_override_unknown_staff_stays_empty(gate: Gate) -> None:
+    await _hold(gate)
+
+    r = await gate.http.post(
+        "/api/lanes/IN-1/override",
+        json={"action": "reject", "reason": "tidak terdaftar"},
+        headers={"x-staff-id": str(uuid.uuid4())},
+    )
+
+    assert r.status_code == 200, r.text
+    async with gate.db() as s:
+        override = await s.scalar(select(m.Override))
+    assert override is not None and override.user_id is None
+
+
+async def test_override_reason_refuses_unsafe_text(gate: Gate) -> None:
+    await _hold(gate)
+
+    r = await gate.http.post(
+        "/api/lanes/IN-1/override",
+        json={"action": "reject", "reason": "Plat tidak <terbaca> sama"},
+    )
+
+    assert (r.status_code, r.json()["detail"]) == (422, {"reason": "UNSAFE_TEXT"})
+    async with gate.db() as s:
+        assert await s.scalar(select(m.Override)) is None
 
 
 async def test_a_failed_checklist_keeps_the_gate_shut(gate: Gate) -> None:
