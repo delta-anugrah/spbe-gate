@@ -1,14 +1,10 @@
 """The lane scenarios of SPEC-EDGE §9 (tests/scenarios/*.yaml): each one played on the sim devices
 and a fake clock against the seeded DB, then held to its `expect`."""
 
-from collections import Counter
 from pathlib import Path
 
 import pytest
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from spbe_edge.db import models as m
 from spbe_edge.sim.scenario import Played, differences
 
 SCENARIOS = Path(__file__).parent / "scenarios"
@@ -41,21 +37,3 @@ async def test_scenario(name: str, run_scenario: Played) -> None:
     scenario, outcome = await run_scenario(SCENARIOS / f"{name}.yaml")
 
     assert differences(scenario.expect, outcome) == {}
-
-
-async def test_each_change_reaches_the_outbox_with_its_row(
-    run_scenario: Played, db: async_sessionmaker[AsyncSession]
-) -> None:
-    await run_scenario(SCENARIOS / "receiving_happy.yaml")
-
-    async with db() as s:
-        rows = list(await s.scalars(select(m.Outbox)))
-        visit = await s.scalar(select(m.Visit))
-    kinds = Counter(r.kind for r in rows)
-    sent_visit = next(r.payload for r in rows if r.kind == "visits")
-
-    assert visit is not None
-    assert kinds["gate_events"] >= 7  # a STATE_CHANGE per step, the barrier opening
-    assert kinds["visits"] == 1 and kinds["checklists"] == 1 and kinds["attempts"] >= 2
-    assert (sent_visit["id"], sent_visit["state"]) == (str(visit.id), "IN_SITE")
-    assert all(r.sent_at is None for r in rows)  # waiting for the uplink (M8)

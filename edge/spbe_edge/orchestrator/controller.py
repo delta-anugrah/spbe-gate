@@ -2,7 +2,8 @@
 (lane_in.py, lane_out.py) on what the devices and services publish on the bus and what the tablet
 sends, and carries out its effects: the DB lookups, the face request, the visit (opened at IN,
 closed at OUT with its Good Received / Good Issue), the barrier. One event is one DB transaction
-holding its rows, its logbook steps (gate_events) and their outbox events; the bus hears what
+holding its rows and its logbook steps (gate_events); the DB triggers of the nine contract
+tables write their outbox rows in that same transaction (migration 0003); the bus hears what
 came of it once committed: the lane's snapshot, alerts, the face request, the barrier command."""
 
 import asyncio
@@ -25,7 +26,6 @@ from spbe_edge.config import LaneConfig, Settings
 from spbe_edge.db import repo
 from spbe_edge.db.models import (
     Attempt,
-    Base,
     Checklist,
     Crew,
     Document,
@@ -37,7 +37,6 @@ from spbe_edge.db.models import (
     Vehicle,
     Visit,
 )
-from spbe_edge.db.outbox import enqueue
 from spbe_edge.orchestrator import lane_out
 from spbe_edge.orchestrator.lane_in import (
     FACE_HOLDS,
@@ -181,7 +180,6 @@ class LaneController:
                 notes=notes,
             )
             s.add(row)
-            await enqueue(s, row)
 
         await self.act(
             lambda m, now: m.checklist(now, apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok),
@@ -211,7 +209,6 @@ class LaneController:
                 ts=self.clock.now(),
             )
             s.add_all([row, step])
-            await enqueue(s, row, step)
 
         await self.act(lambda m, now: m.override(now, action, reason), check, save)
 
@@ -367,19 +364,15 @@ class LaneController:
     async def _log(self, s: AsyncSession, t: Transition) -> None:
         _, lane_id = await self._db_ids(s)
         m, now = self.machine, self.clock.now()
-        rows: list[Base] = []
         if t.before is State.IDLE:  # a vehicle at the gate: a new attempt
             attempt = Attempt(lane_id=lane_id, started_at=now)
             s.add(attempt)
             await s.flush()
             self.attempt_id, self._attempt_vehicle, self._stuck_told = attempt.id, None, False
-            rows.append(attempt)
         if m.vehicle is not None and m.vehicle.id != self._attempt_vehicle:
             known = await s.get(Attempt, self.attempt_id)
             assert known is not None
             known.vehicle_id = self._attempt_vehicle = m.vehicle.id
-            if known not in rows:
-                rows.append(known)
         step = GateEvent(
             attempt_id=self.attempt_id,
             lane_id=lane_id,
@@ -388,7 +381,6 @@ class LaneController:
             ts=now,
         )
         s.add(step)
-        await enqueue(s, *rows, step)
         if t.after is State.HOLD and t.reason is not None:
             alert = Alert(ts=now, code=t.reason, message=f"held: {t.reason}", severity="warning")
             self._send(ALERT, alert)
@@ -440,7 +432,6 @@ class LaneController:
         await s.flush()
         step = self._barrier_step(lane_id, visit.id, now)
         s.add(step)
-        await enqueue(s, visit, step)
         self._open_barrier("IN")
         return visit.id
 
@@ -452,24 +443,19 @@ class LaneController:
         """Visit COMPLETED, its document CONSUMED, the GR (kg) / GI (cylinders); the gate opens."""
         _, lane_id = await self._db_ids(s)
         now, v = self.clock.now(), e.visit
-        rows: list[Base] = []
         if v is not None:
             visit = await s.get(Visit, v.id)
             assert visit is not None
             visit.state, visit.gate_out_at, visit.out_attempt_id = "COMPLETED", now, self.attempt_id
             visit.flags = [*visit.flags, *(f for f in e.flags if f not in visit.flags)]
-            rows.append(visit)
             if e.qty is not None:
-                received = _transaction(v, e.qty)
-                s.add(received)
-                rows.append(received)
+                s.add(_transaction(v, e.qty))
             if v.document is not None:
                 await s.execute(
                     update(Document).where(Document.id == v.document.id).values(status="CONSUMED")
                 )
         step = self._barrier_step(lane_id, v.id if v else None, now)
         s.add(step)
-        await enqueue(s, *rows, step)
         self._open_barrier("OUT")
         return v.id if v else None
 
@@ -481,7 +467,6 @@ class LaneController:
             e.outcome,
             list(e.flags),
         )
-        await enqueue(s, attempt)
         self.attempt_id = None
         self.barrier = "closed"  # it closes by itself once the loop is clear (§3.4, OQ #4)
 
