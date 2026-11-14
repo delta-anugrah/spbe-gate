@@ -2,22 +2,20 @@
 bpt contract's `data` shape, written by DB triggers in the same transaction as the row itself."""
 
 import asyncio
-import json
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-import jsonschema
 import pytest
+from helpers import JENIS, valid
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.db import models as m
 from spbe_edge.sim.scenario import Played
 
-SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "spbe-kirim-v1.json").read_text())
 EXCLUDED = {
     "face_templates",
     "embedding_enc",
@@ -30,18 +28,6 @@ EXCLUDED = {
     "pin_hash",
     "payload",
     "notes",
-}
-# table -> contract jenis (the hand-off of Task 4 keeps the same map in spbe_edge/serah.py)
-JENIS = {
-    "visits": "visit",
-    "transactions": "transaksi",
-    "overrides": "override",
-    "unloading_params": "bongkar",
-    "qc_samplings": "qc",
-    "vehicles": "kendaraan",
-    "companies": "perusahaan",
-    "documents": "dokumen",
-    "crews": "awak",
 }
 CONTRACT_ORDER = [
     "companies",
@@ -56,13 +42,6 @@ CONTRACT_ORDER = [
 ]
 T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
 Sessions = async_sessionmaker[AsyncSession]
-
-
-def valid(jenis: str, data: dict[str, Any]) -> None:
-    """One item through the contract's schema (Draft202012Validator, the $defs of the file)."""
-    event_id = "019a8f3e-7c11-7a2b-9d1e-3f5a6b7c8d90"
-    item = {"event_id": event_id, "seq": 1, "jenis": jenis, "data": data}
-    jsonschema.Draft202012Validator(SCHEMA).validate({"versi": 1, "kejadian": [item]})
 
 
 async def sent(s: AsyncSession, kind: str, row_id: uuid.UUID) -> list[m.Outbox]:

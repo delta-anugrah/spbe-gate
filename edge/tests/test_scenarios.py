@@ -4,9 +4,10 @@ and a fake clock against the seeded DB, then held to its `expect`."""
 from pathlib import Path
 
 import pytest
+from helpers import valid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from test_outbox import sent, valid
+from test_outbox import sent
 
 from spbe_edge.db import models as m
 from spbe_edge.sim.scenario import Played, differences

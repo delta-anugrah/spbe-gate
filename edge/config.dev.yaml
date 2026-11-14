@@ -16,6 +16,9 @@ central:
   downlink_master_interval_s: 60
   downlink_docs_interval_s: 15
 
+# Relative to the repo root; tools/dev.py writes the file (64 hex, 0600).
+serah: { port: 8471, token_file: .devdata/serah-token }
+
 lanes:
   - id: IN-1
     direction: IN

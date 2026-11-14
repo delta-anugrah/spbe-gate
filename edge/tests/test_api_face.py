@@ -13,10 +13,10 @@ import cv2
 import httpx
 import numpy as np
 import pytest
-from helpers import ListSource, Scripted, face_box, textured
+from helpers import ListSource, Scripted, face_box, textured, valid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from test_outbox import EXCLUDED, sent, valid
+from test_outbox import EXCLUDED, sent
 
 from spbe_edge.api import face as face_api
 from spbe_edge.api.app import create_app

@@ -9,8 +9,8 @@ next to the web app (make web-dev), which serves the pages.
 (Windows: edge\\.venv\\Scripts\\python instead of edge/.venv/bin/python.)
 
 Local data lives in .devdata/ (gitignored): pg/ (PostgreSQL via pgserver, keeps running between
-runs), face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set) and signatures/
-(QC).
+runs), face.key (a dev FACE_TEMPLATE_KEY, used unless the variable is already set), serah-token
+(the bearer token of the hand-off on 127.0.0.1:8471) and signatures/ (QC).
 """
 
 import argparse
@@ -22,7 +22,6 @@ import sys
 from pathlib import Path
 
 import pgserver
-import uvicorn
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import func, select, text
@@ -33,6 +32,7 @@ from spbe_edge.config import load_config
 from spbe_edge.db.models import Site
 from spbe_edge.db.seed import load_seed_file
 from spbe_edge.db.url import alembic_url, with_database
+from spbe_edge.main import serve
 from spbe_edge.vision.face.crypto import load_face_key
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +47,14 @@ def face_key(data: Path) -> bytes:
     if not path.exists():  # dev only; on a site the key comes from the environment
         path.write_bytes(base64.b64encode(os.urandom(32)))
     return base64.b64decode(path.read_bytes())
+
+
+def serah_token(data: Path) -> None:
+    """Dev token for the hand-off (config.dev.yaml's serah.token_file): 64 hex, owner only."""
+    path = data / "serah-token"
+    if not path.exists():
+        path.write_text(os.urandom(32).hex())
+    path.chmod(0o600)
 
 
 async def prepare(server_url: str, key: bytes) -> str:
@@ -97,6 +105,7 @@ def main() -> int:
 
     server = pgserver.get_server(args.data / "pg", cleanup_mode=None)
     key = face_key(args.data)
+    serah_token(args.data)
     url = asyncio.run(
         prepare(str(server.get_uri()).replace("postgresql://", "postgresql+asyncpg://", 1), key)
     )
@@ -114,9 +123,7 @@ def main() -> int:
     print(
         f"Proses edge: http://127.0.0.1:{args.port}/api; halaman: make web-dev  (Ctrl+C: berhenti)"
     )
-    uvicorn.run(
-        "spbe_edge.api.app:create_app_from_env", factory=True, host="127.0.0.1", port=args.port
-    )
+    serve(args.port)
     return 0
 
 

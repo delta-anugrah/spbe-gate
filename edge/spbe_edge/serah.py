@@ -1,0 +1,114 @@
+"""Hand-off of the outbox to agen-lokasi, which posts it to the bpt cloud (SPEC-SYNC-BPT).
+Rows go out as stored: `kind` is the table name, `payload` the contract data.
+
+Served on its own loopback port, never under the web's `/api` proxy: only a process on this PC can
+reach it, and it still needs the bearer token. The agent never touches PostgreSQL. Rows are marked
+by event_id, never by a seq range: a seq is taken at insert but committed later, so a row with a
+lower seq can appear after higher ones were already handed over."""
+
+import hmac
+import os
+import re
+import uuid
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from spbe_edge.db import models as m
+
+# The outbox kinds are the edge table names; the site agent maps them to the contract's jenis.
+KINDS = frozenset(
+    {
+        "visits",
+        "transactions",
+        "overrides",
+        "unloading_params",
+        "qc_samplings",
+        "vehicles",
+        "companies",
+        "documents",
+        "crews",
+    }
+)
+MAX_BATCH = 500
+_HEX64 = re.compile(rb"[0-9a-f]{64}")
+_BEARER = re.compile(r"Bearer ([0-9a-f]{64})")
+
+
+class Tandai(BaseModel):
+    event_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BATCH)
+
+
+def _refuse(status: int, reason: str) -> HTTPException:
+    return HTTPException(status_code=status, detail={"reason": reason})
+
+
+def _read_token(path: str | None) -> bytes:
+    """The token file's content, or 503: no setting, unreadable, open to group/other, not 64 hex."""
+    if not path:
+        raise _refuse(503, "SERAH_TOKEN_FILE")
+    try:
+        with open(path, "rb") as f:
+            mode = os.fstat(f.fileno()).st_mode  # on the open file: no swap between check and read
+            data = f.read(1024).strip()
+    except OSError:
+        raise _refuse(503, "SERAH_TOKEN_FILE") from None
+    if mode & 0o077 or not _HEX64.fullmatch(data):
+        raise _refuse(503, "SERAH_TOKEN_FILE")
+    return data
+
+
+def create_serah_app(
+    sessions: async_sessionmaker[AsyncSession], token_file: str | None
+) -> FastAPI:
+    def authorize(authorization: Annotated[str | None, Header()] = None) -> None:
+        expected = _read_token(token_file)  # on every request: a rotated token applies at once
+        found = _BEARER.fullmatch(authorization or "")
+        if not found or not hmac.compare_digest(found.group(1).encode(), expected):
+            raise _refuse(401, "SERAH_TOKEN")
+
+    router = APIRouter(prefix="/serah/v1", dependencies=[Depends(authorize)])
+
+    @router.get("/ambil")
+    async def ambil(
+        batas: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_BATCH,
+    ) -> dict[str, list[dict[str, Any]]]:
+        async with sessions() as s:
+            rows = await s.execute(
+                select(m.Outbox.event_id, m.Outbox.seq, m.Outbox.kind, m.Outbox.payload)
+                .where(m.Outbox.sent_at.is_(None))
+                .order_by(m.Outbox.seq)
+                .limit(batas)
+            )
+            baris = rows.all()
+        if any(r.kind not in KINDS for r in baris):
+            raise _refuse(503, "SERAH_KIND")  # a server bug: only the nine kinds are written
+        return {
+            "baris": [
+                {
+                    "event_id": str(r.event_id),
+                    "seq": r.seq,
+                    "kind": r.kind,
+                    "payload": r.payload,
+                }
+                for r in baris
+            ]
+        }
+
+    @router.post("/tandai")
+    async def tandai(body: Tandai) -> dict[str, int]:
+        async with sessions() as s, s.begin():
+            done = await s.scalars(
+                update(m.Outbox)
+                .where(m.Outbox.sent_at.is_(None), m.Outbox.event_id.in_(body.event_ids))
+                .values(sent_at=func.now())
+                .returning(m.Outbox.event_id)
+            )
+            return {"ditandai": len(done.all())}
+
+    app = FastAPI(title="SPBE Gate serah", docs_url=None, redoc_url=None, openapi_url=None)
+    app.include_router(router)
+    return app

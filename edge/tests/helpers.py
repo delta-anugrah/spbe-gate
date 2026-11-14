@@ -1,13 +1,39 @@
 """Shared test helpers: synthetic frames, scripted face models, a list frame source, ANPR config."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
+import jsonschema
 import numpy as np
 
 from spbe_edge.config import AnprConfig, FaceConfig
 from spbe_edge.vision.face.base import Embedding, FaceBox, FaceEngine, Image
+
+SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "spbe-kirim-v1.json").read_text())
+# outbox kind (table) -> contract jenis; the site agent's map, here the oracle of the schema checks
+JENIS = {
+    "visits": "visit",
+    "transactions": "transaksi",
+    "overrides": "override",
+    "unloading_params": "bongkar",
+    "qc_samplings": "qc",
+    "vehicles": "kendaraan",
+    "companies": "perusahaan",
+    "documents": "dokumen",
+    "crews": "awak",
+}
+
+
+def valid(jenis: str, data: dict[str, Any]) -> None:
+    """One item through the contract's schema (Draft202012Validator, the $defs of the file)."""
+    event_id = "019a8f3e-7c11-7a2b-9d1e-3f5a6b7c8d90"
+    item = {"event_id": event_id, "seq": 1, "jenis": jenis, "data": data}
+    jsonschema.Draft202012Validator(SCHEMA).validate({"versi": 1, "kejadian": [item]})
+
 
 ANPR_CFG = AnprConfig.model_validate(
     {

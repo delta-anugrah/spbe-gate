@@ -54,6 +54,11 @@ class CentralConfig(_Section):
     downlink_docs_interval_s: PositiveFloat
 
 
+class SerahConfig(_Section):
+    port: PositiveInt = 8471  # loopback only; agen-lokasi's hand-off (spbe_edge/serah.py)
+    token_file: str | None = None  # 0600 file holding 64 hex; None makes /serah/v1 answer 503
+
+
 class RfidBinding(_Section):
     reader: str
     antenna: PositiveInt
@@ -167,6 +172,7 @@ class Settings(BaseSettings):
     site: SiteConfig
     db: DbConfig
     central: CentralConfig
+    serah: SerahConfig = SerahConfig()
     lanes: list[LaneConfig] = Field(min_length=1)
     devices: DevicesConfig
     timeouts: TimeoutsConfig
