@@ -115,7 +115,9 @@ def satu_putaran(
     if gerbang:
         headers["X-BPT-Gerbang-Mesin"] = gerbang
     if sertifikat:
-        headers["X-BPT-Sertifikat"] = urllib.parse.quote(sertifikat, safe="")
+        # a PEM, or bpt's siapkan_uji `.sertifikat` file, which is already escaped; a PEM has no %
+        pem = urllib.parse.unquote(sertifikat)
+        headers["X-BPT-Sertifikat"] = urllib.parse.quote(pem, safe="")
     answer = _call(
         f"{bpt}/api/method/bpt.spbe.kirim", headers, {"versi": 1, "kejadian": items}
     )

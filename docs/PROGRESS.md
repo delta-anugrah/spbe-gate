@@ -44,18 +44,19 @@ Newest first. Every entry follows this format:
 
 | Check                                                                     | Result                                                                                         |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `make test-edge`                                                          | pass: 354 test (4 baru untuk pengirim)                                                         |
+| `make test-edge`                                                          | pass: 358 test (8 untuk pengirim)                                                              |
 | `vitest run packages/core/src/http/ssrf.test.ts -t "rebinds to loopback"` | gagal juga di `dev` (worktree bersih): `UNAVAILABLE` bukan `VALIDATION`; bukan dari branch ini |
-| langkah 4 Task 5 (ujung ke ujung dengan bpt)                              | belum dites: method bpt.spbe.kirim belum ada di bpt                                            |
+| langkah 4 Task 5 (ujung ke ujung dengan bpt, lihat di bawah)              | lulus: run 1 `baru=16 sudah=0 tolak=0`, run 2 `baru=0 sudah=0 tolak=0`, Kendaraan SPBE 4       |
+
+Bukti ujung ke ujung (2026-11-14, bpt branch feat/spbe-kirim, cloud.localhost mode sumber): folder CA perangkat dari `tools/ca_perangkat.sh root` + `turunan` plus `gerbang_mesin`, lalu `bpt.perangkat._uji_siapkan`, `bpt.spbe.siapkan_uji` (SPBE `UJI-OUTBOX`, MOR 3), outbox dev (data seed: 2 perusahaan, 4 kendaraan, 6 awak, 2 dokumen, 1 kunjungan, 1 override; semua belum terkirim) dikirim `python -m spbe_edge.sync.kirim_bpt --serah http://127.0.0.1:8471 --bpt http://<IP LAN>:8001 --host cloud.localhost --token-file <spbe.key> --gerbang-file <gerbang_mesin> --sertifikat-file <PEM> --sekali`. Run 1 `baru=16 sudah=0 tolak=0`, run 2 `baru=0 sudah=0 tolak=0`, outbox belum terkirim 0, `frappe.client.get_count` Kendaraan SPBE `UJI-OUTBOX` = 4. Setelah itu `bpt.perangkat._uji_bersihkan`: "2 PC dihapus, 2 SPBE dihapus, konfig dipulihkan". Temuan: (1) file sertifikat (akhiran .sertifikat) dari `siapkan_uji` sudah di-escape, pengirim dulu meng-escape dua kali; sekarang di-unescape dulu (test baru). (2) `make dev` tanpa `EDGE_PROCESS_PORT` mengikat edge ke `127.0.0.1:8001` dan membayangi bench bpt (`*:8001`) untuk alamat 127.0.0.1, jadi bukti ini memakai IP LAN.
 
 **3. Needed from you**
 
 - [ ] Sebelum agen pertama jalan di PC yang sudah punya data: cari teks tersimpan berisi `<` atau `>` di kolom teks sembilan tabel (mis. `SELECT code, name FROM companies WHERE name ~ '[<>]'`, ulangi per kolom teks) dan betulkan lewat form; cloud menolaknya selamanya (`teks-tidak-aman`).
-- [ ] Setelah bpt punya method bpt.spbe.kirim dan bpt.spbe.siapkan_uji: jalankan bukti ujung ke ujung (rencana Task 5 langkah 4; edge dengan `EDGE_PROCESS_PORT=8011 make up` karena port 8001 dipakai bench bpt) dan catat hasilnya di sini.
+- [x] Bukti ujung ke ujung dengan bpt (rencana Task 5 langkah 4): lulus, tabel di atas. Jalankan edge dengan `EDGE_PROCESS_PORT=8011` di Mac yang juga menjalankan bench bpt.
 
 **4. Next**
 
-- Bukti ujung ke ujung dengan bpt.
 - `agen-lokasi` (Fase 3) memakai serah ini.
 
 **Decisions**

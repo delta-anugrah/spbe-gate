@@ -114,6 +114,12 @@ def test_round_acks_only_baru_and_sudah(capsys: pytest.CaptureFixture[str]) -> N
     assert "a" * 64 not in out.out + out.err
 
 
+def test_an_escaped_certificate_file_is_not_escaped_twice() -> None:
+    answers = [{"event_id": IDS[0], "hasil": "baru"}]
+    _, _, b_seen = run(["companies"], answers, sertifikat="-----BEGIN-----%0Ax%0A")
+    assert b_seen["headers"]["x-bpt-sertifikat"] == "-----BEGIN-----%0Ax%0A"
+
+
 def test_a_refused_row_fetched_again_is_counted_once() -> None:
     answers = [
         {"event_id": IDS[0], "hasil": "tolak", "alasan": "field-asing"},
