@@ -36,7 +36,7 @@ function TagForm({ lane, laneId, run, vehicles }: DeviceProps & { vehicles: Vehi
         name="simulate"
         autoComplete="off"
         aria-label={t("pickTag")}
-        value=""
+        value={tagged.some((x) => x.epc === epc) ? epc : ""}
         onChange={(e) => setEpc(e.target.value)}
       >
         <option value="">{t("pickTagOption")}</option>
