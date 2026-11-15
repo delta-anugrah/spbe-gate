@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-16 · tooling · `make up` menjalankan build produksi web (branch chore/make-up-prod)
+
+**1. Result**
+
+- `make up` sekarang `next build` lalu `next start` (target baru `make prod` = `web-build` + `edge-dev` + `web-start`); `make up DEV=1` tetap `next dev` dengan live reload.
+- `tools/stack.py up --target dev|prod`; batas tunggu siap naik ke 480 detik karena `next build` lama di cold start.
+- Docs: README (Run it on your computer), CLAUDE.md §3.
+
+**2. Tests**
+
+| Check                                              | Result                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `make up EDGE_PROCESS_PORT=8011`, lalu `make down` | lulus: web build terlayani di http://localhost:8010/ (port 8001 dipakai bench bpt di Mac ini) |
+| `make check`                                       | lulus (lint, format, typecheck, test, build)                                                  |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Setelah ubah kode web: `make down` lalu `make up` lagi (atau pakai `make up DEV=1`).
+
 ## 2026-11-06 · web · Tombol nyala/mati kamera di Gate (branch fix/gate-camera-switch)
 
 **1. Result**
