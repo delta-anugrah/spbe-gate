@@ -45,7 +45,7 @@ kind -> jenis: `visits` `visit`, `transactions` `transaksi`, `overrides` `overri
 
 The cloud upserts by the id in `data` and keeps the greater `(updated_at, seq)`; equal or older is `sudah`. `site_id` is
 ignored (the SPBE comes from the PC's account). `bongkar`/`qc` need their visit at the cloud (`induk-tidak-ada`).
-Temporary codes (the agent retries with backoff): `batas-harian`, `bentrok`, `waktu-depan` (never permanent; NTP alarm; `updated_at` more than 5 min ahead of
+Temporary codes (the agent retries with backoff): `batas-harian`, `bentrok`, `waktu-depan` (never permanent; NTP alarm; `updated_at` or `created_at` more than 5 min ahead of
 the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the PC, alarm).
 
 ### Changes after freeze (bpt contract §11; the wire is unchanged, still v1)
@@ -53,6 +53,11 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
 - An item with no usable `seq` sorts first and keeps its permanent code, so it never hides behind a later item.
 - `langkah-penuh` is permanent: a visit holds at most 40 child rows (`bongkar` + `qc`); a new one past that is refused
   and quarantined, an update of a held row still applies. 40 is the bpt on-prem copy's own child cap per parent.
+- `created_at` ahead of the cloud's clock by more than 5 minutes is `waktu-depan` (temporary), like `updated_at`, for
+  every jenis. No lower bound on master rows (`perusahaan`, `kendaraan`, `awak`, `dokumen`: they can be years old).
+- `created_at-rentang` is permanent for a `visit`, `transaksi` or `override` whose `created_at` is more than 5 minutes
+  after its `updated_at` or older than 10 years: the bpt copy reconciles these per SPBE and day of `created_at`, and a
+  row dated outside its windows would never be compared (a PC with a dead clock battery). It is quarantined with an alarm.
 
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`; `transaksi` `plate`, `document_number`; `override` `lane_code`, `plate`,
