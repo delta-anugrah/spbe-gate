@@ -29,6 +29,27 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-16 · tooling · Port bawaan proses edge 8011 (branch fix/edge-port-8011)
+
+**1. Result**
+
+- Port bawaan proses edge pindah dari 8001 ke 8011 (`project.mk`, `tools/dev.py`, `tools/stack.py`, `EDGE_PROCESS_URL` di schema config dan `.env.example`): bench bpt di Mac dev memakai `*:8001`, jadi `make up` polos dulu bentrok. Sekarang cukup `make up`.
+- Docs: README, STATUS.
+
+**2. Tests**
+
+| Check                                   | Result                                          |
+| --------------------------------------- | ----------------------------------------------- |
+| `make up`, `make status`, curl web/edge | lulus: web 200 di 8010, health edge 200 di 8011 |
+
+**3. Needed from you**
+
+- [ ] Kalau file env lokal kamu mengisi EDGE_PROCESS_URL dengan port 8001, ganti ke 8011 (`make up` sendiri sudah mengisinya).
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-11-16 · tooling · `make up` menjalankan build produksi web (branch chore/make-up-prod)
 
 **1. Result**

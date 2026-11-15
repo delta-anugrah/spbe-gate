@@ -71,11 +71,11 @@ cd edge && uv run python -m spbe_edge.sync.kirim_bpt --serah http://127.0.0.1:84
   --token-file <key:secret file> [--gerbang-file <f>] [--sertifikat-file <pem>] --sekali
 ```
 
-`--sertifikat-file` takes a PEM or bpt's `siapkan_uji` certificate file (the one ending in .sertifikat, already escaped). It prints `baru=<n> sudah=<n> tolak=<n>`, `lewati=<n>` (unknown kind, left unsent) and a count per refusal reason, each refused row counted once however many rounds fetch it again. It stops with exit 1 on a temporary code (`tunda`, `batas-harian`, `bentrok`, `waktu-depan`), a non-200 answer or an empty token file, and prints that summary line before it exits. It never prints a token or a payload. This Mac's bpt bench also uses port 8001: start the edge with `EDGE_PROCESS_PORT=8011 make up`.
+`--sertifikat-file` takes a PEM or bpt's `siapkan_uji` certificate file (the one ending in .sertifikat, already escaped). It prints `baru=<n> sudah=<n> tolak=<n>`, `lewati=<n>` (unknown kind, left unsent) and a count per refusal reason, each refused row counted once however many rounds fetch it again. It stops with exit 1 on a temporary code (`tunda`, `batas-harian`, `bentrok`, `waktu-depan`), a non-200 answer or an empty token file, and prints that summary line before it exits. It never prints a token or a payload.
 
 The web app's data routes (`apps/web/src/server`) query the edge's Postgres directly (`DATABASE_URL`) and keep QC signatures under `SPBE_DATA_DIR`; `make web-dev` sets both for the local Postgres of `tools/dev.py`.
 
-On Windows the dev laptop also needs a `python3` command (the Claude hooks) and fnm with Node 26.12.1 (`.nvmrc`); `make dev` starts the web app on port 8010 and the edge's processing service on 8001.
+On Windows the dev laptop also needs a `python3` command (the Claude hooks) and fnm with Node 26.12.1 (`.nvmrc`); `make dev` starts the web app on port 8010 and the edge's processing service on 8011.
 
 ## Quick start
 

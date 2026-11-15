@@ -2,10 +2,10 @@
 background, for make up / down / status / logs / reset. Standard library only, so it runs on the
 Mac and the Windows dev laptop alike.
 
-    python tools/stack.py up --web-port 8010 --edge-port 8001 --make make --edge-python PY
+    python tools/stack.py up --web-port 8010 --edge-port 8011 --make make --edge-python PY
         [--target prod]                              next build + next start instead of next dev
     python tools/stack.py down --edge-python PY       stop web + edge, then the local Postgres
-    python tools/stack.py status --web-port 8010 --edge-port 8001
+    python tools/stack.py status --web-port 8010 --edge-port 8011
     python tools/stack.py logs                        follow .devdata/dev.log (Ctrl+C: stop)
     python tools/stack.py reset --edge-python PY      down, then delete .devdata/ (asks first)
 """
@@ -187,7 +187,7 @@ def main() -> int:
     )
     parser.add_argument("command", choices=["up", "down", "status", "logs", "reset"])
     parser.add_argument("--web-port", type=int, default=8010)
-    parser.add_argument("--edge-port", type=int, default=8001)
+    parser.add_argument("--edge-port", type=int, default=8011)
     parser.add_argument("--make", default="make")
     parser.add_argument("--target", choices=["dev", "prod"], default="dev")
     parser.add_argument("--edge-python", default=sys.executable)

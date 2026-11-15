@@ -1,7 +1,7 @@
 """Run the edge's processing service on this machine without Docker (dev/demo); make dev runs it
 next to the web app (make web-dev), which serves the pages.
 
-    make edge-dev                       Postgres + migrate + seed + FastAPI, http://127.0.0.1:8001/api
+    make edge-dev                       Postgres + migrate + seed + FastAPI, http://127.0.0.1:8011/api
     edge/.venv/bin/python tools/dev.py --config X   same with another edge config
     edge/.venv/bin/python tools/dev.py stop         stop the local Postgres
     edge/.venv/bin/python tools/dev.py url          prepare Postgres, then print DATABASE_URL
@@ -81,7 +81,7 @@ def main() -> int:
     )
     parser.add_argument("command", nargs="?", choices=["run", "stop", "url"], default="run")
     parser.add_argument("--config", type=Path, default=EDGE / "config.dev.yaml")
-    parser.add_argument("--port", type=int, default=8001)  # 8000 is often taken on dev laptops
+    parser.add_argument("--port", type=int, default=8011)  # 8000 is often taken on dev laptops
     parser.add_argument(
         "--data", type=Path, default=ROOT / ".devdata", help="local DB + dev key folder"
     )
