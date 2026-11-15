@@ -27,6 +27,7 @@ from spbe_edge.config import CameraConfig, FaceConfig
 from spbe_edge.db.models import Company, Crew, FaceTemplate
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
+from spbe_edge.text import aman
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import encrypt_template
 from spbe_edge.vision.face.enroll import EnrollError, Template, enroll
@@ -264,6 +265,8 @@ async def list_crews(svc: Svc) -> list[CrewOut]:
 async def create_crew(body: CrewIn, svc: Svc) -> CrewOut:
     """Edge-local crew creation, for development until crews arrive from central (sync). With a
     face_token, the face captured first is saved with the crew."""
+    if not aman(body.name):
+        raise _problem(422, "UNSAFE_TEXT")
     token, draft = body.face_token, None
     if token is not None:
         if not body.consent:

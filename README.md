@@ -21,7 +21,8 @@ edge/            Python 3.11: service proses per SPBE (device, vision, orchestra
     vision/face/     detector, embedder, liveness, verifier, enrollment
     orchestrator/    state machine per lajur + controller di atas bus (satu event = satu transaksi + outbox)
     sim/             skenario gate (SPEC-EDGE §9): device sim + jam palsu, untuk test dan tools/sim.py
-    sync/            outbox uplink + master-data downlink (HTTPS ke pusat)
+    serah.py         hand-off outbox di 127.0.0.1:8471 untuk agen-lokasi (SPEC-EDGE §8)
+    sync/            kirim_bpt.py: pengirim dev dari outbox ke bpt.spbe.kirim (agen asli = agen-lokasi)
     api/             FastAPI: kamera, ANPR, wajah, lajur gate
   migrations/      Alembic (pemilik skema DB)
   tests/           pytest; tests/scenarios/*.yaml = skenario end-to-end via simulator
@@ -59,6 +60,18 @@ make models          # download model ONNX (YuNet, SFace, MiniFASNet); make setu
 make central-install # central/api: uv sync
 make test-central    # central/api: ruff + mypy + pytest
 ```
+
+The edge process serves two loopback ports: its API (`EDGE_PROCESS_PORT`, behind the web proxy) and the hand-off for `agen-lokasi` (config key serah, port 8471 by default, never proxied). The hand-off needs a bearer token from the file named by serah token_file (64 hex, mode 0600, else it answers 503); in dev that is .devdata/serah-token, made by tools/dev.py. `make reset` deletes it with the rest of .devdata.
+
+To push the outbox to a bpt cloud without the real agent (dev and test only, standard library):
+
+```bash
+cd edge && uv run python -m spbe_edge.sync.kirim_bpt --serah http://127.0.0.1:8471 \
+  --serah-token-file ../.devdata/serah-token --bpt http://127.0.0.1:8001 --host bpt.localhost \
+  --token-file <key:secret file> [--gerbang-file <f>] [--sertifikat-file <pem>] --sekali
+```
+
+`--sertifikat-file` takes a PEM or bpt's `siapkan_uji` certificate file (the one ending in .sertifikat, already escaped). It prints `baru=<n> sudah=<n> tolak=<n>`, `lewati=<n>` (unknown kind, left unsent) and a count per refusal reason, each refused row counted once however many rounds fetch it again. It stops with exit 1 on a temporary code (`tunda`, `batas-harian`, `bentrok`, `waktu-depan`), a non-200 answer or an empty token file, and prints that summary line before it exits. It never prints a token or a payload. This Mac's bpt bench also uses port 8001: start the edge with `EDGE_PROCESS_PORT=8011 make up`.
 
 The web app's data routes (`apps/web/src/server`) query the edge's Postgres directly (`DATABASE_URL`) and keep QC signatures under `SPBE_DATA_DIR`; `make web-dev` sets both for the local Postgres of `tools/dev.py`.
 

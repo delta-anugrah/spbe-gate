@@ -13,9 +13,10 @@ import cv2
 import httpx
 import numpy as np
 import pytest
-from helpers import ListSource, Scripted, face_box, textured
+from helpers import ListSource, Scripted, face_box, textured, valid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from test_outbox import EXCLUDED, sent
 
 from spbe_edge.api import face as face_api
 from spbe_edge.api.app import create_app
@@ -186,6 +187,53 @@ async def test_enroll_from_camera_replaces_all_templates_with_encrypted_ones(
 
 
 REGISTER = {"name": "Andi Saputra", "role": "AMT", "company_code": "TRP-001", "consent": True}
+
+
+def _no_personal_data(payload: dict[str, object]) -> None:
+    assert EXCLUDED.isdisjoint(payload)
+    assert not [k for k in payload if "face" in k or "embedding" in k]
+
+
+async def test_crew_writes_reach_the_outbox(api: Api) -> None:
+    crew = (await api.http.post("/api/crews", json=REGISTER)).json()
+    crew_id = uuid.UUID(crew["id"])
+    await api.http.put(f"/api/crews/{crew_id}/consent", json={"consent": False})
+    await api.http.delete(f"/api/crews/{crew_id}")
+
+    async with api.db() as s:
+        rows = await sent(s, "crews", crew_id)
+    payloads = [r.payload for r in rows]
+    assert len(payloads) == 3
+    assert payloads[0]["consent_at"] is not None and payloads[0]["deleted_at"] is None
+    assert payloads[1]["consent_at"] is None and payloads[1]["deleted_at"] is None
+    assert payloads[2]["deleted_at"] is not None
+    for p in payloads:
+        valid("awak", p)
+        _no_personal_data(p)
+        assert "name" not in p
+
+
+async def test_consent_withdrawn_goes_out_without_face_data(api: Api) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(FACE, 6))
+    assert (await api.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
+
+    r = await api.http.put(f"/api/crews/{crew_id}/consent", json={"consent": False})
+
+    assert r.status_code == 200
+    assert await api.templates(crew_id) == []
+    async with api.db() as s:
+        payload = (await sent(s, "crews", crew_id))[-1].payload
+    assert payload["consent_at"] is None
+    _no_personal_data(payload)
+
+
+async def test_crew_name_refuses_unsafe_text(api: Api) -> None:
+    r = await api.http.post("/api/crews", json=REGISTER | {"name": "Budi & Sons"})
+
+    assert (r.status_code, r.json()["detail"]) == (422, {"reason": "UNSAFE_TEXT"})
+    async with api.db() as s:
+        assert await s.scalar(select(m.Crew).where(m.Crew.name == "Budi & Sons")) is None
 
 
 async def test_register_takes_the_face_first_then_saves_it_with_the_new_crew(

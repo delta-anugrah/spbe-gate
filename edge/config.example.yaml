@@ -12,6 +12,9 @@ central:
   downlink_master_interval_s: 60
   downlink_docs_interval_s: 15
 
+# The hand-off to agen-lokasi: 127.0.0.1 only. token_file is a 0600 file with 64 hex characters.
+serah: { port: 8471, token_file: null }
+
 lanes:
   - id: IN-1
     direction: IN # IN | OUT

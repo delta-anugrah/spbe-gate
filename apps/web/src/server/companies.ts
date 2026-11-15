@@ -8,6 +8,7 @@ import type { Company } from "../lib/api";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
+import { safeText } from "./text";
 
 type Kind = Company["kind"];
 
@@ -16,7 +17,7 @@ const NAME_MIN = 3;
 const NAME_MAX = 100;
 
 export const companyIn = z.object({
-  name: z.string().trim().min(NAME_MIN).max(NAME_MAX),
+  name: safeText(z.string().trim().min(NAME_MIN).max(NAME_MAX)),
   kind: z.enum(["TRANSPORTER", "AGENT"]),
 });
 export const renameIn = companyIn.pick({ name: true });

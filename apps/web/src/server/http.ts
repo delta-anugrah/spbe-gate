@@ -44,10 +44,13 @@ export async function respond(
   }
 }
 
-/** `value` as `schema` says, or 422 INVALID_INPUT (SEC-1: every input is checked at the edge of the app). */
+/** `value` as `schema` says, or 422 INVALID_INPUT, or UNSAFE_TEXT when a free text field holds HTML characters (SEC-1: every input is checked at the edge of the app). */
 export function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
-  if (!result.success) throw new Problem(HTTP.UNPROCESSABLE, "INVALID_INPUT");
+  if (!result.success) {
+    const unsafe = result.error.issues.some((issue) => issue.message === "UNSAFE_TEXT");
+    throw new Problem(HTTP.UNPROCESSABLE, unsafe ? "UNSAFE_TEXT" : "INVALID_INPUT");
+  }
   return result.data;
 }
 

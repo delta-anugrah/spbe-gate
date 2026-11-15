@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import (
     ARRAY,
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -339,14 +340,15 @@ class DeviceHeartbeat(Entity):
 
 class Outbox(Base):
     __tablename__ = "outbox"
-    # uplink reads unsent rows oldest first
-    __table_args__ = (
-        Index("ix_outbox_unsent", "created_at", postgresql_where=text("sent_at IS NULL")),
-    )
+    __table_args__ = (Index("ix_outbox_unsent", "seq", postgresql_where=text("sent_at IS NULL")),)
 
     event_id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
     kind: Mapped[str]
     payload: Mapped[dict[str, Any]]
+    # agen-lokasi takes unsent rows by seq (serah.py); DB triggers write them (migration 0003)
+    seq: Mapped[int] = mapped_column(
+        BigInteger, server_default=text("nextval('outbox_seq_seq'::regclass)"), unique=True
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     sent_at: Mapped[datetime | None]
     attempts: Mapped[int] = mapped_column(server_default="0")

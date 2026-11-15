@@ -52,6 +52,40 @@ Newest first. Every entry follows this format:
 
 - Setelah ubah kode web: `make down` lalu `make up` lagi (atau pakai `make up DEV=1`).
 
+## 2026-11-14 · edge · Outbox lengkap untuk cloud bpt dan serah ke agen-lokasi (branch feat/outbox-bpt)
+
+**1. Result**
+
+- Migrasi 0003: kolom seq di `outbox`, trigger DB di sembilan tabel kontrak menulis baris outbox berbentuk `data` kontrak (web, edge, api/face.py, seed ikut tanpa kode tambahan) dan mengisi `updated_at = clock_timestamp()`; baris lama diisi sekali berurutan companies sampai qc_samplings. `attempts`, `gate_events`, `checklists` tidak masuk outbox lagi.
+- Teks bebas menolak `< > " ' & \`` (`UNSAFE_TEXT`) di edge dan web; override mencatat petugasnya.
+- Serah /serah/v1/ambil dan /tandai di `127.0.0.1:8471` (`edge/spbe_edge/serah.py`, `kind` = nama tabel, `KINDS`), server kedua di proses `spbe-edge` (port API edge terpisah), token dari file 0600 (dev: .devdata/serah-token).
+- Pengirim dev python -m spbe_edge.sync.kirim_bpt (hanya pustaka standar): memetakan nama tabel ke `jenis` kontrak, `tandai` hanya `baru` dan `sudah`, berhenti di kode sementara; kind tak dikenal dilewati tanpa ack dan dihitung (`lewati`).
+- Catatan yang ditunda dari review: tidak ada guard `BEFORE DELETE` (hapus lunak saja), `outbox_waktu` IMMUTABLE padahal STABLE (tidak berdampak), `kind` tersimpan tak dikenal = `ambil` 503 (bug kode saja); semuanya di TODO T-40.
+- Docs: SPEC-EDGE §1, §4.3, §7, §8, SPEC-DATA, SPEC-SYNC-BPT (hand-off: `kind` = nama tabel), ARCHITECTURE, README, TODO (T-33 selesai, T-24 dan T-40).
+
+**2. Tests**
+
+| Check                                                                     | Result                                                                                         |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `make test-edge`                                                          | pass: 358 test (8 untuk pengirim)                                                              |
+| `vitest run packages/core/src/http/ssrf.test.ts -t "rebinds to loopback"` | gagal juga di `dev` (worktree bersih): `UNAVAILABLE` bukan `VALIDATION`; bukan dari branch ini |
+| langkah 4 Task 5 (ujung ke ujung dengan bpt, lihat di bawah)              | lulus: run 1 `baru=16 sudah=0 tolak=0`, run 2 `baru=0 sudah=0 tolak=0`, Kendaraan SPBE 4       |
+
+Bukti ujung ke ujung (2026-11-14, bpt branch feat/spbe-kirim, cloud.localhost mode sumber): folder CA perangkat dari `tools/ca_perangkat.sh root` + `turunan` plus `gerbang_mesin`, lalu `bpt.perangkat._uji_siapkan`, `bpt.spbe.siapkan_uji` (SPBE `UJI-OUTBOX`, MOR 3), outbox dev (data seed: 2 perusahaan, 4 kendaraan, 6 awak, 2 dokumen, 1 kunjungan, 1 override; semua belum terkirim) dikirim `python -m spbe_edge.sync.kirim_bpt --serah http://127.0.0.1:8471 --bpt http://<IP LAN>:8001 --host cloud.localhost --token-file <spbe.key> --gerbang-file <gerbang_mesin> --sertifikat-file <PEM> --sekali`. Run 1 `baru=16 sudah=0 tolak=0`, run 2 `baru=0 sudah=0 tolak=0`, outbox belum terkirim 0, `frappe.client.get_count` Kendaraan SPBE `UJI-OUTBOX` = 4. Run ini hanya mengirim 16 baris seed: PIN supervisor tidak diketahui, jadi dua baris (perusahaan dan kendaraan) yang di rencana dibuat lewat web dilewati. Run live memakai PEM yang di-unescape dengan tangan; jalur file yang sudah di-escape hanya dicakup test unit. Setelah itu `bpt.perangkat._uji_bersihkan`: "2 PC dihapus, 2 SPBE dihapus, konfig dipulihkan". Temuan: (1) file sertifikat (akhiran .sertifikat) dari `siapkan_uji` sudah di-escape, pengirim dulu meng-escape dua kali; sekarang di-unescape dulu (test baru). (2) `make dev` tanpa `EDGE_PROCESS_PORT` mengikat edge ke `127.0.0.1:8001` dan membayangi bench bpt (`*:8001`) untuk alamat 127.0.0.1, jadi bukti ini memakai IP LAN.
+
+**3. Needed from you**
+
+- [ ] Sebelum agen pertama jalan di PC yang sudah punya data: cari teks tersimpan berisi `<` atau `>` di kolom teks sembilan tabel (mis. `SELECT code, name FROM companies WHERE name ~ '[<>]'`, ulangi per kolom teks) dan betulkan lewat form; cloud menolaknya selamanya (`teks-tidak-aman`).
+- [x] Bukti ujung ke ujung dengan bpt (rencana Task 5 langkah 4): lulus, tabel di atas. Jalankan edge dengan `EDGE_PROCESS_PORT=8011` di Mac yang juga menjalankan bench bpt.
+
+**4. Next**
+
+- `agen-lokasi` (Fase 3) memakai serah ini.
+
+**Decisions**
+
+- Serah memberi `kind` = nama tabel (bukan `jenis`): pemetaan ke kontrak ada di agen, jadi serah tidak bergantung pada kontrak.
+
 ## 2026-11-06 · web · Tombol nyala/mati kamera di Gate (branch fix/gate-camera-switch)
 
 **1. Result**
@@ -780,7 +814,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - `edge/spbe_edge/orchestrator/controller.py`: satu controller per lajur, menggantikan service di `edge/spbe_edge/api/lanes.py` (sekarang hanya HTTP). Input dari tablet dan dari bus (rfid, loop, anpr, face); timeout berjalan di jam edge.
-- Satu event = satu transaksi DB: attempt, visit, gate_events, checklist, override, transaksi GR/GI dan outbox-nya bersama (`edge/spbe_edge/db/outbox.py`: kind = tabel, payload = isi baris). Gagal di tengah: tidak ada yang tercatat, lajur kembali ke keadaan sebelumnya.
+- Satu event = satu transaksi DB: attempt, visit, gate_events, checklist, override, transaksi GR/GI dan outbox-nya bersama (waktu itu dari kode edge/spbe_edge/db/outbox.py, sejak 2026-11-14 dari trigger DB: kind = tabel, payload = isi baris). Gagal di tengah: tidak ada yang tercatat, lajur kembali ke keadaan sebelumnya.
 - Bus: snapshot `state` (retained, sama dengan GET /lanes/{lane} + `attempt_id`), alert saat HOLD dan BARRIER_STUCK, face/request, barrier/cmd; semuanya setelah commit.
 - Cek wajah dan baca plat jadi service bus: `edge/spbe_edge/vision/face/service.py` (M5 selesai), `edge/spbe_edge/vision/anpr/service.py` (publish `anpr`, M6).
 - 16 skenario SPEC-EDGE §9 di `edge/tests/scenarios/`, runner `edge/spbe_edge/sim/scenario.py` (device sim, jam palsu, menunggu DB nyata tiap 0,1 s), `tools/sim.py run <skenario>` untuk demo.
