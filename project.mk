@@ -2,7 +2,7 @@
 # The Python services (edge, central/api) use uv; their checks run here and in .github/workflows/python.yml,
 # while make check covers the TypeScript side.
 
-.PHONY: up down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central
+.PHONY: up prod web-start down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central
 
 COMPOSE = docker compose -f deploy/docker-compose.dev.yml
 # The edge venv's python (uv sync makes it), for tools/dev.py when uv is not on PATH.
@@ -20,8 +20,14 @@ ifndef CI
 setup: edge-install models
 endif
 
-up: ## Start web + edge + local Postgres in the background, then print the address (make dev runs them in the foreground)
-	@$(STACK) up --make $(MAKE)
+up: ## Build the web app, start it with edge + local Postgres in the background, then print the address; DEV=1 runs next dev instead (make dev: foreground, live reload)
+	@$(STACK) up --make $(MAKE) --target $(if $(DEV),dev,prod)
+
+prod: web-build ## Build the web app, then run it (next start) with the edge's processing service, like production
+	@$(MAKE) --no-print-directory -j 2 edge-dev web-start
+
+web-start: ## Serve the production build on WEB_PORT (make web-build first)
+	PORT=$(WEB_PORT) APP_ENV="$${APP_ENV:-local}" pnpm --dir apps/web run start
 
 down: ## Stop what make up started, then the local Postgres; the data in .devdata stays
 	@$(STACK) down
@@ -51,9 +57,9 @@ edge-dev: ## Start a local Postgres (pgserver), migrate, seed, then the edge's p
 	$(EDGE_PY) tools/dev.py --port $(EDGE_PROCESS_PORT)
 
 # The web app reads the edge's Postgres and calls its processing service; tools/dev.py url starts that Postgres if needed.
-web-dev: export DATABASE_URL = $(shell $(EDGE_PY) tools/dev.py url)
-web-dev: export EDGE_PROCESS_URL = http://127.0.0.1:$(EDGE_PROCESS_PORT)
-web-dev: export SPBE_DATA_DIR = $(CURDIR)/.devdata
+web-dev web-start: export DATABASE_URL = $(shell $(EDGE_PY) tools/dev.py url)
+web-dev web-start: export EDGE_PROCESS_URL = http://127.0.0.1:$(EDGE_PROCESS_PORT)
+web-dev web-start: export SPBE_DATA_DIR = $(CURDIR)/.devdata
 
 models: ## Download the ONNX models (YuNet, SFace, MiniFASNet) into edge/models
 	uv run --project edge python tools/models.py

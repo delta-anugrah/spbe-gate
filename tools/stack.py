@@ -3,6 +3,7 @@ background, for make up / down / status / logs / reset. Standard library only, s
 Mac and the Windows dev laptop alike.
 
     python tools/stack.py up --web-port 8010 --edge-port 8001 --make make --edge-python PY
+        [--target prod]                              next build + next start instead of next dev
     python tools/stack.py down --edge-python PY       stop web + edge, then the local Postgres
     python tools/stack.py status --web-port 8010 --edge-port 8001
     python tools/stack.py logs                        follow .devdata/dev.log (Ctrl+C: stop)
@@ -25,8 +26,8 @@ DATA = ROOT / ".devdata"
 PID = DATA / "dev.pid"
 LOG = DATA / "dev.log"
 WINDOWS = os.name == "nt"
-# The first next dev compile and the edge's model loading take a while on a cold start.
-READY_TIMEOUT_S = 240
+# The first next dev compile (or next build for prod) and the edge's model loading take a while.
+READY_TIMEOUT_S = 480
 
 
 def alive(pid: int) -> bool:
@@ -90,7 +91,7 @@ def up(args: argparse.Namespace) -> int:
     cmd = [
         args.make,
         "--no-print-directory",
-        "dev",
+        args.target,
         f"WEB_PORT={args.web_port}",
         f"EDGE_PROCESS_PORT={args.edge_port}",
     ]
@@ -188,6 +189,7 @@ def main() -> int:
     parser.add_argument("--web-port", type=int, default=8010)
     parser.add_argument("--edge-port", type=int, default=8001)
     parser.add_argument("--make", default="make")
+    parser.add_argument("--target", choices=["dev", "prod"], default="dev")
     parser.add_argument("--edge-python", default=sys.executable)
     args = parser.parse_args()
     commands = {"up": up, "down": down, "status": status, "logs": logs, "reset": reset}
