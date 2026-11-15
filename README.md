@@ -38,7 +38,8 @@ docs/            spec (sumber kebenaran desain) + docs dari template
 
 ```bash
 make setup    # once: web (pnpm), edge (uv) and the ONNX models; CI (CI=true) installs only the web side
-make up       # web + edge + local Postgres in the background; prints http://localhost:8010/
+make up       # production build of the web app + edge + local Postgres in the background; prints http://localhost:8010/
+make up DEV=1 # the same, but the web app runs next dev (live reload) instead of a build
 make status   # what is running
 make logs     # follow the log (.devdata/dev.log); Ctrl+C stops following, not the stack
 make down     # stop web, edge and the local Postgres; the data in .devdata stays
