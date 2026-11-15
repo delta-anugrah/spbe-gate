@@ -8,7 +8,7 @@ COMPOSE = docker compose -f deploy/docker-compose.dev.yml
 # The edge venv's python (uv sync makes it), for tools/dev.py when uv is not on PATH.
 EDGE_PY = $(firstword $(wildcard edge/.venv/Scripts/python.exe edge/.venv/bin/python) python3)
 # The edge's processing service (FastAPI); the web app forwards the /api routes it does not answer to it.
-EDGE_PROCESS_PORT ?= 8001
+EDGE_PROCESS_PORT ?= 8011
 # The address people open is the web app's; 8000 is taken on the dev laptop.
 WEB_PORT = 8010
 STACK = $(EDGE_PY) -u tools/stack.py --web-port $(WEB_PORT) --edge-port $(EDGE_PROCESS_PORT) --edge-python $(EDGE_PY)

@@ -223,7 +223,7 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 ```bash
 make setup     # sekali: dependency web (pnpm), edge (uv) dan model ONNX
-SUPERVISOR_PIN=<4-8 angka> make up   # nyala di background; halaman: http://localhost:8010/, proses edge: port 8001
+SUPERVISOR_PIN=<4-8 angka> make up   # nyala di background; halaman: http://localhost:8010/, proses edge: port 8011
 make status    # apa yang sedang jalan; make logs: ikuti log
 make down      # matikan web, edge dan Postgres lokal (data di .devdata tetap)
 make reset     # down lalu hapus .devdata (DB lokal diisi ulang data contoh saat up berikutnya)
