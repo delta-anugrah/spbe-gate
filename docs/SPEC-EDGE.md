@@ -223,8 +223,8 @@ OPENING → PASSING → tutup Visit (state=COMPLETED), buat Transaction GR/GI, d
 
 Setiap transisi → insert `gate_events` (`type=STATE_CHANGE`, from, to, reason, flags); baris outbox ditulis trigger DB.
 Satu event (bus atau tablet) = satu transaksi DB: barisnya, gate_events-nya dan outbox-nya (dari trigger) bersama; bus
-baru menerima hasilnya (snapshot, alert, face/request, barrier/cmd) setelah commit. Outbox: lihat §8 (hanya sembilan
-tabel kontrak, kind = nama tabel, payload = `data` kontrak).
+baru menerima hasilnya (snapshot, alert, face/request, barrier/cmd) setelah commit. Outbox: lihat §8 (hanya lima
+tabel kontrak sejak migrasi 0004, kind = nama tabel, payload = `data` kontrak).
 Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya dibuat saat OPENING di lane IN.
 
 ### 4.4 Snapshot state (bus `state` + WS tablet)
@@ -391,16 +391,17 @@ port yang sama dengan `--port` ditolak saat start. `GET /serah/v1/ambil?batas=1.
 ## 8. Sync (`edge/spbe_edge/sync/`)
 
 - **Outbox**: tabel `outbox(event_id PK, seq bigserial, kind, payload jsonb, created_at, sent_at, attempts,
-last_error)`. Hanya sembilan tabel kontrak (`visits`, `transactions`, `overrides`, `unloading_params`,
-  `qc_samplings`, `vehicles`, `companies`, `documents`, `crews`) yang masuk: trigger DB (migrasi 0003) menulis satu
-  baris per INSERT/UPDATE dalam transaksi yang sama, `kind` = nama tabel, `payload` = `data` kontrak
-  (SPEC-SYNC-BPT). Logbook lokal (`attempts`, `gate_events`, `checklists`) tidak masuk outbox. Tidak ada
+last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `companies`, `documents`; migrasi 0004,
+  2026-11-17) yang masuk: trigger DB (migrasi 0003) menulis satu baris per INSERT/UPDATE dalam transaksi yang sama,
+  `kind` = nama tabel, `payload` = `data` kontrak (SPEC-SYNC-BPT); `visits` membawa nama awaknya sebagai
+  `driver_name`. Logbook lokal (`attempts`, `gate_events`, `checklists`) dan sejak 0004 `crews`, `transactions`,
+  `unloading_params`, `qc_samplings` tidak masuk outbox. Tidak ada
   `BEFORE DELETE` guard: data dihapus lunak saja (`deleted_at`, lewat UPDATE), jadi tidak ada baris yang hilang tanpa
   jejak; hapus keras lewat SQL langsung tidak tercatat.
 - **Uplink**: `agen-lokasi` mengambil baris dari serah `GET /serah/v1/ambil` (belum terkirim, urut `seq`; item
   `{event_id, seq, kind, payload}`, `kind` = nama tabel, agen yang memetakannya ke `jenis` kontrak) dan menandainya
   lewat `POST /serah/v1/tandai {"event_ids": [...]}` (`sent_at = now()`, idempoten; ditandai per event_id, tidak
-  pernah per rentang seq), lalu mengirim ke cloud bpt (`docs/SPEC-SYNC-BPT.md`). `KINDS` di serah.py = sembilan nama
+  pernah per rentang seq), lalu mengirim ke cloud bpt (`docs/SPEC-SYNC-BPT.md`). `KINDS` di serah.py = lima nama
   itu; `kind` tersimpan di luar daftar membuat `ambil` menjawab 503 `SERAH_KIND` (bug kode saja). Token dari file 0600
   (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
   = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (README).

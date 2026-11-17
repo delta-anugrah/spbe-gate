@@ -1,5 +1,7 @@
-"""The outbox (SPEC-SYNC-BPT): every write to the nine contract tables leaves one outbox row in the
-bpt contract's `data` shape, written by DB triggers in the same transaction as the row itself."""
+"""The outbox (SPEC-SYNC-BPT): every write to the five contract tables leaves one outbox row in the
+bpt contract's `data` shape, written by DB triggers in the same transaction as the row itself. Since
+migration 0004 crews, transactions and the proses records stay on the PC; a visit carries its
+crew's name as `driver_name`."""
 
 import asyncio
 import uuid
@@ -9,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import JENIS, valid
+from helpers import BERHENTI, JENIS, valid
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -29,17 +31,7 @@ EXCLUDED = {
     "payload",
     "notes",
 }
-CONTRACT_ORDER = [
-    "companies",
-    "vehicles",
-    "crews",
-    "documents",
-    "visits",
-    "transactions",
-    "overrides",
-    "unloading_params",
-    "qc_samplings",
-]
+CONTRACT_ORDER = ["companies", "vehicles", "documents", "visits", "overrides"]
 T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -132,13 +124,11 @@ async def test_seed_rows_reach_the_outbox_in_contract_shape(db: Sessions) -> Non
     async with db() as s:
         rows = list(await s.scalars(select(m.Outbox)))
 
-    assert {r.kind for r in rows} == {"companies", "vehicles", "crews", "documents"}
+    assert {r.kind for r in rows} == {"companies", "vehicles", "documents"}
     for r in rows:
         valid(JENIS[r.kind], r.payload)
         assert EXCLUDED.isdisjoint(r.payload)
         assert str(r.event_id)[14] == "7"  # UUIDv7
-        if r.kind == "crews":
-            assert "name" not in r.payload
 
 
 async def test_each_kind_matches_the_contract(db: Sessions) -> None:
@@ -146,13 +136,11 @@ async def test_each_kind_matches_the_contract(db: Sessions) -> None:
         rows = await operations(s)
         got = {
             "visits": await newest(s, "visits", rows["visit"].id),
-            "transactions": await newest(s, "transactions", rows["transaction"].id),
             "overrides": await newest(s, "overrides", rows["override"].id),
-            "unloading_params": await newest(s, "unloading_params", rows["unloading"].id),
-            "qc_samplings": await newest(s, "qc_samplings", rows["qc"].id),
         }
         doc = await s.scalar(select(m.Document).where(m.Document.type == "SPA"))
-    assert doc is not None
+        crew = await s.get(m.Crew, rows["visit"].crew_id)
+    assert doc is not None and crew is not None
 
     for kind, payload in got.items():
         valid(JENIS[kind], payload)
@@ -164,10 +152,50 @@ async def test_each_kind_matches_the_contract(db: Sessions) -> None:
     assert got["visits"]["company_code"] == "TRP-001"
     assert got["visits"]["document_number"] == doc.number
     assert got["visits"]["crew_code"] == "AMT-001"
-    assert got["transactions"]["document_number"] == doc.number
-    assert isinstance(got["transactions"]["qty"], str)
-    assert Decimal(got["transactions"]["qty"]) == Decimal("15000")
-    assert got["qc_samplings"]["samples"] == [{"weight_kg": 3.0, "leak_ok": True}]
+    assert got["visits"]["driver_name"] == crew.name  # the crew's name, nothing else of the crew
+
+
+async def test_crews_transactions_and_proses_records_stay_on_the_pc(db: Sessions) -> None:
+    async with db() as s, s.begin():
+        rows = await operations(s)
+        crew = await s.get(m.Crew, rows["visit"].crew_id)
+        assert crew is not None
+        crew.license_no = "3201234567890123"  # an update: still no crews row
+        await s.flush()
+        kinds = set(await s.scalars(select(m.Outbox.kind)))
+        pairs = (("transaction", "transactions"), ("unloading", "unloading_params"))
+        for key, table in (*pairs, ("qc", "qc_samplings")):
+            assert await sent(s, table, rows[key].id) == []
+        assert await sent(s, "crews", crew.id) == []
+
+    assert kinds.isdisjoint(BERHENTI)
+    assert kinds <= set(JENIS)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Budi <b>Santoso</b>", "Budi bSantoso/b"),  # the cloud refuses < and > (teks-tidak-aman)
+        ("Ani\tWati ", "AniWati"),
+        ("  Ujang Ma'ruf & Co  ", "Ujang Ma'ruf & Co"),  # quotes and & pass the cloud
+        ("A" * 120, "A" * 100),  # the cloud takes 1..100 characters
+        ("<>", None),  # nothing left: null, never an empty string the cloud refuses
+    ],
+)
+async def test_driver_name_goes_out_in_the_clouds_text_rules(
+    db: Sessions, name: str, expected: str | None
+) -> None:
+    async with db() as s, s.begin():
+        rows = await operations(s)
+        crew = await s.get(m.Crew, rows["visit"].crew_id)
+        assert crew is not None
+        crew.name = name  # a name stored before the edge's form checks, or straight in the database
+        rows["visit"].state = "COMPLETED"
+        await s.flush()
+        payload = await newest(s, "visits", rows["visit"].id)
+
+    assert payload["driver_name"] == expected
+    valid("visit", payload)
 
 
 async def test_seq_increases(db: Sessions) -> None:

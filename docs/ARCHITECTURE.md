@@ -39,7 +39,8 @@
 1. Device publish ke event bus in-process, topik `lane/{lane}/{rfid|anpr|face|loop}`.
 2. Orchestrator lane subscribe, menjalankan state machine, membaca master data dari DB lokal.
 3. Keputusan → barrier/cmd, update `visits`, tulis `gate_events`, kirim state ke tablet via WS.
-4. Setiap perubahan pada sembilan tabel kontrak masuk `outbox` (trigger DB) → `agen-lokasi` mengambilnya lewat serah
+4. Setiap perubahan pada lima tabel kontrak (visits, overrides, vehicles, companies, documents; sejak migrasi 0004)
+   masuk `outbox` (trigger DB) → `agen-lokasi` mengambilnya lewat serah
    `127.0.0.1:8471` dan mengirim batch ke cloud bpt (SPEC-SYNC-BPT).
 5. Tidak ada downlink: master data dan dokumen dimasukkan di site.
 6. Pusat → ERP adapter (GR/GI) dan dashboard.

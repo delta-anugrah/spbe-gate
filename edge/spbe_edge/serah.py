@@ -20,19 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from spbe_edge.db import models as m
 
 # The outbox kinds are the edge table names; the site agent maps them to the contract's jenis.
-KINDS = frozenset(
-    {
-        "visits",
-        "transactions",
-        "overrides",
-        "unloading_params",
-        "qc_samplings",
-        "vehicles",
-        "companies",
-        "documents",
-        "crews",
-    }
-)
+# Five since migration 0004 (bpt contract v1 section 11): no crews, transactions or proses records.
+KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
 MAX_BATCH = 500
 _HEX64 = re.compile(rb"[0-9a-f]{64}")
 _BEARER = re.compile(r"Bearer ([0-9a-f]{64})")
@@ -86,7 +75,7 @@ def create_serah_app(
             )
             baris = rows.all()
         if any(r.kind not in KINDS for r in baris):
-            raise _refuse(503, "SERAH_KIND")  # a server bug: only the nine kinds are written
+            raise _refuse(503, "SERAH_KIND")  # a server bug: only the five kinds are written
         return {
             "baris": [
                 {

@@ -154,7 +154,8 @@
         "company_name": { "$ref": "#/$defs/nama_pt" },
         "document_type": { "enum": ["SPA", "LO", "DO", "SPP", "BPPK", null] },
         "document_number": { "$ref": "#/$defs/no_dok_n" },
-        "crew_code": { "$ref": "#/$defs/kode_n" }
+        "crew_code": { "$ref": "#/$defs/kode_n" },
+        "driver_name": { "anyOf": [{ "$ref": "#/$defs/nama_pt" }, { "type": "null" }] }
       }
     },
     "transaksi": {
