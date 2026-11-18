@@ -55,7 +55,7 @@ test-web-db: ## Web data tests on a real Postgres: the edge schema in apps/web/.
 
 developer: ## Make the first Developer account at setup (asks Nama, PIN, Ulangi PIN; PIN hidden); DATABASE_URL if set, else the local dev Postgres
 	pnpm --dir apps/web exec tsc -b ../../packages/core
-	DATABASE_URL="$${DATABASE_URL:-$$($(EDGE_PY) tools/dev.py url)}" APP_ENV="$${APP_ENV:-local}" node apps/web/scripts/developer-pertama.mjs
+	DATABASE_URL="$${DATABASE_URL:-$$($(EDGE_PY) tools/dev.py url)}" APP_ENV="$${APP_ENV:-local}" node apps/web/tools/developer-pertama.mjs
 
 edge-dev: ## Start a local Postgres (pgserver), migrate, seed, then the edge's processing service on EDGE_PROCESS_PORT
 	$(EDGE_PY) tools/dev.py --port $(EDGE_PROCESS_PORT)
@@ -80,7 +80,7 @@ e2e-db: ## Prepare the e2e Postgres in e2e/.pgtest (needs make edge-install)
 	$(EDGE_PY) tools/dev.py url --data e2e/.pgtest
 
 e2e-no-db:
-	@echo "e2e: the specs that sign in (e2e/hak-akses.spec.ts) are not run: no edge tooling for their database (make edge-install)"
+	@echo "e2e: the specs that sign in (e2e/hak-akses.spec.ts, e2e/aktivasi-pc.spec.ts) are not run: no edge tooling for their database (make edge-install)"
 
 models: ## Download the ONNX models (YuNet, SFace, MiniFASNet) into edge/models
 	uv run --project edge python tools/models.py
