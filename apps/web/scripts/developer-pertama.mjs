@@ -6,8 +6,7 @@ import { hash } from "@node-rs/argon2";
 import { loadProcessConfig, newId } from "@spbe-gate/core";
 import pg from "pg";
 
-// The first Developer account, made once at setup (make developer): later ones come from the Petugas page.
-// The rules below mirror apps/web/src/server (sign-in.ts PIN, staff-admin.ts createStaff, codes.ts nextCode); the int test keeps them equal.
+// The first Developer, made once at setup (make developer); its rules mirror src/server and the int test keeps them equal.
 export const PIN = /^\d{4,8}$/;
 export const PESAN_SUDAH_ADA =
   "Developer sudah ada. Tambah Developer berikutnya dari halaman Petugas.";
@@ -60,7 +59,7 @@ export async function buatDeveloper(pool, nama, pin) {
   }
 }
 
-/** One prompt each: the answer is hidden while `hidden`, the way a password is typed. @param {string[]} questions @param {boolean[]} hidden @returns {Promise<string[]>} */
+/** @param {string[]} questions @param {boolean[]} hidden an answer is not echoed while its flag is true @returns {Promise<string[]>} */
 async function ask(questions, hidden) {
   let muted = false;
   const output = new Writable({

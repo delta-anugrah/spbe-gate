@@ -9,6 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGEN_TIMEOUT_MS, agenAktivasi, agenStatus } from "./agen";
 import { HTTP, Problem } from "./http";
 
+const warn = vi.hoisted(() => vi.fn());
+vi.mock("../platform/frontend-log", () => ({ frontendLogger: () => ({ warn }) }));
+
 type Handler = (req: IncomingMessage, res: ServerResponse, body: string) => void;
 
 const STATUS = {
@@ -42,6 +45,7 @@ const failure = async (work: Promise<unknown>): Promise<Problem> => {
 };
 
 beforeEach(async () => {
+  warn.mockClear();
   dir = await mkdtemp(join(tmpdir(), "agen-test-"));
   tokenFile = join(dir, "serah-token");
   await writeFile(tokenFile, "tok-123\n");
@@ -114,6 +118,13 @@ describe("agenStatus", () => {
     expect([problem.status, problem.reason]).toEqual([HTTP.BAD_GATEWAY, "AGEN_DOWN"]);
   });
 
+  it("logs only the errno when the token file cannot be read", async () => {
+    await rm(tokenFile);
+    await failure(agenStatus());
+    expect(warn).toHaveBeenCalledWith({ code: "ENOENT" }, expect.any(String));
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(tokenFile);
+  });
+
   it("is AGEN_DOWN when the token file is missing, empty or not configured", async () => {
     await rm(tokenFile);
     expect((await failure(agenStatus())).reason).toBe("AGEN_DOWN");
@@ -180,11 +191,14 @@ describe("agenAktivasi", () => {
     },
   );
 
-  it("is ACTIVATION_BUSY with a plain text when the agent gave none", async () => {
+  it("is ACTIVATION_BUSY_RETRY, with no text of its own, when the agent gave none", async () => {
     handler = (_req, res) => res.writeHead(HTTP.TOO_MANY).end();
     const problem = await failure(agenAktivasi("X"));
-    expect(problem.reason).toBe("ACTIVATION_BUSY");
-    expect(typeof problem.extra.message).toBe("string");
+    expect([problem.status, problem.reason, problem.extra]).toEqual([
+      HTTP.CONFLICT,
+      "ACTIVATION_BUSY_RETRY",
+      {},
+    ]);
   });
 
   it.each([

@@ -5,14 +5,13 @@ import { readFile } from "node:fs/promises";
 import { loadProcessConfig } from "@spbe-gate/core";
 import { z } from "zod";
 
+import { frontendLogger } from "../platform/frontend-log";
 import { HTTP, Problem } from "./http";
 
 export const AGEN_TIMEOUT_MS = 45_000; // an activation calls the cloud, so it can take a while
 const STATUS_TIMEOUT_MS = 5_000; // the status is local: a silent agent is a down agent
 const REASON_MAX = 300;
 const ALARMS_MAX = 50;
-const BUSY_TEXT =
-  "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi.";
 
 const text = z.string().min(1).max(REASON_MAX);
 const refusal = z.object({ alasan: text });
@@ -46,7 +45,11 @@ const down = (): Problem => new Problem(HTTP.BAD_GATEWAY, "AGEN_DOWN");
 /** The agent's serah token, read on every call (never cached, never logged); unreadable or empty: the agent counts as down. */
 async function token(): Promise<string> {
   const file = loadProcessConfig().AGEN_TOKEN_FILE;
-  const value = file ? await readFile(file, "utf8").catch(() => "") : "";
+  if (!file) throw down();
+  const value = await readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => {
+    frontendLogger().warn({ code: error.code }, "agent token file unreadable"); // the errno only: missing or permissions, never the path or the token
+    return "";
+  });
   if (!value.trim()) throw down();
   return value.trim();
 }
@@ -101,9 +104,8 @@ export async function agenAktivasi(
   }
   if (status === HTTP.CONFLICT || status === HTTP.TOO_MANY) {
     const said = refusal.safeParse(json);
-    throw new Problem(HTTP.CONFLICT, "ACTIVATION_BUSY", {
-      message: said.success ? said.data.alasan : BUSY_TEXT,
-    });
+    if (!said.success) throw new Problem(HTTP.CONFLICT, "ACTIVATION_BUSY_RETRY");
+    throw new Problem(HTTP.CONFLICT, "ACTIVATION_BUSY", { message: said.data.alasan });
   }
   throw down();
 }

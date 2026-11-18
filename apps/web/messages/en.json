@@ -316,7 +316,8 @@
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
     "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",
     "ACTIVATION_FAILED": "{message}",
-    "ACTIVATION_BUSY": "{message}"
+    "ACTIVATION_BUSY": "{message}",
+    "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again."
   },
   "check": {
     "title": "Driver Face ID test",
