@@ -2,7 +2,7 @@
 # The Python services (edge, central/api) use uv; their checks run here and in .github/workflows/python.yml,
 # while make check covers the TypeScript side.
 
-.PHONY: up prod web-start down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central e2e-db
+.PHONY: up prod web-start down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central e2e-db e2e-no-db
 
 COMPOSE = docker compose -f deploy/docker-compose.dev.yml
 # The edge venv's python (uv sync makes it), for tools/dev.py when uv is not on PATH.
@@ -60,13 +60,23 @@ edge-dev: ## Start a local Postgres (pgserver), migrate, seed, then the edge's p
 web-dev web-start: export DATABASE_URL = $(shell $(EDGE_PY) tools/dev.py url)
 web-dev web-start: export EDGE_PROCESS_URL = http://127.0.0.1:$(EDGE_PROCESS_PORT)
 web-dev web-start: export SPBE_DATA_DIR = $(CURDIR)/.devdata
-# e2e signs in, so its web servers need the edge schema too: their own Postgres in e2e/.pgtest.
-# e2e-db runs first and stops make e2e when that Postgres cannot be made (no make edge-install).
+# The signed-in specs need the edge schema: their own Postgres in e2e/.pgtest, made with the edge's tooling.
+# With the edge installed (make edge-install) e2e-db runs first and stops make e2e when it fails; without it
+# (the template's CI job) playwright.config.ts leaves those specs out. E2E_DB= forces that second mode.
+E2E_DB ?= $(if $(wildcard edge/.venv/bin/python edge/.venv/Scripts/python.exe),1)
+ifeq ($(E2E_DB),1)
 e2e: e2e-db
 e2e: export DATABASE_URL = $(shell $(EDGE_PY) tools/dev.py url --data e2e/.pgtest)
+e2e: export E2E_DB = 1
+else
+e2e: e2e-no-db
+endif
 
 e2e-db: ## Prepare the e2e Postgres in e2e/.pgtest (needs make edge-install)
 	$(EDGE_PY) tools/dev.py url --data e2e/.pgtest
+
+e2e-no-db:
+	@echo "e2e: the specs that sign in (e2e/hak-akses.spec.ts) are not run: no edge tooling for their database (make edge-install)"
 
 models: ## Download the ONNX models (YuNet, SFace, MiniFASNet) into edge/models
 	uv run --project edge python tools/models.py

@@ -5,7 +5,9 @@ const OUTPUT_DIR = "e2e/.output";
 const WEB_LOG = `${OUTPUT_DIR}/web.log`;
 const SERVER_START_MS = 120_000;
 // eslint-disable-next-line no-restricted-properties -- make e2e passes the ports; the app's own config never reads them
-const { E2E_WEB_PORT } = process.env;
+const { E2E_WEB_PORT, E2E_DB } = process.env;
+// The specs that sign in need the e2e Postgres, which make e2e prepares (E2E_DB=1) only where the edge is installed.
+const DB_SPECS = ["**/hak-akses.spec.ts"];
 if (!E2E_WEB_PORT) {
   throw new Error("run the e2e tests with make e2e: it builds the app and sets the ports");
 }
@@ -28,6 +30,7 @@ function webServer(port: number, appEnv: string, log: string) {
 
 export default defineConfig<E2EOptions>({
   testDir: "e2e",
+  testIgnore: E2E_DB === "1" ? [] : DB_SPECS,
   outputDir: `${OUTPUT_DIR}/results`,
   forbidOnly: true,
   retries: 0,
