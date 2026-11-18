@@ -258,6 +258,7 @@
     "ROLE_IN_USE": "Role ini masih dipakai {count} akun. Pindahkan akunnya dulu.",
     "ROLE_BUILT_IN": "Role bawaan tidak bisa dihapus.",
     "ROLE_NOT_FOUND": "Role tidak ditemukan.",
+    "ROLE_NOT_COPYABLE": "Izin Developer tidak bisa disalin. Pilih role lain.",
     "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
     "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain."
   },

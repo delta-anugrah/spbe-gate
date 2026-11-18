@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { parse } from "./http";
 import { grantsOf } from "./permissions";
+import { ROLE_CODE } from "./role-code";
 import { createRole, deleteRole, listRoles, matrix, renameRole, roleIn, saveMatrix } from "./roles";
 import { refusal, unique } from "./testing";
 
@@ -11,23 +12,31 @@ const BY = newId();
 const NAME = "Admin SPBE";
 const PREFIX = "ADM";
 // the test DB lives on between runs: the roles of the fixed name and prefix above go before and after
-const CLEAN =
-  "DELETE FROM roles WHERE NOT built_in AND (code = 'ADMIN_SPBE' OR code_prefix = 'ADM')";
-const randomPrefix = (): string =>
-  Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join(
+const MINE = "NOT built_in AND (code = 'ADMIN_SPBE' OR code_prefix = 'ADM' OR name LIKE 'Uji %')";
+const CLEAN = [
+  `DELETE FROM users WHERE role IN (SELECT code FROM roles WHERE ${MINE})`,
+  `DELETE FROM roles WHERE ${MINE}`,
+];
+const letters = (n: number): string =>
+  Array.from({ length: n }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join(
     "",
   );
+const randomPrefix = (): string => letters(4);
+const randomName = (): string => `Uji ${letters(8)}`;
+const cleanUp = async (): Promise<void> => {
+  for (const sql of CLEAN) await db().query(sql);
+};
 const auditCount = async (): Promise<number> => {
   const sql = "SELECT count(*)::int AS n FROM audit_akses";
   return (await db().query<{ n: number }>(sql)).rows[0]?.n ?? 0;
 };
 
 /** A new role under a name and prefix no other test uses. */
-const another = () => createRole(db(), BY, { name: `Uji ${unique()}`, codePrefix: randomPrefix() });
+const another = () => createRole(db(), BY, { name: randomName(), codePrefix: randomPrefix() });
 
-beforeAll(() => db().query(CLEAN));
+beforeAll(cleanUp);
 afterAll(async () => {
-  await db().query(CLEAN);
+  await cleanUp();
   await db().end();
 });
 
@@ -50,7 +59,7 @@ describe("creating a role", () => {
   });
 
   it("refuses a prefix or a name another role has, in any case", async () => {
-    const prefix = createRole(db(), BY, { name: `Uji ${unique()}`, codePrefix: "spv" });
+    const prefix = createRole(db(), BY, { name: randomName(), codePrefix: "spv" });
     const name = createRole(db(), BY, { name: "petugas  gate", codePrefix: randomPrefix() });
 
     expect(await refusal(prefix)).toEqual([409, "ROLE_PREFIX_TAKEN"]);
@@ -62,19 +71,35 @@ describe("creating a role", () => {
 
     for (const codePrefix of ["A", "ABCDE", "A1", "A-B"]) expect(bad(codePrefix)).toThrow();
     expect(parse(roleIn, { name: "Uji Baru", codePrefix: " ab " }).codePrefix).toBe("AB");
-    const copy = createRole(db(), BY, {
-      name: `Uji ${unique()}`,
-      codePrefix: randomPrefix(),
-      copyFrom: "NOPE",
-    });
-    expect(await refusal(copy)).toEqual([404, "ROLE_NOT_FOUND"]);
+    const copy = (copyFrom: string) =>
+      createRole(db(), BY, { name: randomName(), codePrefix: randomPrefix(), copyFrom });
+    expect(await refusal(copy("NOPE"))).toEqual([404, "ROLE_NOT_FOUND"]);
+    expect(await refusal(copy("DEVELOPER"))).toEqual([422, "ROLE_NOT_COPYABLE"]); // it has no rows
+  });
+
+  it("refuses a name whose code the session would reject, saving nothing", async () => {
+    const tooLong = "Abcdefghij Abcdefghij Abcdefghij"; // 32 characters: the longest that fits
+    const names = ["Admin 2", "1st Shift", "Admin-SPBE", "Admin SPBE ".repeat(4), `${tooLong}x`];
+
+    for (const name of names) {
+      expect(() => parse(roleIn, { name, codePrefix: "ZZZ" }), name).toThrow();
+      const direct = createRole(db(), BY, { name, codePrefix: "ZZZ" });
+      expect(await refusal(direct), name).toEqual([422, "INVALID_INPUT"]);
+    }
+    expect(tooLong).toHaveLength(32);
+    const fits = parse(roleIn, { name: tooLong, codePrefix: randomPrefix() });
+    const role = await createRole(db(), BY, fits);
+    expect(ROLE_CODE.test(role.code)).toBe(true);
+    expect(role.code).toBe(tooLong.toUpperCase().replaceAll(" ", "_"));
+    expect((await listRoles(db())).some((r) => r.code === "ADMIN_2")).toBe(false);
+    await deleteRole(db(), BY, role.code);
   });
 });
 
 describe("renaming and deleting a role", () => {
   it("renames a role, never to a name another has", async () => {
     const role = await another();
-    const renamed = `Uji ${unique()}`;
+    const renamed = randomName();
 
     expect((await renameRole(db(), BY, role.code, renamed)).name).toBe(renamed);
     expect(await refusal(renameRole(db(), BY, role.code, "Supervisor"))).toEqual([

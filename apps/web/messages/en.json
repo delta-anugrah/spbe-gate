@@ -258,6 +258,7 @@
     "ROLE_IN_USE": "This role is still used by {count} accounts. Move the accounts first.",
     "ROLE_BUILT_IN": "A built-in role cannot be deleted.",
     "ROLE_NOT_FOUND": "Role not found.",
+    "ROLE_NOT_COPYABLE": "The Developer's rights cannot be copied. Pick another role.",
     "ROLE_LOCKED": "The Developer's rights cannot be changed.",
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role."
   },

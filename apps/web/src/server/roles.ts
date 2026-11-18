@@ -8,6 +8,7 @@ import { FEATURES, type Level } from "../lib/features";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import { clearGrantsCache, DEVELOPER, type Grants, grantsOf } from "./permissions";
+import { ROLE_CODE, ROLE_CODE_MAX } from "./role-code";
 import { safeText } from "./text";
 
 export type Role = { code: string; name: string; builtIn: boolean; codePrefix: string };
@@ -17,10 +18,9 @@ export type Change = { role: string; feature: string; level: Level | null };
 const NAME_MIN = 3;
 const NAME_MAX = 50;
 const MAX_CHANGES = 500;
-// the name becomes the code (upper case, spaces to _), so it holds only what a code can
-const NAME_CHARS = /^[A-Za-z0-9 ]+$/;
+// the name becomes the code (upper case, spaces to _), so it holds only what a code can, and no more
+const NAME_CHARS = /^[A-Za-z][A-Za-z ]*$/;
 const PREFIX = /^[A-Z]{2,4}$/;
-const CODE = /^[A-Z][A-Z0-9_]*$/;
 const LEVELS = ["VIEW", "EDIT"] as const;
 const FIELDS = 'code, name, built_in AS "builtIn", code_prefix AS "codePrefix"';
 // creates and renames read the taken names and prefixes, then write: one at a time
@@ -30,9 +30,9 @@ const FEATURE_CODES = new Set(FEATURES.map((f) => f.code));
 
 const tidy = (name: string): string => name.trim().replace(/\s+/g, " ");
 
-export const roleCode = z.string().regex(CODE).max(NAME_MAX);
+export const roleCode = z.string().regex(ROLE_CODE);
 export const roleIn = z.object({
-  name: z.string().trim().min(NAME_MIN).max(NAME_MAX).regex(NAME_CHARS),
+  name: z.string().trim().min(NAME_MIN).max(ROLE_CODE_MAX).regex(NAME_CHARS),
   codePrefix: z.string().trim().toUpperCase().regex(PREFIX),
   copyFrom: roleCode.optional(),
 });
@@ -85,6 +85,10 @@ export async function createRole(
   const name = tidy(input.name);
   const code = name.toUpperCase().replaceAll(" ", "_");
   const prefix = input.codePrefix.toUpperCase();
+  // roleIn already checks this; a caller that skipped it must not store a code the session rejects
+  if (!ROLE_CODE.test(code) || !PREFIX.test(prefix))
+    throw new Problem(HTTP.UNPROCESSABLE, "INVALID_INPUT");
+  if (input.copyFrom === DEVELOPER) throw new Problem(HTTP.UNPROCESSABLE, "ROLE_NOT_COPYABLE"); // it has no rows to copy
   const role = await inTx(pool, async (tx) => {
     await tx.query(LOCK);
     await refuseTakenName(tx, name, null);
