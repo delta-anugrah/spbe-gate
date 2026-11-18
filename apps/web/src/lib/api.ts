@@ -1,10 +1,15 @@
 /** Typed calls to /api: the data routes are this app's (src/app/api), the rest go on to the edge processing service. */
 
+import type { Level } from "./features";
+
 export type Role = "AMT" | "DRIVER";
 
 export type StaffRole = string; // a roles.code: DEVELOPER, SITE_SUPERVISOR, GATE_KEEPER or one made on Peran
 
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
+
+/** The signed-in staff with its role's name and grants (feature code to level), for the sidebar. */
+export type Me = Staff & { roleName: string; grants: Record<string, Level> };
 
 export type Crew = {
   id: string;
@@ -212,7 +217,7 @@ function send(method: string, body: unknown): RequestInit {
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
   logout: () => call<void>("/auth/logout", { method: "POST" }),
-  me: () => call<Staff>("/auth/me"),
+  me: () => call<Me>("/auth/me"),
   changeOwnPin: (current: string, pin: string) =>
     call<void>("/auth/pin", send("PUT", { current, pin })),
   staff: () => call<Staff[]>("/staff"),

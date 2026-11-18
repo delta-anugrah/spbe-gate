@@ -42,7 +42,8 @@
     "groups": {
       "operations": "Operations",
       "identify": "Identify",
-      "master": "Master data"
+      "master": "Master data",
+      "developer": "Developer"
     },
     "staff": "{name} · {role}",
     "logout": "Sign out",
@@ -59,7 +60,10 @@
       "staff": "Staff",
       "tank": "Skid tank",
       "truck": "Agent truck",
-      "gateLive": "Live gate"
+      "gateLive": "Live gate",
+      "devGrants": "Permissions",
+      "devRoles": "Roles",
+      "devPcs": "PC activation"
     },
     "account": "Account",
     "toDark": "Dark mode",

@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { FEATURES } from "../lib/features";
+import { GROUPS, mayOpen, VIEWS } from "./views";
+
+const ids = (me: Parameters<typeof mayOpen>[0]): string[] =>
+  VIEWS.filter((view) => mayOpen(me, view)).map((view) => view.id);
+
+describe("the sidebar's entries", () => {
+  it("each name a feature, and each feature with a menu has an entry", () => {
+    const codes = FEATURES.map((feature) => feature.code);
+    expect(VIEWS.every((view) => codes.includes(view.feature))).toBe(true);
+    for (const feature of FEATURES.filter((f) => f.menu !== null))
+      expect(VIEWS.find((view) => view.feature === feature.code)?.href).toBe(feature.menu);
+  });
+
+  it("show a role only what its grants hold", () => {
+    expect(ids({ role: "CUSTOM", grants: { logbook: "VIEW" } })).toEqual(["logbook"]);
+    expect(ids({ role: "CUSTOM", grants: {} })).toEqual([]);
+  });
+
+  it("show a Developer everything, the Developer group included", () => {
+    expect(ids({ role: "DEVELOPER", grants: {} })).toHaveLength(VIEWS.length);
+    const group = VIEWS.filter((view) => view.group === "developer").map((view) => view.href);
+    expect(group).toEqual(["/developer/hak-akses", "/developer/peran", "/developer/aktivasi-pc"]);
+    expect(GROUPS.at(-1)).toBe("developer");
+  });
+
+  it("keep the Developer group from a role that holds no developer feature", () => {
+    const grants = { gate: "EDIT", logbook: "VIEW" } as const;
+    expect(ids({ role: "GATE_KEEPER", grants }).some((id) => id.startsWith("dev"))).toBe(false);
+  });
+});

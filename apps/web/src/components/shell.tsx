@@ -4,14 +4,14 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 
-import { edge, type Staff } from "@/lib/api";
+import { edge, type Me } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { DAY, TIME, WEEKDAY } from "@/lib/format";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { usePoll } from "@/lib/use-poll";
 
 import { ThemeToggle } from "./theme-toggle";
-import { GROUPS, type View, VIEWS } from "./views";
+import { GROUPS, mayOpen, type View, VIEWS } from "./views";
 
 type ShellView = View | "account"; // the account page is opened from the staff menu, not the sidebar
 
@@ -36,8 +36,8 @@ function useNow(): Date | null {
 }
 
 /** Who signed in; null until known (the proxy has already let only a signed-in staff in). */
-function useStaff(): Staff | null {
-  const [staff, setStaff] = useState<Staff | null>(null);
+function useStaff(): Me | null {
+  const [staff, setStaff] = useState<Me | null>(null);
   useEffect(() => {
     edge
       .me()
@@ -97,18 +97,11 @@ function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
   );
 }
 
-// shortcut: the gate keeper's seeded pages, until the sidebar reads the role's grants from /api/auth/me
-const GATE_KEEPER_PAGES = ["/", "/gate", "/gate-langsung", "/proses", "/logbook", "/plat"];
-
-/** A page the staff may open: the gate keeper's own, any for another role (the proxy enforces it). */
-const mayOpen = (staff: Staff | null, href: string): boolean =>
-  (staff !== null && staff.role !== "GATE_KEEPER") || GATE_KEEPER_PAGES.includes(href);
-
 interface SidebarProps {
   view: ShellView;
   folded: boolean;
   onFold: () => void;
-  staff: Staff | null;
+  staff: Me | null;
 }
 
 function Sidebar({ view, folded, onFold, staff }: SidebarProps) {
@@ -118,7 +111,7 @@ function Sidebar({ view, folded, onFold, staff }: SidebarProps) {
     <nav className="sidebar" aria-label={t("pages")}>
       <Brand folded={folded} onFold={onFold} />
       {GROUPS.map((group) => {
-        const views = VIEWS.filter((v) => v.group === group && mayOpen(staff, v.href));
+        const views = VIEWS.filter((v) => v.group === group && staff !== null && mayOpen(staff, v));
         if (views.length === 0) return null;
         return (
           <div key={group} className="nav-group" role="group" aria-label={t(`groups.${group}`)}>
@@ -174,15 +167,14 @@ function Clock() {
   );
 }
 
-function StaffMenu({ staff }: { staff: Staff | null }) {
+function StaffMenu({ staff }: { staff: Me | null }) {
   const t = useTranslations("shell");
-  const roles = useTranslations("staffRole");
   if (staff === null) return null;
   const signOut = () => void edge.logout().finally(() => window.location.assign("/login"));
   return (
     <span className="status">
       <Link href="/akun" className="staff-link" title={t("account")}>
-        {t("staff", { name: staff.name, role: roles(staff.role) })}
+        {t("staff", { name: staff.name, role: staff.roleName })}
       </Link>
       <button type="button" onClick={signOut}>
         {t("logout")}
@@ -191,7 +183,7 @@ function StaffMenu({ staff }: { staff: Staff | null }) {
   );
 }
 
-function StatusRow({ staff }: { staff: Staff | null }) {
+function StatusRow({ staff }: { staff: Me | null }) {
   const t = useTranslations("shell");
   const [health] = usePoll(edge.health, HEALTH_POLL_MS);
   const camerasOk = health !== null && Object.values(health.cameras).every(Boolean);
@@ -212,7 +204,7 @@ interface HeaderProps {
   view: ShellView;
   title: string;
   subtitle: string;
-  staff: Staff | null;
+  staff: Me | null;
 }
 
 function Header({ view, title, subtitle, staff }: HeaderProps) {

@@ -42,7 +42,8 @@
     "groups": {
       "operations": "Operasional",
       "identify": "Identifikasi",
-      "master": "Data master"
+      "master": "Data master",
+      "developer": "Developer"
     },
     "staff": "{name} · {role}",
     "logout": "Keluar",
@@ -59,7 +60,10 @@
       "staff": "Petugas",
       "tank": "Skid tank",
       "truck": "Truk agen",
-      "gateLive": "Gate langsung"
+      "gateLive": "Gate langsung",
+      "devGrants": "Hak Akses",
+      "devRoles": "Peran",
+      "devPcs": "Aktivasi PC"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
