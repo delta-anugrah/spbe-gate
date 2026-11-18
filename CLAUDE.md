@@ -15,7 +15,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 
 ## 3. Commands
 
-- `make doctor`, `make setup`: check local tools, then install dependencies (web, plus edge and models outside CI). Daily: `make up`, `down`, `status`, `logs`, `reset` (web + edge + local Postgres in the background via `tools/stack.py`; `make up` serves a production build of the web app through `make prod`, so run `make down` and `make up` again after a web change, or `make up DEV=1` / `make dev` for live reload; `reset` deletes the .devdata folder after asking; README "Run it on your computer").
+- `make doctor`, `make setup`: check local tools, then install dependencies (web, plus edge and models outside CI). Daily: `make up`, `down`, `status`, `logs`, `reset` (web + edge + local Postgres in the background via `tools/stack.py`; `make up`, `dev` and `prod` run `make db-ready` first, which starts the local Postgres and stops there if it fails; `make up` serves a production build of the web app through `make prod`, so run `make down` and `make up` again after a web change, or `make up DEV=1` / `make dev` for live reload; `reset` deletes the .devdata folder after asking; README "Run it on your computer").
 - `make check`: the gate. Run it before saying a task is done.
 - `make ci`: what CI runs (needs Docker).
 - `make test`: unit tests, with the coverage gate (80% lines, 75% branches for `packages/core/src`).
