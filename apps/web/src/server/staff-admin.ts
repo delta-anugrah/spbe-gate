@@ -67,14 +67,19 @@ async function lockStaff(tx: PoolClient, id: string): Promise<Staff> {
   return staff;
 }
 
-/** 403 ROLE_NOT_ALLOWED unless, feature by feature, `role` holds no more than the giver's role: nobody makes or manages an account above itself. */
-async function refuseAbove(tx: PoolClient, giver: string, role: string): Promise<void> {
+/** 403 `reason` unless, feature by feature, `role` holds no more than the giver's role: nobody makes or manages an account above itself. */
+async function refuseAbove(
+  tx: PoolClient,
+  giver: string,
+  role: string,
+  reason: "ROLE_NOT_ALLOWED" | "STAFF_ABOVE_YOU",
+): Promise<void> {
   if (giver === role) return;
   const mine = await grantsOf(tx, giver);
   const theirs = Object.entries(await grantsOf(tx, role));
   const above = theirs.some(([feature, level]) => RANK[level] > rankOf(mine[feature]));
   if (above || (role === DEVELOPER && giver !== DEVELOPER))
-    throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED");
+    throw new Problem(HTTP.FORBIDDEN, reason);
 }
 
 /** A new staff with the next code of its role's prefix (GK-001, ADM-001, …) and its PIN, hashed (argon2). */
@@ -87,7 +92,7 @@ export async function createStaff(
   return inTx(pool, async (tx) => {
     const [role] = (await tx.query<{ prefix: string }>(ROLE_NAME, [input.role])).rows;
     if (role === undefined) throw new Problem(HTTP.UNPROCESSABLE, "ROLE_UNKNOWN");
-    await refuseAbove(tx, await roleOfGiver(tx, by), input.role);
+    await refuseAbove(tx, await roleOfGiver(tx, by), input.role, "ROLE_NOT_ALLOWED");
     const code = await nextCode(tx, "users", role.prefix);
     const staff = { id: newId(), code, name: input.name, role: input.role };
     const sql = "INSERT INTO users (id, code, name, role, pin_hash) VALUES ($1, $2, $3, $4, $5)";
@@ -100,9 +105,9 @@ export async function createStaff(
 /** Another role for an account: Developer only (spec 5.3). The last Developer cannot leave the role: 409 LAST_DEVELOPER. */
 export async function changeRole(pool: Pool, by: string, id: string, role: string): Promise<Staff> {
   return inTx(pool, async (tx) => {
-    const developers = await lockDevelopers(tx); // first, always: the same lock order as deactivateStaff
     if ((await roleOfGiver(tx, by)) !== DEVELOPER)
       throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED");
+    const developers = await lockDevelopers(tx); // before any staff row: the same lock order as deactivateStaff
     const staff = await lockStaff(tx, id);
     if ((await tx.query(ROLE_NAME, [role])).rowCount === 0)
       throw new Problem(HTTP.UNPROCESSABLE, "ROLE_UNKNOWN");
@@ -124,7 +129,7 @@ export async function setPin(
   const pinHash = await hash(input.pin);
   await inTx(pool, async (tx) => {
     const staff = await lockStaff(tx, id);
-    if (by !== id) await refuseAbove(tx, await roleOfGiver(tx, by), staff.role);
+    if (by !== id) await refuseAbove(tx, await roleOfGiver(tx, by), staff.role, "STAFF_ABOVE_YOU");
     await tx.query("UPDATE users SET pin_hash = $2, updated_at = now() WHERE id = $1", [
       id,
       pinHash,
@@ -154,7 +159,7 @@ export async function deactivateStaff(pool: Pool, id: string, by: string): Promi
     const developers = await lockDevelopers(tx);
     const giver = await roleOfGiver(tx, by);
     const staff = await lockStaff(tx, id);
-    await refuseAbove(tx, giver, staff.role);
+    await refuseAbove(tx, giver, staff.role, "STAFF_ABOVE_YOU");
     if (staff.role === DEVELOPER && developers.every((dev) => dev === id))
       throw new Problem(HTTP.CONFLICT, "LAST_DEVELOPER");
     await tx.query("UPDATE users SET deleted_at = now(), updated_at = now() WHERE id = $1", [id]);

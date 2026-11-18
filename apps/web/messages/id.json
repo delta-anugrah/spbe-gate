@@ -262,6 +262,7 @@
     "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
     "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain.",
     "ROLE_NOT_ALLOWED": "Role ini punya hak lebih besar dari Anda. Pilih role lain.",
+    "STAFF_ABOVE_YOU": "Akun ini punya hak lebih besar dari Anda.",
     "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
     "ROLE_UNKNOWN": "Role tidak dikenal. Pilih role dari daftar."
   },

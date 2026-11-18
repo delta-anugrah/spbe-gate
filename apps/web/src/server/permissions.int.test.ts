@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-import { db } from "./db";
+import { db, type Queryable } from "./db";
 import { clearGrantsCache, grantsOf } from "./permissions";
 import { unique } from "./testing";
 
@@ -27,6 +27,23 @@ describe("a role's grants", () => {
     expect(await grantsOf(db(), role)).toEqual({ logbook: "VIEW" }); // cached until cleared
     clearGrantsCache();
     expect(await grantsOf(db(), role)).toEqual({ logbook: "EDIT" });
+  });
+
+  it("are not cached from a read that a clear overtook", async () => {
+    const role = `UJI_${unique()}`;
+    let release = (): void => undefined;
+    const slow = {
+      query: async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return { rows: [{ feature: "logbook", level: "VIEW" }] };
+      },
+    } as unknown as Queryable;
+    const pending = grantsOf(slow, role);
+    clearGrantsCache();
+    release();
+
+    expect(await pending).toEqual({ logbook: "VIEW" }); // that caller gets what it read
+    expect(await grantsOf(db(), role)).toEqual({}); // the next one reads again: there is no such role
   });
 
   it("are nothing for a role that does not exist", async () => {

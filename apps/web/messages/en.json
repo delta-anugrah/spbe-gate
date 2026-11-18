@@ -262,6 +262,7 @@
     "ROLE_LOCKED": "The Developer's rights cannot be changed.",
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
+    "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list."
   },

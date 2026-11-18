@@ -21,6 +21,7 @@ const NEW_PIN = "445566";
 const NOBODY = "0190f000-0000-7000-8000-000000000000";
 const BY = newId();
 const NOT_ALLOWED = [403, "ROLE_NOT_ALLOWED"];
+const ABOVE_YOU = [403, "STAFF_ABOVE_YOU"];
 const numberOf = (code: string): number => Number(code.split("-")[1]);
 const named = (role: string) => ({ name: `Petugas ${unique()}`, role, pin: PIN });
 const gateKeeper = () => named("GATE_KEEPER");
@@ -182,9 +183,9 @@ describe("the role a staff may be given", () => {
     const dev = await newStaff("DEVELOPER", PIN);
     const keeper = await newStaff("GATE_KEEPER", PIN);
 
-    expect(await refusal(setPin(db(), dev.id, { pin: NEW_PIN }, boss.id))).toEqual(NOT_ALLOWED);
-    expect(await refusal(deactivateStaff(db(), dev.id, boss.id))).toEqual(NOT_ALLOWED);
-    expect(await refusal(setPin(db(), boss.id, { pin: NEW_PIN }, keeper.id))).toEqual(NOT_ALLOWED);
+    expect(await refusal(setPin(db(), dev.id, { pin: NEW_PIN }, boss.id))).toEqual(ABOVE_YOU);
+    expect(await refusal(deactivateStaff(db(), dev.id, boss.id))).toEqual(ABOVE_YOU);
+    expect(await refusal(setPin(db(), boss.id, { pin: NEW_PIN }, keeper.id))).toEqual(ABOVE_YOU);
     await setPin(db(), keeper.id, { pin: NEW_PIN }, boss.id);
   });
 });

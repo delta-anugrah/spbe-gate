@@ -167,7 +167,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
   Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
-  `ROLE_NOT_ALLOWED`); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
+  `ROLE_NOT_ALLOWED` saat memberi role, `STAFF_ABOVE_YOU` saat PIN atau nonaktif); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
   dikunci agar dua request bersamaan tidak lolos); role yang tidak ada: `ROLE_UNKNOWN`. Akun Developer dan ganti role masuk `audit_akses`. Layarnya menyusul (Task 6).
 
 ### Akun dan tampilan
@@ -221,7 +221,7 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 | Bagian  | Isi                                                                             | Status                                         |
 | ------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
 | edge    | ruff, mypy `--strict`, pytest (315 test)                                        | hijau                                          |
-| web     | eslint, tsc, `make test` (272 test), `make test-web-db` (30 test), `next build` | hijau, kecuali 5 test logger di Windows (T-30) |
+| web     | eslint, tsc, `make test` (272 test), `make test-web-db` (73 test), `next build` | hijau, kecuali 5 test logger di Windows (T-30) |
 | central | baru scaffold M0                                                                | —                                              |
 
 ## Cara menjalankan (tanpa Docker)
