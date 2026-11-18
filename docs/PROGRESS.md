@@ -63,7 +63,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Form bongkar skid tank menampilkan catatan rentang per kolom (level 0-100 %, tekanan 0-50 kg/cm², suhu -20 sampai 80 °C, cermin `LIMIT` di `apps/web/src/server/visits.ts`); kolom di luar rentang merah (`aria-invalid`, class `field-note bad`) dan Simpan nonaktif. Kunci pesan `range` dan `outOfRange` (grup `process`) di id.json dan en.json. Dulu suhu 81 cuma dapat "Isian belum lengkap atau tidak valid" tanpa tahu kolom mana.
-- Docs: STATUS (Proses).
+- Docs: STATUS (Proses); TODO T-41 (alamat LAN mini PC tetap, diatur dari app, Abel 2026-11-17) dan T-42 (catatan rentang untuk berat sampel QC).
 
 **2. Tests**
 

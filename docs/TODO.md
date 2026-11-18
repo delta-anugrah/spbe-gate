@@ -10,6 +10,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Next
 
+- [ ] T-42 Catatan rentang yang sama (seperti form bongkar) untuk berat sampel QC (maks 100 kg)
 - [ ] T-41 **Alamat mini PC tetap (Abel 2026-11-17):** tablet membuka web app di IP LAN mini PC (mis. `http://192.168.1.50`), jadi IP itu tidak boleh berubah setelah router restart (DHCP reservation atau IP statis). Diatur dari dalam app (menu developer/pengaturan): tampilkan alamat yang dipakai mini PC dan cara tablet menyambung (mis. QR alamat), tanpa script atau setel manual di terminal
 
 - [ ] T-39 Batas login per IP (`apps/web/src/server/sign-in.ts`) dan laporan error browser (`apps/web/src/platform/report-server.ts`) percaya `X-Forwarded-For`; tanpa reverse proxy (M11) header itu buatan klien, jadi batas IP bisa diakali dan junk kode bisa menggusur hitungan kode lain (peta penuh 10.000 kunci). Usul: baca header hanya bila setelan proxy tepercaya ada, dan buang jendela kedaluwarsa dulu sebelum yang aktif
