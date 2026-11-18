@@ -40,12 +40,15 @@ docs/            spec (sumber kebenaran desain) + docs dari template
 make setup    # once: web (pnpm), edge (uv) and the ONNX models; CI (CI=true) installs only the web side
 make up       # production build of the web app + edge + local Postgres in the background; prints http://localhost:8010/
 make up DEV=1 # the same, but the web app runs next dev (live reload) instead of a build
+make developer # once, after setup: the first Developer account (asks Nama, PIN, Ulangi PIN; the PIN is hidden)
 make status   # what is running
 make logs     # follow the log (.devdata/dev.log); Ctrl+C stops following, not the stack
 make down     # stop web, edge and the local Postgres; the data in .devdata stays
 make reset    # down, then delete .devdata (local DB, dev face key, QC signatures); asks first
 make dev      # for coding: the same stack in the foreground (Ctrl+C), then make down for the Postgres
 ```
+
+`make developer` (`apps/web/scripts/developer-pertama.mjs`) makes the first Developer, code DEV-001 or the next free one, with a 4-8 digit PIN typed twice without echo (never from argv, env or a file); it needs a terminal, reads `DATABASE_URL` if set (else the local dev Postgres), and refuses with "Developer sudah ada. Tambah Developer berikutnya dari halaman Petugas." once a Developer is in service. Later Developers come from the Petugas page. It is logged in `audit_akses` as `DEVELOPER_CREATED`.
 
 `tools/stack.py` does the work of `up`, `down`, `status`, `logs` and `reset` (standard library only, Mac and Windows). `make down` stops only the web and edge that `make up` started, but it also stops the local Postgres, which a `make dev` in another terminal shares. Other ports: `make up WEB_PORT=8020 EDGE_PROCESS_PORT=8002`.
 
@@ -83,7 +86,7 @@ On Windows the dev laptop also needs a `python3` command (the Claude hooks) and 
 2. Run `npm i -g pnpm@12.15.0`.
 3. Install Docker, gh, gitleaks and Python 3.9 or newer (the Claude hooks need it).
 4. Run `make doctor` to check your setup.
-5. Run `make setup` to install dependencies (web, edge and the models), then `make up` to start the app.
+5. Run `make setup` to install dependencies (web, edge and the models), then `make up` to start the app, then `make developer` to make the first Developer account.
 6. Run `make check` to run every check. `make test` (part of it) enforces the coverage gate: 80% lines and 75% branches for `packages/core/src`.
 7. Open Claude Code in the repo and say "kickoff" for the first session.
 

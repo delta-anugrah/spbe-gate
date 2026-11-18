@@ -2,7 +2,7 @@
 # The Python services (edge, central/api) use uv; their checks run here and in .github/workflows/python.yml,
 # while make check covers the TypeScript side.
 
-.PHONY: up prod web-start down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central e2e-db e2e-no-db
+.PHONY: up prod web-start down status logs reset developer dev-up edge-install test-edge test-web-db edge-dev models central-install test-central e2e-db e2e-no-db
 
 COMPOSE = docker compose -f deploy/docker-compose.dev.yml
 # The edge venv's python (uv sync makes it), for tools/dev.py when uv is not on PATH.
@@ -52,6 +52,10 @@ test-edge: ## Edge checks: ruff, mypy, pytest
 
 test-web-db: ## Web data tests on a real Postgres: the edge schema in apps/web/.pgtest (needs make edge-install)
 	url="$$($(EDGE_PY) tools/dev.py url --data apps/web/.pgtest)" && DATABASE_URL="$$url" APP_ENV=test pnpm exec vitest run --config vitest.int.config.ts
+
+developer: ## Make the first Developer account at setup (asks Nama, PIN, Ulangi PIN; PIN hidden); DATABASE_URL if set, else the local dev Postgres
+	pnpm --dir apps/web exec tsc -b ../../packages/core
+	DATABASE_URL="$${DATABASE_URL:-$$($(EDGE_PY) tools/dev.py url)}" APP_ENV="$${APP_ENV:-local}" node apps/web/scripts/developer-pertama.mjs
 
 edge-dev: ## Start a local Postgres (pgserver), migrate, seed, then the edge's processing service on EDGE_PROCESS_PORT
 	$(EDGE_PY) tools/dev.py --port $(EDGE_PROCESS_PORT)

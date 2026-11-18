@@ -177,6 +177,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   untuk semua perubahan. **Peran** (/developer/peran): daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu."). Aktivasi PC menyusul (Task 10).
+- Developer pertama saat setup: `make developer` (`apps/web/scripts/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
+  (tersembunyi, 4-8 angka, hanya dari terminal) lalu membuat `DEV-001` (atau kode berikutnya) dan mencatat `DEVELOPER_CREATED`
+  di `audit_akses` (`by` kosong, `via: setup`). Bila sudah ada Developer aktif: "Developer sudah ada. Tambah Developer berikutnya
+  dari halaman Petugas." Dua proses bersamaan tidak bisa sama-sama membuat Developer pertama (tabel `users` dikunci).
 
 ### Akun dan tampilan
 

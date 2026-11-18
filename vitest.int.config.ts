@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     name: "web-db",
     root: "apps/web",
-    include: ["src/**/*.int.test.ts"],
+    include: ["src/**/*.int.test.ts", "scripts/**/*.int.test.ts"],
     environment: "node",
     fileParallelism: false,
     allowOnly: false,
