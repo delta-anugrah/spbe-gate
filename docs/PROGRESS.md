@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-18 · dev · make up tidak lagi menyalakan web tanpa database (PR #16)
+
+**1. Result**
+
+- Target baru `make db-ready`: menyalakan Postgres lokal (migrate, seed) sekali; `make up`, `make dev` dan `make prod` menjalankannya dulu dan berhenti kalau gagal, sebelum edge dan web jalan berdampingan.
+- `web-start` menolak `DATABASE_URL` kosong dengan pesan jelas (dulu web jalan lalu 500 "invalid config DATABASE_URL").
+- Docs: README (Run it on your computer), CLAUDE.md (make targets), entri ini.
+
+**2. Tests**
+
+| Check                           | Result                             |
+| ------------------------------- | ---------------------------------- |
+| `make db-ready` (Postgres mati) | pass: exit 0                       |
+| `make web-start EDGE_PY=false`  | pass: ditolak dengan pesan, exit 2 |
+| `make -n prod`                  | pass: build, db-ready, lalu -j 2   |
+
+**3. Needed from you**
+
+- [ ] Review dan merge PR #16.
+
+**4. Next**
+
+- Race aslinya belum terulang persis; kalau 500 muncul lagi, cek log make up (make logs).
+
 ## 2026-11-18 · web · Next.js 16.4.6, tambal keamanan (PR #17)
 
 **1. Result**
