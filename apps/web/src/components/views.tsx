@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 
+import type { Me } from "@/lib/api";
+import { FEATURES } from "../lib/features";
+
 /** The sidebar's groups, top to bottom; their names are messages shell.groups.<id>. */
-export const GROUPS = ["operations", "identify", "master"] as const;
+export const GROUPS = ["operations", "identify", "master", "developer"] as const;
 export type Group = (typeof GROUPS)[number];
 
 /** The sidebar, one entry per page; the labels are messages shell.nav.<id>. */
@@ -10,6 +13,7 @@ export const VIEWS = [
     id: "gate",
     href: "/gate",
     group: "operations",
+    feature: "gate",
     icon: (
       <>
         <path d="M5 21V4" />
@@ -23,6 +27,7 @@ export const VIEWS = [
     id: "gateLive",
     href: "/gate-langsung",
     group: "operations",
+    feature: "gate-langsung",
     icon: (
       <>
         <path d="M5 21V4" />
@@ -37,6 +42,7 @@ export const VIEWS = [
     id: "process",
     href: "/proses",
     group: "operations",
+    feature: "proses",
     icon: (
       <>
         <circle cx="12" cy="13" r="8" />
@@ -49,6 +55,7 @@ export const VIEWS = [
     id: "logbook",
     href: "/logbook",
     group: "operations",
+    feature: "logbook",
     icon: (
       <>
         <path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z" />
@@ -61,6 +68,7 @@ export const VIEWS = [
     id: "tank",
     href: "/skid-tank",
     group: "operations",
+    feature: "skid-tank",
     icon: (
       <>
         <path d="M3 15v-5a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v5" />
@@ -75,6 +83,7 @@ export const VIEWS = [
     id: "truck",
     href: "/truk-agen",
     group: "operations",
+    feature: "truk-agen",
     icon: (
       <>
         <path d="M3.5 15V8.5a1.75 1.75 0 0 1 3.5 0V15" />
@@ -91,6 +100,7 @@ export const VIEWS = [
     id: "check",
     href: "/",
     group: "identify",
+    feature: "uji-wajah",
     icon: (
       <>
         <path d="M3 8V6a3 3 0 0 1 3-3h2" />
@@ -106,6 +116,7 @@ export const VIEWS = [
     id: "register",
     href: "/daftar",
     group: "identify",
+    feature: "daftar-wajah",
     icon: (
       <>
         <circle cx="9" cy="8" r="4" />
@@ -118,6 +129,7 @@ export const VIEWS = [
     id: "plate",
     href: "/plat",
     group: "identify",
+    feature: "plat",
     icon: (
       <>
         <rect x="2" y="7" width="20" height="10" rx="2" />
@@ -129,6 +141,7 @@ export const VIEWS = [
     id: "companies",
     href: "/perusahaan",
     group: "master",
+    feature: "perusahaan",
     icon: (
       <>
         <path d="M4 21V4h9v17" />
@@ -142,6 +155,7 @@ export const VIEWS = [
     id: "vehicles",
     href: "/kendaraan",
     group: "master",
+    feature: "kendaraan",
     icon: (
       <>
         <path d="M2 6h12v10H2z" />
@@ -155,6 +169,7 @@ export const VIEWS = [
     id: "documents",
     href: "/dokumen",
     group: "master",
+    feature: "dokumen",
     icon: (
       <>
         <path d="M6 2h8l5 5v15H6z" />
@@ -167,6 +182,7 @@ export const VIEWS = [
     id: "staff",
     href: "/petugas",
     group: "master",
+    feature: "petugas",
     icon: (
       <>
         <rect x="4" y="3" width="16" height="18" rx="2" />
@@ -175,6 +191,56 @@ export const VIEWS = [
       </>
     ),
   },
-] as const satisfies readonly { id: string; href: string; group: Group; icon: ReactNode }[];
+  {
+    id: "devGrants",
+    href: "/developer/hak-akses",
+    group: "developer",
+    feature: "hak-akses",
+    icon: (
+      <>
+        <rect x="4" y="10" width="16" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+      </>
+    ),
+  },
+  {
+    id: "devRoles",
+    href: "/developer/peran",
+    group: "developer",
+    feature: "peran",
+    icon: (
+      <>
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M2 21v-1a7 7 0 0 1 14 0v1" />
+        <path d="M17 6.5l1.2 1.3 2.3-2.6" />
+      </>
+    ),
+  },
+  {
+    id: "devPcs",
+    href: "/developer/aktivasi-pc",
+    group: "developer",
+    feature: "aktivasi-pc",
+    icon: (
+      <>
+        <rect x="3" y="4" width="18" height="12" rx="2" />
+        <path d="M8 20h8M12 16v4" />
+      </>
+    ),
+  },
+] as const satisfies readonly {
+  id: string;
+  href: string;
+  group: Group;
+  feature: string;
+  icon: ReactNode;
+}[];
 
 export type View = (typeof VIEWS)[number]["id"];
+
+/** Whether the staff's role holds the page's feature, as access.ts's allowed() counts it: a Developer holds all, others never a developerOnly one. */
+export function mayOpen(me: Pick<Me, "role" | "grants">, view: { feature: string }): boolean {
+  if (me.role === "DEVELOPER") return true;
+  const developerOnly = FEATURES.find((feature) => feature.code === view.feature)?.developerOnly;
+  return !developerOnly && me.grants[view.feature] !== undefined;
+}

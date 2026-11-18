@@ -33,7 +33,8 @@ let decoy: Promise<string> | undefined; // an unknown code costs as much time as
 const FIRST = `INSERT INTO users (id, code, name, role, pin_hash)
   VALUES ($1, $2, 'Supervisor', 'SITE_SUPERVISOR', $3)
   ON CONFLICT (code) DO UPDATE SET role = 'SITE_SUPERVISOR', pin_hash = EXCLUDED.pin_hash,
-    deleted_at = NULL, updated_at = now()`;
+    deleted_at = NULL, updated_at = now()
+  WHERE users.role = 'SITE_SUPERVISOR'`; // an SPV-001 moved to another role is never touched
 
 /** The first supervisor (SPV-001) from SUPERVISOR_PIN, while the edge has no supervisor in service. */
 async function ensureSupervisor(pool: Pool): Promise<void> {

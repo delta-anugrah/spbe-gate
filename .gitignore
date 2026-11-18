@@ -38,6 +38,7 @@ edge/data/
 .devdata/
 edge/.pgtest/
 apps/web/.pgtest/
+e2e/.pgtest/
 # Client gate videos (ANPR test input) and UI reference material: local only
 video/
 ui-ref/

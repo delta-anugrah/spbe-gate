@@ -28,7 +28,7 @@ The web app (`apps/web`) needs the edge's processing service and its Postgres. R
    cd apps/web && pnpm exec next start -H 127.0.0.1
    ```
 
-5. Check that `GET /api/health` and `GET /api/logbook` answer 200 before you test a page.
+5. Sign in first: every page and API except `GET /api/health` needs a session, and `GET /api/logbook` without one answers 401. Use SPV-001 with the default `SUPERVISOR_PIN` 123456 (`POST /api/auth/login`), or make a Developer with `make developer`. Then check that `GET /api/health` and `GET /api/logbook` (with the session cookie) answer 200 before you test a page.
 6. Drive the pages with a Playwright script in your own headless Chrome, `chromium.launch({ channel: "chrome", headless: true })`, run with NODE_PATH at the repo's node_modules. Fail on a console error or a failed request.
 7. Stop the web app, then check its port is free: a stopped task can leave `next start` running. Stop that process only after its command line shows your folder.
 8. Stop the edge, then its Postgres with `tools/dev.py stop --data .devdata`.

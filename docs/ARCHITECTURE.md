@@ -44,6 +44,7 @@
    `127.0.0.1:8471` dan mengirim batch ke cloud bpt (SPEC-SYNC-BPT).
 5. Tidak ada downlink: master data dan dokumen dimasukkan di site.
 6. Pusat → ERP adapter (GR/GI) dan dashboard.
+7. Aktivasi PC: route web `/api/pc/*` memanggil agen-lokasi di loopback (`AGEN_URL`, default 127.0.0.1:8472, bearer dari `AGEN_TOKEN_FILE`), hanya Developer, bukan lewat edge.
 
 ## Fase
 

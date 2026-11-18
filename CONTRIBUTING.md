@@ -30,4 +30,4 @@ The `CLAUDE.md`, agents, skills, rules and hooks under `.claude` are checked by 
 
 ## Workflows and hooks
 
-The workflows under `.github` and the hooks in `.husky` are owned by project-template. Change them upstream, not here.
+The workflows under `.github` and the hooks in `.husky` are owned by project-template, except `.github/workflows/python.yml`, which belongs to this project and has an `e2e` job that runs every Playwright spec with the edge installed. Change the template-owned ones upstream, not here.
