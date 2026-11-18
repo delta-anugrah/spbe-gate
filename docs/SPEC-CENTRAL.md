@@ -36,7 +36,7 @@ documents (input manual / import CSV sebelum ERP terhubung), users.
 | GET /kpi/exceptions | jumlah HOLD per kode, override per petugas                 |
 | GET /sites/status   | heartbeat terakhir, device fault, site stale               |
 
-RBAC: `ADMIN` semua; `HQ` baca semua; `REGION` baca site di region-nya; `SITE_SUPERVISOR` site sendiri + kelola crew/tag.
+RBAC (rencana pusat, belum ada di skema; edge sejak migrasi 0005 hanya `DEVELOPER`, `SITE_SUPERVISOR`, `GATE_KEEPER`, hak per fitur di `role_permissions`): `ADMIN` semua; `HQ` baca semua; `REGION` baca site di region-nya; `SITE_SUPERVISOR` site sendiri + kelola crew/tag.
 
 ## 2. ERP adapter (central/api/spbe_central/erp/)
 

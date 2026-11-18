@@ -1,0 +1,10 @@
+import { resolve } from "node:path";
+
+// Shared by playwright.config.ts (where the web servers find the agent), the fake agent and the specs.
+export const AGEN_HOST = "127.0.0.1";
+export const AGEN_PORT = 3199;
+export const AGEN_URL = `http://${AGEN_HOST}:${AGEN_PORT}`;
+export const AGEN_TOKEN = "e2e-agen-token";
+export const AGEN_TOKEN_FILE = resolve(import.meta.dirname, ".output/agen-token");
+// the code the fake agent accepts, as the Bengkel page shows it; fixtures/qr-kode.png is a QR of exactly this text
+export const GOOD_CODE = "7K2M-9QXD-4TRV";

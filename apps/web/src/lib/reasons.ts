@@ -5,8 +5,10 @@ import { useMemo } from "react";
 
 import { ApiError } from "./api";
 
+type Params = Record<string, string | number>;
+
 export interface ReasonText {
-  reason: (code: string) => string;
+  reason: (code: string, params?: Params) => string;
   hold: (code: string) => string;
   errorText: (e: unknown) => string;
 }
@@ -16,12 +18,13 @@ export function useReasonText(): ReasonText {
   const t = useTranslations("reasons");
   const holds = useTranslations("holds");
   return useMemo(() => {
-    const reason = (code: string): string => (t.has(code) ? t(code) : t("unknown", { code }));
+    const reason = (code: string, params: Params = {}): string =>
+      t.has(code) ? t(code, params) : t("unknown"); // the code stays in the server's log, never on screen (spec 5.5)
     return {
       reason,
       hold: (code: string): string => (holds.has(code) ? holds(code) : code),
       errorText: (e: unknown): string =>
-        e instanceof ApiError ? reason(e.reason) : t("unreachable"),
+        e instanceof ApiError ? reason(e.reason, e.params) : t("unreachable"),
     };
   }, [t, holds]);
 }

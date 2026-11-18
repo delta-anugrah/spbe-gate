@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import type { StaffRole } from "../lib/api";
 import { HTTP, Problem } from "./http";
+import { ROLE_CODE } from "./role-code";
 
 export const SESSION_COOKIE = "spbe_session";
 // set by the proxy alone, after the session check; one sent by the client is dropped there
@@ -16,7 +17,7 @@ const MS_PER_S = 1000;
 
 const sessionSchema = z.object({
   sid: z.uuid(), // the staff (users.id)
-  role: z.enum(["GATE_KEEPER", "SITE_SUPERVISOR"]),
+  role: z.string().regex(ROLE_CODE), // a roles.code
   exp: z.number(), // epoch ms
 });
 export type Session = z.infer<typeof sessionSchema>;

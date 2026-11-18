@@ -1,0 +1,26 @@
+import type { Page } from "@playwright/test";
+import { expect } from "./fixtures.ts";
+import { TEXT } from "./i18n.ts";
+
+export type Account = { code: string; pin: string };
+
+export const nav = (page: Page) => page.getByRole("navigation", { name: TEXT.shell.pages });
+
+/** The sidebar fills in once the page's script asked who signed in: its buttons work from then on. */
+export async function hydrated(page: Page): Promise<void> {
+  await expect(nav(page).getByRole("link").first()).toBeVisible();
+}
+
+/** Signs in on /login and lands on `next`. */
+export async function signIn(page: Page, who: Account, next: string): Promise<void> {
+  // the edge's processing service is not part of this test: its health answers as if it were up
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok", db: true, cameras: {} } }),
+  );
+  await page.goto(`/login?next=${encodeURIComponent(next)}`);
+  await page.getByLabel(TEXT.login.code).fill(who.code);
+  await page.getByLabel(TEXT.login.pin, { exact: true }).fill(who.pin);
+  await page.getByRole("button", { name: TEXT.login.signIn }).click();
+  await expect(page).toHaveURL(new RegExp(`${next}$`));
+  await hydrated(page);
+}
