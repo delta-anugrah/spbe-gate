@@ -7,7 +7,7 @@ Tanggal: 2026-11-18. Diminta Abel. Repo: spbe-gate (web app + edge) dan agen-lok
 Dua hal, dibangun berurutan:
 
 1. **Hak akses yang bisa diatur dari layar.** Sekarang aturan siapa boleh apa ditulis di kode
-   (`apps/web/src/server/access.ts`, `lib/pages.ts`): Supervisor boleh semua, Petugas Gate hanya daftar tetap.
+   (`apps/web/src/server/access.ts`, lib/pages.ts): Supervisor boleh semua, Petugas Gate hanya daftar tetap.
    Setiap mengubah akses harus bongkar kode. Abel ingin role **Developer** (tim nexio) yang bisa mengatur akses tiap
    role dari tabel, dan membuat role baru, "biar ga bolak balik bongkar codingan lagi".
 2. **Aktivasi PC lewat web.** Mini PC SPBE diaktivasi ke cloud bpt dengan kode sekali pakai dari halaman Bengkel
@@ -47,16 +47,16 @@ pernah melihat detail error kode (stack trace, pesan Python/SQL, kode status men
 
 - Login: kode petugas + PIN (argon2) di tabel `users` (`edge/spbe_edge/db/models.py` `User`), dengan constraint
   `role` salah satu dari ADMIN, HQ, REGION, SITE_SUPERVISOR, GATE_KEEPER. Kode petugas berawalan `GK`/`SPV`
-  (`staff-admin.ts` `CODE_PREFIX`).
-- Setiap request lewat `proxy.ts` → `auth-gate.ts` `authorize()` → `access.ts` `allowed(role, method, path)`.
+  (staff-admin.ts `CODE_PREFIX`).
+- Setiap request lewat proxy.ts → auth-gate.ts `authorize()` → access.ts `allowed(role, method, path)`.
   Untuk `/api/*` role dibaca ulang dari DB tiap request; untuk halaman dipakai role di cookie sesi.
-- `/api/*` tanpa handler Next diteruskan ke edge Python (`app/api/[...path]/route.ts`); edge percaya header staff
+- `/api/*` tanpa handler Next diteruskan ke edge Python (app/api/[...path]/route.ts); edge percaya header staff
   dari proxy, tidak memeriksa role sendiri.
-- Menu di `components/shell.tsx`; halaman Petugas (`/petugas`) untuk mengelola akun.
+- Menu di components/shell.tsx; halaman Petugas (/petugas) untuk mengelola akun.
 - Migrasi DB: Alembic di `edge/migrations/versions` (terakhir 0005).
-- agen-lokasi (PR #5, branch `feat/agen-spbe`): `python -m agen aktivasi` membuat kunci + CSR di `/etc/perta-pas`
+- agen-lokasi (PR #5, branch feat/agen-spbe): `python -m agen aktivasi` membuat kunci + CSR di /etc/perta-pas
   (milik user `pertapas`, 0700), menukar kode ke `https://mesin.<domain>`, menyimpan token dan sertifikat. Layanan
-  systemd tidak mau start sebelum ada `/etc/perta-pas/token`. Serah data spbe-gate → agen lewat loopback
+  systemd tidak mau start sebelum ada /etc/perta-pas/token. Serah data spbe-gate → agen lewat loopback
   `127.0.0.1:8471` dengan bearer `serah-token` (agen menarik dari edge).
 
 ## 4. Pendekatan yang dipertimbangkan
@@ -89,23 +89,23 @@ pernah melihat detail error kode (stack trace, pesan Python/SQL, kode status men
   Isi awal: `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor" `SPV`, `GATE_KEEPER` "Petugas Gate" `GK`.
 - `role_permissions`: `role` (FK roles), `feature` (teks, kode fitur), `level` (`VIEW` atau `EDIT`; tidak ada baris =
   tidak ada akses). PK (role, feature).
-- `users.role`: constraint lama diganti FK ke `roles.code`. Nilai lama ADMIN/HQ/REGION: builder cek apakah ada baris
+- users.role: constraint lama diganti FK ke roles.code. Nilai lama ADMIN/HQ/REGION: builder cek apakah ada baris
   memakainya; kalau tidak ada, cukup tidak dimasukkan ke `roles` (jadi tidak bisa dipakai lagi).
 - Isi awal izin meniru perilaku sekarang persis: Supervisor `EDIT` di semua fitur lama; Petugas Gate sesuai
   `GATE_KEEPER_PAGES` dan `GATE_KEEPER_WRITES` hari ini (lihat 5.2). Developer tidak punya baris: haknya tetap di kode.
 
 ### 5.2 Daftar fitur (di kode)
 
-Satu berkas registri (menggantikan `lib/pages.ts` dan isi `access.ts`), tiap fitur:
+Satu berkas registri (menggantikan lib/pages.ts dan isi access.ts), tiap fitur:
 `{ kode, label, menu (path halaman), halaman: [path], baca: [pola API GET], ubah: [pola API tulis] }`.
 Contoh fitur: Gate, Gate langsung, Proses, Skid tank, Truk agen, Logbook, Uji Face ID, Daftar Face ID, Plat,
-Perusahaan, Kendaraan, Dokumen, Petugas, Hak Akses, Peran, Aktivasi PC. Halaman `/` dan `/akun` (PIN sendiri,
+Perusahaan, Kendaraan, Dokumen, Petugas, Hak Akses, Peran, Aktivasi PC. Halaman `/` dan /akun (PIN sendiri,
 logout) selalu boleh untuk semua yang login.
 
 Level: `Lihat` = halaman + API GET fitur itu; `Ubah` = Lihat + API tulis fitur itu. API yang tidak dimiliki fitur
 mana pun ditolak untuk semua kecuali Developer (gagal tertutup).
 
-Catatan perilaku lama yang harus ikut: sekarang Petugas Gate boleh semua GET kecuali `/api/staff`. Dengan registri,
+Catatan perilaku lama yang harus ikut: sekarang Petugas Gate boleh semua GET kecuali /api/staff. Dengan registri,
 GET hanya boleh untuk fitur yang dilihat. Builder memastikan halaman Petugas Gate tetap jalan (API GET yang
 dipakainya masuk fitur yang ia lihat) lewat tes e2e yang ada.
 
@@ -153,8 +153,8 @@ baru memakai `code_prefix` role-nya.
 
 ### 5.5 Pesan
 
-Semua penolakan dan kesalahan memakai pola yang sudah ada (`detail.reason` → teks di `messages/id.json` dan
-`en.json`). Contoh: "Anda tidak punya akses ke halaman ini.", "Role ini masih dipakai 3 akun. Pindahkan akunnya
+Semua penolakan dan kesalahan memakai pola yang sudah ada (detail.reason → teks di messages/id.json dan
+en.json). Contoh: "Anda tidak punya akses ke halaman ini.", "Role ini masih dipakai 3 akun. Pindahkan akunnya
 dulu.", "Awalan kode sudah dipakai role lain.", "Minimal harus ada satu Developer aktif." Error tak terduga
 tampil sebagai "Terjadi kesalahan. Coba lagi; bila masih gagal, hubungi tim nexio." dengan ID kejadian pendek, detail
 hanya di log server.
@@ -162,7 +162,7 @@ hanya di log server.
 ### 5.6 Diserahkan ke builder
 
 Bentuk persis registri fitur, nama tabel dan kolom, pemetaan tiap API yang ada ke fitur, log audit (pakai yang ada
-atau tabel baru), komponen tabel (pakai komponen yang ada di `components/`).
+atau tabel baru), komponen tabel (pakai komponen yang ada di components/).
 
 ## 6. Desain Aktivasi PC
 
@@ -177,7 +177,7 @@ atau tabel baru), komponen tabel (pakai komponen yang ada di `components/`).
     Menolak bila sudah aktif (aktivasi ulang tetap lewat terminal `--ganti`, atas arahan tim; jarang).
   - Batas percobaan lokal (misal 5 per 10 menit) di samping batas cloud.
 - Alamat server cloud (`https://mesin.<domain>`, dan CA server bila bukan publik) disimpan di config agen saat
-  `install.sh` (opsi baru), bukan diketik di layar. CLI `python -m agen aktivasi` tetap ada sebagai cadangan.
+  install.sh (opsi baru), bukan diketik di layar. CLI `python -m agen aktivasi` tetap ada sebagai cadangan.
 
 ### 6.2 spbe-gate
 
@@ -207,7 +207,7 @@ ada. Tombol Aktivasi hilang.
   tetap ada.
 - Pesan gagal memakai teks agen (misal "Kode aktivasi tidak sah atau sudah tidak berlaku. Buat kode baru di halaman
   Bengkel.") dan untuk "Ditolak. ID ..." ditambah "Berikan ID ini ke tim nexio." Agen sekarang mengubah semua 403
-  jadi "kode tidak sah"; builder cek jawaban `perangkat.aktivasi` di bpt dan bedakan penolakan ber-ID.
+  jadi "kode tidak sah"; builder cek jawaban perangkat.aktivasi di bpt dan bedakan penolakan ber-ID.
 
 ## 7. Akun Developer pertama
 
@@ -219,7 +219,7 @@ alat setup yang ada (`tools/` atau Makefile) dan menulis langkahnya di README.
 Akun Developer dibuat lokal di mini PC, tidak diambil dari cloud: mini PC harus bisa dipakai saat internet putus
 dan sebelum diaktivasi.
 
-Jalan pintas lama `ensureSupervisor()` (`sign-in.ts`: membuat atau menghidupkan lagi `SPV-001` dari env
+Jalan pintas lama `ensureSupervisor()` (sign-in.ts: membuat atau menghidupkan lagi `SPV-001` dari env
 `SUPERVISOR_PIN` saat login) **tetap untuk sekarang** (Abel 2026-11-18), dengan PIN `123456` untuk sementara.
 Dicatat sebagai TODO: ganti jadi PIN per mini PC atau hapus sebelum produksi (PIN yang sama di semua PC berarti
 satu bocor, semua terbuka).
@@ -240,10 +240,10 @@ satu bocor, semua terbuka).
   bisa membuat Developer.
 - e2e: alur Petugas Gate dan Supervisor yang ada tetap lulus dengan izin awal; Developer membuat role baru, memberi
   Lihat Logbook, akun role itu hanya melihat Logbook.
-- agen-lokasi pytest: endpoint status/aktivasi dengan awan palsu yang ada (`tests/awan_palsu.py`), token salah
+- agen-lokasi pytest: endpoint status/aktivasi dengan awan palsu yang ada (tests/awan_palsu.py), token salah
   ditolak, sudah aktif ditolak, agen mulai bekerja setelah aktivasi.
-- Ujung ke ujung lokal: MacBook sebagai PC SPBE ke `cloud.localhost` (tugas terpisah, memakai `tools/pc_tiruan.py`
-  dan `tools/uji_perangkat.sh` di bpt).
+- Ujung ke ujung lokal: MacBook sebagai PC SPBE ke cloud.localhost (tugas terpisah, memakai tools/pc_tiruan.py
+  dan tools/uji_perangkat.sh di bpt).
 
 ## 10. Urutan
 
