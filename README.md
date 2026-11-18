@@ -94,6 +94,8 @@ Every env var is listed in `.env.example` with a safe placeholder. Config is rea
 
 The web app signs the staff sessions with `SESSION_SECRET` (prod refuses the change-me placeholder) and, while the edge has no supervisor, creates the first one (code SPV-001) from `SUPERVISOR_PIN` (default `123456`, the same on every PC for now: change it per PC or remove it before production, see `docs/TODO.md`); empty it to switch the shortcut off.
 
+The Aktivasi PC screen's routes (`GET /api/pc/status`, `POST /api/pc/aktivasi`, Developer only) call the location agent on its loopback address, `AGEN_URL` (default `http://127.0.0.1:8472`), with the token in the file `AGEN_TOKEN_FILE` (the agent's `serah-token`, 0600, same Linux user as the web app; read on every call; empty: the agent counts as down, "Agen lokasi tidak berjalan di PC ini").
+
 Run `make configure` to change your answers later, for example when you know the domains and the deploy server, or to add a component (web, api, worker): it then runs `pnpm install` so the pnpm lockfile picks up the new dependencies; review that diff and commit both.
 
 ## Web

@@ -313,7 +313,10 @@
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
     "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
-    "ROLE_UNKNOWN": "Unknown role. Pick one from the list."
+    "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
+    "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",
+    "ACTIVATION_FAILED": "{message}",
+    "ACTIVATION_BUSY": "{message}"
   },
   "check": {
     "title": "Driver Face ID test",

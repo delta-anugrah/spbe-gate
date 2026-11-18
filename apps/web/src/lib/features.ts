@@ -109,8 +109,8 @@ export const FEATURES: readonly Feature[] = [
     code: "aktivasi-pc",
     menu: "/developer/aktivasi-pc",
     pages: ["/developer/aktivasi-pc"],
-    read: [/^\/api\/pc(\/|$)/],
-    write: [/^\/api\/pc(\/|$)/],
+    read: [/^\/api\/pc\/status$/],
+    write: [/^\/api\/pc\/aktivasi$/],
     developerOnly: true,
   },
 ];

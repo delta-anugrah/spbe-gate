@@ -73,7 +73,8 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/roles")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "PATCH", "/api/roles/ADMIN_SPBE")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/permissions")).toBe(false);
-    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/abc")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/aktivasi")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/pc/status")).toBe(false);
   });
 
   it("lets Petugas read the roles list for its form, never change a role", () => {

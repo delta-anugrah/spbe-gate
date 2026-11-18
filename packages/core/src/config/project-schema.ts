@@ -10,6 +10,10 @@ export const projectEnvSchema = z.object({
   DATABASE_URL: z.string().min(1).default("postgresql://postgres@127.0.0.1:5432/spbe_edge"),
   // Files the DB refers to (QC signatures); relative to the web app's working directory unless absolute.
   SPBE_DATA_DIR: z.string().min(1).default("data"),
+  // The location agent's loopback server (agen-lokasi): the Aktivasi PC screen's /api/pc routes call it.
+  AGEN_URL: z.url().default("http://127.0.0.1:8472"),
+  // The agent's serah-token file (0600, same Linux user as the web app), read on every call; empty: the agent counts as down.
+  AGEN_TOKEN_FILE: z.string().default(""),
   // Signs the staff sessions (8 h cookies); prod refuses the change-me placeholder.
   SESSION_SECRET: z.string().min(SECRET_MIN).default("change-me-local-session-secret-0123456789"),
   // The first supervisor's PIN (code SPV-001), used while the edge has no supervisor; empty: none. 123456 for now: per PC or removed before production (docs/TODO.md).
