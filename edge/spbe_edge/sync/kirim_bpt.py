@@ -17,14 +17,10 @@ from typing import Any
 # The serah kind is the edge table name; the contract names the same records by jenis.
 JENIS = {
     "visits": "visit",
-    "transactions": "transaksi",
     "overrides": "override",
-    "unloading_params": "bongkar",
-    "qc_samplings": "qc",
     "vehicles": "kendaraan",
     "companies": "perusahaan",
     "documents": "dokumen",
-    "crews": "awak",
 }
 TEMPORARY = frozenset({"tunda", "batas-harian", "bentrok", "waktu-depan"})
 
@@ -113,7 +109,7 @@ def satu_putaran(
     if host:
         headers["Host"] = host
     if gerbang:
-        headers["X-BPT-Gerbang-Mesin"] = gerbang
+        headers["X-BPT-Gerbang-Perangkat"] = gerbang  # X-BPT-Gerbang-Mesin before bpt v0.0.33
     if sertifikat:
         # a PEM, or bpt's siapkan_uji `.sertifikat` file, which is already escaped; a PEM has no %
         pem = urllib.parse.unquote(sertifikat)

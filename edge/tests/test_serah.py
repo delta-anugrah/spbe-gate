@@ -57,8 +57,9 @@ async def tandai(http: httpx.AsyncClient, ids: list[str]) -> int:
     return n
 
 
-def test_kinds_are_the_nine_tables() -> None:
+def test_kinds_are_the_five_tables() -> None:
     assert KINDS == set(JENIS)
+    assert len(KINDS) == 5
 
 
 async def test_ambil_returns_unsent_rows_by_seq(http: httpx.AsyncClient) -> None:

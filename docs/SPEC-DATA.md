@@ -58,6 +58,12 @@ hanya untuk urutan; penanda terkirim per `event_id`. Isi awal (`outbox_isi_awal`
 unloading_params, qc_samplings. Fungsi `outbox_waktu` dideklarasikan IMMUTABLE padahal `to_char` bersifat STABLE:
 tidak dipakai di indeks atau kolom generated, jadi tidak berdampak; perbaikan (STABLE) hanya lewat migrasi baru.
 
+Sejak migrasi 0004 (2026-11-17, kontrak bpt §11) tinggal lima tabel yang masuk outbox: `companies`, `vehicles`,
+`documents`, `visits`, `overrides` (urutan isi awal juga begitu). `crews`, `transactions`, `unloading_params`,
+`qc_samplings` tidak lagi punya trigger `outbox_tulis` (trigger `outbox_jam` tetap) dan baris outbox mereka yang belum
+terkirim ditandai terkirim, jadi tidak pernah keluar dari PC. `visits` membawa `driver_name` = `crews`.`name` awaknya
+(dipotong 100 karakter, `<`, `>` dan karakter kontrol dibuang, null kalau kosong): satu-satunya data awak yang ke cloud.
+
 ## Index penting
 
 - `vehicles(plate_key)`, `rfid_tags(epc)`, `documents(site_id, type, status, valid_to)`

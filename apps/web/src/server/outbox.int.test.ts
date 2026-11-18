@@ -102,7 +102,8 @@ describe("one outbox row per web write", () => {
     expect(rows[1]?.payload.status).toBe("CANCELLED");
   });
 
-  it("proses records: unloading and QC leave one row each, QC without the name or signature", async () => {
+  // bpt contract v1 section 11 (migration 0004): the cloud keeps no proses records, crews or transactions
+  it("proses records: unloading and QC stay on the PC", async () => {
     const receiving = await passIn("RECEIVING", nowIso());
     await recordUnloading(db(), receiving.visit, {
       phase: "START",
@@ -126,22 +127,17 @@ describe("one outbox row per web write", () => {
       ])
     ).rows;
 
-    const unloadingOut = await outboxOf(unloading[0]?.id ?? "");
-    const qcOut = await outboxOf(qcRows[0]?.id ?? "");
-    expect(kinds(unloadingOut)).toEqual(["unloading_params"]);
-    expect(kinds(qcOut)).toEqual(["qc_samplings"]);
-    expect(qcOut[0]?.payload).not.toHaveProperty("agent_rep_name");
-    expect(qcOut[0]?.payload).not.toHaveProperty("signature_ref");
+    expect(unloading).toHaveLength(1);
+    expect(qcRows).toHaveLength(1);
+    expect(await outboxOf(unloading[0]?.id ?? "")).toEqual([]);
+    expect(await outboxOf(qcRows[0]?.id ?? "")).toEqual([]);
   });
 
-  it("crews: a licence leaves one row without the number", async () => {
+  it("crews: a licence change stays on the PC", async () => {
     const id = await newCrew();
     await setLicense(db(), id, { license_no: "1234567890123", license_valid_until: "2030-01-01" });
-    const rows = (await outboxOf(id)).filter((r) => r.kind === "crews");
 
-    expect(rows.length).toBeGreaterThanOrEqual(1);
-    expect(rows.at(-1)?.payload).not.toHaveProperty("license_no");
-    expect(rows.at(-1)?.payload.license_valid_until).toBe("2030-01-01");
+    expect(await outboxOf(id)).toEqual([]);
   });
 });
 
