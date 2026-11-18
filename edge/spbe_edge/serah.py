@@ -19,8 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.db import models as m
 
-# The outbox kinds are the edge table names; the site agent maps them to the contract's jenis.
-# Five since migration 0004 (bpt contract v1 section 11): no crews, transactions or proses records.
+# Edge table names (agent maps them to jenis); five since 0004, bpt contract v1 section 11.
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
 MAX_BATCH = 500
 _HEX64 = re.compile(rb"[0-9a-f]{64}")

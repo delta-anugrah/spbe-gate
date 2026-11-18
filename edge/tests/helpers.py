@@ -14,8 +14,7 @@ from spbe_edge.config import AnprConfig, FaceConfig
 from spbe_edge.vision.face.base import Embedding, FaceBox, FaceEngine, Image
 
 SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "spbe-kirim-v1.json").read_text())
-# outbox kind (table) -> contract jenis; the site agent's map, here the oracle of the schema checks.
-# Five since migration 0004 (bpt contract v1 section 11)
+# outbox kind -> jenis, the site agent's map (five since 0004); oracle of the schema checks.
 JENIS = {
     "visits": "visit",
     "overrides": "override",

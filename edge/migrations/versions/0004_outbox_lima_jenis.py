@@ -25,8 +25,7 @@ depends_on: str | Sequence[str] | None = None
 KIRIM = ("companies", "vehicles", "documents", "visits", "overrides")  # parents first
 BERHENTI = ("transactions", "unloading_params", "qc_samplings", "crews")
 
-# The cloud refuses <, > and control characters (teks-tidak-aman) and takes 1..100 characters: a
-# crew name the edge stored before its form checks would otherwise park the whole visit.
+# Cloud refuses <, >, control chars and >100 chars; an old crew name would otherwise park the visit.
 DRIVER_NAME = (
     r"NULLIF(left(btrim(regexp_replace(cr.name, '[<>\x01-\x1f\x7f-\x9f  ]', '', 'g')), 100), '')"
 )
