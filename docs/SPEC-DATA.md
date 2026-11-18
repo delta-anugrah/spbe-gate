@@ -4,7 +4,7 @@ Skema inti sama di edge dan pusat (keduanya SQLAlchemy 2 + Alembic). Pusat = sum
 **master data & dokumen**; edge = sumber kebenaran untuk **event, visit, checklist, transaksi** (disinkron naik).
 
 Konvensi: PK `id uuid` (UUIDv7), `created_at`, `updated_at` (timestamptz, UTC), soft delete `deleted_at`.
-Enum disimpan sebagai `text` + CHECK constraint (kecuali `users.role`, FK ke `roles`).
+Enum disimpan sebagai `text` + CHECK constraint (kecuali kolom `role` di `users`, FK ke `roles`).
 Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan) dan `audit_akses` tidak punya
 `updated_at` atau `deleted_at`.
 
@@ -21,7 +21,7 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan
 | `crew_vehicle_links` | crew_id, vehicle_id (untuk AMT yang ter-assign ke skid tank tertentu; opsional)                                                                                         |
 | `site_company_links` | site_id, company_id (agent/transportir yang dilayani site → menentukan data yang di-sync)                                                                               |
 | `face_templates`     | crew_id, model_name, embedding_enc bytea (AES-256-GCM: nonce‖ciphertext‖tag), quality, created_at                                                                       |
-| `users`              | code, name, role FK ke `roles.code` (bawaan `DEVELOPER\|SITE_SUPERVISOR\|GATE_KEEPER`), site_id?, pin_hash (argon2)                                                     |
+| `users`              | code, name, role FK ke kolom `code` di `roles` (bawaan `DEVELOPER\|SITE_SUPERVISOR\|GATE_KEEPER`), site_id?, pin_hash (argon2)                                          |
 
 ## Dokumen (ERP → pusat → edge)
 
@@ -50,7 +50,7 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan
 | `outbox`           | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error |
 | `sync_state`       | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                           |
 | `roles`            | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at     |
-| `role_permissions` | PK (role, feature), role FK `roles.code` ON DELETE CASCADE, level `VIEW\|EDIT`                       |
+| `role_permissions` | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`            |
 | `audit_akses`      | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                |
 
 Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor"

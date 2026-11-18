@@ -48,7 +48,7 @@ make reset    # down, then delete .devdata (local DB, dev face key, QC signature
 make dev      # for coding: the same stack in the foreground (Ctrl+C), then make down for the Postgres
 ```
 
-`make developer` (`apps/web/scripts/developer-pertama.mjs`) makes the first Developer, code DEV-001 or the next free one, with a 4-8 digit PIN typed twice without echo (never from argv, env or a file); it needs a terminal, reads `DATABASE_URL` if set (else the local dev Postgres), and refuses with "Developer sudah ada. Tambah Developer berikutnya dari halaman Petugas." once a Developer is in service. Later Developers come from the Petugas page. It is logged in `audit_akses` as `DEVELOPER_CREATED`.
+`make developer` (`apps/web/tools/developer-pertama.mjs`) makes the first Developer, code DEV-001 or the next free one, with a 4-8 digit PIN typed twice without echo (never from argv, env or a file); it needs a terminal, reads `DATABASE_URL` if set (else the local dev Postgres), and refuses with "Developer sudah ada. Tambah Developer berikutnya dari halaman Petugas." once a Developer is in service. Later Developers come from the Petugas page. It is logged in `audit_akses` as `DEVELOPER_CREATED`.
 
 `tools/stack.py` does the work of `up`, `down`, `status`, `logs` and `reset` (standard library only, Mac and Windows). `make down` stops only the web and edge that `make up` started, but it also stops the local Postgres, which a `make dev` in another terminal shares. Other ports: `make up WEB_PORT=8020 EDGE_PROCESS_PORT=8002`.
 
