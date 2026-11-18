@@ -168,7 +168,15 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
   Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
   `ROLE_NOT_ALLOWED` saat memberi role, `STAFF_ABOVE_YOU` saat PIN atau nonaktif); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
-  dikunci agar dua request bersamaan tidak lolos); role yang tidak ada: `ROLE_UNKNOWN`. Akun Developer dan ganti role masuk `audit_akses`. Layarnya menyusul (Task 6).
+  dikunci agar dua request bersamaan tidak lolos); role yang tidak ada: `ROLE_UNKNOWN`. Akun Developer dan ganti role masuk `audit_akses`.
+- Layar Petugas (/petugas): kolom Peran menampilkan nama role; pilihan role diambil dari tabel `roles` (Developer hanya
+  muncul untuk Developer; fitur Petugas boleh membaca `GET /api/roles` untuk pilihan ini). Aksi "Ganti role" hanya tampil
+  untuk Developer; Ganti PIN dan Nonaktifkan tidak ditawarkan pada akun Developer bila yang melihat bukan Developer.
+- Menu Developer (hanya Developer): **Hak Akses** (/developer/hak-akses), tabel fitur × role, tiap sel Tidak ada / Lihat /
+  Ubah; kolom Developer dan baris Hak Akses, Peran, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  untuk semua perubahan. **Peran** (/developer/peran): daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
+  (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
+  "Role ini masih dipakai N akun. Pindahkan akunnya dulu."). Aktivasi PC menyusul (Task 10).
 
 ### Akun dan tampilan
 

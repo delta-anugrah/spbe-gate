@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
-import { edge, type Staff, type StaffRole } from "@/lib/api";
+import { edge, type RoleRow, type Staff, type StaffRole } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { PIN_MIN } from "./staff-actions";
@@ -13,10 +13,20 @@ import { PIN_MIN } from "./staff-actions";
 const NAME_MIN = 3; // the edge's rules too (server/staff-admin.ts)
 
 interface AddStaffProps {
+  roles: RoleRow[]; // what the signed-in staff may hand out; the server still refuses a role above it
   onSaved: (s: Staff) => Promise<void>;
   onError: (e: unknown) => void;
   notice: string | null;
   onClose: () => void;
+}
+
+/** A role choice per role, by its name. */
+export function RoleOptions({ roles }: { roles: RoleRow[] }) {
+  return roles.map((r) => (
+    <option key={r.code} value={r.code}>
+      {r.name}
+    </option>
+  ));
 }
 
 /** The form's state and its save. */
@@ -33,10 +43,9 @@ function useStaffForm({ onSaved, onError }: AddStaffProps) {
   return { name, setName, role, setRole, pin, setPin, saving, save };
 }
 
-/** A new gate keeper or supervisor; the edge gives the code, the PIN is told to the staff in person. */
+/** A new staff with one of the roles; the edge gives the code from the role's prefix, the PIN is told to the staff in person. */
 export function AddStaff(props: AddStaffProps) {
   const t = useTranslations("staffPage");
-  const roles = useTranslations("staffRole");
   const f = useStaffForm(props);
   const ready = f.name.trim().length >= NAME_MIN && f.pin.length >= PIN_MIN;
   return (
@@ -63,8 +72,7 @@ export function AddStaff(props: AddStaffProps) {
         value={f.role}
         onChange={(e) => f.setRole(e.target.value)}
       >
-        <option value="GATE_KEEPER">{roles("GATE_KEEPER")}</option>
-        <option value="SITE_SUPERVISOR">{roles("SITE_SUPERVISOR")}</option>
+        <RoleOptions roles={props.roles} />
       </select>
       <input
         type="password"

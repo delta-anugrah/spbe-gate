@@ -86,7 +86,7 @@ export const FEATURES: readonly Feature[] = [
     code: "petugas",
     menu: "/petugas",
     pages: ["/petugas"],
-    read: [/^\/api\/staff$/],
+    read: [/^\/api\/staff$/, /^\/api\/roles$/], // the roles list: the form's role choices
     write: [/^\/api\/staff(\/|$)/],
   },
   {

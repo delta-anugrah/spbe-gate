@@ -1,0 +1,147 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { TEXT } from "./i18n.ts";
+
+type Account = { code: string; pin: string };
+
+const NOT_FOUND = 404;
+const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
+const PIN = "246810";
+const STAFF_NAME = "Admin Uji";
+// desktop and mobile run side by side on one database, so each makes its own role
+const ROLES = {
+  desktop: { name: "Admin SPBE", prefix: "ADM" },
+  mobile: { name: "Admin SPBE Ponsel", prefix: "ADP" },
+} as const;
+
+let developer: Account;
+let account: Account;
+
+test.describe.configure({ mode: "serial" });
+
+/** The project's role: name, code prefix and the code the server makes from the name. */
+function role() {
+  const r = ROLES[test.info().project.name as keyof typeof ROLES];
+  return { ...r, code: r.name.toUpperCase().replaceAll(" ", "_") };
+}
+
+/** A message with its {placeholders} filled in. */
+function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
+}
+
+const nav = (page: Page) => page.getByRole("navigation", { name: TEXT.shell.pages });
+
+async function signIn(page: Page, who: Account, next: string): Promise<void> {
+  // the edge's processing service is not part of this test: its health answers as if it were up
+  await page.route("**/api/health", (route) =>
+    route.fulfill({ json: { status: "ok", db: true, cameras: {} } }),
+  );
+  await page.goto(`/login?next=${encodeURIComponent(next)}`);
+  await page.getByLabel(TEXT.login.code).fill(who.code);
+  await page.getByLabel(TEXT.login.pin, { exact: true }).fill(who.pin);
+  await page.getByRole("button", { name: TEXT.login.signIn }).click();
+  await expect(page).toHaveURL(new RegExp(`${next}$`));
+  await hydrated(page);
+}
+
+/** The sidebar fills in once the page's script asked who signed in: its buttons work from then on. */
+async function hydrated(page: Page): Promise<void> {
+  await expect(nav(page).getByRole("link").first()).toBeVisible();
+}
+
+async function open(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await hydrated(page);
+}
+
+async function openRowMenu(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: fill(TEXT.table.actions, { name }), exact: true }).click();
+}
+
+test("a Developer makes a role, grants it Logbook and gives it an account", async ({
+  page,
+  request,
+}) => {
+  const r = role();
+  const made = await request.post("/test-only/developer", { data: { clearRole: r.code } });
+  expect(made.ok()).toBe(true);
+  developer = (await made.json()) as Account;
+
+  await signIn(page, developer, "/developer/peran");
+  await page.getByRole("button", { name: TEXT.rolesPage.addTitle }).click();
+  await page.getByLabel(TEXT.rolesPage.name).fill(r.name);
+  await page.getByLabel(TEXT.rolesPage.prefix).fill(r.prefix);
+  await page.getByRole("button", { name: TEXT.rolesPage.save }).click();
+  await expect(page.getByText(fill(TEXT.rolesPage.saved, { name: r.name }))).toBeVisible();
+
+  await open(page, "/developer/hak-akses");
+  const cell = (feature: string, roleName: string) =>
+    page.getByRole("combobox", {
+      name: fill(TEXT.grantsPage.cell, { feature, role: roleName }),
+      exact: true,
+    });
+  // locked: the Developer's own column and a Developer-only feature
+  await expect(page.getByRole("img", { name: TEXT.grantsPage.locked }).first()).toBeVisible();
+  await expect(cell(TEXT.shell.nav.logbook, "Developer")).toHaveCount(0);
+  await expect(cell(TEXT.shell.nav.devGrants, r.name)).toHaveCount(0);
+  await cell(TEXT.shell.nav.logbook, r.name).selectOption({ label: TEXT.grantsPage.VIEW });
+  await page.getByRole("button", { name: fill(TEXT.grantsPage.save, { count: 1 }) }).click();
+  await expect(page.getByText(TEXT.grantsPage.saved)).toBeVisible();
+
+  await open(page, "/petugas");
+  await page.getByRole("button", { name: TEXT.staffPage.formTitle }).click();
+  await page.getByLabel(TEXT.staffPage.name).fill(STAFF_NAME);
+  await page.getByLabel(TEXT.staffPage.role).selectOption({ label: r.name });
+  await page.getByLabel(TEXT.staffPage.pin).fill(PIN);
+  await page.getByRole("button", { name: TEXT.staffPage.save }).click();
+  account = { code: `${r.prefix}-001`, pin: PIN };
+  await expect(
+    page.getByText(fill(TEXT.staffPage.saved, { name: STAFF_NAME, code: account.code })),
+  ).toBeVisible();
+
+  // a Developer may change an account's role
+  await page.getByLabel(TEXT.table.search).fill(account.code);
+  await expect(page.getByRole("cell", { name: r.name, exact: true })).toBeVisible();
+  await openRowMenu(page, STAFF_NAME);
+  await expect(page.getByRole("button", { name: TEXT.staffPage.changeRole })).toBeVisible();
+});
+
+test("the role's account sees only Logbook, and Petugas sends it back", async ({ page }) => {
+  await signIn(page, account, "/logbook");
+  await expect(nav(page).getByRole("link")).toHaveText([TEXT.shell.nav.logbook]);
+  await page.goto("/petugas");
+  await expect(page).toHaveURL(/\/logbook$/);
+});
+
+test.describe("with the refusal's console error", () => {
+  test.use({ allowedConsoleErrors: /status of 409/ });
+
+  test("a role still in use is not deleted", async ({ page }) => {
+    const r = role();
+    await signIn(page, developer, "/developer/peran");
+    await openRowMenu(page, r.name);
+    await page.getByRole("button", { name: TEXT.rolesPage.remove }).click();
+    await page.getByRole("dialog").getByRole("button", { name: TEXT.rolesPage.remove }).click();
+    await expect(page.getByText(fill(TEXT.reasons.ROLE_IN_USE, { count: 1 }))).toBeVisible();
+    await expect(page.getByRole("cell", { name: r.name, exact: true })).toBeVisible();
+  });
+});
+
+test("a Supervisor sees no Developer menu and cannot change a role", async ({ page }) => {
+  await signIn(page, SUPERVISOR, "/petugas");
+  await expect(nav(page).getByRole("link", { name: TEXT.shell.nav.staff })).toBeVisible();
+  await expect(nav(page).getByRole("group", { name: TEXT.shell.groups.developer })).toHaveCount(0);
+  await page.getByLabel(TEXT.table.search).fill(SUPERVISOR.code);
+  await openRowMenu(page, "Supervisor");
+  await expect(page.getByRole("button", { name: TEXT.staffPage.changePin })).toBeVisible();
+  await expect(page.getByRole("button", { name: TEXT.staffPage.changeRole })).toHaveCount(0);
+});
+
+test("the developer test route is absent outside the test env", async ({
+  request,
+  outsideTestURL,
+}) => {
+  const res = await request.post(`${outsideTestURL}/test-only/developer`, { data: {} });
+  expect(res.status()).toBe(NOT_FOUND);
+});

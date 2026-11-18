@@ -60,6 +60,8 @@ edge-dev: ## Start a local Postgres (pgserver), migrate, seed, then the edge's p
 web-dev web-start: export DATABASE_URL = $(shell $(EDGE_PY) tools/dev.py url)
 web-dev web-start: export EDGE_PROCESS_URL = http://127.0.0.1:$(EDGE_PROCESS_PORT)
 web-dev web-start: export SPBE_DATA_DIR = $(CURDIR)/.devdata
+# e2e signs in, so its web servers need the edge schema too: their own Postgres in e2e/.pgtest
+e2e: export DATABASE_URL = $(shell $(EDGE_PY) tools/dev.py url --data e2e/.pgtest)
 
 models: ## Download the ONNX models (YuNet, SFace, MiniFASNet) into edge/models
 	uv run --project edge python tools/models.py

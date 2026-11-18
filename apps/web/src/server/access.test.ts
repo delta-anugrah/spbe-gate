@@ -76,6 +76,13 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/abc")).toBe(false);
   });
 
+  it("lets Petugas read the roles list for its form, never change a role", () => {
+    const staff: Grants = { petugas: "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", staff, "GET", "/api/roles")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", staff, "POST", "/api/roles")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", staff, "DELETE", "/api/roles/ADMIN_SPBE")).toBe(false);
+  });
+
   it("sends a refused page to the first page the role may open", () => {
     expect(firstPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate");
     expect(firstPage("AUDITOR", { logbook: "VIEW" })).toBe("/logbook");

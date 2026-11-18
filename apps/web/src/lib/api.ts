@@ -1,6 +1,9 @@
 /** Typed calls to /api: the data routes are this app's (src/app/api), the rest go on to the edge processing service. */
 
+import { call, LOGIN, send } from "./call";
 import type { Level } from "./features";
+
+export { ApiError } from "./call";
 
 export type Role = "AMT" | "DRIVER";
 
@@ -8,8 +11,29 @@ export type StaffRole = string; // a roles.code: DEVELOPER, SITE_SUPERVISOR, GAT
 
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
 
+/** A staff as the Petugas list shows it, with its role's name. */
+export type StaffListed = Staff & { roleName: string };
+
 /** The signed-in staff with its role's name and grants (feature code to level), for the sidebar. */
-export type Me = Staff & { roleName: string; grants: Record<string, Level> };
+export type Me = StaffListed & { grants: Record<string, Level> };
+
+export type RoleInfo = {
+  code: string;
+  name: string;
+  builtIn: boolean;
+  codePrefix: string; // the staff codes' prefix: ADM gives ADM-001
+};
+
+export type RoleRow = RoleInfo & { staffCount: number }; // accounts holding it, switched-off ones too
+
+/** The Hak Akses table: every feature and role (locked: never changed here) and each role's grants. */
+export type Matrix = {
+  features: { code: string; locked: boolean }[];
+  roles: { code: string; name: string; locked: boolean }[];
+  grants: Record<string, Record<string, Level>>;
+};
+
+export type GrantChange = { role: string; feature: string; level: Level | null };
 
 export type Crew = {
   id: string;
@@ -180,51 +204,28 @@ export type PlateCapture = {
 
 export type Health = { status: string; db: boolean; cameras: Record<string, boolean> };
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly reason: string,
-  ) {
-    super(reason);
-  }
-}
-
-const HTTP_NO_CONTENT = 204;
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_UNPROCESSABLE = 422;
-const LOGIN = "/auth/login";
-
-function reasonOf(body: unknown, status: number): string {
-  const detail = (body as { detail?: unknown } | null)?.detail;
-  if (detail && typeof detail === "object" && "reason" in detail) return String(detail.reason);
-  return status === HTTP_UNPROCESSABLE ? "INVALID_INPUT" : `HTTP_${status}`;
-}
-
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, init);
-  // the session ran out or the staff was switched off: sign in again, then come back here
-  if (res.status === HTTP_UNAUTHORIZED && path !== LOGIN)
-    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
-  if (!res.ok)
-    throw new ApiError(res.status, reasonOf(await res.json().catch(() => null), res.status));
-  return (res.status === HTTP_NO_CONTENT ? undefined : await res.json()) as T;
-}
-
-function send(method: string, body: unknown): RequestInit {
-  return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-}
-
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
   logout: () => call<void>("/auth/logout", { method: "POST" }),
   me: () => call<Me>("/auth/me"),
   changeOwnPin: (current: string, pin: string) =>
     call<void>("/auth/pin", send("PUT", { current, pin })),
-  staff: () => call<Staff[]>("/staff"),
+  staff: () => call<StaffListed[]>("/staff"),
   createStaff: (body: { name: string; role: StaffRole; pin: string }) =>
     call<Staff>("/staff", send("POST", body)),
   setStaffPin: (id: string, pin: string) => call<void>(`/staff/${id}/pin`, send("PUT", { pin })),
   deactivateStaff: (id: string) => call<void>(`/staff/${id}`, { method: "DELETE" }),
+  changeStaffRole: (id: string, role: StaffRole) =>
+    call<Staff>(`/staff/${id}/role`, send("PUT", { role })),
+  roles: () => call<RoleRow[]>("/roles"),
+  createRole: (body: { name: string; codePrefix: string; copyFrom?: string }) =>
+    call<RoleInfo>("/roles", send("POST", body)),
+  renameRole: (code: string, name: string) =>
+    call<RoleInfo>(`/roles/${encodeURIComponent(code)}`, send("PATCH", { name })),
+  deleteRole: (code: string) =>
+    call<void>(`/roles/${encodeURIComponent(code)}`, { method: "DELETE" }),
+  matrix: () => call<Matrix>("/permissions"),
+  saveMatrix: (changes: GrantChange[]) => call<Matrix>("/permissions", send("PUT", { changes })),
   crews: () => call<Crew[]>("/crews"),
   crewLicenses: () => call<CrewLicense[]>("/crews/licenses"),
   setCrewLicense: (id: string, body: Omit<CrewLicense, "id">) =>

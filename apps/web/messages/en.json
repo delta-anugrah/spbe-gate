@@ -94,10 +94,6 @@
     "SKID_TANK": "Skid tank",
     "AGENT_TRUCK": "Agent truck"
   },
-  "staffRole": {
-    "GATE_KEEPER": "Gate keeper",
-    "SITE_SUPERVISOR": "Supervisor"
-  },
   "login": {
     "title": "Sign in",
     "hint": "Your staff code and PIN (4–8 digits). A session lasts one shift (8 hours).",
@@ -109,9 +105,9 @@
   },
   "staffPage": {
     "title": "Staff",
-    "subtitle": "The gate keepers and supervisors who may sign in",
+    "subtitle": "The accounts that may sign in, and their roles",
     "formTitle": "Add a staff member",
-    "formHint": "The code is made automatically (GK-001 for a gate keeper, SPV-001 for a supervisor). A PIN of 4–8 digits; tell it to the staff member in person.",
+    "formHint": "The code is made automatically from the role's prefix (GK-001, SPV-001, …). A PIN of 4–8 digits; tell it to the staff member in person.",
     "name": "Staff name",
     "role": "Role",
     "pin": "PIN (4–8 digits)",
@@ -128,11 +124,64 @@
     "confirmDeactivate": "Switch off {name} ({code})?",
     "deactivateHint": "This staff member can no longer sign in, at once, open sessions included.",
     "deactivated": "{name} switched off",
+    "changeRole": "Change role",
+    "roleTitle": "Change {name}'s role",
+    "roleHint": "API calls follow the new role at once; its pages after it signs in again.",
+    "saveRole": "Save role",
+    "roleSaved": "{name} now has the role {role}",
     "col": {
       "code": "Code",
       "name": "Name",
       "role": "Role"
     }
+  },
+  "rolesPage": {
+    "title": "Roles",
+    "subtitle": "The account roles and the prefix of their staff codes",
+    "listTitle": "Roles",
+    "count": "{count} roles",
+    "addTitle": "Add a role",
+    "formHint": "A name of 3–32 letters and spaces. A code prefix of 2–4 letters, for the staff codes (ADM-001).",
+    "name": "Role name",
+    "namePlaceholder": "Role name, e.g. Admin SPBE",
+    "prefix": "Code prefix",
+    "prefixPlaceholder": "Code prefix, e.g. ADM",
+    "copyFrom": "Copy permissions from",
+    "noCopy": "Copy no permissions",
+    "copyFromRole": "Copy permissions from {name}",
+    "save": "Save role",
+    "saving": "Saving…",
+    "saved": "Role {name} made",
+    "builtIn": "Built in",
+    "made": "Made here",
+    "rename": "Rename",
+    "renameTitle": "New name for {name}",
+    "saveName": "Save name",
+    "renamed": "Role renamed to {name}",
+    "remove": "Delete",
+    "confirmRemove": "Delete the role {name}?",
+    "removeHint": "Its permissions go with it.",
+    "removed": "Role {name} deleted",
+    "col": {
+      "name": "Name",
+      "prefix": "Code prefix",
+      "staff": "Accounts",
+      "kind": "Kind"
+    }
+  },
+  "grantsPage": {
+    "title": "Permissions",
+    "subtitle": "What each role may open: View shows a page, Edit also changes its data",
+    "listTitle": "Feature by role",
+    "feature": "Feature",
+    "none": "None",
+    "VIEW": "View",
+    "EDIT": "Edit",
+    "locked": "Locked",
+    "cell": "{feature} · {role}",
+    "save": "Save {count} changes",
+    "saving": "Saving…",
+    "saved": "Permissions saved"
   },
   "companyKind": {
     "TRANSPORTER": "Transporter",
