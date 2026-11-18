@@ -102,7 +102,7 @@ def test_round_acks_only_baru_and_sudah(capsys: pytest.CaptureFixture[str]) -> N
     assert s_seen["get"] == ("/serah/v1/ambil?batas=500", "Bearer " + "a" * 64)
     assert b_seen["headers"]["authorization"] == "token k:s"
     assert b_seen["headers"]["host"] == "bpt.localhost"
-    assert b_seen["headers"]["x-bpt-gerbang-mesin"] == "g" * 8
+    assert b_seen["headers"]["x-bpt-gerbang-perangkat"] == "g" * 8
     assert b_seen["headers"]["x-bpt-sertifikat"] == "-----BEGIN-----%0Ax%0A"
     # the contract jenis, not the table name
     assert [(i["jenis"], i["data"]) for i in b_seen["body"]["kejadian"]] == [
@@ -185,6 +185,15 @@ def test_unknown_kind_is_skipped_without_ack() -> None:
     counts, s_seen, b_seen = run(["mystery", "visits"], answers)
     assert counts == {"sudah": 1, "lewati": 1}
     assert [i["event_id"] for i in b_seen["body"]["kejadian"]] == [IDS[1]]
+    assert s_seen["tandai"] == {"event_ids": [IDS[1]]}
+
+
+@pytest.mark.parametrize("kind", ["crews", "transactions", "unloading_params", "qc_samplings"])
+def test_a_retired_kind_is_never_sent(kind: str) -> None:
+    answers = [{"event_id": IDS[1], "hasil": "baru"}]
+    counts, s_seen, b_seen = run([kind, "visits"], answers)
+    assert counts == {"baru": 1, "lewati": 1}
+    assert [i["jenis"] for i in b_seen["body"]["kejadian"]] == ["visit"]
     assert s_seen["tandai"] == {"event_ids": [IDS[1]]}
 
 

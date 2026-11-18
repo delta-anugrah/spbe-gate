@@ -6,12 +6,18 @@ Schema for this repo; on any difference the bpt files win. Frozen v1, 2026-11-14
 
 This replaces SPEC-EDGE §8's uplink (`POST {central}/sync/ingest`): there is no spbe-gate central. The PC SPBE's
 `agen-lokasi` reads this repo's `outbox` and posts to the bpt cloud, `POST
-https://mesin.<domain>/api/method/bpt.spbe.kirim`, with its client certificate and token.
+https://perangkat.<domain>/api/method/bpt.spbe.kirim` (`mesin.<domain>` before bpt v0.0.33; a bench reached without
+nginx takes the gate secret as `X-BPT-Gerbang-Perangkat`), with its client certificate and token.
+
+**Since 2026-11-17 (bpt contract §11, migration 0004): five kinds.** Only `visits`, `overrides`, `vehicles`,
+`companies` and `documents` reach the outbox; a visit carries its crew's name as `driver_name`. `transactions`,
+`unloading_params`, `qc_samplings` and `crews` stay on the PC (their unsent rows were marked sent by 0004). Deploy
+order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `driver_name` with `field-asing`).
 
 ## What spbe-gate must do (Task 4.1)
 
-- Every write to `visits`, `transactions`, `overrides`, `unloading_params`, `qc_samplings`, `vehicles`, `companies`,
-  `documents`, `crews` adds one `outbox` row **in the same SQL transaction** (web and edge alike): `kind` = the table
+- Every write to `visits`, `overrides`, `vehicles`, `companies`, `documents` adds one `outbox` row **in the same SQL
+  transaction** (web and edge alike; before 0004 also `transactions`, `unloading_params`, `qc_samplings`, `crews`): `kind` = the table
   name, `payload` = the row as the schema's `data` for its jenis: excluded keys left out, display fields added,
   decimals (`Numeric`) as JSON strings, uuids lowercase, timestamps ISO 8601 with zone, dates `YYYY-MM-DD`.
 - New migration: a bigserial column `seq` on `outbox`, strictly increasing.
@@ -21,7 +27,9 @@ https://mesin.<domain>/api/method/bpt.spbe.kirim`, with its client certificate a
 - Free text holding `<`, `>`, a quote, an ampersand or a backtick is refused at the forms; the cloud refuses `<` and
   `>` (`teks-tidak-aman`).
 - Never in a payload: `face_templates`/`embedding_enc`, `frame_ref`, `photo_ref(s)`, `signature_ref`, a crew's
-  `name`, `license_no`, QC `agent_rep_name`, `pin_hash`, `notes` (the cloud answers `field-asing`).
+  `name` on its own row, `license_no`, QC `agent_rep_name`, `pin_hash`, `notes` (the cloud answers `field-asing`).
+  The one exception (0004): a visit's `driver_name`, its crew's `crews`.`name` as a display field, cut to 100
+  characters with `<`, `>` and control characters removed, null when nothing is left.
 - Hand-off (the agent never touches PostgreSQL): spbe-edge serves a loopback-only HTTP hand-off on
   `127.0.0.1:8471`, outside the web's /api proxy, `Authorization: Bearer <64 hex>` from a token file (0600, path
   configurable). `GET /serah/v1/ambil?batas=1..500` -> `{"baris": [{"event_id", "seq", "kind", "payload"}]}`:
@@ -31,11 +39,12 @@ https://mesin.<domain>/api/method/bpt.spbe.kirim`, with its client certificate a
   (= handed over), idempotent. Errors 401, 422, 503 (a token file that is missing, open to group/other or not 64 hex
   is 503 `SERAH_TOKEN_FILE`). `attempts`, `gate_events`, `checklists` are no longer enqueued. Never a seq cursor or
   range: a bigserial is taken at insert and committed later.
-- One-off fill of existing rows, in order: `companies`, `vehicles`, `crews`, `documents`, `visits`, `transactions`,
-  `overrides`, `unloading_params`, `qc_samplings`.
+- One-off fill of existing rows (`outbox_isi_awal()`), in order: `companies`, `vehicles`, `documents`, `visits`,
+  `overrides`.
 
-kind -> jenis: `visits` `visit`, `transactions` `transaksi`, `overrides` `override`, `unloading_params` `bongkar`,
-`qc_samplings` `qc`, `vehicles` `kendaraan`, `companies` `perusahaan`, `documents` `dokumen`, `crews` `awak`.
+kind -> jenis: `visits` `visit`, `overrides` `override`, `vehicles` `kendaraan`, `companies` `perusahaan`,
+`documents` `dokumen` (before 0004 also `transactions` `transaksi`, `unloading_params` `bongkar`, `qc_samplings`
+`qc`, `crews` `awak`; the cloud answers those `sudah` and stores nothing).
 
 ## Wire
 
@@ -44,7 +53,7 @@ kind -> jenis: `visits` `visit`, `transactions` `transaksi`, `overrides` `overri
 [{"event_id", "hasil": "baru"|"sudah"|"tolak", "alasan"?}]}}`.
 
 The cloud upserts by the id in `data` and keeps the greater `(updated_at, seq)`; equal or older is `sudah`. `site_id` is
-ignored (the SPBE comes from the PC's account). `bongkar`/`qc` need their visit at the cloud (`induk-tidak-ada`).
+ignored (the SPBE comes from the PC's account).
 Temporary codes (the agent retries with backoff): `batas-harian`, `bentrok`, `waktu-depan` (never permanent; NTP alarm; `updated_at` or `created_at` more than 5 min ahead of
 the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the PC, alarm).
 
@@ -58,11 +67,14 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
 - `created_at-rentang` is permanent for a `visit`, `transaksi` or `override` whose `created_at` is more than 5 minutes
   after its `updated_at` or older than 10 years: the bpt copy reconciles these per SPBE and day of `created_at`, and a
   row dated outside its windows would never be compared (a PC with a dead clock battery). It is quarantined with an alarm.
+- 2026-11-17 (Abel): five jenis, and `visit.driver_name` (optional text 1..100, the text rules). `transaksi`, `bongkar`,
+  `qc`, `awak` are retired: the cloud answers an old sender's item `sudah` without checking or storing its `data`, so
+  `induk-tidak-ada` and `langkah-penuh` no longer occur. The cloud shows per visit: plate, company, driver, gate in,
+  gate out, duration, state.
 
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
-`document_number`, `crew_code`; `transaksi` `plate`, `document_number`; `override` `lane_code`, `plate`,
-`user_code`; `bongkar`/`qc` `user_code`; `kendaraan`/`awak`/`dokumen` `company_code`, `company_name` (`dokumen` also
-`plate`).
+`document_number`, `crew_code`, `driver_name`; `override` `lane_code`, `plate`, `user_code`; `kendaraan`/`dokumen`
+`company_code`, `company_name` (`dokumen` also `plate`).
 
 ## JSON Schema (draft 2020-12, copy of the bpt contract §9)
 
@@ -223,7 +235,8 @@ Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `com
         "company_name": { "$ref": "#/$defs/nama_pt" },
         "document_type": { "enum": ["SPA", "LO", "DO", "SPP", "BPPK", null] },
         "document_number": { "$ref": "#/$defs/no_dok_n" },
-        "crew_code": { "$ref": "#/$defs/kode_n" }
+        "crew_code": { "$ref": "#/$defs/kode_n" },
+        "driver_name": { "anyOf": [{ "$ref": "#/$defs/nama_pt" }, { "type": "null" }] }
       }
     },
     "transaksi": {

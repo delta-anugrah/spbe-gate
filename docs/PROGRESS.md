@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-17 · sync · Lima jenis ke bpt + nama pengemudi (branch feat/kirim-ringkas)
+
+**1. Result**
+
+- Migrasi 0004: outbox tinggal lima tabel (visits, overrides, vehicles, companies, documents); crews, transactions, unloading_params, qc_samplings tidak lagi masuk outbox, baris belum terkirimnya ditandai terkirim (tidak pernah keluar PC). Keputusan Abel 2026-11-17, kontrak bpt §11.
+- Visit membawa `driver_name` = `crews`.`name` awaknya (dipotong 100 karakter, `<` `>` dan karakter kontrol dibuang, null kalau kosong): satu-satunya data awak ke cloud.
+- `serah`.`KINDS` dan pengirim dev `kirim_bpt`.`JENIS` jadi lima; header gerbang dev jadi `X-BPT-Gerbang-Perangkat` (nama bpt sejak v0.0.33).
+- Docs: SPEC-SYNC-BPT (mirror kontrak §11, schema `driver_name`), SPEC-DATA, SPEC-EDGE §8, ARCHITECTURE.
+
+**2. Tests**
+
+| Check                                                                                                         | Result                                                                                    |
+| ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `make test-edge`                                                                                              | pass: ruff, mypy 101 files, pytest 358 passed, 11 skipped                                 |
+| `uv run pytest tests/test_migration_0004.py tests/test_outbox.py tests/test_kirim_bpt.py tests/test_serah.py` | pass: 45                                                                                  |
+| `make test-web-db`                                                                                            | 40 lulus, 1 gagal: timeout 5 s di sign-in.int (tidak disentuh, CPU penuh), 2x berbeda tes |
+
+**3. Needed from you**
+
+- [ ] Deploy bpt v0.0.34 (cloud) dulu sebelum 0004 sampai ke PC SPBE: cloud lama menolak `driver_name` (`field-asing`).
+
+**4. Next**
+
+- Ganti agen-lokasi (kalau punya peta jenis sendiri) ke lima jenis.
+
+**Decisions**
+
+- Nama pengemudi dibersihkan di SQL outbox, bukan ditolak: nama awak lama yang mengandung `<`/`>` tidak boleh membuat seluruh visit dikarantina di cloud.
+
 ## 2026-11-16 · web · Pilihan tag di panel gate tetap terpilih (branch fix/gate-tag-select)
 
 **1. Result**
