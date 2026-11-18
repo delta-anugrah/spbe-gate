@@ -40,6 +40,7 @@ afterAll(async () => {
   await db().end();
 });
 
+// refused calls are functions, started where awaited: an earlier rejection is an unhandled error
 describe("creating a role", () => {
   it("makes its code from the name and copies the grants of another role", async () => {
     const role = await createRole(db(), BY, {
@@ -59,11 +60,11 @@ describe("creating a role", () => {
   });
 
   it("refuses a prefix or a name another role has, in any case", async () => {
-    const prefix = createRole(db(), BY, { name: randomName(), codePrefix: "spv" });
-    const name = createRole(db(), BY, { name: "petugas  gate", codePrefix: randomPrefix() });
+    const prefix = () => createRole(db(), BY, { name: randomName(), codePrefix: "spv" });
+    const name = () => createRole(db(), BY, { name: "petugas  gate", codePrefix: randomPrefix() });
 
-    expect(await refusal(prefix)).toEqual([409, "ROLE_PREFIX_TAKEN"]);
-    expect(await refusal(name)).toEqual([409, "ROLE_NAME_TAKEN"]);
+    expect(await refusal(prefix())).toEqual([409, "ROLE_PREFIX_TAKEN"]);
+    expect(await refusal(name())).toEqual([409, "ROLE_NAME_TAKEN"]);
   });
 
   it("refuses a prefix that is not 2 to 4 letters, and a copy of a role that does not exist", async () => {
@@ -154,17 +155,13 @@ describe("the permission matrix", () => {
     const fine = { role: role.code, feature: "logbook", level: "VIEW" as const };
     const before = await auditCount();
 
-    const onDeveloper = saveMatrix(db(), BY, [
-      fine,
-      { role: "DEVELOPER", feature: "gate", level: null },
-    ]);
-    const onFeature = saveMatrix(db(), BY, [
-      fine,
-      { role: role.code, feature: "hak-akses", level: "EDIT" },
-    ]);
+    const onDeveloper = () =>
+      saveMatrix(db(), BY, [fine, { role: "DEVELOPER", feature: "gate", level: null }]);
+    const onFeature = () =>
+      saveMatrix(db(), BY, [fine, { role: role.code, feature: "hak-akses", level: "EDIT" }]);
 
-    expect(await refusal(onDeveloper)).toEqual([403, "ROLE_LOCKED"]);
-    expect(await refusal(onFeature)).toEqual([403, "FEATURE_LOCKED"]);
+    expect(await refusal(onDeveloper())).toEqual([403, "ROLE_LOCKED"]);
+    expect(await refusal(onFeature())).toEqual([403, "FEATURE_LOCKED"]);
     expect(await grantsOf(db(), role.code)).toEqual({});
     expect(await auditCount()).toBe(before);
   });
@@ -173,11 +170,13 @@ describe("the permission matrix", () => {
     const role = await another();
     const fine = { role: role.code, feature: "logbook", level: "VIEW" as const };
 
-    const feature = saveMatrix(db(), BY, [fine, { role: role.code, feature: "x", level: "VIEW" }]);
-    const unknown = saveMatrix(db(), BY, [fine, { role: "NOPE", feature: "gate", level: "VIEW" }]);
+    const feature = () =>
+      saveMatrix(db(), BY, [fine, { role: role.code, feature: "x", level: "VIEW" }]);
+    const unknown = () =>
+      saveMatrix(db(), BY, [fine, { role: "NOPE", feature: "gate", level: "VIEW" }]);
 
-    expect(await refusal(feature)).toEqual([422, "INVALID_INPUT"]);
-    expect(await refusal(unknown)).toEqual([404, "ROLE_NOT_FOUND"]);
+    expect(await refusal(feature())).toEqual([422, "INVALID_INPUT"]);
+    expect(await refusal(unknown())).toEqual([404, "ROLE_NOT_FOUND"]);
     expect(await grantsOf(db(), role.code)).toEqual({});
   });
 
