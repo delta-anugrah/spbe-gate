@@ -34,8 +34,8 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Migrasi 0004: outbox tinggal lima tabel (visits, overrides, vehicles, companies, documents); crews, transactions, unloading_params, qc_samplings tidak lagi masuk outbox, baris belum terkirimnya ditandai terkirim (tidak pernah keluar PC). Keputusan Abel 2026-11-17, kontrak bpt §11.
-- Visit membawa `driver_name` = `crews.name` awaknya (dipotong 100 karakter, `<` `>` dan karakter kontrol dibuang, null kalau kosong): satu-satunya data awak ke cloud.
-- `serah.KINDS` dan pengirim dev `kirim_bpt.JENIS` jadi lima; header gerbang dev jadi `X-BPT-Gerbang-Perangkat` (nama bpt sejak v0.0.33).
+- Visit membawa `driver_name` = `crews`.`name` awaknya (dipotong 100 karakter, `<` `>` dan karakter kontrol dibuang, null kalau kosong): satu-satunya data awak ke cloud.
+- `serah`.`KINDS` dan pengirim dev `kirim_bpt`.`JENIS` jadi lima; header gerbang dev jadi `X-BPT-Gerbang-Perangkat` (nama bpt sejak v0.0.33).
 - Docs: SPEC-SYNC-BPT (mirror kontrak §11, schema `driver_name`), SPEC-DATA, SPEC-EDGE §8, ARCHITECTURE.
 
 **2. Tests**

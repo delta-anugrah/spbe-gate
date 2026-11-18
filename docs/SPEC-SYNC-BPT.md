@@ -28,7 +28,7 @@ order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `d
   `>` (`teks-tidak-aman`).
 - Never in a payload: `face_templates`/`embedding_enc`, `frame_ref`, `photo_ref(s)`, `signature_ref`, a crew's
   `name` on its own row, `license_no`, QC `agent_rep_name`, `pin_hash`, `notes` (the cloud answers `field-asing`).
-  The one exception (0004): a visit's `driver_name`, its crew's `crews.name` as a display field, cut to 100
+  The one exception (0004): a visit's `driver_name`, its crew's `crews`.`name` as a display field, cut to 100
   characters with `<`, `>` and control characters removed, null when nothing is left.
 - Hand-off (the agent never touches PostgreSQL): spbe-edge serves a loopback-only HTTP hand-off on
   `127.0.0.1:8471`, outside the web's /api proxy, `Authorization: Bearer <64 hex>` from a token file (0600, path
