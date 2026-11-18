@@ -52,6 +52,48 @@ Newest first. Every entry follows this format:
 
 - picomatch (lewat next-intl) belum punya versi tambalan; cek lagi saat ada.
 
+## 2026-11-18 · web · hak akses per role, Aktivasi PC, make developer (branch feat/hak-akses)
+
+**1. Result**
+
+- Migrasi 0005: tabel `roles`, `role_permissions`, `audit_akses`; kolom role di `users` jadi FK ke `roles`; role ADMIN, HQ, REGION dihapus.
+- `apps/web/src/lib/features.ts` jadi daftar fitur; hak tiap role dibaca dari DB (Lihat = halaman + baca, Ubah = juga tulis). Halaman terlarang dialihkan ke halaman pertama yang boleh.
+- API roles + matriks izin, halaman Hak Akses dan Peran di menu Developer (hanya Developer).
+- Aturan Petugas: ganti role hanya Developer, `LAST_DEVELOPER`, `STAFF_ABOVE_YOU`, `ROLE_NOT_ALLOWED`.
+- `make developer` membuat Developer pertama (`apps/web/tools/developer-pertama.mjs`, PIN tersembunyi, tercatat di `audit_akses`).
+- `SUPERVISOR_PIN` default `123456` (sementara, T-42).
+- Aktivasi PC: route status dan aktivasi di /api/pc dan halaman Aktivasi PC (Developer) dengan foto QR (`jsqr`); web memanggil agen-lokasi di loopback (`AGEN_URL`, `AGEN_TOKEN_FILE`), bukan lewat edge.
+- e2e mode DB: `E2E_DB`, Postgres di e2e/.pgtest (dibuat saat tes), job `e2e` di workflow python, rute `POST /test-only/developer`.
+- Docs: PROGRESS, STATUS, CLAUDE.md, README, CONTRIBUTING, ARCHITECTURE, SPEC-EDGE, SPEC-DATA, skill `local-app-qa`.
+
+**2. Tests**
+
+| Check              | Result                                                                |
+| ------------------ | --------------------------------------------------------------------- |
+| `make test-edge`   | pass: ruff, mypy 103 files, pytest 371 passed                         |
+| `make test-web-db` | pass: 79 tests (13 files)                                             |
+| `make e2e`         | pass: 37 tests (desktop + mobile, termasuk hak-akses dan aktivasi-pc) |
+| `make web-build`   | pass (setelah satu kali berhenti di anjuran upgrade Next, diulang)    |
+| `make test`        | 323 pass, 1 gagal: tes ssrf rebind (gagal lama, bukan dari perubahan) |
+| `make ai-lint`     | pass                                                                  |
+
+**3. Needed from you**
+
+- [ ] Migrasi 0005 berhenti bila masih ada akun ADMIN, HQ atau REGION: pindahkan role akun itu dulu.
+- [ ] Aktivasi PC butuh agen-lokasi branch feat/agen-loket sudah di-merge dan terpasang di PC.
+- [ ] Next 16.4.3 punya peringatan keamanan saat build: naik versi atau tidak, keputusan pemilik.
+
+**4. Next**
+
+- Merge feat/hak-akses, lalu `make developer` di PC pilot.
+- Ganti default `SUPERVISOR_PIN` (T-42).
+- Uji Aktivasi PC dengan agen-lokasi asli di tablet.
+
+**Decisions**
+
+- PIN default `123456` untuk Supervisor pertama tetap dipakai sementara, diganti sebelum dipakai di lokasi (T-42).
+- Skrip `make developer` ada di `apps/web/tools/`, bukan `apps/web/scripts/`, karena `scripts/` dimiliki template.
+
 ## 2026-11-17 · sync · Lima jenis ke bpt + nama pengemudi (branch feat/kirim-ringkas)
 
 **1. Result**

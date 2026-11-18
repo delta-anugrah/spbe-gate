@@ -2,11 +2,10 @@ import "server-only";
 
 import { type NextRequest, NextResponse } from "next/server";
 
-import type { StaffRole } from "../lib/api";
-import { GATE_KEEPER_HOME } from "../lib/pages";
-import { allowed, isPublic } from "./access";
+import { allowed, firstPage, isPublic } from "./access";
 import { db } from "./db";
 import { HTTP } from "./http";
+import { grantsOf } from "./permissions";
 import { type Session, SESSION_COOKIE, verify } from "./session";
 import { findStaff } from "./staff";
 
@@ -14,7 +13,7 @@ const refuse = (status: number, reason: string) =>
   NextResponse.json({ detail: { reason } }, { status });
 
 /** The session's role; the API asks the DB as well, so a staff switched off or given another role counts at once. */
-async function roleOf(session: Session | null, api: boolean): Promise<StaffRole | null> {
+async function roleOf(session: Session | null, api: boolean): Promise<string | null> {
   if (session === null) return null;
   if (!api) return session.role;
   return (await findStaff(db(), session.sid))?.role ?? null;
@@ -31,7 +30,8 @@ export async function authorize(request: NextRequest): Promise<string | null | N
     if (api) return refuse(HTTP.UNAUTHORIZED, "NOT_SIGNED_IN");
     return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(path)}`, request.url));
   }
-  if (allowed(role, request.method, path)) return session.sid;
+  const grants = await grantsOf(db(), role);
+  if (allowed(role, grants, request.method, path)) return session.sid;
   if (api) return refuse(HTTP.FORBIDDEN, "NOT_ALLOWED");
-  return NextResponse.redirect(new URL(GATE_KEEPER_HOME, request.url));
+  return NextResponse.redirect(new URL(firstPage(role, grants), request.url));
 }

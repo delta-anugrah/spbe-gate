@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/shell";
-import { edge, type Staff } from "@/lib/api";
+import { edge, type Me } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
 import { PinForm } from "./_parts/pin-form";
@@ -14,10 +14,9 @@ import { ThemeChoice } from "./_parts/theme-choice";
 /** Akun: who is signed in, how the app looks on this device, and the staff's own PIN. */
 export default function AccountPage() {
   const t = useTranslations("account");
-  const roles = useTranslations("staffRole");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
-  const [staff, setStaff] = useState<Staff | null>(null);
+  const [staff, setStaff] = useState<Me | null>(null);
 
   useEffect(() => {
     edge
@@ -41,7 +40,7 @@ export default function AccountPage() {
               <dt>{t("name")}</dt>
               <dd>{staff.name}</dd>
               <dt>{t("role")}</dt>
-              <dd>{roles(staff.role)}</dd>
+              <dd>{staff.roleName}</dd>
             </dl>
           )}
           <ThemeChoice />

@@ -15,7 +15,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 
 ## 3. Commands
 
-- `make doctor`, `make setup`: check local tools, then install dependencies (web, plus edge and models outside CI). Daily: `make up`, `down`, `status`, `logs`, `reset` (web + edge + local Postgres in the background via `tools/stack.py`; `make up` serves a production build of the web app through `make prod`, so run `make down` and `make up` again after a web change, or `make up DEV=1` / `make dev` for live reload; `reset` deletes the .devdata folder after asking; README "Run it on your computer").
+- `make doctor`, `make setup`: check local tools, then install dependencies (web, plus edge and models outside CI). Daily: `make up`, `down`, `status`, `logs`, `reset` (web + edge + local Postgres in the background via `tools/stack.py`; `make up` serves a production build of the web app through `make prod`, so run `make down` and `make up` again after a web change, or `make up DEV=1` / `make dev` for live reload; `reset` deletes the .devdata folder after asking; README "Run it on your computer"). Once after `make up`, `make developer` makes the first Developer account (asks Nama and PIN, needs a terminal).
 - `make check`: the gate. Run it before saying a task is done.
 - `make ci`: what CI runs (needs Docker).
 - `make test`: unit tests, with the coverage gate (80% lines, 75% branches for `packages/core/src`).
@@ -23,7 +23,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 - `make check-env-example`: check `.env.example` lists exactly the config keys; `make test-hooks`: run the hook tests.
 - `make dev`: start the web app and the edge's processing service at once.
 - `make web-dev`, `make web-build`: the web app in watch mode, and a production build (`make check` runs it).
-- `make e2e`: Playwright against a production build, desktop and mobile; `make check` and `make ci` do not run it, so run it when a user flow changes. Install the browser once with `pnpm exec playwright install chromium`. Specs live in `e2e/` and import `test` from `e2e/fixtures.ts` (template-owned), whose page guard fails a test on a console error or a failed request and blocks other origins; focused or skipped tests (`only`, `skip`) and `waitForTimeout` fail lint.
+- `make e2e`: Playwright against a production build, desktop and mobile; `make check` and `make ci` do not run it, so run it when a user flow changes. Install the browser once with `pnpm exec playwright install chromium`. With the edge installed it prepares its own Postgres in e2e/.pgtest (created on the first run); without the edge, or with `make e2e E2E_DB=`, the signed-in specs (`hak-akses`, `aktivasi-pc`) are left out. The `aktivasi-pc` spec uses `e2e/fake-agent.ts`. CI runs all of them in the e2e job of `.github/workflows/python.yml`. Specs live in `e2e/` and import `test` from `e2e/fixtures.ts` (template-owned), whose page guard fails a test on a console error or a failed request and blocks other origins; focused or skipped tests (`only`, `skip`) and `waitForTimeout` fail lint.
 - `make help`: list every target.
 - Python services (edge, central/api) and the web data tests, from `project.mk`: `make edge-install`, `make test-edge`, `make test-web-db`, `make edge-dev`, `make models`, `make central-install`, `make test-central` (see `README.md`).
 
@@ -144,7 +144,7 @@ Rules for the report:
 - History (newest first): `docs/PROGRESS.md`
 - Code area to docs map: `docs/DOCS-MAP.md`
 - Rules: `docs/CODING-STANDARD.md`
-- Web: `apps/web` (Next.js, Tailwind, shadcn/ui); CSP and security headers in `apps/web/src/proxy.ts` and `apps/web/src/platform/headers.ts`; error pages show only Next's digest and report the real error through `apps/web/src/components/error-reporter.tsx` (`POST /client-errors`; source maps stay private and the proxy answers 404 for any .map); server errors are logged with their digest by `apps/web/src/instrumentation.ts`; web tests are .test.ts files, never .test.tsx; `apps/web/src/platform/**` and `apps/web/scripts/**` are template-owned
+- Web: `apps/web` (Next.js, Tailwind, shadcn/ui); CSP and security headers in `apps/web/src/proxy.ts` and `apps/web/src/platform/headers.ts`; error pages show only Next's digest and report the real error through `apps/web/src/components/error-reporter.tsx` (`POST /client-errors`; source maps stay private and the proxy answers 404 for any .map); server errors are logged with their digest by `apps/web/src/instrumentation.ts`; web tests are .test.ts files, never .test.tsx; `apps/web/src/platform/**` and `apps/web/scripts/**` are template-owned (project scripts go in `apps/web/tools/`)
 - Web text: every string comes from `apps/web/messages/<locale>.json` through next-intl (one language, `default_locale`, no locale routing); a test keeps the locales' keys equal and gives every core error code a message; a new project error code needs a message under `errors` in every locale file
 - Repo map and Python commands: `README.md`; glossary: `docs/GLOSSARY.md`
 - The Claude layer, explained for humans: `.claude/README.md`

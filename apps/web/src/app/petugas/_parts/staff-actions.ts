@@ -8,6 +8,7 @@ import { edge, type Staff } from "@/lib/api";
 import { useBusy } from "@/lib/use-busy";
 
 export const PIN_MIN = 4; // the edge's rule too (server/sign-in.ts)
+export const DEVELOPER = "DEVELOPER"; // the role whose rights live in code (server/permissions.ts)
 
 export interface StaffActions {
   busy: string | null;

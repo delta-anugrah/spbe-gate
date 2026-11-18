@@ -2,18 +2,20 @@ import "server-only";
 
 import { hash, verify } from "@node-rs/argon2";
 import { newId, systemClock } from "@spbe-gate/core";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import type { Staff, StaffRole } from "../lib/api";
+import type { Staff } from "../lib/api";
+import type { Level } from "../lib/features";
 import { createRateLimiter } from "../platform/rate-limit";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
+import { DEVELOPER, grantsOf } from "./permissions";
+import { audit, roleCode } from "./roles";
 import { PIN } from "./sign-in";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
 
-const CODE_PREFIX: Record<StaffRole, string> = { GATE_KEEPER: "GK", SITE_SUPERVISOR: "SPV" };
 const NAME_MIN = 3;
 const NAME_MAX = 100;
 
@@ -25,32 +27,114 @@ const TRY_WINDOW_MS = 300_000; // 5 minutes, as at sign-in
 const pinTries = createRateLimiter({ limit: TRIES, windowMs: TRY_WINDOW_MS, clock: systemClock });
 export const staffIn = pinIn.extend({
   name: z.string().trim().min(NAME_MIN).max(NAME_MAX),
-  role: z.enum(["GATE_KEEPER", "SITE_SUPERVISOR"]),
+  role: roleCode,
 });
+export const roleChangeIn = z.object({ role: roleCode });
+
+export type StaffListed = Staff & { roleName: string };
+
+const RANK: Record<Level, number> = { VIEW: 1, EDIT: 2 };
+const rankOf = (level: Level | undefined): number => (level === undefined ? 0 : RANK[level]);
+// the Developers in service, locked in one order: two requests that may each remove the other wait here
+const LOCK_DEVELOPERS =
+  "SELECT id FROM users WHERE role = 'DEVELOPER' AND deleted_at IS NULL ORDER BY id FOR UPDATE";
+// a share lock keeps deleteRole (which takes the role FOR UPDATE) from removing a role being handed out
+const ROLE_NAME = "SELECT code_prefix AS prefix FROM roles WHERE code = $1 FOR SHARE";
 
 /** The staff in service, supervisors first, by code. */
-export async function listStaff(q: Queryable): Promise<Staff[]> {
-  const sql = `SELECT ${STAFF_FIELDS} FROM users WHERE ${IN_SERVICE} ORDER BY role DESC, code`;
-  return (await q.query<Staff>(sql)).rows;
+export async function listStaff(q: Queryable): Promise<StaffListed[]> {
+  const sql = `SELECT u.id, u.code, u.name, u.role, r.name AS "roleName"
+    FROM users u JOIN roles r ON r.code = u.role WHERE u.deleted_at IS NULL ORDER BY u.role DESC, u.code`;
+  return (await q.query<StaffListed>(sql)).rows;
 }
 
-/** A new staff with the next code of its role (GK-001, SPV-001, …) and its PIN, hashed (argon2). */
-export async function createStaff(pool: Pool, input: z.infer<typeof staffIn>): Promise<Staff> {
+async function lockDevelopers(tx: PoolClient): Promise<string[]> {
+  return (await tx.query<{ id: string }>(LOCK_DEVELOPERS)).rows.map((row) => row.id);
+}
+
+/** The giver's role; its row may be switched off a moment ago (an open session), so only a missing row is refused. */
+async function roleOfGiver(tx: PoolClient, by: string): Promise<string> {
+  const [row] = (await tx.query<{ role: string }>("SELECT role FROM users WHERE id = $1", [by]))
+    .rows;
+  if (row === undefined) throw new Problem(HTTP.UNAUTHORIZED, "NOT_SIGNED_IN");
+  return row.role;
+}
+
+async function lockStaff(tx: PoolClient, id: string): Promise<Staff> {
+  const sql = `SELECT ${STAFF_FIELDS} FROM users WHERE id = $1 AND ${IN_SERVICE} FOR UPDATE`;
+  const [staff] = (await tx.query<Staff>(sql, [id])).rows;
+  if (staff === undefined) throw new Problem(HTTP.NOT_FOUND, "STAFF_NOT_FOUND");
+  return staff;
+}
+
+/** 403 `reason` unless, feature by feature, `role` holds no more than the giver's role: nobody makes or manages an account above itself. */
+async function refuseAbove(
+  tx: PoolClient,
+  giver: string,
+  role: string,
+  reason: "ROLE_NOT_ALLOWED" | "STAFF_ABOVE_YOU",
+): Promise<void> {
+  if (giver === role) return;
+  const mine = await grantsOf(tx, giver);
+  const theirs = Object.entries(await grantsOf(tx, role));
+  const above = theirs.some(([feature, level]) => RANK[level] > rankOf(mine[feature]));
+  if (above || (role === DEVELOPER && giver !== DEVELOPER))
+    throw new Problem(HTTP.FORBIDDEN, reason);
+}
+
+/** A new staff with the next code of its role's prefix (GK-001, ADM-001, …) and its PIN, hashed (argon2). */
+export async function createStaff(
+  pool: Pool,
+  by: string,
+  input: z.infer<typeof staffIn>,
+): Promise<Staff> {
   const pinHash = await hash(input.pin);
   return inTx(pool, async (tx) => {
-    const code = await nextCode(tx, "users", CODE_PREFIX[input.role]);
+    const [role] = (await tx.query<{ prefix: string }>(ROLE_NAME, [input.role])).rows;
+    if (role === undefined) throw new Problem(HTTP.UNPROCESSABLE, "ROLE_UNKNOWN");
+    await refuseAbove(tx, await roleOfGiver(tx, by), input.role, "ROLE_NOT_ALLOWED");
+    const code = await nextCode(tx, "users", role.prefix);
     const staff = { id: newId(), code, name: input.name, role: input.role };
     const sql = "INSERT INTO users (id, code, name, role, pin_hash) VALUES ($1, $2, $3, $4, $5)";
     await tx.query(sql, [staff.id, code, staff.name, staff.role, pinHash]);
+    if (staff.role === DEVELOPER) await audit(tx, by, "DEVELOPER_CREATED", { id: staff.id, code });
     return staff;
   });
 }
 
-/** A new PIN for a staff in service; the old one no longer signs in. */
-export async function setPin(pool: Pool, id: string, input: z.infer<typeof pinIn>): Promise<void> {
-  const sql = `UPDATE users SET pin_hash = $2, updated_at = now() WHERE id = $1 AND ${IN_SERVICE}`;
-  if ((await pool.query(sql, [id, await hash(input.pin)])).rowCount === 0)
-    throw new Problem(HTTP.NOT_FOUND, "STAFF_NOT_FOUND");
+/** Another role for an account: Developer only (spec 5.3). The last Developer cannot leave the role: 409 LAST_DEVELOPER. */
+export async function changeRole(pool: Pool, by: string, id: string, role: string): Promise<Staff> {
+  return inTx(pool, async (tx) => {
+    if ((await roleOfGiver(tx, by)) !== DEVELOPER)
+      throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED");
+    const developers = await lockDevelopers(tx); // before any staff row: the same lock order as deactivateStaff
+    const staff = await lockStaff(tx, id);
+    if ((await tx.query(ROLE_NAME, [role])).rowCount === 0)
+      throw new Problem(HTTP.UNPROCESSABLE, "ROLE_UNKNOWN");
+    if (staff.role === DEVELOPER && role !== DEVELOPER && developers.every((dev) => dev === id))
+      throw new Problem(HTTP.CONFLICT, "LAST_DEVELOPER");
+    await tx.query("UPDATE users SET role = $2, updated_at = now() WHERE id = $1", [id, role]);
+    await audit(tx, by, "STAFF_ROLE_CHANGED", { id, code: staff.code, from: staff.role, to: role });
+    return { ...staff, role };
+  });
+}
+
+/** A new PIN for a staff in service, never above `by` (its own is always fine); the old one no longer signs in. */
+export async function setPin(
+  pool: Pool,
+  id: string,
+  input: z.infer<typeof pinIn>,
+  by: string,
+): Promise<void> {
+  const pinHash = await hash(input.pin);
+  await inTx(pool, async (tx) => {
+    const staff = await lockStaff(tx, id);
+    if (by !== id) await refuseAbove(tx, await roleOfGiver(tx, by), staff.role, "STAFF_ABOVE_YOU");
+    await tx.query("UPDATE users SET pin_hash = $2, updated_at = now() WHERE id = $1", [
+      id,
+      pinHash,
+    ]);
+  });
 }
 
 /** The signed-in staff's new PIN, once its current one checks out: 422 CURRENT_PIN_WRONG, 429 TOO_MANY_TRIES past 5 tries in 5 minutes. */
@@ -65,13 +149,21 @@ export async function changeOwnPin(
   if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "STAFF_NOT_FOUND");
   if (!(await verify(row.pin_hash, input.current)))
     throw new Problem(HTTP.UNPROCESSABLE, "CURRENT_PIN_WRONG");
-  await setPin(pool, id, input);
+  await setPin(pool, id, input, id);
 }
 
-/** Switched off (soft delete): it no longer signs in and its open session stops at once; never oneself. */
+/** Switched off (soft delete): it no longer signs in and its open session stops at once; never oneself, never above oneself, never the last Developer. */
 export async function deactivateStaff(pool: Pool, id: string, by: string): Promise<void> {
   if (id === by) throw new Problem(HTTP.CONFLICT, "STAFF_IS_YOU");
-  const sql = `UPDATE users SET deleted_at = now(), updated_at = now() WHERE id = $1 AND ${IN_SERVICE}`;
-  if ((await pool.query(sql, [id])).rowCount === 0)
-    throw new Problem(HTTP.NOT_FOUND, "STAFF_NOT_FOUND");
+  await inTx(pool, async (tx) => {
+    const developers = await lockDevelopers(tx);
+    const giver = await roleOfGiver(tx, by);
+    const staff = await lockStaff(tx, id);
+    await refuseAbove(tx, giver, staff.role, "STAFF_ABOVE_YOU");
+    if (staff.role === DEVELOPER && developers.every((dev) => dev === id))
+      throw new Problem(HTTP.CONFLICT, "LAST_DEVELOPER");
+    await tx.query("UPDATE users SET deleted_at = now(), updated_at = now() WHERE id = $1", [id]);
+    if (staff.role === DEVELOPER)
+      await audit(tx, by, "DEVELOPER_DEACTIVATED", { id, code: staff.code });
+  });
 }
