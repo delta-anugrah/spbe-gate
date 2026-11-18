@@ -682,6 +682,8 @@
     "level": "Level tangki (%)",
     "pressure": "Tekanan (kg/cm²)",
     "temp": "Suhu (°C)",
+    "range": "Rentang {min} sampai {max}",
+    "outOfRange": "Di luar rentang {min} sampai {max}",
     "confirmReading": "Simpan parameter {phase}?",
     "readingSummary": "Level {level} %, tekanan {pressure} kg/cm², suhu {temp} °C. Tidak bisa diubah sesudah disimpan.",
     "saveConfirm": "Simpan",

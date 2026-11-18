@@ -838,6 +838,17 @@ label.field {
   display: grid;
   gap: 4px;
 }
+.field-note {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.field-note.bad {
+  color: var(--bad);
+}
+input[aria-invalid="true"] {
+  border-color: var(--bad);
+  background: var(--bad-bg);
+}
 form {
   display: grid;
   gap: 12px;
