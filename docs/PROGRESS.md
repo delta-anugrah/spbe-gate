@@ -58,6 +58,30 @@ Newest first. Every entry follows this format:
 
 - Nama pengemudi dibersihkan di SQL outbox, bukan ditolak: nama awak lama yang mengandung `<`/`>` tidak boleh membuat seluruh visit dikarantina di cloud.
 
+## 2026-11-16 · web · Rentang parameter bongkar tampil di form Proses (branch fix/rentang-bongkar)
+
+**1. Result**
+
+- Form bongkar skid tank menampilkan catatan rentang per kolom (level 0-100 %, tekanan 0-50 kg/cm², suhu -20 sampai 80 °C, cermin `LIMIT` di `apps/web/src/server/visits.ts`); kolom di luar rentang merah (`aria-invalid`, class `field-note bad`) dan Simpan nonaktif. Kunci pesan `range` dan `outOfRange` (grup `process`) di id.json dan en.json. Dulu suhu 81 cuma dapat "Isian belum lengkap atau tidak valid" tanpa tahu kolom mana.
+- Docs: STATUS (Proses).
+
+**2. Tests**
+
+| Check                        | Result      |
+| ---------------------------- | ----------- |
+| `npx tsc --noEmit -p .`      | lulus       |
+| `npx eslint` (unloading.tsx) | lulus       |
+| `make web-build`             | lulus       |
+| tampilan di browser          | belum dites |
+
+**3. Needed from you**
+
+- [ ] Restart `make prod`, isi suhu 81 di Isi bongkar: kolom merah, Simpan nonaktif.
+
+**4. Next**
+
+- Catatan rentang yang sama untuk berat sampel QC (maks 100 kg).
+
 ## 2026-11-16 · web · Pilihan tag di panel gate tetap terpilih (branch fix/gate-tag-select)
 
 **1. Result**

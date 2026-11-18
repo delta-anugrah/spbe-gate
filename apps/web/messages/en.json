@@ -588,6 +588,8 @@
     "level": "Tank level (%)",
     "pressure": "Pressure (kg/cm²)",
     "temp": "Temperature (°C)",
+    "range": "Range {min} to {max}",
+    "outOfRange": "Outside the range {min} to {max}",
     "confirmReading": "Save the {phase} readings?",
     "readingSummary": "Level {level} %, pressure {pressure} kg/cm², temperature {temp} °C. Cannot be changed once saved.",
     "saveConfirm": "Save",

@@ -71,8 +71,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Proses (/proses/)
 
 - Tabel kendaraan di dalam SPBE dengan status bongkar/QC; _Isi bongkar_ / _Isi QC_ membuka form-nya di modal.
-- Skid tank: parameter awal lalu akhir bongkar (level %, tekanan kg/cm², suhu °C), masing-masing
-  sekali, dikonfirmasi lewat modal.
+- Skid tank: parameter awal lalu akhir bongkar (level 0-100 %, tekanan 0-50 kg/cm², suhu -20 sampai
+  80 °C), masing-masing sekali, dikonfirmasi lewat modal. Di bawah tiap kolom ada catatan rentang; nilai
+  di luar rentang (batas sama dengan edge, `LIMIT` di `apps/web/src/server/visits.ts`) membuat kolom merah dan tombol
+  Simpan nonaktif.
 - Truk agen: sampel tabung (berat, uji bocor), nama wakil agen, tanda tangan di layar (PNG di
   folder data edge, OQ #15).
 - Bongkar dan QC tercatat atas nama petugas yang masuk (`user_id`).

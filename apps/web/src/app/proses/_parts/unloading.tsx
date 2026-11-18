@@ -9,7 +9,13 @@ import { edge, type Reading, type Visit } from "@/lib/api";
 import { NUM, timeOf } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 
-const LEVEL_MAX = 100;
+// the edge's limits (server/visits.ts LIMIT, which refuses anything else); keep the two in step
+const RANGE = [
+  { name: "level_pct", label: "level", min: 0, max: 100 },
+  { name: "pressure_kgcm2", label: "pressure", min: 0, max: 50 },
+  { name: "temp_c", label: "temp", min: -20, max: 80 },
+] as const;
+type Range = (typeof RANGE)[number];
 
 type Phase = Reading["phase"];
 type Values = [string, string, string]; // level %, pressure kg/cm², temperature °C
@@ -42,6 +48,41 @@ function Readings({ visit }: { visit: Visit }) {
   );
 }
 
+/** A typed value outside its range (an empty or half-typed one is not flagged yet). */
+const outside = (value: string, { min, max }: Range) =>
+  value.trim() !== "" && !(Number(value) >= min && Number(value) <= max);
+
+function Field({
+  r,
+  value,
+  onValue,
+}: {
+  r: Range;
+  value: string;
+  onValue: (value: string) => void;
+}) {
+  const t = useTranslations("process");
+  const { name, label, min, max } = r;
+  const bad = outside(value, r);
+  return (
+    <label className="field">
+      <span className="label">{t(label)}</span>
+      <NumberInput
+        name={name}
+        min={min}
+        max={max}
+        required
+        aria-invalid={bad}
+        value={value}
+        onValue={onValue}
+      />
+      <span className={bad ? "field-note bad" : "field-note"}>
+        {t(bad ? "outOfRange" : "range", { min: NUM.format(min), max: NUM.format(max) })}
+      </span>
+    </label>
+  );
+}
+
 function ReadingFields({
   values: [level, pressure, temp],
   set,
@@ -49,35 +90,13 @@ function ReadingFields({
   values: Values;
   set: (k: number, value: string) => void;
 }) {
-  const t = useTranslations("process");
+  const [rLevel, rPressure, rTemp] = RANGE;
   return (
     <>
-      <label className="field">
-        <span className="label">{t("level")}</span>
-        <NumberInput
-          name="level_pct"
-          min="0"
-          max={LEVEL_MAX}
-          required
-          value={level}
-          onValue={(x) => set(0, x)}
-        />
-      </label>
+      <Field r={rLevel} value={level} onValue={(x) => set(0, x)} />
       <div className="row">
-        <label className="field">
-          <span className="label">{t("pressure")}</span>
-          <NumberInput
-            name="pressure_kgcm2"
-            min="0"
-            required
-            value={pressure}
-            onValue={(x) => set(1, x)}
-          />
-        </label>
-        <label className="field">
-          <span className="label">{t("temp")}</span>
-          <NumberInput name="temp_c" required value={temp} onValue={(x) => set(1 + 1, x)} />
-        </label>
+        <Field r={rPressure} value={pressure} onValue={(x) => set(1, x)} />
+        <Field r={rTemp} value={temp} onValue={(x) => set(1 + 1, x)} />
       </div>
     </>
   );
@@ -125,11 +144,10 @@ export function Unloading(props: UnloadingProps) {
   const done = props.visit.unloading.length;
   const phase: Phase | null = done === 0 ? "START" : done === 1 ? "END" : null;
   const numbers = values.map(Number) as [number, number, number];
-  const ready =
-    values.every((x) => x.trim() !== "") &&
-    numbers.every(Number.isFinite) &&
-    numbers[0] >= 0 &&
-    numbers[0] <= LEVEL_MAX;
+  const ready = RANGE.every((r, k) => {
+    const x = values[k] ?? "";
+    return x.trim() !== "" && !outside(x, r);
+  });
   const set = (k: number, value: string) =>
     setValues((vs) => vs.map((x, i) => (i === k ? value : x)) as Values);
   return (
