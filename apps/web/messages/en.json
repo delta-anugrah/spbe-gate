@@ -169,6 +169,31 @@
       "kind": "Kind"
     }
   },
+  "pcPage": {
+    "title": "PC activation",
+    "subtitle": "Connect this PC to the central server",
+    "statusTitle": "PC status",
+    "notActive": "Not activated",
+    "activeAs": "Active as {name}",
+    "kind": "Type",
+    "server": "Server",
+    "certUntil": "Certificate valid until",
+    "lastReport": "Last report",
+    "neverReported": "Never",
+    "queue": "Queue",
+    "alarms": "Alarms",
+    "noAlarms": "None",
+    "formTitle": "Activation",
+    "hint": "The code is made on the Bengkel page (Add SPBE PC), valid for 30 minutes, single use.",
+    "code": "Activation code",
+    "codePlaceholder": "XXXX-XXXX-XXXX",
+    "photoQr": "Photo of QR",
+    "reading": "Reading…",
+    "qrFailed": "The QR could not be read. Take the photo closer or type the code.",
+    "activate": "Activate",
+    "activating": "Activating…",
+    "giveId": "Give this ID to the nexio team."
+  },
   "grantsPage": {
     "title": "Permissions",
     "subtitle": "What each role may open: View shows a page, Edit also changes its data",

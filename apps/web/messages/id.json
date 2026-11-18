@@ -169,6 +169,31 @@
       "kind": "Jenis"
     }
   },
+  "pcPage": {
+    "title": "Aktivasi PC",
+    "subtitle": "Hubungkan PC ini ke server pusat",
+    "statusTitle": "Status PC",
+    "notActive": "Belum diaktivasi",
+    "activeAs": "Aktif sebagai {name}",
+    "kind": "Jenis",
+    "server": "Server",
+    "certUntil": "Sertifikat sampai",
+    "lastReport": "Lapor terakhir",
+    "neverReported": "Belum pernah",
+    "queue": "Antrian",
+    "alarms": "Alarm",
+    "noAlarms": "Tidak ada",
+    "formTitle": "Aktivasi",
+    "hint": "Kode dibuat di halaman Bengkel (Tambah PC SPBE), berlaku 30 menit, sekali pakai.",
+    "code": "Kode aktivasi",
+    "codePlaceholder": "XXXX-XXXX-XXXX",
+    "photoQr": "Foto QR",
+    "reading": "Membaca…",
+    "qrFailed": "QR tidak terbaca. Coba foto lebih dekat atau ketik kodenya.",
+    "activate": "Aktivasi",
+    "activating": "Mengaktivasi…",
+    "giveId": "Berikan ID ini ke tim nexio."
+  },
   "grantsPage": {
     "title": "Hak Akses",
     "subtitle": "Yang boleh dibuka tiap role: Lihat membuka halaman, Ubah juga mengubah datanya",

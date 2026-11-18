@@ -10,6 +10,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Next
 
+- [ ] T-41 Aktivasi PC: QR dibaca dari foto (`<input capture>` + `jsqr`) karena web dibuka lewat `http://<IP LAN>` dan browser memblokir kamera langsung di http. Kamera live (`getUserMedia`, `BarcodeDetector`) butuh HTTPS di LAN (sertifikat di mini PC); layak bila foto QR ternyata merepotkan di lapangan (`apps/web/src/app/developer/aktivasi-pc/`, `apps/web/src/lib/kode-aktivasi.ts`)
 - [ ] T-42 SUPERVISOR_PIN 123456: ganti per PC atau hapus sebelum produksi (PIN yang sama di semua PC berarti satu bocor, semua terbuka; `apps/web/src/server/sign-in.ts`, `packages/core/src/config/project-schema.ts`)
 - [ ] T-39 Batas login per IP (`apps/web/src/server/sign-in.ts`) dan laporan error browser (`apps/web/src/platform/report-server.ts`) percaya `X-Forwarded-For`; tanpa reverse proxy (M11) header itu buatan klien, jadi batas IP bisa diakali dan junk kode bisa menggusur hitungan kode lain (peta penuh 10.000 kunci). Usul: baca header hanya bila setelan proxy tepercaya ada, dan buang jendela kedaluwarsa dulu sebelum yang aktif
 - [ ] T-34 **Track edge:** catat petugas di checklist dan override: layanan proses menerima `x-staff-id` dari proxy web app dan menyimpannya sebagai `user_id` (`edge/spbe_edge/api/lanes.py`)

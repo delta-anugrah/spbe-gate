@@ -1,8 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
-
-type Account = { code: string; pin: string };
+import { type Account, hydrated, nav, signIn } from "./session.ts";
 
 const NOT_FOUND = 404;
 const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
@@ -28,26 +27,6 @@ function role() {
 /** A message with its {placeholders} filled in. */
 function fill(text: string, values: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
-}
-
-const nav = (page: Page) => page.getByRole("navigation", { name: TEXT.shell.pages });
-
-async function signIn(page: Page, who: Account, next: string): Promise<void> {
-  // the edge's processing service is not part of this test: its health answers as if it were up
-  await page.route("**/api/health", (route) =>
-    route.fulfill({ json: { status: "ok", db: true, cameras: {} } }),
-  );
-  await page.goto(`/login?next=${encodeURIComponent(next)}`);
-  await page.getByLabel(TEXT.login.code).fill(who.code);
-  await page.getByLabel(TEXT.login.pin, { exact: true }).fill(who.pin);
-  await page.getByRole("button", { name: TEXT.login.signIn }).click();
-  await expect(page).toHaveURL(new RegExp(`${next}$`));
-  await hydrated(page);
-}
-
-/** The sidebar fills in once the page's script asked who signed in: its buttons work from then on. */
-async function hydrated(page: Page): Promise<void> {
-  await expect(nav(page).getByRole("link").first()).toBeVisible();
 }
 
 async function open(page: Page, path: string): Promise<void> {
