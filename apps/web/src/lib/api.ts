@@ -2,7 +2,7 @@
 
 export type Role = "AMT" | "DRIVER";
 
-export type StaffRole = "GATE_KEEPER" | "SITE_SUPERVISOR";
+export type StaffRole = string; // a roles.code: DEVELOPER, SITE_SUPERVISOR, GATE_KEEPER or one made on Peran
 
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
 

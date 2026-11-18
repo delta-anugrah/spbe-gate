@@ -40,10 +40,7 @@ GATE_KEEPER = {
     "logbook": "VIEW",
     "uji-wajah": "EDIT",
     "plat": "EDIT",
-    "kendaraan": "VIEW",
-    "perusahaan": "VIEW",
-    "dokumen": "VIEW",
-}
+}  # the gate reads the vehicles it shows through its own feature (features.ts), not kendaraan
 OLD_ROLES = "role IN ('ADMIN', 'HQ', 'REGION', 'SITE_SUPERVISOR', 'GATE_KEEPER')"
 
 

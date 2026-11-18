@@ -56,8 +56,9 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan
 Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor"
 `SPV`, `GATE_KEEPER` "Petugas Gate" `GK`. Tidak ada baris `role_permissions` = tidak ada akses; `DEVELOPER` tidak
 punya baris karena haknya (semua fitur) ada di kode. Isi awal meniru perilaku lama: Supervisor `EDIT` di semua
-fitur kecuali `hak-akses`, `peran`, `aktivasi-pc` (hanya Developer); Petugas Gate hanya fitur gate, proses, logbook,
-Face ID, plat dan baca data. CHECK `ck_users_role` diganti FK; ADMIN/HQ/REGION dihapus, dan upgrade berhenti tanpa
+fitur kecuali `hak-akses`, `peran`, `aktivasi-pc` (hanya Developer); Petugas Gate `EDIT` di gate, gate-langsung,
+proses, uji-wajah, plat dan `VIEW` di logbook (data kendaraan yang ditampilkan Gate ikut terbaca lewat fitur gate,
+`apps/web/src/lib/features.ts`). CHECK `ck_users_role` diganti FK; ADMIN/HQ/REGION dihapus, dan upgrade berhenti tanpa
 mengubah apa pun bila masih ada akun dengan role itu. Downgrade mengembalikan CHECK lima nilai lama.
 
 Outbox (migrasi 0003): hanya sembilan tabel kontrak (`companies`, `vehicles`, `crews`, `documents`, `visits`,

@@ -7,7 +7,6 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import { edge, type Staff } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { DAY, TIME, WEEKDAY } from "@/lib/format";
-import { GATE_KEEPER_PAGES } from "@/lib/pages";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { usePoll } from "@/lib/use-poll";
 
@@ -98,9 +97,12 @@ function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
   );
 }
 
-/** A page the staff may open: any for a supervisor, the gate keeper's own otherwise (the proxy enforces it). */
+// shortcut: the gate keeper's seeded pages, until the sidebar reads the role's grants from /api/auth/me
+const GATE_KEEPER_PAGES = ["/", "/gate", "/gate-langsung", "/proses", "/logbook", "/plat"];
+
+/** A page the staff may open: the gate keeper's own, any for another role (the proxy enforces it). */
 const mayOpen = (staff: Staff | null, href: string): boolean =>
-  staff?.role === "SITE_SUPERVISOR" || GATE_KEEPER_PAGES.includes(href);
+  (staff !== null && staff.role !== "GATE_KEEPER") || GATE_KEEPER_PAGES.includes(href);
 
 interface SidebarProps {
   view: ShellView;

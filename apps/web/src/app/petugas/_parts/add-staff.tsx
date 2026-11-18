@@ -61,7 +61,7 @@ export function AddStaff(props: AddStaffProps) {
         autoComplete="off"
         aria-label={t("role")}
         value={f.role}
-        onChange={(e) => f.setRole(e.target.value as StaffRole)}
+        onChange={(e) => f.setRole(e.target.value)}
       >
         <option value="GATE_KEEPER">{roles("GATE_KEEPER")}</option>
         <option value="SITE_SUPERVISOR">{roles("SITE_SUPERVISOR")}</option>

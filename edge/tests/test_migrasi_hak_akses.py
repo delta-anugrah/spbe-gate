@@ -29,9 +29,6 @@ GATE_KEEPER = {
     "logbook": "VIEW",
     "uji-wajah": "EDIT",
     "plat": "EDIT",
-    "kendaraan": "VIEW",
-    "perusahaan": "VIEW",
-    "dokumen": "VIEW",
 }
 INSERT_USER = (
     "INSERT INTO users (id, code, name, role, pin_hash) "

@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { allowed, isPublic } from "./access";
+import { FEATURES } from "../lib/features";
+import { allowed, firstPage, isPublic } from "./access";
+import type { Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
+// the seed of edge/migrations/versions/0005_hak_akses.py
+const GATE_KEEPER: Grants = {
+  gate: "EDIT",
+  "gate-langsung": "EDIT",
+  proses: "EDIT",
+  logbook: "VIEW",
+  "uji-wajah": "EDIT",
+  plat: "EDIT",
+};
+const SUPERVISOR: Grants = Object.fromEntries(
+  FEATURES.filter((f) => !f.developerOnly).map((f) => [f.code, "EDIT"]),
+);
+const gateKeeper = (method: string, path: string) =>
+  allowed("GATE_KEEPER", GATE_KEEPER, method, path);
 const SUPERVISORS_ONLY = [
   ["POST", "/api/companies"],
   ["PATCH", `/api/vehicles/${ID}`],
@@ -16,22 +32,52 @@ const SUPERVISORS_ONLY = [
 ] as const;
 
 describe("who may do what", () => {
-  it("lets a gate keeper work the gate, Proses and the face check, and read the data", () => {
-    expect(allowed("GATE_KEEPER", "POST", "/api/lanes/IN-1/checklist")).toBe(true);
-    expect(allowed("GATE_KEEPER", "POST", `/api/visits/${ID}/qc`)).toBe(true);
-    expect(allowed("GATE_KEEPER", "POST", "/api/face/verify")).toBe(true);
-    expect(allowed("GATE_KEEPER", "GET", "/api/vehicles")).toBe(true);
-    expect(allowed("GATE_KEEPER", "GET", "/gate")).toBe(true);
-    expect(allowed("GATE_KEEPER", "GET", "/gate-langsung")).toBe(true);
-    expect(allowed("GATE_KEEPER", "GET", "/akun")).toBe(true);
-    expect(allowed("GATE_KEEPER", "PUT", "/api/auth/pin")).toBe(true);
+  it("lets a gate keeper work the gate, Proses and the face check, and read what they show", () => {
+    expect(gateKeeper("POST", "/api/lanes/IN-1/checklist")).toBe(true);
+    expect(gateKeeper("POST", `/api/visits/${ID}/qc`)).toBe(true);
+    expect(gateKeeper("POST", "/api/face/verify")).toBe(true);
+    expect(gateKeeper("GET", "/api/vehicles")).toBe(true);
+    expect(gateKeeper("GET", "/gate")).toBe(true);
+    expect(gateKeeper("GET", "/gate-langsung")).toBe(true);
+    expect(gateKeeper("GET", "/akun")).toBe(true);
+    expect(gateKeeper("PUT", "/api/auth/pin")).toBe(true);
+    expect(gateKeeper("GET", "/api/health")).toBe(true);
   });
 
   it("keeps the data, the crews and the staff for a supervisor", () => {
     for (const [method, path] of SUPERVISORS_ONLY) {
-      expect(allowed("GATE_KEEPER", method, path), `${method} ${path}`).toBe(false);
-      expect(allowed("SITE_SUPERVISOR", method, path), `${method} ${path}`).toBe(true);
+      expect(gateKeeper(method, path), `${method} ${path}`).toBe(false);
+      expect(allowed("SITE_SUPERVISOR", SUPERVISOR, method, path), `${method} ${path}`).toBe(true);
     }
+  });
+
+  it("gives a Developer everything, whatever its grants", () => {
+    expect(allowed("DEVELOPER", {}, "POST", "/api/roles")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "GET", "/developer/hak-akses")).toBe(true);
+  });
+
+  it("opens a feature's page and reads on VIEW, its writes only on EDIT", () => {
+    const viewer: Grants = { logbook: "VIEW", proses: "VIEW" };
+    expect(allowed("AUDITOR", viewer, "GET", "/logbook")).toBe(true);
+    expect(allowed("AUDITOR", viewer, "GET", "/api/logbook")).toBe(true);
+    expect(allowed("AUDITOR", viewer, "GET", "/api/visits")).toBe(true);
+    expect(allowed("AUDITOR", viewer, "POST", `/api/visits/${ID}/qc`)).toBe(false);
+    expect(allowed("AUDITOR", viewer, "GET", "/gate")).toBe(false);
+  });
+
+  it("refuses an API no feature owns, and a Developer-only feature to anyone else", () => {
+    expect(allowed("SITE_SUPERVISOR", SUPERVISOR, "GET", "/api/rahasia")).toBe(false);
+    const greedy: Grants = { "hak-akses": "EDIT", peran: "EDIT", "aktivasi-pc": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/hak-akses")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/permissions")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/roles")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/abc")).toBe(false);
+  });
+
+  it("sends a refused page to the first page the role may open", () => {
+    expect(firstPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate");
+    expect(firstPage("AUDITOR", { logbook: "VIEW" })).toBe("/logbook");
+    expect(firstPage("NOBODY", {})).toBe("/");
   });
 
   it("opens only the login and the framework's own files without a session", () => {

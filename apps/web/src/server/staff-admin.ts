@@ -5,7 +5,7 @@ import { newId, systemClock } from "@spbe-gate/core";
 import type { Pool } from "pg";
 import { z } from "zod";
 
-import type { Staff, StaffRole } from "../lib/api";
+import type { Staff } from "../lib/api";
 import { createRateLimiter } from "../platform/rate-limit";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
@@ -13,7 +13,7 @@ import { HTTP, Problem } from "./http";
 import { PIN } from "./sign-in";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
 
-const CODE_PREFIX: Record<StaffRole, string> = { GATE_KEEPER: "GK", SITE_SUPERVISOR: "SPV" };
+const CODE_PREFIX = { GATE_KEEPER: "GK", SITE_SUPERVISOR: "SPV" } as const;
 const NAME_MIN = 3;
 const NAME_MAX = 100;
 

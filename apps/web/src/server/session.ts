@@ -16,7 +16,7 @@ const MS_PER_S = 1000;
 
 const sessionSchema = z.object({
   sid: z.uuid(), // the staff (users.id)
-  role: z.enum(["GATE_KEEPER", "SITE_SUPERVISOR"]),
+  role: z.string().regex(/^[A-Z][A-Z_]{1,31}$/), // a roles.code
   exp: z.number(), // epoch ms
 });
 export type Session = z.infer<typeof sessionSchema>;
