@@ -252,7 +252,14 @@
     "PROCESS_DOWN": "The edge's processing service (cameras, ANPR, face, lanes) cannot be reached",
     "unknown": "Something went wrong ({code})",
     "unreachable": "The edge cannot be reached",
-    "CURRENT_PIN_WRONG": "The current PIN is wrong"
+    "CURRENT_PIN_WRONG": "The current PIN is wrong",
+    "ROLE_PREFIX_TAKEN": "The code prefix is already used by another role.",
+    "ROLE_NAME_TAKEN": "The role name is already used by another role.",
+    "ROLE_IN_USE": "This role is still used by {count} accounts. Move the accounts first.",
+    "ROLE_BUILT_IN": "A built-in role cannot be deleted.",
+    "ROLE_NOT_FOUND": "Role not found.",
+    "ROLE_LOCKED": "The Developer's rights cannot be changed.",
+    "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role."
   },
   "check": {
     "title": "Driver Face ID test",

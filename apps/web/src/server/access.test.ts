@@ -71,6 +71,8 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/hak-akses")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/permissions")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/roles")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "PATCH", "/api/roles/ADMIN_SPBE")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/permissions")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/abc")).toBe(false);
   });
 

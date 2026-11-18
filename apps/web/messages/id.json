@@ -252,7 +252,14 @@
     "PROCESS_DOWN": "Layanan proses edge (kamera, ANPR, wajah, lajur) tidak bisa dihubungi",
     "unknown": "Terjadi kesalahan ({code})",
     "unreachable": "Edge tidak bisa dihubungi",
-    "CURRENT_PIN_WRONG": "PIN lama salah"
+    "CURRENT_PIN_WRONG": "PIN lama salah",
+    "ROLE_PREFIX_TAKEN": "Awalan kode sudah dipakai role lain.",
+    "ROLE_NAME_TAKEN": "Nama role sudah dipakai role lain.",
+    "ROLE_IN_USE": "Role ini masih dipakai {count} akun. Pindahkan akunnya dulu.",
+    "ROLE_BUILT_IN": "Role bawaan tidak bisa dihapus.",
+    "ROLE_NOT_FOUND": "Role tidak ditemukan.",
+    "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
+    "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain."
   },
   "check": {
     "title": "Uji Face ID Driver",
