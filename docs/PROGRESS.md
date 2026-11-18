@@ -58,6 +58,27 @@ Newest first. Every entry follows this format:
 
 - Nama pengemudi dibersihkan di SQL outbox, bukan ditolak: nama awak lama yang mengandung `<`/`>` tidak boleh membuat seluruh visit dikarantina di cloud.
 
+## 2026-11-16 · web · Pilihan tag di panel gate tetap terpilih (branch fix/gate-tag-select)
+
+**1. Result**
+
+- Dropdown "pilih tag" di panel perangkat gate dulu selalu kembali ke kosong setelah dipilih; sekarang tag yang dipilih tetap tampil sampai dibaca atau EPC diketik manual (`apps/web/src/app/gate/_parts/device-panel.tsx`).
+- Docs: tidak ada yang perlu, perilaku layar tidak dijelaskan di docs.
+
+**2. Tests**
+
+| Check        | Result |
+| ------------ | ------ |
+| `make check` | lulus  |
+
+**3. Needed from you**
+
+- [ ] Klik tes di halaman Gate: pilih tag, pastikan dropdown tetap menunjukkan tag itu.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-11-16 · tooling · Port bawaan proses edge 8011 (branch fix/edge-port-8011)
 
 **1. Result**
