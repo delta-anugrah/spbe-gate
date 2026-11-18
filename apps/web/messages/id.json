@@ -299,7 +299,7 @@
     "NO_PLATE_IN_PHOTO": "Tidak ada plat yang terbaca di foto ini",
     "NOT_IDENTIFYING": "Lajur sedang tidak mengenali kendaraan (tekan Kendaraan lewat dulu)",
     "PROCESS_DOWN": "Layanan proses edge (kamera, ANPR, wajah, lajur) tidak bisa dihubungi",
-    "unknown": "Terjadi kesalahan ({code})",
+    "unknown": "Terjadi kesalahan. Coba lagi; bila masih gagal, hubungi tim nexio.",
     "unreachable": "Edge tidak bisa dihubungi",
     "CURRENT_PIN_WRONG": "PIN lama salah",
     "ROLE_PREFIX_TAKEN": "Awalan kode sudah dipakai role lain.",

@@ -299,7 +299,7 @@
     "NO_PLATE_IN_PHOTO": "No plate could be read in this photo",
     "NOT_IDENTIFYING": "The lane is not identifying a vehicle (press Vehicle passed first)",
     "PROCESS_DOWN": "The edge's processing service (cameras, ANPR, face, lanes) cannot be reached",
-    "unknown": "Something went wrong ({code})",
+    "unknown": "Something went wrong. Try again; if it still fails, contact the nexio team.",
     "unreachable": "The edge cannot be reached",
     "CURRENT_PIN_WRONG": "The current PIN is wrong",
     "ROLE_PREFIX_TAKEN": "The code prefix is already used by another role.",

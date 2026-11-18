@@ -11,6 +11,7 @@ import { body, HTTP, respond } from "@/server/http";
 import { DEVELOPER } from "@/server/permissions";
 import { roleCode } from "@/server/roles";
 
+// shortcut: a site PC started with APP_ENV=test lets anyone mint a Developer here; upgrade to a DB global setup in e2e before any site config can set APP_ENV.
 const PIN_LOW = 10_000_000; // eight digits
 const PIN_HIGH = 100_000_000;
 const input = z.object({ clearRole: roleCode });

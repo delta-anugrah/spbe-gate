@@ -19,7 +19,7 @@ export function useReasonText(): ReasonText {
   const holds = useTranslations("holds");
   return useMemo(() => {
     const reason = (code: string, params: Params = {}): string =>
-      t.has(code) ? t(code, params) : t("unknown", { code });
+      t.has(code) ? t(code, params) : t("unknown"); // the code stays in the server's log, never on screen (spec 5.5)
     return {
       reason,
       hold: (code: string): string => (holds.has(code) ? holds(code) : code),

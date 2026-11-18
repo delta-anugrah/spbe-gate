@@ -20,9 +20,9 @@ function useStaffData(onError: (e: unknown) => void) {
   const [isDeveloper, setDeveloper] = useState(false);
   const reload = useCallback(async () => setStaff(await edge.staff()), []);
   useEffect(() => {
-    Promise.all([edge.staff(), edge.roles(), edge.me()])
-      .then(([s, r, me]) => {
-        setStaff(s);
+    edge.staff().then(setStaff).catch(onError); // on its own: a failed roles or me call still shows the list
+    Promise.all([edge.roles(), edge.me()])
+      .then(([r, me]) => {
         setDeveloper(me.role === DEVELOPER);
         // only a Developer may hand out the Developer role (spec 5.3)
         setRoles(me.role === DEVELOPER ? r : r.filter((role) => role.code !== DEVELOPER));
