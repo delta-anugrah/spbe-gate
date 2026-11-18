@@ -170,13 +170,43 @@ class FaceTemplate(Entity):
     quality: Mapped[float | None]
 
 
+class Role(Base):
+    __tablename__ = "roles"
+
+    code: Mapped[str] = mapped_column(primary_key=True)  # e.g. SITE_SUPERVISOR
+    name: Mapped[str]
+    built_in: Mapped[bool]
+    code_prefix: Mapped[str] = mapped_column(unique=True)  # staff code prefix, e.g. SPV
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RolePermission(Base):
+    __tablename__ = "role_permissions"
+    __table_args__ = (one_of("level", "VIEW", "EDIT"),)
+
+    role: Mapped[str] = mapped_column(
+        ForeignKey("roles.code", ondelete="CASCADE"), primary_key=True
+    )
+    feature: Mapped[str] = mapped_column(primary_key=True)
+    level: Mapped[str]
+
+
+class AuditAkses(Base):
+    __tablename__ = "audit_akses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    by: Mapped[uuid.UUID | None]
+    action: Mapped[str]
+    detail: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
+
+
 class User(Entity):
     __tablename__ = "users"
-    __table_args__ = (one_of("role", "ADMIN", "HQ", "REGION", "SITE_SUPERVISOR", "GATE_KEEPER"),)
 
     code: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
-    role: Mapped[str]
+    role: Mapped[str] = mapped_column(ForeignKey("roles.code"))
     site_id: Mapped[uuid.UUID | None] = fk("sites")
     pin_hash: Mapped[str]  # argon2
 

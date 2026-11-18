@@ -1,13 +1,13 @@
 # Status: SPBE Gate
 
-Status per **6 November 2026**. Checklist milestone resmi tetap di [TASKS](TASKS.md);
+Status per **18 November 2026**. Checklist milestone resmi tetap di [TASKS](TASKS.md);
 yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PROGRESS.md).
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan 14 halaman (Gate, Gate langsung,
+- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan 17 halaman (14 operasional: Gate, Gate langsung,
   Proses, Skid tank, Truk agen, Logbook, Uji Face ID, Daftar Face ID Driver, Plat, Perusahaan, Kendaraan,
-  Dokumen, Petugas, Akun) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Dokumen, Petugas, Akun; dan 3 menu Developer: Hak Akses, Peran, Aktivasi PC) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
@@ -24,7 +24,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | M1 Data model edge  | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                                                                                   |
 | M2 Bus & device sim | selesai  | bus in-process bertipe, `Clock` (asli + palsu), reader RFID dan modul IO sim, aturan RFID §3.3, loop + palang per lajur dengan safety §3.4 (32 test, tanpa hardware). Lajur gate belum memakainya (M3)                                                                      |
 | M3 Orchestrator     | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 16 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>`                                 |
-| M4 Edge API + web   | sebagian | API proses edge (wajah, plat, lane gate); data (kendaraan, dokumen, visit bongkar/QC, logbook) dan 14 halaman di web app Next.js; login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                                                  |
+| M4 Edge API + web   | sebagian | API proses edge (wajah, plat, lane gate); data (kendaraan, dokumen, visit bongkar/QC, logbook) dan 17 halaman di web app Next.js; login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                                                  |
 | M5 Face             | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                                                          |
 | M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, publish `anpr` per pass. Belum: mode `camera_http`, model deteksi plat (YOLOX)                                                                                                                                              |
 | M7–M11              | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                                                                                         |
@@ -126,7 +126,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   spanduk hijau AGEN LPG 3 KG, tanda gas 2, rel pengaman kuning. Tabung 3 kg yang terlihat dari samping
   bertambah sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
 - Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
-- Hanya supervisor yang bisa membuka keduanya (gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID).
+- Dibuka oleh role yang punya hak Skid tank / Truk agen (awal: Supervisor; Petugas Gate tidak).
 
 ### Perusahaan
 
@@ -160,12 +160,37 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Login petugas
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
-  (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
-- Gate keeper: Gate, Gate langsung, Proses, Logbook, Uji Face ID, Akun (mengubah lajur, bongkar/QC, cek wajah). Supervisor: semua
-  halaman. Peran dicek di server pada setiap request; petugas yang dinonaktifkan langsung tertolak.
+  (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada supervisor.
+- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca,
+  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses, Logbook (lihat),
+  Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
+  terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 5 menit; PIN benar menghapus hitungan kodenya.
-- Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,
-  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri).
+- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
+  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
+  Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
+  `ROLE_NOT_ALLOWED` saat memberi role, `STAFF_ABOVE_YOU` saat PIN atau nonaktif); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
+  dikunci agar dua request bersamaan tidak lolos); role yang tidak ada: `ROLE_UNKNOWN`. Akun Developer dan ganti role masuk `audit_akses`.
+- Layar Petugas (/petugas): kolom Peran menampilkan nama role; pilihan role diambil dari tabel `roles` (Developer hanya
+  muncul untuk Developer; fitur Petugas boleh membaca `GET /api/roles` untuk pilihan ini). Aksi "Ganti role" hanya tampil
+  untuk Developer; Ganti PIN dan Nonaktifkan tidak ditawarkan pada akun Developer bila yang melihat bukan Developer.
+- Menu Developer (hanya Developer): **Hak Akses** (/developer/hak-akses), tabel fitur × role, tiap sel Tidak ada / Lihat /
+  Ubah; kolom Developer dan baris Hak Akses, Peran, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  untuk semua perubahan. **Peran** (/developer/peran): daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
+  (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
+  "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
+- **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
+  PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
+  `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;
+  dirapikan jadi `XXXX-XXXX-XXXX`, 12 huruf/angka, sama dengan kode yang dibuat halaman Bengkel di bpt), tombol **Foto QR** (kamera
+  tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
+  polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/aktivasi`). QR gagal: "QR tidak terbaca. Coba foto
+  lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke tim nexio."
+  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`), desktop saja.
+- Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
+  (tersembunyi, 4-8 angka, hanya dari terminal) lalu membuat `DEV-001` (atau kode berikutnya) dan mencatat `DEVELOPER_CREATED`
+  di `audit_akses` (`by` kosong, `via: setup`). Bila sudah ada Developer aktif: "Developer sudah ada. Tambah Developer berikutnya
+  dari halaman Petugas." Dua proses bersamaan tidak bisa sama-sama membuat Developer pertama (tabel `users` dikunci).
 
 ### Akun dan tampilan
 
@@ -215,25 +240,25 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 ## Tes
 
-| Bagian  | Isi                                                                             | Status                                         |
-| ------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
-| edge    | ruff, mypy `--strict`, pytest (315 test)                                        | hijau                                          |
-| web     | eslint, tsc, `make test` (272 test), `make test-web-db` (30 test), `next build` | hijau, kecuali 5 test logger di Windows (T-30) |
-| central | baru scaffold M0                                                                | —                                              |
+| Bagian  | Isi                                                                                                   | Status                                                                                      |
+| ------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| edge    | ruff, mypy `--strict`, pytest (371 test)                                                              | hijau                                                                                       |
+| web     | eslint, tsc, `make test` (324 test), `make test-web-db` (79 test), `next build`, `make e2e` (37 test) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
+| central | baru scaffold M0                                                                                      | —                                                                                           |
 
 ## Cara menjalankan (tanpa Docker)
 
 ```bash
 make setup     # sekali: dependency web (pnpm), edge (uv) dan model ONNX
-SUPERVISOR_PIN=<4-8 angka> make up   # nyala di background; halaman: http://localhost:8010/, proses edge: port 8011
+make up        # nyala di background; halaman: http://localhost:8010/, proses edge: port 8011
 make status    # apa yang sedang jalan; make logs: ikuti log
 make down      # matikan web, edge dan Postgres lokal (data di .devdata tetap)
 make reset     # down lalu hapus .devdata (DB lokal diisi ulang data contoh saat up berikutnya)
 ```
 
 - Untuk ngoding: `make dev` (di depan, Ctrl+C), lalu `make down` untuk mematikan Postgres lokal.
-- Login pertama: seed tidak punya petugas, jadi isi `SUPERVISOR_PIN` lalu masuk sebagai SPV-001 dengan PIN itu;
-  kosongkan lagi sesudah supervisor pertama ada.
+- Login pertama: seed tidak punya petugas, jadi masuk sebagai SPV-001 dengan PIN `123456` (default
+  `SUPERVISOR_PIN`; isi env untuk PIN lain, kosongkan untuk mematikan jalan pintas ini).
 - `make models` juga mengekspor MiniFASNet lewat `torch` (unduhan besar, Python 3.11 via uv); tanpa
   edge/models/minifasnet_fused.onnx edge gagal start.
 

@@ -4,7 +4,9 @@ Skema inti sama di edge dan pusat (keduanya SQLAlchemy 2 + Alembic). Pusat = sum
 **master data & dokumen**; edge = sumber kebenaran untuk **event, visit, checklist, transaksi** (disinkron naik).
 
 Konvensi: PK `id uuid` (UUIDv7), `created_at`, `updated_at` (timestamptz, UTC), soft delete `deleted_at`.
-Enum disimpan sebagai `text` + CHECK constraint.
+Enum disimpan sebagai `text` + CHECK constraint (kecuali kolom `role` di `users`, FK ke `roles`).
+Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan) dan `audit_akses` tidak punya
+`updated_at` atau `deleted_at`.
 
 ## Master data (pusat → edge)
 
@@ -19,7 +21,7 @@ Enum disimpan sebagai `text` + CHECK constraint.
 | `crew_vehicle_links` | crew_id, vehicle_id (untuk AMT yang ter-assign ke skid tank tertentu; opsional)                                                                                         |
 | `site_company_links` | site_id, company_id (agent/transportir yang dilayani site → menentukan data yang di-sync)                                                                               |
 | `face_templates`     | crew_id, model_name, embedding_enc bytea (AES-256-GCM: nonce‖ciphertext‖tag), quality, created_at                                                                       |
-| `users`              | code, name, role `ADMIN\|HQ\|REGION\|SITE_SUPERVISOR\|GATE_KEEPER`, site_id?, pin_hash (argon2)                                                                         |
+| `users`              | code, name, role FK ke kolom `code` di `roles` (bawaan `DEVELOPER\|SITE_SUPERVISOR\|GATE_KEEPER`), site_id?, pin_hash (argon2)                                          |
 
 ## Dokumen (ERP → pusat → edge)
 
@@ -43,10 +45,21 @@ Enum disimpan sebagai `text` + CHECK constraint.
 
 ## Edge-only
 
-| Tabel        | Kolom                                                                                                |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `outbox`     | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error |
-| `sync_state` | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                           |
+| Tabel              | Kolom                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `outbox`           | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error |
+| `sync_state`       | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                           |
+| `roles`            | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at     |
+| `role_permissions` | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`            |
+| `audit_akses`      | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                |
+
+Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor"
+`SPV`, `GATE_KEEPER` "Petugas Gate" `GK`. Tidak ada baris `role_permissions` = tidak ada akses; `DEVELOPER` tidak
+punya baris karena haknya (semua fitur) ada di kode. Isi awal meniru perilaku lama: Supervisor `EDIT` di semua
+fitur kecuali `hak-akses`, `peran`, `aktivasi-pc` (hanya Developer); Petugas Gate `EDIT` di gate, gate-langsung,
+proses, uji-wajah, plat dan `VIEW` di logbook (data kendaraan yang ditampilkan Gate ikut terbaca lewat fitur gate,
+`apps/web/src/lib/features.ts`). CHECK `ck_users_role` diganti FK; ADMIN/HQ/REGION dihapus, dan upgrade berhenti tanpa
+mengubah apa pun bila masih ada akun dengan role itu. Downgrade mengembalikan CHECK lima nilai lama.
 
 Outbox (migrasi 0003): hanya sembilan tabel kontrak (`companies`, `vehicles`, `crews`, `documents`, `visits`,
 `transactions`, `overrides`, `unloading_params`, `qc_samplings`) yang masuk, lewat trigger AFTER INSERT OR UPDATE per

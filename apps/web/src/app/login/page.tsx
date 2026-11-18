@@ -7,16 +7,16 @@ import { FormPanel } from "@/components/form-panel";
 import { TextInput } from "@/components/inputs";
 import { Notice } from "@/components/notice";
 import { edge } from "@/lib/api";
-import { GATE_KEEPER_HOME } from "@/lib/pages";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 
 const PIN_MIN = 4; // the edge's rule too (server/sign-in.ts)
+const HOME = "/gate"; // a role without Gate is sent on to its first page by the proxy
 
 /** Where to go once signed in: the page asked for, when it is one of this site's. */
 function nextPage(): string {
   const next = new URLSearchParams(window.location.search).get("next") ?? "";
-  return /^\/(?![/\\])/.test(next) ? next : GATE_KEEPER_HOME;
+  return /^\/(?![/\\])/.test(next) ? next : HOME;
 }
 
 /** Masuk: the staff's code and PIN; a session lasts one shift (8 hours). */

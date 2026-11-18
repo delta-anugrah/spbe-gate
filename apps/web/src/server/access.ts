@@ -1,26 +1,36 @@
-import type { StaffRole } from "../lib/api";
-import { GATE_KEEPER_PAGES } from "../lib/pages";
+import { ALWAYS_API, ALWAYS_PAGES, type Feature, FEATURES, type Level } from "../lib/features";
+import { DEVELOPER, type Grants } from "./permissions";
 
 // Open without signing in: the login itself, its icon and the framework's own files.
 const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/icon.svg"]);
 const PUBLIC_PREFIXES = ["/_next/", "/__nextjs", "/test-only/"]; // test-only answers 404 outside APP_ENV=test
-// What a gate keeper may change: the lanes, the Proses records, the face check, the cameras, the ANPR, its own PIN.
-const GATE_KEEPER_WRITES = [
-  /^\/api\/lanes(\/|$)/,
-  /^\/api\/visits\/[^/]+\/(unloading|qc)$/,
-  /^\/api\/face\/(verify|cameras\/[^/]+)$/,
-  /^\/api\/anpr\//,
-  /^\/api\/auth\/(logout|pin)$/,
-];
+const HOME = "/";
 
 export function isPublic(path: string): boolean {
   return PUBLIC_PATHS.has(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
-/** Whether the role may make this request: a supervisor anything, a gate keeper only what is listed (SEC-2). */
-export function allowed(role: StaffRole, method: string, path: string): boolean {
-  if (role === "SITE_SUPERVISOR") return true;
-  if (!path.startsWith("/api/")) return GATE_KEEPER_PAGES.includes(path);
-  if (method === "GET" || method === "HEAD") return !path.startsWith("/api/staff");
-  return GATE_KEEPER_WRITES.some((rule) => rule.test(path));
+/** Whether a feature held at this level covers the request: its pages and reads on VIEW, its writes on EDIT too. */
+function covers(feature: Feature, level: Level, method: string, path: string): boolean {
+  if (!path.startsWith("/api/")) return feature.pages.includes(path);
+  if (method === "GET" || method === "HEAD") return feature.read.some((rule) => rule.test(path));
+  return level === "EDIT" && feature.write.some((rule) => rule.test(path));
+}
+
+/** Whether the role may make this request (SEC-2): a Developer anything, others what their grants cover, deny by default. */
+export function allowed(role: string, grants: Grants, method: string, path: string): boolean {
+  if (role === DEVELOPER) return true;
+  if (path.startsWith("/api/")) {
+    if (ALWAYS_API.some((rule) => rule.test(path))) return true;
+  } else if (ALWAYS_PAGES.includes(path)) return true;
+  return FEATURES.some((feature) => {
+    const level = feature.developerOnly ? undefined : grants[feature.code];
+    return level !== undefined && covers(feature, level, method, path);
+  });
+}
+
+/** Where a refused page sends the staff: the first feature page it may open, else the home page. */
+export function firstPage(role: string, grants: Grants): string {
+  const pages = FEATURES.flatMap((feature) => feature.pages);
+  return pages.find((page) => allowed(role, grants, "GET", page)) ?? HOME;
 }
