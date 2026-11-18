@@ -89,7 +89,7 @@ On Windows the dev laptop also needs a `python3` command (the Claude hooks) and 
 
 Every env var is listed in `.env.example` with a safe placeholder. Config is read and checked only in `packages/core/src/config/load.ts`, against the schema that file builds from `packages/core/src/config/schema.ts` (core keys) and `packages/core/src/config/project-schema.ts` (project keys); `make check` fails if the two lists differ. Add this project's own keys in `packages/core/src/config/project-schema.ts` and its own error codes in `packages/core/src/errors/project-codes.ts`: the rest of `packages/core` belongs to the template, and these two files survive `copier update`. Each new error code also needs a message under `errors` in every `apps/web/messages/<locale>.json`.
 
-The web app signs the staff sessions with `SESSION_SECRET` (prod refuses the change-me placeholder) and, while the edge has no supervisor, creates the first one (code SPV-001) from `SUPERVISOR_PIN`; empty it once that supervisor has signed in.
+The web app signs the staff sessions with `SESSION_SECRET` (prod refuses the change-me placeholder) and, while the edge has no supervisor, creates the first one (code SPV-001) from `SUPERVISOR_PIN` (default `123456`, the same on every PC for now: change it per PC or remove it before production, see `docs/TODO.md`); empty it to switch the shortcut off.
 
 Run `make configure` to change your answers later, for example when you know the domains and the deploy server, or to add a component (web, api, worker): it then runs `pnpm install` so the pnpm lockfile picks up the new dependencies; review that diff and commit both.
 

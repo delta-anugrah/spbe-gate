@@ -158,14 +158,17 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Login petugas
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
-  (SPV-001) dibuat dari `SUPERVISOR_PIN` selama belum ada supervisor.
+  (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada supervisor.
 - Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca,
   Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses, Logbook (lihat),
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 5 menit; PIN benar menghapus hitungan kodenya.
-- Halaman Petugas (supervisor): tambah petugas (kode otomatis GK-NNN / SPV-NNN), ganti PIN,
-  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri).
+- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
+  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
+  Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
+  `ROLE_NOT_ALLOWED`); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
+  dikunci agar dua request bersamaan tidak lolos); role yang tidak ada: `ROLE_UNKNOWN`. Akun Developer dan ganti role masuk `audit_akses`. Layarnya menyusul (Task 6).
 
 ### Akun dan tampilan
 
@@ -225,15 +228,15 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 ```bash
 make setup     # sekali: dependency web (pnpm), edge (uv) dan model ONNX
-SUPERVISOR_PIN=<4-8 angka> make up   # nyala di background; halaman: http://localhost:8010/, proses edge: port 8011
+make up        # nyala di background; halaman: http://localhost:8010/, proses edge: port 8011
 make status    # apa yang sedang jalan; make logs: ikuti log
 make down      # matikan web, edge dan Postgres lokal (data di .devdata tetap)
 make reset     # down lalu hapus .devdata (DB lokal diisi ulang data contoh saat up berikutnya)
 ```
 
 - Untuk ngoding: `make dev` (di depan, Ctrl+C), lalu `make down` untuk mematikan Postgres lokal.
-- Login pertama: seed tidak punya petugas, jadi isi `SUPERVISOR_PIN` lalu masuk sebagai SPV-001 dengan PIN itu;
-  kosongkan lagi sesudah supervisor pertama ada.
+- Login pertama: seed tidak punya petugas, jadi masuk sebagai SPV-001 dengan PIN `123456` (default
+  `SUPERVISOR_PIN`; isi env untuk PIN lain, kosongkan untuk mematikan jalan pintas ini).
 - `make models` juga mengekspor MiniFASNet lewat `torch` (unduhan besar, Python 3.11 via uv); tanpa
   edge/models/minifasnet_fused.onnx edge gagal start.
 

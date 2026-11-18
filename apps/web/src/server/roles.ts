@@ -49,7 +49,12 @@ export const changesIn = z.object({
     .max(MAX_CHANGES),
 });
 
-async function audit(tx: PoolClient, by: string, action: string, detail: object): Promise<void> {
+export async function audit(
+  tx: PoolClient,
+  by: string,
+  action: string,
+  detail: object,
+): Promise<void> {
   const sql = 'INSERT INTO audit_akses (id, "by", action, detail) VALUES ($1, $2, $3, $4)';
   await tx.query(sql, [newId(), by, action, JSON.stringify(detail)]);
 }

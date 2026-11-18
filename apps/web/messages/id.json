@@ -260,7 +260,10 @@
     "ROLE_NOT_FOUND": "Role tidak ditemukan.",
     "ROLE_NOT_COPYABLE": "Izin Developer tidak bisa disalin. Pilih role lain.",
     "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
-    "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain."
+    "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain.",
+    "ROLE_NOT_ALLOWED": "Role ini punya hak lebih besar dari Anda. Pilih role lain.",
+    "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
+    "ROLE_UNKNOWN": "Role tidak dikenal. Pilih role dari daftar."
   },
   "check": {
     "title": "Uji Face ID Driver",

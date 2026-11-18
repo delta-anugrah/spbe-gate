@@ -7,6 +7,7 @@ import { newStaff, refusal, unique } from "./testing";
 const PIN = "135790";
 const WRONG = "000000";
 const FIRST_PIN = "246813";
+const DEFAULT_PIN = "123456";
 const CODE_FAILS = 5;
 const IP_FAILS = 20;
 
@@ -79,6 +80,17 @@ describe("signing in", () => {
     await db().query(`${sql} AND deleted_at IS NULL`);
     vi.stubEnv("SUPERVISOR_PIN", FIRST_PIN);
     const first = await signIn(db(), { code: "SPV-001", pin: FIRST_PIN }).finally(() =>
+      vi.unstubAllEnvs(),
+    );
+
+    expect(first).toMatchObject({ code: "SPV-001", role: "SITE_SUPERVISOR" });
+  });
+
+  it("makes SPV-001 with PIN 123456 when SUPERVISOR_PIN is not set", async () => {
+    const sql = "UPDATE users SET deleted_at = now() WHERE role = 'SITE_SUPERVISOR'";
+    await db().query(`${sql} AND deleted_at IS NULL`);
+    vi.stubEnv("SUPERVISOR_PIN", undefined);
+    const first = await signIn(db(), { code: "SPV-001", pin: DEFAULT_PIN }).finally(() =>
       vi.unstubAllEnvs(),
     );
 

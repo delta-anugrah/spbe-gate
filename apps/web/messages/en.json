@@ -260,7 +260,10 @@
     "ROLE_NOT_FOUND": "Role not found.",
     "ROLE_NOT_COPYABLE": "The Developer's rights cannot be copied. Pick another role.",
     "ROLE_LOCKED": "The Developer's rights cannot be changed.",
-    "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role."
+    "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
+    "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
+    "LAST_DEVELOPER": "There must be at least one active Developer.",
+    "ROLE_UNKNOWN": "Unknown role. Pick one from the list."
   },
   "check": {
     "title": "Driver Face ID test",

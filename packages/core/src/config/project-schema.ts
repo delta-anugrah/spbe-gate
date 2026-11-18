@@ -12,6 +12,6 @@ export const projectEnvSchema = z.object({
   SPBE_DATA_DIR: z.string().min(1).default("data"),
   // Signs the staff sessions (8 h cookies); prod refuses the change-me placeholder.
   SESSION_SECRET: z.string().min(SECRET_MIN).default("change-me-local-session-secret-0123456789"),
-  // The first supervisor's PIN (code SPV-001), used while the edge has no supervisor; empty: none.
-  SUPERVISOR_PIN: z.union([z.literal(""), z.string().regex(/^\d{4,8}$/)]).default(""),
+  // The first supervisor's PIN (code SPV-001), used while the edge has no supervisor; empty: none. 123456 for now: per PC or removed before production (docs/TODO.md).
+  SUPERVISOR_PIN: z.union([z.literal(""), z.string().regex(/^\d{4,8}$/)]).default("123456"),
 });
