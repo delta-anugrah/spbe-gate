@@ -40,8 +40,7 @@ afterAll(async () => {
   await db().end();
 });
 
-// Each refused call is a function, started only where it is awaited: a promise made earlier can reject
-// while the test awaits another, and vitest reports that as an unhandled error (flaky CI).
+// refused calls are functions, started where awaited: an earlier rejection is an unhandled error
 describe("creating a role", () => {
   it("makes its code from the name and copies the grants of another role", async () => {
     const role = await createRole(db(), BY, {
