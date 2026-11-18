@@ -2,7 +2,7 @@
 # The Python services (edge, central/api) use uv; their checks run here and in .github/workflows/python.yml,
 # while make check covers the TypeScript side.
 
-.PHONY: up prod web-start down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central
+.PHONY: up db-ready prod web-start down status logs reset dev-up edge-install test-edge test-web-db edge-dev models central-install test-central
 
 COMPOSE = docker compose -f deploy/docker-compose.dev.yml
 # The edge venv's python (uv sync makes it), for tools/dev.py when uv is not on PATH.
@@ -23,10 +23,17 @@ endif
 up: ## Build the web app, start it with edge + local Postgres in the background, then print the address; DEV=1 runs next dev instead (make dev: foreground, live reload)
 	@$(STACK) up --make $(MAKE) --target $(if $(DEV),dev,prod)
 
-prod: web-build ## Build the web app, then run it (next start) with the edge's processing service, like production
+# Start Postgres once, before edge-dev and web-start run side by side: web-start's $(shell ... url)
+# swallows a failure and would start the web app with an empty DATABASE_URL (500 "invalid config").
+db-ready: ## Start the local Postgres (migrate, seed) and stop here if it fails
+	@$(EDGE_PY) tools/dev.py url >/dev/null
+dev: db-ready
+
+prod: web-build db-ready ## Build the web app, then run it (next start) with the edge's processing service, like production
 	@$(MAKE) --no-print-directory -j 2 edge-dev web-start
 
 web-start: ## Serve the production build on WEB_PORT (make web-build first)
+	@test -n "$$DATABASE_URL" || { echo "DATABASE_URL kosong: Postgres lokal gagal disiapkan (coba make db-ready)" >&2; exit 1; }
 	PORT=$(WEB_PORT) APP_ENV="$${APP_ENV:-local}" pnpm --dir apps/web run start
 
 down: ## Stop what make up started, then the local Postgres; the data in .devdata stays

@@ -47,7 +47,7 @@ make reset    # down, then delete .devdata (local DB, dev face key, QC signature
 make dev      # for coding: the same stack in the foreground (Ctrl+C), then make down for the Postgres
 ```
 
-`tools/stack.py` does the work of `up`, `down`, `status`, `logs` and `reset` (standard library only, Mac and Windows). `make down` stops only the web and edge that `make up` started, but it also stops the local Postgres, which a `make dev` in another terminal shares. Other ports: `make up WEB_PORT=8020 EDGE_PROCESS_PORT=8002`.
+`tools/stack.py` does the work of `up`, `down`, `status`, `logs` and `reset` (standard library only, Mac and Windows). `make down` stops only the web and edge that `make up` started, but it also stops the local Postgres, which a `make dev` in another terminal shares. `make up` and `make dev` start that Postgres first (`make db-ready`) and stop there if it fails, so the web app never starts without a database. Other ports: `make up WEB_PORT=8020 EDGE_PROCESS_PORT=8002`.
 
 ## Python services
 
