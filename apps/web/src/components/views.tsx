@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Me } from "@/lib/api";
+import { FEATURES } from "../lib/features";
 
 /** The sidebar's groups, top to bottom; their names are messages shell.groups.<id>. */
 export const GROUPS = ["operations", "identify", "master", "developer"] as const;
@@ -237,6 +238,9 @@ export const VIEWS = [
 
 export type View = (typeof VIEWS)[number]["id"];
 
-/** Whether the staff's role holds the page's feature (a Developer holds all); the proxy still enforces it. */
-export const mayOpen = (me: Pick<Me, "role" | "grants">, view: { feature: string }): boolean =>
-  me.role === "DEVELOPER" || view.feature in me.grants;
+/** Whether the staff's role holds the page's feature, as access.ts's allowed() counts it: a Developer holds all, others never a developerOnly one. */
+export function mayOpen(me: Pick<Me, "role" | "grants">, view: { feature: string }): boolean {
+  if (me.role === "DEVELOPER") return true;
+  const developerOnly = FEATURES.find((feature) => feature.code === view.feature)?.developerOnly;
+  return !developerOnly && me.grants[view.feature] !== undefined;
+}

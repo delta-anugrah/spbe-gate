@@ -26,6 +26,10 @@ describe("the sidebar's entries", () => {
     expect(GROUPS.at(-1)).toBe("developer");
   });
 
+  it("ignore a developer feature a role holds a row for, as the proxy does", () => {
+    expect(ids({ role: "CUSTOM", grants: { "hak-akses": "EDIT" } })).toEqual([]);
+  });
+
   it("keep the Developer group from a role that holds no developer feature", () => {
     const grants = { gate: "EDIT", logbook: "VIEW" } as const;
     expect(ids({ role: "GATE_KEEPER", grants }).some((id) => id.startsWith("dev"))).toBe(false);
