@@ -40,9 +40,9 @@ export async function bacaQr(file: File): Promise<string | null> {
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return null;
-  context.drawImage(bitmap, 0, 0, width, height);
+  context?.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
+  if (!context) return null;
   const { data } = context.getImageData(0, 0, width, height);
   return jsQR(data, width, height)?.data ?? null;
 }
