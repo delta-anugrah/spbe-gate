@@ -40,7 +40,7 @@ Newest first. Every entry follows this format:
 - `make developer` membuat Developer pertama (`apps/web/tools/developer-pertama.mjs`, PIN tersembunyi, tercatat di `audit_akses`).
 - `SUPERVISOR_PIN` default `123456` (sementara, T-42).
 - Aktivasi PC: route status dan aktivasi di /api/pc dan halaman Aktivasi PC (Developer) dengan foto QR (`jsqr`); web memanggil agen-lokasi di loopback (`AGEN_URL`, `AGEN_TOKEN_FILE`), bukan lewat edge.
-- e2e mode DB: `E2E_DB`, Postgres di `e2e/.pgtest`, job `e2e` di workflow python, rute `POST /test-only/developer`.
+- e2e mode DB: `E2E_DB`, Postgres di e2e/.pgtest (dibuat saat tes), job `e2e` di workflow python, rute `POST /test-only/developer`.
 - Docs: PROGRESS, STATUS, CLAUDE.md, README, CONTRIBUTING, ARCHITECTURE, SPEC-EDGE, SPEC-DATA, skill `local-app-qa`.
 
 **2. Tests**
