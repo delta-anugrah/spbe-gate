@@ -8,8 +8,9 @@ export const DEVELOPER = "DEVELOPER"; // its rights live here, never in role_per
 export type Grants = Record<string, Level>; // feature code to level, for one role
 
 const ALL_EDIT: Grants = Object.fromEntries(FEATURES.map((feature) => [feature.code, "EDIT"]));
-// one Next process on the mini PC, so saving permissions clears it (spec 5.3)
-const cache = new Map<string, Grants>();
+// on globalThis: the proxy and the route handlers are separate bundles in one process; a save clears it (spec 5.3)
+const shared = globalThis as { spbeGrants?: Map<string, Grants> };
+const cache = (shared.spbeGrants ??= new Map<string, Grants>());
 
 /** What the role holds, from role_permissions; an unknown role holds nothing. */
 export async function grantsOf(q: Queryable, role: string): Promise<Grants> {

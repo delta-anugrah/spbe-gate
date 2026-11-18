@@ -1,8 +1,4 @@
-/**
- * What a role can be given: each feature's pages, its reads (GET) and its writes. A role holds a feature at
- * VIEW (pages + reads) or EDIT (also writes); an API no feature lists is the Developer's alone (spec 5.2).
- * The feature codes are copied in edge/migrations/versions/0005_hak_akses.py.
- */
+// Features a role can hold: VIEW = pages + reads, EDIT = also writes (spec 5.2); codes copied in migration 0005.
 export type Level = "VIEW" | "EDIT";
 
 export type Feature = {
