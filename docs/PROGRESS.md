@@ -52,6 +52,30 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Race aslinya belum terulang persis; kalau 500 muncul lagi, cek log make up (make logs).
+
+## 2026-11-18 · web · Next.js 16.4.6, tambal keamanan (PR #17)
+
+**1. Result**
+
+- `next` 16.4.3 jadi 16.4.6: dua celah moderate (bocor cache antar root param lewat `use cache`, ditambal di 16.4.5); 16.4.3 juga menolak `next build` sekali dengan SecurityFatalError.
+- Docs: entri ini; tidak ada docs lain yang menyebut versi patch Next.
+
+**2. Tests**
+
+| Check                           | Result                                     |
+| ------------------------------- | ------------------------------------------ |
+| `pnpm audit --prod`             | pass: celah Next hilang; sisa 2 bukan Next |
+| `pnpm --dir apps/web run build` | pass                                       |
+| `make e2e` (tanpa DB)           | pass: 22                                   |
+
+**3. Needed from you**
+
+- [ ] Review dan merge PR #17.
+
+**4. Next**
+
+- picomatch (lewat next-intl) belum punya versi tambalan; cek lagi saat ada.
+
 ## 2026-11-18 · web · hak akses per role, Aktivasi PC, make developer (branch feat/hak-akses)
 
 **1. Result**
