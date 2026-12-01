@@ -26,7 +26,7 @@ central:
   downlink_master_interval_s: 60
   downlink_docs_interval_s: 15
 
-# Serah ke agen-lokasi: hanya 127.0.0.1. token_file = file 0600 berisi 64 hex (None = /outbox/v1 jawab 503).
+# Serah ke agen-lokasi: hanya 127.0.0.1. token_file = file 0600 berisi 64 hex (None = /v1/outbox jawab 503).
 serah: { port: 8471, token_file: null }
 
 lanes:
@@ -368,7 +368,7 @@ Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2
 | POST                              | `/lanes/{lane}/plate-photo` (multipart `photo`)                                                                                                                               | simulasi kamera ANPR: foto truk dibaca seperti satu frame kamera (`read_frame`), plat masuk ke lajur seperti hasil ANPR; lajur idle = kendaraan datang. Foto tidak disimpan. 422 `NO_PLATE_IN_PHOTO` / `BAD_IMAGE`, 409 `NOT_IDENTIFYING`, 503 `NO_ANPR_MODELS`                                                                                                                                                                                                                |
 | GET/POST                          | `/lanes/{lane}/exit-qty {qty?}`, `/lanes/{lane}/recheck`                                                                                                                      | lane OUT (§4.2, `edge/spbe_edge/orchestrator/lane_out.py`): truk agen wajib jumlah tabung isi (beda dari LO → `QTY_MISMATCH`), skid tank boleh kg terukur (kosong = qty SPA, OQ #14); `recheck` mengulang cek visit setelah `UNLOADING_INCOMPLETE`/`QC_MISSING`/`NO_OPEN_VISIT`. Lewat: visit `COMPLETED`, transaksi GR/GI (qty, qty_document, variance), dokumen `CONSUMED`                                                                                                   |
 | GET/POST **web**                  | /visits?state=IN_SITE\|COMPLETED\|CANCELLED\|ALL&flow=, `/visits/{id}/unloading`, `/visits/{id}/qc`                                                                           | halaman Proses: parameter bongkar START lalu END (masing-masing sekali, source MANUAL), QC sampling sekali per visit; tanda tangan PNG (data URL, ≤ 200 kB) disimpan di SPBE_DATA_DIR/signatures/ (OQ #15); keduanya dicatat dengan petugas yang masuk (`user_id`)                                                                                                                                                                                                             |
-| GET/POST **web**                  | /pc/status, `/pc/activation {code}` (201)                                                                                                                                     | Aktivasi PC (hanya Developer): route Next memanggil agen-lokasi `GET /agent/v1/status` dan `POST /agent/v1/activation` di loopback (`AGEN_URL`, bearer dari berkas `AGEN_TOKEN_FILE`, dibaca tiap panggilan); jawaban agen divalidasi zod. 502 `AGEN_DOWN` (agen mati, lambat >45 s, token tak terbaca, jawaban di luar kontrak), 422 `ACTIVATION_FAILED {message}` (teks agen), 409 `ACTIVATION_BUSY {message}` (agen 409/429; tanpa teks dari agen: `ACTIVATION_BUSY_RETRY`) |
+| GET/POST **web**                  | /pc/status, `/pc/activation {code}` (201)                                                                                                                                     | Aktivasi PC (hanya Developer): route Next memanggil agen-lokasi `GET /v1/agent/status` dan `POST /v1/agent/activation` di loopback (`AGEN_URL`, bearer dari berkas `AGEN_TOKEN_FILE`, dibaca tiap panggilan); jawaban agen divalidasi zod. 502 `AGEN_DOWN` (agen mati, lambat >45 s, token tak terbaca, jawaban di luar kontrak), 422 `ACTIVATION_FAILED {message}` (teks agen), 409 `ACTIVATION_BUSY {message}` (agen 409/429; tanpa teks dari agen: `ACTIVATION_BUSY_RETRY`) |
 | GET **web**                       | /logbook?day=YYYY-MM-DD, `/logbook/{attempt_id}`                                                                                                                              | pengganti logbook manual: semua attempt di hari itu (waktu site), terbaru dulu, dengan lane, kendaraan, hasil, flag, visit yang dibuka/ditutup; langkahnya dari `gate_events`                                                                                                                                                                                                                                                                                                  |
 | GET/POST **web**                  | /documents, `/documents/{id}/cancel`                                                                                                                                          | edge-lokal sampai dokumen datang dari pusat/ERP (sync): SPA milik satu skid tank (perusahaannya ikut kendaraan, LPG curah dalam kg), LO milik agen untuk semua trucknya (tabung), DO/SPP/BPPK generik; nomor unik per jenis; batal = `CANCELLED` (hanya dokumen `OPEN`); dicek dengan aturan yang sama dengan `repo.active_documents`                                                                                                                                          |
 | POST                              | /face/drafts?lane= `{consent}` → `POST /crews {…, face_token}`                                                                                                                | daftar crew baru, wajah dulu: izin dicentang sebelum wajah diambil (UU PDP); hanya embedding disimpan sementara di memori (sekali pakai, maks 10 menit), lalu disimpan terenkripsi bersama crew saat form disimpan                                                                                                                                                                                                                                                             |
@@ -383,10 +383,10 @@ Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2
 
 Semua POST tablet idempotent via header `Idempotency-Key`.
 
-**Outbox API /outbox/v1 (app terpisah, bukan bagian /api):** satu proses `spbe-edge` menjalankan dua server uvicorn: API edge
+**Outbox API /v1/outbox (app terpisah, bukan bagian /api):** satu proses `spbe-edge` menjalankan dua server uvicorn: API edge
 (`--port`, di belakang proxy web) dan serah di `127.0.0.1:{serah.port}` (8471), yang tidak pernah lewat proxy /api;
-port yang sama dengan `--port` ditolak saat start. `GET /outbox/v1/events?limit=1..500`, `POST /outbox/v1/acks`
-dan `POST /outbox/v1/resends` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503.
+port yang sama dengan `--port` ditolak saat start. `GET /v1/outbox/events?limit=1..500`, `POST /v1/outbox/acks`
+dan `POST /v1/outbox/resends` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503.
 
 ---
 
@@ -400,10 +400,10 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   `unloading_params`, `qc_samplings` tidak masuk outbox. Tidak ada
   `BEFORE DELETE` guard: data dihapus lunak saja (`deleted_at`, lewat UPDATE), jadi tidak ada baris yang hilang tanpa
   jejak; hapus keras lewat SQL langsung tidak tercatat.
-- **Uplink**: `agen-lokasi` mengambil baris lewat `GET /outbox/v1/events` (jawab `{"events": [...]}`, belum terkirim, urut `seq`; item
+- **Uplink**: `agen-lokasi` mengambil baris lewat `GET /v1/outbox/events` (jawab `{"events": [...]}`, belum terkirim, urut `seq`; item
   `{event_id, seq, kind, payload}`, `kind` = nama tabel, agen yang memetakannya ke `jenis` kontrak) dan menandainya
-  lewat `POST /outbox/v1/acks {"event_ids": [...]}` (jawab `{"acknowledged": n}`, `sent_at = now()`, idempoten; ditandai per event_id, tidak
-  pernah per rentang seq), lalu mengirim ke cloud bpt (`docs/SPEC-SYNC-BPT.md`). `POST /outbox/v1/resends` menjalankan
+  lewat `POST /v1/outbox/acks {"event_ids": [...]}` (jawab `{"acknowledged": n}`, `sent_at = now()`, idempoten; ditandai per event_id, tidak
+  pernah per rentang seq), lalu mengirim ke cloud bpt (`docs/SPEC-SYNC-BPT.md`). `POST /v1/outbox/resends` menjalankan
   `outbox_isi_awal()`: semua baris lima tabel itu masuk outbox lagi (event_id baru) dan jawabannya 201 `{"queued": n}`;
   agen memanggilnya sekali tiap identitas PC berubah (aktivasi ulang, ganti PC, pindah kode SPBE), karena cloud
   tidak pernah melihat yang dikirim identitas lama (gladi 2026-11-20, snag 12). `KINDS` di serah.py = lima nama

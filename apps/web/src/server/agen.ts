@@ -66,7 +66,7 @@ async function ask(
 ): Promise<{ status: number; json: unknown }> {
   const bearer = await token();
   try {
-    const res = await fetch(`${loadProcessConfig().AGEN_URL}/agent/v1${path}`, {
+    const res = await fetch(`${loadProcessConfig().AGEN_URL}/v1/agent${path}`, {
       method: init.method,
       headers: {
         Authorization: `Bearer ${bearer}`,

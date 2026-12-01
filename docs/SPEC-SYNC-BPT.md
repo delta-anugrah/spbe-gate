@@ -32,11 +32,11 @@ order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `d
   characters with `<`, `>` and control characters removed, null when nothing is left.
 - Hand-off (the agent never touches PostgreSQL): spbe-edge serves a loopback-only HTTP hand-off on
   `127.0.0.1:8471`, outside the web's /api proxy, `Authorization: Bearer <64 hex>` from a token file (0600, path
-  configurable). `GET /outbox/v1/events?limit=1..500` -> `{"events": [{"event_id", "seq", "kind", "payload"}]}`:
+  configurable). `GET /v1/outbox/events?limit=1..500` -> `{"events": [{"event_id", "seq", "kind", "payload"}]}`:
   unsent rows (`sent_at IS NULL`) by `seq`, `kind` = the edge table name (`KINDS` in serah.py; the agent maps it to the
   contract `jenis`, table below), `payload` = contract `data`. An unknown stored kind makes `ambil` answer 503
-  `OUTBOX_KIND` (a code bug only). `POST /outbox/v1/acks {"event_ids": [...]}` (1..500) -> `{"acknowledged": n}`, sets `sent_at = now()`
-  (= handed over), idempotent. `POST /outbox/v1/resends` (no body) runs `outbox_isi_awal()` and answers
+  `OUTBOX_KIND` (a code bug only). `POST /v1/outbox/acks {"event_ids": [...]}` (1..500) -> `{"acknowledged": n}`, sets `sent_at = now()`
+  (= handed over), idempotent. `POST /v1/outbox/resends` (no body) runs `outbox_isi_awal()` and answers
   201 `{"queued": n}`: every row of the five tables enqueued again with new event_ids; the agent calls it once per new
   PC identity (re-activation, a replaced PC, another SPBE code), since the cloud never saw what the old identity sent.
   The cloud answers a row it already holds `baru` again (a higher `seq`, same `updated_at`), counted in its daily cap. Errors 401, 422, 503 (a token file that is missing, open to group/other or not 64 hex

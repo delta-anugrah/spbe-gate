@@ -99,7 +99,7 @@ def test_round_acks_only_baru_and_sudah(capsys: pytest.CaptureFixture[str]) -> N
     assert ringkasan.alasan == {"field-asing": 1}
     assert ringkasan.baris() == "baru=1 sudah=0 tolak=1 field-asing=1"
     assert s_seen["tandai"] == {"event_ids": [IDS[0]]}
-    assert s_seen["get"] == ("/outbox/v1/events?limit=500", "Bearer " + "a" * 64)
+    assert s_seen["get"] == ("/v1/outbox/events?limit=500", "Bearer " + "a" * 64)
     assert b_seen["headers"]["authorization"] == "token k:s"
     assert b_seen["headers"]["host"] == "bpt.localhost"
     assert b_seen["headers"]["x-bpt-gerbang-perangkat"] == "g" * 8

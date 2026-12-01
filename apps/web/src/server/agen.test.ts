@@ -84,7 +84,7 @@ describe("agenStatus", () => {
       queueSize: 3,
       alarms: ["Sertifikat hampir habis."],
     });
-    expect(seen).toMatchObject({ method: "GET", url: "/agent/v1/status", auth: "Bearer tok-123" });
+    expect(seen).toMatchObject({ method: "GET", url: "/v1/agent/status", auth: "Bearer tok-123" });
   });
 
   it("accepts an agent that is not active yet", async () => {
@@ -159,7 +159,7 @@ describe("agenAktivasi", () => {
     });
     expect(seen).toMatchObject({
       method: "POST",
-      url: "/agent/v1/activation",
+      url: "/v1/agent/activation",
       auth: "Bearer tok-123",
     });
     expect(JSON.parse(seen.body)).toEqual({ code: "ABCD-EFGH-IJKL" });

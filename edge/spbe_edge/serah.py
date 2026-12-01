@@ -1,4 +1,4 @@
-"""The outbox API (`/outbox/v1`) for agen-lokasi, which posts the events to the bpt cloud
+"""The outbox API (`/v1/outbox`) for agen-lokasi, which posts the events to the bpt cloud
 (SPEC-SYNC-BPT): `GET events`, `POST acks`, `POST resends`. Rows go out as stored: `kind` is the
 table name, `payload` the contract data.
 
@@ -58,7 +58,7 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
         if not found or not hmac.compare_digest(found.group(1).encode(), expected):
             raise _refuse(401, "OUTBOX_TOKEN")
 
-    router = APIRouter(prefix="/outbox/v1", dependencies=[Depends(authorize)])
+    router = APIRouter(prefix="/v1/outbox", dependencies=[Depends(authorize)])
 
     @router.get("/events")
     async def events(

@@ -56,7 +56,7 @@ class CentralConfig(_Section):
 
 class SerahConfig(_Section):
     port: PositiveInt = 8471  # loopback only; agen-lokasi's hand-off (spbe_edge/serah.py)
-    token_file: str | None = None  # 0600 file holding 64 hex; None makes /outbox/v1 answer 503
+    token_file: str | None = None  # 0600 file holding 64 hex; None makes /v1/outbox answer 503
 
 
 class RfidBinding(_Section):

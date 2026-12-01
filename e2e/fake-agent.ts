@@ -19,7 +19,7 @@ const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
 const SERVER_ERROR = 500;
 const TOKEN_FILE_MODE = 0o600;
-const AGENT = "/agent/v1";
+const AGENT = "/v1/agent";
 
 const REFUSAL =
   "Kode aktivasi tidak sah atau sudah tidak berlaku. Buat kode baru di halaman Bengkel.";

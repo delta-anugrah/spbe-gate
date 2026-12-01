@@ -33,8 +33,8 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Outbox API: `GET /outbox/v1/events?limit=` (`{events}`), `POST /outbox/v1/acks` (`{acknowledged}`), `POST /outbox/v1/resends` (201 `{queued}`); kode `OUTBOX_TOKEN`, `OUTBOX_TOKEN_FILE`, `OUTBOX_KIND`. Dulu serah ambil, tandai, ulang.
-- Agen: web memanggil `GET /agent/v1/status` dan `POST /agent/v1/activation` `{code}` (201); field `activated, name, kind, certificate_expires_at, last_report_at, queue_size, alarms`, galat `{message}`. Route web `POST /api/pc/activation`.
+- Outbox API: `GET /v1/outbox/events?limit=` (`{events}`), `POST /v1/outbox/acks` (`{acknowledged}`), `POST /v1/outbox/resends` (201 `{queued}`); kode `OUTBOX_TOKEN`, `OUTBOX_TOKEN_FILE`, `OUTBOX_KIND`. Dulu serah ambil, tandai, ulang.
+- Agen: web memanggil `GET /v1/agent/status` dan `POST /v1/agent/activation` `{code}` (201); field `activated, name, kind, certificate_expires_at, last_report_at, queue_size, alarms`, galat `{message}`. Route web `POST /api/pc/activation`.
 - Harus naik bareng agen-lokasi versi yang sama (belum ada PC di lapangan, jadi tanpa masa transisi).
 - Docs: README, SPEC-EDGE, SPEC-SYNC-BPT, STATUS.
 

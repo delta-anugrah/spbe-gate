@@ -86,7 +86,7 @@ def satu_putaran(
     raises SenderError after the rows that did go through are acknowledged."""
     ringkasan = ringkasan or Ringkasan()
     auth = {"Authorization": f"Bearer {serah_token}"}
-    baris = _call(f"{serah}/outbox/v1/events?limit=500", auth)["events"]
+    baris = _call(f"{serah}/v1/outbox/events?limit=500", auth)["events"]
     counts: Counter[str] = Counter()
     items = []
     for b in baris:
@@ -122,7 +122,7 @@ def satu_putaran(
         if h["hasil"] in ("baru", "sudah"):
             acked.append(h["event_id"])
     if acked:
-        _call(f"{serah}/outbox/v1/acks", auth, {"event_ids": acked})
+        _call(f"{serah}/v1/outbox/acks", auth, {"event_ids": acked})
     if wait:
         raise SenderError(f"temporary code {wait}: try again later")
     return dict(counts)
