@@ -1,5 +1,6 @@
-"""Hand-off of the outbox to agen-lokasi, which posts it to the bpt cloud (SPEC-SYNC-BPT).
-Rows go out as stored: `kind` is the table name, `payload` the contract data.
+"""The outbox API (`/outbox/v1`) for agen-lokasi, which posts the events to the bpt cloud
+(SPEC-SYNC-BPT): `GET events`, `POST acks`, `POST resends`. Rows go out as stored: `kind` is the
+table name, `payload` the contract data.
 
 Served on its own loopback port, never under the web's `/api` proxy: only a process on this PC can
 reach it, and it still needs the bearer token. The agent never touches PostgreSQL. Rows are marked
@@ -37,16 +38,16 @@ def _refuse(status: int, reason: str) -> HTTPException:
 def _read_token(path: str | None) -> bytes:
     """The token file's content, or 503: no setting, unreadable, open to group/other, not 64 hex."""
     if not path:
-        raise _refuse(503, "SERAH_TOKEN_FILE")
+        raise _refuse(503, "OUTBOX_TOKEN_FILE")
     try:
         with open(path, "rb") as f:
             mode = os.fstat(f.fileno()).st_mode  # on the open file: no swap between check and read
             data = f.read(1024).strip()
     except OSError:
-        raise _refuse(503, "SERAH_TOKEN_FILE") from None
+        raise _refuse(503, "OUTBOX_TOKEN_FILE") from None
     group_other = mode & 0o077 if os.name != "nt" else 0  # Windows has no such mode bits
     if group_other or not _HEX64.fullmatch(data):
-        raise _refuse(503, "SERAH_TOKEN_FILE")
+        raise _refuse(503, "OUTBOX_TOKEN_FILE")
     return data
 
 
@@ -55,26 +56,26 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
         expected = _read_token(token_file)  # on every request: a rotated token applies at once
         found = _BEARER.fullmatch(authorization or "")
         if not found or not hmac.compare_digest(found.group(1).encode(), expected):
-            raise _refuse(401, "SERAH_TOKEN")
+            raise _refuse(401, "OUTBOX_TOKEN")
 
-    router = APIRouter(prefix="/serah/v1", dependencies=[Depends(authorize)])
+    router = APIRouter(prefix="/outbox/v1", dependencies=[Depends(authorize)])
 
-    @router.get("/ambil")
-    async def ambil(
-        batas: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_BATCH,
+    @router.get("/events")
+    async def events(
+        limit: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_BATCH,
     ) -> dict[str, list[dict[str, Any]]]:
         async with sessions() as s:
             rows = await s.execute(
                 select(m.Outbox.event_id, m.Outbox.seq, m.Outbox.kind, m.Outbox.payload)
                 .where(m.Outbox.sent_at.is_(None))
                 .order_by(m.Outbox.seq)
-                .limit(batas)
+                .limit(limit)
             )
             baris = rows.all()
         if any(r.kind not in KINDS for r in baris):
-            raise _refuse(503, "SERAH_KIND")  # a server bug: only the five kinds are written
+            raise _refuse(503, "OUTBOX_KIND")  # a server bug: only the five kinds are written
         return {
-            "baris": [
+            "events": [
                 {
                     "event_id": str(r.event_id),
                     "seq": r.seq,
@@ -85,8 +86,8 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
             ]
         }
 
-    @router.post("/tandai")
-    async def tandai(body: Tandai) -> dict[str, int]:
+    @router.post("/acks")
+    async def acks(body: Tandai) -> dict[str, int]:
         async with sessions() as s, s.begin():
             done = await s.scalars(
                 update(m.Outbox)
@@ -94,17 +95,17 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
                 .values(sent_at=func.now())
                 .returning(m.Outbox.event_id)
             )
-            return {"ditandai": len(done.all())}
+            return {"acknowledged": len(done.all())}
 
-    @router.post("/ulang")
-    async def ulang() -> dict[str, int]:
+    @router.post("/resends", status_code=201)
+    async def resends() -> dict[str, int]:
         """Every row of the five tables enqueued again with new event_ids, for a new PC identity
         (re-activation, another SPBE code): the cloud never saw what the old identity sent."""
         async with sessions() as s, s.begin():
             before = await s.scalar(select(func.max(m.Outbox.seq)))
             await s.execute(select(func.outbox_isi_awal()))
             n = await s.scalar(select(func.count()).where(m.Outbox.seq > (before or 0)))
-            return {"diantrikan": n or 0}
+            return {"queued": n or 0}
 
     app = FastAPI(title="SPBE Gate serah", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(router)

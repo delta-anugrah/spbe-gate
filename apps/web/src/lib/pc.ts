@@ -4,19 +4,19 @@ import { call, send } from "./call";
 
 /** The agent's identity once activated, and how it is doing. Times are UTC ISO-8601. */
 export type PcStatus = {
-  aktif: boolean;
-  nama: string | null; // PL-00012
-  jenis: string | null;
+  activated: boolean;
+  name: string | null; // PL-00012
+  kind: string | null;
   server: string;
-  sertifikatSampai: string | null;
-  laporTerakhir: string | null;
-  antrian: number; // events waiting to be sent
-  alarm: string[];
+  certificateExpiresAt: string | null;
+  lastReportAt: string | null;
+  queueSize: number; // events waiting to be sent
+  alarms: string[];
 };
 
-export type PcActivated = { nama: string; sertifikatSampai: string };
+export type PcActivated = { name: string; certificateExpiresAt: string };
 
 export const pc = {
   status: () => call<PcStatus>("/pc/status"),
-  activate: (kode: string) => call<PcActivated>("/pc/aktivasi", send("POST", { kode })),
+  activate: (code: string) => call<PcActivated>("/pc/activation", send("POST", { code })),
 };

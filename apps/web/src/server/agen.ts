@@ -14,29 +14,33 @@ const REASON_MAX = 300;
 const ALARMS_MAX = 50;
 
 const text = z.string().min(1).max(REASON_MAX);
-const refusal = z.object({ alasan: text });
+const refusal = z.object({ message: text });
 const when = z.string().min(1).nullable();
 
 const statusIn = z
   .object({
-    aktif: z.boolean(),
-    nama: text.nullable(),
-    jenis: text.nullable(),
+    activated: z.boolean(),
+    name: text.nullable(),
+    kind: text.nullable(),
     server: z.string().max(REASON_MAX),
-    sertifikat_sampai: when,
-    lapor_terakhir: when,
-    antrian: z.number().int().nonnegative(),
-    alarm: z.array(text).max(ALARMS_MAX),
+    certificate_expires_at: when,
+    last_report_at: when,
+    queue_size: z.number().int().nonnegative(),
+    alarms: z.array(text).max(ALARMS_MAX),
   })
-  .transform(({ sertifikat_sampai, lapor_terakhir, ...rest }) => ({
+  .transform(({ certificate_expires_at, last_report_at, queue_size, ...rest }) => ({
     ...rest,
-    sertifikatSampai: sertifikat_sampai,
-    laporTerakhir: lapor_terakhir,
+    certificateExpiresAt: certificate_expires_at,
+    lastReportAt: last_report_at,
+    queueSize: queue_size,
   }));
 
 const activatedIn = z
-  .object({ nama: text, sertifikat_sampai: text })
-  .transform(({ nama, sertifikat_sampai }) => ({ nama, sertifikatSampai: sertifikat_sampai }));
+  .object({ name: text, certificate_expires_at: text })
+  .transform(({ name, certificate_expires_at }) => ({
+    name,
+    certificateExpiresAt: certificate_expires_at,
+  }));
 
 export type AgenStatus = z.output<typeof statusIn>;
 
@@ -62,7 +66,7 @@ async function ask(
 ): Promise<{ status: number; json: unknown }> {
   const bearer = await token();
   try {
-    const res = await fetch(`${loadProcessConfig().AGEN_URL}/agen/v1${path}`, {
+    const res = await fetch(`${loadProcessConfig().AGEN_URL}/agent/v1${path}`, {
       method: init.method,
       headers: {
         Authorization: `Bearer ${bearer}`,
@@ -94,18 +98,22 @@ export async function agenStatus(timeoutMs: number = STATUS_TIMEOUT_MS): Promise
 export async function agenAktivasi(
   kode: string,
   timeoutMs: number = AGEN_TIMEOUT_MS,
-): Promise<{ nama: string; sertifikatSampai: string }> {
-  const { status, json } = await ask("/aktivasi", { method: "POST", body: { kode } }, timeoutMs);
-  if (status === HTTP.OK) return expectShape(activatedIn, json);
+): Promise<{ name: string; certificateExpiresAt: string }> {
+  const { status, json } = await ask(
+    "/activation",
+    { method: "POST", body: { code: kode } },
+    timeoutMs,
+  );
+  if (status === HTTP.CREATED) return expectShape(activatedIn, json);
   if (status === HTTP.UNPROCESSABLE) {
     throw new Problem(HTTP.UNPROCESSABLE, "ACTIVATION_FAILED", {
-      message: expectShape(refusal, json).alasan,
+      message: expectShape(refusal, json).message,
     });
   }
   if (status === HTTP.CONFLICT || status === HTTP.TOO_MANY) {
     const said = refusal.safeParse(json);
     if (!said.success) throw new Problem(HTTP.CONFLICT, "ACTIVATION_BUSY_RETRY");
-    throw new Problem(HTTP.CONFLICT, "ACTIVATION_BUSY", { message: said.data.alasan });
+    throw new Problem(HTTP.CONFLICT, "ACTIVATION_BUSY", { message: said.data.message });
   }
   throw down();
 }

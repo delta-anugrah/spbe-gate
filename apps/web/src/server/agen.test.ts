@@ -15,14 +15,14 @@ vi.mock("../platform/frontend-log", () => ({ frontendLogger: () => ({ warn }) })
 type Handler = (req: IncomingMessage, res: ServerResponse, body: string) => void;
 
 const STATUS = {
-  aktif: true,
-  nama: "PL-00012",
-  jenis: "SPBE",
+  activated: true,
+  name: "PL-00012",
+  kind: "SPBE",
   server: "https://mesin.example.test",
-  sertifikat_sampai: "2027-02-16T00:00:00Z",
-  lapor_terakhir: "2026-11-18T07:02:00Z",
-  antrian: 3,
-  alarm: ["Sertifikat hampir habis."],
+  certificate_expires_at: "2027-02-16T00:00:00Z",
+  last_report_at: "2026-11-18T07:02:00Z",
+  queue_size: 3,
+  alarms: ["Sertifikat hampir habis."],
 };
 
 let server: Server;
@@ -75,23 +75,27 @@ afterEach(async () => {
 describe("agenStatus", () => {
   it("asks the agent with the trimmed token and returns its answer in camelCase", async () => {
     expect(await agenStatus()).toEqual({
-      aktif: true,
-      nama: "PL-00012",
-      jenis: "SPBE",
+      activated: true,
+      name: "PL-00012",
+      kind: "SPBE",
       server: "https://mesin.example.test",
-      sertifikatSampai: "2027-02-16T00:00:00Z",
-      laporTerakhir: "2026-11-18T07:02:00Z",
-      antrian: 3,
-      alarm: ["Sertifikat hampir habis."],
+      certificateExpiresAt: "2027-02-16T00:00:00Z",
+      lastReportAt: "2026-11-18T07:02:00Z",
+      queueSize: 3,
+      alarms: ["Sertifikat hampir habis."],
     });
-    expect(seen).toMatchObject({ method: "GET", url: "/agen/v1/status", auth: "Bearer tok-123" });
+    expect(seen).toMatchObject({ method: "GET", url: "/agent/v1/status", auth: "Bearer tok-123" });
   });
 
   it("accepts an agent that is not active yet", async () => {
-    const idle = { ...STATUS, aktif: false, nama: null, jenis: null };
+    const idle = { ...STATUS, activated: false, name: null, kind: null };
     handler = (_req, res) =>
-      send(res, HTTP.OK, { ...idle, sertifikat_sampai: null, lapor_terakhir: null });
-    expect(await agenStatus()).toMatchObject({ aktif: false, nama: null, sertifikatSampai: null });
+      send(res, HTTP.OK, { ...idle, certificate_expires_at: null, last_report_at: null });
+    expect(await agenStatus()).toMatchObject({
+      activated: false,
+      name: null,
+      certificateExpiresAt: null,
+    });
   });
 
   it("reads the token file again on every call", async () => {
@@ -109,7 +113,7 @@ describe("agenStatus", () => {
 
   it.each([
     ["a non-JSON answer", (res: ServerResponse) => res.writeHead(HTTP.OK).end("<html>")],
-    ["a wrong shape", (res: ServerResponse) => send(res, HTTP.OK, { aktif: "ya" })],
+    ["a wrong shape", (res: ServerResponse) => send(res, HTTP.OK, { activated: "ya" })],
     ["a bad token (401)", (res: ServerResponse) => res.writeHead(HTTP.UNAUTHORIZED).end()],
     ["an agent error (500)", (res: ServerResponse) => send(res, 500, {})],
   ])("is AGEN_DOWN on %s", async (_name, answer) => {
@@ -148,21 +152,21 @@ describe("agenStatus", () => {
 describe("agenAktivasi", () => {
   it("sends the code and returns the name and certificate end", async () => {
     handler = (_req, res) =>
-      send(res, HTTP.OK, { nama: "PL-00012", sertifikat_sampai: "2027-02-16T00:00:00Z" });
+      send(res, HTTP.CREATED, { name: "PL-00012", certificate_expires_at: "2027-02-16T00:00:00Z" });
     expect(await agenAktivasi("ABCD-EFGH-IJKL")).toEqual({
-      nama: "PL-00012",
-      sertifikatSampai: "2027-02-16T00:00:00Z",
+      name: "PL-00012",
+      certificateExpiresAt: "2027-02-16T00:00:00Z",
     });
     expect(seen).toMatchObject({
       method: "POST",
-      url: "/agen/v1/aktivasi",
+      url: "/agent/v1/activation",
       auth: "Bearer tok-123",
     });
-    expect(JSON.parse(seen.body)).toEqual({ kode: "ABCD-EFGH-IJKL" });
+    expect(JSON.parse(seen.body)).toEqual({ code: "ABCD-EFGH-IJKL" });
   });
 
   it("is ACTIVATION_FAILED with the agent's text on 422", async () => {
-    handler = (_req, res) => send(res, HTTP.UNPROCESSABLE, { alasan: "Kode tidak sah." });
+    handler = (_req, res) => send(res, HTTP.UNPROCESSABLE, { message: "Kode tidak sah." });
     const problem = await failure(agenAktivasi("X"));
     expect([problem.status, problem.reason, problem.extra]).toEqual([
       HTTP.UNPROCESSABLE,
@@ -172,16 +176,16 @@ describe("agenAktivasi", () => {
   });
 
   it("is AGEN_DOWN when the 422 text is not a short string", async () => {
-    handler = (_req, res) => send(res, HTTP.UNPROCESSABLE, { alasan: "x".repeat(1000) });
+    handler = (_req, res) => send(res, HTTP.UNPROCESSABLE, { message: "x".repeat(1000) });
     expect((await failure(agenAktivasi("X"))).reason).toBe("AGEN_DOWN");
-    handler = (_req, res) => send(res, HTTP.UNPROCESSABLE, { alasan: 7 });
+    handler = (_req, res) => send(res, HTTP.UNPROCESSABLE, { message: 7 });
     expect((await failure(agenAktivasi("X"))).reason).toBe("AGEN_DOWN");
   });
 
   it.each([HTTP.CONFLICT, HTTP.TOO_MANY])(
     "is ACTIVATION_BUSY on %i, with the agent's text",
     async (status) => {
-      handler = (_req, res) => send(res, status, { alasan: "Aktivasi sedang berjalan." });
+      handler = (_req, res) => send(res, status, { message: "Aktivasi sedang berjalan." });
       const problem = await failure(agenAktivasi("X"));
       expect([problem.status, problem.reason, problem.extra]).toEqual([
         HTTP.CONFLICT,
