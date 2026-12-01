@@ -239,7 +239,7 @@ dengan Postgres), Playwright; Alembic/SQLAlchemy (edge); Python 3.11 stdlib `htt
 
 **Files:**
 
-- Create: `apps/web/src/server/agen.ts`, `apps/web/src/app/api/pc/status/route.ts`, `apps/web/src/app/api/pc/aktivasi/route.ts`
+- Create: `apps/web/src/server/agen.ts`, `apps/web/src/app/api/pc/status/route.ts`, `apps/web/src/app/api/pc/activation/route.ts`
 - Modify: `packages/core/src/config/project-schema.ts` (`AGEN_URL` default `http://127.0.0.1:8472`, `AGEN_TOKEN_FILE` default `""`), `.env.example`, `apps/web/src/lib/features.ts` (fitur `aktivasi-pc` read/write)
 - Test: `apps/web/src/server/agen.test.ts`
 

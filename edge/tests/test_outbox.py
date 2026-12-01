@@ -255,9 +255,7 @@ async def test_fill_enqueues_every_row_in_contract_order(db: Sessions) -> None:
 
     async with db() as s:
         kinds = list(await s.scalars(select(m.Outbox.kind).order_by(m.Outbox.seq)))
-        counts = {
-            k: await s.scalar(text(f"SELECT count(*) FROM {k}")) for k in CONTRACT_ORDER
-        }
+        counts = {k: await s.scalar(text(f"SELECT count(*) FROM {k}")) for k in CONTRACT_ORDER}
     assert len(kinds) == sum(counts.values())
     assert {k: kinds.count(k) for k in CONTRACT_ORDER} == counts
     walk = [CONTRACT_ORDER.index(k) for k in kinds]

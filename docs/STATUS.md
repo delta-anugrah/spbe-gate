@@ -184,7 +184,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;
   dirapikan jadi `XXXX-XXXX-XXXX`, 12 huruf/angka, sama dengan kode yang dibuat halaman Bengkel di bpt), tombol **Foto QR** (kamera
   tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
-  polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/aktivasi`). QR gagal: "QR tidak terbaca. Coba foto
+  polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
   lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke tim nexio."
   Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`), desktop saja.
 - Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN

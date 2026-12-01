@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-01 · edge, web · API lokal ke agen-lokasi berbahasa Inggris
+
+**1. Result**
+
+- Outbox API: `GET /v1/outbox/events?limit=` (`{events}`), `POST /v1/outbox/acks` (`{acknowledged}`), `POST /v1/outbox/resends` (201 `{queued}`); kode `OUTBOX_TOKEN`, `OUTBOX_TOKEN_FILE`, `OUTBOX_KIND`. Dulu serah ambil, tandai, ulang.
+- Agen: web memanggil `GET /v1/agent/status` dan `POST /v1/agent/activation` `{code}` (201); field `activated, name, kind, certificate_expires_at, last_report_at, queue_size, alarms`, galat `{message}`. Route web `POST /api/pc/activation`.
+- Harus naik bareng agen-lokasi versi yang sama (belum ada PC di lapangan, jadi tanpa masa transisi).
+- Docs: README, SPEC-EDGE, SPEC-SYNC-BPT, STATUS.
+
+**2. Tests**
+
+| Check             | Result                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `make test-edge`  | pass: 372                                                                                       |
+| `make check-docs` | pass                                                                                            |
+| `make -k check`   | lokal gagal hanya di `fmt-check` (berkas lokal) dan `packages/core/src/http/ssrf.test.ts` (DNS) |
+
+**3. Needed from you**
+
+- [ ] Merge bareng agen-lokasi PR bahasa Inggris.
+
+**4. Next**
+
+- PC BPT memakai pola outbox yang sama.
+
 ## 2026-12-01 · edge · kirim ulang semua untuk identitas PC baru (PR #19)
 
 **1. Result**
