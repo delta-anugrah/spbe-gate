@@ -120,6 +120,27 @@ async def test_sent_rows_are_not_handed_again(db: Sessions, http: httpx.AsyncCli
     assert await ambil(http) == []
 
 
+async def test_ulang_enqueues_every_row_again(db: Sessions, http: httpx.AsyncClient) -> None:
+    first = await ambil(http)
+    await tandai(http, [r["event_id"] for r in first])
+    assert await ambil(http) == []
+
+    r = await http.post("/serah/v1/ulang", headers=AUTH)
+    assert r.status_code == 200, r.text
+    again = await ambil(http)
+    async with db() as s:
+        live = sum(
+            [
+                await s.scalar(select(func.count()).select_from(t)) or 0
+                for t in (m.Company, m.Vehicle, m.Document, m.Visit, m.Override)
+            ]
+        )
+    assert r.json() == {"diantrikan": live} and len(again) == min(live, 500)
+    assert {x["event_id"] for x in again}.isdisjoint(x["event_id"] for x in first)
+    kinds = [x["kind"] for x in again]
+    assert kinds.index("companies") < kinds.index("vehicles")  # parents first
+
+
 @pytest.mark.parametrize(
     ("headers", "status"),
     [
@@ -137,6 +158,7 @@ async def test_token_refusals(
     for r in (
         await http.get("/serah/v1/ambil", headers=headers),
         await http.post("/serah/v1/tandai", json=body, headers=headers),
+        await http.post("/serah/v1/ulang", headers=headers),
     ):
         assert r.status_code == status
         assert r.json() == {"detail": {"reason": "SERAH_TOKEN"}}

@@ -50,9 +50,7 @@ def _read_token(path: str | None) -> bytes:
     return data
 
 
-def create_serah_app(
-    sessions: async_sessionmaker[AsyncSession], token_file: str | None
-) -> FastAPI:
+def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str | None) -> FastAPI:
     def authorize(authorization: Annotated[str | None, Header()] = None) -> None:
         expected = _read_token(token_file)  # on every request: a rotated token applies at once
         found = _BEARER.fullmatch(authorization or "")
@@ -97,6 +95,16 @@ def create_serah_app(
                 .returning(m.Outbox.event_id)
             )
             return {"ditandai": len(done.all())}
+
+    @router.post("/ulang")
+    async def ulang() -> dict[str, int]:
+        """Every row of the five tables enqueued again with new event_ids, for a new PC identity
+        (re-activation, another SPBE code): the cloud never saw what the old identity sent."""
+        async with sessions() as s, s.begin():
+            before = await s.scalar(select(func.max(m.Outbox.seq)))
+            await s.execute(select(func.outbox_isi_awal()))
+            n = await s.scalar(select(func.count()).where(m.Outbox.seq > (before or 0)))
+            return {"diantrikan": n or 0}
 
     app = FastAPI(title="SPBE Gate serah", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(router)

@@ -385,8 +385,8 @@ Semua POST tablet idempotent via header `Idempotency-Key`.
 
 **Serah /serah/v1 (app terpisah, bukan bagian /api):** satu proses `spbe-edge` menjalankan dua server uvicorn: API edge
 (`--port`, di belakang proxy web) dan serah di `127.0.0.1:{serah.port}` (8471), yang tidak pernah lewat proxy /api;
-port yang sama dengan `--port` ditolak saat start. `GET /serah/v1/ambil?batas=1..500` dan `POST /serah/v1/tandai`
-(§8), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503.
+port yang sama dengan `--port` ditolak saat start. `GET /serah/v1/ambil?batas=1..500`, `POST /serah/v1/tandai`
+dan `POST /serah/v1/ulang` (§8), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503.
 
 ---
 
@@ -403,7 +403,10 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
 - **Uplink**: `agen-lokasi` mengambil baris dari serah `GET /serah/v1/ambil` (belum terkirim, urut `seq`; item
   `{event_id, seq, kind, payload}`, `kind` = nama tabel, agen yang memetakannya ke `jenis` kontrak) dan menandainya
   lewat `POST /serah/v1/tandai {"event_ids": [...]}` (`sent_at = now()`, idempoten; ditandai per event_id, tidak
-  pernah per rentang seq), lalu mengirim ke cloud bpt (`docs/SPEC-SYNC-BPT.md`). `KINDS` di serah.py = lima nama
+  pernah per rentang seq), lalu mengirim ke cloud bpt (`docs/SPEC-SYNC-BPT.md`). `POST /serah/v1/ulang` menjalankan
+  `outbox_isi_awal()`: semua baris lima tabel itu masuk outbox lagi (event_id baru) dan jawabannya `{"diantrikan": n}`;
+  agen memanggilnya sekali tiap identitas PC berubah (aktivasi ulang, ganti PC, pindah kode SPBE), karena cloud
+  tidak pernah melihat yang dikirim identitas lama (gladi 2026-11-20, snag 12). `KINDS` di serah.py = lima nama
   itu; `kind` tersimpan di luar daftar membuat `ambil` menjawab 503 `SERAH_KIND` (bug kode saja). Token dari file 0600
   (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
   = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (README).
