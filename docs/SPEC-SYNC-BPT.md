@@ -36,7 +36,10 @@ order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `d
   unsent rows (`sent_at IS NULL`) by `seq`, `kind` = the edge table name (`KINDS` in serah.py; the agent maps it to the
   contract `jenis`, table below), `payload` = contract `data`. An unknown stored kind makes `ambil` answer 503
   `SERAH_KIND` (a code bug only). `POST /serah/v1/tandai {"event_ids": [...]}` (1..500) sets `sent_at = now()`
-  (= handed over), idempotent. Errors 401, 422, 503 (a token file that is missing, open to group/other or not 64 hex
+  (= handed over), idempotent. `POST /serah/v1/ulang` (no body) runs `outbox_isi_awal()` and answers
+  `{"diantrikan": n}`: every row of the five tables enqueued again with new event_ids; the agent calls it once per new
+  PC identity (re-activation, a replaced PC, another SPBE code), since the cloud never saw what the old identity sent.
+  The cloud answers a row it already holds `baru` again (a higher `seq`, same `updated_at`), counted in its daily cap. Errors 401, 422, 503 (a token file that is missing, open to group/other or not 64 hex
   is 503 `SERAH_TOKEN_FILE`). `attempts`, `gate_events`, `checklists` are no longer enqueued. Never a seq cursor or
   range: a bigserial is taken at insert and committed later.
 - One-off fill of existing rows (`outbox_isi_awal()`), in order: `companies`, `vehicles`, `documents`, `visits`,

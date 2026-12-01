@@ -23,6 +23,7 @@ from spbe_edge.api import face as face_api
 from spbe_edge.api import lanes as lanes_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
+from spbe_edge.clock import SystemClock
 from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
@@ -41,6 +42,18 @@ SKID_TAG = "E28011700000020A1B2C3D01"  # B 9123 KXA, linked to AMT-001
 TRUCK_TAG = "E28011700000020A1B2C3D11"  # D 8123 ABC, of agent AGT-001
 WAIT_S = 5.0
 Sessions = async_sessionmaker[AsyncSession]
+SEED_DAY = datetime(2026, 11, 15, 3, tzinfo=UTC)  # inside seed_basic's SPA and LO validity
+
+
+class SeedClock(SystemClock):
+    """Real seconds (the lane's timeouts run on them), counted from a day the seeded documents are
+    valid: on the system date the tests failed once the SPA ran out (1 December 2026)."""
+
+    def __init__(self) -> None:
+        self._shift = SEED_DAY - datetime.now(UTC)
+
+    def now(self) -> datetime:
+        return datetime.now(UTC) + self._shift
 
 
 def faces(n: int) -> list[Image]:
@@ -84,6 +97,7 @@ async def gate(
         face=Scripted(SCRIPT).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
         face_key=face_key,
+        clock=SeedClock(),
     )
     transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
@@ -448,6 +462,7 @@ async def photo_gate(db: Sessions, face_key: bytes) -> AsyncIterator[Gate]:
         face=Scripted(SCRIPT).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
         face_key=face_key,
+        clock=SeedClock(),
         anpr=(FakeDetector([box]), FakeOcr([("B 9123 KXA", 0.95)])),
     )
     transport = httpx.ASGITransport(app=create_app(svc))

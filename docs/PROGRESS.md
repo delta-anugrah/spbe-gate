@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-01 · edge · kirim ulang semua untuk identitas PC baru (PR #19)
+
+**1. Result**
+
+- `POST /serah/v1/ulang` menjalankan `outbox_isi_awal()`: semua baris lima tabel kontrak masuk outbox lagi dengan event_id baru, jawab `{"diantrikan": n}`. agen-lokasi (PR #7) memanggilnya sekali tiap identitas PC berubah (snag 12 gladi 2026-11-20).
+- `test_api_lanes` jalan di jam `SeedClock` (mulai 2026-11-15): SPA dan LO di `edge/tests/fixtures/seed_basic.yaml` habis 2026-11-30, jadi 6 tes gagal sejak 2026-12-01.
+- Docs: SPEC-EDGE.md (Serah, §8 Uplink), SPEC-SYNC-BPT.md (hand-off).
+
+**2. Tests**
+
+| Check              | Result                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `make test-edge`   | pass: 372                                                                                                    |
+| `make test-web-db` | pass                                                                                                         |
+| `make -k check`    | fail di luar perubahan ini: format 3 berkas lokal tak ter-track, `packages/core/src/http/ssrf.test.ts` (DNS) |
+
+**3. Needed from you**
+
+- [ ] Review dan merge PR #19.
+
+**4. Next**
+
+- Uji agen + edge + cloud sekaligus setelah PR #19 dan agen-lokasi PR #7 merge.
+
 ## 2026-11-18 · dev · make up tidak lagi menyalakan web tanpa database (PR #16)
 
 **1. Result**
