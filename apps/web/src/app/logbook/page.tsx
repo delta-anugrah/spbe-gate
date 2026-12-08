@@ -9,9 +9,11 @@ import { Shell } from "@/components/shell";
 import { edge, type LogEntry } from "@/lib/api";
 import { todayWib } from "@/lib/clock";
 import { useReasonText } from "@/lib/reasons";
+import { useSwitches } from "@/lib/use-switches";
 import { useTable } from "@/lib/use-table";
 
-import { LOG_COLUMNS, LOG_VALUE, LogRow, logText } from "./_parts/log-row";
+import { logColumns } from "./_parts/log-columns";
+import { LOG_VALUE, LogRow, logText } from "./_parts/log-row";
 
 /** The day's passes, asked again on reload(); a failure goes to onNotice. */
 function useLogbook(day: string, onNotice: (text: string | null) => void) {
@@ -43,8 +45,9 @@ export default function LogbookPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [day, setDay] = useState(() => todayWib());
   const { entries, reload } = useLogbook(day, setNotice);
+  const columns = logColumns(useSwitches());
   const table = useTable(entries, {
-    columns: LOG_COLUMNS,
+    columns,
     label: (c) => t(`col.${c}`),
     value: LOG_VALUE,
     text: logText,
@@ -76,7 +79,7 @@ export default function LogbookPage() {
         }
       >
         {table.rows.map((e) => (
-          <LogRow key={e.id} entry={e} onNotice={setNotice} />
+          <LogRow key={e.id} entry={e} columns={columns} onNotice={setNotice} />
         ))}
       </DataTable>
     </Shell>

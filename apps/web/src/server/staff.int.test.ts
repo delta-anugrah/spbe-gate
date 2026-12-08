@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "./db";
+import { gateSwitches } from "./gate-settings";
 import { clearGrantsCache } from "./permissions";
 import { findProfile } from "./staff";
 import { newStaff, unique } from "./testing";
@@ -25,6 +26,7 @@ describe("the signed-in staff's profile (/api/auth/me)", () => {
       ...staff,
       roleName: "Peran Uji",
       grants: { logbook: "VIEW" },
+      switches: await gateSwitches(db()),
     });
   });
 

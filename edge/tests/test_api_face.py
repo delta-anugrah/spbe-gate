@@ -427,8 +427,8 @@ def test_preview_label_tells_the_crew_what_to_fix_in_indonesian() -> None:
         return face_api._label(FrameAnalysis(face_box(), quality, live), CFG.face)
 
     good = Quality(None, 0.0, 100.0, 120.0)
-    assert label(good, 0.93) == "Siap (live 0.93)"
-    assert label(good, 0.55) == "Bukan wajah asli? (live 0.55)"
+    assert label(good, 0.93) == "Wajah terdeteksi"
+    assert label(good, 0.55) == "Mendeteksi..."
     assert label(Quality("TOO_SMALL", 0.0, 100.0, 120.0)) == "Mendekat ke kamera"
     assert label(Quality("BLUR", 0.0, 10.0, 120.0)) == "Buram, diam sebentar"
 

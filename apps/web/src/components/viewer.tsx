@@ -1,6 +1,17 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef } from "react";
 
+/** A camera glyph (Lucide's camera / camera-off), struck through when `off`. */
+export function CameraIcon({ off = false }: { off?: boolean }) {
+  return (
+    <svg className="cam-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" />
+      <circle cx="12" cy="13" r="3" />
+      {off && <path d="M2 2l20 20" />}
+    </svg>
+  );
+}
+
 /** A camera or video view: the live MJPEG stream with chips over its top and bottom edge. */
 export function Viewer({
   src,
@@ -8,6 +19,7 @@ export function Viewer({
   empty,
   live = true,
   big = false,
+  action,
   children,
 }: {
   src: string | null;
@@ -15,6 +27,7 @@ export function Viewer({
   empty: string;
   live?: boolean; // false: a still picture, no LIVE badge
   big?: boolean; // as tall as the screen allows
+  action?: ReactNode; // a button in the top right corner (the camera's on/off)
   children?: ReactNode;
 }) {
   const t = useTranslations("camera");
@@ -23,12 +36,16 @@ export function Viewer({
       {src ? (
         <Picture src={src} alt={label ?? t("camera")} />
       ) : (
-        <div className="empty">{empty}</div>
+        <div className="empty">
+          <CameraIcon off />
+          {empty}
+        </div>
       )}
       <div className="overlay-top">
         {src && live && <span className="glass live">{t("live")}</span>}
         {label && <span className="glass">{label}</span>}
       </div>
+      <div className="overlay-action">{action}</div>
       {children && <div className="overlay-bottom">{children}</div>}
     </div>
   );

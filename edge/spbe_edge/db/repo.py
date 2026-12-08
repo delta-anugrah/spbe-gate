@@ -6,7 +6,18 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from spbe_edge.db.models import Crew, CrewVehicleLink, Document, Lane, RfidTag, Site, Vehicle, Visit
+from spbe_edge.db.models import (
+    GATE_SWITCHES,
+    Crew,
+    CrewVehicleLink,
+    Document,
+    GateSetting,
+    Lane,
+    RfidTag,
+    Site,
+    Vehicle,
+    Visit,
+)
 
 
 async def site_by_code(s: AsyncSession, code: str) -> Site | None:
@@ -86,3 +97,9 @@ async def open_visit(s: AsyncSession, vehicle_id: uuid.UUID) -> Visit | None:
         .order_by(Visit.gate_in_at.desc())
         .limit(1)
     )
+
+
+async def gate_switches(s: AsyncSession) -> dict[str, bool]:
+    """The optional gate checks the Developer switched on; a missing row is off."""
+    on = set(await s.scalars(select(GateSetting.key).where(GateSetting.enabled)))
+    return {key: key in on for key in GATE_SWITCHES}

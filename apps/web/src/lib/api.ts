@@ -2,6 +2,7 @@
 
 import { call, LOGIN, send } from "./call";
 import type { Level } from "./features";
+import type { GateSwitches } from "./gate-settings";
 
 export { ApiError } from "./call";
 
@@ -15,7 +16,7 @@ export type Staff = { id: string; code: string; name: string; role: StaffRole };
 export type StaffListed = Staff & { roleName: string };
 
 /** The signed-in staff with its role's name and grants (feature code to level), for the sidebar. */
-export type Me = StaffListed & { grants: Record<string, Level> };
+export type Me = StaffListed & { grants: Record<string, Level>; switches: GateSwitches };
 
 export type RoleInfo = {
   code: string;
@@ -140,7 +141,7 @@ export type Lane = {
   flags: string[];
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
-};
+} & Omit<GateSwitches, "live_gate">; // the optional checks this pass runs: a step left out is not shown
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 

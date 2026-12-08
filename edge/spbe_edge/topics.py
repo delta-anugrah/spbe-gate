@@ -111,6 +111,11 @@ class LaneSnapshot(_Payload):
     flags: list[str]
     barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
+    # the optional checks this attempt runs (gate_settings): the tablet hides the steps left out
+    doc_check: bool = True
+    cargo_check: bool = True  # the checklist asks for the seal / cylinder count too
+    exit_check: bool = True
+    kir_check: bool = True  # an expired KIR holds the vehicle
 
 
 RFID = Topic("rfid", RfidRead)

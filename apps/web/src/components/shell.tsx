@@ -10,6 +10,7 @@ import { DAY, TIME, WEEKDAY } from "@/lib/format";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { usePoll } from "@/lib/use-poll";
 
+import { PertaPasMark } from "./perta-pas-mark";
 import { ThemeToggle } from "./theme-toggle";
 import { GROUPS, mayOpen, type View, VIEWS } from "./views";
 
@@ -72,7 +73,7 @@ function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
   return (
     <div className="brand">
       <span className="logo" aria-hidden="true">
-        {t("logo")}
+        <PertaPasMark />
       </span>
       <span className="brand-name">
         <span className="brand-maker">{t("maker")}</span>

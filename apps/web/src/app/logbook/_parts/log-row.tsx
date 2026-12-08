@@ -7,20 +7,10 @@ import { edge, type LogEntry, type LogStep } from "@/lib/api";
 import { NUM, SECONDS, timeOf } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 
+import type { LogColumn } from "./log-columns";
 import { useStepText } from "./step-text";
 
-export const LOG_COLUMNS = [
-  "time",
-  "plate",
-  "lane",
-  "company",
-  "document",
-  "crew",
-  "transaction",
-  "outcome",
-] as const;
-
-export const LOG_VALUE: Record<(typeof LOG_COLUMNS)[number], (e: LogEntry) => string | number> = {
+export const LOG_VALUE: Record<LogColumn, (e: LogEntry) => string | number> = {
   time: (e) => e.started_at,
   plate: (e) => e.plate ?? "",
   lane: (e) => e.lane,
@@ -78,7 +68,7 @@ function Outcome({ entry }: { entry: LogEntry }) {
 }
 
 /** When, which vehicle and lane, the visit the pass opened or closed, and how it ended. */
-function LogCells({ entry }: { entry: LogEntry }) {
+function LogCells({ entry, columns }: { entry: LogEntry; columns: LogColumn[] }) {
   const t = useTranslations("logbook");
   const v = entry.visit;
   const lane = { lane: entry.lane };
@@ -98,11 +88,15 @@ function LogCells({ entry }: { entry: LogEntry }) {
         {entry.direction === "IN" ? t("laneIn", lane) : t("laneOut", lane)}
       </td>
       <td>{v?.company}</td>
-      <td className="nowrap">{v && (v.document ?? t("noDocument"))}</td>
+      {columns.includes("document") && (
+        <td className="nowrap">{v && (v.document ?? t("noDocument"))}</td>
+      )}
       <td>{v?.crew}</td>
-      <td>
-        <Transaction entry={entry} />
-      </td>
+      {columns.includes("transaction") && (
+        <td>
+          <Transaction entry={entry} />
+        </td>
+      )}
       <td>
         <Outcome entry={entry} />
       </td>
@@ -113,9 +107,11 @@ function LogCells({ entry }: { entry: LogEntry }) {
 /** One pass through a gate as a table row; its steps in a row below, on demand. */
 export function LogRow({
   entry,
+  columns,
   onNotice,
 }: {
   entry: LogEntry;
+  columns: LogColumn[];
   onNotice: (text: string | null) => void;
 }) {
   const t = useTranslations("logbook");
@@ -134,7 +130,7 @@ export function LogRow({
   return (
     <>
       <tr>
-        <LogCells entry={entry} />
+        <LogCells entry={entry} columns={columns} />
         <td className="actions">
           <button aria-expanded={steps !== null} onClick={() => void toggle()}>
             {steps ? t("close") : t("steps")}
@@ -143,7 +139,7 @@ export function LogRow({
       </tr>
       {steps && (
         <tr>
-          <td colSpan={LOG_COLUMNS.length + 1}>
+          <td colSpan={columns.length + 1}>
             <Steps steps={steps} />
           </td>
         </tr>

@@ -4,7 +4,7 @@ interface FormPanelProps {
   title: string;
   hint: string;
   saving: boolean;
-  onSubmit: () => void;
+  onSubmit: (form: HTMLFormElement) => void;
   children: ReactNode;
 }
 
@@ -16,10 +16,12 @@ export function FormPanel({ title, hint, saving, onSubmit, children }: FormPanel
         <h2>{title}</h2>
       </div>
       <p className="hint">{hint}</p>
+      {/* post: a form sent before the page's script runs keeps a PIN out of the URL */}
       <form
+        method="post"
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit();
+          onSubmit(e.currentTarget);
         }}
       >
         <fieldset disabled={saving}>{children}</fieldset>

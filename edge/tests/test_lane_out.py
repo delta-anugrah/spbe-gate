@@ -143,3 +143,12 @@ def test_a_vehicle_blocked_while_inside_can_still_leave() -> None:
     blocked = VehicleRef(SKID.id, SKID.plate, SKID.type, blocked=True, kir_expired=True)
 
     assert LoadVisit(blocked) in identified(g, blocked) and state(g) is State.VISIT_CHECK
+
+
+def test_with_the_exit_check_off_a_visit_closes_without_readings_or_amount() -> None:
+    g = LaneOut(Rules("block", False, 6, 300, 15, exit_check=False))
+    identified(g)
+    bare = VisitRef(uuid.uuid4(), "RECEIVING", None, unloading_done=False, qc_done=False)
+
+    assert CloseVisit(bare, None, ()) in g.visit_found(at(1), bare)
+    assert state(g) is State.OPENING and g.hold is None

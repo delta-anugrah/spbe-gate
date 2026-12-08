@@ -5,11 +5,13 @@ import { useTranslations } from "next-intl";
 import { DataTable } from "@/components/data-table";
 import { RowMenu } from "@/components/row-menu";
 import type { Company } from "@/lib/api";
+import { useSwitches } from "@/lib/use-switches";
 import { useTable } from "@/lib/use-table";
 
 import { type CompanyActions, useCompanyActions } from "./company-actions";
 
 const COLUMNS = ["code", "name", "kind", "vehicles", "crews", "documents"] as const;
+const NO_DOCS = COLUMNS.filter((c) => c !== "documents"); // the document check is off (Setelan Gate)
 
 const VALUE: Record<(typeof COLUMNS)[number], (c: Company) => string | number> = {
   code: (c) => c.code,
@@ -20,7 +22,7 @@ const VALUE: Record<(typeof COLUMNS)[number], (c: Company) => string | number> =
   documents: (c) => c.documents,
 };
 
-function CompanyRow({ c, actions }: { c: Company; actions: CompanyActions }) {
+function CompanyRow({ c, docs, actions }: { c: Company; docs: boolean; actions: CompanyActions }) {
   const t = useTranslations("companies");
   const kinds = useTranslations("companyKind");
   const idle = actions.busy === null;
@@ -35,7 +37,7 @@ function CompanyRow({ c, actions }: { c: Company; actions: CompanyActions }) {
       <td>{kinds(c.kind)}</td>
       <td>{c.vehicles}</td>
       <td>{c.crews}</td>
-      <td>{c.documents}</td>
+      {docs && <td>{c.documents}</td>}
       <td className="actions">
         <RowMenu
           name={c.name}
@@ -60,10 +62,11 @@ interface CompanyListProps {
 /** The registered transporters and agents, with what still belongs to each. */
 export function CompanyList({ companies, reload, onNotice, onAdd }: CompanyListProps) {
   const t = useTranslations("companies");
+  const docs = useSwitches()?.doc_check === true;
   const kinds = useTranslations("companyKind");
   const actions = useCompanyActions(reload, onNotice);
   const table = useTable(companies, {
-    columns: COLUMNS,
+    columns: docs ? COLUMNS : NO_DOCS,
     label: (c) => t(`col.${c}`),
     value: VALUE,
     text: (c) => [c.code, c.name, kinds(c.kind)].join(" "),
@@ -78,7 +81,7 @@ export function CompanyList({ companies, reload, onNotice, onAdd }: CompanyListP
         add={{ label: t("addTitle"), onClick: onAdd }}
       >
         {table.rows.map((c) => (
-          <CompanyRow key={c.id} c={c} actions={actions} />
+          <CompanyRow key={c.id} c={c} docs={docs} actions={actions} />
         ))}
       </DataTable>
       {actions.modal}

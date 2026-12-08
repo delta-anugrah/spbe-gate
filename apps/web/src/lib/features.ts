@@ -10,6 +10,13 @@ export type Feature = {
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
+/** Features hidden while their gate switch is off (Setelan Gate): the pages stay, the menu leaves them out. */
+export const SWITCHED: Readonly<Record<string, "doc_check" | "exit_check" | "live_gate">> = {
+  dokumen: "doc_check",
+  proses: "exit_check",
+  "gate-langsung": "live_gate", // the gate without simulation: once the gate's devices are installed
+};
+
 export const ALWAYS_PAGES: readonly string[] = ["/", "/akun"];
 // the shell polls /api/health on every page for its status lights
 export const ALWAYS_API: readonly RegExp[] = [/^\/api\/auth\/(me|logout|pin)$/, /^\/api\/health$/];
@@ -103,6 +110,14 @@ export const FEATURES: readonly Feature[] = [
     pages: ["/developer/peran"],
     read: [/^\/api\/roles(\/|$)/],
     write: [/^\/api\/roles(\/|$)/],
+    developerOnly: true,
+  },
+  {
+    code: "setelan-gate",
+    menu: "/developer/setelan-gate",
+    pages: ["/developer/setelan-gate"],
+    read: [/^\/api\/gate-settings$/],
+    write: [/^\/api\/gate-settings$/],
     developerOnly: true,
   },
   {

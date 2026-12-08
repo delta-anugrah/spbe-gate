@@ -39,6 +39,7 @@ function useChecklist(lane: Lane, laneId: string, run: Run) {
   const [second, setSecond] = useState(false);
   const [notes, setNotes] = useState("");
   const receiving = lane.flow === "RECEIVING";
+  const ok = apd && (second || !lane.cargo_check);
 
   async function save() {
     const rejectOk = () =>
@@ -48,17 +49,18 @@ function useChecklist(lane: Lane, laneId: string, run: Run) {
         confirmLabel: t("rejectVehicle"),
         danger: true,
       });
-    if (!(apd && second) && !(await rejectOk())) return;
-    const what = receiving ? { seal_ok: second } : { qty_ok: second };
+    if (!ok && !(await rejectOk())) return;
+    const cargo = receiving ? { seal_ok: second } : { qty_ok: second };
+    const what = lane.cargo_check ? cargo : {};
     await run(() =>
       edge.laneChecklist(laneId, { apd_ok: apd, ...what, ...(notes.trim() ? { notes } : {}) }),
     );
   }
 
-  return { apd, setApd, second, setSecond, notes, setNotes, receiving, save, modal };
+  return { apd, setApd, second, setSecond, notes, setNotes, receiving, ok, save, modal };
 }
 
-/** The gate keeper's checklist: APD always; the seal for a skid tank, the LO's cylinder count for an agent truck. */
+/** The gate keeper's checklist: APD always; with the cargo check on, the seal for a skid tank or the LO's cylinder count for an agent truck. */
 export function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
   const amount = useAmount();
@@ -74,12 +76,14 @@ export function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: strin
         }}
       >
         <Check name="apd_ok" checked={c.apd} onChange={c.setApd} label={t("apd")} />
-        <Check
-          name={c.receiving ? "seal_ok" : "qty_ok"}
-          checked={c.second}
-          onChange={c.setSecond}
-          label={c.receiving ? t("seal") : cylinders}
-        />
+        {lane.cargo_check && (
+          <Check
+            name={c.receiving ? "seal_ok" : "qty_ok"}
+            checked={c.second}
+            onChange={c.setSecond}
+            label={c.receiving ? t("seal") : cylinders}
+          />
+        )}
         <TextInput
           name="notes"
           placeholder={t("notesPlaceholder")}
@@ -88,7 +92,7 @@ export function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: strin
           onValue={c.setNotes}
         />
         <button type="submit" className="primary">
-          {c.apd && c.second ? t("openBarrier") : t("saveChecklist")}
+          {c.ok ? t("openBarrier") : t("saveChecklist")}
         </button>
       </form>
       {c.modal}

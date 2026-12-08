@@ -16,11 +16,17 @@ const DOC_HOLDS = ["DOC_NOT_FOUND", "KIR_EXPIRED"];
 // lane IN: the face on screen from arrival to the checklist (the check takes ~1 s; APD is looked at too)
 const FACE_SHOWN: LaneState[] = ["IDENTIFYING", "DOC_CHECK", "FACE_CHECK", "CHECKLIST", "HOLD"];
 
-const STEPS_IN: LaneState[] = ["IDENTIFYING", "DOC_CHECK", "FACE_CHECK", "CHECKLIST", "PASSING"];
+// three steps the tablet shows (Abel 2026-12-08): the checklist is part of the gate step, the gate keeper's last look before the barrier
+const STEPS_IN: LaneState[] = ["IDENTIFYING", "DOC_CHECK", "FACE_CHECK", "PASSING"];
 const STEPS_OUT: LaneState[] = ["IDENTIFYING", "VISIT_CHECK", "EXIT_CHECK", "PASSING"];
 
-export function stepsOf(lane: Pick<Lane, "direction">): LaneState[] {
-  return lane.direction === "OUT" ? STEPS_OUT : STEPS_IN;
+type Checks = Pick<Lane, "direction" | "doc_check" | "exit_check">;
+
+/** The lane's steps, without the optional checks this pass leaves out. */
+export function stepsOf(lane: Checks): LaneState[] {
+  if (lane.direction === "OUT")
+    return STEPS_OUT.filter((s) => lane.exit_check || s !== "EXIT_CHECK");
+  return STEPS_IN.filter((s) => lane.doc_check || s !== "DOC_CHECK");
 }
 
 /** The step a HOLD stopped at. */
@@ -29,16 +35,32 @@ function holdStep(hold: string): LaneState {
   if (hold === "NO_OPEN_VISIT") return "VISIT_CHECK";
   if (EXIT_HOLDS.includes(hold)) return "EXIT_CHECK";
   if (FACE_HOLDS.includes(hold)) return "FACE_CHECK";
-  if (hold === "CHECKLIST_TIMEOUT") return "CHECKLIST";
+  if (hold === "CHECKLIST_TIMEOUT") return "PASSING";
   return "IDENTIFYING";
 }
 
 /** The index of the lit step: OPENING shows as the barrier step, a HOLD as the step it stopped at, IDLE and REJECTED as none (-1). */
-export function stepOf(lane: Pick<Lane, "direction" | "state" | "hold">): number {
+export function stepOf(lane: Checks & Pick<Lane, "state" | "hold">): number {
   let at: LaneState = lane.state;
-  if (lane.state === "OPENING") at = "PASSING";
+  if (lane.state === "OPENING" || lane.state === "CHECKLIST") at = "PASSING";
   if (lane.state === "HOLD") at = holdStep(lane.hold ?? "");
+  if (at === "DOC_CHECK" && !lane.doc_check) at = "IDENTIFYING"; // the KIR (kir_check) is checked there
   return stepsOf(lane).indexOf(at);
+}
+
+export type Tone = "done" | "now" | "stop" | "todo";
+
+type ToneLane = Checks & Pick<Lane, "state" | "hold" | "crew">;
+
+/** How step k looks: done before the lit one (the lit gate step too once the barrier is up), red at a HOLD. */
+export function toneOf(lane: ToneLane, k: number): Tone {
+  const step = stepOf(lane);
+  const opened = lane.state === "OPENING" || lane.state === "PASSING";
+  // a face step passed without a matched crew (warn mode lets it through with a flag) stays red, never a green tick
+  if (k < step || (opened && k === step))
+    return stepsOf(lane)[k] === "FACE_CHECK" && lane.crew === null ? "stop" : "done";
+  if (k === step) return lane.state === "HOLD" ? "stop" : "now";
+  return "todo";
 }
 
 export const canRetryFace = (hold: string): boolean => RETRY_FACE_HOLDS.includes(hold);

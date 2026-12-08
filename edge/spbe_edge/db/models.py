@@ -201,6 +201,21 @@ class AuditAkses(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
 
 
+GATE_SWITCHES = ("doc_check", "cargo_check", "exit_check", "kir_check", "live_gate")
+
+
+class GateSetting(Base):
+    """A Developer's switch for an optional gate check; no row reads as off (migration 0006)."""
+
+    __tablename__ = "gate_settings"
+    __table_args__ = (one_of("key", *GATE_SWITCHES),)
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    enabled: Mapped[bool]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
 class User(Entity):
     __tablename__ = "users"
 

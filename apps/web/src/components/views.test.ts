@@ -3,6 +3,13 @@ import { describe, expect, it } from "vitest";
 import { FEATURES } from "../lib/features";
 import { GROUPS, mayOpen, VIEWS } from "./views";
 
+const ALL_ON = {
+  doc_check: true,
+  cargo_check: true,
+  exit_check: true,
+  kir_check: true,
+  live_gate: true,
+};
 const ids = (me: Parameters<typeof mayOpen>[0]): string[] =>
   VIEWS.filter((view) => mayOpen(me, view)).map((view) => view.id);
 
@@ -20,10 +27,23 @@ describe("the sidebar's entries", () => {
   });
 
   it("show a Developer everything, the Developer group included", () => {
-    expect(ids({ role: "DEVELOPER", grants: {} })).toHaveLength(VIEWS.length);
+    expect(ids({ role: "DEVELOPER", grants: {}, switches: ALL_ON })).toHaveLength(VIEWS.length);
     const group = VIEWS.filter((view) => view.group === "developer").map((view) => view.href);
-    expect(group).toEqual(["/developer/hak-akses", "/developer/peran", "/developer/aktivasi-pc"]);
+    expect(group).toEqual([
+      "/developer/hak-akses",
+      "/developer/peran",
+      "/developer/setelan-gate",
+      "/developer/aktivasi-pc",
+    ]);
     expect(GROUPS.at(-1)).toBe("developer");
+  });
+
+  it("hide Dokumen and Proses while their gate switch is off, from every role", () => {
+    const grants = { dokumen: "EDIT", proses: "EDIT" } as const;
+    expect(ids({ role: "CUSTOM", grants })).toEqual([]);
+    expect(ids({ role: "DEVELOPER", grants: {} })).not.toContain("documents");
+    const on = { ...ALL_ON, exit_check: false };
+    expect(ids({ role: "CUSTOM", grants, switches: on })).toEqual(["documents"]);
   });
 
   it("ignore a developer feature a role holds a row for, as the proxy does", () => {

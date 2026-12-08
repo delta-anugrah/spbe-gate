@@ -8,7 +8,7 @@ const SERVER_START_MS = 120_000;
 // eslint-disable-next-line no-restricted-properties -- make e2e passes the ports; the app's own config never reads them
 const { E2E_WEB_PORT, E2E_DB } = process.env;
 // The specs that sign in need the e2e Postgres, which make e2e prepares (E2E_DB=1) only where the edge is installed.
-const DB_SPECS = ["**/hak-akses.spec.ts", "**/aktivasi-pc.spec.ts"];
+const DB_SPECS = ["**/hak-akses.spec.ts", "**/aktivasi-pc.spec.ts", "**/setelan-gate.spec.ts"];
 // The fake agent holds one PC's state, so that spec runs on desktop only (desktop and mobile run at once).
 const ONE_PROJECT_SPECS = ["**/aktivasi-pc.spec.ts"];
 const NO_DB_IGNORED = E2E_DB === "1" ? [] : DB_SPECS;

@@ -134,6 +134,11 @@ class Rules:
     identify_s: float
     checklist_s: float
     face_s: float  # no answer from the face service by then: FACE_TIMEOUT
+    # the optional checks (gate_settings); the controller sets them from the DB per attempt
+    doc_check: bool = True  # an OPEN SPA / LO is needed to come in
+    cargo_check: bool = True  # the checklist's seal (skid tank) or cylinder count (agent truck)
+    exit_check: bool = True  # lane OUT: unloading / QC recorded and the amount entered
+    kir_check: bool = True  # a vehicle whose KIR is past its date is held (allowed with a reason)
 
 
 @dataclass(frozen=True)
@@ -195,9 +200,12 @@ class LaneIn:
         if self.state is not State.DOC_CHECK:
             return []
         v = self.vehicle
-        if v is not None and v.kir_expired and "KIR_EXPIRED" not in self.flags:
+        held = v is not None and v.kir_expired and self.rules.kir_check
+        if held and "KIR_EXPIRED" not in self.flags:
             return self._stop(now, "KIR_EXPIRED", State.DOC_CHECK)  # allowed: flagged, look again
         after = State.FACE_CHECK if self.rules.face_required else State.CHECKLIST
+        if not self.rules.doc_check:
+            return self._go(now, after)
         if not docs:
             return self._stop(now, "DOC_NOT_FOUND", after)
         if len(docs) > 1:
@@ -232,10 +240,12 @@ class LaneIn:
     def checklist(
         self, now: datetime, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None
     ) -> list[Effect]:
-        """APD always; the seal for a skid tank, the cylinder count of the LO for an agent truck."""
+        """APD always; with cargo_check also the seal for a skid tank, the cylinder count of the
+        LO for an agent truck."""
         if self.state is not State.CHECKLIST:
             return []
-        second = seal_ok if self.flow == "RECEIVING" else qty_ok
+        cargo = seal_ok if self.flow == "RECEIVING" else qty_ok
+        second = cargo if self.rules.cargo_check else True
         if not (apd_ok and second):
             self.outcome = "REJECTED"
             return self._go(now, State.REJECTED, "CHECKLIST_FAIL")
