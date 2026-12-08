@@ -39,7 +39,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   keeper juga bisa membukanya. Menunya tersembunyi sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
 - Tampilan lajur: tab lajur (IN-1, OUT-1) selebar halaman, kendaraan selebar halaman, langkah satu baris dengan
   ikon (hijau centang selesai, kuning sedang, merah silang tertahan, abu-abu belum; di layar sempit ikon di atas
-  nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang).
+  nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang);
+  empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID Driver). Lajur keluar: Identifikasi,
+  Kunjungan ("Cek data masuk"), Cek keluar (hanya bila `exit_check` nyala), Gerbang ("Palang buka").
   Detail kendaraan sebagai kotak-kotak di samping kamera wajah (bertumpuk di layar sempit); kamera tanpa label LIVE
   dan lajur, berbingkai hijau saat wajah cocok dan merah saat tidak; tombol kamera kecil di pojok kanan atas, ikon
   kamera dicoret saat mati. Panel kendaraan setinggi layar, panel simulasi di bawahnya. Saat lajur dimuat tampil logo PERTA PAS berdenyut (seperti bpt). Baris Dokumen hanya tampil bila cek dokumen nyala. Kotak wajah tanpa angka skor: kuning
@@ -176,7 +178,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada supervisor.
 - Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca,
-  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses, Logbook (lihat),
+  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses (dua ini tersembunyi selama saklarnya mati), Logbook (lihat),
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 5 menit; PIN benar menghapus hitungan kodenya.

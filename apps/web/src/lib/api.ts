@@ -141,7 +141,7 @@ export type Lane = {
   flags: string[];
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
-} & GateSwitches; // the optional checks this pass runs: a step left out is not shown
+} & Omit<GateSwitches, "live_gate">; // the optional checks this pass runs: a step left out is not shown
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 
