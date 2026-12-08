@@ -635,7 +635,10 @@ input[type="range"] {
 /* the vehicle's facts: tiles, two or more a row, the plate and the notes across */
 .kv-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(
+    2,
+    minmax(0, 1fr)
+  ); /* pairs, the long ones (plate, tag, crew) across */
   gap: 10px;
   margin: 0 0 14px;
 }
@@ -675,6 +678,33 @@ input[type="range"] {
 }
 .lane-panel .lane-body {
   flex: 1;
+}
+.lane-panel .lane-state {
+  margin-top: 8px;
+}
+/* the details on top, the checklist form at the bottom, level with the camera's foot */
+.lane-info {
+  display: flex;
+  flex-direction: column;
+}
+.lane-info > form {
+  margin-top: auto;
+}
+/* no matched crew: why, and the shortcut to register the driver's face */
+.kv-item dd.crew-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+a.button.add-face {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-size: 0.9rem;
 }
 .lane-panel.idle .lane-state {
   flex: 1;

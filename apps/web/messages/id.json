@@ -821,6 +821,7 @@
     "documentLine": "{document} · {amount}",
     "crew": "Awak",
     "crewLine": "{name} ({code})",
+    "addFace": "Daftarkan wajah driver",
     "notes": "Catatan",
     "notOk": "Ada yang belum sesuai",
     "notOkMessage": "Kendaraan akan ditolak dan palang tetap tertutup.",

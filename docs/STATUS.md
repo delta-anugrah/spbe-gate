@@ -42,7 +42,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang);
   empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID Driver). Lajur keluar: Identifikasi,
   Kunjungan ("Cek data masuk"), Cek keluar (hanya bila `exit_check` nyala), Gerbang ("Palang buka").
-  Detail kendaraan sebagai kotak-kotak di samping kamera wajah (bertumpuk di layar sempit); kamera tanpa label LIVE
+  Langkah Face ID Driver hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
+  Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
+  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke /daftar (hanya bagi peran yang boleh
+  membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE
   dan lajur, berbingkai hijau saat wajah cocok dan merah saat tidak; tombol kamera kecil di pojok kanan atas, ikon
   kamera dicoret saat mati. Panel kendaraan setinggi layar, panel simulasi di bawahnya. Saat lajur dimuat tampil logo PERTA PAS berdenyut (seperti bpt). Baris Dokumen hanya tampil bila cek dokumen nyala. Kotak wajah tanpa angka skor: kuning
   "Mendeteksi..." (atau petunjuk seperti "Mendekat ke kamera"), hijau "Wajah terdeteksi"; hasil cocok tanpa skor.

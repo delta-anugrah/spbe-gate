@@ -821,6 +821,7 @@
     "documentLine": "{document} · {amount}",
     "crew": "Crew",
     "crewLine": "{name} ({code})",
+    "addFace": "Register driver face",
     "notes": "Notes",
     "notOk": "Something is not right",
     "notOkMessage": "The vehicle will be rejected and the barrier stays closed.",

@@ -43,6 +43,7 @@ Newest first. Every entry follows this format:
 - Saklar baru `live_gate` ("Alat gate sudah terpasang", migrasi 0006 diubah): mati = menu Gate langsung disembunyikan.
 - Form memakai `method="post"` dan dev mengizinkan 127.0.0.1: sebelumnya di 127.0.0.1 halaman tidak hidup dan PIN terkirim di URL.
 - Saklar mati = hilang di semua layar: lajur kosong membaca saklar ulang tiap 5 detik (OUT tidak lagi menampilkan "Cek keluar"), kolom Dokumen (Logbook, Perusahaan) dan GR/GI (Logbook) ikut saklar.
+- Gate (revisi 3): langkah Face ID merah bila lolos tanpa awak cocok, tombol "Daftarkan wajah driver" di kotak Awak, detail dua kolom tanpa kotak menggantung, checklist sejajar kaki kamera.
 - Keterangan langkah Kunjungan di OUT: "Kunjungan terbuka" jadi "Cek data masuk".
 - Langkah Gerbang hijau begitu palang buka; tombol Masuk di login tetap mati setelah diklik; form yang memakai `useSubmit` menolak klik kedua selama simpan jalan.
 - Docs: FLOW-GATE, SPEC-EDGE, SPEC-DATA, STATUS, ARCHITECTURE, DOCS-MAP, CLAUDE.md, TODO (T-47, T-49), OPEN_QUESTIONS (#19, #20).

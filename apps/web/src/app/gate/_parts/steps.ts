@@ -48,6 +48,21 @@ export function stepOf(lane: Checks & Pick<Lane, "state" | "hold">): number {
   return stepsOf(lane).indexOf(at);
 }
 
+export type Tone = "done" | "now" | "stop" | "todo";
+
+type ToneLane = Checks & Pick<Lane, "state" | "hold" | "crew">;
+
+/** How step k looks: done before the lit one (the lit gate step too once the barrier is up), red at a HOLD. */
+export function toneOf(lane: ToneLane, k: number): Tone {
+  const step = stepOf(lane);
+  const opened = lane.state === "OPENING" || lane.state === "PASSING";
+  // a face step passed without a matched crew (warn mode lets it through with a flag) stays red, never a green tick
+  if (k < step || (opened && k === step))
+    return stepsOf(lane)[k] === "FACE_CHECK" && lane.crew === null ? "stop" : "done";
+  if (k === step) return lane.state === "HOLD" ? "stop" : "now";
+  return "todo";
+}
+
 export const canRetryFace = (hold: string): boolean => RETRY_FACE_HOLDS.includes(hold);
 
 export const faceShown = (lane: Pick<Lane, "direction" | "state">): boolean =>

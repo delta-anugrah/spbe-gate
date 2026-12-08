@@ -2,21 +2,26 @@
 
 import { useEffect, useState } from "react";
 
-import { edge } from "./api";
+import { edge, type Me } from "./api";
 import type { GateSwitches } from "./gate-settings";
 
-/** The Setelan Gate switches as /me gives them; null until known, so a switched column stays hidden meanwhile. */
-export function useSwitches(): GateSwitches | null {
-  const [switches, setSwitches] = useState<GateSwitches | null>(null);
+/** The signed-in staff as /me gives them; null until known (or when it fails: the page's own load reports that). */
+export function useMe(): Me | null {
+  const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     let active = true;
     edge
       .me()
-      .then((me) => active && setSwitches(me.switches))
-      .catch(() => undefined); // the page's own load reports a failure
+      .then((m) => active && setMe(m))
+      .catch(() => undefined);
     return () => {
       active = false;
     };
   }, []);
-  return switches;
+  return me;
+}
+
+/** The Setelan Gate switches; null until known, so a switched column stays hidden meanwhile. */
+export function useSwitches(): GateSwitches | null {
+  return useMe()?.switches ?? null;
 }

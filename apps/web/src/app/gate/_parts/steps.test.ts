@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canRetryFace, faceShown, identifying, stepOf, stepsOf } from "./steps";
+import { canRetryFace, faceShown, identifying, stepOf, stepsOf, toneOf } from "./steps";
 
 describe("canRetryFace", () => {
   it("offers a new face check only for the holds the edge takes it for", () => {
@@ -64,5 +64,23 @@ describe("faceShown and identifying", () => {
     expect(identifying({ state: "IDENTIFYING", hold: null })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "RFID_MISSING" })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "DOC_NOT_FOUND" })).toBe(false);
+  });
+});
+
+describe("toneOf", () => {
+  const lane = { ...FULL, doc_check: false, direction: "IN" as const, hold: null };
+  const crew = { code: "AMT-008", name: "ABEL" };
+
+  it("ticks the face step only when the face matched a crew", () => {
+    expect(toneOf({ ...lane, state: "CHECKLIST", crew }, 1)).toBe("done");
+    expect(toneOf({ ...lane, state: "CHECKLIST", crew: null }, 1)).toBe("stop");
+    expect(toneOf({ ...lane, state: "OPENING", crew: null }, 1)).toBe("stop");
+  });
+
+  it("ticks the gate step once the barrier is up, red at a hold", () => {
+    expect(toneOf({ ...lane, state: "OPENING", crew }, 2)).toBe("done");
+    expect(toneOf({ ...lane, state: "CHECKLIST", crew }, 2)).toBe("now");
+    expect(toneOf({ ...lane, state: "HOLD", hold: "FACE_MISMATCH", crew: null }, 1)).toBe("stop");
+    expect(toneOf({ ...lane, state: "FACE_CHECK", crew: null }, 2)).toBe("todo");
   });
 });

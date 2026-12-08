@@ -12,9 +12,7 @@ import { ExitForm } from "./exit-form";
 import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
 import type { Run } from "./run";
-import { faceShown, stepOf, stepsOf } from "./steps";
-
-type Tone = "done" | "now" | "stop" | "todo";
+import { faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
 
 // done: a tick on green, now: a dot on amber, stop: a cross on red, todo: an empty ring on grey
 const MARK: Record<Tone, ReactNode> = {
@@ -31,17 +29,11 @@ const hintKey = (s: string, direction: string): string =>
 function StepBar({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   const step = stepOf(lane);
-  const stopped = lane.state === "HOLD";
-  // the barrier up (opening, the vehicle passing): the gate step is done too
-  const opened = lane.state === "OPENING" || lane.state === "PASSING";
-  const tone = (k: number): Tone => {
-    if (k < step || (opened && k === step)) return "done";
-    if (k === step) return stopped ? "stop" : "now";
-    return "todo";
-  };
+  const steps = stepsOf(lane);
+  const tone = (k: number): Tone => toneOf(lane, k);
   return (
     <ol className="steps" aria-label={t("steps")}>
-      {stepsOf(lane).map((s, k) => (
+      {steps.map((s, k) => (
         <li key={s} className={tone(k)} aria-current={k === step ? "step" : undefined}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />

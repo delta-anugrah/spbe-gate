@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { mayOpen } from "@/components/views";
 import type { Lane } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
+import { useMe } from "@/lib/use-switches";
 
 import { useAmount } from "./amount";
 
@@ -14,14 +17,16 @@ const DASH = "–";
 function Item({
   label,
   className,
+  wide,
   children,
 }: {
   label: string;
   className?: string;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="kv-item">
+    <div className={wide ? "kv-item wide" : "kv-item"}>
       <dt>{label}</dt>
       <dd className={className}>{children}</dd>
     </div>
@@ -61,9 +66,21 @@ function DocumentRow({ lane }: { lane: Lane }) {
   // a number that already starts with its type (SPA-2026-…) is not prefixed again
   const name = d && (d.number.startsWith(d.type) ? d.number : `${d.type} ${d.number}`);
   return (
-    <Item label={t("document")}>
+    <Item label={t("document")} wide>
       {d && name ? t("documentLine", { document: name, amount: amount(d.qty, d.uom) }) : DASH}
     </Item>
+  );
+}
+
+/** No matched crew: a shortcut to Daftar Face ID Driver, for a role that may open it. */
+function AddFace() {
+  const t = useTranslations("gate");
+  const me = useMe();
+  if (!me || !mayOpen(me, { feature: "daftar-wajah" })) return null;
+  return (
+    <Link className="button small add-face" href="/daftar">
+      {t("addFace")}
+    </Link>
   );
 }
 
@@ -71,10 +88,16 @@ function CrewRow({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   const { reason } = useReasonText();
   if (lane.direction !== "IN") return null;
-  const face = lane.face ? reason(lane.face.reason) : DASH;
+  if (lane.crew)
+    return (
+      <Item label={t("crew")} wide>
+        {t("crewLine", { name: lane.crew.name, code: lane.crew.code })}
+      </Item>
+    );
   return (
-    <Item label={t("crew")}>
-      {lane.crew ? t("crewLine", { name: lane.crew.name, code: lane.crew.code }) : face}
+    <Item label={t("crew")} className="crew-missing" wide>
+      <span>{lane.face ? reason(lane.face.reason) : DASH}</span>
+      {lane.face && <AddFace />}
     </Item>
   );
 }
@@ -103,10 +126,10 @@ export function Details({ lane }: { lane: Lane }) {
   return (
     <dl className="kv-tiles">
       <VehicleRow lane={lane} />
-      <Item label={t("rfid")} className="epc">
+      <Item label={t("plateRead")}>{lane.plate ?? DASH}</Item>
+      <Item label={t("rfid")} className="epc" wide>
         {lane.rfid_epc ?? DASH}
       </Item>
-      <Item label={t("plateRead")}>{lane.plate ?? DASH}</Item>
       <DocumentRow lane={lane} />
       <CrewRow lane={lane} />
       <FlagsRow lane={lane} />
