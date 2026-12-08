@@ -2,11 +2,10 @@
 
 import { useRef, useState } from "react";
 
-/** A form's save: `saving` while `work` runs, a failure handed to onError. A second submit while one
-runs is dropped: two quick clicks came in before the disabled button was drawn. */
+/** A form's save: `saving` while `work` runs, a failure handed to onError; a second submit meanwhile is dropped. */
 export function useSubmit(onError: (e: unknown) => void) {
   const [saving, setSaving] = useState(false);
-  const busy = useRef(false);
+  const busy = useRef(false); // two quick clicks land before the disabled button is drawn
 
   async function submit(work: () => Promise<void>) {
     if (busy.current) return;
