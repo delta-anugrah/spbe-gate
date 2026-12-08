@@ -18,23 +18,26 @@ type Form = "add" | Vehicle; // the open modal: a new vehicle, or this vehicle's
 function useVehiclesData(onError: (e: unknown) => void) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [kir, setKir] = useState(false); // the KIR switch (Setelan Gate); hidden until known
   const reload = useCallback(async () => setVehicles(await edge.vehicles()), []);
 
   useEffect(() => {
-    Promise.all([edge.companies(), edge.vehicles()])
-      .then(([companyList, vehicleList]) => {
+    Promise.all([edge.companies(), edge.vehicles(), edge.me()])
+      .then(([companyList, vehicleList, me]) => {
         setCompanies(companyList);
         setVehicles(vehicleList);
+        setKir(me.switches.kir_check);
       })
       .catch(onError);
   }, [onError]);
 
-  return { vehicles, companies, reload };
+  return { vehicles, companies, kir, reload };
 }
 
 interface VehicleFormProps {
   form: Form;
   companies: Company[];
+  kir: boolean;
   notice: string | null;
   onError: (e: unknown) => void;
   onDone: (text: string) => Promise<void>;
@@ -42,12 +45,13 @@ interface VehicleFormProps {
 }
 
 /** The open modal; `onDone` gets what to tell the user once it saved. */
-function VehicleForm({ form, companies, notice, onError, onDone, onClose }: VehicleFormProps) {
+function VehicleForm({ form, companies, kir, notice, onError, onDone, onClose }: VehicleFormProps) {
   const t = useTranslations("vehicles");
   if (form !== "add") {
     return (
       <EditVehicle
         vehicle={form}
+        kir={kir}
         notice={notice}
         onSaved={(v) => onDone(t("detailsSaved", { plate: v.plate }))}
         onCancel={onClose}
@@ -79,7 +83,7 @@ export default function VehiclesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
-  const { vehicles, companies, reload } = useVehiclesData(onError);
+  const { vehicles, companies, kir, reload } = useVehiclesData(onError);
 
   function open(f: Form) {
     setNotice(null); // from here the notice is the form's own: why its save failed
@@ -97,6 +101,7 @@ export default function VehiclesPage() {
       <Notice text={notice} />
       <VehicleList
         vehicles={vehicles}
+        kir={kir}
         reload={reload}
         onNotice={setNotice}
         onAdd={() => open("add")}
@@ -106,6 +111,7 @@ export default function VehiclesPage() {
         <VehicleForm
           form={form}
           companies={companies}
+          kir={kir}
           notice={notice}
           onError={onError}
           onDone={done}

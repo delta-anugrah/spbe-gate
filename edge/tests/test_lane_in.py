@@ -284,6 +284,14 @@ def test_an_expired_kir_holds_until_the_gate_keeper_allows_it(enforcement: str) 
     assert (state(g), g.document, g.flags) == (State.FACE_CHECK, SPA, ["KIR_EXPIRED", "OVERRIDE"])
 
 
+def test_with_the_kir_switch_off_an_expired_kir_goes_on() -> None:
+    g = LaneIn(Rules("block", True, 6, 300, 15, kir_check=False))
+    identified(g, OLD_KIR)
+    g.documents(at(1), [SPA])
+
+    assert (state(g), g.hold, g.flags) == (State.FACE_CHECK, None, [])
+
+
 @pytest.mark.parametrize("enforcement", ["block", "warn"])
 def test_an_amt_with_an_expired_licence_holds_after_the_face_matches(enforcement: str) -> None:
     g = lane(enforcement)
@@ -293,3 +301,22 @@ def test_an_amt_with_an_expired_licence_holds_after_the_face_matches(enforcement
     assert (state(g), g.hold, g.crew) == (State.HOLD, "LICENSE_EXPIRED", NO_SIM)
     g.override(at(5), "allow", "SIM baru sudah diambil, fotokopi ada")
     assert state(g) is State.CHECKLIST
+
+
+def test_the_gate_alone_needs_no_document_and_asks_only_apd() -> None:
+    g = LaneIn(Rules("block", True, 6, 300, 15, doc_check=False, cargo_check=False))
+    identified(g)
+
+    assert CheckFace(SKID) in g.documents(at(1), []) and g.hold is None  # no SPA: no HOLD
+    g.face(at(2), "MATCH", AMT)
+    opening = g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=None)
+    assert OpenGate("RECEIVING", SKID, None, AMT, ()) in opening and state(g) is State.OPENING
+
+
+def test_without_apd_the_gate_alone_still_rejects() -> None:
+    g = LaneIn(Rules("block", False, 6, 300, 15, doc_check=False, cargo_check=False))
+    identified(g)
+    g.documents(at(1), [])
+
+    g.checklist(at(10), apd_ok=False, seal_ok=None, qty_ok=None)
+    assert state(g) is State.REJECTED

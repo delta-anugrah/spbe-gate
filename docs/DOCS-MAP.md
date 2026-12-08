@@ -23,12 +23,12 @@ Web areas:
 
 Project areas:
 
-| Code area (glob)         | Docs to update                           |
-| ------------------------ | ---------------------------------------- |
-| `edge/spbe_edge/**`      | `docs/SPEC-EDGE.md`, `docs/STATUS.md`    |
-| `edge/migrations/**`     | `docs/SPEC-DATA.md`                      |
-| `central/**`             | `docs/SPEC-CENTRAL.md`                   |
-| `tools/**`               | `README.md`                              |
-| `project.mk`             | `README.md`, `CLAUDE.md`                 |
-| `apps/web/src/app/**`    | `docs/STATUS.md`                         |
-| `apps/web/src/server/**` | `docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md` |
+| Code area (glob)         | Docs to update                                                           |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `edge/spbe_edge/**`      | `docs/SPEC-EDGE.md`, `docs/STATUS.md`, `docs/FLOW-GATE.md` (alur palang) |
+| `edge/migrations/**`     | `docs/SPEC-DATA.md`                                                      |
+| `central/**`             | `docs/SPEC-CENTRAL.md`                                                   |
+| `tools/**`               | `README.md`                                                              |
+| `project.mk`             | `README.md`, `CLAUDE.md`                                                 |
+| `apps/web/src/app/**`    | `docs/STATUS.md`                                                         |
+| `apps/web/src/server/**` | `docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md`                                 |

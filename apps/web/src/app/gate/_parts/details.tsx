@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 
 import type { Lane } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -9,6 +10,24 @@ import { useAmount } from "./amount";
 
 const DASH = "–";
 
+/** One fact about the vehicle: a tile with its label over its value. */
+function Item({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="kv-item">
+      <dt>{label}</dt>
+      <dd className={className}>{children}</dd>
+    </div>
+  );
+}
+
 function VehicleRow({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   const types = useTranslations("vehicleType");
@@ -16,19 +35,20 @@ function VehicleRow({ lane }: { lane: Lane }) {
   const v = lane.vehicle;
   return (
     <>
-      <dt>{t("vehicle")}</dt>
-      <dd>
-        {v ? (
-          <>
-            <span className="plate small">{v.plate}</span>{" "}
-            {types.has(v.type) ? types(v.type) : v.type}
-          </>
-        ) : (
-          t("notIdentified")
-        )}
-      </dd>
-      <dt>{t("flow")}</dt>
-      <dd>{lane.flow ? flows(lane.flow) : DASH}</dd>
+      <div className="kv-item wide">
+        <dt>{t("vehicle")}</dt>
+        <dd>
+          {v ? (
+            <>
+              <span className="plate small">{v.plate}</span>{" "}
+              {types.has(v.type) ? types(v.type) : v.type}
+            </>
+          ) : (
+            t("notIdentified")
+          )}
+        </dd>
+      </div>
+      <Item label={t("flow")}>{lane.flow ? flows(lane.flow) : DASH}</Item>
     </>
   );
 }
@@ -37,15 +57,13 @@ function DocumentRow({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   const amount = useAmount();
   const d = lane.document;
+  if (!lane.doc_check && !d) return null; // Setelan Gate's document check off: nothing to show
   // a number that already starts with its type (SPA-2026-…) is not prefixed again
   const name = d && (d.number.startsWith(d.type) ? d.number : `${d.type} ${d.number}`);
   return (
-    <>
-      <dt>{t("document")}</dt>
-      <dd>
-        {d && name ? t("documentLine", { document: name, amount: amount(d.qty, d.uom) }) : DASH}
-      </dd>
-    </>
+    <Item label={t("document")}>
+      {d && name ? t("documentLine", { document: name, amount: amount(d.qty, d.uom) }) : DASH}
+    </Item>
   );
 }
 
@@ -55,10 +73,9 @@ function CrewRow({ lane }: { lane: Lane }) {
   if (lane.direction !== "IN") return null;
   const face = lane.face ? reason(lane.face.reason) : DASH;
   return (
-    <>
-      <dt>{t("crew")}</dt>
-      <dd>{lane.crew ? t("crewLine", { name: lane.crew.name, code: lane.crew.code }) : face}</dd>
-    </>
+    <Item label={t("crew")}>
+      {lane.crew ? t("crewLine", { name: lane.crew.name, code: lane.crew.code }) : face}
+    </Item>
   );
 }
 
@@ -67,7 +84,7 @@ function FlagsRow({ lane }: { lane: Lane }) {
   const { hold } = useReasonText();
   if (lane.flags.length === 0) return null;
   return (
-    <>
+    <div className="kv-item wide">
       <dt>{t("notes")}</dt>
       <dd className="tags">
         {lane.flags.map((f) => (
@@ -76,7 +93,7 @@ function FlagsRow({ lane }: { lane: Lane }) {
           </span>
         ))}
       </dd>
-    </>
+    </div>
   );
 }
 
@@ -84,12 +101,12 @@ function FlagsRow({ lane }: { lane: Lane }) {
 export function Details({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   return (
-    <dl className="kv">
+    <dl className="kv-tiles">
       <VehicleRow lane={lane} />
-      <dt>{t("rfid")}</dt>
-      <dd className="epc">{lane.rfid_epc ?? DASH}</dd>
-      <dt>{t("plateRead")}</dt>
-      <dd>{lane.plate ?? DASH}</dd>
+      <Item label={t("rfid")} className="epc">
+        {lane.rfid_epc ?? DASH}
+      </Item>
+      <Item label={t("plateRead")}>{lane.plate ?? DASH}</Item>
       <DocumentRow lane={lane} />
       <CrewRow lane={lane} />
       <FlagsRow lane={lane} />

@@ -1,0 +1,52 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { gateSettings, type GateSwitches } from "@/lib/gate-settings";
+import { useSubmit } from "@/lib/use-submit";
+
+const KEYS = ["doc_check", "cargo_check", "exit_check", "kir_check", "live_gate"] as const;
+
+interface SwitchFormProps {
+  saved: GateSwitches;
+  onSaved: (fresh: GateSwitches) => void;
+  onError: (e: unknown) => void;
+}
+
+/** One checkbox per optional check, with what it does; saved all at once. */
+export function SwitchForm({ saved, onSaved, onError }: SwitchFormProps) {
+  const t = useTranslations("gateSettingsPage");
+  const [draft, setDraft] = useState(saved);
+  const { saving, submit } = useSubmit(onError);
+  return (
+    <section className="panel">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(async () => onSaved(await gateSettings.save(draft)));
+        }}
+      >
+        {KEYS.map((key) => (
+          <label key={key} className="check">
+            <input
+              type="checkbox"
+              name={key}
+              checked={draft[key]}
+              onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
+            />
+            <span>
+              <strong>{t(`${key}.label`)}</strong>
+              <br />
+              <span className="muted">{t(`${key}.hint`)}</span>
+            </span>
+          </label>
+        ))}
+        <p className="muted">{t("note")}</p>
+        <button type="submit" className="primary" disabled={saving}>
+          {saving ? t("saving") : t("save")}
+        </button>
+      </form>
+    </section>
+  );
+}

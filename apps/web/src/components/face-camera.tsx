@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { Viewer } from "@/components/viewer";
+import { CameraIcon, Viewer } from "@/components/viewer";
 import { edge, type FaceCamera, facePreviewUrl } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
@@ -44,7 +44,12 @@ export function CameraSwitch({
   const t = useTranslations("camera");
   if (!camera) return null;
   return (
-    <button className={camera.on ? undefined : "primary"} onClick={onClick} disabled={disabled}>
+    <button
+      className={camera.on ? "cam-switch" : "cam-switch primary"}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <CameraIcon off={camera.on} />
       {camera.on ? t("turnOff") : t("turnOn")}
     </button>
   );
@@ -54,19 +59,25 @@ export function CameraSwitch({
 export function FaceView({
   camera,
   big = false,
+  bare = false,
+  action,
   children,
 }: {
   camera: FaceCamera | null;
   big?: boolean;
+  bare?: boolean; // no LIVE and lane chips
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useTranslations("camera");
   return (
     <Viewer
       src={camera?.on ? facePreviewUrl(camera.lane) : null}
-      label={camera ? t("lane", { lane: camera.lane }) : null}
+      label={camera && !bare ? t("lane", { lane: camera.lane }) : null}
+      live={!bare}
       empty={camera ? t("off") : t("missing")}
       big={big}
+      action={action}
     >
       {children}
     </Viewer>

@@ -5,11 +5,14 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Now
 
+- [ ] T-47 **Gate fokus (branch feat/gate-fokus, PR ke `dev`):** Abel tes manual di `make dev`: login dengan isian otomatis Chrome, Setelan Gate 5 saklar mati (menu Gate langsung tersembunyi), tampilan gate di tablet (langkah ber-ikon, tanpa skor wajah), masuk (RFID + plat, checklist hanya APD, palang buka), keluar (langsung buka), Logbook jam masuk/keluar, saklar KIR (kolom KIR di Kendaraan dan HOLD `KIR_EXPIRED` hanya saat nyala), ubah saklar lalu langkah lajur kosong ikut dalam 5 detik, kolom Dokumen (Logbook, Perusahaan) dan GR/GI (Logbook) hilang saat saklarnya mati, langkah Gerbang hijau saat palang buka, tombol Masuk mati setelah diklik, OUT tanpa langkah "Cek keluar" (restart `make dev` dulu). Lulus: merge PR
+- [ ] T-48 Sebelum pilot: putuskan saklar KIR (`kir_check`) dinyalakan atau tidak. Saran: nyala (uji berkala wajib UU LLAJ, HOLD bisa diizinkan dengan alasan); mati sejak 2026-12-07 atas permintaan Abel. Isi tanggal KIR tiap kendaraan bila dinyalakan
 - [ ] T-3 Fitur pendaftaran yang belum ada: AMT ↔ skid tank (AMT transportir lain yang boleh membawa skid tank itu, menunggu OQ #5) ([TASKS](TASKS.md))
 - [ ] T-4 Laptop dev Windows: python3.exe di PATH (hard link ke python.exe di folder Python312; `make ai-lint` memanggilnya lewat Node, jadi skrip bash tidak cukup), integrasi fnm di `~/.bashrc` (Node 26.12.1 dari `.nvmrc`), `make`, `uv`, `pnpm` dan `gitleaks` di PATH (gitleaks terpasang lewat WinGet tapi foldernya tidak di PATH, jadi hook pre-commit gagal; yang lain tidak ada di bash, cmd maupun PowerShell; sementara pakai perintah target-nya langsung, lihat skill `new-worktree`), Docker untuk `make ci` ([README](../README.md))
 
 ## Next
 
+- [ ] T-46 Setelan Gate: saklar lain yang masih di config, bukan di layar (mode `enforcement` warn/block, batas wajah); pindahkan ke `gate_settings` bila Developer perlu mengubahnya tanpa bongkar config
 - [ ] T-41 Aktivasi PC: QR dibaca dari foto (`<input capture>` + `jsqr`) karena web dibuka lewat `http://<IP LAN>` dan browser memblokir kamera langsung di http. Kamera live (`getUserMedia`, `BarcodeDetector`) butuh HTTPS di LAN (sertifikat di mini PC); layak bila foto QR ternyata merepotkan di lapangan (`apps/web/src/app/developer/aktivasi-pc/`, `apps/web/src/lib/kode-aktivasi.ts`)
 - [ ] T-42 SUPERVISOR_PIN 123456: ganti per PC atau hapus sebelum produksi (PIN yang sama di semua PC berarti satu bocor, semua terbuka; `apps/web/src/server/sign-in.ts`, `packages/core/src/config/project-schema.ts`)
 - [ ] T-44 Catatan rentang yang sama (seperti form bongkar) untuk berat sampel QC (maks 100 kg)
@@ -21,10 +24,11 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 - [ ] T-6 **Wajah ganda saat daftar** (OQ #12): tolak (`DUPLICATE_FACE`) atau cukup peringatan? Sekarang satu orang bisa terdaftar dua kali, dan cek 1:N bisa memilih crew yang salah ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-7 **Integrasi kode:** `main` baru berisi blueprint; perbarui `main` dari `dev` (PR) saat siap
 - [ ] T-8 **RFID di gate:** kapan mulai membaca tag dari reader di lajur (M2 `rfid_sim`, M7 Chainway UR4)? Kode tag sudah bisa didaftarkan di halaman Kendaraan
+- [ ] T-49 Jawab OQ #19 (teks "tim nexio") dan #20 (sidebar lipat otomatis di tablet) ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-9 Open questions #1–#11, #14–#16: protokol Chainway UR4, format dokumen SPA/LO dari ERP, jumlah lajur, auto-close palang, retensi foto, hosting pusat, kg Good Received, penyimpanan tanda tangan QC, aturan kendaraan diblokir/KIR/SIM ([OPEN_QUESTIONS](OPEN_QUESTIONS.md))
 - [ ] T-10 **Tanda tangan QC** (OQ #15): belum ikut sync ke pusat, belum ada retensi, belum bisa dilihat ulang di tablet
 - [ ] T-11 Logbook: ekspor (CSV/PDF) untuk pengganti logbook kertas, filter per lajur/kendaraan
-- [ ] T-12 Gate masuk: foto segel wajib untuk penerimaan (SPEC-EDGE §4.1); mode `enforcement: block` baru diuji di test, belum di tablet; status lajur masih polling 1 detik (WebSocket nanti, M4)
+- [ ] T-12 Gate masuk: foto segel wajib untuk penerimaan (SPEC-EDGE §4.1; hanya berlaku saat saklar `cargo_check` nyala); mode `enforcement: block` baru diuji di test, belum di tablet; status lajur masih polling 1 detik (WebSocket nanti, M4)
 - [ ] T-13 Uji alur Daftar Face ID Driver → Uji Face ID dengan webcam asli dan beberapa orang (alur lengkap baru diuji dengan foto uji)
 - [ ] T-14 Preview kamera tetap mengalir di tab browser yang tidak terlihat, jadi webcam tetap menyala selama halaman Uji Face ID/Daftar terbuka di tab mana pun. Hentikan preview saat tab disembunyikan
 - [ ] T-15 Cek wajah lebih stabil saat laptop sibuk: uji detektor wajah (YuNet) dengan 4 thread, sekarang 16

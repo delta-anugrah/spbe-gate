@@ -7,7 +7,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.orchestrator import controller
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 
@@ -90,6 +91,8 @@ async def gate(
     db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Gate]:
     monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
+    async with db() as s, s.begin():  # these tests walk the full flow: every optional check on
+        s.add_all(m.GateSetting(key=k, enabled=True) for k in m.GATE_SWITCHES)
     camera = ListSource([])
     svc = Services(
         cfg=CFG,
@@ -514,3 +517,19 @@ async def test_a_photo_on_an_idle_lane_brings_the_vehicle_to_the_gate(photo_gate
 
     assert r.status_code == 200, r.text
     assert (r.json()["state"], r.json()["plate"]) == ("IDENTIFYING", "B 9123 KXA")  # tag awaited
+
+
+async def test_an_idle_lane_shows_the_switches_as_they_are_now(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before its first vehicle the lane held the rules' defaults, all checks on: the tablet drew
+    Cek keluar on OUT-1 with the switch off (Abel 2026-12-08)."""
+    monkeypatch.setattr(controller, "SWITCHES_EVERY", timedelta(0))
+    on = (await gate.http.get("/api/lanes/OUT-1")).json()
+    async with gate.db() as s, s.begin():
+        row = await s.get(m.GateSetting, "exit_check")
+        assert row is not None
+        row.enabled = False
+    off = (await gate.http.get("/api/lanes/OUT-1")).json()
+
+    assert (on["state"], on["exit_check"], off["exit_check"]) == ("IDLE", True, False)

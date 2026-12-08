@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "NEXIO SPBE Gate",
+    "title": "PERTA PAS SPBE Gate",
     "description": "Automatic SPBE gate: plate, RFID tag, crew face, documents"
   },
   "notFound": {
@@ -30,7 +30,6 @@
   },
   "shell": {
     "pages": "Pages",
-    "logo": "SG",
     "database": "Database",
     "faceCamera": "Face camera",
     "wib": "WIB",
@@ -63,12 +62,13 @@
       "gateLive": "Live gate",
       "devGrants": "Permissions",
       "devRoles": "Roles",
-      "devPcs": "PC activation"
+      "devPcs": "PC activation",
+      "devGateSettings": "Gate Settings"
     },
     "account": "Account",
     "toDark": "Dark mode",
     "toLight": "Light mode",
-    "maker": "NEXIO"
+    "maker": "PERTA PAS"
   },
   "camera": {
     "camera": "Camera",
@@ -207,6 +207,34 @@
     "save": "Save {count} changes",
     "saving": "Saving…",
     "saved": "Permissions saved"
+  },
+  "gateSettingsPage": {
+    "title": "Gate Settings",
+    "subtitle": "Checks beyond the gate itself. Off: the gate only records who passes and when",
+    "doc_check": {
+      "label": "Check SPA / LO documents",
+      "hint": "A vehicle needs an active document to come in. Shows the Documents menu."
+    },
+    "cargo_check": {
+      "label": "Check the cargo on the checklist",
+      "hint": "The gate keeper's checklist also asks for the seal (skid tank) or cylinder count (agent truck), not only PPE."
+    },
+    "exit_check": {
+      "label": "Exit check (unloading, QC, amount)",
+      "hint": "The exit gate waits for the unloading or QC readings and the GR/GI amount. Shows the Process menu."
+    },
+    "kir_check": {
+      "label": "KIR validity check",
+      "hint": "A vehicle whose KIR has passed its date is held first (it can be allowed with a reason). Shows the KIR column and field on the Vehicles page."
+    },
+    "live_gate": {
+      "label": "Gate devices installed",
+      "hint": "Shows the Live gate menu (the gate without simulation buttons). Leave it off for a demo; the Gate menu keeps its simulation."
+    },
+    "note": "Changes apply to the next vehicle that reaches the gate.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Gate settings saved"
   },
   "companyKind": {
     "TRANSPORTER": "Transporter",
@@ -515,7 +543,8 @@
     "removed": "Vehicle {plate} deleted",
     "edit": "Edit details",
     "editTitle": "Edit {plate}",
-    "editHint": "A blocked vehicle is held at the gate. So is one whose KIR has passed its date (it can be allowed with a reason). The capacity may stay empty.",
+    "editHint": "A blocked vehicle is held at the gate. The capacity may stay empty.",
+    "kirHint": "So is one whose KIR has passed its date (it can be allowed with a reason).",
     "status": "Status",
     "statusActive": "Active",
     "kir": "KIR valid until",
@@ -736,13 +765,22 @@
     "loading": "Loading the lane…",
     "steps": "Steps",
     "step": {
-      "IDENTIFYING": "Identify",
+      "IDENTIFYING": "Identification",
       "DOC_CHECK": "Document",
-      "FACE_CHECK": "Crew face",
+      "FACE_CHECK": "Driver Face ID",
       "CHECKLIST": "Checklist",
-      "PASSING": "Barrier",
+      "PASSING": "Gate",
       "VISIT_CHECK": "Visit",
       "EXIT_CHECK": "Exit check"
+    },
+    "stepHint": {
+      "IDENTIFYING": "RFID and plate",
+      "DOC_CHECK": "SPA / LO",
+      "FACE_CHECK": "Driver's face",
+      "PASSING": "Checklist and barrier",
+      "VISIT_CHECK": "Entry record check",
+      "EXIT_CHECK": "Unloading, QC, amount",
+      "PASSING_OUT": "Barrier opens"
     },
     "state": {
       "IDLE": "Waiting for a vehicle",
@@ -774,7 +812,6 @@
     "matching": "Matching the crew's face…",
     "lookAtCamera": "Ask the crew to look at the camera",
     "match": "Match: {name}",
-    "faceScores": "score {score} · live {live}",
     "vehicle": "Vehicle",
     "notIdentified": "Not identified yet",
     "flow": "Flow",

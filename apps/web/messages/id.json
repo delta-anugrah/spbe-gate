@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "NEXIO SPBE Gate",
+    "title": "PERTA PAS SPBE Gate",
     "description": "Gate otomatis SPBE: plat, tag RFID, wajah awak, dokumen"
   },
   "notFound": {
@@ -30,7 +30,6 @@
   },
   "shell": {
     "pages": "Halaman",
-    "logo": "SG",
     "database": "Database",
     "faceCamera": "Kamera wajah",
     "wib": "WIB",
@@ -63,12 +62,13 @@
       "gateLive": "Gate langsung",
       "devGrants": "Hak Akses",
       "devRoles": "Peran",
-      "devPcs": "Aktivasi PC"
+      "devPcs": "Aktivasi PC",
+      "devGateSettings": "Setelan Gate"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
     "toLight": "Mode terang",
-    "maker": "NEXIO"
+    "maker": "PERTA PAS"
   },
   "camera": {
     "camera": "Kamera",
@@ -207,6 +207,34 @@
     "save": "Simpan {count} perubahan",
     "saving": "Menyimpan…",
     "saved": "Hak akses disimpan"
+  },
+  "gateSettingsPage": {
+    "title": "Setelan Gate",
+    "subtitle": "Pemeriksaan tambahan di luar gate. Mati: gate hanya mencatat siapa lewat dan jam berapa",
+    "doc_check": {
+      "label": "Cek dokumen SPA / LO",
+      "hint": "Kendaraan harus punya dokumen aktif untuk masuk. Menampilkan menu Dokumen."
+    },
+    "cargo_check": {
+      "label": "Cek muatan di checklist",
+      "hint": "Checklist gate keeper juga menanyakan segel (skid tank) atau jumlah tabung (truk agen), bukan hanya APD."
+    },
+    "exit_check": {
+      "label": "Cek keluar (bongkar, QC, jumlah)",
+      "hint": "Gate keluar menunggu data bongkar atau QC dan jumlah GR/GI. Menampilkan menu Proses."
+    },
+    "kir_check": {
+      "label": "Cek masa berlaku KIR",
+      "hint": "Kendaraan dengan KIR lewat tanggal ditahan dulu (bisa diizinkan dengan alasan). Menampilkan kolom dan isian KIR di halaman Kendaraan."
+    },
+    "live_gate": {
+      "label": "Alat gate sudah terpasang",
+      "hint": "Menampilkan menu Gate langsung (gate tanpa tombol simulasi). Biarkan mati selama demo; menu Gate tetap memakai simulasi."
+    },
+    "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "Setelan gate disimpan"
   },
   "companyKind": {
     "TRANSPORTER": "Transportir",
@@ -515,7 +543,8 @@
     "removed": "Kendaraan {plate} dihapus",
     "edit": "Ubah data",
     "editTitle": "Ubah data {plate}",
-    "editHint": "Kendaraan diblokir ditahan di gate. KIR yang lewat tanggalnya juga ditahan (bisa diizinkan dengan alasan). Kapasitas boleh kosong.",
+    "editHint": "Kendaraan diblokir ditahan di gate. Kapasitas boleh kosong.",
+    "kirHint": "KIR yang lewat tanggalnya juga ditahan (bisa diizinkan dengan alasan).",
     "status": "Status",
     "statusActive": "Aktif",
     "kir": "KIR berlaku sampai",
@@ -738,11 +767,20 @@
     "step": {
       "IDENTIFYING": "Identifikasi",
       "DOC_CHECK": "Dokumen",
-      "FACE_CHECK": "Wajah awak",
+      "FACE_CHECK": "Face ID Driver",
       "CHECKLIST": "Checklist",
-      "PASSING": "Palang",
+      "PASSING": "Gerbang",
       "VISIT_CHECK": "Kunjungan",
       "EXIT_CHECK": "Cek keluar"
+    },
+    "stepHint": {
+      "IDENTIFYING": "RFID dan plat kendaraan",
+      "DOC_CHECK": "SPA / LO",
+      "FACE_CHECK": "Wajah driver",
+      "PASSING": "Checklist dan palang",
+      "VISIT_CHECK": "Cek data masuk",
+      "EXIT_CHECK": "Bongkar, QC, jumlah",
+      "PASSING_OUT": "Palang buka"
     },
     "state": {
       "IDLE": "Menunggu kendaraan",
@@ -774,7 +812,6 @@
     "matching": "Mencocokkan wajah awak…",
     "lookAtCamera": "Minta awak melihat ke kamera",
     "match": "Cocok: {name}",
-    "faceScores": "skor {score} · live {live}",
     "vehicle": "Kendaraan",
     "notIdentified": "Belum dikenali",
     "flow": "Alur",

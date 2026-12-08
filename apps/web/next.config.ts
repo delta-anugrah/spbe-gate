@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: true,
   // The edge's Postgres driver runs on the server only; Next must not bundle it.
   serverExternalPackages: ["pg"],
+  // dev only: Next blocks its dev scripts on another host name, so 127.0.0.1 never hydrated (Abel 2026-12-08)
+  allowedDevOrigins: ["127.0.0.1"],
 };
 
 export default withNextIntl(nextConfig);

@@ -427,28 +427,34 @@ HINTS = {
 }
 
 
+GREEN = (0, 200, 0)  # BGR
+YELLOW = (0, 210, 255)
+
+
 def _label(a: FrameAnalysis, cfg: FaceConfig) -> str:
+    """What the box says: a fix to make, "Mendeteksi..." until good, then "Wajah terdeteksi".
+
+    No scores on the crew's screen; a failed liveness reads as still detecting (Abel 2026-12-08).
+    """
     if not a.valid:
         reason = a.quality.reason if a.quality else None
-        return HINTS.get(reason or "", reason or "")
-    return f"{'Siap' if a.live >= cfg.live_threshold else 'Bukan wajah asli?'} (live {a.live:.2f})"
+        return HINTS.get(reason or "", "Mendeteksi...")
+    return "Wajah terdeteksi" if a.live >= cfg.live_threshold else "Mendeteksi..."
 
 
 def _draw_face(img: Image, a: FrameAnalysis, cfg: FaceConfig) -> Image:
+    """The face box: green once good enough to match, yellow before; its label on a tab above."""
     view = img.copy()
-    if a.face is not None:
-        x, y, w, h = a.face.bbox
-        good = a.valid and a.live >= cfg.live_threshold
-        cv2.rectangle(view, (x, y), (x + w, y + h), (0, 200, 0) if good else (0, 140, 255), 3)
-        cv2.putText(
-            view,
-            _label(a, cfg),
-            (x, max(y - 10, 20)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (255, 255, 255),
-            2,
-        )
+    if a.face is None:
+        return view
+    x, y, w, h = a.face.bbox
+    colour = GREEN if a.valid and a.live >= cfg.live_threshold else YELLOW
+    cv2.rectangle(view, (x, y), (x + w, y + h), colour, 3)
+    label = _label(a, cfg)
+    (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+    top = max(y - th - base - 10, 0)
+    cv2.rectangle(view, (x - 1, top), (x + tw + 12, top + th + base + 10), colour, -1)
+    cv2.putText(view, label, (x + 6, top + th + 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
     return view
 
 

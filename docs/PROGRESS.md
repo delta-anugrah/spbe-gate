@@ -29,6 +29,73 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-08 · edge, web · tampilan gate untuk tablet, saklar Gate langsung
+
+**1. Result**
+
+- Latar halaman: truk dengan logo resmi Pertamina (SVG dari Wikimedia Commons "File:Pertamina Logo.svg").
+- Loading: logo PERTA PAS berdenyut seperti bpt (`Loading` di `apps/web/src/components/perta-pas-mark.tsx`, dipakai halaman Gate).
+- Merek: NEXIO diganti PERTA PAS (sidebar, login, judul tab), logo P merah-biru PERTA PAS seperti bpt, juga favicon.
+- Gate: tab IN-1/OUT-1 selebar halaman, detail kendaraan jadi kotak-kotak, tombol kamera di pojok kanan atas gambar kamera.
+- Gate (revisi 2): lajur masuk 3 langkah (Identifikasi, Face ID Driver, Gerbang; checklist APD di langkah Gerbang), kamera tanpa label LIVE/lajur, bingkai hijau/merah sesuai hasil, ikon kamera dicoret saat mati, panel kendaraan setinggi layar; kotak wajah kuning "Mendeteksi..." lalu hijau "Wajah terdeteksi" (edge).
+- Kotak wajah di kamera tanpa tulisan "Siap (live …)"; kartu "Cocok" tanpa skor dan live.
+- Gate: kendaraan selebar halaman, langkah satu baris dengan ikon status, detail di samping kamera, panel simulasi di bawah; baris Dokumen hilang bila cek dokumen mati.
+- Saklar baru `live_gate` ("Alat gate sudah terpasang", migrasi 0006 diubah): mati = menu Gate langsung disembunyikan.
+- Form memakai `method="post"` dan dev mengizinkan 127.0.0.1: sebelumnya di 127.0.0.1 halaman tidak hidup dan PIN terkirim di URL.
+- Saklar mati = hilang di semua layar: lajur kosong membaca saklar ulang tiap 5 detik (OUT tidak lagi menampilkan "Cek keluar"), kolom Dokumen (Logbook, Perusahaan) dan GR/GI (Logbook) ikut saklar.
+- Keterangan langkah Kunjungan di OUT: "Kunjungan terbuka" jadi "Cek data masuk".
+- Langkah Gerbang hijau begitu palang buka; tombol Masuk di login tetap mati setelah diklik.
+- Docs: FLOW-GATE, SPEC-EDGE, SPEC-DATA, STATUS, TODO (T-47, T-49), OPEN_QUESTIONS (#19, #20).
+
+**2. Tests**
+
+| Check                                                   | Result                                                                                 |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `make test-edge`                                        | pass: 379 (termasuk lajur kosong ikut saklar)                                          |
+| `make test-web-db`                                      | pass: 80/80                                                                            |
+| `npx vitest run src/app/logbook`                        | pass: 2 (kolom Logbook ikut saklar)                                                    |
+| Playwright lokal 1180x820                               | pass: tombol Masuk mati setelah klik; Logbook dan Perusahaan tanpa kolom Dokumen/GR-GI |
+| `make test`                                             | pass kecuali `packages/core/src/http/ssrf.test.ts` (gagal sejak sebelumnya)            |
+| `make lint typecheck check-docs`                        | pass                                                                                   |
+| Playwright lokal 768x1024, 1024x768, 1180x820, 1440x900 | pass: tanpa scroll ke samping, langkah dan detail terbaca                              |
+| `make e2e`                                              | belum dijalankan                                                                       |
+
+**3. Needed from you**
+
+- Tes manual di tablet.
+
+## 2026-12-07 · edge, web · gate fokus: cek dokumen, muatan dan cek keluar di balik saklar
+
+**1. Result**
+
+- Mas Samuel: gate fokus ke siapa lewat dan kapan. Tabel `gate_settings` (migrasi 0006): `doc_check`, `cargo_check`, `exit_check`, `kir_check`, tidak ada baris = mati (bawaan).
+- Masuk: RFID + plat → wajah → APD → palang; keluar: RFID + plat → kunjungan terbuka → palang. Kode alur lengkap tetap ada.
+- Developer > Setelan Gate (halaman /developer/setelan-gate, API GET/PUT /api/gate-settings, audit `GATE_SETTINGS`); berlaku untuk kendaraan berikutnya.
+- Menu Dokumen dan Proses disembunyikan selama saklarnya mati; tablet menyembunyikan langkah dokumen dan cek keluar, checklist hanya APD.
+- Halaman Masuk: tombol tidak lagi mati saat Chrome mengisi kode dan PIN otomatis; nilai dibaca dari form saat dikirim, aturan PIN 4-8 angka dicek browser (`apps/web/src/app/login/page.tsx`).
+- KIR (Abel): dimatikan dulu lewat saklar `kir_check`; KIR lewat tanggal tidak ditahan, kolom dan isian KIR di Kendaraan disembunyikan, tanggal tersimpan tetap ada.
+- Docs: FLOW-GATE (diagram aktif + lengkap, draw.io), ARCHITECTURE (diagram cara kerja baru), SPEC-EDGE, SPEC-DATA, STATUS, DOCS-MAP, CLAUDE.md.
+
+**2. Tests**
+
+| Check                                              | Result                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                   | pass: 378 (2 skenario baru `focus_*`, 1 tes saklar KIR)                                                                                                                                                                                                                                                                           |
+| `make test-web-db`                                 | pass: 80/80                                                                                                                                                                                                                                                                                                                       |
+| `make test`                                        | pass kecuali `packages/core/src/http/ssrf.test.ts` (sudah gagal sebelum perubahan ini, DNS lokal)                                                                                                                                                                                                                                 |
+| `make lint typecheck web-build`                    | pass                                                                                                                                                                                                                                                                                                                              |
+| `make e2e`                                         | pass: 39 (port agen palsu 3199 dipakai proses lain, dijalankan di 3198 lalu dikembalikan)                                                                                                                                                                                                                                         |
+| QA lokal di browser (edge + web build, DB sendiri) | pass: saklar mati semua, masuk langsung ke checklist APD lalu palang buka, keluar langsung palang buka, logbook mencatat jam masuk dan keluar; KIR habis: saklar mati lolos ke checklist dan kolom KIR hilang, saklar nyala HOLD `KIR_EXPIRED` dan kolom tampil; migrasi 0006 diturunkan lalu dinaikkan lagi; tanpa error console |
+
+**3. Needed from you**
+
+- Tidak ada.
+
+**4. Next**
+
+- Foto saat override (kolom `photo_ref` ada, belum diisi).
+- Saklar lain yang perlu diatur Developer tanpa ubah kode (mis. `enforcement`).
+
 ## 2026-12-01 · edge, web · API lokal ke agen-lokasi berbahasa Inggris
 
 **1. Result**

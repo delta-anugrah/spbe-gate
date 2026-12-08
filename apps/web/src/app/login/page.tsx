@@ -4,13 +4,12 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormPanel } from "@/components/form-panel";
-import { TextInput } from "@/components/inputs";
 import { Notice } from "@/components/notice";
 import { edge } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 
-const PIN_MIN = 4; // the edge's rule too (server/sign-in.ts)
+const PIN_RULE = "[0-9]{4,8}"; // the edge's rule too (server/sign-in.ts)
 const HOME = "/gate"; // a role without Gate is sent on to its first page by the proxy
 
 /** Where to go once signed in: the page asked for, when it is one of this site's. */
@@ -19,49 +18,71 @@ function nextPage(): string {
   return /^\/(?![/\\])/.test(next) ? next : HOME;
 }
 
+/** A field as the form holds it, not the state: Chrome's autofill shows a value before the page sees it. */
+function field(form: HTMLFormElement, name: string): string {
+  const value = new FormData(form).get(name);
+  return typeof value === "string" ? value : "";
+}
+
+/** The code, the PIN and Masuk; read from the form at submit. */
+function LoginFields({ busy }: { busy: boolean }) {
+  const t = useTranslations("login");
+  return (
+    <>
+      <input
+        type="text"
+        name="code"
+        autoComplete="off"
+        placeholder={t("codePlaceholder")}
+        aria-label={t("code")}
+        required
+      />
+      <input
+        type="password"
+        name="pin"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder={t("pin")}
+        aria-label={t("pin")}
+        pattern={PIN_RULE}
+        title={t("hint")}
+        required
+      />
+      <button type="submit" className="primary">
+        {busy ? t("signingIn") : t("signIn")}
+      </button>
+    </>
+  );
+}
+
 /** Masuk: the staff's code and PIN; a session lasts one shift (8 hours). */
 export default function LoginPage() {
   const t = useTranslations("login");
   const shell = useTranslations("shell");
   const { errorText } = useReasonText();
-  const [code, setCode] = useState("");
-  const [pin, setPin] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const { saving, submit } = useSubmit((e) => setNotice(errorText(e)));
-  const signIn = () =>
+  const [leaving, setLeaving] = useState(false); // signed in: the button stays off while the next page loads
+  const signIn = (form: HTMLFormElement) =>
     submit(async () => {
-      await edge.login(code, pin);
+      await edge.login(field(form, "code"), field(form, "pin"));
+      setLeaving(true);
       window.location.assign(nextPage());
     });
+  const busy = saving || leaving;
   return (
     <main className="view login">
       <h1 className="login-brand">
         <span>{shell("maker")}</span> {shell("app")}
       </h1>
       <Notice text={notice} />
-      <FormPanel title={t("title")} hint={t("hint")} saving={saving} onSubmit={() => void signIn()}>
-        <TextInput
-          name="code"
-          placeholder={t("codePlaceholder")}
-          aria-label={t("code")}
-          value={code}
-          onValue={setCode}
-          required
-        />
-        <input
-          type="password"
-          name="pin"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder={t("pin")}
-          aria-label={t("pin")}
-          value={pin}
-          onChange={(e) => setPin(e.target.value)}
-          required
-        />
-        <button type="submit" className="primary" disabled={!code.trim() || pin.length < PIN_MIN}>
-          {saving ? t("signingIn") : t("signIn")}
-        </button>
+      <FormPanel
+        title={t("title")}
+        hint={t("hint")}
+        saving={busy}
+        onSubmit={(form) => void signIn(form)}
+      >
+        <LoginFields busy={busy} />
       </FormPanel>
     </main>
   );

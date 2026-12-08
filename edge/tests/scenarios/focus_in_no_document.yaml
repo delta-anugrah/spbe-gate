@@ -1,0 +1,20 @@
+name: focus_in_no_document
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+full_flow: false # the gate alone: no SPA needed, the checklist asks APD only
+start: "2026-12-01T03:00:00Z" # the SPA ran out on 30 November
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 0.5, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  - { at: 2.0, face: { crew_id: "AMT-001", score: 0.62, live_score: 0.97 } }
+  - { at: 4.0, tablet.checklist: { apd_ok: true } }
+  - { at: 6.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: RECEIVING }
+  holds: []
+  flags: []
+  outcome: PASSED

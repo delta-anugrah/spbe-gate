@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canRetryFace, faceShown, identifying, stepOf } from "./steps";
+import { canRetryFace, faceShown, identifying, stepOf, stepsOf } from "./steps";
 
 describe("canRetryFace", () => {
   it("offers a new face check only for the holds the edge takes it for", () => {
@@ -11,19 +11,45 @@ describe("canRetryFace", () => {
   });
 });
 
+const FULL = { doc_check: true, exit_check: true };
+
 describe("stepOf", () => {
   it("lights the step a lane IN is at, the barrier for OPENING and none when idle", () => {
-    expect(stepOf({ direction: "IN", state: "FACE_CHECK", hold: null })).toBe(2);
-    expect(stepOf({ direction: "IN", state: "OPENING", hold: null })).toBe(4);
-    expect(stepOf({ direction: "IN", state: "IDLE", hold: null })).toBe(-1);
+    expect(stepOf({ ...FULL, direction: "IN", state: "FACE_CHECK", hold: null })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "OPENING", hold: null })).toBe(3);
+    expect(stepOf({ ...FULL, direction: "IN", state: "CHECKLIST", hold: null })).toBe(3);
+    expect(stepOf({ ...FULL, direction: "IN", state: "IDLE", hold: null })).toBe(-1);
   });
 
   it("shows a HOLD at the step it stopped", () => {
-    expect(stepOf({ direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(1);
-    expect(stepOf({ direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
-    expect(stepOf({ direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
-    expect(stepOf({ direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
-    expect(stepOf({ direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(1);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
+    expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
+    expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "CHECKLIST_TIMEOUT" })).toBe(3);
+  });
+});
+
+describe("stepsOf and stepOf with the optional checks off", () => {
+  const GATE_ONLY = { doc_check: false, exit_check: false };
+
+  it("leaves out the document and exit steps", () => {
+    expect(stepsOf({ ...GATE_ONLY, direction: "IN" })).toEqual([
+      "IDENTIFYING",
+      "FACE_CHECK",
+      "PASSING",
+    ]);
+    expect(stepsOf({ ...GATE_ONLY, direction: "OUT" })).toEqual([
+      "IDENTIFYING",
+      "VISIT_CHECK",
+      "PASSING",
+    ]);
+  });
+
+  it("shows a KIR hold at the identity step, the document step being gone", () => {
+    expect(stepOf({ ...GATE_ONLY, direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(0);
+    expect(stepOf({ ...GATE_ONLY, direction: "IN", state: "FACE_CHECK", hold: null })).toBe(1);
   });
 });
 

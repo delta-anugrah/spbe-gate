@@ -172,6 +172,7 @@ IDENTIFYING  kumpulkan RFID (EPC, RSSI terbaik) + voting plat ANPR
     loop clear sebelum resolve → IDLE (kendaraan mundur)
 
 DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRUCK
+  KIR lewat tanggal → HOLD(KIR_EXPIRED), hanya bila kir_check hidup (bisa diizinkan)
   RECEIVING: cari dokumen SPA status OPEN, site cocok, vehicle cocok, now ∈ [valid_from, valid_to]
   DISPATCH : cari LO status OPEN, agent = vehicle.agent, now ∈ valid, belum terpakai
   0 dokumen  → HOLD(DOC_NOT_FOUND)
@@ -189,7 +190,7 @@ FACE_CHECK  publish face/request dengan kandidat:
 
 CHECKLIST  tunggu POST tablet /checklist (timeout checklist_s → HOLD(CHECKLIST_TIMEOUT))
   apd_ok=false atau (RECEIVING & seal_ok=false) → REJECTED(CHECKLIST_FAIL)
-  RECEIVING wajib foto segel
+  RECEIVING wajib foto segel (belum dibangun; hanya bila `cargo_check` hidup)
   ok → OPENING
 
 OPENING   buat Visit(state=IN_SITE), publish barrier open → PASSING
@@ -203,9 +204,26 @@ HOLD(code)  publish alert, tablet tampil tombol IZINKAN / TOLAK
 REJECTED  catat attempt, palang tetap tutup, tunggu loop clear → IDLE
 ```
 
+**Saklar `gate_settings`** (migrasi 0006, Developer > Setelan Gate; tidak ada baris = mati, bawaan sejak
+2026-12-07). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
+untuk kendaraan berikutnya; lajur yang IDLE membacanya ulang tiap 5 detik (`SWITCHES_EVERY`), jadi langkah di tablet
+langsung ikut sebelum kendaraan datang:
+
+- `doc_check` mati: DOC_CHECK hanya memeriksa KIR (bila `kir_check` hidup), tanpa mencari dokumen (tidak ada `DOC_NOT_FOUND`), visit tanpa dokumen.
+- `cargo_check` mati: CHECKLIST hanya `apd_ok`; `seal_ok` / `qty_ok` diabaikan.
+- `exit_check` mati (lane OUT): visit ditemukan → langsung OPENING, tanpa `UNLOADING_INCOMPLETE`, `QC_MISSING`,
+  `QTY_MISMATCH` dan tanpa Transaction GR/GI; visit ditutup dengan jam keluar.
+- `kir_check` mati: KIR lewat tanggal tidak jadi `KIR_EXPIRED`; halaman Kendaraan menyembunyikan kolom dan isian KIR
+  (tanggal yang tersimpan tetap ada).
+- `live_gate` mati: hanya web, menu Gate langsung disembunyikan (demo memakai simulasi di Gate); edge tidak membacanya.
+
+Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati.
+Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.ts`): Logbook tanpa kolom Dokumen (`doc_check` mati) dan GR/GI
+(`exit_check` mati), Perusahaan tanpa kolom Dokumen (`doc_check` mati).
+
 **Mode `enforcement: warn`**: HOLD karena `ANPR_MISS`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `FACE_*`,
 `LIVENESS_FAIL`, `NO_ENROLLED_CREW` TIDAK berhenti — dicatat sebagai flag dan lanjut. Yang tetap HOLD
-di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), `DOC_NOT_FOUND`. Checklist tetap wajib.
+di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), `DOC_NOT_FOUND` (bila `doc_check` hidup). Checklist tetap wajib.
 
 ### 4.2 State — lane OUT
 
@@ -343,7 +361,7 @@ kurva ROC (PNG), per embedder (`sface`, `arcface_onnx` jika ada). Dipakai untuk 
 
 Dua layanan menjawab di bawah /api pada PC edge (ADR 0001): baris bertanda **web** dilayani web app (`apps/web/src/server`, Next.js, SQL langsung ke Postgres edge); sisanya dilayani service proses (`edge/spbe_edge/api/`, FastAPI), dan web app meneruskannya ke sana.
 
-Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2) → cookie sesi bertanda tangan HMAC (8 jam, httpOnly, SameSite=Strict). Proxy memeriksa sesi dan peran setiap request; untuk /api juga ke DB, jadi petugas yang dinonaktifkan langsung tertolak (401 `NOT_SIGNED_IN`, 403 `NOT_ALLOWED`). Role dan haknya dari tabel `roles` + `role_permissions` (`apps/web/src/server/permissions.ts`, cache di memori yang dihapus `clearGrantsCache()`): tiap fitur di `apps/web/src/lib/features.ts` punya halaman, pola API baca dan tulis; `VIEW` = halaman + baca, `EDIT` = juga tulis; API yang tidak dimiliki fitur mana pun hanya untuk `DEVELOPER` (semua fitur, di kode); fitur Hak Akses, Peran, Aktivasi PC hanya Developer. Terbuka untuk petugas yang masuk, apa pun haknya: halaman / dan /akun; API /api/auth/(me|logout|pin) dan /api/health. Halaman yang tidak boleh dibuka dialihkan ke halaman pertama yang boleh dibuka role itu. Isi awal: `GATE_KEEPER` (gate, gate langsung, proses, uji wajah, plat; logbook lihat), `SITE_SUPERVISOR` (semua selain menu Developer). Proxy meneruskan id petugas ke layanan proses di header `x-staff-id`; header itu dari klien dibuang. Supervisor pertama (SPV-001) dari `SUPERVISOR_PIN` selama belum ada supervisor.
+Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2) → cookie sesi bertanda tangan HMAC (8 jam, httpOnly, SameSite=Strict). Proxy memeriksa sesi dan peran setiap request; untuk /api juga ke DB, jadi petugas yang dinonaktifkan langsung tertolak (401 `NOT_SIGNED_IN`, 403 `NOT_ALLOWED`). Role dan haknya dari tabel `roles` + `role_permissions` (`apps/web/src/server/permissions.ts`, cache di memori yang dihapus `clearGrantsCache()`): tiap fitur di `apps/web/src/lib/features.ts` punya halaman, pola API baca dan tulis; `VIEW` = halaman + baca, `EDIT` = juga tulis; API yang tidak dimiliki fitur mana pun hanya untuk `DEVELOPER` (semua fitur, di kode); fitur Hak Akses, Peran, Setelan Gate, Aktivasi PC hanya Developer; menu Dokumen, Proses dan Gate langsung hilang selama saklar `doc_check` / `exit_check` / `live_gate` mati (`SWITCHED`, halaman tetap bisa dibuka lewat URL). Terbuka untuk petugas yang masuk, apa pun haknya: halaman / dan /akun; API /api/auth/(me|logout|pin) dan /api/health. Halaman yang tidak boleh dibuka dialihkan ke halaman pertama yang boleh dibuka role itu. Isi awal: `GATE_KEEPER` (gate, gate langsung, proses, uji wajah, plat; logbook lihat), `SITE_SUPERVISOR` (semua selain menu Developer). Proxy meneruskan id petugas ke layanan proses di header `x-staff-id`; header itu dari klien dibuang. Supervisor pertama (SPV-001) dari `SUPERVISOR_PIN` selama belum ada supervisor.
 
 | Method                            | Path                                                                                                                                                                          | Fungsi                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -363,7 +381,7 @@ Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2
 | POST                              | `/crews/{id}/enroll`                                                                                                                                                          | ambil N frame dari kamera lane tertentu / upload foto                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | GET/POST/PUT/DELETE               | /crews, `/crews/{id}`, `/crews/{id}/consent`, `/crews/{id}/face`                                                                                                              | edge-lokal sampai crew datang dari pusat (sync): daftar, tambah, hapus crew (soft delete; template wajah dihapus permanen), izin biometrik (cabut = wajah dihapus), hapus wajah                                                                                                                                                                                                                                                                                                |
 | GET/POST/PUT/DELETE **web**       | /vehicles, `/vehicles/{id}/tag` `{epc}`, `/vehicles/{id}`                                                                                                                     | edge-lokal sampai master data datang dari pusat (sync): daftar kendaraan (plat dinormalisasi ke format plat Indonesia, perusahaan sesuai jenis), pasang/ganti tag RFID (tag lama jadi `REVOKED`), hapus (soft delete, tag dicabut; plat dan tag bisa didaftarkan lagi)                                                                                                                                                                                                         |
-| PATCH/DELETE **web**              | `/vehicles/{id}` `{status, kir_valid_until, capacity}`, `/vehicles/{id}/tag`                                                                                                  | ubah data: status ACTIVE atau BLOCKED (BLOCKED ditahan gate), KIR berlaku sampai (tanggal WIB; lewat = `KIR_EXPIRED`), kapasitas (kg skid tank, tabung utuh truk agen; pecahan = 422); DELETE tag = tag aktif hilang (`LOST`, tidak dikenali gate; tanpa tag aktif = 409 `NO_ACTIVE_TAG`)                                                                                                                                                                                      |
+| PATCH/DELETE **web**              | `/vehicles/{id}` `{status, kir_valid_until, capacity}`, `/vehicles/{id}/tag`                                                                                                  | ubah data: status ACTIVE atau BLOCKED (BLOCKED ditahan gate), KIR berlaku sampai (tanggal WIB; lewat = `KIR_EXPIRED` bila `kir_check` hidup), kapasitas (kg skid tank, tabung utuh truk agen; pecahan = 422); DELETE tag = tag aktif hilang (`LOST`, tidak dikenali gate; tanpa tag aktif = 409 `NO_ACTIVE_TAG`)                                                                                                                                                               |
 | GET/POST                          | /lanes, `/lanes/{lane}`, `/lanes/{lane}/arrive`, `/rfid {epc}`, `/plate {plate}`, `/checklist {apd_ok, seal_ok?, qty_ok?}`, `/override {action, reason}`, /retry-face, /leave | lane IN (§4.1) dijalankan edge (`edge/spbe_edge/orchestrator/controller.py`, di atas bus). Sampai driver device ada (M7): tablet melaporkan loop (arrive/leave), tag RFID (reader meja atau diketik) dan plat bila ANPR meleset; palang disimulasikan; timeout jalan di jam edge                                                                                                                                                                                               |
 | POST                              | `/lanes/{lane}/plate-photo` (multipart `photo`)                                                                                                                               | simulasi kamera ANPR: foto truk dibaca seperti satu frame kamera (`read_frame`), plat masuk ke lajur seperti hasil ANPR; lajur idle = kendaraan datang. Foto tidak disimpan. 422 `NO_PLATE_IN_PHOTO` / `BAD_IMAGE`, 409 `NOT_IDENTIFYING`, 503 `NO_ANPR_MODELS`                                                                                                                                                                                                                |
 | GET/POST                          | `/lanes/{lane}/exit-qty {qty?}`, `/lanes/{lane}/recheck`                                                                                                                      | lane OUT (§4.2, `edge/spbe_edge/orchestrator/lane_out.py`): truk agen wajib jumlah tabung isi (beda dari LO → `QTY_MISMATCH`), skid tank boleh kg terukur (kosong = qty SPA, OQ #14); `recheck` mengulang cek visit setelah `UNLOADING_INCOMPLETE`/`QC_MISSING`/`NO_OPEN_VISIT`. Lewat: visit `COMPLETED`, transaksi GR/GI (qty, qty_document, variance), dokumen `CONSUMED`                                                                                                   |
@@ -438,7 +456,8 @@ expect:
   flags: []
 ```
 
-Selain contoh di atas, skenario boleh memakai `enforcement`, `start` (waktu mulai jam palsu), given.inside
+Selain contoh di atas, skenario boleh memakai `enforcement`, `full_flow` (bawaan true; false mematikan semua saklar
+`gate_settings`), `start` (waktu mulai jam palsu), given.inside
 (kendaraan yang sudah di dalam, dengan bongkar atau QC tercatat), langkah tablet.override, tablet.exit_qty,
 tablet.recheck, tablet.retry_face dan barrier (perintah langsung ke driver IO), dan expect `holds`, `outcome`,
 `transaction`, `alerts`. Langkah face memakai kode crew; runner menjawab seperti service face. Runner:
@@ -448,4 +467,4 @@ Skenario wajib (folder `edge/tests/scenarios/`):
 `receiving_happy`, `dispatch_happy`, `exit_receiving_happy`, `exit_dispatch_happy`,
 `anpr_miss_warn`, `plate_rfid_mismatch_override_allow`, `vehicle_unknown_reject`, `doc_expired_hold`,
 `face_mismatch_block`, `liveness_fail_block`, `face_timeout_warn`, `checklist_fail`, `vehicle_reverses`,
-`exit_qty_mismatch`, `exit_no_open_visit`, `barrier_close_blocked_by_loop`, `offline_then_sync`.
+`exit_qty_mismatch`, `exit_no_open_visit`, `barrier_close_blocked_by_loop`, `offline_then_sync`, `focus_in_no_document`, `focus_exit_no_unloading`.

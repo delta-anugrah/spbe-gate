@@ -209,10 +209,12 @@ html[data-sidebar="folded"] {
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  background: var(--brand);
-  color: var(--brand-ink);
-  font-weight: 800;
+  background: #fff; /* the PERTA PAS mark is red and blue: always on white */
   box-shadow: 0 6px 16px rgba(2, 91, 176, 0.28);
+}
+.brand .logo svg {
+  width: 30px;
+  height: 30px;
 }
 .brand-name {
   display: flex;
@@ -619,6 +621,83 @@ input[type="range"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* the vehicle at the gate: details and the form beside the face camera, stacked on a narrow screen */
+.lane-body {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 1000px) {
+  .lane-body.with-face {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
+}
+/* the vehicle's facts: tiles, two or more a row, the plate and the notes across */
+.kv-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.kv-item {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.kv-item.wide {
+  grid-column: 1 / -1;
+}
+.kv-item dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.kv-item dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* the gate: the vehicle full width, the device simulation under it */
+.stack {
+  display: grid;
+  gap: 16px;
+}
+/* the vehicle panel fills the screen: its body (details beside the camera) takes the height left,
+   an empty lane says so in the middle */
+.lane-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 250px);
+}
+.lane-panel .lane-body {
+  flex: 1;
+}
+.lane-panel.idle .lane-state {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+}
+.lane-panel.idle .lane-body {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .lane-body.with-face {
+    align-items: stretch;
+  }
+  .lane-body.with-face .gate-face,
+  .lane-body.with-face .gate-face .viewer {
+    height: 100%;
+  }
+  .lane-body.with-face .gate-face .viewer {
+    min-height: 320px;
+  }
+}
 .notice {
   margin: 0;
   padding: 12px 18px;
@@ -652,8 +731,35 @@ input[type="range"] {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
   color: #cbd5e1;
+}
+.cam-icon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.viewer .empty .cam-icon {
+  width: 44px;
+  height: 44px;
+  opacity: 0.7;
+}
+/* the camera's on/off in the viewer's corner: small, icon and word */
+.cam-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.overlay-action .cam-switch {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
 }
 .overlay-top {
   position: absolute;
@@ -662,6 +768,12 @@ input[type="range"] {
   right: 14px;
   display: flex;
   gap: 8px;
+}
+.overlay-action {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
 }
 .overlay-bottom {
   position: absolute;
@@ -823,6 +935,15 @@ fieldset {
   gap: 8px;
   margin-bottom: 14px;
 }
+/* the gate's lanes: one full-width row of equal tabs */
+.choices.lanes {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.choices.lanes button {
+  min-height: 48px;
+}
 .choices button[aria-pressed="true"] {
   background: var(--brand-tint);
   border-color: var(--brand);
@@ -978,31 +1099,74 @@ label.check input {
 
 /* ---- gate lane: the steps, the state, a HOLD, the vehicle's details ---- */
 .steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0 0 12px;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column; /* always one row: the steps read left to right, even on a portrait tablet */
+  gap: 8px;
+  margin: 0 0 14px;
   padding: 0;
   list-style: none;
 }
 .steps li {
-  padding: 6px 12px;
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
   background: var(--panel2);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   font-weight: 700;
+}
+.step-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+.step-text small {
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.steps svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* a narrow lane panel (portrait tablet): the icon over the name, so no name runs out of its box */
+@media (max-width: 1000px) {
+  .steps li {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 4px;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .step-text small {
+    display: none;
+  }
 }
 .steps li.done {
   background: var(--ok-bg);
+  border-color: var(--ok);
   color: var(--ok);
 }
 .steps li.now {
-  background: var(--brand-tint);
-  color: var(--brand);
+  background: var(--warn-bg);
+  border-color: var(--warn);
+  color: var(--warn);
 }
 .steps li.stop {
   background: var(--bad-bg);
+  border-color: var(--bad);
   color: var(--bad);
 }
 .lane-state {
@@ -1049,11 +1213,22 @@ label.check input {
 } /* a dt/dd pair keyed for React, laid out as if it were not there */
 /* the gate: the crew's face beside the checklist, small enough to keep the form on screen */
 .gate-face {
-  margin-bottom: 14px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
 }
 .gate-face .viewer {
+  width: 100%;
+  border: 3px solid transparent;
+  transition: border-color 0.2s ease;
   aspect-ratio: auto;
-  height: clamp(220px, 34vh, 340px);
+  height: clamp(260px, 50vh, 560px);
+}
+.gate-face.ok .viewer {
+  border-color: var(--ok);
+}
+.gate-face.bad .viewer {
+  border-color: var(--bad);
 }
 .gate-face .verdict {
   padding: 8px 12px;
@@ -1514,4 +1689,34 @@ th[aria-sort="descending"] .sort-icon .down {
 .theme-choice h3 {
   margin: 16px 0 8px;
   font-size: 1rem;
+}
+
+/* loading: the PERTA PAS mark breathing, as bpt's bpt-memuat and bpt-denyut */
+.memuat {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 72px 0;
+  color: var(--muted);
+}
+.memuat svg {
+  width: 64px;
+  height: 64px;
+  animation: denyut 1.2s ease-in-out infinite;
+}
+@keyframes denyut {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memuat svg {
+    animation: none;
+  }
 }

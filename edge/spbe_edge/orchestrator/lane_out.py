@@ -38,6 +38,8 @@ class LaneOut(LaneIn):
         if visit is None:  # an allow lets it out without a visit to close
             return self._stop(now, "NO_OPEN_VISIT", State.OPENING)
         self.visit, self.document = visit, visit.document
+        if not self.rules.exit_check:  # the gate only records the time out
+            return self._go(now, State.OPENING)
         if visit.flow == "RECEIVING" and not visit.unloading_done:
             return self._stop(now, "UNLOADING_INCOMPLETE", State.EXIT_CHECK)
         if visit.flow == "DISPATCH" and not visit.qc_done:
