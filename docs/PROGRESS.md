@@ -51,20 +51,20 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                                                   | Result                                                                                 |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `make test-edge`                                        | pass: 379 (termasuk lajur kosong ikut saklar)                                          |
-| `make test-web-db`                                      | pass: 80/80                                                                            |
-| `npx vitest run src/app/logbook`                        | pass: 2 (kolom Logbook ikut saklar)                                                    |
-| Playwright lokal 1180x820                               | pass: tombol Masuk mati setelah klik; Logbook dan Perusahaan tanpa kolom Dokumen/GR-GI |
-| `make test`                                             | pass kecuali `packages/core/src/http/ssrf.test.ts` (gagal sejak sebelumnya)            |
-| `make lint typecheck check-docs`                        | pass                                                                                   |
-| Playwright lokal 768x1024, 1024x768, 1180x820, 1440x900 | pass: tanpa scroll ke samping, langkah dan detail terbaca                              |
-| `make e2e`                                              | belum dijalankan                                                                       |
+| Check                                                   | Result                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                        | pass: 379 (termasuk lajur kosong ikut saklar)                                                                                                                       |
+| `make test-web-db`                                      | pass: 80/80                                                                                                                                                         |
+| `npx vitest run src/app/logbook`                        | pass: 2 (kolom Logbook ikut saklar)                                                                                                                                 |
+| Playwright lokal 1180x820                               | pass: tombol Masuk mati setelah klik; Logbook dan Perusahaan tanpa kolom Dokumen/GR-GI                                                                              |
+| `make test`                                             | pass kecuali `packages/core/src/http/ssrf.test.ts` (gagal sejak sebelumnya)                                                                                         |
+| `make lint typecheck check-docs`                        | pass                                                                                                                                                                |
+| Playwright lokal 768x1024, 1024x768, 1180x820, 1440x900 | pass: tanpa scroll ke samping, langkah dan detail terbaca                                                                                                           |
+| `make e2e`                                              | pass: 39 (port agen palsu sementara 3198, dikembalikan); tes Supervisor di Aktivasi PC kini mengizinkan 502 karena Gate memanggil edge yang tidak ada di e2e (T-31) |
 
 **3. Needed from you**
 
-- Tes manual di tablet.
+- Tes manual di tablet (TODO T-47); PR #21 merged ke `dev`.
 
 ## 2026-12-07 · edge, web · gate fokus: cek dokumen, muatan dan cek keluar di balik saklar
 
