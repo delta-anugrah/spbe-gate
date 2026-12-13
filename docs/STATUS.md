@@ -27,7 +27,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | M4 Edge API + web   | sebagian | API proses edge (wajah, plat, lane gate); data (kendaraan, dokumen, visit bongkar/QC, logbook) dan 18 halaman di web app Next.js; login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                                                  |
 | M5 Face             | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                                                          |
 | M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, publish `anpr` per pass. Belum: mode `camera_http`, model deteksi plat (YOLOX)                                                                                                                                              |
-| M7–M11              | belum    | driver hardware, sync, API pusat, dashboard, deploy                                                                                                                                                                                                                         |
+| M7–M11              | belum    | driver hardware, sync, API pusat, dashboard, deploy (M11 sebagian: installer PC SPBE `deploy/pc-spbe`, T-51)                                                                                                                                                                |
 
 ## Yang sudah jalan
 

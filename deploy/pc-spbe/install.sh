@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# Installs SPBE Gate on a PC SPBE (Ubuntu 24.04, systemd) for production (T-51). Run as root from a checkout of this
-# repo, after agen-lokasi's own install.sh (--spbe). Safe to run again: it rebuilds the app and keeps every secret.
-#   sudo deploy/pc-spbe/install.sh [--config <file>] [--kode <SPBE kode> --nama <SPBE nama>]
-# Steps: packages (PostgreSQL, libatomic1), Node and uv pinned and checksum-verified, the app built under
-# /opt/spbe-gate (root-owned), user spbegate, PostgreSQL role/DB by peer auth (no password), /etc/spbe-gate with
-# edge.env and web.env (0600 root: FACE_TEMPLATE_KEY and SESSION_SECRET made once, never replaced), a 0600 copy of
-# agen-lokasi's serah-token for spbegate, migrations, then the PC's identity: activation through agen-lokasi when it
-# is not activated yet, the SPBE kode and nama from the cloud's activation answer (asked here only when the cloud sent
-# none), and the Site plus the lanes of config.yaml in the DB. Last the services and, at a terminal, the first Developer.
-# --config: the filled-in config (lanes and devices); without it a first run puts the template in
-# /etc/spbe-gate/config.yaml and stops so the technician can fill it in.
+# Installs SPBE Gate on a PC SPBE for production (T-51), after agen-lokasi; usage: deploy/pc-spbe/README.md
 set -euo pipefail
 
 NODE_VERSION=""  # from .nvmrc
@@ -119,10 +109,13 @@ fi
 install -d -m 0750 -o "$USER_SVC" -g "$USER_SVC" "$DATA" "$DATA/data"
 
 langkah "Menyalin dan membangun aplikasi di $APP"
+# a clean copy each run, so no file a newer version dropped lingers; the gate is down until the restart below
+systemctl stop spbe-web spbe-edge 2>/dev/null || true
+rm -rf "$APP"
 install -d -m 0755 "$APP"
-# node_modules, .venv and the build are made here for this PC; edge/models is kept (copied below)
+# `._*`: a Mac copy's metadata files (one beside a model broke onnxruntime); node_modules, .venv, build made here
 tar -C "$SUMBER" --exclude=./.git --exclude='*/node_modules' --exclude=./node_modules --exclude='*/.venv' \
-  --exclude='*/.next' --exclude=./.devdata --exclude='*/.pgtest' --exclude='*/__pycache__' -cf - . \
+  --exclude='*/.next' --exclude=./.devdata --exclude='*/.pgtest' --exclude='*/__pycache__' --exclude='._*' -cf - . \
   | tar -C "$APP" --no-same-owner -xf -
 chown -R root:root "$APP"
 (cd "$APP" && CI=true HUSKY=0 pnpm install --frozen-lockfile --silent && pnpm --dir apps/web build >/dev/null)
@@ -141,11 +134,10 @@ chmod -R a+rX "$APP/edge/models"
 
 # ---------- /etc/spbe-gate ----------
 install -d -m 0750 -o root -g "$USER_SVC" "$ETC"
-# the edge (outbox) and the web (Aktivasi PC) both read the serah-token as spbegate; agen-lokasi's own stays 0600
-# pertapas. A rotated token needs this installer again.
+# edge and web read this 0600 spbegate copy of agen-lokasi's serah-token; rerun after rotating it
 install -m 0600 -o "$USER_SVC" -g "$USER_SVC" "$AGEN_ETC/serah-token" "$ETC/serah-token"
 
-TEMPLAT="$SUMBER/deploy/pc-spbe/config.yaml"
+TEMPLAT="$SUMBER/edge/config.example.yaml"
 if [ -n "$CONFIG" ]; then
   install -m 0640 -o root -g "$USER_SVC" "$CONFIG" "$ETC/config.yaml"
 elif [ ! -f "$ETC/config.yaml" ]; then
@@ -175,6 +167,7 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
 tulis_edge_env() {
   tulis_env "$ETC/edge.env" \
     "SPBE_CONFIG=$ETC/config.yaml" \
+    "SPBE_SERAH__TOKEN_FILE=$ETC/serah-token" \
     "SPBE_DB__URL=postgresql+asyncpg://$USER_SVC@/$DB?host=/var/run/postgresql" \
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
     "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}"
@@ -241,6 +234,11 @@ if [ -z "$KODE" ]; then
     read -r -p "Kode SPBE: " KODE
     read -r -p "Nama SPBE: " NAMA
   fi
+fi
+# the kode goes into edge.env, which is sourced: the same shape provision and agen-lokasi accept, checked here first
+if ! printf '%s' "$KODE" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._-]{0,39}'; then
+  echo "Kode SPBE tidak sah: huruf, angka, titik, garis bawah atau minus, maksimal 40." >&2
+  exit 1
 fi
 if [ -n "$SITE_CODE" ] && [ "$SITE_CODE" != BELUM-AKTIVASI ] && [ "$SITE_CODE" != "$KODE" ]; then
   echo "PC ini sudah dipasang untuk SPBE $SITE_CODE, bukan $KODE. Tidak diubah." >&2

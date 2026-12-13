@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · deploy · installer produksi PC SPBE, Site dan lajur dari aktivasi (T-51)
+
+**1. Result**
+
+- `deploy/pc-spbe/install.sh` memasang SPBE Gate di PC SPBE (Ubuntu 24.04) sebagai layanan systemd `spbe-edge` dan `spbe-web`, aman dijalankan ulang. Keempat temuan T-51: (1) Site + lajur dibuat di DB kosong oleh `python -m spbe_edge.provision`, kode dan nama SPBE dari jawaban aktivasi cloud (loket agen-lokasi `spbe`), lajur dari `lanes` di config; tanya manual hanya bila cloud tidak mengirim; (2) `libatomic1` dipasang; (3) `FACE_TEMPLATE_KEY` di edge.env (/etc/spbe-gate, 0600 root, `EnvironmentFile`), dibuat sekali dan tidak pernah diganti; (4) web dan edge jalan sebagai `spbegate` dan membaca salinan serah-token 0600 miliknya.
+- PostgreSQL lewat peer auth (tanpa sandi), Node/pnpm/uv dipatok versinya dan dicek checksum, `APP_ENV=prod`, `SUPERVISOR_PIN` kosong, Developer pertama ditanya di akhir.
+- Docs: deploy/pc-spbe/README.md (baru), README, TODO (T-51 selesai, T-52 baru, T-27).
+
+**2. Tests**
+
+| Check                                                                                                                                                                                                                                                                                                           | Result                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `make test-edge`                                                                                                                                                                                                                                                                                                | pass: 385, 11 skip (7 tes baru `edge/tests/test_provision.py`) |
+| `shellcheck -S warning deploy/pc-spbe/install.sh`                                                                                                                                                                                                                                                               | pass                                                           |
+| Ujung ke ujung di VM Multipass Ubuntu 24.04 arm64: agen-lokasi install, installer run 1 (berhenti minta isi lajur, exit 3), run 2 (aktivasi ke cloud.localhost lewat gerbang perangkat nginx, SPBE `UJI-T51` dari aktivasi, Site + IN-1/OUT-1, layanan), run 3 ulang (identitas dibaca lagi, Developer DEV-001) | pass                                                           |
+| Di VM: izin /etc/spbe-gate, `tag_check` nyala (0009), web baca status agen, truk masuk IN-1 (RFID + plat + checklist), visit + kendaraan + perusahaan sampai cloud (karantina 0)                                                                                                                                | pass                                                           |
+| Jalur tanya kode/nama manual (cloud lama tanpa `spbe`)                                                                                                                                                                                                                                                          | belum dites ujung ke ujung: cloud lokal sudah versi baru       |
+
+**3. Needed from you**
+
+- [ ] Rilis bpt (identitas SPBE di aktivasi) ke cloud dulu, lalu coba installer di PC SPBE asli (T-52).
+
+**4. Next**
+
+- T-27: rilis siap pakai (tanpa build ~5 menit di PC), backup, TLS.
+
 ## 2026-12-14 · edge · tukar tag RFID diblokir bawaan (migrasi 0009)
 
 **1. Result**
