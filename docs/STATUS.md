@@ -53,7 +53,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Gate masuk (lane IN-1)
 
 - **Fokus gate (2026-12-07, Mas Samuel):** pemeriksaan di luar gate (dokumen, segel / jumlah tabung di checklist,
-  cek keluar, masa berlaku KIR) dimatikan lewat saklar di Developer > **Setelan Gate** (`gate_settings`, migrasi 0006; semua mati
+  cek keluar, masa berlaku KIR) dimatikan lewat saklar di Developer > **Setelan Gate** (`gate_settings`, migrasi 0006; keempatnya mati
   bawaan). Alur aktif: RFID + plat → wajah → APD → palang; keluar: RFID + plat → kunjungan terbuka → palang, jam
   masuk dan keluar tercatat. Menu Dokumen dan Proses disembunyikan selama saklarnya mati. Alur lengkap di bawah ini
   tetap ada dan jalan lagi begitu saklarnya dinyalakan (`docs/FLOW-GATE.md`).
