@@ -8,15 +8,16 @@ Code Draw.io Integration).
 ## Saklar (Developer > Setelan Gate)
 
 Pemeriksaan di luar gate tetap ada di kode, masing-masing di balik saklar. Saklar mati berarti alurnya fokus
-gate. Semua saklar mati sejak migrasi 0006 (Mas Samuel, 2026-12-07).
+gate. Semua saklar mati bawaan: lima pertama sejak migrasi 0006 (Mas Samuel, 2026-12-07), blokir tukar tag sejak 0007.
 
-| Saklar                 | Nyala                                                                    | Mati (sekarang)                           |
-| ---------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
-| Cek dokumen SPA / LO   | Masuk butuh dokumen aktif (`DOC_NOT_FOUND`); menu Dokumen tampil         | Tanpa dokumen; menu Dokumen disembunyikan |
-| Cek muatan (checklist) | Checklist juga menanyakan segel (skid tank) atau jumlah tabung sesuai LO | Checklist hanya APD                       |
-| Cek keluar             | Keluar menunggu data bongkar / QC dan jumlah GR/GI; menu Proses tampil   | Keluar langsung, hanya jam keluar dicatat |
-| Cek masa berlaku KIR   | KIR lewat tanggal jadi HOLD (bisa diizinkan); KIR tampil di Kendaraan    | KIR tidak dicek dan disembunyikan         |
-| Alat gate terpasang    | Menu Gate langsung (tanpa simulasi) tampil                               | Menu Gate langsung disembunyikan (demo)   |
+| Saklar                 | Nyala                                                                             | Mati (sekarang)                            |
+| ---------------------- | --------------------------------------------------------------------------------- | ------------------------------------------ |
+| Cek dokumen SPA / LO   | Masuk butuh dokumen aktif (`DOC_NOT_FOUND`); menu Dokumen tampil                  | Tanpa dokumen; menu Dokumen disembunyikan  |
+| Cek muatan (checklist) | Checklist juga menanyakan segel (skid tank) atau jumlah tabung sesuai LO          | Checklist hanya APD                        |
+| Cek keluar             | Keluar menunggu data bongkar / QC dan jumlah GR/GI; menu Proses tampil            | Keluar langsung, hanya jam keluar dicatat  |
+| Cek masa berlaku KIR   | KIR lewat tanggal jadi HOLD (bisa diizinkan); KIR tampil di Kendaraan             | KIR tidak dicek dan disembunyikan          |
+| Blokir tukar tag RFID  | Plat dan RFID beda kendaraan (`PLATE_RFID_MISMATCH`) jadi HOLD, juga di mode warn | Di mode warn hanya dicatat, tidak berhenti |
+| Alat gate terpasang    | Menu Gate langsung (tanpa simulasi) tampil                                        | Menu Gate langsung disembunyikan (demo)    |
 
 Perubahan saklar berlaku untuk kendaraan berikutnya yang tiba di gate; lajur yang kosong ikut dalam 5 detik, jadi langkah di tablet langsung berubah. Data lama tidak dihapus.
 
@@ -49,6 +50,6 @@ Perubahan saklar berlaku untuk kendaraan berikutnya yang tiba di gate; lajur yan
 
 - Kendaraan berstatus diblokir tidak bisa masuk. KIR yang habis jadi HOLD (bisa diizinkan) hanya bila saklar KIR nyala.
 - Palang tidak bisa menutup selama loop masih terisi (supaya tidak menimpa truk).
-- Mode `warn` (masa awal): gagal RFID, plat, atau wajah hanya dicatat, tidak berhenti. Kendaraan tidak dikenal tetap HOLD.
+- Mode `warn` (masa awal): gagal RFID, plat, atau wajah hanya dicatat, tidak berhenti. Kendaraan tidak dikenal tetap HOLD. Plat dan RFID beda kendaraan juga HOLD bila saklar Blokir tukar tag RFID nyala.
 - Tetap jalan saat internet putus; data dikirim ke cloud setelah tersambung.
 - Semua keputusan manual tercatat (siapa dan alasannya). Foto saat override belum dibangun.

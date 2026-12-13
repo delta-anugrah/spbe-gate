@@ -201,7 +201,7 @@ class AuditAkses(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
 
 
-GATE_SWITCHES = ("doc_check", "cargo_check", "exit_check", "kir_check", "live_gate")
+GATE_SWITCHES = ("doc_check", "cargo_check", "exit_check", "kir_check", "live_gate", "tag_check")
 
 
 class GateSetting(Base):

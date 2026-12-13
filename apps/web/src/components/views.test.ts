@@ -8,6 +8,7 @@ const ALL_ON = {
   cargo_check: true,
   exit_check: true,
   kir_check: true,
+  tag_check: true,
   live_gate: true,
 };
 const ids = (me: Parameters<typeof mayOpen>[0]): string[] =>

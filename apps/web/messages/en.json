@@ -227,6 +227,10 @@
       "label": "KIR validity check",
       "hint": "A vehicle whose KIR has passed its date is held first (it can be allowed with a reason). Shows the KIR column and field on the Vehicles page."
     },
+    "tag_check": {
+      "label": "Block swapped RFID tags",
+      "hint": "When the RFID tag belongs to another vehicle than the plate read, the vehicle is held first (it can be allowed with a reason). Off: the vehicle goes on with a flag only."
+    },
     "live_gate": {
       "label": "Gate devices installed",
       "hint": "Shows the Live gate menu (the gate without simulation buttons). Leave it off for a demo; the Gate menu keeps its simulation."

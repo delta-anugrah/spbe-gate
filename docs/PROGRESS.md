@@ -29,6 +29,28 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-13 · edge, web · saklar "Blokir tukar tag RFID" (`tag_check`)
+
+**1. Result**
+
+- Saklar baru di Setelan Gate (migrasi 0007, mati bawaan): hidup = tag RFID milik kendaraan lain dari plat yang terbaca jadi HOLD `PLATE_RFID_MISMATCH` walau `enforcement: warn`, bisa diizinkan dengan alasan; mati = flag saja seperti sebelumnya. `RFID_MISSING` tidak terpengaruh.
+- Ditemukan di gladi 2026-12-13: di mode warn truk dengan tag tukaran lolos, hanya diberi tanda.
+- Docs: SPEC-EDGE, SPEC-DATA, STATUS, TODO (T-46).
+
+**2. Tests**
+
+| Check                                                                       | Result                                                                      |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `make test-edge`                                                            | pass: 370, 11 skip (2 tes baru `tag_check`)                                 |
+| `make test-web-db`                                                          | pass: 80/80 (simpan dan baca `tag_check` lewat CHECK migrasi 0007)          |
+| `make test`                                                                 | pass kecuali `packages/core/src/http/ssrf.test.ts` (gagal sejak sebelumnya) |
+| `make fmt-check lint typecheck dup-check check-docs check-comments ai-lint` | pass                                                                        |
+| Layar Setelan Gate di browser                                               | belum dites: tidak menyalakan stack                                         |
+
+**3. Needed from you**
+
+- Putuskan saklar ini nyala atau mati untuk pilot (saran: nyala).
+
 ## 2026-12-08 · edge, web · tampilan gate untuk tablet, saklar Gate langsung
 
 **1. Result**

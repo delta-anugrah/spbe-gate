@@ -7,12 +7,13 @@ import type { GateSwitches } from "../lib/gate-settings";
 import { inTx, type Queryable } from "./db";
 import { audit } from "./roles";
 
-// gate_settings' keys (migration 0006); the edge reads them at each vehicle's arrival
+// gate_settings' keys (migrations 0006, 0007); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",
   "exit_check",
   "kir_check",
+  "tag_check",
   "live_gate",
 ] as const;
 
@@ -21,6 +22,7 @@ export const switchesIn = z.object({
   cargo_check: z.boolean(),
   exit_check: z.boolean(),
   kir_check: z.boolean(),
+  tag_check: z.boolean(),
   live_gate: z.boolean(),
 });
 
@@ -33,6 +35,7 @@ export async function gateSwitches(q: Queryable): Promise<GateSwitches> {
     cargo_check: on.has("cargo_check"),
     exit_check: on.has("exit_check"),
     kir_check: on.has("kir_check"),
+    tag_check: on.has("tag_check"),
     live_gate: on.has("live_gate"),
   };
 }

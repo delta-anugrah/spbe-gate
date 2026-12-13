@@ -7,6 +7,7 @@ const off = {
   cargo_check: false,
   exit_check: false,
   kir_check: false,
+  tag_check: false,
   live_gate: false,
 };
 

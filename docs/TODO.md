@@ -12,7 +12,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Next
 
-- [ ] T-46 Setelan Gate: saklar lain yang masih di config, bukan di layar (mode `enforcement` warn/block, batas wajah); pindahkan ke `gate_settings` bila Developer perlu mengubahnya tanpa bongkar config
+- [ ] T-46 Setelan Gate: saklar lain yang masih di config, bukan di layar (mode `enforcement` warn/block, batas wajah; tukar tag sudah jadi saklar `tag_check` 2026-12-13, putuskan nyala/mati sebelum pilot, saran nyala); pindahkan ke `gate_settings` bila Developer perlu mengubahnya tanpa bongkar config
 - [ ] T-41 Aktivasi PC: QR dibaca dari foto (`<input capture>` + `jsqr`) karena web dibuka lewat `http://<IP LAN>` dan browser memblokir kamera langsung di http. Kamera live (`getUserMedia`, `BarcodeDetector`) butuh HTTPS di LAN (sertifikat di mini PC); layak bila foto QR ternyata merepotkan di lapangan (`apps/web/src/app/developer/aktivasi-pc/`, `apps/web/src/lib/kode-aktivasi.ts`)
 - [ ] T-42 SUPERVISOR_PIN 123456: ganti per PC atau hapus sebelum produksi (PIN yang sama di semua PC berarti satu bocor, semua terbuka; `apps/web/src/server/sign-in.ts`, `packages/core/src/config/project-schema.ts`)
 - [ ] T-44 Catatan rentang yang sama (seperti form bongkar) untuk berat sampel QC (maks 100 kg)

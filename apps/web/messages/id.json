@@ -227,6 +227,10 @@
       "label": "Cek masa berlaku KIR",
       "hint": "Kendaraan dengan KIR lewat tanggal ditahan dulu (bisa diizinkan dengan alasan). Menampilkan kolom dan isian KIR di halaman Kendaraan."
     },
+    "tag_check": {
+      "label": "Blokir tukar tag RFID",
+      "hint": "Kalau tag RFID milik kendaraan lain dari plat yang terbaca, kendaraan ditahan dulu (bisa diizinkan dengan alasan). Mati: kendaraan tetap lanjut dan hanya diberi tanda."
+    },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
       "hint": "Menampilkan menu Gate langsung (gate tanpa tombol simulasi). Biarkan mati selama demo; menu Gate tetap memakai simulasi."
