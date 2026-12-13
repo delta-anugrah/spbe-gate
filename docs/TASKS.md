@@ -106,12 +106,13 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 
 ## M11 — Hardening & deploy
 
-- [ ] deploy/docker-compose.edge.yml (prod) + systemd unit alternatif
+- [x] systemd unit + installer PC SPBE: `deploy/pc-spbe` (T-51)
 - [ ] Backup Postgres edge harian, rotasi frames
-- [ ] TLS, secret via env, key wajah tidak pernah di repo
+- [x] Secret via env, key wajah tidak pernah di repo (edge.env 0600 di /etc/spbe-gate, T-51)
+- [ ] TLS
 - [ ] Prometheus metrics (/metrics): latensi tiap state, HOLD rate, outbox lag
-- [ ] Runbook docs/RUNBOOK.md: install site baru, ganti tag, re-enroll, troubleshooting palang
-      **DoD**: install bersih di mesin baru dengan satu skrip; runbook dicoba ulang.
+- [ ] Runbook docs/RUNBOOK.md (install site baru sudah di `deploy/pc-spbe/README.md`): ganti tag, re-enroll, troubleshooting palang
+      **DoD**: install bersih di mesin baru dengan satu skrip (ada: `deploy/pc-spbe/install.sh`, dicoba di VM 2026-12-14; rilis tanpa build di PC belum, T-27); runbook dicoba ulang.
 
 ## Fase 3 (nanti)
 
