@@ -205,7 +205,8 @@ REJECTED  catat attempt, palang tetap tutup, tunggu loop clear → IDLE
 ```
 
 **Saklar `gate_settings`** (migrasi 0006, `tag_check` 0007, Developer > Setelan Gate; tidak ada baris = mati, bawaan sejak
-2026-12-07). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
+2026-12-07; migrasi 0009 menulis baris `tag_check` hidup, jadi tukar tag diblokir bawaan sejak 2026-12-14, dan
+pilihan Developer yang sudah tersimpan tidak ditimpa). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
 untuk kendaraan berikutnya; lajur yang IDLE membacanya ulang tiap 5 detik (`SWITCHES_EVERY`), jadi langkah di tablet
 langsung ikut sebelum kendaraan datang:
 

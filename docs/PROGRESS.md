@@ -29,6 +29,27 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · edge · tukar tag RFID diblokir bawaan (migrasi 0009)
+
+**1. Result**
+
+- Migrasi 0009 menulis baris `tag_check` hidup di `gate_settings`, jadi setiap PC SPBE baru atau yang naik versi memblokir tag tukaran tanpa disetel. Pilihan Developer yang sudah tersimpan tidak ditimpa; turun ke 0008 hanya menghapus baris tanpa `updated_by`.
+- Docs: FLOW-GATE, SPEC-EDGE, SPEC-DATA, STATUS, TODO (T-46).
+
+**2. Tests**
+
+| Check            | Result                                  |
+| ---------------- | --------------------------------------- |
+| `make test-edge` | pass: 378, 11 skip (1 tes migrasi baru) |
+
+**3. Needed from you**
+
+- Tidak ada.
+
+**Decisions**
+
+- Abel 2026-12-14: saklar Blokir tukar tag RFID selalu nyala bawaan.
+
 ## 2026-12-13 · edge · penjaga outbox (T-40, migrasi 0008)
 
 **1. Result**
