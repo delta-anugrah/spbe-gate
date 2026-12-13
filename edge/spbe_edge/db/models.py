@@ -385,7 +385,15 @@ class DeviceHeartbeat(Entity):
 
 class Outbox(Base):
     __tablename__ = "outbox"
-    __table_args__ = (Index("ix_outbox_unsent", "seq", postgresql_where=text("sent_at IS NULL")),)
+    __table_args__ = (
+        Index("ix_outbox_unsent", "seq", postgresql_where=text("sent_at IS NULL")),
+        # migration 0008: only the five contract kinds may wait to be sent
+        CheckConstraint(
+            "sent_at IS NOT NULL OR kind IN "
+            "('companies', 'vehicles', 'documents', 'visits', 'overrides')",
+            name="unsent_kind",
+        ),
+    )
 
     event_id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
     kind: Mapped[str]
