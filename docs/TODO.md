@@ -46,6 +46,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 - [ ] T-25 **M9:** API pusat (sync, admin, KPI, RBAC, ERP mock) ([TASKS](TASKS.md))
 - [ ] T-26 **M10:** dashboard pusat (app kedua di `apps/`, mengikuti `apps/web`) + data demo 7 hari ([TASKS](TASKS.md))
 - [ ] T-27 **M11:** hardening & deploy (compose prod, backup, TLS, metrics, runbook) ([TASKS](TASKS.md))
+- [ ] T-51 **Temuan gladi instal di VM Ubuntu 24.04 (2026-12-13), bahan T-27:** (1) belum ada cara produksi membuat Site + lajur di DB kosong (edge menjawab 503 `NO_SITE`, palang tetap tutup; satu-satunya jalan sekarang seed fixture uji); (2) edge butuh `libatomic1` (Node) dan, sebelum PR ini, `libGL` (opencv GUI, kini `opencv-python-headless`); (3) `FACE_TEMPLATE_KEY` hanya dari env: installer pakai systemd `EnvironmentFile` 0600; (4) `AGEN_TOKEN_FILE` dibaca web sebagai user yang sama dengan agen (`pertapas`), atur grup/izin baca di installer
 - [ ] T-28 **Fase 3:** kolektor ATG Modbus, counter tabung otomatis, ERP asli ([TASKS](TASKS.md))
 - [ ] T-30 Move to template: di Windows 5 test logger (`packages/core/src/logger/logger.test.ts`, pemisah path Windows) dan 8 hook test (`.claude/hooks/hooklib.py` memanggil os.killpg) gagal, jadi `make check` tidak bisa hijau di Windows
 - [ ] T-32 Move to template: bagian umum skill `new-worktree` (session Claude kedua di worktree sendiri, `make setup`, port `WEB_PORT` dan `E2E_WEB_PORT` per session)

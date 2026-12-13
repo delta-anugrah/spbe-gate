@@ -73,3 +73,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="spbe-edge", description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
     serve(parser.parse_args().port)
+
+
+if __name__ == "__main__":  # `python -m spbe_edge.main` used to exit 0 without serving
+    main()
