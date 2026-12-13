@@ -7,6 +7,8 @@ enroll: SPASI = ambil foto (5x, hanya saat kotak hijau), ESC = batal.
 verify: V = verifikasi (timeouts.face_s dari config), ESC = keluar.
 Templates are kept encrypted in .devdata/face_demo.json (key: FACE_TEMPLATE_KEY, else a dev key in
 .devdata/face_demo.key). No photo is written to disk; nothing about faces is logged.
+The edge pins opencv-python-headless: its macOS wheel still opens windows; on Linux or Windows add
+`--with opencv-python==5.0.0.93` to the uv run line.
 """
 
 import argparse

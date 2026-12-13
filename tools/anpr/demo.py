@@ -5,6 +5,8 @@
 Hold a plate (or a photo of one on a phone) in front of the camera. SPASI = baca plat (vote over
 anpr.vote_frames frames), ESC = keluar. Until a YOLOX plate model is trained, the PaddleOCR text
 detector finds text lines and the tallest plate-shaped line counts.
+The edge pins opencv-python-headless: its macOS wheel still opens windows; on Linux or Windows add
+`--with opencv-python==5.0.0.93` to the uv run line.
 """
 
 import argparse
