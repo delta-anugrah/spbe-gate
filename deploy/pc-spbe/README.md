@@ -15,8 +15,8 @@ gate closed): update outside operating hours.
 
 ## Steps
 
-1. `sudo deploy/pc-spbe/install.sh`. The first run builds everything, copies `edge/config.example.yaml` to
-   `/etc/spbe-gate/config.yaml` and stops (exit 3).
+1. `sudo deploy/pc-spbe/install.sh`. The first run installs the system packages, copies `edge/config.example.yaml`
+   to `/etc/spbe-gate/config.yaml` and stops (exit 3).
 2. Fill in `lanes` and `devices` there: each gate lane with its RFID reader antenna, ANPR and face cameras and IO
    module. Nothing else: the SPBE comes from the activation.
 3. `sudo deploy/pc-spbe/install.sh` again. It asks for the activation code when the PC is not activated yet, takes the
@@ -42,7 +42,8 @@ The tablet opens `http://<PC address>:8010/`.
 
 The Site and lanes come from `python -m spbe_edge.provision` (edge/spbe_edge/provision.py): a rerun updates the Site,
 soft-deletes a lane taken out of the config and restores one put back; a DB holding another SPBE is refused, and so is
-a PC already installed for another SPBE.
+a PC already installed for another SPBE. The config, the activation and the SPBE are checked before the running
+services are stopped, so such a refusal leaves the gate as it was; a failed build or migration leaves it stopped.
 
 ## Back up
 

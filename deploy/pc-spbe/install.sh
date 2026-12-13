@@ -101,13 +101,78 @@ if [ "$("$PREFIX/bin/uv" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION
   install -m 0755 "$SEMENTARA/uv-$UV_ARCH-unknown-linux-gnu/uv" "$PREFIX/bin/uv"
 fi
 
-# ---------- the app (root-owned code; the service user only reads it) ----------
 if ! id "$USER_SVC" >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$USER_SVC"
   echo "Pengguna sistem $USER_SVC dibuat."
 fi
 install -d -m 0750 -o "$USER_SVC" -g "$USER_SVC" "$DATA" "$DATA/data"
 
+# ---------- config and identity first: a refusal here leaves the running gate untouched ----------
+install -d -m 0750 -o root -g "$USER_SVC" "$ETC"
+TEMPLAT="$SUMBER/edge/config.example.yaml"
+if [ -n "$CONFIG" ]; then
+  install -m 0640 -o root -g "$USER_SVC" "$CONFIG" "$ETC/config.yaml"
+elif [ ! -f "$ETC/config.yaml" ]; then
+  install -m 0640 -o root -g "$USER_SVC" "$TEMPLAT" "$ETC/config.yaml"
+fi
+if cmp -s "$ETC/config.yaml" "$TEMPLAT"; then
+  echo
+  echo "Isi dulu jalur gate (lanes) dan perangkatnya (devices) di $ETC/config.yaml, lalu jalankan installer ini lagi."
+  exit 3
+fi
+
+nilai() {  # nilai <file> <KEY>: a value kept from an earlier run, else empty
+  [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -n 1 || true
+}
+SITE_CODE="$(nilai "$ETC/edge.env" SPBE_SITE__CODE)"
+
+status_agen() {  # the bearer from a 0600 file in the root-only temp folder, never in argv (ps)
+  printf 'Authorization: Bearer %s\n' "$(tr -d '\n' < "$AGEN_ETC/serah-token")" > "$SEMENTARA/loket.h"
+  curl -fsS --max-time 5 -H "@$SEMENTARA/loket.h" "$LOKET"
+}
+baca() {  # baca <json> <key> [<key>]: the value at that path, empty when missing or null
+  python3 -c '
+import json, sys
+v = json.loads(sys.argv[1])
+for k in sys.argv[2:]:
+    v = v.get(k) if isinstance(v, dict) else None
+print("" if v is None else v)' "$@"
+}
+systemctl start agen-lokasi
+ST=""
+for _ in $(seq 1 15); do ST="$(status_agen 2>/dev/null)" && break; sleep 1; done
+[ -n "$ST" ] || { echo "Loket agen-lokasi (127.0.0.1:8472) tidak menjawab: periksa systemctl status agen-lokasi." >&2; exit 1; }
+if [ "$(baca "$ST" activated)" != True ]; then
+  langkah "Aktivasi PC (kode dari halaman Bengkel)"
+  [ -t 0 ] || { echo "PC belum diaktivasi: jalankan installer ini di terminal untuk mengetik kode aktivasi." >&2; exit 1; }
+  runuser -u pertapas -- "$AGEN_PY" -m agen aktivasi
+  ST="$(status_agen)"
+fi
+if [ -z "$KODE" ]; then
+  KODE="$(baca "$ST" spbe code)"
+  NAMA="$(baca "$ST" spbe name)"
+  if [ -n "$KODE" ]; then
+    echo "SPBE dari aktivasi: $KODE ($NAMA)"
+  else
+    echo "Server tidak mengirim identitas SPBE. Isi sesuai data SPBE di halaman Bengkel."
+    [ -t 0 ] || { echo "Jalankan di terminal, atau pakai --kode dan --nama." >&2; exit 1; }
+    read -r -p "Kode SPBE: " KODE
+    read -r -p "Nama SPBE: " NAMA
+  fi
+fi
+# the kode goes into edge.env, which is sourced: the same shape provision and agen-lokasi accept, checked here first
+if ! printf '%s' "$KODE" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._-]{0,39}'; then
+  echo "Kode SPBE tidak sah: huruf, angka, titik, garis bawah atau minus, maksimal 40." >&2
+  exit 1
+fi
+[ -n "$NAMA" ] || { echo "Nama SPBE kosong." >&2; exit 1; }
+if [ -n "$SITE_CODE" ] && [ "$SITE_CODE" != BELUM-AKTIVASI ] && [ "$SITE_CODE" != "$KODE" ]; then
+  echo "PC ini sudah dipasang untuk SPBE $SITE_CODE, bukan $KODE. Tidak diubah." >&2
+  exit 1
+fi
+SITE_CODE="$KODE"
+
+# ---------- the app (root-owned code; the service user only reads it) ----------
 langkah "Menyalin dan membangun aplikasi di $APP"
 # a clean copy each run, so no file a newer version dropped lingers; the gate is down until the restart below
 systemctl stop spbe-web spbe-edge 2>/dev/null || true
@@ -132,32 +197,14 @@ if [ ! -f "$APP/edge/models/minifasnet_fused.onnx" ]; then
 fi
 chmod -R a+rX "$APP/edge/models"
 
-# ---------- /etc/spbe-gate ----------
-install -d -m 0750 -o root -g "$USER_SVC" "$ETC"
 # edge and web read this 0600 spbegate copy of agen-lokasi's serah-token; rerun after rotating it
 install -m 0600 -o "$USER_SVC" -g "$USER_SVC" "$AGEN_ETC/serah-token" "$ETC/serah-token"
 
-TEMPLAT="$SUMBER/edge/config.example.yaml"
-if [ -n "$CONFIG" ]; then
-  install -m 0640 -o root -g "$USER_SVC" "$CONFIG" "$ETC/config.yaml"
-elif [ ! -f "$ETC/config.yaml" ]; then
-  install -m 0640 -o root -g "$USER_SVC" "$TEMPLAT" "$ETC/config.yaml"
-fi
-if cmp -s "$ETC/config.yaml" "$TEMPLAT"; then
-  echo
-  echo "Isi dulu jalur gate (lanes) dan perangkatnya (devices) di $ETC/config.yaml, lalu jalankan installer ini lagi."
-  exit 3
-fi
-
-nilai() {  # nilai <file> <KEY>: a value kept from an earlier run, else empty
-  [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -n 1 || true
-}
 FACE_KEY="$(nilai "$ETC/edge.env" FACE_TEMPLATE_KEY)"
 # never replaced: every enrolled face is encrypted with it
 [ -n "$FACE_KEY" ] || FACE_KEY="$(python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')"
 SESSION="$(nilai "$ETC/web.env" SESSION_SECRET)"
 [ -n "$SESSION" ] || SESSION="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-SITE_CODE="$(nilai "$ETC/edge.env" SPBE_SITE__CODE)"
 
 tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, never written through
   local isi="$SEMENTARA/env"
@@ -200,52 +247,6 @@ runuser -u postgres -- psql -qtAc "SELECT 1 FROM pg_database WHERE datname = '$D
   || runuser -u postgres -- psql -q -c "CREATE DATABASE $DB OWNER $USER_SVC"
 (cd "$APP/edge" && edge_env .venv/bin/alembic upgrade head)
 
-# ---------- identity: activation, then the SPBE from its answer ----------
-status_agen() {  # the bearer from a 0600 file in the root-only temp folder, never in argv (ps)
-  printf 'Authorization: Bearer %s\n' "$(tr -d '\n' < "$AGEN_ETC/serah-token")" > "$SEMENTARA/loket.h"
-  curl -fsS --max-time 5 -H "@$SEMENTARA/loket.h" "$LOKET"
-}
-baca() {  # baca <json> <key> [<key>]: the value at that path, empty when missing or null
-  python3 -c '
-import json, sys
-v = json.loads(sys.argv[1])
-for k in sys.argv[2:]:
-    v = v.get(k) if isinstance(v, dict) else None
-print("" if v is None else v)' "$@"
-}
-systemctl start agen-lokasi
-ST=""
-for _ in $(seq 1 15); do ST="$(status_agen 2>/dev/null)" && break; sleep 1; done
-[ -n "$ST" ] || { echo "Loket agen-lokasi (127.0.0.1:8472) tidak menjawab: periksa systemctl status agen-lokasi." >&2; exit 1; }
-if [ "$(baca "$ST" activated)" != True ]; then
-  langkah "Aktivasi PC (kode dari halaman Bengkel)"
-  [ -t 0 ] || { echo "PC belum diaktivasi: jalankan installer ini di terminal untuk mengetik kode aktivasi." >&2; exit 1; }
-  runuser -u pertapas -- "$AGEN_PY" -m agen aktivasi
-  ST="$(status_agen)"
-fi
-if [ -z "$KODE" ]; then
-  KODE="$(baca "$ST" spbe code)"
-  NAMA="$(baca "$ST" spbe name)"
-  if [ -n "$KODE" ]; then
-    echo "SPBE dari aktivasi: $KODE ($NAMA)"
-  else
-    echo "Server tidak mengirim identitas SPBE. Isi sesuai data SPBE di halaman Bengkel."
-    [ -t 0 ] || { echo "Jalankan di terminal, atau pakai --kode dan --nama." >&2; exit 1; }
-    read -r -p "Kode SPBE: " KODE
-    read -r -p "Nama SPBE: " NAMA
-  fi
-fi
-# the kode goes into edge.env, which is sourced: the same shape provision and agen-lokasi accept, checked here first
-if ! printf '%s' "$KODE" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._-]{0,39}'; then
-  echo "Kode SPBE tidak sah: huruf, angka, titik, garis bawah atau minus, maksimal 40." >&2
-  exit 1
-fi
-if [ -n "$SITE_CODE" ] && [ "$SITE_CODE" != BELUM-AKTIVASI ] && [ "$SITE_CODE" != "$KODE" ]; then
-  echo "PC ini sudah dipasang untuk SPBE $SITE_CODE, bukan $KODE. Tidak diubah." >&2
-  exit 1
-fi
-SITE_CODE="$KODE"
-tulis_edge_env
 langkah "Site dan lajur"
 (cd "$APP/edge" && edge_env .venv/bin/python -m spbe_edge.provision --code "$KODE" --name "$NAMA")
 
