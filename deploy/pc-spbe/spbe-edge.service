@@ -1,0 +1,27 @@
+[Unit]
+Description=SPBE Gate edge (gate lanes, ANPR, Face ID, agen-lokasi hand-off)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=spbegate
+Group=spbegate
+# FACE_TEMPLATE_KEY, SPBE_DB__URL, SPBE_SITE__CODE, SPBE_CONFIG: 0600 root, read by systemd before it drops to spbegate
+EnvironmentFile=/etc/spbe-gate/edge.env
+WorkingDirectory=/opt/spbe-gate/app/edge
+ExecStart=/opt/spbe-gate/app/edge/.venv/bin/spbe-edge --port 8011
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/spbe-gate
+
+[Install]
+WantedBy=multi-user.target
