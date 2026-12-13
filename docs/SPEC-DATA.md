@@ -69,8 +69,8 @@ dan seed ikut tanpa kode tambahan. Trigger BEFORE di sembilan tabel itu mengisi 
 (bukan `now()`). `kind` = nama tabel; `attempts`, `gate_events`, `checklists` tidak masuk outbox lagi. `seq`
 hanya untuk urutan; penanda terkirim per `event_id`. Isi awal (`outbox_isi_awal`) memasukkan baris yang sudah ada
 (termasuk yang dihapus lunak) berurutan companies, vehicles, crews, documents, visits, transactions, overrides,
-unloading_params, qc_samplings. Fungsi `outbox_waktu` dideklarasikan IMMUTABLE padahal `to_char` bersifat STABLE:
-tidak dipakai di indeks atau kolom generated, jadi tidak berdampak; perbaikan (STABLE) hanya lewat migrasi baru.
+unloading_params, qc_samplings. Fungsi `outbox_waktu` STABLE sejak migrasi 0008 (dulu IMMUTABLE, padahal `to_char`
+STABLE; tidak dipakai di indeks atau kolom generated, jadi tidak berdampak).
 
 Sejak migrasi 0004 (2026-11-17, kontrak bpt §11) tinggal lima tabel yang masuk outbox: `companies`, `vehicles`,
 `documents`, `visits`, `overrides` (urutan isi awal juga begitu). `crews`, `transactions`, `unloading_params`,

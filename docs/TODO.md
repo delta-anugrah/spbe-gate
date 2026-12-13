@@ -42,7 +42,6 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 - [ ] T-22 **M6:** mode `camera_http` (ANPR on-camera lewat POST /anpr/hook/{lane}) ([TASKS](TASKS.md))
 - [ ] T-23 **M7:** driver RTSP, Modbus TCP, Chainway UR4, health per device ([TASKS](TASKS.md)); device sim RFID dan IO belum dipasang saat runtime (lajur digerakkan POST arrive/rfid/plate/leave dari halaman Gate, boleh untuk gate keeper), jadi batasi endpoint itu begitu alat asli terpasang
 - [ ] T-24 **M8:** sync edge ↔ cloud bpt: sisi spbe-gate (outbox lengkap + serah) sudah jalan; sisa `agen-lokasi` (Fase 3) dan bukti ujung ke ujung dengan bpt.spbe.kirim (langkah 4 Task 5, pengirim dev: python -m spbe_edge.sync.kirim_bpt, setelah bpt punya method itu) ([TASKS](TASKS.md))
-- [ ] T-40 Outbox: tidak ada guard `BEFORE DELETE` (hapus keras lewat SQL tidak tercatat), `outbox_waktu` berlabel IMMUTABLE padahal `to_char` STABLE (migrasi baru bila perlu), dan `kind` tersimpan di luar `KINDS` membuat `ambil` 503 (bug kode saja) (SPEC-EDGE §8, SPEC-DATA)
 - [ ] T-25 **M9:** API pusat (sync, admin, KPI, RBAC, ERP mock) ([TASKS](TASKS.md))
 - [ ] T-26 **M10:** dashboard pusat (app kedua di `apps/`, mengikuti `apps/web`) + data demo 7 hari ([TASKS](TASKS.md))
 - [ ] T-27 **M11:** hardening & deploy (compose prod, backup, TLS, metrics, runbook) ([TASKS](TASKS.md))

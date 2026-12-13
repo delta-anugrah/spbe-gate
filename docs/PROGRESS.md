@@ -29,6 +29,26 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-13 · edge · penjaga outbox (T-40, migrasi 0008)
+
+**1. Result**
+
+- Hapus keras di `companies`, `vehicles`, `documents`, `visits`, `overrides` ditolak (trigger `BEFORE DELETE` per statement); data tetap dihapus lunak lewat `deleted_at`.
+- Baris outbox belum terkirim di luar lima jenis kontrak ditolak saat ditulis (CHECK `ck_outbox_unsent_kind`), bukan lagi bikin `GET /v1/outbox/events` 503 untuk semua baris di belakangnya.
+- `outbox_waktu` STABLE (dulu IMMUTABLE).
+- Docs: SPEC-EDGE §8, SPEC-DATA, SPEC-SYNC-BPT, TODO (T-40 selesai).
+
+**2. Tests**
+
+| Check              | Result                                                  |
+| ------------------ | ------------------------------------------------------- |
+| `make test-edge`   | pass: 377, 11 skip (7 tes baru, termasuk turun ke 0007) |
+| `make test-web-db` | pass: 80/80                                             |
+
+**3. Needed from you**
+
+- Tidak ada.
+
 ## 2026-12-13 · edge, web · saklar "Blokir tukar tag RFID" (`tag_check`)
 
 **1. Result**

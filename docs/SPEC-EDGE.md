@@ -416,9 +416,9 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   2026-11-17) yang masuk: trigger DB (migrasi 0003) menulis satu baris per INSERT/UPDATE dalam transaksi yang sama,
   `kind` = nama tabel, `payload` = `data` kontrak (SPEC-SYNC-BPT); `visits` membawa nama awaknya sebagai
   `driver_name`. Logbook lokal (`attempts`, `gate_events`, `checklists`) dan sejak 0004 `crews`, `transactions`,
-  `unloading_params`, `qc_samplings` tidak masuk outbox. Tidak ada
-  `BEFORE DELETE` guard: data dihapus lunak saja (`deleted_at`, lewat UPDATE), jadi tidak ada baris yang hilang tanpa
-  jejak; hapus keras lewat SQL langsung tidak tercatat.
+  `unloading_params`, `qc_samplings` tidak masuk outbox. Sejak
+  migrasi 0008 trigger `BEFORE DELETE` (per statement) di lima tabel itu menolak hapus keras: data dihapus lunak saja
+  (`deleted_at`, lewat UPDATE), jadi tidak ada baris yang hilang tanpa jejak.
 - **Uplink**: `agen-lokasi` mengambil baris lewat `GET /v1/outbox/events` (jawab `{"events": [...]}`, belum terkirim, urut `seq`; item
   `{event_id, seq, kind, payload}`, `kind` = nama tabel, agen yang memetakannya ke `jenis` kontrak) dan menandainya
   lewat `POST /v1/outbox/acks {"event_ids": [...]}` (jawab `{"acknowledged": n}`, `sent_at = now()`, idempoten; ditandai per event_id, tidak
@@ -426,7 +426,7 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   `outbox_isi_awal()`: semua baris lima tabel itu masuk outbox lagi (event_id baru) dan jawabannya 201 `{"queued": n}`;
   agen memanggilnya sekali tiap identitas PC berubah (aktivasi ulang, ganti PC, pindah kode SPBE), karena cloud
   tidak pernah melihat yang dikirim identitas lama (gladi 2026-11-20, snag 12). `KINDS` di serah.py = lima nama
-  itu; `kind` tersimpan di luar daftar membuat `events` menjawab 503 `OUTBOX_KIND` (bug kode saja). Token dari file 0600
+  itu; CHECK `ck_outbox_unsent_kind` (0008) menolak baris belum terkirim di luar daftar saat ditulis; bila tetap ada, `events` menjawab 503 `OUTBOX_KIND`. Token dari file 0600
   (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
   = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (README).
 - **Downlink**: tidak dipakai: data master dimasukkan di site.
