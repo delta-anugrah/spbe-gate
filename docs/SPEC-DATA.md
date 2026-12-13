@@ -45,14 +45,14 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan
 
 ## Edge-only
 
-| Tabel              | Kolom                                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `outbox`           | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error                               |
-| `sync_state`       | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                                                         |
-| `roles`            | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at                                   |
-| `role_permissions` | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`                                          |
-| `audit_akses`      | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                                              |
-| `gate_settings`    | key PK (`doc_check\|cargo_check\|exit_check\|kir_check\|live_gate`), enabled, updated_at, updated_by uuid?; tidak ada baris = mati |
+| Tabel              | Kolom                                                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outbox`           | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error                                          |
+| `sync_state`       | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                                                                    |
+| `roles`            | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at                                              |
+| `role_permissions` | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`                                                     |
+| `audit_akses`      | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                                                         |
+| `gate_settings`    | key PK (`doc_check\|cargo_check\|exit_check\|kir_check\|live_gate\|tag_check`), enabled, updated_at, updated_by uuid?; tidak ada baris = mati |
 
 Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor"
 `SPV`, `GATE_KEEPER` "Petugas Gate" `GK`. Tidak ada baris `role_permissions` = tidak ada akses; `DEVELOPER` tidak

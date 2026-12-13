@@ -6,7 +6,14 @@ import { useState } from "react";
 import { gateSettings, type GateSwitches } from "@/lib/gate-settings";
 import { useSubmit } from "@/lib/use-submit";
 
-const KEYS = ["doc_check", "cargo_check", "exit_check", "kir_check", "live_gate"] as const;
+const KEYS = [
+  "doc_check",
+  "cargo_check",
+  "exit_check",
+  "kir_check",
+  "tag_check",
+  "live_gate",
+] as const;
 
 interface SwitchFormProps {
   saved: GateSwitches;

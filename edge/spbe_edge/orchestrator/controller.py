@@ -406,6 +406,7 @@ class LaneController:
             cargo_check=on["cargo_check"],
             exit_check=on["exit_check"],
             kir_check=on["kir_check"],
+            tag_check=on["tag_check"],
         )
         self._switches_at = self.clock.now()
 

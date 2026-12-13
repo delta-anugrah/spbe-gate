@@ -131,6 +131,31 @@ def test_an_identity_doubt_holds_in_block_mode_and_is_a_flag_in_warn_mode(
         assert (g.state, g.vehicle, g.flags) == (State.DOC_CHECK, vehicle, [code])
 
 
+def test_with_the_tag_switch_on_a_swapped_tag_holds_even_in_warn_mode() -> None:
+    g = LaneIn(Rules("warn", True, 6, 300, 15, tag_check=True))
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    g.plate(at(0.8), TRUCK.plate, TRUCK)
+    g.tick(at(6))
+
+    assert (state(g), g.hold) == (State.HOLD, "PLATE_RFID_MISMATCH")
+    g.override(at(9), "allow", "tag ditukar bengkel, surat ada")
+    assert (state(g), g.vehicle, g.flags) == (
+        State.DOC_CHECK,
+        SKID,
+        ["PLATE_RFID_MISMATCH", "OVERRIDE"],
+    )
+
+
+def test_the_tag_switch_leaves_a_missing_tag_a_flag_in_warn_mode() -> None:
+    g = LaneIn(Rules("warn", True, 6, 300, 15, tag_check=True))
+    g.arrive(at(0))
+    g.plate(at(0.8), SKID.plate, SKID)
+    g.tick(at(6))
+
+    assert (state(g), g.flags) == (State.DOC_CHECK, ["RFID_MISSING"])
+
+
 @pytest.mark.parametrize("enforcement", ["block", "warn"])
 def test_an_unknown_vehicle_holds_even_in_warn_mode_and_cannot_be_allowed(
     enforcement: str,

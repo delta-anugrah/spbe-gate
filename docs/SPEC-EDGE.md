@@ -204,7 +204,7 @@ HOLD(code)  publish alert, tablet tampil tombol IZINKAN / TOLAK
 REJECTED  catat attempt, palang tetap tutup, tunggu loop clear → IDLE
 ```
 
-**Saklar `gate_settings`** (migrasi 0006, Developer > Setelan Gate; tidak ada baris = mati, bawaan sejak
+**Saklar `gate_settings`** (migrasi 0006, `tag_check` 0007, Developer > Setelan Gate; tidak ada baris = mati, bawaan sejak
 2026-12-07). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
 untuk kendaraan berikutnya; lajur yang IDLE membacanya ulang tiap 5 detik (`SWITCHES_EVERY`), jadi langkah di tablet
 langsung ikut sebelum kendaraan datang:
@@ -215,6 +215,7 @@ langsung ikut sebelum kendaraan datang:
   `QTY_MISMATCH` dan tanpa Transaction GR/GI; visit ditutup dengan jam keluar.
 - `kir_check` mati: KIR lewat tanggal tidak jadi `KIR_EXPIRED`; halaman Kendaraan menyembunyikan kolom dan isian KIR
   (tanggal yang tersimpan tetap ada).
+- `tag_check` hidup: `PLATE_RFID_MISMATCH` (tag milik kendaraan lain dari plat) tetap HOLD di mode warn, bisa diizinkan dengan alasan; mati: flag saja di mode warn. `RFID_MISSING` tidak terpengaruh.
 - `live_gate` mati: hanya web, menu Gate langsung disembunyikan (demo memakai simulasi di Gate); edge tidak membacanya.
 
 Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati.
@@ -223,7 +224,7 @@ Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.
 
 **Mode `enforcement: warn`**: HOLD karena `ANPR_MISS`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `FACE_*`,
 `LIVENESS_FAIL`, `NO_ENROLLED_CREW` TIDAK berhenti — dicatat sebagai flag dan lanjut. Yang tetap HOLD
-di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), `DOC_NOT_FOUND` (bila `doc_check` hidup). Checklist tetap wajib.
+di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), `DOC_NOT_FOUND` (bila `doc_check` hidup), `PLATE_RFID_MISMATCH` (bila `tag_check` hidup). Checklist tetap wajib.
 
 ### 4.2 State — lane OUT
 

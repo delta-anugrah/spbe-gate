@@ -11,6 +11,7 @@ const ALL = (on: boolean) => ({
   cargo_check: on,
   exit_check: on,
   kir_check: on,
+  tag_check: on,
   live_gate: on,
 });
 const audits = async (by: string): Promise<object[]> => {

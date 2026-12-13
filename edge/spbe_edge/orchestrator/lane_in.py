@@ -139,6 +139,7 @@ class Rules:
     cargo_check: bool = True  # the checklist's seal (skid tank) or cylinder count (agent truck)
     exit_check: bool = True  # lane OUT: unloading / QC recorded and the amount entered
     kir_check: bool = True  # a vehicle whose KIR is past its date is held (allowed with a reason)
+    tag_check: bool = False  # a tag of another vehicle holds it even in warn mode (a swapped tag)
 
 
 @dataclass(frozen=True)
@@ -343,7 +344,8 @@ class LaneIn:
 
     def _stop(self, now: datetime, code: str, resume: State | None) -> list[Effect]:
         """A problem: a HOLD for the gate keeper, or in warn mode a flag and on to `resume`."""
-        if self.rules.enforcement == "warn" and code in SOFT and resume is not None:
+        strict = code == "PLATE_RFID_MISMATCH" and self.rules.tag_check
+        if self.rules.enforcement == "warn" and code in SOFT and resume is not None and not strict:
             self._flag(code)
             return self._go(now, resume, code)
         self.hold, self.resume = code, resume
