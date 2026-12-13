@@ -208,8 +208,9 @@ runuser -u postgres -- psql -qtAc "SELECT 1 FROM pg_database WHERE datname = '$D
 (cd "$APP/edge" && edge_env .venv/bin/alembic upgrade head)
 
 # ---------- identity: activation, then the SPBE from its answer ----------
-status_agen() {
-  curl -fsS --max-time 5 -H "Authorization: Bearer $(tr -d '\n' < "$AGEN_ETC/serah-token")" "$LOKET"
+status_agen() {  # the bearer from a 0600 file in the root-only temp folder, never in argv (ps)
+  printf 'Authorization: Bearer %s\n' "$(tr -d '\n' < "$AGEN_ETC/serah-token")" > "$SEMENTARA/loket.h"
+  curl -fsS --max-time 5 -H "@$SEMENTARA/loket.h" "$LOKET"
 }
 baca() {  # baca <json> <key> [<key>]: the value at that path, empty when missing or null
   python3 -c '
