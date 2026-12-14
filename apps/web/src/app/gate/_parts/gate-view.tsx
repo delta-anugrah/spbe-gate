@@ -14,6 +14,7 @@ import { usePoll } from "@/lib/use-poll";
 import { DevicePanel } from "./device-panel";
 import { LanePanel } from "./lane-panel";
 import type { Run } from "./run";
+import { dirClass } from "./steps";
 
 const POLL_MS = 1000;
 const LANE_KEY = "gate-lane"; // the lane last worked on: back on it after a trip to Proses
@@ -32,7 +33,12 @@ function LaneChoices({
   return (
     <div className="choices lanes" role="group" aria-label={t("lanes")}>
       {lanes.map((l) => (
-        <button key={l.id} aria-pressed={l.id === laneId} onClick={() => onChoose(l.id)}>
+        <button
+          key={l.id}
+          className={dirClass(l.direction)}
+          aria-pressed={l.id === laneId}
+          onClick={() => onChoose(l.id)}
+        >
           {t("laneChoice", { lane: l.id, direction: t(`direction.${l.direction}`) })}
         </button>
       ))}

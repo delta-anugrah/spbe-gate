@@ -106,14 +106,13 @@ export function AddRole(props: AddRoleProps) {
       hint={t("formHint")}
       notice={props.notice}
       saving={f.saving}
+      submitLabel={f.saving ? t("saving") : t("save")}
+      canSubmit={ready}
       onSubmit={() => void f.save()}
       onClose={props.onClose}
     >
       <NameAndPrefix form={f} />
       <CopyFrom roles={props.roles} value={f.copyFrom} onValue={f.setCopyFrom} />
-      <button type="submit" className="primary" disabled={!ready}>
-        {f.saving ? t("saving") : t("save")}
-      </button>
     </FormDialog>
   );
 }

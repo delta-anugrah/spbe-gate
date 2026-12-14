@@ -41,6 +41,7 @@ export function EditLicense(props: EditLicenseProps) {
       hint={t("licenseHint")}
       notice={props.notice}
       saving={f.saving}
+      submitLabel={f.saving ? t("saving") : t("saveLicense")}
       onSubmit={() => void f.save()}
       onClose={props.onCancel}
     >
@@ -58,9 +59,6 @@ export function EditLicense(props: EditLicenseProps) {
           onChange={(e) => f.setUntil(e.target.value)}
         />
       </label>
-      <button type="submit" className="primary">
-        {f.saving ? t("saving") : t("saveLicense")}
-      </button>
     </FormDialog>
   );
 }

@@ -3,7 +3,9 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 
+import { PlateInput } from "@/components/plate-input";
 import { edge, type Lane, type Vehicle } from "@/lib/api";
+import { plateOk } from "@/lib/plate";
 
 import type { Run } from "./run";
 import { identifying } from "./steps";
@@ -137,16 +139,14 @@ function PlateForm({ lane, laneId, run }: DeviceProps) {
 
   return (
     <form onSubmit={(e) => void submit(e)}>
-      <input
-        type="text"
+      <PlateInput
         name="plate"
-        autoComplete="off"
         placeholder={t("platePlaceholder")}
         aria-label={t("plateLabel")}
         value={plate}
-        onChange={(e) => setPlate(e.target.value)}
+        onValue={setPlate}
       />
-      <button type="submit" disabled={!plate.trim() || !identifying(lane)}>
+      <button type="submit" disabled={!plateOk(plate) || !identifying(lane)}>
         {t("usePlate")}
       </button>
     </form>

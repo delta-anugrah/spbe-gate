@@ -12,7 +12,7 @@ import { ExitForm } from "./exit-form";
 import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
 import type { Run } from "./run";
-import { faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
+import { dirClass, faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
 
 // done: a tick on green, now: a dot on amber, stop: a cross on red, todo: an empty ring on grey
 const MARK: Record<Tone, ReactNode> = {
@@ -75,7 +75,6 @@ function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) 
 }
 
 const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "");
-
 interface LanePanelProps {
   lane: Lane;
   laneId: string;
@@ -89,7 +88,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
   const hold = lane.state === "HOLD" ? lane.hold : null;
   const bad = lane.state === "HOLD" || lane.state === "REJECTED";
   return (
-    <section className={`panel lane-panel${idleClass(lane)}`}>
+    <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
       <div className="panel-head">
         <h2>{t("atGate")}</h2>
         <span className={`tag ${lane.barrier === "open" ? "ok" : "warn"}`}>

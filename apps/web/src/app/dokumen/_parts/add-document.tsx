@@ -186,6 +186,8 @@ export function AddDocument(props: AddDocumentProps) {
       hint={t("addHint")}
       notice={props.notice}
       saving={saving}
+      submitLabel={saving ? t("saving") : t("save")}
+      canSubmit={f.ready}
       onSubmit={() => void save()}
       onClose={props.onClose}
     >
@@ -193,9 +195,6 @@ export function AddDocument(props: AddDocumentProps) {
       {f.spa ? <SkidTank f={f} /> : <CompanyVehicle f={f} />}
       <ProductQty f={f} />
       <Validity f={f} />
-      <button type="submit" className="primary" disabled={!f.ready}>
-        {saving ? t("saving") : t("save")}
-      </button>
     </FormDialog>
   );
 }

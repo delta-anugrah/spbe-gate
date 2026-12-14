@@ -54,6 +54,8 @@ export function AddStaff(props: AddStaffProps) {
       hint={t("formHint")}
       notice={props.notice}
       saving={f.saving}
+      submitLabel={f.saving ? t("saving") : t("save")}
+      canSubmit={ready}
       onSubmit={() => void f.save()}
       onClose={props.onClose}
     >
@@ -85,9 +87,6 @@ export function AddStaff(props: AddStaffProps) {
         onChange={(e) => f.setPin(e.target.value)}
         required
       />
-      <button type="submit" className="primary" disabled={!ready}>
-        {f.saving ? t("saving") : t("save")}
-      </button>
     </FormDialog>
   );
 }

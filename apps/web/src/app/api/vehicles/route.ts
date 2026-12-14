@@ -1,6 +1,6 @@
 import { db } from "@/server/db";
 import { body, HTTP, respond } from "@/server/http";
-import { normalizePlate } from "@/server/plates";
+import { normalizeTypedPlate } from "@/server/plates";
 import { createVehicle, listVehicles, vehicleIn } from "@/server/vehicles";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,6 @@ export function GET(): Promise<Response> {
 }
 
 export function POST(req: Request): Promise<Response> {
-  const create = async () => createVehicle(db(), await body(req, vehicleIn), normalizePlate);
+  const create = async () => createVehicle(db(), await body(req, vehicleIn), normalizeTypedPlate);
   return respond(create, HTTP.CREATED);
 }

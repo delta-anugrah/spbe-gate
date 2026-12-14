@@ -10,6 +10,7 @@ type Ask = {
   message?: string;
   confirmLabel: string;
   danger?: boolean; // a destructive action: red button
+  items?: string[]; // a list under the message, e.g. what failed
   // ask for a value, like a prompt; secret: masked, with a digit keypad (a PIN)
   input?: { label: string; placeholder?: string; minLength?: number; secret?: boolean };
 };
@@ -53,6 +54,13 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
       <form onSubmit={submit}>
         <h2 id={titleId}>{ask.title}</h2>
         {ask.message && <p>{ask.message}</p>}
+        {ask.items && (
+          <ul className="modal-list">
+            {ask.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        )}
         {ask.input && (
           <input
             type={ask.input.secret ? "password" : "text"}
@@ -87,7 +95,8 @@ function ModalActions({
   const t = useTranslations("modal");
   return (
     <div className="modal-actions">
-      <button type="button" onClick={onCancel}>
+      {/* red Batal beside a plain action; beside a red (destructive) one it stays plain */}
+      <button type="button" className={ask.danger ? undefined : "danger"} onClick={onCancel}>
         {t("cancel")}
       </button>
       <button type="submit" className={ask.danger ? "danger" : "primary"} disabled={!ready}>

@@ -87,13 +87,11 @@ export function EditVehicle(props: EditVehicleProps) {
       hint={props.kir ? `${t("editHint")} ${t("kirHint")}` : t("editHint")}
       notice={props.notice}
       saving={f.saving}
+      submitLabel={f.saving ? t("saving") : t("saveDetails")}
       onSubmit={() => void f.save()}
       onClose={props.onCancel}
     >
       <DetailFields f={f} vehicle={props.vehicle} kir={props.kir} />
-      <button type="submit" className="primary">
-        {f.saving ? t("saving") : t("saveDetails")}
-      </button>
     </FormDialog>
   );
 }

@@ -87,6 +87,9 @@
     "cancel": "Batal",
     "close": "Tutup"
   },
+  "plateField": {
+    "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
+  },
   "role": {
     "AMT": "AMT",
     "DRIVER": "Driver"
@@ -643,6 +646,7 @@
     "laneIn": "Masuk {lane}",
     "laneOut": "Keluar {lane}",
     "noDocument": "Tanpa dokumen",
+    "noCrew": "Tanpa awak terdaftar",
     "transaction": "{kind} {qty} {unit}",
     "variance": "(selisih {value})",
     "kind": {
@@ -837,6 +841,10 @@
     "cylindersLo": "Jumlah tabung yang dibawa sesuai LO ({amount})",
     "notesPlaceholder": "Catatan (boleh kosong)",
     "openBarrier": "Buka palang",
+    "failedTitle": "Buka palang meski ada yang tidak lolos?",
+    "failedMessage": "Catatan: {notes}. Yang tidak lolos:",
+    "failedNoNotes": "Tanpa catatan. Yang tidak lolos:",
+    "openAnyway": "Ya, buka palang",
     "saveChecklist": "Simpan checklist",
     "receivedKg": "LPG diterima (kg)",
     "receivedKgSpa": "LPG diterima (kg): kosongkan bila sesuai SPA, {amount}",

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { canRetryFace, faceShown, identifying, stepOf, stepsOf, toneOf } from "./steps";
+import {
+  canRetryFace,
+  dirClass,
+  faceShown,
+  failedChecks,
+  identifying,
+  stepOf,
+  stepsOf,
+  toneOf,
+} from "./steps";
 
 describe("canRetryFace", () => {
   it("offers a new face check only for the holds the edge takes it for", () => {
@@ -82,5 +91,20 @@ describe("toneOf", () => {
     expect(toneOf({ ...lane, state: "CHECKLIST", crew }, 2)).toBe("now");
     expect(toneOf({ ...lane, state: "HOLD", hold: "FACE_MISMATCH", crew: null }, 1)).toBe("stop");
     expect(toneOf({ ...lane, state: "FACE_CHECK", crew: null }, 2)).toBe("todo");
+  });
+});
+
+describe("failedChecks", () => {
+  it("keeps the failed checks and leaves out the notes", () => {
+    const flags = ["FACE_MISMATCH", "OVERRIDE", "DOC_MULTIPLE", "RFID_MISSING"];
+    expect(failedChecks({ flags })).toEqual(["FACE_MISMATCH", "RFID_MISSING"]);
+    expect(failedChecks({ flags: ["DOC_MULTIPLE"] })).toEqual([]);
+  });
+});
+
+describe("dirClass", () => {
+  it("colours lane IN and lane OUT apart", () => {
+    expect(dirClass("IN")).toBe("dir-in");
+    expect(dirClass("OUT")).toBe("dir-out");
   });
 });

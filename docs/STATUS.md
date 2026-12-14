@@ -37,6 +37,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   terpasang (M7).
 - Gate langsung (/gate-langsung/): lajur yang sama tanpa panel simulasi, seperti nanti dengan alat asli; gate
   keeper juga bisa membukanya. Menunya tersembunyi sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
+- Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar kuning tua (tema terang dan gelap).
+- Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
+  konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Kendaraan
+  yang lolos semua langsung dibuka tanpa modal.
 - Tampilan lajur: tab lajur (IN-1, OUT-1) selebar halaman, kendaraan selebar halaman, langkah satu baris dengan
   ikon (hijau centang selesai, kuning sedang, merah silang tertahan, abu-abu belum; di layar sempit ikon di atas
   nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang);
@@ -99,7 +103,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Logbook (/logbook/)
 
 - Tabel semua kendaraan yang lewat gate per tanggal (WIB): jam, plat, lajur, perusahaan, dokumen, awak,
-  GR/GI dengan selisih, hasil (lewat, ditolak, mundur) dan catatannya (kolom Dokumen hilang bila `doc_check` mati, GR/GI bila
+  GR/GI dengan selisih, hasil (lewat, ditolak, mundur) dan catatannya (awak kosong tampil "–", ditambah
+  "Tanpa awak terdaftar" bila kunjungannya tanpa awak; kolom Dokumen hilang bila `doc_check` mati, GR/GI bila
   `exit_check` mati, `apps/web/src/app/logbook/_parts/log-columns.ts`). _Langkah_ membuka tiap tahap di
   baris bawahnya, dari `gate_events` (cek dokumen, wajah, HOLD, keputusan gate keeper beserta alasannya,
   palang).
@@ -156,8 +161,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Kendaraan
 
-- Daftar kendaraan: plat (ditulis bebas, disimpan dalam format plat Indonesia, sama seperti hasil
-  ANPR), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kode tag RFID
+- Daftar kendaraan: plat (spasi bebas dan huruf kecil boleh, jadi kapital saat diketik; harus 1-2 huruf,
+  1-4 angka tanpa 0 di depan, 0-3 huruf, paling banyak 11 karakter, kalau tidak kolomnya merah dengan
+  penjelasan, dan server menolak `BAD_PLATE`; disimpan dalam format plat Indonesia, sama seperti hasil
+  ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kode tag RFID
   (EPC heksadesimal; boleh diisi nanti).
 - Ganti tag: tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
@@ -245,7 +252,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
   di ponsel tabel bergulir di dalam panelnya. Form tambah dan
   ubah (data master, Proses, SIM) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
-  form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian.
+  form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian. Tombol modal satu baris
+  dibagi rata: Batal merah di kiri, Simpan di kanan (`FormDialog` memegang keduanya); di modal konfirmasi
+  yang aksinya merah (hapus, tolak), Batal tetap polos. Semua dropdown memakai panah sendiri yang berjarak
+  dari tepi kanan.
 
 ## Angka terukur (laptop dev, CPU)
 

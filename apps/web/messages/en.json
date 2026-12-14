@@ -87,6 +87,9 @@
     "cancel": "Cancel",
     "close": "Close"
   },
+  "plateField": {
+    "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
+  },
   "role": {
     "AMT": "AMT",
     "DRIVER": "Driver"
@@ -643,6 +646,7 @@
     "laneIn": "In {lane}",
     "laneOut": "Out {lane}",
     "noDocument": "No document",
+    "noCrew": "No registered crew",
     "transaction": "{kind} {qty} {unit}",
     "variance": "(difference {value})",
     "kind": {
@@ -837,6 +841,10 @@
     "cylindersLo": "The cylinders brought match the LO ({amount})",
     "notesPlaceholder": "Notes (optional)",
     "openBarrier": "Open the barrier",
+    "failedTitle": "Open the barrier although checks failed?",
+    "failedMessage": "Notes: {notes}. Failed:",
+    "failedNoNotes": "No notes. Failed:",
+    "openAnyway": "Yes, open the barrier",
     "saveChecklist": "Save the checklist",
     "receivedKg": "LPG received (kg)",
     "receivedKgSpa": "LPG received (kg): leave empty if as the SPA, {amount}",
