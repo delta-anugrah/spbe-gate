@@ -78,6 +78,8 @@ cd edge && uv run python -m spbe_edge.sync.kirim_bpt --serah http://127.0.0.1:84
 
 `--sertifikat-file` takes a PEM or bpt's `siapkan_uji` certificate file (the one ending in .sertifikat, already escaped). It prints `baru=<n> sudah=<n> tolak=<n>`, `lewati=<n>` (unknown kind, left unsent) and a count per refusal reason, each refused row counted once however many rounds fetch it again. It stops with exit 1 on a temporary code (`tunda`, `batas-harian`, `bentrok`, `waktu-depan`), a non-200 answer or an empty token file, and prints that summary line before it exits. It never prints a token or a payload.
 
+A lane on an IO module with `driver: modbus_tcp` reads its loop and pulses its barrier relay itself (`edge/spbe_edge/devices/io_modbus.py`); with `driver: sim` the gate keeper reports the loop on the Gate page. `GET /api/health` lists each modbus_tcp module under `io` (reachable or not) and the tablet's status row shows it as "Palang & loop". A technician checks a module with `python -m spbe_edge.devices.io_check` (deploy/pc-spbe/README.md).
+
 The web app's data routes (`apps/web/src/server`) query the edge's Postgres directly (`DATABASE_URL`) and keep QC signatures under `SPBE_DATA_DIR`; `make web-dev` sets both for the local Postgres of `tools/dev.py`.
 
 On Windows the dev laptop also needs a `python3` command (the Claude hooks) and fnm with Node 26.12.1 (`.nvmrc`); `make dev` starts the web app on port 8010 and the edge's processing service on 8011.
