@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · deploy · installer PC SPBE pakai menu pilihan, bahasa awam, ringkasan rapi
+
+**1. Result**
+
+- `deploy/pc-spbe/pasang.sh`: tiap pertanyaan berpilihan jadi menu panah atas/bawah + Enter (alat: "Belum ada alat (simulasi)" / "Isi alamat IP" / "Sama dengan jalur sebelumnya"; kamera: "Belum ada" / "Kamera RTSP (isi URL)" / "Webcam USB (isi nomor)"; cek sambungan gagal, pakai config lama, lanjut memasang). Tanpa terminal (tes, jawaban di-pipe) menu jadi pilihan bernomor.
+- Empat langkah berjudul ("Langkah 1/4: Server" sampai langkah 4), kalimat tanya untuk orang awam (nomor relay/input dijelaskan "Relay 1" dan "DI1" = 0), alat simulasi tidak ditanya nomornya.
+- Ringkasan per jalur (RFID, palang & loop, kamera plat, kamera wajah) menggantikan YAML mentah; `--hanya-config` juga menampilkannya.
+- Keluaran installer agen-lokasi (pip, pesan aktivasi yang menyesatkan) masuk berkas log pasang-pc-spbe-agen.log di /var/log; layar cuma satu baris, ekor log kalau gagal. Installer spbe-gate tetap di layar karena menanyakan kode aktivasi dan Developer.
+- Docs: deploy/pc-spbe/README.md.
+
+**2. Tests**
+
+| Check                                                     | Result                                                       |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| `cd edge && uv run pytest tests/test_pasang.py`           | pass: 2 (jawaban bernomor, ringkasan dicek)                  |
+| `shellcheck deploy/pc-spbe/pasang.sh`                     | pass                                                         |
+| `make check-comments check-docs`                          | pass                                                         |
+| `--hanya-config` di pseudo-terminal dengan tombol panah   | pass: menu terlipat jadi satu baris jawaban, ringkasan benar |
+| alur penuh sebagai root (langkah 1, 3, 4) di PC/VM Ubuntu | not run: butuh root dan Linux                                |
+
+**3. Needed from you**
+
+- [ ] Jalankan bundel baru di PC SPBE atau VM sampai langkah 3 lalu pilih Batal, cek tampilannya.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-12-14 · web + edge · logbook per kunjungan, catatan wajib saat buka palang dengan cek gagal
 
 **1. Result**

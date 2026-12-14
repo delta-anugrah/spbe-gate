@@ -27,25 +27,29 @@ def _pasang(target: Path, answers: list[str]) -> subprocess.CompletedProcess[str
 
 def test_answers_make_a_valid_config(tmp_path: Path) -> None:
     target = tmp_path / "config.yaml"
-    # port 9 on loopback is closed: the reachability check fails and "p" keeps the answer
+    # menus take a choice number; port 9 on loopback is closed, the check fails and 2 keeps it
     answers = [
         *("2", "1"),  # IN and OUT lanes
         # IN-1: a real reader, a sim IO module, an RTSP ANPR camera, webcam 0 for faces
-        *("127.0.0.1", "9", "p", ""),
-        *("sim", "", ""),
-        *("rtsp://admin:rahasia@127.0.0.1:9/stream1", "p"),
-        "0",
-        # IN-2: the same reader (offered again, not checked again), next antenna; no cameras yet
-        *("", "", ""),
-        *("", "", ""),
-        *("sim", "sim"),
-        # OUT-1: a sim reader, the shared sim IO module, webcam 1 for plates
-        *("sim", ""),
-        *("", "", ""),
+        *("2", "127.0.0.1", "9", "2", ""),
         "1",
+        *("2", "rtsp://admin:rahasia@127.0.0.1:9/stream1", "2"),
+        *("3", "0"),
+        # IN-2: the same reader (offered first, not checked again), next antenna; no cameras
+        *("1", ""),
+        "1",
+        *("1", "1"),
+        # OUT-1: a sim reader, the shared sim IO module, webcam 1 for plates
+        "2",
+        "1",
+        *("3", "1"),
     ]
     out = _pasang(target, answers)
     assert out.returncode == 0, out.stdout + out.stderr
+    assert "Jalur IN-1 (masuk)" in out.stdout
+    assert "rtsp://admin:***@127.0.0.1:9/stream1" in out.stdout
+    assert "127.0.0.1:9, antena 2" in out.stdout
+    assert "tidak ada (tanpa cek wajah)" in out.stdout
 
     cfg = load_config(target)
     lanes = {ln.id: ln for ln in cfg.lanes}
