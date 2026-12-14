@@ -54,6 +54,29 @@ Newest first. Every entry follows this format:
 
 - Unduh bundel lewat `curl` dari server kita (T-53).
 
+## 2026-12-14 · web · header menampilkan kode SPBE dari DB, bukan "SPBE-DEMO"
+
+**1. Result**
+
+- Menu samping dan judul halaman menampilkan kode site edge ini dari tabel `sites` (nama site saat kursor di atasnya), lewat field `site` di jawaban /api/auth/me; sebelum aktivasi tertulis "Belum aktivasi", bukan error.
+- Teks tetap "SPBE-DEMO" (kunci shell.site) dihapus dari messages id dan en.
+- Docs: SPEC-EDGE (isi jawaban /auth/me).
+
+**2. Tests**
+
+| Check              | Result                                   |
+| ------------------ | ---------------------------------------- |
+| `make test-web-db` | pass: 81 (1 tes baru: tanpa site → null) |
+| `make e2e`         | pass: 39                                 |
+
+**3. Needed from you**
+
+- [ ] Cek header di PC SPBE asli setelah update: harus kode SPBE-nya (mis. UJT52).
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-12-14 · deploy · installer produksi PC SPBE, Site dan lajur dari aktivasi (T-51)
 
 **1. Result**
