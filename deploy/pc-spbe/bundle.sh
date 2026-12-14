@@ -3,7 +3,7 @@
 # on top, with SHA256SUMS and a version stamp. Run on a build machine (Mac or Linux) that has
 # edge/models/minifasnet_fused.onnx (make models); the other models are downloaded or checked by tools/models.py.
 #   deploy/pc-spbe/bundle.sh <agen-lokasi checkout> <out.run | out.tar.gz>
-# A .run output is one self-unpacking file (`sudo bash pasang-pc-spbe.run`); a .tar.gz the plain archive.
+# A .run output is one self-unpacking file (`sudo bash setup-pc-spbe.run`); a .tar.gz the plain archive.
 set -euo pipefail
 
 [ $# -eq 2 ] || { echo "Penggunaan: $0 <checkout agen-lokasi> <keluaran.run|keluaran.tar.gz>" >&2; exit 2; }
@@ -20,7 +20,7 @@ python3 "$REPO/tools/models.py" >/dev/null
 
 VERSI_SG="$(git -C "$REPO" describe --tags --always)"
 VERSI_AGEN="$(git -C "$AGEN_REPO" rev-parse --short origin/main)"
-NAMA="pasang-pc-spbe-$VERSI_SG"
+NAMA="setup-pc-spbe-$VERSI_SG"
 KERJA="$(mktemp -d)"
 trap 'rm -rf "$KERJA"' EXIT
 B="$KERJA/$NAMA"
@@ -49,10 +49,10 @@ case "$KELUAR" in
 # PC SPBE installer (one file). Run: sudo bash <this file>
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "Jalankan dengan sudo: sudo bash $0" >&2; exit 1; }
-DIR="$(mktemp -d /var/tmp/pasang-pc-spbe.XXXXXX)"
+DIR="$(mktemp -d /var/tmp/setup-pc-spbe.XXXXXX)"
 BARIS="$(awk '/^__PAKET__$/ { print NR + 1; exit }' "$0")"
 tail -n +"$BARIS" "$0" | tar -xz -C "$DIR"
-cd "$DIR"/pasang-pc-spbe-*/
+cd "$DIR"/setup-pc-spbe-*/
 exec ./pasang.sh "$@"
 __PAKET__
 KEPALA
