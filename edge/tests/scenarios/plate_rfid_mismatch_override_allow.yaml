@@ -12,7 +12,7 @@ steps:
       tablet.override: { action: allow, reason: "kamera salah baca, tag cocok dengan SPA" },
     }
   - { at: 8.0, face: { crew_id: "AMT-001", score: 0.61, live_score: 0.97 } }
-  - { at: 9.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
+  - { at: 9.0, tablet.checklist: { apd_ok: true, seal_ok: true, notes: "dicek manual" } }
   - { at: 11.0, loop: clear }
 expect:
   final_state: IDLE

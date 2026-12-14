@@ -2,6 +2,7 @@
 
 import { call, LOGIN, send } from "./call";
 import type { Level } from "./features";
+import type { Logbook, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
 
 export { ApiError } from "./call";
@@ -177,21 +178,6 @@ export type Visit = {
   } | null;
 };
 
-export type LogEntry = {
-  id: string; // the attempt
-  lane: string;
-  direction: "IN" | "OUT";
-  started_at: string;
-  ended_at: string | null;
-  outcome: "PASSED" | "REJECTED" | "ABANDONED" | null; // null: still at the gate
-  flags: string[];
-  plate: string | null;
-  vehicle_type: string | null;
-  visit: Visit | null; // opened (IN) or closed (OUT) by this pass
-};
-
-export type LogStep = { type: string; payload: Record<string, unknown>; ts: string };
-
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
@@ -321,7 +307,7 @@ export const edge = {
     id: string,
     body: { samples: QcSample[]; agent_rep_name: string; signature_png: string },
   ) => call<Visit>(`/visits/${id}/qc`, send("POST", body)),
-  logbook: (day: string) => call<LogEntry[]>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
+  logbook: (day: string) => call<Logbook>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
   logbookSteps: (attempt: string) => call<LogStep[]>(`/logbook/${attempt}`),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) =>
