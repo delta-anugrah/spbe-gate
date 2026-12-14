@@ -79,5 +79,9 @@ const INFO_FLAGS = ["DOC_MULTIPLE", "OVERRIDE"];
 export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
   lane.flags.filter((f) => !INFO_FLAGS.includes(f));
 
+/** A pass that opens the barrier despite failed checks needs the gate keeper's note; the edge refuses it without one (NOTES_REQUIRED). */
+export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: string): boolean =>
+  opens && failedChecks(lane).length > 0 && notes.trim() === "";
+
 /** The lane's colour class: IN green, OUT amber (its tab and its panel). */
 export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");

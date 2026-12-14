@@ -6,6 +6,7 @@ import {
   faceShown,
   failedChecks,
   identifying,
+  notesMissing,
   stepOf,
   stepsOf,
   toneOf,
@@ -99,6 +100,21 @@ describe("failedChecks", () => {
     const flags = ["FACE_MISMATCH", "OVERRIDE", "DOC_MULTIPLE", "RFID_MISSING"];
     expect(failedChecks({ flags })).toEqual(["FACE_MISMATCH", "RFID_MISSING"]);
     expect(failedChecks({ flags: ["DOC_MULTIPLE"] })).toEqual([]);
+  });
+});
+
+describe("notesMissing", () => {
+  const failed = { flags: ["FACE_MISMATCH", "OVERRIDE"] };
+
+  it("asks for a note before the barrier opens with failed checks", () => {
+    expect(notesMissing(failed, true, "")).toBe(true);
+    expect(notesMissing(failed, true, "   ")).toBe(true);
+    expect(notesMissing(failed, true, "wajah dicek manual")).toBe(false);
+  });
+
+  it("keeps the note optional for a clean pass and for a rejection", () => {
+    expect(notesMissing({ flags: ["DOC_MULTIPLE"] }, true, "")).toBe(false);
+    expect(notesMissing(failed, false, "")).toBe(false);
   });
 });
 

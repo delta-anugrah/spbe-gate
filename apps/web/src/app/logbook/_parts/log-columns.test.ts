@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { logColumns } from "./log-columns";
+import { visitColumns } from "./log-columns";
 
 const off = {
   doc_check: false,
@@ -11,16 +11,16 @@ const off = {
   live_gate: false,
 };
 
-describe("logColumns", () => {
+describe("visitColumns", () => {
   it("hides Dokumen and GR/GI while the switches are off or unknown", () => {
     for (const sw of [off, null]) {
-      expect(logColumns(sw)).not.toContain("document");
-      expect(logColumns(sw)).not.toContain("transaction");
+      expect(visitColumns(sw)).not.toContain("document");
+      expect(visitColumns(sw)).not.toContain("transaction");
     }
   });
 
   it("shows each column when its switch is on", () => {
-    expect(logColumns({ ...off, doc_check: true })).toContain("document");
-    expect(logColumns({ ...off, exit_check: true })).toContain("transaction");
+    expect(visitColumns({ ...off, doc_check: true })).toContain("document");
+    expect(visitColumns({ ...off, exit_check: true })).toContain("transaction");
   });
 });

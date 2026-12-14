@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · web + edge · logbook per kunjungan, catatan wajib saat buka palang dengan cek gagal
+
+**1. Result**
+
+- Logbook: satu baris per kunjungan (plat, perusahaan, awak, jam masuk, jam keluar atau "-", durasi, status Di dalam / Selesai / Dibatalkan / Menunggu lewat, tanda "Izin manual"); judul "X kunjungan · Y di dalam · Z selesai"; kunjungan ikut hari masuk dan hari keluarnya.
+- Logbook: attempt yang tidak jadi kunjungan (ditolak, mundur, masih di gate) di tabel terpisah "Tidak jadi masuk atau keluar"; _Langkah_ kini dialog berisi langkah masuk lalu keluar.
+- `GET /api/logbook` kini `{visits, attempts}` (`apps/web/src/server/logbook.ts`, tipe di `apps/web/src/lib/logbook.ts`).
+- Gate: catatan checklist wajib bila palang dibuka dengan cek gagal ("Buka palang" mati, petunjuk merah); edge menolak tanpa catatan dengan 422 `NOTES_REQUIRED` (`edge/spbe_edge/orchestrator/controller.py`).
+- Docs: README (repo map), STATUS (Gate, Logbook), SPEC-EDGE (§4.1 CHECKLIST, tabel API), CLAUDE.md (spec e2e yang perlu DB).
+
+**2. Tests**
+
+| Check                                                                                                         | Result                                                                                        |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `make test`                                                                                                   | pass kecuali `packages/core/src/http/ssrf.test.ts` (DNS sandbox, sudah dikenal): 357 dari 358 |
+| `make fmt-check lint typecheck dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                                          |
+| `make test-web-db`                                                                                            | pass: 84                                                                                      |
+| `make test-edge`                                                                                              | pass: 395, 11 skipped                                                                         |
+| `make e2e`                                                                                                    | pass: 41                                                                                      |
+
+**3. Needed from you**
+
+- [ ] Cek di tablet: Logbook (dua tabel, dialog Langkah) dan catatan wajib di checklist Gate.
+
+**4. Next**
+
+- T-11 ekspor Logbook (CSV/PDF) dari tabel per kunjungan.
+
+**Decisions**
+
+- Kunjungan tampil di hari masuk dan di hari keluarnya, supaya yang menginap tetap tercatat di hari keluar.
+- Attempt tanpa kunjungan dari lajur keluar (mis. `NO_OPEN_VISIT`) ikut tabel kedua, judulnya "Tidak jadi masuk atau keluar".
+- "Menunggu lewat" = kunjungan yang attempt terakhirnya belum berakhir (palang terbuka, loop belum kosong).
+
 ## 2026-12-14 · web · perbaikan UI dari uji di PC SPBE (modal, dropdown, plat, lajur, logbook)
 
 **1. Result**

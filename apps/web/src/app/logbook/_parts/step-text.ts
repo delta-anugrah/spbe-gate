@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import type { LogStep } from "@/lib/api";
+import type { LogStep } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
 
 /** One logbook step in words: a state change (and why), the barrier, a gate keeper's decision. */

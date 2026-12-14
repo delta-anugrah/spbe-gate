@@ -39,8 +39,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   keeper juga bisa membukanya. Menunya tersembunyi sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
 - Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar kuning tua (tema terang dan gelap).
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
-  konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Kendaraan
-  yang lolos semua langsung dibuka tanpa modal.
+  konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
+  wajib (Abel 2026-12-14): "Buka palang" mati sampai catatan diisi, petunjuk di bawah kolom (merah setelah
+  ditinggal kosong), dan edge menolak checklist tanpa catatan dengan 422 `NOTES_REQUIRED`. Kendaraan yang lolos
+  semua langsung dibuka tanpa modal, catatan boleh kosong.
 - Tampilan lajur: tab lajur (IN-1, OUT-1) selebar halaman, kendaraan selebar halaman, langkah satu baris dengan
   ikon (hijau centang selesai, kuning sedang, merah silang tertahan, abu-abu belum; di layar sempit ikon di atas
   nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang);
@@ -102,12 +104,16 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Logbook (/logbook/)
 
-- Tabel semua kendaraan yang lewat gate per tanggal (WIB): jam, plat, lajur, perusahaan, dokumen, awak,
-  GR/GI dengan selisih, hasil (lewat, ditolak, mundur) dan catatannya (awak kosong tampil "–", ditambah
-  "Tanpa awak terdaftar" bila kunjungannya tanpa awak; kolom Dokumen hilang bila `doc_check` mati, GR/GI bila
-  `exit_check` mati, `apps/web/src/app/logbook/_parts/log-columns.ts`). _Langkah_ membuka tiap tahap di
-  baris bawahnya, dari `gate_events` (cek dokumen, wajah, HOLD, keputusan gate keeper beserta alasannya,
-  palang).
+- Satu baris per kunjungan (visit) yang masuk atau keluar di tanggal itu (WIB): plat, perusahaan, dokumen, awak
+  ("-" plus "Tanpa awak terdaftar" bila tanpa awak), jam masuk, jam keluar ("-" selama di dalam), durasi (sampai
+  sekarang selama di dalam), GR/GI dengan selisih, status (Di dalam, Selesai, Dibatalkan, atau Menunggu lewat
+  selama palang terbuka dan loop belum kosong) dan tanda "Izin manual" bila gate keeper mengizinkan HOLD saat
+  masuk atau keluar (Abel 2026-12-14). Judulnya "X kunjungan · Y di dalam · Z selesai". Kolom Dokumen hilang bila
+  `doc_check` mati, GR/GI bila `exit_check` mati (`apps/web/src/app/logbook/_parts/log-columns.ts`).
+- Di bawahnya "Tidak jadi masuk atau keluar": attempt yang tidak membuka atau menutup kunjungan (ditolak, mundur,
+  masih di gate) dengan jam, plat, lajur, hasil dan HOLD-nya.
+- _Langkah_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
+  keputusan gate keeper beserta alasannya, palang).
 
 ### Face ID
 

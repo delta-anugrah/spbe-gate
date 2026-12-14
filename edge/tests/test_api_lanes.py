@@ -46,6 +46,7 @@ FACE = 1
 SCRIPT = {FACE: (1, (1.0, 0.0, 0.0), 0.95)}
 SKID_TAG = "E28011700000020A1B2C3D01"  # B 9123 KXA, linked to AMT-001
 TRUCK_TAG = "E28011700000020A1B2C3D11"  # D 8123 ABC, of agent AGT-001
+NOTE = "awak belum rekam wajah, dicek manual"  # a flagged pass opens only with a note
 WAIT_S = 5.0
 Sessions = async_sessionmaker[AsyncSession]
 SEED_DAY = datetime(2026, 11, 15, 3, tzinfo=UTC)  # inside seed_basic's SPA and LO validity
@@ -173,8 +174,13 @@ async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mo
     await gate.post("rfid", {"epc": TRUCK_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})
     lane = await gate.until("CHECKLIST")
-    await gate.post("checklist", {"apd_ok": True, "qty_ok": True})  # cylinders match the LO
+    bare = {"apd_ok": True, "qty_ok": True}  # cylinders match the LO
+    silent = await gate.http.post("/api/lanes/IN-1/checklist", json={**bare, "notes": "  "})
+    await gate.post("checklist", {**bare, "notes": "sopir baru, belum rekam wajah"})
     await gate.post("leave")
+
+    # opening with a failed check needs the gate keeper's note; the refusal changed nothing
+    assert (silent.status_code, silent.json()["detail"]) == (422, {"reason": "NOTES_REQUIRED"})
 
     assert (lane["flow"], lane["document"]["number"], lane["crew"]) == (
         "DISPATCH",
@@ -187,7 +193,7 @@ async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mo
         checklist = await s.scalar(select(m.Checklist))
     assert visit is not None and checklist is not None
     assert (visit.flow, visit.crew_id, visit.flags) == ("DISPATCH", None, ["NO_ENROLLED_CREW"])
-    assert checklist.qty_ok is True
+    assert (checklist.qty_ok, checklist.notes) == (True, "sopir baru, belum rekam wajah")
 
 
 async def test_an_unknown_tag_holds_until_the_gate_keeper_rejects_it(gate: Gate) -> None:
@@ -330,7 +336,7 @@ async def through_in(gate: Gate, tag: str, plate: str, checks: dict[str, bool]) 
     await gate.post("rfid", {"epc": tag})
     await gate.post("plate", {"plate": plate})
     await gate.until("CHECKLIST")
-    await gate.post("checklist", {"apd_ok": True, **checks})
+    await gate.post("checklist", {"apd_ok": True, **checks, "notes": NOTE})
     await gate.post("leave")
     visits = await inside(gate)
     assert len(visits) == 1

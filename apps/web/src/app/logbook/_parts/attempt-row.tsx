@@ -1,0 +1,97 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
+import { DataTable } from "@/components/data-table";
+import { timeOf } from "@/lib/format";
+import type { LogAttempt } from "@/lib/logbook";
+import { useReasonText } from "@/lib/reasons";
+import { useTable } from "@/lib/use-table";
+
+import { ATTEMPT_COLUMNS } from "./log-columns";
+import type { Shown } from "./steps-dialog";
+import { ATTEMPT_VALUE, attemptText } from "./visit";
+
+const TONE: Record<string, string> = { PASSED: "ok", REJECTED: "bad", ABANDONED: "warn" };
+
+/** How the pass ended, and below it in small print the holds it met on the way. */
+function Outcome({ attempt }: { attempt: LogAttempt }) {
+  const t = useTranslations("logbook");
+  const { hold } = useReasonText();
+  const outcome = attempt.outcome ?? "AT_GATE";
+  return (
+    <>
+      <span className={`tag ${TONE[outcome] ?? "warn"}`}>{t(`outcome.${outcome}`)}</span>
+      {attempt.flags.length > 0 && (
+        <div className="reasons">{attempt.flags.map((f) => hold(f)).join(" · ")}</div>
+      )}
+    </>
+  );
+}
+
+/** A pass that became no visit as a table row: when, which vehicle and lane, how it ended. */
+function AttemptRow({ attempt, onSteps }: { attempt: LogAttempt; onSteps: () => void }) {
+  const t = useTranslations("logbook");
+  const lane = { lane: attempt.lane };
+  return (
+    <tr>
+      <td className="nowrap">
+        <b>{timeOf(attempt.started_at)}</b>
+      </td>
+      <td>
+        {attempt.plate ? (
+          <span className="plate small">{attempt.plate}</span>
+        ) : (
+          <span className="muted">{t("unknownVehicle")}</span>
+        )}
+      </td>
+      <td className="nowrap">
+        {attempt.direction === "IN" ? t("laneIn", lane) : t("laneOut", lane)}
+      </td>
+      <td>
+        <Outcome attempt={attempt} />
+      </td>
+      <td className="actions">
+        <button type="button" onClick={onSteps}>
+          {t("steps")}
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+/** The passes that became no visit, apart from the visits: turned away, backed out, still at the gate. */
+export function AttemptTable({
+  attempts,
+  onSteps,
+}: {
+  attempts: LogAttempt[];
+  onSteps: (shown: Shown) => void;
+}) {
+  const t = useTranslations("logbook");
+  const table = useTable(attempts, {
+    columns: ATTEMPT_COLUMNS,
+    label: (c) => t(`col.${c}`),
+    value: ATTEMPT_VALUE,
+    text: attemptText,
+  });
+  const steps = (a: LogAttempt) =>
+    onSteps({
+      title: t("stepsOf", { plate: a.plate ?? t("unknownVehicle") }),
+      passes: [
+        { label: t(a.direction === "IN" ? "laneIn" : "laneOut", { lane: a.lane }), attempt: a.id },
+      ],
+    });
+  return (
+    <DataTable
+      title={t("attemptsTitle")}
+      count={t("attemptsCount", { count: attempts.length })}
+      table={table}
+      empty={attempts.length === 0 ? t("attemptsEmpty") : null}
+    >
+      {table.rows.map((a) => (
+        <AttemptRow key={a.id} attempt={a} onSteps={() => steps(a)} />
+      ))}
+    </DataTable>
+  );
+}
