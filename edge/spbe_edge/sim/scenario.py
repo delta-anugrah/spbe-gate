@@ -70,6 +70,7 @@ class ChecklistStep(_Strict):
     apd_ok: bool
     seal_ok: bool | None = None
     qty_ok: bool | None = None
+    notes: str | None = None  # required when the barrier opens despite failed checks
     photos: list[str] = []  # the seal photo: not taken by the lane yet (T-12)
 
 
@@ -265,7 +266,7 @@ class _Run:
         elif step.checklist is not None:
             c = step.checklist
             await controller.checklist(
-                apd_ok=c.apd_ok, seal_ok=c.seal_ok, qty_ok=c.qty_ok, notes=None
+                apd_ok=c.apd_ok, seal_ok=c.seal_ok, qty_ok=c.qty_ok, notes=c.notes
             )
         elif step.override is not None:
             await controller.override(step.override.action, step.override.reason)

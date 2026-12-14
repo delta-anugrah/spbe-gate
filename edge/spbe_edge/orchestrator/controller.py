@@ -175,6 +175,14 @@ class LaneController:
     async def checklist(
         self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None, notes: str | None
     ) -> None:
+        """The gate keeper's checklist; opening the barrier despite failed checks needs a note."""
+
+        def check(m: LaneIn) -> None:
+            _in(State.CHECKLIST, "NOT_AT_CHECKLIST")(m)
+            opens = m.checklist_opens(apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok)
+            if opens and m.failed_checks() and not (notes or "").strip():
+                raise Refused(422, "NOTES_REQUIRED")
+
         async def save(s: AsyncSession) -> None:
             row = Checklist(
                 attempt_id=self.attempt_id,
@@ -187,7 +195,7 @@ class LaneController:
 
         await self.act(
             lambda m, now: m.checklist(now, apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok),
-            _in(State.CHECKLIST, "NOT_AT_CHECKLIST"),
+            check,
             save,
         )
 

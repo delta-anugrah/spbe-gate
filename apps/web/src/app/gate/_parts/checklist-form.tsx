@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { TextInput } from "@/components/inputs";
 import { useModal } from "@/components/modal";
@@ -10,7 +10,7 @@ import { useReasonText } from "@/lib/reasons";
 
 import { useAmount } from "./amount";
 import type { Run } from "./run";
-import { failedChecks } from "./steps";
+import { failedChecks, notesMissing } from "./steps";
 
 interface CheckProps {
   name: string;
@@ -33,7 +33,7 @@ function Check({ name, checked, onChange, label }: CheckProps) {
   );
 }
 
-/** The checklist's state and its save; anything not ticked rejects the vehicle, after a confirmation, and a pass with failed checks opens only after one. */
+/** The checklist's state and its save; anything not ticked rejects the vehicle, after a confirmation, and a pass with failed checks opens only with a note and after one. */
 function useChecklist(lane: Lane, laneId: string, run: Run) {
   const t = useTranslations("gate");
   const { hold: holdText } = useReasonText();
@@ -43,8 +43,10 @@ function useChecklist(lane: Lane, laneId: string, run: Run) {
   const [notes, setNotes] = useState("");
   const receiving = lane.flow === "RECEIVING";
   const ok = apd && (second || !lane.cargo_check);
+  const missing = notesMissing(lane, ok, notes);
 
   async function save() {
+    if (missing) return;
     const rejectOk = () =>
       confirm({
         title: t("notOk"),
@@ -56,7 +58,7 @@ function useChecklist(lane: Lane, laneId: string, run: Run) {
     const openAnyway = () =>
       confirm({
         title: t("failedTitle"),
-        message: notes.trim() ? t("failedMessage", { notes: notes.trim() }) : t("failedNoNotes"),
+        message: t("failedMessage", { notes: notes.trim() }),
         items: failed.map(holdText),
         confirmLabel: t("openAnyway"),
       });
@@ -69,7 +71,43 @@ function useChecklist(lane: Lane, laneId: string, run: Run) {
     );
   }
 
-  return { apd, setApd, second, setSecond, notes, setNotes, receiving, ok, save, modal };
+  return { apd, setApd, second, setSecond, notes, setNotes, receiving, ok, missing, save, modal };
+}
+
+/** The gate keeper's note: optional, but `needed` (red once left empty) when the barrier opens with failed checks. */
+function Notes({
+  needed,
+  value,
+  onValue,
+}: {
+  needed: boolean;
+  value: string;
+  onValue: (value: string) => void;
+}) {
+  const t = useTranslations("gate");
+  const hintId = useId();
+  const [left, setLeft] = useState(false);
+  const bad = left && needed && value.trim() === "";
+  return (
+    <>
+      <TextInput
+        name="notes"
+        placeholder={t(needed ? "notesRequiredPlaceholder" : "notesPlaceholder")}
+        aria-label={t("notes")}
+        aria-required={needed}
+        aria-invalid={bad || undefined}
+        aria-describedby={needed ? hintId : undefined}
+        value={value}
+        onValue={onValue}
+        onBlur={() => setLeft(true)}
+      />
+      {needed && (
+        <span id={hintId} className={bad ? "field-note bad" : "field-note"}>
+          {t("notesRequired")}
+        </span>
+      )}
+    </>
+  );
 }
 
 /** The gate keeper's checklist: APD always; with the cargo check on, the seal for a skid tank or the LO's cylinder count for an agent truck. */
@@ -96,14 +134,12 @@ export function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: strin
             label={c.receiving ? t("seal") : cylinders}
           />
         )}
-        <TextInput
-          name="notes"
-          placeholder={t("notesPlaceholder")}
-          aria-label={t("notes")}
+        <Notes
+          needed={c.ok && failedChecks(lane).length > 0}
           value={c.notes}
           onValue={c.setNotes}
         />
-        <button type="submit" className="primary">
+        <button type="submit" className="primary" disabled={c.missing}>
           {c.ok ? t("openBarrier") : t("saveChecklist")}
         </button>
       </form>

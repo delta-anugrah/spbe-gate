@@ -3,36 +3,83 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "./db";
 import { logbook, steps } from "./logbook";
-import { nowIso, passIn, step } from "./testing";
+import { allowed, attemptOnly, nowIso, passIn, passOut, step } from "./testing";
 
 afterAll(() => db().end());
 
 describe("logbook", () => {
-  it("shows the passes of a day in the site time zone, newest first, each with its visit", async () => {
+  it("shows the visits of a day in the site time zone, newest first", async () => {
     const before = await passIn("RECEIVING", "2026-01-01T16:59:00Z"); // 23:59 WIB, 1 January
     const first = await passIn("DISPATCH", "2026-01-01T17:01:00Z"); // 00:01 WIB, 2 January
     const later = await passIn("RECEIVING", "2026-01-02T09:00:00Z");
 
-    const day = await logbook(db(), "2026-01-02", systemClock);
-    const ids = day.map((a) => a.id);
+    const { visits } = await logbook(db(), "2026-01-02", systemClock);
+    const ids = visits.map((v) => v.id);
 
-    expect(ids).not.toContain(before.attempt);
-    expect(ids).toEqual(expect.arrayContaining([first.attempt, later.attempt]));
-    expect(ids.indexOf(later.attempt)).toBeLessThan(ids.indexOf(first.attempt));
-    expect(day.find((a) => a.id === first.attempt)).toMatchObject({
-      lane: "IN-1",
-      direction: "IN",
-      outcome: "PASSED",
+    expect(ids).not.toContain(before.visit);
+    expect(ids.indexOf(later.visit)).toBeLessThan(ids.indexOf(first.visit));
+    expect(visits.find((v) => v.id === first.visit)).toMatchObject({
       plate: first.plate,
       vehicle_type: "AGENT_TRUCK",
-      visit: { id: first.visit, flow: "DISPATCH", state: "IN_SITE" },
+      flow: "DISPATCH",
+      state: "IN_SITE",
+      in_attempt_id: first.attempt,
+      out_attempt_id: null,
+      lane_in: "IN-1",
+      lane_out: null,
+      passing: false,
+      manual: false,
+    });
+  });
+
+  it("keeps a visit on the day it left, with its exit lane, and marks a gate keeper's allow", async () => {
+    const pass = await passIn("RECEIVING", "2026-02-01T09:00:00Z"); // in on 1 February
+    const out = await passOut(pass, "2026-02-02T03:00:00Z", "PASSED"); // out on 2 February
+    await allowed(out);
+
+    const { visits } = await logbook(db(), "2026-02-02", systemClock);
+
+    expect(visits.find((v) => v.id === pass.visit)).toMatchObject({
+      state: "COMPLETED",
+      out_attempt_id: out,
+      lane_out: "OUT-1",
+      manual: true,
+      passing: false,
+    });
+  });
+
+  it("says a visit is passing while its last pass has not ended", async () => {
+    const entering = await passIn("RECEIVING", "2026-03-01T02:00:00Z", null);
+    const leaving = await passIn("DISPATCH", "2026-03-01T02:00:00Z");
+    await passOut(leaving, "2026-03-01T03:00:00Z", null);
+
+    const { visits } = await logbook(db(), "2026-03-01", systemClock);
+    const passing = (id: string) => visits.find((v) => v.id === id)?.passing;
+
+    expect([passing(entering.visit), passing(leaving.visit)]).toEqual([true, true]);
+  });
+
+  it("lists the passes that became no visit apart, and none that did", async () => {
+    const turned = await attemptOnly("IN-1", "2026-04-01T02:00:00Z", "REJECTED");
+    const waiting = await attemptOnly("OUT-1", "2026-04-01T02:05:00Z", null);
+    const visit = await passIn("RECEIVING", "2026-04-01T02:10:00Z");
+
+    const { attempts } = await logbook(db(), "2026-04-01", systemClock);
+
+    expect(attempts.map((a) => a.id)).toEqual(expect.arrayContaining([turned, waiting]));
+    expect(attempts.map((a) => a.id)).not.toContain(visit.attempt);
+    expect(attempts.find((a) => a.id === waiting)).toMatchObject({
+      lane: "OUT-1",
+      direction: "OUT",
+      outcome: null,
+      ended_at: null,
     });
   });
 
   it("is today by default", async () => {
     const pass = await passIn("RECEIVING", nowIso());
 
-    expect((await logbook(db(), null, systemClock)).map((a) => a.id)).toContain(pass.attempt);
+    expect((await logbook(db(), null, systemClock)).visits.map((v) => v.id)).toContain(pass.visit);
   });
 
   it("gives the steps of a pass in order", async () => {

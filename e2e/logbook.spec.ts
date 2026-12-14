@@ -1,0 +1,122 @@
+import { expect, test } from "./fixtures.ts";
+import { TEXT } from "./i18n.ts";
+import { type Account, signIn } from "./session.ts";
+
+const L = TEXT.logbook;
+const IN_AT = "2026-12-14T01:00:00Z"; // 08.00 WIB
+const OUT_AT = "2026-12-14T02:30:00Z"; // 09.30 WIB
+
+/** A visit as GET /api/logbook gives it. */
+function visit(plate: string, extra: Record<string, unknown>) {
+  return {
+    id: `visit-${plate}`,
+    flow: "RECEIVING",
+    state: "IN_SITE",
+    plate,
+    vehicle_type: "SKID_TANK",
+    company: "PT Transportir Uji",
+    document: null,
+    document_qty: null,
+    uom: null,
+    crew: "Budi Santoso",
+    gate_in_at: IN_AT,
+    gate_out_at: null,
+    flags: [],
+    unloading: [],
+    qc: null,
+    transaction: null,
+    in_attempt_id: `in-${plate}`,
+    out_attempt_id: null,
+    lane_in: "IN-1",
+    lane_out: null,
+    passing: false,
+    manual: false,
+    ...extra,
+  };
+}
+
+const BOOK = {
+  visits: [
+    visit("B 1001 AA", { crew: null, manual: true }),
+    visit("B 1002 AA", {
+      state: "COMPLETED",
+      gate_out_at: OUT_AT,
+      out_attempt_id: "out-B 1002 AA",
+      lane_out: "OUT-1",
+    }),
+    visit("B 1003 AA", { passing: true }),
+  ],
+  attempts: [
+    {
+      id: "turned-away",
+      lane: "IN-1",
+      direction: "IN",
+      started_at: IN_AT,
+      ended_at: IN_AT,
+      outcome: "REJECTED",
+      flags: ["VEHICLE_UNKNOWN"],
+      plate: null,
+      vehicle_type: null,
+    },
+  ],
+};
+
+const STEPS: Record<string, unknown[]> = {
+  "in-B 1002 AA": [{ type: "BARRIER", payload: { action: "open" }, ts: IN_AT }],
+  "out-B 1002 AA": [{ type: "BARRIER", payload: { action: "close" }, ts: OUT_AT }],
+};
+
+function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
+}
+
+test("the logbook shows one row per visit and the passes that did not get in apart", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "LOGBOOK_UJI" } });
+  expect(made.ok()).toBe(true);
+  // the day's data is the edge's; here the answer is fixed, so the page is what is tested
+  await page.route(
+    (url) => url.pathname === "/api/logbook",
+    (route) => route.fulfill({ json: BOOK }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith("/api/logbook/"),
+    (route) => {
+      const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop() ?? "");
+      return route.fulfill({ json: STEPS[id] ?? [] });
+    },
+  );
+
+  await signIn(page, (await made.json()) as Account, "/logbook");
+
+  await expect(
+    page.getByRole("heading", { name: fill(L.summary, { visits: 3, inside: 2, done: 1 }) }),
+  ).toBeVisible();
+  const inside = page.getByRole("row", { name: /B 1001 AA/ });
+  await expect(inside).toContainText(L.status.IN_SITE);
+  await expect(inside).toContainText(L.manual);
+  await expect(inside).toContainText(L.noCrew);
+  const done = page.getByRole("row", { name: /B 1002 AA/ });
+  await expect(done).toContainText(L.status.COMPLETED);
+  await expect(done).toContainText(fill(L.hours, { h: 1, m: 30 }));
+  await expect(page.getByRole("row", { name: /B 1003 AA/ })).toContainText(L.status.PASSING);
+
+  const away = page.getByRole("row", { name: new RegExp(L.unknownVehicle) });
+  await expect(away).toContainText(L.outcome.REJECTED);
+  await expect(away).toContainText(fill(L.laneIn, { lane: "IN-1" }));
+
+  await done.getByRole("button", { name: L.steps }).click();
+  const dialog = page.getByRole("dialog", { name: fill(L.stepsOf, { plate: "B 1002 AA" }) });
+  await expect(
+    dialog.getByRole("heading", { name: fill(L.laneIn, { lane: "IN-1" }) }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: fill(L.laneOut, { lane: "OUT-1" }) }),
+  ).toBeVisible();
+  await expect(dialog).toContainText(L.barrierOpen);
+  await expect(dialog).toContainText(L.barrierClose);
+  await dialog.getByRole("button", { name: L.close }).click();
+  await expect(dialog).toHaveCount(0);
+});

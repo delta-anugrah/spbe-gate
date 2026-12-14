@@ -6,7 +6,7 @@ SPBE Gate: gate otomatis SPBE (plat ANPR, tag RFID, wajah awak, dokumen aktif), 
 
 ```
 apps/web/        Next.js (halaman gate keeper + data), di PC edge; /api yang tidak dijawab di sini diteruskan ke FastAPI
-  src/app/         halaman (gate, proses, logbook, absen, daftar, plat, kendaraan, dokumen) + route handler data
+  src/app/         halaman (gate, proses, logbook per kunjungan, absen, daftar, plat, kendaraan, dokumen) + route handler data
   src/server/      akses Postgres (pg) dan helper route
   messages/        teks UI (id = bahasa tampilan, en = kunci yang sama)
 edge/            Python 3.11: service proses per SPBE (device, vision, orchestrator, API proses, sync)

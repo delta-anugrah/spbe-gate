@@ -14,7 +14,7 @@ const KIND = {
   DISPATCH: { type: "AGENT_TRUCK", company_code: "AGT-001" },
 } as const;
 type Flow = keyof typeof KIND;
-export type Pass = { attempt: string; visit: string; plate: string };
+export type Pass = { attempt: string; visit: string; plate: string; vehicle: string };
 
 /** The plate rules are the edge processing service (tested there); here a plate is its text upper-cased, and "-" is none. */
 export const testPlates: NormalizePlate = (text) => {
@@ -57,18 +57,63 @@ export async function refusal(work: Promise<unknown>): Promise<unknown> {
   }
 }
 
-/** A new vehicle let in at IN-1 at `at`, as the lane writes it: the attempt that passed and the visit inside. */
-export async function passIn(flow: Flow, at: string): Promise<Pass> {
+/** A pass of a new vehicle at `lane` at `at` that became no visit (outcome null: still at the gate); its attempt. */
+export async function attemptOnly(
+  lane: string,
+  at: string,
+  outcome: string | null,
+): Promise<string> {
+  const vehicle = await createVehicle(
+    db(),
+    { plate: `T ${unique()}`, ...KIND.DISPATCH },
+    testPlates,
+  );
+  return insertAttempt(lane, at, outcome, vehicle.id);
+}
+
+async function insertAttempt(
+  lane: string,
+  at: string,
+  outcome: string | null,
+  vehicle: string,
+): Promise<string> {
+  const id = newId();
+  const sql = `INSERT INTO attempts (id, lane_id, started_at, ended_at, outcome, vehicle_id)
+    SELECT $1, id, $2, CASE WHEN $3::text IS NULL THEN NULL ELSE $2::timestamptz END, $3, $4
+    FROM lanes WHERE code = $5`;
+  await db().query(sql, [id, at, outcome, vehicle, lane]);
+  return id;
+}
+
+/** The visit leaves through OUT-1 at `at`, the pass ended with `outcome` (null: the barrier is still open). */
+export async function passOut(pass: Pass, at: string, outcome: string | null): Promise<string> {
+  const attempt = await insertAttempt("OUT-1", at, outcome, pass.vehicle);
+  const sql = `UPDATE visits SET out_attempt_id = $2, gate_out_at = $3, state = 'COMPLETED'
+    WHERE id = $1`;
+  await db().query(sql, [pass.visit, attempt, at]);
+  return attempt;
+}
+
+/** A gate keeper's ALLOW of a HOLD on the pass, as the lane records it. */
+export async function allowed(attempt: string): Promise<void> {
+  const sql = `INSERT INTO overrides (id, attempt_id, hold_code, action, reason)
+    VALUES ($1, $2, 'FACE_MISMATCH', 'ALLOW', 'wajah tidak cocok, dicek manual')`;
+  await db().query(sql, [newId(), attempt]);
+}
+
+/** A new vehicle let in at IN-1 at `at`, as the lane writes it: the attempt (PASSED, or null while the barrier is open) and the visit inside. */
+export async function passIn(
+  flow: Flow,
+  at: string,
+  outcome: string | null = "PASSED",
+): Promise<Pass> {
   const vehicle = await createVehicle(db(), { plate: `T ${unique()}`, ...KIND[flow] }, testPlates);
-  const attempt = newId();
+  const attempt = await insertAttempt("IN-1", at, outcome, vehicle.id);
   const visit = newId();
-  const attemptSql = `INSERT INTO attempts (id, lane_id, started_at, ended_at, outcome, vehicle_id)
-    SELECT $1, id, $2, $2, 'PASSED', $3 FROM lanes WHERE code = 'IN-1'`;
-  await db().query(attemptSql, [attempt, at, vehicle.id]);
   const visitSql = `INSERT INTO visits (id, site_id, flow, vehicle_id, in_attempt_id, gate_in_at, state)
     SELECT $1, site_id, $2, $3, $4, $5, 'IN_SITE' FROM lanes WHERE code = 'IN-1'`;
   await db().query(visitSql, [visit, flow, vehicle.id, attempt, at]);
-  return { attempt, visit, plate: vehicle.plate };
+  return { attempt, visit, plate: vehicle.plate, vehicle: vehicle.id };
 }
 
 /** A STATE_CHANGE of the pass to `to`, as the lane logs it. */

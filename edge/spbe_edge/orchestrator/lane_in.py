@@ -32,6 +32,7 @@ SOFT = {
     "LIVENESS_FAIL",
     "NO_ENROLLED_CREW",
 }
+INFO_FLAGS = {"DOC_MULTIPLE", "OVERRIDE"}  # note something, no check failed (web: failedChecks)
 IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a new read decides
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
 FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be checked
@@ -245,12 +246,19 @@ class LaneIn:
         LO for an agent truck."""
         if self.state is not State.CHECKLIST:
             return []
-        cargo = seal_ok if self.flow == "RECEIVING" else qty_ok
-        second = cargo if self.rules.cargo_check else True
-        if not (apd_ok and second):
+        if not self.checklist_opens(apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok):
             self.outcome = "REJECTED"
             return self._go(now, State.REJECTED, "CHECKLIST_FAIL")
         return self._go(now, State.OPENING)
+
+    def checklist_opens(self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None) -> bool:
+        """Whether this checklist lets the vehicle through rather than rejecting it."""
+        cargo = seal_ok if self.flow == "RECEIVING" else qty_ok
+        return apd_ok and bool(cargo if self.rules.cargo_check else True)
+
+    def failed_checks(self) -> list[str]:
+        """The checks this pass failed and was let through anyway (warn mode or an allow)."""
+        return [f for f in self.flags if f not in INFO_FLAGS]
 
     def opened(self, now: datetime, visit_id: uuid.UUID | None) -> list[Effect]:
         """The service recorded (lane OUT: closed) the visit and opened the gate."""
