@@ -210,10 +210,14 @@ baris_perangkat() {  # baris_perangkat <rfid|io>: the YAML list lines of that ki
   done
 }
 
-kamera() {  # kamera <var> <question> <label of none>: a camera's YAML flow text, or "sim"
-  local _pil _url _kh _kp
+kamera() {  # kamera <var> <question> <label of none> [tablet]: a camera's YAML flow text, or "sim"; tablet offers the tablet camera first, the default
+  local _pil _url _kh _kp _tablet=0
+  local _opsi=("$3" "Kamera RTSP (isi URL)" "Webcam USB (isi nomor)")
+  if [ -n "${4:-}" ]; then _opsi=("Kamera tablet (kamera depan tablet)" "${_opsi[@]}"); _tablet=1; fi
   while :; do
-    pilih _pil "  $2" "$3" "Kamera RTSP (isi URL)" "Webcam USB (isi nomor)"
+    pilih _pil "  $2" "${_opsi[@]}"
+    if [ "$_tablet" -eq 1 ] && [ "$_pil" -eq 0 ]; then printf -v "$1" '%s' "{ url: tablet, driver: tablet }"; return; fi
+    _pil=$(( _pil - _tablet ))
     if [ "$_pil" -eq 0 ]; then printf -v "$1" '%s' sim; return; fi
     if [ "$_pil" -eq 2 ]; then
       tanya_angka _url "    Nomor webcam (yang pertama = 0)" 0 0 99
@@ -245,7 +249,7 @@ tambah_lajur() {  # tambah_lajur <IN|OUT> <n>
   [ "$anpr" = sim ] && anpr="{ url: $KAMERA_SIM, driver: file }"
   wajah=null
   if [ "$1" = IN ]; then
-    kamera wajah "Kamera wajah pengemudi" "Belum ada (tanpa cek wajah)"
+    kamera wajah "Kamera wajah pengemudi" "Belum ada (tanpa cek wajah)" tablet
     if [ "$wajah" = sim ]; then wajah=null; else wajib=true; fi
   fi
   LANES+="  - id: $id
@@ -305,6 +309,8 @@ def kamera(k, kosong):
         return kosong
     if k.get("driver") == "file" and k.get("url") == sys.argv[2]:
         return "simulasi (belum ada kamera)"
+    if k.get("driver") == "tablet":
+        return "kamera tablet (kamera depan tablet)"
     if k.get("driver") == "webcam":
         return f"webcam USB nomor {k.get('url')}"
     return re.sub(r"(://[^:/@]*):[^@/]*@", r"\1:***@", str(k.get("url")))
@@ -422,9 +428,10 @@ AKTIF="$(curl -fsS --max-time 5 -H "@$SEMENTARA/loket.h" "$LOKET" 2>/dev/null \
 echo
 echo "=============================================="
 echo "PC SPBE terpasang."
-for s in agen-lokasi spbe-edge spbe-web; do
+for s in agen-lokasi spbe-edge spbe-web spbe-tls; do
   printf '  %-12s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
 done
 echo "  Aktivasi PC  $AKTIF"
-echo "  Tablet       http://$(hostname -I | awk '{print $1}'):8010/"
+IP="$(hostname -I | awk '{print $1}')"
+echo "  Tablet       https://$IP:8443/ (sekali dulu: pasang sertifikat dari http://$IP:8009/)"
 echo "=============================================="

@@ -72,7 +72,8 @@ export type VerifyResult = {
   frames_used: number;
 };
 
-export type FaceCamera = { lane: string; on: boolean }; // on false: switched off, stays closed
+// on false: switched off, stays closed; tablet: the face camera is this tablet, which sends its frames
+export type FaceCamera = { lane: string; on: boolean; tablet: boolean };
 
 export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
 
@@ -227,6 +228,12 @@ export const edge = {
   faceCameras: () => call<FaceCamera[]>("/face/cameras"),
   setFaceCamera: (lane: string, on: boolean) =>
     call<FaceCamera>(`/face/cameras/${encodeURIComponent(lane)}`, send("PUT", { on })),
+  faceFrame: (lane: string, jpeg: Blob) =>
+    call<void>(`/cameras/${encodeURIComponent(lane)}/face-frame`, {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg" },
+      body: jpeg,
+    }),
   createCrew: (body: {
     name: string;
     role: Role;

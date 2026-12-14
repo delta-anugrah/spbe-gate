@@ -78,7 +78,11 @@
     "off": "Kamera dimatikan",
     "missing": "Kamera wajah tidak ditemukan",
     "turnOff": "Matikan kamera",
-    "turnOn": "Nyalakan kamera"
+    "turnOn": "Nyalakan kamera",
+    "tabletInsecure": "Kamera tablet butuh alamat https. Buka aplikasi lewat https://(alamat PC):8443/ setelah sertifikat dipasang (lihat http://(alamat PC):8009/).",
+    "tabletDenied": "Izin kamera ditolak. Izinkan kamera untuk situs ini di setelan Chrome, lalu muat ulang halaman.",
+    "tabletMissing": "Kamera depan tablet tidak ditemukan.",
+    "tabletFailed": "Kamera tablet tidak bisa dibuka. Tutup aplikasi lain yang memakai kamera, lalu muat ulang halaman."
   },
   "signature": {
     "clear": "Hapus tanda tangan"

@@ -25,6 +25,7 @@ from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource
+from spbe_edge.devices.tablet import TabletSource
 from spbe_edge.vision.face.crypto import decrypt_template
 from spbe_edge.vision.face.quality import Quality
 from spbe_edge.vision.face.verifier import FrameAnalysis
@@ -351,7 +352,8 @@ async def test_face_cameras_and_health(api: Api) -> None:
     cameras = await api.http.get("/api/face/cameras")
     health = await api.http.get("/api/health")
 
-    assert cameras.json() == [{"lane": "IN-1", "on": True}]  # OUT-1 has no face camera
+    # OUT-1 has no face camera
+    assert cameras.json() == [{"lane": "IN-1", "on": True, "tablet": True}]
     expected = {"status": "ok", "db": True, "cameras": {"IN-1": True}, "io": {}}  # no lanes yet
     assert health.json() == expected
 
@@ -409,10 +411,11 @@ async def test_a_switched_off_face_camera_refuses_face_test_and_enrollment(
     enroll = await http.post(f"/api/crews/{crew_id}/enroll?lane=IN-1")
     on = await http.put("/api/face/cameras/IN-1", json={"on": True})
 
-    assert off.json() == {"lane": "IN-1", "on": False} and listed.json() == [off.json()]
+    assert off.json() == {"lane": "IN-1", "on": False, "tablet": True}
+    assert listed.json() == [off.json()]
     for r in (test, enroll):  # at once, not after waiting 15-20 s for a face
         assert (r.status_code, r.json()["detail"]["reason"]) == (409, "CAMERA_OFF")
-    assert on.json() == {"lane": "IN-1", "on": True} and webcam_api.webcam.on
+    assert on.json() == {"lane": "IN-1", "on": True, "tablet": True} and webcam_api.webcam.on
 
 
 async def test_only_a_real_camera_can_be_switched(api: Api) -> None:
@@ -441,3 +444,77 @@ async def test_preview_stream_sends_jpeg_parts() -> None:
     part = await anext(stream)
 
     assert part.startswith(b"--frame\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8")
+
+
+@pytest.fixture
+async def tablet_api(
+    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[tuple[httpx.AsyncClient, TabletSource]]:
+    """The API over a real TabletSource, fed through POST /cameras/{lane}/face-frame."""
+    monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
+    tablet = TabletSource()
+    services = Services(
+        cfg=CFG,
+        sessions=db,
+        face=Scripted(SCRIPT).engine(),
+        cameras=CameraRegistry(lambda _cfg: tablet),
+        face_key=face_key,
+    )
+    transport = httpx.ASGITransport(app=create_app(services))
+    async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
+        yield http, tablet
+
+
+def _png(img: Image) -> bytes:  # lossless, so the scripted models still read the tag pixel
+    return bytes(cv2.imencode(".png", img)[1])
+
+
+async def test_frames_from_the_tablet_feed_enrollment_and_the_face_check(
+    tablet_api: tuple[httpx.AsyncClient, TabletSource], db: Sessions
+) -> None:
+    http, _ = tablet_api
+    async with db() as s:
+        crew_id = await s.scalar(select(m.Crew.id).where(m.Crew.code == "AMT-002"))
+
+    async def feed() -> None:  # the tablet sends frames while its face view is open
+        for i in range(200):
+            frame = _png(textured(tag=FACE, seed=i))
+            r = await http.post("/api/cameras/IN-1/face-frame", content=frame)
+            assert r.status_code == 204
+            await asyncio.sleep(0.01)
+
+    feeding = asyncio.create_task(feed())
+    try:
+        enroll = await http.post(f"/api/crews/{crew_id}/enroll?lane=IN-1")
+        verify = await http.post("/api/face/verify", json={"lane": "IN-1", "timeout_s": 3})
+    finally:
+        feeding.cancel()
+
+    assert enroll.status_code == 200 and enroll.json() == {"templates": 5}
+    assert (verify.json()["reason"], verify.json()["crew"]["code"]) == ("MATCH", "AMT-002")
+    cameras = (await http.get("/api/face/cameras")).json()
+    assert cameras == [{"lane": "IN-1", "on": True, "tablet": True}]
+
+
+async def test_tablet_frames_are_refused_when_bad_too_large_or_switched_off(
+    tablet_api: tuple[httpx.AsyncClient, TabletSource],
+) -> None:
+    http, tablet = tablet_api
+    url = "/api/cameras/IN-1/face-frame"
+
+    garbage = await http.post(url, content=b"not an image")
+    large = await http.post(url, content=b"\0" * (face_api.MAX_FRAME_BYTES + 1))
+    await http.put("/api/face/cameras/IN-1", json={"on": False})
+    off = await http.post(url, content=_png(textured(tag=FACE)))
+    unknown = await http.post("/api/cameras/XX-9/face-frame", content=_png(textured(tag=FACE)))
+
+    assert (garbage.status_code, garbage.json()["detail"]["reason"]) == (422, "BAD_IMAGE")
+    assert (large.status_code, large.json()["detail"]["reason"]) == (413, "PHOTO_TOO_LARGE")
+    assert (off.status_code, off.json()["detail"]["reason"]) == (409, "CAMERA_OFF")
+    assert unknown.status_code == 404 and tablet.latest() is None
+
+
+async def test_only_a_tablet_camera_takes_frames(api: Api) -> None:
+    r = await api.http.post("/api/cameras/IN-1/face-frame", content=_png(textured(tag=FACE)))
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (409, "NOT_TABLET_CAMERA")

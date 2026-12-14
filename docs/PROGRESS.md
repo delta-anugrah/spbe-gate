@@ -56,6 +56,39 @@ Newest first. Every entry follows this format:
 
 - Nothing.
 
+## 2026-12-14 · edge, web, deploy · kamera depan tablet jadi kamera wajah bawaan, HTTPS di LAN
+
+**1. Result**
+
+- Edge: sumber kamera wajah `driver: tablet` (`edge/spbe_edge/devices/tablet.py`): tablet mengirim frame JPEG ke `POST /api/cameras/{lane}/face-frame`, edge menyimpan frame terbaru saja di memori (basi setelah 2 s), dibaca verifikasi dan pendaftaran wajah seperti kamera lain. `GET /api/face/cameras` menambah `tablet`.
+- Web: `FaceView` membuka kamera depan (`getUserMedia`, `facingMode: user`) untuk lane bertablet, menampilkan video lokal (dicerminkan) dan mengirim 4 frame 640 px per detik selama tampilan wajah terbuka (`apps/web/src/components/tablet-camera.tsx`); pesan Indonesia untuk izin ditolak, kamera tidak ada, dan halaman bukan https. `Permissions-Policy` jadi `camera=(self)`; cookie sesi Secure juga di balik proxy TLS (`x-forwarded-proto`).
+- Deploy: `spbe-tls` (deploy/pc-spbe/spbe-tls.service): CA milik PC + sertifikat untuk alamat LAN-nya (`deploy/pc-spbe/tls.sh`), HTTPS di 8443 lewat `apps/web/tools/tls-proxy.ts`, halaman unduh CA dan langkah Android di http 8009; http 8010 tetap jalan. Installer menu: kamera wajah "Kamera tablet (kamera depan tablet)" pertama dan bawaan (Abel 2026-12-14); templat config IN-1 juga tablet.
+- Docs: README.md, deploy/pc-spbe/README.md, docs/SPEC-EDGE.md, docs/TODO.md (T-56, T-41).
+
+**2. Tests**
+
+| Check                                                                                                                 | Result                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                                                                                      | pass                                                                                                                                                                                                                         |
+| `make test`                                                                                                           | pass kecuali tes DNS ssrf di packages/core (gagal di sandbox ini, sudah dikenal)                                                                                                                                             |
+| `make test-web-db`                                                                                                    | pass (termasuk `apps/web/tools/tls-proxy.int.test.ts`)                                                                                                                                                                       |
+| uji manual: build produksi + edge (`driver: tablet`) + proxy TLS, Chromium Playwright dengan kamera palsu (y4m wajah) | login lewat form di https, cookie Secure; /daftar: centang izin, Ambil wajah, Simpan crew (AMT-004, 5 foto); gate IN-1: tag + plat, langkah wajah MATCH (live 0.99) lalu CHECKLIST; http di nama LAN menampilkan pesan https |
+| `make e2e`                                                                                                            | pass: 41                                                                                                                                                                                                                     |
+| `shellcheck deploy/pc-spbe/tls.sh deploy/pc-spbe/install.sh deploy/pc-spbe/pasang.sh`                                 | pass                                                                                                                                                                                                                         |
+| tablet Galaxy Tab A11 asli                                                                                            | belum: uji lapangan Kamis (T-56)                                                                                                                                                                                             |
+
+**3. Needed from you**
+
+- [ ] Uji di tablet asli (T-56).
+
+**4. Next**
+
+- Uji lapangan Kamis 2026-12-17 dengan kamera tablet.
+
+**Decisions**
+
+- HTTPS lewat proxy Node kecil + CA openssl, bukan Caddy: tanpa paket baru, bisa dites di laptop dan CI, sertifikat diperbarui sendiri saat alamat PC berubah (saat layanan start).
+
 ## 2026-12-14 · deploy · kode aktivasi salah atau kosong ditanya ulang, installer tidak berhenti (T-55)
 
 **1. Result**

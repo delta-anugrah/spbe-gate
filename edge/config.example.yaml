@@ -21,7 +21,8 @@ lanes:
     purpose: MIXED # RECEIVING | DISPATCH | MIXED (ditentukan dari tipe kendaraan)
     rfid: { reader: ur4-1, antenna: 1, min_rssi: -65 }
     anpr_camera: { url: rtsp://user:pass@10.10.1.11/stream1, driver: rtsp }
-    face_camera: { url: rtsp://user:pass@10.10.1.12/stream1, driver: rtsp }
+    # kamera wajah: tablet = kamera depan tablet gate keeper (bawaan); atau rtsp / webcam
+    face_camera: { url: tablet, driver: tablet }
     # barrier_coil: relay (coil) yang di-pulse untuk buka palang; loop_input: discrete input loop
     # detector (nyala = ada kendaraan). Nomor alamat Modbus mulai 0 (relay "DO0"/"Relay 1" = 0).
     io: { module: io-1, barrier_coil: 0, loop_input: 0 }

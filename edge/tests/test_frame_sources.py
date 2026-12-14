@@ -9,6 +9,7 @@ from spbe_edge.config import CameraConfig
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import WEBCAM_IDLE_S, CaptureSource, open_camera
 from spbe_edge.devices.file_source import FileSource
+from spbe_edge.devices.tablet import TabletSource
 
 
 def test_file_source_cycles_images_with_increasing_timestamps(tmp_path: Path) -> None:
@@ -188,3 +189,31 @@ def test_open_camera_maps_drivers_to_sources(tmp_path: Path) -> None:
     assert isinstance(rtsp, CaptureSource) and rtsp.src == "rtsp://cam/stream1"
     assert rtsp.idle_s is None  # a gate camera stays open: no reconnect delay per vehicle
     assert isinstance(folder, FileSource)
+    assert isinstance(open_camera(CameraConfig(url="tablet", driver="tablet")), TabletSource)
+
+
+def test_tablet_source_hands_out_the_newest_frame_only_while_fresh() -> None:
+    now = [100.0]
+    source = TabletSource(stale_s=2.0, clock=lambda: now[0])
+    assert source.latest() is None  # nothing sent yet
+
+    source.push(np.full((4, 4, 3), 1, np.uint8))
+    source.push(np.full((4, 4, 3), 2, np.uint8))
+    first = source.latest()
+    source.push(np.full((4, 4, 3), 3, np.uint8))
+    second = source.latest()
+
+    assert first is not None and second is not None
+    assert int(first[0][0, 0, 0]) == 2 and int(second[0][0, 0, 0]) == 3
+    assert second[1] > first[1]  # readers tell frames apart by timestamp
+    now[0] += 2.5
+    assert source.latest() is None  # the tablet closed its face view: no old face matched later
+
+
+def test_a_switched_off_tablet_source_drops_its_frame() -> None:
+    source = TabletSource()
+    source.push(np.zeros((4, 4, 3), np.uint8))
+
+    source.switch(False)
+
+    assert not source.on and source.latest() is None
