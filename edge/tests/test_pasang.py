@@ -1,0 +1,78 @@
+"""deploy/pc-spbe/pasang.sh --hanya-config: piped answers make a config the edge loader accepts."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import EDGE
+
+from spbe_edge.config import load_config
+
+PASANG = EDGE.parent / "deploy" / "pc-spbe" / "pasang.sh"
+BASH = shutil.which("bash")
+pytestmark = pytest.mark.skipif(BASH is None, reason="needs bash")
+
+
+def _pasang(target: Path, answers: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [str(BASH), str(PASANG), "--hanya-config", str(target)],
+        input="\n".join(answers) + "\n",
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_answers_make_a_valid_config(tmp_path: Path) -> None:
+    target = tmp_path / "config.yaml"
+    # port 9 on loopback is closed: the reachability check fails and "p" keeps the answer
+    answers = [
+        *("2", "1"),  # IN and OUT lanes
+        # IN-1: a real reader, a sim IO module, an RTSP ANPR camera, webcam 0 for faces
+        *("127.0.0.1", "9", "p", ""),
+        *("sim", "", ""),
+        *("rtsp://admin:rahasia@127.0.0.1:9/stream1", "p"),
+        "0",
+        # IN-2: the same reader (offered again, not checked again), next antenna; no cameras yet
+        *("", "", ""),
+        *("", "", ""),
+        *("sim", "sim"),
+        # OUT-1: a sim reader, the shared sim IO module, webcam 1 for plates
+        *("sim", ""),
+        *("", "", ""),
+        "1",
+    ]
+    out = _pasang(target, answers)
+    assert out.returncode == 0, out.stdout + out.stderr
+
+    cfg = load_config(target)
+    lanes = {ln.id: ln for ln in cfg.lanes}
+    assert list(lanes) == ["IN-1", "IN-2", "OUT-1"]
+    assert (lanes["IN-1"].rfid.reader, lanes["IN-1"].rfid.antenna) == ("rfid-1", 1)
+    assert (lanes["IN-2"].rfid.reader, lanes["IN-2"].rfid.antenna) == ("rfid-1", 2)
+    assert (lanes["OUT-1"].rfid.reader, lanes["OUT-1"].rfid.antenna) == ("rfid-2", 1)
+    assert [ln.io.barrier_coil for ln in cfg.lanes] == [0, 1, 2]
+    assert lanes["IN-1"].anpr_camera.driver == "rtsp"
+    assert lanes["IN-1"].anpr_camera.url == "rtsp://admin:rahasia@127.0.0.1:9/stream1"
+    assert lanes["IN-1"].face_camera is not None and lanes["IN-1"].face_camera.driver == "webcam"
+    assert lanes["IN-1"].face_required and not lanes["IN-2"].face_required
+    assert lanes["IN-2"].anpr_camera.driver == "file"
+    assert lanes["OUT-1"].anpr_camera.url == "1" and lanes["OUT-1"].face_camera is None
+    readers = {r.id: (r.driver, r.host, r.port) for r in cfg.devices.rfid_readers}
+    assert readers == {
+        "rfid-1": ("chainway_ur4", "127.0.0.1", 9),
+        "rfid-2": ("sim", "127.0.0.1", 1),
+    }
+    assert [m.driver for m in cfg.devices.io_modules] == ["sim"]
+    assert cfg.site.code == load_config(EDGE / "config.example.yaml").site.code  # template kept
+    assert "rahasia" not in out.stdout + out.stderr
+
+
+def test_input_ending_early_writes_nothing(tmp_path: Path) -> None:
+    target = tmp_path / "config.yaml"
+    out = _pasang(target, ["1", "0"])
+    assert out.returncode == 1
+    assert "Masukan berakhir" in out.stderr
+    assert not target.exists()

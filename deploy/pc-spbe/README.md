@@ -1,5 +1,47 @@
 # Installing a PC SPBE (production)
 
+## One command (bundle)
+
+On a build machine with both repos and `edge/models/minifasnet_fused.onnx` (`make models`):
+
+```bash
+deploy/pc-spbe/bundle.sh ../agen-lokasi pasang-pc-spbe.tar.gz
+```
+
+The bundle holds this repo's HEAD (`git archive`), agen-lokasi's `origin/main`, the ONNX models (checked or
+downloaded by `tools/models.py`), `pasang.sh` on top, a `VERSI` stamp and `SHA256SUMS`. Copy it to the PC (USB or
+`scp`), then:
+
+```bash
+tar xzf pasang-pc-spbe.tar.gz && cd pasang-pc-spbe-*/ && sudo ./pasang.sh
+```
+
+`pasang.sh` checks `SHA256SUMS`, then asks:
+
+1. The device server (default `https://device-bptauto.smagri.id`, or the one agen-lokasi already has).
+2. How many IN and OUT lanes (1 and 1).
+3. Per lane: the RFID reader's IP (port 8888) and antenna, the IO module's IP (port 502, Modbus unit) with the
+   barrier relay and loop input numbers (from 0), the ANPR camera (`rtsp://...`, a webcam number, or `sim`), and on
+   IN lanes the face camera. `sim` stands for a device not there yet. A lane naming an address already given shares
+   that reader or module on the next antenna or relay. Each address gets a 3-second TCP check; when it fails, `u`
+   asks again and `p` keeps it (the device is switched on later).
+
+It writes the config from `edge/config.example.yaml` with those lanes and devices (a `sim` ANPR camera reads the empty
+folder `/opt/spbe-gate/kamera-sim`; a `sim` face camera means no face check on that lane), shows a summary with camera
+passwords hidden and asks to go on. Then it runs agen-lokasi's `install.sh --url <server> --spbe` (skipped when the
+same agen-lokasi version and server are already installed) and `install.sh --config <the new config>` below, which
+asks the activation code and the first Developer. It ends with the services' status, the activation and the
+tablet's address. A rerun on an installed PC offers to keep the installed config. The activation code and PIN are
+typed into agen-lokasi's and the web app's own prompts; nothing is logged to a file.
+
+The PC still needs internet during the install (apt, nodejs.org, GitHub for uv, PyPI, npm): the app is built on the
+PC, as below. Before going on site, get an activation code from the cloud's Bengkel page.
+
+`./pasang.sh --hanya-config <file>` only asks and writes the config to `<file>` (no root, nothing installed; tested by
+`edge/tests/test_pasang.py`).
+
+## Manual (fallback)
+
 `install.sh` installs SPBE Gate on a PC SPBE (Ubuntu 24.04, x86_64 or arm64) as systemd services. It runs as root from
 a copy of this repo, after agen-lokasi, and is safe to run again (an update is the same command on a newer copy). It
 rebuilds the app from scratch on every run, with `spbe-edge` and `spbe-web` stopped meanwhile (about 5 minutes, the
@@ -10,7 +52,7 @@ gate closed): update outside operating hours.
 - agen-lokasi installed as a PC SPBE: `sudo ./install.sh --url https://perangkat.<domain> --spbe` in its repo.
 - An activation code for this PC from the cloud's Bengkel page (Tambah PC on the SPBE's card).
 - `edge/models/minifasnet_fused.onnx` in this copy (made with `make models` on a build machine; the other models are
-  downloaded and checksum-verified by the installer).
+  downloaded and checksum-verified by the installer, or taken from the copy when already there, as in a bundle).
 - Internet access for apt, nodejs.org, GitHub (uv), PyPI and the npm registry.
 
 ## Steps

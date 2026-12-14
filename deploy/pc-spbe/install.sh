@@ -220,7 +220,8 @@ tulis_edge_env() {
     "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}"
 }
 tulis_edge_env
-VERSI="$(git -C "$SUMBER" describe --tags --always 2>/dev/null || echo 0.0.0)"
+# .versi: written by bundle.sh, whose copy has no .git
+VERSI="$(git -C "$SUMBER" describe --tags --always 2>/dev/null || cat "$SUMBER/.versi" 2>/dev/null || echo 0.0.0)"
 tulis_env "$ETC/web.env" \
   "APP_ENV=prod" \
   "APP_VERSION=${VERSI#v}" \
