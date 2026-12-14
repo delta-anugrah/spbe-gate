@@ -1,7 +1,7 @@
 # SPEC — Edge Service
 
 Stack: Python 3.11, `uv`, asyncio, FastAPI, SQLAlchemy 2 (asyncpg), Alembic, pydantic v2,
-pydantic-settings, structlog, OpenCV ≥ 4.9, onnxruntime (opsional `onnxruntime-gpu`), pymodbus, httpx.
+pydantic-settings, structlog, OpenCV ≥ 4.9, onnxruntime (opsional `onnxruntime-gpu`), httpx. Modbus TCP ditulis sendiri (§3.2).
 
 Satu proses `spbe-edge` menjalankan semua komponen sebagai asyncio task; komponen saling bicara lewat
 event bus in-process (bus.py), tanpa broker MQTT. Vision berat dijalankan di
@@ -128,11 +128,11 @@ class FrameSource(Protocol):
 
 ### 3.2 Implementasi
 
-| Device | Real                                                                                                                                                                                                                                                                    | Sim                                                                               |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| RFID   | chainway_ur4.py — adapter ke SDK/protokol TCP vendor. **SDK belum tersedia di repo**: buat adapter dengan interface di atas + TODO jelas + test pakai fake socket.                                                                                                      | rfid_sim.py — baca dari skenario / dipicu via endpoint dev `POST /api/sim/{lane}` |
-| IO     | modbus_tcp.py — pymodbus; coil = relay palang, discrete input = loop. Poll input tiap 100 ms, publish hanya saat berubah (debounce 200 ms).                                                                                                                             | io_sim.py                                                                         |
-| Kamera | rtsp.py — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s; `driver: webcam` = kamera laptop/USB (`url` = index device, mis. `"0"`) untuk dev/demo, dibuka hanya selama ada yang membaca frame dan ditutup 5 s setelah baca terakhir | file_source.py — baca gambar/video dari folder                                    |
+| Device | Real                                                                                                                                                                                                                                                                                                       | Sim                                                                               |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| RFID   | chainway_ur4.py — adapter ke SDK/protokol TCP vendor. **SDK belum tersedia di repo**: buat adapter dengan interface di atas + TODO jelas + test pakai fake socket.                                                                                                                                         | rfid_sim.py — baca dari skenario / dipicu via endpoint dev `POST /api/sim/{lane}` |
+| IO     | io_modbus.py — klien Modbus TCP asyncio sendiri (tanpa pymodbus: cuma FC05 tulis coil + FC02 baca discrete input); coil = relay palang, discrete input = loop, nomor dari 0. Timeout per panggilan, reconnect dengan backoff 1→10 s. Poll input tiap 100 ms, publish hanya saat berubah (debounce 200 ms). | io_sim.py                                                                         |
+| Kamera | rtsp.py — thread grabber OpenCV (FFMPEG), simpan frame terbaru, auto-reconnect backoff 1→30 s; `driver: webcam` = kamera laptop/USB (`url` = index device, mis. `"0"`) untuk dev/demo, dibuka hanya selama ada yang membaca frame dan ditutup 5 s setelah baca terakhir                                    | file_source.py — baca gambar/video dari folder                                    |
 
 Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menerapkan §3.3 lalu publish `rfid`; `edge/spbe_edge/devices/io.py` mem-poll loop tiap 100 ms (debounce 200 ms), menjalankan barrier/cmd dan menerapkan §3.4.
 

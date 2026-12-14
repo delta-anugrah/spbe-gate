@@ -203,7 +203,8 @@ export type PlateCapture = {
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
-export type Health = { status: string; db: boolean; cameras: Record<string, boolean> };
+// What the status row reads of /api/health; io: the modbus_tcp IO modules by id, empty without one.
+export type Health = { db: boolean; cameras: Record<string, boolean>; io?: Health["cameras"] };
 
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),

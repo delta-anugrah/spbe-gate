@@ -33,9 +33,14 @@ from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 
 BASE = load_config(Path(__file__).parents[1] / "config.example.yaml")  # enforcement: warn
+SIM_IO = [m.model_copy(update={"driver": "sim"}) for m in BASE.devices.io_modules]
 CFG = BASE.model_copy(
-    # identify_s: long enough for arrive + tag + typed plate, short for the test that waits it out
-    update={"timeouts": BASE.timeouts.model_copy(update={"identify_s": 1.5, "face_s": 2})}
+    update={
+        # identify_s: long enough for arrive + tag + typed plate, short for a test that waits it out
+        "timeouts": BASE.timeouts.model_copy(update={"identify_s": 1.5, "face_s": 2}),
+        # the tablet reports the loop here; test_io_modbus.py runs a lane on a Modbus device
+        "devices": BASE.devices.model_copy(update={"io_modules": SIM_IO}),
+    }
 )
 FACE = 1
 SCRIPT = {FACE: (1, (1.0, 0.0, 0.0), 0.95)}

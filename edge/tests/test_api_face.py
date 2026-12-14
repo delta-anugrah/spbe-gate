@@ -352,7 +352,8 @@ async def test_face_cameras_and_health(api: Api) -> None:
     health = await api.http.get("/api/health")
 
     assert cameras.json() == [{"lane": "IN-1", "on": True}]  # OUT-1 has no face camera
-    assert health.json() == {"status": "ok", "db": True, "cameras": {"IN-1": True}}
+    expected = {"status": "ok", "db": True, "cameras": {"IN-1": True}, "io": {}}  # no lanes yet
+    assert health.json() == expected
 
 
 @dataclass

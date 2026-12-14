@@ -11,6 +11,7 @@ from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock, SystemClock
 from spbe_edge.config import Settings
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
@@ -32,6 +33,7 @@ class Services:
     clock: Clock = field(default_factory=SystemClock)
     lanes: dict[str, LaneController] = field(default_factory=dict)  # by lane id, once started
     tasks: list[asyncio.Task[None]] = field(default_factory=list)  # the lanes and their services
+    io: dict[str, ModbusTcpIoModule] = field(default_factory=dict)  # by module id, once started
 
 
 def _services(request: Request) -> Services:

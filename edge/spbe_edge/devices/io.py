@@ -90,6 +90,13 @@ class LaneIo:
         except Exception:  # unreadable counts as occupied for a close; the watch goes on
             if not self._unreadable:
                 log.warning("lane %s: loop input unreadable", self._lane.id, exc_info=True)
+                alert = Alert(
+                    ts=self._clock.now(),
+                    code="IO_UNREACHABLE",
+                    message=f"io module {self._lane.io.module} unreachable: loop unknown",
+                    severity="critical",
+                )
+                self._bus.publish(self._lane.id, ALERT, alert)
             self._unreadable = True
             return None
         self._unreadable = False
