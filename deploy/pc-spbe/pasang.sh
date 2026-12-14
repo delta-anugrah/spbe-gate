@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Installs a PC SPBE in one command: asks the lanes and devices, writes the config, then runs agen-lokasi's and
-# spbe-gate's installers. Run as root from an unpacked bundle (deploy/pc-spbe/bundle.sh) or from this repo.
-#   sudo ./pasang.sh                       full install (safe to run again)
-#   ./pasang.sh --hanya-config <berkas>    only ask and write the config to <berkas> (no root, nothing installed)
+# One-command PC SPBE install: asks lanes and devices, writes the config, runs both installers (deploy/pc-spbe/README.md).
 set -euo pipefail
 
 URL_BAWAAN=https://device-bptauto.smagri.id
@@ -86,8 +83,7 @@ tanya_host() {  # tanya_host <var> <prompt> <default>: an IP/host name, or "sim"
   printf -v "$1" '%s' "$_host"
 }
 
-# Lanes naming the same address share one reader or module, each on the next antenna or coil.
-# Parallel arrays, no associative ones: bash 3.2 (macOS) runs this too for --hanya-config.
+# Same address = one shared reader or module (next antenna or coil); parallel arrays as bash 3.2 has no maps.
 DEV_JENIS=() DEV_ALAMAT=() DEV_ID=() DEV_BARIS=() DEV_BERIKUT=()
 LALU_rfid="" LALU_io="" LANES=""
 
@@ -211,8 +207,7 @@ tulis_config() {  # tulis_config <file>: asks every lane and device, writes the 
   done
   for ((i = 1; i <= masuk; i++)); do tambah_lajur IN "$i"; done
   for ((i = 1; i <= keluar; i++)); do tambah_lajur OUT "$i"; done
-  # the template's other sections (site, central, timeouts, anpr, face) stay as they are; ENVIRON, not -v,
-  # so a backslash in a camera URL is not read as an escape
+  # other template sections stay; ENVIRON (not -v) so a backslash in a camera URL is not read as an escape
   BARU_LANES="$LANES" BARU_RFID="$(baris_perangkat rfid)" BARU_IO="$(baris_perangkat io)" awk '
     /^lanes:/ { printf "lanes:\n%s\ndevices:\n  rfid_readers:\n%s\n  io_modules:\n%s\n\n",
                 ENVIRON["BARU_LANES"], ENVIRON["BARU_RFID"], ENVIRON["BARU_IO"]; skip = 1; next }

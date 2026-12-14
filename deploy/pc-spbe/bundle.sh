@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Builds the PC SPBE install bundle (T-53): this repo's HEAD, agen-lokasi's origin/main, the ONNX models and pasang.sh
-# on top, with SHA256SUMS and a version stamp. Run on a build machine (Mac or Linux) that has
-# edge/models/minifasnet_fused.onnx (make models); the other models are downloaded or checked by tools/models.py.
-#   deploy/pc-spbe/bundle.sh <agen-lokasi checkout> <out.run | out.tar.gz>
-# A .run output is one self-unpacking file (`sudo bash setup-pc-spbe.run`); a .tar.gz the plain archive.
+# Builds the PC SPBE install bundle (T-53, usage and contents: deploy/pc-spbe/README.md).
 set -euo pipefail
 
 [ $# -eq 2 ] || { echo "Penggunaan: $0 <checkout agen-lokasi> <keluaran.run|keluaran.tar.gz>" >&2; exit 2; }
@@ -42,8 +38,7 @@ mv "$KERJA/SHA256SUMS" "$B/SHA256SUMS"
 COPYFILE_DISABLE=1 tar --no-xattrs -C "$KERJA" -czf "$KERJA/paket.tar.gz" "$NAMA"
 case "$KELUAR" in
   *.run)
-    # One file, one command on the PC (`sudo bash <file>.run`): a shell header that unpacks the tar.gz appended after
-    # the __PAKET__ line and runs pasang.sh with the caller's terminal (Abel 2026-12-14)
+    # self-unpacking: the header unpacks the tar.gz after __PAKET__ and runs pasang.sh on the caller terminal
     cat > "$KELUAR" <<'KEPALA'
 #!/usr/bin/env bash
 # PC SPBE installer (one file). Run: sudo bash <this file>
