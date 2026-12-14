@@ -5,16 +5,19 @@
 On a build machine with both repos and `edge/models/minifasnet_fused.onnx` (`make models`):
 
 ```bash
-deploy/pc-spbe/bundle.sh ../agen-lokasi pasang-pc-spbe.tar.gz
+deploy/pc-spbe/bundle.sh ../agen-lokasi pasang-pc-spbe.run
 ```
 
 The bundle holds this repo's HEAD (`git archive`), agen-lokasi's `origin/main`, the ONNX models (checked or
-downloaded by `tools/models.py`), `pasang.sh` on top, a `VERSI` stamp and `SHA256SUMS`. Copy it to the PC (USB or
-`scp`), then:
+downloaded by `tools/models.py`), `pasang.sh` on top, a `VERSI` stamp and `SHA256SUMS`. A `.run` output is one
+self-unpacking file (a shell header, then the tar.gz); it unpacks into a new `/var/tmp/pasang-pc-spbe.*` folder and
+runs `pasang.sh` there. Copy it to the PC (USB or `scp`), then:
 
 ```bash
-tar xzf pasang-pc-spbe.tar.gz && cd pasang-pc-spbe-*/ && sudo ./pasang.sh
+sudo bash pasang-pc-spbe.run
 ```
+
+A `.tar.gz` output is the plain archive: `tar xzf pasang-pc-spbe.tar.gz && cd pasang-pc-spbe-*/ && sudo ./pasang.sh`.
 
 `pasang.sh` checks `SHA256SUMS`, then asks:
 

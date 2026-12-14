@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - `deploy/pc-spbe/pasang.sh`: tanya server, jumlah jalur IN/OUT, dan per jalur RFID reader, modul IO, kamera ANPR dan wajah (IP/URL atau `sim`, cek TCP 3 detik, ulangi atau pakai saja), tulis config dari templat, ringkasan (sandi kamera disamarkan), lalu jalankan installer agen-lokasi (dilewati bila versi dan server sama) dan `deploy/pc-spbe/install.sh --config`. Jalan ulang menawarkan config yang terpasang.
-- `deploy/pc-spbe/bundle.sh`: tar.gz berisi spbe-gate HEAD, agen-lokasi cabang main, model ONNX, pasang.sh di atas, VERSI, SHA256SUMS; `deploy/pc-spbe/install.sh` membaca versi dari berkas .versi di bundel.
+- `deploy/pc-spbe/bundle.sh`: satu berkas .run (kepala shell + tar.gz) atau tar.gz berisi spbe-gate HEAD, agen-lokasi cabang main, model ONNX, pasang.sh di atas, VERSI, SHA256SUMS; `deploy/pc-spbe/install.sh` membaca versi dari berkas .versi di bundel.
 - Docs: deploy/pc-spbe/README.md (jalur satu perintah dulu, manual jadi cadangan), README, TODO (T-53).
 
 **2. Tests**
