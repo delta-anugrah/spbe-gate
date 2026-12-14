@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · deploy · pasang PC SPBE dengan satu perintah dari bundel (T-53 sebagian)
+
+**1. Result**
+
+- `deploy/pc-spbe/pasang.sh`: tanya server, jumlah jalur IN/OUT, dan per jalur RFID reader, modul IO, kamera ANPR dan wajah (IP/URL atau `sim`, cek TCP 3 detik, ulangi atau pakai saja), tulis config dari templat, ringkasan (sandi kamera disamarkan), lalu jalankan installer agen-lokasi (dilewati bila versi dan server sama) dan `deploy/pc-spbe/install.sh --config`. Jalan ulang menawarkan config yang terpasang.
+- `deploy/pc-spbe/bundle.sh`: tar.gz berisi spbe-gate HEAD, agen-lokasi cabang main, model ONNX, pasang.sh di atas, VERSI, SHA256SUMS; `deploy/pc-spbe/install.sh` membaca versi dari berkas .versi di bundel.
+- Docs: deploy/pc-spbe/README.md (jalur satu perintah dulu, manual jadi cadangan), README, TODO (T-53).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                                                                                             |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                            | pass: 406 (2 tes baru `edge/tests/test_pasang.py`)                                                                                                 |
+| `shellcheck deploy/pc-spbe/*.sh`                            | pass                                                                                                                                               |
+| bundel di VM Ubuntu 24.04 arm64 baru, semua perangkat `sim` | pass sampai kode aktivasi (agen-lokasi terpasang, config sah, PC belum diaktivasi: exit 1); jalan ulang: config dipakai lagi, agen-lokasi dilewati |
+| build aplikasi, layanan, Developer pertama lewat bundel     | not run: tanpa kode aktivasi                                                                                                                       |
+
+**3. Needed from you**
+
+- [ ] Coba bundel di PC SPBE asli dengan kode aktivasi dari halaman Bengkel.
+
+**4. Next**
+
+- Unduh bundel lewat `curl` dari server kita (T-53).
+
 ## 2026-12-14 · deploy · installer produksi PC SPBE, Site dan lajur dari aktivasi (T-51)
 
 **1. Result**

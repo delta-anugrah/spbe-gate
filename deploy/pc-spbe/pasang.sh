@@ -70,7 +70,7 @@ cek_jangkau() {  # cek_jangkau <host> <port>: 0 to keep the answer, 1 to ask aga
     return 0
   fi
   echo "  Tidak bisa terhubung ke $1:$2 (perangkat mati, kabel, atau IP salah)."
-  tanya _pilih "  [u] ulangi isian, [p] pakai saja (perangkat dinyalakan nanti)" u
+  tanya _pilih "  Ulangi isian (u) atau pakai saja, perangkat dinyalakan nanti (p)" u
   [ "$_pilih" = p ] || [ "$_pilih" = P ]
 }
 
@@ -253,7 +253,7 @@ if [ -f "$ETC/config.yaml" ] && ! cmp -s "$ETC/config.yaml" "$TEMPLAT"; then
   echo
   echo "Config yang terpasang ($ETC/config.yaml):"
   ringkas_config "$ETC/config.yaml"
-  tanya PAKAI_LAMA "Pakai config ini? [y] ya, [t] isi ulang" y
+  tanya PAKAI_LAMA "Pakai config ini? (y = ya, t = isi ulang)" y
   if [ "$PAKAI_LAMA" = t ] || [ "$PAKAI_LAMA" = T ]; then CONFIG_BARU="$SEMENTARA/config.yaml"; fi
 else
   CONFIG_BARU="$SEMENTARA/config.yaml"
@@ -271,7 +271,7 @@ echo "Server: $URL"
 if systemctl is-active --quiet spbe-edge 2>/dev/null; then
   echo "Gate sedang berjalan: layanan berhenti selama aplikasi dibangun ulang (sekitar 5 menit)."
 fi
-tanya LANJUT "Lanjut memasang? [y/t]" y
+tanya LANJUT "Lanjut memasang? (y/t)" y
 [ "$LANJUT" = y ] || [ "$LANJUT" = Y ] || gagal "Dibatalkan. Tidak ada yang diubah."
 
 # ---------- agen-lokasi ----------
