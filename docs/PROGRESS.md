@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · deploy, claude · skill setup-pc-spbe dan skrip cek PC SPBE
+
+**1. Result**
+
+- Skill `setup-pc-spbe`: bikin installer, pasang, aktivasi, cek, tablet sekali pasang, update, dan tes tablet lewat Mac sebelum mini PC ada (`apps/web/tools/teruskan-port.mjs`).
+- `deploy/pc-spbe/cek.sh`: satu baris OK/GAGAL per cek (layanan, aktivasi dan alarm agen, database, kamera, modul IO, sertifikat per IPv4, https 8443, halaman CA, jam NTP, disk), exit 1 kalau ada yang gagal; ringkasan installer menyebutnya.
+- Docs: `deploy/pc-spbe/README.md` (Check an installed PC), `CLAUDE.md` bagian 7.
+
+**2. Tests**
+
+| Check                                                    | Result                                         |
+| -------------------------------------------------------- | ---------------------------------------------- |
+| `sudo bash cek.sh` di VM pc-spbe-paket (PL-00008, UJT52) | pass: 13 OK, exit 0                            |
+| sama, dengan `spbe-tls` dimatikan                        | pass: 3 GAGAL (tls, https, halaman CA), exit 1 |
+| teruskan-port.mjs lewat alamat Mac                       | pass: https 307 verify 0, halaman CA 200       |
+| `make ai-lint`                                           | pass                                           |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Pakai skill ini untuk mini PC sebelum uji Kamis.
+
 ## 2026-12-14 · web · semua halaman pas di tablet gate (Galaxy Tab A11)
 
 **1. Result**

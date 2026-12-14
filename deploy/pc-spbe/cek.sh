@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Checks an installed PC SPBE: services, activation, edge health, HTTPS for the tablet, clock and disk. Exit 1 on a failure.
+set -uo pipefail
+
+[ "$(id -u)" = 0 ] || { echo "Jalankan dengan sudo: sudo bash $0" >&2; exit 2; }
+TLS="${TLS_DIR:-/etc/spbe-gate/tls}"
+GAGAL=0
+baris() { printf '  %-6s %-18s %s\n' "$1" "$2" "$3"; [ "$1" = OK ] || [ "$1" = INFO ] || GAGAL=1; }
+
+echo "Cek PC SPBE ($(hostname), $(date '+%d-%m-%Y %H:%M'))"
+for s in agen-lokasi spbe-edge spbe-web spbe-tls; do
+  st="$(systemctl is-active "$s" 2>/dev/null)"
+  if [ "$st" = active ]; then baris OK "$s" "berjalan"; else baris GAGAL "$s" "$st (lihat: journalctl -u $s -n 50)"; fi
+done
+
+H="$(mktemp)"
+trap 'rm -f "$H"' EXIT
+printf 'Authorization: Bearer %s\n' "$(tr -d '\n' < /etc/perta-pas/serah-token 2>/dev/null)" > "$H"
+AGEN="$(curl -fsS --max-time 5 -H "@$H" http://127.0.0.1:8472/v1/agent/status 2>/dev/null)"
+if [ -z "$AGEN" ]; then
+  baris GAGAL "aktivasi" "agen-lokasi tidak menjawab"
+else
+  # one line per finding, as "KODE|label|text"; read without a pipe so GAGAL survives the loop
+  while IFS='|' read -r k l t; do baris "$k" "$l" "$t"; done < <(python3 - "$AGEN" <<'PY'
+import json, sys
+from datetime import datetime
+a = json.loads(sys.argv[1])
+def lokal(t, f="%d-%m-%Y %H:%M"):
+    return datetime.fromisoformat(t).astimezone().strftime(f) if t else "belum pernah"
+if a.get("activated"):
+    spbe = a.get("spbe") or {}
+    print(f"OK|aktivasi|{a.get('name')} untuk SPBE {spbe.get('code', '?')}, sertifikat sampai {lokal(a.get('certificate_expires_at'), '%d-%m-%Y')}")
+else:
+    print("GAGAL|aktivasi|belum diaktivasi (buka Aktivasi PC di spbe-gate)")
+print(f"OK|lapor terakhir|{lokal(a.get('last_report_at'))}, antrian {a.get('queue_size', 0)}")
+for alarm in a.get("alarms") or []:
+    print(f"GAGAL|alarm agen|{alarm}")
+PY
+)
+fi
+
+EDGE="$(curl -fsS --max-time 5 http://127.0.0.1:8011/api/health 2>/dev/null)"
+if [ -z "$EDGE" ]; then
+  baris GAGAL "edge" "tidak menjawab di port 8011"
+else
+  while IFS='|' read -r k l t; do baris "$k" "$l" "$t"; done < <(python3 - "$EDGE" <<'PY'
+import json, sys
+e = json.loads(sys.argv[1])
+print(("OK" if e.get("db") else "GAGAL") + "|database|" + ("tersambung" if e.get("db") else "tidak tersambung"))
+for lane, ok in (e.get("cameras") or {}).items():
+    print(("OK" if ok else "GAGAL") + f"|kamera wajah {lane}|" + ("siap" if ok else "tidak ada gambar (cek kabel, daya, dan URL kamera)"))
+for mod, ok in (e.get("io") or {}).items():
+    print(("OK" if ok else "GAGAL") + f"|modul IO {mod}|" + ("tersambung" if ok else "tidak tersambung (cek kabel dan IP)"))
+PY
+)
+fi
+
+IP="$(hostname -I | awk '{print $1}')"
+SAN="$(openssl x509 -in "$TLS/server.crt" -noout -ext subjectAltName 2>/dev/null)"
+for ip in $(hostname -I | tr " " "\n" | grep -E "^[0-9.]+$"); do  # the tablet uses IPv4 on the LAN
+  case "$SAN" in
+    *"IP Address:$ip"*) baris OK "sertifikat" "mencakup $ip" ;;
+    *) baris GAGAL "sertifikat" "tidak mencakup $ip (sudo systemctl restart spbe-tls)" ;;
+  esac
+done
+KODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --cacert "$TLS/ca.crt" "https://$IP:8443/" 2>/dev/null)"
+case "$KODE" in
+  2??|3??) baris OK "https tablet" "https://$IP:8443/ menjawab ($KODE)" ;;
+  *) baris GAGAL "https tablet" "https://$IP:8443/ tidak menjawab ($KODE)" ;;
+esac
+KODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "http://$IP:8009/" 2>/dev/null)"
+if [ "$KODE" = 200 ]; then baris OK "halaman sertifikat" "http://$IP:8009/"; else baris GAGAL "halaman sertifikat" "http://$IP:8009/ menjawab $KODE"; fi
+
+if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ]; then
+  baris OK "jam" "tersinkron NTP"
+else
+  baris GAGAL "jam" "belum tersinkron (sudo systemctl restart systemd-timesyncd)"
+fi
+PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
+if [ "${PAKAI:-100}" -lt 90 ]; then baris OK "disk" "terpakai $PAKAI%"; else baris GAGAL "disk" "terpakai $PAKAI%, hampir penuh"; fi
+
+echo
+if [ "$GAGAL" = 0 ]; then echo "Semua cek lulus."; else echo "Ada cek yang gagal, lihat baris GAGAL di atas."; fi
+exit "$GAGAL"

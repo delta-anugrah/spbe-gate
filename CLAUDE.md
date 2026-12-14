@@ -88,6 +88,7 @@ Baca task di `docs/TASKS.md`; orchestrator/sync: test/skenario dulu; `make check
 - `write-adr`: a decision with lasting impact.
 - `new-module`: scaffold a new module.
 - `new-worktree`: a second Claude session on this repo, in its own folder and branch.
+- `setup-pc-spbe`: build the installer, then install, activate and check a PC SPBE and its tablet (also a tablet test through a Mac before the mini PC is there).
 - `local-app-qa`: run the built web app and a test edge (photo camera) and check flows in your own headless Chrome.
 - `template-update`: pull a new template version into this repo.
 - `write-skill`: capture a repeated procedure as a skill.
@@ -140,8 +141,7 @@ Rules for the report:
 
 ## 9. Where things are
 
-- Open work: `docs/TODO.md`
-- History (newest first): `docs/PROGRESS.md`
+- Open work: `docs/TODO.md`; history (newest first): `docs/PROGRESS.md`
 - Code area to docs map: `docs/DOCS-MAP.md`
 - Rules: `docs/CODING-STANDARD.md`
 - Web: `apps/web` (Next.js, Tailwind, shadcn/ui); CSP and security headers in `apps/web/src/proxy.ts` and `apps/web/src/platform/headers.ts`; error pages show only Next's digest and report the real error through `apps/web/src/components/error-reporter.tsx` (`POST /client-errors`; source maps stay private and the proxy answers 404 for any .map); server errors are logged with their digest by `apps/web/src/instrumentation.ts`; web tests are .test.ts files, never .test.tsx; `apps/web/src/platform/**` and `apps/web/scripts/**` are template-owned (project scripts go in `apps/web/tools/`)

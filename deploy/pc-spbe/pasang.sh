@@ -434,4 +434,5 @@ done
 echo "  Aktivasi PC  $AKTIF"
 IP="$(hostname -I | awk '{print $1}')"
 echo "  Tablet       https://$IP:8443/ (sekali dulu: pasang sertifikat dari http://$IP:8009/)"
+echo "  Cek lengkap  sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh"
 echo "=============================================="
