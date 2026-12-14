@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { pageWindow } from "@/lib/arrange";
 import { PAGE_SIZES, type TableState } from "@/lib/use-table";
@@ -142,10 +142,25 @@ function TableFooter({ table }: { table: TableState }) {
   );
 }
 
+/** Names each cell after its column (data-label), which the card layout of a narrow screen shows (globals.css). */
+function useCellLabels(heads: TableState["heads"]) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  useLayoutEffect(() => {
+    for (const row of body.current?.rows ?? []) {
+      for (const [i, cell] of [...row.cells].entries()) {
+        const head = heads[i];
+        if (head && cell.colSpan === 1) cell.dataset.label = head.label;
+      }
+    }
+  });
+  return body;
+}
+
 /** A panel with one table of records: its head (count, add button), a search, sortable columns and pages. */
 export function DataTable(props: DataTableProps) {
   const { table, buttons = true, empty, children } = props;
   const t = useTranslations("table");
+  const body = useCellLabels(table.heads);
   const span = table.heads.length + (buttons ? 1 : 0);
   const query = table.query.trim(); // nothing found is said only for a search
   return (
@@ -155,7 +170,7 @@ export function DataTable(props: DataTableProps) {
         <>
           <TableToolbar table={table} />
           <div className="table-wrap">
-            <table className="table">
+            <table className="table cards">
               <thead>
                 <tr>
                   {table.heads.map((h) => (
@@ -164,7 +179,7 @@ export function DataTable(props: DataTableProps) {
                   {buttons && <th />}
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={body}>
                 {table.total > 0 && children}
                 {table.total === 0 && query && (
                   <tr>

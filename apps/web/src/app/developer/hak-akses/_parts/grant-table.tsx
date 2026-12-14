@@ -98,7 +98,7 @@ function GrantRow({ feature, roles, draft }: { feature: Feature; roles: Role[]; 
         <strong>{name}</strong>
       </td>
       {roles.map((r) => (
-        <td key={r.code}>
+        <td key={r.code} data-label={r.name}>
           <GrantCell
             label={t("cell", { feature: name, role: r.name })}
             // a Developer-only feature is never another role's, whatever a stray row says (as the proxy counts it)
@@ -140,7 +140,7 @@ export function GrantTable({ matrix, onSaved, onError }: GrantTableProps) {
         </div>
       </div>
       <div className="table-wrap">
-        <table className="table">
+        <table className="table cards">
           <thead>
             <tr>
               <th>{t("feature")}</th>

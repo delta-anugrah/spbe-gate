@@ -242,6 +242,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
   Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
   skid tank diredupkan di mode gelap.
+- Tablet gate (Galaxy Tab A11, viewport CSS sekitar 1005 x 600 sampai 893 x 533): landscape memakai rel ikon
+  96 px, header dua baris, tabel tanpa gulir ke samping; portrait menampilkan baris tabel sebagai kartu.
+  Tombol di layar sentuh minimal 44 px. Dicek `e2e/tablet.spec.ts` (README, Target tablet).
 
 ### Edge & web
 

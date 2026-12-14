@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · web · semua halaman pas di tablet gate (Galaxy Tab A11)
+
+**1. Result**
+
+- Lebar 761-1100 px (tablet landscape): sidebar jadi rel ikon 96 px dengan nama di bawah ikon, header dua baris pendek yang ikut tergulung, sel tabel lebih rapat, kode tag RFID panjang boleh patah, kendaraan dan kamera wajah di gate tetap berdampingan, Daftar Face ID/Plat/Akun dua kolom.
+- Lebar 760 px ke bawah (tablet portrait, HP): tiap baris DataTable dan Hak Akses jadi kartu, tiap sel diberi nama kolomnya (`data-label`).
+- Layar sentuh (`pointer: coarse`): tombol tabel, pencarian, jumlah baris, halaman, menu baris dan tema minimal 44 px.
+- Dialog: tombol Batal/Simpan menempel di bawah saat isi dialog digulung; dua isian sebaris turun jadi satu kolom kalau sempit.
+- Sidebar setinggi `100dvh`, jadi menu bawah tidak tertutup bilah alamat Chrome.
+- Tes baru `e2e/tablet.spec.ts`: semua halaman di 893x477 dan 533x837 tanpa gulir ke samping.
+- Docs: README (Target tablet).
+
+**2. Tests**
+
+| Check                                                                       | Result            |
+| --------------------------------------------------------------------------- | ----------------- |
+| `make check-comments check-docs fmt-check lint typecheck`                   | pass              |
+| screenshot Playwright 1005x544, 893x477, 600x949, 533x837 (sentuh, Android) | dicek per halaman |
+
+**3. Needed from you**
+
+- [ ] Buka app di Chrome Tab A11 (landscape dan portrait), cek Gate, Logbook dan satu dialog.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-12-14 · edge, web, deploy · kamera depan tablet jadi kamera wajah bawaan, HTTPS di LAN
 
 **1. Result**
