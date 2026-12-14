@@ -13,9 +13,10 @@ const DB_SPECS = [
   "**/aktivasi-pc.spec.ts",
   "**/setelan-gate.spec.ts",
   "**/logbook.spec.ts",
+  "**/tablet.spec.ts",
 ];
-// The fake agent holds one PC's state, so that spec runs on desktop only (desktop and mobile run at once).
-const ONE_PROJECT_SPECS = ["**/aktivasi-pc.spec.ts"];
+// Desktop only: the fake agent holds one PC state; the tablet spec sets its own viewports.
+const ONE_PROJECT_SPECS = ["**/aktivasi-pc.spec.ts", "**/tablet.spec.ts"];
 const NO_DB_IGNORED = E2E_DB === "1" ? [] : DB_SPECS;
 if (!E2E_WEB_PORT) {
   throw new Error("run the e2e tests with make e2e: it builds the app and sets the ports");

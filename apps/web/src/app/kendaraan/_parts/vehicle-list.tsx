@@ -28,7 +28,7 @@ const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> =
 function TagCell({ v }: { v: Vehicle }) {
   const t = useTranslations("vehicles");
   const tag = v.tags.find((x) => x.status === "ACTIVE");
-  if (tag) return <span className="epc">{tag.epc}</span>;
+  if (tag) return <span className="epc long">{tag.epc}</span>;
   const lost = v.tags.some((x) => x.status === "LOST");
   return (
     <span className={`tag ${lost ? "bad" : "warn"}`}>{lost ? t("tagLostBadge") : t("noTag")}</span>

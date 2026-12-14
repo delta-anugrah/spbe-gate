@@ -186,7 +186,7 @@ html[data-sidebar="folded"] {
   position: sticky;
   top: 0;
   z-index: 35;
-  height: 100vh;
+  height: 100dvh;
   overflow: hidden auto;
   display: flex;
   flex-direction: column;
@@ -299,7 +299,7 @@ html[data-sidebar="folded"] {
   stroke-linejoin: round;
 }
 /* folded: icons only; each name stays for screen readers and as the link's tooltip */
-@media (min-width: 761px) {
+@media (min-width: 1101px) {
   html[data-sidebar="folded"] .sidebar {
     padding: 16px 10px;
   }
@@ -328,6 +328,40 @@ html[data-sidebar="folded"] {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* a landscape tablet (the gate's Galaxy Tab A11): a rail, each icon over its name, whatever the fold */
+@media (min-width: 761px) and (max-width: 1100px) {
+  :root,
+  html[data-sidebar="folded"] {
+    --side: 96px;
+  }
+  .sidebar {
+    gap: 12px;
+    padding: 12px 8px;
+  }
+  .brand {
+    justify-content: center;
+    padding-bottom: 12px;
+  }
+  .brand-name,
+  .group-name,
+  .fold {
+    display: none;
+  }
+  .nav-group + .nav-group {
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .sidebar a {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 60px;
+    padding: 8px 4px;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    text-align: center;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -370,12 +404,9 @@ html[data-sidebar="folded"] {
     padding: 8px 4px;
     font-size: 0.72rem;
   }
-  .topbar {
-    position: static;
-  }
 }
 
-/* ---- header: where you are, the edge's health and the time; stays in view while scrolling ---- */
+/* ---- header: where you are, the edge's health and the time; on a desktop it stays in view while scrolling ---- */
 .topbar {
   position: sticky;
   top: 0;
@@ -481,6 +512,40 @@ html[data-sidebar="folded"] {
 }
 .clock-day span {
   color: #9fb0c6;
+}
+/* a tablet: the header in two short rows (title, then health, time and staff) that scroll away with the page */
+@media (max-width: 1100px) {
+  .topbar {
+    position: static;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+    padding: 8px var(--pad);
+  }
+  .topbar .title {
+    flex-flow: row wrap;
+    align-items: baseline;
+    column-gap: 10px;
+  }
+  .eyebrow {
+    flex-basis: 100%;
+  }
+  .topbar h1 {
+    font-size: 1.25rem;
+  }
+  .status {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 0.8rem;
+  }
+  .clock {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+  }
+  .clock b {
+    font-size: 1.3rem;
+  }
 }
 
 /* ---- Skid tank and agent truck pictures (SVG, oblique 3D) ---- */
@@ -616,7 +681,7 @@ input[type="range"] {
   gap: 16px;
   align-items: start;
 }
-@media (max-width: 1100px) {
+@media (max-width: 760px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -626,7 +691,7 @@ input[type="range"] {
   display: grid;
   gap: 16px;
 }
-@media (min-width: 1000px) {
+@media (min-width: 761px) {
   .lane-body.with-face {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
     align-items: start;
@@ -716,7 +781,7 @@ a.button.add-face {
 .lane-panel.idle .lane-body {
   display: none;
 }
-@media (min-width: 1000px) {
+@media (min-width: 761px) {
   .lane-body.with-face {
     align-items: stretch;
   }
@@ -842,7 +907,7 @@ a.button.add-face {
 /* the check page: the camera takes the screen, the button stays in view below it */
 .viewer.tall {
   aspect-ratio: auto;
-  height: max(320px, calc(100vh - 270px));
+  height: max(240px, calc(100dvh - 270px));
 }
 .verdict {
   flex: 1 1 100%;
@@ -1044,9 +1109,10 @@ form {
   background: var(--panel2);
   border: 1px solid var(--line);
 }
+/* two fields side by side, one under the other where a column is too narrow for both */
 form .row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: 12px;
 }
 label.check {
@@ -1109,11 +1175,14 @@ label.check input {
 }
 /* Batal and the action on one row, halves of the width (Abel 2026-12-14) */
 .modal-actions {
+  position: sticky; /* a form taller than a landscape tablet scrolls inside the dialog, its buttons stay in view */
+  bottom: 0;
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   gap: 8px;
-  margin-top: 4px;
+  padding-block: 8px;
+  background: var(--card);
 }
 @media (prefers-reduced-motion: no-preference) {
   .modal[open] {
@@ -1217,7 +1286,7 @@ label.check input {
   stroke-linejoin: round;
 }
 /* a narrow lane panel (portrait tablet): the icon over the name, so no name runs out of its box */
-@media (max-width: 1000px) {
+@media (max-width: 760px) {
   .steps li {
     flex-direction: column;
     justify-content: center;
@@ -1683,6 +1752,73 @@ th[aria-sort="descending"] .sort-icon .down {
   box-shadow: none;
   transform: none;
 }
+/* a landscape tablet: tighter cells, a long tag code breaks, so the columns fit without scrolling */
+@media (max-width: 1100px) {
+  .table th,
+  .table td {
+    padding: 10px 6px;
+  }
+  .table tr > :first-child {
+    padding-left: 16px;
+  }
+  .table tr > :last-child {
+    padding-right: 16px;
+  }
+  .table .epc.long {
+    word-break: break-all;
+  }
+}
+/* a portrait tablet or a phone: each row a card, each cell beside its column name (data-label) */
+@media (max-width: 760px) {
+  .table.cards thead {
+    display: none;
+  }
+  .table.cards,
+  .table.cards tbody,
+  .table.cards tr {
+    display: block;
+  }
+  .table.cards tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table.cards tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .table.cards td,
+  .table.cards tr > :is(:first-child, :last-child) {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+  }
+  .table.cards td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .table.cards td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .table.cards td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .table.cards td[data-label=""] {
+    display: block;
+  }
+  .table.cards td.actions {
+    width: auto;
+    padding-top: 8px;
+    text-align: right;
+  }
+  .table.cards .reasons {
+    min-width: 0;
+  }
+}
 .icon {
   flex: none;
   width: 18px;
@@ -1757,6 +1893,23 @@ th[aria-sort="descending"] .sort-icon .down {
   min-height: 38px;
   padding: 0;
   border-radius: 999px;
+}
+/* a finger, not a mouse (the gate tablet): every small control at least 44px */
+@media (pointer: coarse) {
+  .table-tools :is(button, input),
+  .table-search input,
+  .table-size select,
+  .pager button,
+  .table td.actions > button,
+  .row-menu button,
+  .theme-toggle {
+    min-height: 44px;
+  }
+  .pager button,
+  .table td.actions > .row-menu-button,
+  .theme-toggle {
+    min-width: 44px;
+  }
 }
 .staff-link {
   color: inherit;
