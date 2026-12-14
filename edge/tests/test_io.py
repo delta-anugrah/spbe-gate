@@ -110,10 +110,13 @@ async def test_close_is_refused_when_the_loop_cannot_be_read() -> None:
     gate.module.coils[COIL] = True
     with gate.bus.subscribe(LANE.id, ALERT) as alerts:
         closed = await gate.io.close()
+        again = await gate.io.close()
 
-        assert not closed
+        assert not closed and not again
         assert gate.module.coils[COIL] is True
-        assert alerts.get_nowait().code == "BARRIER_CLOSE_BLOCKED"
+        codes = [alerts.get_nowait().code for _ in range(3)]
+        assert codes == ["IO_UNREACHABLE", "BARRIER_CLOSE_BLOCKED", "BARRIER_CLOSE_BLOCKED"]
+        assert alerts.empty()  # one IO_UNREACHABLE per outage
 
 
 async def test_the_loop_counts_once_it_held_for_200_ms(gate: Gate) -> None:

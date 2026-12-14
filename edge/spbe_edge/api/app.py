@@ -40,7 +40,9 @@ async def health(svc: Svc) -> dict[str, object]:
         for lane in svc.cfg.lanes
         if lane.face_camera is not None
     }
-    return {"status": "ok" if db_ok else "degraded", "db": db_ok, "cameras": cameras}
+    io = {mod_id: module.ok for mod_id, module in svc.io.items()}  # modbus_tcp modules only
+    status = "ok" if db_ok and all(io.values()) else "degraded"
+    return {"status": status, "db": db_ok, "cameras": cameras, "io": io}
 
 
 def _camera_ok(source: FrameSource) -> bool:

@@ -41,7 +41,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 - [ ] T-21 **M4:** Idempotency-Key, WebSocket, lane board + panel aksi, test semua endpoint tulis ([TASKS](TASKS.md))
 - [ ] T-22 **M6:** mode `camera_http` (ANPR on-camera lewat POST /anpr/hook/{lane}) ([TASKS](TASKS.md))
-- [ ] T-23 **M7:** driver RTSP, Modbus TCP, Chainway UR4, health per device ([TASKS](TASKS.md)); device sim RFID dan IO belum dipasang saat runtime (lajur digerakkan POST arrive/rfid/plate/leave dari halaman Gate, boleh untuk gate keeper), jadi batasi endpoint itu begitu alat asli terpasang
+- [ ] T-23 **M7:** driver RTSP, Chainway UR4, health per device ([TASKS](TASKS.md)). Modbus TCP sudah: lajur dengan IO module `driver: modbus_tcp` baca loop dan buka palang sendiri (`edge/spbe_edge/devices/io_modbus.py`, cek teknisi `python -m spbe_edge.devices.io_check`); belum dites ke alat asli. RFID masih tanpa driver (lajur dapat tag dari POST rfid halaman Gate), dan POST arrive/leave tetap ada sebagai jalur manual; batasi endpoint itu begitu alat asli terpasang
 - [ ] T-24 **M8:** sync edge ↔ cloud bpt: sisi spbe-gate (outbox lengkap + serah) sudah jalan; sisa `agen-lokasi` (Fase 3) dan bukti ujung ke ujung dengan bpt.spbe.kirim (langkah 4 Task 5, pengirim dev: python -m spbe_edge.sync.kirim_bpt, setelah bpt punya method itu) ([TASKS](TASKS.md))
 - [ ] T-25 **M9:** API pusat (sync, admin, KPI, RBAC, ERP mock) ([TASKS](TASKS.md))
 - [ ] T-26 **M10:** dashboard pusat (app kedua di `apps/`, mengikuti `apps/web`) + data demo 7 hari ([TASKS](TASKS.md))

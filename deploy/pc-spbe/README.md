@@ -27,6 +27,33 @@ gate closed): update outside operating hours.
 
 The tablet opens `http://<PC address>:8010/`.
 
+## Barrier and loop (IO module, Modbus TCP)
+
+Any Modbus TCP IO module works (Advantech ADAM-6000, Waveshare, ...): the edge writes one coil (function 05) to open
+the barrier and reads one discrete input (function 02) for the loop detector.
+
+1. Wire the barrier controller's "open" contact to a relay output and the loop detector's presence output to a
+   digital input. Give the module a fixed IP on the gate LAN and note its Modbus unit (slave) id (often 1; some
+   modules ignore it).
+2. In `/etc/spbe-gate/config.yaml`: the module under `devices.io_modules` with `driver: modbus_tcp`, its `host`,
+   `port` (502) and `unit`; per lane `io: { module: <id>, barrier_coil: <relay>, loop_input: <input> }`. Numbers are
+   Modbus addresses from 0: a module whose labels start at 1 ("Relay 1", "DI1") means 0. The relay is pulsed for
+   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself.
+3. Check it before trucks come (`spbe-edge` may keep running; stand on or drive over the loop while `--watch` runs):
+
+   ```bash
+   cd /opt/spbe-gate/app/edge
+   sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --watch
+   sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1
+   ```
+
+   A wrong relay or input number shows as the wrong barrier opening or a loop that never changes; fix the config and
+   check again. Then `sudo systemctl restart spbe-edge`.
+
+While the module is unreachable the tablet's status row shows "Palang & loop" down, `/api/health` lists it under `io`,
+the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
+IO module keeps `driver: sim`: the lane is then driven by hand only.
+
 ## What it sets up
 
 | Where                                     | What                                                                                                                                                                                                         |

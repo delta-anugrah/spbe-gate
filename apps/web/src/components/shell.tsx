@@ -188,11 +188,13 @@ function StatusRow({ staff }: { staff: Me | null }) {
   const t = useTranslations("shell");
   const [health] = usePoll(edge.health, HEALTH_POLL_MS);
   const camerasOk = health !== null && Object.values(health.cameras).every(Boolean);
+  const io = Object.values(health?.io ?? {}); // empty: no modbus_tcp module, nothing to show
   return (
     <div className="status-row">
       <span className="statuses">
         <Status ok={health?.db === true} label={t("database")} />
         <Status ok={camerasOk} label={t("faceCamera")} />
+        {io.length > 0 && <Status ok={io.every(Boolean)} label={t("ioModule")} />}
       </span>
       <Clock />
       <ThemeToggle />
