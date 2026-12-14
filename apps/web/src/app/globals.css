@@ -1767,6 +1767,12 @@ th[aria-sort="descending"] .sort-icon .down {
   .table .epc.long {
     word-break: break-all;
   }
+  .table .nowrap {
+    white-space: normal;
+  }
+  .table .nowrap > :is(b, strong) {
+    white-space: nowrap;
+  }
 }
 /* a portrait tablet or a phone: each row a card, each cell beside its column name (data-label) */
 @media (max-width: 760px) {
@@ -1797,8 +1803,9 @@ th[aria-sort="descending"] .sort-icon .down {
     gap: 12px;
     align-items: center;
   }
+  /* the empty alt text keeps the column name out of the cell name a screen reader says */
   .table.cards td[data-label]::before {
-    content: attr(data-label);
+    content: attr(data-label) / "";
     color: var(--muted);
     font-size: 0.8rem;
     font-weight: 600;
