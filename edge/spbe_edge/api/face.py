@@ -15,7 +15,7 @@ from typing import Annotated, Literal
 
 import cv2
 import numpy as np
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
@@ -27,6 +27,7 @@ from spbe_edge.config import CameraConfig, FaceConfig
 from spbe_edge.db.models import Company, Crew, FaceTemplate
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
+from spbe_edge.devices.tablet import TabletSource
 from spbe_edge.text import aman
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import encrypt_template
@@ -39,6 +40,8 @@ CAPTURE_COUNT = 5
 CAPTURE_GAP_S = 0.4  # spread the enrollment photos over a couple of seconds
 CAPTURE_TIMEOUT_S = 20.0
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_FRAME_BYTES = 1024 * 1024  # a 640 px JPEG from the tablet is about 50 KB
+SWITCHABLE = (CaptureSource, TabletSource)
 CODE_PREFIX = {"AMT": "AMT", "DRIVER": "DRV"}
 COMPANY_KIND = {"AMT": "TRANSPORTER", "DRIVER": "AGENT"}
 
@@ -96,6 +99,7 @@ class VerifyOut(BaseModel):
 class FaceCameraOut(BaseModel):
     lane: str
     on: bool  # False: switched off on the tablet, the camera stays closed
+    tablet: bool  # driver tablet: the tablet's own camera, which the tablet itself feeds
 
 
 class FaceCameraIn(BaseModel):
@@ -163,7 +167,7 @@ def _face_camera(svc: Services, lane: str | None) -> tuple[str, CameraConfig]:
 def _source(svc: Services, camera: CameraConfig) -> FrameSource:
     """The camera to read faces from; 409 while it is switched off (no wait for a timeout)."""
     source = svc.cameras.get(camera)
-    if isinstance(source, CaptureSource) and not source.on:
+    if isinstance(source, SWITCHABLE) and not source.on:
         raise _problem(409, "CAMERA_OFF")
     return source
 
@@ -369,7 +373,8 @@ async def delete_face(crew_id: uuid.UUID, svc: Svc) -> Response:
 
 def _camera_out(svc: Services, lane: str, camera: CameraConfig) -> FaceCameraOut:
     source = svc.cameras.get(camera)
-    return FaceCameraOut(lane=lane, on=not isinstance(source, CaptureSource) or source.on)
+    on = not isinstance(source, SWITCHABLE) or source.on
+    return FaceCameraOut(lane=lane, on=on, tablet=camera.driver == "tablet")
 
 
 @router.get("/face/cameras")
@@ -387,7 +392,7 @@ async def switch_face_camera(lane: str, body: FaceCameraIn, svc: Svc) -> FaceCam
     when something reads it, like the preview."""
     lane_id, camera = _face_camera(svc, lane)
     source = svc.cameras.get(camera)
-    if not isinstance(source, CaptureSource):  # a photo folder: nothing to switch
+    if not isinstance(source, SWITCHABLE):  # a photo folder: nothing to switch
         raise _problem(409, "CAMERA_NOT_SWITCHABLE")
     source.switch(body.on)
     return _camera_out(svc, lane_id, camera)
@@ -476,3 +481,20 @@ async def face_preview(lane: str, svc: Svc) -> StreamingResponse:
     return StreamingResponse(
         mjpeg(svc.cameras.get(camera), svc.face, svc.cfg.face), media_type=stream.MEDIA_TYPE
     )
+
+
+@router.post("/cameras/{lane}/face-frame", status_code=status.HTTP_204_NO_CONTENT)
+async def tablet_frame(lane: str, request: Request, svc: Svc) -> Response:
+    """A JPEG frame from the tablet's own camera (driver tablet), kept in memory as the newest
+    only: the face check and enrollment read it like any camera's latest frame."""
+    _, camera = _face_camera(svc, lane)
+    source = _source(svc, camera)
+    if not isinstance(source, TabletSource):
+        raise _problem(409, "NOT_TABLET_CAMERA")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_FRAME_BYTES:
+            raise _problem(413, "PHOTO_TOO_LARGE")
+    source.push(_decode(bytes(data)))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -33,8 +33,10 @@ with the default in square brackets.
      asks the barrier relay and loop input numbers, counted from 0 ("Relay 1" and "DI1" on the module = 0). A
      simulated device asks no numbers.
    - The plate (ANPR) camera and, on IN lanes, the driver's face camera: a menu "Belum ada" / "Kamera RTSP (isi
-     URL)" / "Webcam USB (isi nomor)". An RTSP URL must start with `rtsp://` and gets the same TCP check (port 554
-     unless the URL names one).
+     URL)" / "Webcam USB (isi nomor)". The face camera's menu starts with "Kamera tablet (kamera depan tablet)", the
+     default (Abel 2026-12-14): the gate keeper's tablet sends its front camera's frames to the edge (`driver:
+tablet`, see "Tablet camera and HTTPS" below). An RTSP URL must start with `rtsp://` and gets the same TCP check
+     (port 554 unless the URL names one).
 3. Check: the server and a plain summary per lane (RFID, barrier and loop, plate camera, face camera; camera
    passwords hidden), then "Ya, pasang sekarang" / "Batal".
 4. Install: agen-lokasi, then spbe-gate.
@@ -88,7 +90,32 @@ gate closed): update outside operating hours.
    a code the server refuses (at most 5 times, then it stops with the server's message) and, on Enter, after the
    server could not be reached; any other refusal stops the installer. Without a terminal it stops before asking.
 
-The tablet opens `http://<PC address>:8010/`.
+The tablet opens `https://<PC address>:8443/` (or `http://<PC address>:8010/`, without the tablet camera).
+
+## Tablet camera and HTTPS
+
+Chrome on Android opens the camera only on a secure page, so the installer also runs `spbe-tls` (`deploy/pc-spbe/spbe-tls.service`):
+
+- `deploy/pc-spbe/tls.sh` (as root, before every start) makes the PC's own CA once in `/etc/spbe-gate/tls` (kept: the
+  tablet trusts it once) and a server certificate for the PC's current addresses (`hostname -I`, its host name,
+  `<host>.local`), renewed when they change or it nears its end (825 days). An address that changes while the service
+  runs needs `sudo systemctl restart spbe-tls`: give the PC a fixed address or a DHCP reservation.
+- `apps/web/tools/tls-proxy.ts` (Node, standard library only) serves `https://<PC>:8443/` in front of the web app on
+  8010, telling it `x-forwarded-proto: https` and the client address (the session cookie is then marked Secure), and a
+  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 stays open over http.
+
+Once per tablet (Samsung Galaxy Tab A11, Chrome):
+
+1. Open `http://<PC address>:8009/` and tap "Unduh sertifikat".
+2. Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat > Sertifikat CA
+   (other Android: Setelan > Keamanan > Enkripsi & kredensial > Pasang sertifikat > Sertifikat CA), "Tetap pasang",
+   the screen PIN, then `spbe-gate-ca.crt` from Downloads.
+3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
+   on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
+
+Risk: the tablet camera is RGB only, with no infrared, so anti-spoofing rests on MiniFASNet alone; a good photo or
+screen held up to it is a real risk. The Kajian recommends an RGB+IR camera for production (`rtsp` or a dedicated
+face terminal).
 
 ## Barrier and loop (IO module, Modbus TCP)
 
@@ -123,7 +150,8 @@ IO module keeps `driver: sim`: the lane is then driven by hand only.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                      |
 | `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                |
-| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471) and `spbe-web` (0.0.0.0:8010)                                                                                                                     |
+| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (0.0.0.0:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                              |
+| `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                    |
 | PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere                                                                                                                       |
 | `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG` |
 | `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                           |

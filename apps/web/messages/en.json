@@ -78,7 +78,11 @@
     "off": "Camera switched off",
     "missing": "No face camera found",
     "turnOff": "Switch camera off",
-    "turnOn": "Switch camera on"
+    "turnOn": "Switch camera on",
+    "tabletInsecure": "The tablet camera needs https. Open the app at https://(PC address):8443/ once the certificate is installed (see http://(PC address):8009/).",
+    "tabletDenied": "Camera permission denied. Allow the camera for this site in Chrome settings, then reload the page.",
+    "tabletMissing": "No front camera found on this tablet.",
+    "tabletFailed": "The tablet camera could not be opened. Close other apps using the camera, then reload the page."
   },
   "signature": {
     "clear": "Clear signature"

@@ -36,6 +36,10 @@ describe("who may do what", () => {
     expect(gateKeeper("POST", "/api/lanes/IN-1/checklist")).toBe(true);
     expect(gateKeeper("POST", `/api/visits/${ID}/qc`)).toBe(true);
     expect(gateKeeper("POST", "/api/face/verify")).toBe(true);
+    expect(gateKeeper("POST", "/api/cameras/IN-1/face-frame")).toBe(true);
+    expect(
+      allowed("GATE_KEEPER", { logbook: "VIEW" }, "POST", "/api/cameras/IN-1/face-frame"),
+    ).toBe(false);
     expect(gateKeeper("GET", "/api/vehicles")).toBe(true);
     expect(gateKeeper("GET", "/gate")).toBe(true);
     expect(gateKeeper("GET", "/gate-langsung")).toBe(true);

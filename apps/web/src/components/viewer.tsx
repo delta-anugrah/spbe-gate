@@ -20,6 +20,7 @@ export function Viewer({
   live = true,
   big = false,
   action,
+  media,
   children,
 }: {
   src: string | null;
@@ -28,25 +29,31 @@ export function Viewer({
   live?: boolean; // false: a still picture, no LIVE badge
   big?: boolean; // as tall as the screen allows
   action?: ReactNode; // a button in the top right corner (the camera's on/off)
+  media?: ReactNode; // shown instead of src: the tablet's own camera
   children?: ReactNode;
 }) {
   const t = useTranslations("camera");
   return (
     <div className={big ? "viewer tall" : "viewer"}>
-      {src ? (
-        <Picture src={src} alt={label ?? t("camera")} />
-      ) : (
-        <div className="empty">
-          <CameraIcon off />
-          {empty}
-        </div>
-      )}
+      {media ?? <Screen src={src} alt={label} empty={empty} />}
       <div className="overlay-top">
-        {src && live && <span className="glass live">{t("live")}</span>}
+        {(src ?? media) && live && <span className="glass live">{t("live")}</span>}
         {label && <span className="glass">{label}</span>}
       </div>
       <div className="overlay-action">{action}</div>
       {children && <div className="overlay-bottom">{children}</div>}
+    </div>
+  );
+}
+
+/** The stream, or what is missing in its place. */
+function Screen({ src, alt, empty }: { src: string | null; alt: string | null; empty: string }) {
+  const t = useTranslations("camera");
+  if (src) return <Picture src={src} alt={alt ?? t("camera")} />;
+  return (
+    <div className="empty">
+      <CameraIcon off />
+      {empty}
     </div>
   );
 }

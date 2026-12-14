@@ -21,7 +21,7 @@ test("security headers and csp are set", async ({ page }) => {
     "cross-origin-opener-policy": "same-origin",
   });
   expect(headers["strict-transport-security"]).toContain("max-age=");
-  expect(headers["permissions-policy"]).toContain("camera=()");
+  expect(headers["permissions-policy"]).toContain("camera=(self)");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(TEXT.meta.title);
   // Next must put this response's nonce on every script, or the browser blocks them (the page guard sees that too).
   const nonce = NONCE.exec(csp)?.[1];

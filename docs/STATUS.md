@@ -79,6 +79,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   (gate keeper juga melihat APD awak). Cek wajah hanya jalan bila kendaraan punya awak dengan
   wajah terdaftar (AMT transportir / driver agen); kalau tidak, di mode warn langsung dicatat
   "Belum ada awak terdaftar".
+- Kamera wajah bawaan = kamera depan tablet gate keeper (driver `tablet`): web mengirim frame JPEG
+  640 px ke edge selama layar tampil, untuk Gate dan Daftar Face ID Driver. Butuh HTTPS di LAN
+  (`https://<IP PC>:8443`, sertifikat CA dari `http://<IP PC>:8009`). Hanya RGB tanpa IR, jadi
+  anti-spoofing bergantung pada MiniFASNet saja (T-56).
 
 ### Gate keluar (lane OUT-1)
 

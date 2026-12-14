@@ -55,7 +55,7 @@ dengan_env() {  # dengan_env <env file> <command...>: as spbegate with that file
 # ---------- packages, Node, uv ----------
 langkah "Paket sistem"
 export DEBIAN_FRONTEND=noninteractive
-PAKET="postgresql libatomic1 curl xz-utils ca-certificates"
+PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl"
 # shellcheck disable=SC2086
 if ! dpkg -s $PAKET >/dev/null 2>&1; then
   apt-get update -qq
@@ -175,7 +175,7 @@ SITE_CODE="$KODE"
 # ---------- the app (root-owned code; the service user only reads it) ----------
 langkah "Menyalin dan membangun aplikasi di $APP"
 # a clean copy each run, so no file a newer version dropped lingers; the gate is down until the restart below
-systemctl stop spbe-web spbe-edge 2>/dev/null || true
+systemctl stop spbe-tls spbe-web spbe-edge 2>/dev/null || true
 rm -rf "$APP"
 install -d -m 0755 "$APP"
 # `._*`: a Mac copy's metadata files (one beside a model broke onnxruntime); node_modules, .venv, build made here
@@ -253,10 +253,11 @@ langkah "Site dan lajur"
 
 # ---------- services ----------
 langkah "Layanan"
-install -m 0644 "$SUMBER/deploy/pc-spbe/spbe-edge.service" "$SUMBER/deploy/pc-spbe/spbe-web.service" /etc/systemd/system/
+install -m 0644 "$SUMBER/deploy/pc-spbe/spbe-edge.service" "$SUMBER/deploy/pc-spbe/spbe-web.service" \
+  "$SUMBER/deploy/pc-spbe/spbe-tls.service" /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable spbe-edge spbe-web >/dev/null 2>&1
-systemctl restart spbe-edge spbe-web
+systemctl enable spbe-edge spbe-web spbe-tls >/dev/null 2>&1
+systemctl restart spbe-edge spbe-web spbe-tls
 for _ in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8011/api/health && break; sleep 1; done
 curl -fs -o /dev/null http://127.0.0.1:8011/api/health || { echo "Edge tidak menyala: journalctl -u spbe-edge." >&2; exit 1; }
 
@@ -266,5 +267,7 @@ if [ -t 0 ]; then
 fi
 
 echo
-echo "Pemasangan selesai: SPBE $KODE, web http://$(hostname -I | awk '{print $1}'):8010/"
-echo "  Status: systemctl status spbe-edge spbe-web agen-lokasi"
+IP="$(hostname -I | awk '{print $1}')"
+echo "Pemasangan selesai: SPBE $KODE, web https://$IP:8443/ (juga http://$IP:8010/)"
+echo "  Tablet, sekali: buka http://$IP:8009/ lalu pasang sertifikatnya (kamera tablet butuh https)."
+echo "  Status: systemctl status spbe-edge spbe-web spbe-tls agen-lokasi"
