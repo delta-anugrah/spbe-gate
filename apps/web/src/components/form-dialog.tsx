@@ -10,32 +10,37 @@ interface FormDialogProps {
   title: string;
   hint: string;
   saving: boolean;
+  submitLabel: string;
+  canSubmit?: boolean; // false: the fields are not complete yet
   onSubmit: () => void;
   onClose: () => void;
   notice: string | null; // why the last save failed: the page's own notice sits behind the backdrop
   children: ReactNode;
 }
 
-/** One form in a modal: its title and hint, the fields locked while it saves, a close button. */
+/** One form in a modal: its title and hint, the fields locked while it saves, then Batal and the save side by side. */
 export function FormDialog(props: FormDialogProps) {
-  const { title, hint, notice, saving, onSubmit, onClose, children } = props;
+  const { title, hint, notice, saving, submitLabel, canSubmit = true } = props;
   const t = useTranslations("modal");
   const titleId = useId();
   return (
-    <Dialog titleId={titleId} onClose={onClose} form>
+    <Dialog titleId={titleId} onClose={props.onClose} form>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit();
+          props.onSubmit();
         }}
       >
         <h2 id={titleId}>{title}</h2>
         <p>{hint}</p>
         <Notice text={notice} />
-        <fieldset disabled={saving}>{children}</fieldset>
+        <fieldset disabled={saving}>{props.children}</fieldset>
         <div className="modal-actions">
-          <button type="button" onClick={onClose}>
+          <button type="button" className="danger" onClick={props.onClose}>
             {t("cancel")}
+          </button>
+          <button type="submit" className="primary" disabled={saving || !canSubmit}>
+            {submitLabel}
           </button>
         </div>
       </form>

@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · web · perbaikan UI dari uji di PC SPBE (modal, dropdown, plat, lajur, logbook)
+
+**1. Result**
+
+- Semua modal tambah/ubah: Batal (merah) dan Simpan satu baris, masing-masing setengah lebar; `FormDialog` kini memegang tombol simpan (`submitLabel`, `canSubmit`). Modal konfirmasi ikut 50/50.
+- Dropdown di seluruh app: panah sendiri berjarak dari tepi kanan (`appearance: none`).
+- Plat kendaraan (form Kendaraan dan plat manual panel simulasi Gate): kapital saat diketik, maks. 11 karakter, pola 1-2 huruf / 1-4 angka / 0-3 huruf; salah = kolom merah dan penjelasan; route `POST /api/vehicles` menolak `BAD_PLATE` sebelum normalisasi edge.
+- Gate: tab dan panel lajur IN hijau, OUT kuning tua; buka palang dengan pemeriksaan yang tidak lolos minta konfirmasi (daftar yang gagal + catatan, "Ya, buka palang").
+- Logbook: awak kosong tampil "–" dan "Tanpa awak terdaftar".
+- Docs: README (Web), STATUS, SPEC-EDGE (/vehicles).
+
+**2. Tests**
+
+| Check                                                                                          | Result                                                                                        |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `make check`                                                                                   | pass kecuali `packages/core/src/http/ssrf.test.ts` (DNS sandbox, sudah dikenal): 349 dari 350 |
+| `make dup-check check-docs check-comments check-workflows check-env-example ai-lint web-build` | pass                                                                                          |
+| `make test-web-db`                                                                             | pass: 81                                                                                      |
+| `make e2e`                                                                                     | pass: 39                                                                                      |
+
+**3. Needed from you**
+
+- [ ] Cek tampilan di tablet gate (terang dan gelap): modal, dropdown, warna lajur, modal buka palang.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-12-14 · web · header menampilkan kode SPBE dari DB, bukan "SPBE-DEMO"
 
 **1. Result**

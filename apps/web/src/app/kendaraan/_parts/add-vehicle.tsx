@@ -6,10 +6,11 @@ import { useState } from "react";
 import { CompanySelect } from "@/components/company-select";
 import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
+import { PlateInput } from "@/components/plate-input";
 import { type Company, edge, type Vehicle, type VehicleType } from "@/lib/api";
+import { plateOk } from "@/lib/plate";
 import { useSubmit } from "@/lib/use-submit";
 
-const PLATE_MIN = 3;
 const COMPANY_KIND: Record<VehicleType, Company["kind"]> = {
   SKID_TANK: "TRANSPORTER",
   AGENT_TRUCK: "AGENT",
@@ -102,10 +103,12 @@ export function AddVehicle(props: AddVehicleProps) {
       hint={t("addHint")}
       notice={props.notice}
       saving={f.saving}
+      submitLabel={f.saving ? t("saving") : t("save")}
+      canSubmit={plateOk(f.plate) && f.company !== ""}
       onSubmit={() => void f.save()}
       onClose={props.onClose}
     >
-      <TextInput
+      <PlateInput
         name="plate"
         placeholder={t("platePlaceholder")}
         aria-label={t("plate")}
@@ -127,13 +130,6 @@ export function AddVehicle(props: AddVehicleProps) {
         value={f.epc}
         onValue={f.setEpc}
       />
-      <button
-        type="submit"
-        className="primary"
-        disabled={f.plate.trim().length < PLATE_MIN || !f.company}
-      >
-        {f.saving ? t("saving") : t("save")}
-      </button>
     </FormDialog>
   );
 }

@@ -6,9 +6,11 @@ import { useState } from "react";
 import { TextInput } from "@/components/inputs";
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
+import { useReasonText } from "@/lib/reasons";
 
 import { useAmount } from "./amount";
 import type { Run } from "./run";
+import { failedChecks } from "./steps";
 
 interface CheckProps {
   name: string;
@@ -31,9 +33,10 @@ function Check({ name, checked, onChange, label }: CheckProps) {
   );
 }
 
-/** The checklist's state and its save; anything not ticked rejects the vehicle, after a confirmation. */
+/** The checklist's state and its save; anything not ticked rejects the vehicle, after a confirmation, and a pass with failed checks opens only after one. */
 function useChecklist(lane: Lane, laneId: string, run: Run) {
   const t = useTranslations("gate");
+  const { hold: holdText } = useReasonText();
   const { confirm, modal } = useModal();
   const [apd, setApd] = useState(false);
   const [second, setSecond] = useState(false);
@@ -49,7 +52,16 @@ function useChecklist(lane: Lane, laneId: string, run: Run) {
         confirmLabel: t("rejectVehicle"),
         danger: true,
       });
+    const failed = failedChecks(lane);
+    const openAnyway = () =>
+      confirm({
+        title: t("failedTitle"),
+        message: notes.trim() ? t("failedMessage", { notes: notes.trim() }) : t("failedNoNotes"),
+        items: failed.map(holdText),
+        confirmLabel: t("openAnyway"),
+      });
     if (!ok && !(await rejectOk())) return;
+    if (ok && failed.length > 0 && !(await openAnyway())) return;
     const cargo = receiving ? { seal_ok: second } : { qty_ok: second };
     const what = lane.cargo_check ? cargo : {};
     await run(() =>

@@ -71,3 +71,13 @@ export const faceShown = (lane: Pick<Lane, "direction" | "state">): boolean =>
 export const identifying = (lane: Pick<Lane, "state" | "hold">): boolean =>
   lane.state === "IDENTIFYING" ||
   (lane.state === "HOLD" && IDENTITY_HOLDS.includes(lane.hold ?? ""));
+
+// flags that note something without a check having failed
+const INFO_FLAGS = ["DOC_MULTIPLE", "OVERRIDE"];
+
+/** The checks this pass failed and was let through anyway (warn mode, or the gate keeper's allow): asked about before the barrier opens. */
+export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
+  lane.flags.filter((f) => !INFO_FLAGS.includes(f));
+
+/** The lane's colour class: IN green, OUT amber (its tab and its panel). */
+export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");

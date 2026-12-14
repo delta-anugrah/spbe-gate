@@ -43,6 +43,8 @@ export function AddCompany(props: AddCompanyProps) {
       hint={t("addHint")}
       notice={props.notice}
       saving={f.saving}
+      submitLabel={f.saving ? t("saving") : t("save")}
+      canSubmit={f.name.trim().length >= NAME_MIN}
       onSubmit={() => void f.save()}
       onClose={props.onClose}
     >
@@ -64,9 +66,6 @@ export function AddCompany(props: AddCompanyProps) {
         <option value="TRANSPORTER">{kinds("TRANSPORTER")}</option>
         <option value="AGENT">{kinds("AGENT")}</option>
       </select>
-      <button type="submit" className="primary" disabled={f.name.trim().length < NAME_MIN}>
-        {f.saving ? t("saving") : t("save")}
-      </button>
     </FormDialog>
   );
 }

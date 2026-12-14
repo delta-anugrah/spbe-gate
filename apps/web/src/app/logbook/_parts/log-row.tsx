@@ -24,6 +24,7 @@ export const LOG_VALUE: Record<LogColumn, (e: LogEntry) => string | number> = {
 export const logText = (e: LogEntry): string =>
   [e.plate, e.lane, e.visit?.company, e.visit?.document, e.visit?.crew].filter(Boolean).join(" ");
 
+const DASH = "–";
 const TONE: Record<string, string> = { PASSED: "ok", REJECTED: "bad", ABANDONED: "warn" };
 
 /** On the way out: the GR/GI the pass closed, and its variance against the document. */
@@ -37,6 +38,18 @@ function Transaction({ entry }: { entry: LogEntry }) {
   ];
   if (tx.variance) parts.push(t("variance", { value: NUM.format(tx.variance) }));
   return parts.join(" ");
+}
+
+/** The crew matched at the gate; a dash without one, and for a visit, that it had no registered crew. */
+function Crew({ entry }: { entry: LogEntry }) {
+  const t = useTranslations("logbook");
+  const v = entry.visit;
+  if (v?.crew) return v.crew;
+  return (
+    <>
+      {DASH} {v && <span className="muted no-crew">{t("noCrew")}</span>}
+    </>
+  );
 }
 
 function Steps({ steps }: { steps: LogStep[] }) {
@@ -91,7 +104,9 @@ function LogCells({ entry, columns }: { entry: LogEntry; columns: LogColumn[] })
       {columns.includes("document") && (
         <td className="nowrap">{v && (v.document ?? t("noDocument"))}</td>
       )}
-      <td>{v?.crew}</td>
+      <td>
+        <Crew entry={entry} />
+      </td>
       {columns.includes("transaction") && (
         <td>
           <Transaction entry={entry} />
