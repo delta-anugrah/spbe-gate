@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-14 · deploy · kode aktivasi salah atau kosong ditanya ulang, installer tidak berhenti (T-55)
+
+**1. Result**
+
+- `deploy/pc-spbe/aktivasi.sh` membungkus `python -m agen aktivasi` di `deploy/pc-spbe/install.sh`: kode kosong ditanya ulang tanpa panggilan server, kode ditolak server ditanya ulang (maks 5 kali, lalu berhenti dengan pesan server), server tidak terjangkau ditawari "Coba lagi? [Y/n]". Penolakan lain (kode terpakai, 429, 503) tetap berhenti.
+- Tanpa terminal perilaku tetap: installer berhenti sebelum bertanya.
+- Docs: deploy/pc-spbe/README.md (langkah 3), TODO T-55 (sisa traceback di repo agen-lokasi).
+
+**2. Tests**
+
+| Check                                                                  | Result                                         |
+| ---------------------------------------------------------------------- | ---------------------------------------------- |
+| `cd edge && uv run pytest tests/test_aktivasi.py tests/test_pasang.py` | pass: 8 (6 baru, agen-lokasi ditiru skrip)     |
+| `shellcheck deploy/pc-spbe/aktivasi.sh deploy/pc-spbe/install.sh`      | pass                                           |
+| aktivasi sungguhan di PC/VM Ubuntu                                     | not run: butuh root, agen-lokasi dan kode asli |
+
+**3. Needed from you**
+
+- [ ] Saat memasang PC SPBE berikutnya: ketik kode kosong lalu kode salah, cek installer bertanya ulang.
+
+**4. Next**
+
+- T-55 sisa: pesan bersih untuk traceback di agen-lokasi.
+
 ## 2026-12-14 · deploy · installer PC SPBE pakai menu pilihan, bahasa awam, ringkasan rapi
 
 **1. Result**
