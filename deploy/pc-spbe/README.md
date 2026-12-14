@@ -86,6 +86,9 @@ gate closed): update outside operating hours.
    the Site and the config's lanes in the empty DB, starts `spbe-edge` and `spbe-web`, and asks for the first
    Developer's name and PIN. Only when the cloud sent no SPBE (an older cloud) does it ask for the kode and nama; they
    can also be given as `--kode <kode> --nama <nama>`. `--config <file>` installs a prepared config instead of step 2.
+   The activation (`aktivasi.sh` around agen-lokasi's `python -m agen aktivasi`) asks again after an empty code, after
+   a code the server refuses (at most 5 times, then it stops with the server's message) and, on Enter, after the
+   server could not be reached; any other refusal stops the installer. Without a terminal it stops before asking.
 
 The tablet opens `https://<PC address>:8443/` (or `http://<PC address>:8010/`, without the tablet camera).
 
