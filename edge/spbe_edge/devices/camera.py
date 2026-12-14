@@ -17,6 +17,7 @@ import numpy as np
 from spbe_edge.config import CameraConfig
 from spbe_edge.devices.base import FrameSource, Image, sample
 from spbe_edge.devices.file_source import FileSource
+from spbe_edge.devices.tablet import TabletSource
 
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv"}
 # unread this long, the webcam is closed: its light goes off and other apps can use it
@@ -161,6 +162,8 @@ def open_camera(cfg: CameraConfig) -> FrameSource:
         if path.suffix.lower() in VIDEO_SUFFIXES:  # a test video: waits for the play button
             return CaptureSource(str(path), realtime=True, playing=False)
         return FileSource(path)
+    if cfg.driver == "tablet":
+        return TabletSource()
     if cfg.driver == "webcam":
         return CaptureSource(int(cfg.url), idle_s=WEBCAM_IDLE_S)
     return CaptureSource(cfg.url)

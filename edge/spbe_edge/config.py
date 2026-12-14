@@ -66,8 +66,8 @@ class RfidBinding(_Section):
 
 
 class CameraConfig(_Section):
-    url: str  # rtsp://... | webcam device index ("0") | image folder (file)
-    driver: Literal["rtsp", "webcam", "file"]
+    url: str  # rtsp://... | webcam device index ("0") | image folder (file) | any name (tablet)
+    driver: Literal["rtsp", "webcam", "file", "tablet"]
 
     @model_validator(mode="after")
     def _webcam_url_is_device_index(self) -> Self:

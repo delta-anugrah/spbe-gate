@@ -45,8 +45,9 @@ export function verify(value: string | undefined, clock: Clock = systemClock): S
 
 /** httpOnly, this site only, over HTTPS only when served so (SEC-5). */
 export function sessionCookie(req: Request) {
-  // ponytail: behind a TLS-terminating proxy (M11) read x-forwarded-proto instead of the URL
-  const secure = new URL(req.url).protocol === "https:";
+  // the PC SPBE serves HTTPS through deploy/pc-spbe/tls-proxy.mjs, which sets x-forwarded-proto; a spoofed one only hides the cookie from its own sender
+  const secure =
+    new URL(req.url).protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
   return {
     httpOnly: true,
     sameSite: "strict" as const,

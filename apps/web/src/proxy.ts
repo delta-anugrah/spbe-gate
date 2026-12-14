@@ -5,6 +5,8 @@ import { authorize } from "./server/auth-gate";
 import { STAFF_HEADER } from "./server/session";
 
 const NOT_FOUND = 404;
+// the face check may use the tablet's own camera (this origin only); the template's headers allow none
+const PERMISSIONS = "camera=(self), microphone=(), geolocation=()";
 
 /** The request on its way, told who signed in (only the proxy sets the staff header) and its CSP nonce. */
 function pass(
@@ -38,6 +40,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
       ? staff
       : pass(request, staff, headers["Content-Security-Policy"] ?? "", nonce);
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+  response.headers.set("Permissions-Policy", PERMISSIONS);
   return response;
 }
 

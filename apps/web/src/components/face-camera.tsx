@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { TabletVideo } from "@/components/tablet-camera";
 import { CameraIcon, Viewer } from "@/components/viewer";
 import { edge, type FaceCamera, facePreviewUrl } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -55,7 +56,14 @@ export function CameraSwitch({
   );
 }
 
-/** The live preview, the edge drawing the face box and what to fix over it. */
+/** What the viewer shows: nothing while off, the tablet's own camera, or the edge's preview. */
+function feed(camera: FaceCamera | null): { src: string | null; media?: ReactNode } {
+  if (!camera?.on) return { src: null };
+  if (camera.tablet) return { src: null, media: <TabletVideo lane={camera.lane} /> };
+  return { src: facePreviewUrl(camera.lane) };
+}
+
+/** The live preview: the edge drawing the face box and what to fix over it, or the tablet's own camera (driver tablet), which it sends to the edge. */
 export function FaceView({
   camera,
   big = false,
@@ -72,7 +80,7 @@ export function FaceView({
   const t = useTranslations("camera");
   return (
     <Viewer
-      src={camera?.on ? facePreviewUrl(camera.lane) : null}
+      {...feed(camera)}
       label={camera && !bare ? t("lane", { lane: camera.lane }) : null}
       live={!bare}
       empty={camera ? t("off") : t("missing")}

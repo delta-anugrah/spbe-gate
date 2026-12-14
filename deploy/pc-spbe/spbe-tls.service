@@ -1,0 +1,22 @@
+[Unit]
+Description=SPBE Gate HTTPS for the tablet (camera needs a secure page) and the CA download page
+After=network-online.target spbe-web.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=spbegate
+Group=spbegate
+# as root (+): renews the certificate when the PC got another address or it nears its end
+ExecStartPre=+/opt/spbe-gate/app/deploy/pc-spbe/tls.sh
+ExecStart=/opt/spbe-gate/node/bin/node /opt/spbe-gate/app/apps/web/tools/tls-proxy.ts
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
