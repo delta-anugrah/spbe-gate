@@ -34,7 +34,7 @@
     "faceCamera": "Face camera",
     "ioModule": "Barrier & loop",
     "wib": "WIB",
-    "site": "SPBE-DEMO",
+    "noSite": "Not activated",
     "app": "SPBE Gate",
     "fold": "Collapse menu",
     "unfold": "Expand menu",

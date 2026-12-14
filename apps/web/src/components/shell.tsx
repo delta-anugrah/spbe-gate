@@ -67,8 +67,22 @@ function useFold(): [boolean, () => void] {
   return [folded, toggle];
 }
 
-function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
+/** This edge's site code, empty until the staff is known, the fallback before the PC is activated. */
+function useSiteCode(staff: Me | null): string {
   const t = useTranslations("shell");
+  if (staff === null) return "";
+  return staff.site?.code ?? t("noSite");
+}
+
+interface BrandProps {
+  folded: boolean;
+  onFold: () => void;
+  staff: Me | null;
+}
+
+function Brand({ folded, onFold, staff }: BrandProps) {
+  const t = useTranslations("shell");
+  const site = useSiteCode(staff);
   const action = t(folded ? "unfold" : "fold");
   return (
     <div className="brand">
@@ -78,7 +92,7 @@ function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
       <span className="brand-name">
         <span className="brand-maker">{t("maker")}</span>
         <b>{t("app")}</b>
-        <span>{t("site")}</span>
+        <span title={staff?.site?.name}>{site}</span>
       </span>
       <button
         type="button"
@@ -110,7 +124,7 @@ function Sidebar({ view, folded, onFold, staff }: SidebarProps) {
   return (
     // Plain <a>: a full page load closes the camera stream of the page being left.
     <nav className="sidebar" aria-label={t("pages")}>
-      <Brand folded={folded} onFold={onFold} />
+      <Brand folded={folded} onFold={onFold} staff={staff} />
       {GROUPS.map((group) => {
         const views = VIEWS.filter((v) => v.group === group && staff !== null && mayOpen(staff, v));
         if (views.length === 0) return null;
@@ -212,13 +226,19 @@ interface HeaderProps {
 
 function Header({ view, title, subtitle, staff }: HeaderProps) {
   const t = useTranslations("shell");
+  const site = useSiteCode(staff);
   const group = VIEWS.find((v) => v.id === view)?.group;
   return (
     <header className="topbar">
       <div className="title">
-        <span className="eyebrow">
-          {t("site")}
-          {group !== undefined && <> · {t(`groups.${group}`)}</>}
+        <span className="eyebrow" title={staff?.site?.name}>
+          {site}
+          {group !== undefined && (
+            <>
+              {site && " · "}
+              {t(`groups.${group}`)}
+            </>
+          )}
         </span>
         <h1>{title}</h1>
         <span className="muted">{subtitle}</span>
