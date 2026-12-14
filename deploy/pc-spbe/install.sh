@@ -145,7 +145,7 @@ for _ in $(seq 1 15); do ST="$(status_agen 2>/dev/null)" && break; sleep 1; done
 if [ "$(baca "$ST" activated)" != True ]; then
   langkah "Aktivasi PC (kode dari halaman Bengkel)"
   [ -t 0 ] || { echo "PC belum diaktivasi: jalankan installer ini di terminal untuk mengetik kode aktivasi." >&2; exit 1; }
-  runuser -u pertapas -- "$AGEN_PY" -m agen aktivasi
+  bash "$SUMBER/deploy/pc-spbe/aktivasi.sh" runuser -u pertapas -- "$AGEN_PY" -m agen aktivasi
   ST="$(status_agen)"
 fi
 if [ -z "$KODE" ]; then
