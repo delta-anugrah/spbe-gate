@@ -19,29 +19,44 @@ sudo bash setup-pc-spbe.run
 
 A `.tar.gz` output is the plain archive: `tar xzf setup-pc-spbe.tar.gz && cd setup-pc-spbe-*/ && sudo ./pasang.sh`.
 
-`pasang.sh` checks `SHA256SUMS`, then asks:
+`pasang.sh` checks `SHA256SUMS`, then walks through four steps (`Langkah 1/4` to `4/4`). Every question with fixed
+answers is a menu (arrow keys up/down, then Enter; the first entry is the default); numbers and addresses are typed,
+with the default in square brackets.
 
-1. The device server (default `https://device-bptauto.smagri.id`, or the one agen-lokasi already has).
-2. How many IN and OUT lanes (1 and 1).
-3. Per lane: the RFID reader's IP (port 8888) and antenna, the IO module's IP (port 502, Modbus unit) with the
-   barrier relay and loop input numbers (from 0), the ANPR camera (`rtsp://...`, a webcam number, or `sim`), and on
-   IN lanes the face camera. `sim` stands for a device not there yet. A lane naming an address already given shares
-   that reader or module on the next antenna or relay. Each address gets a 3-second TCP check; when it fails, `u`
-   asks again and `p` keeps it (the device is switched on later).
+1. Server: the device server (default `https://device-bptauto.smagri.id`, or the one agen-lokasi already has).
+2. Lanes: how many IN and OUT lanes (1 and 1), then per lane:
+   - RFID reader and IO module (barrier and loop): a menu "Belum ada alat (simulasi)" / "Isi alamat IP", plus "Sama
+     dengan jalur sebelumnya (IP:port)" first once an earlier lane named a real one (it shares that reader or module
+     on the next antenna or relay). A typed IP asks the port (8888 for RFID, 502 for the IO module) and gets a
+     3-second TCP check; when it fails, a menu asks to type it again or keep it (the device is switched on later). A
+     new IO module asks its Modbus unit id (default 1). A real reader asks its antenna plug (ANT1 = 1); a real module
+     asks the barrier relay and loop input numbers, counted from 0 ("Relay 1" and "DI1" on the module = 0). A
+     simulated device asks no numbers.
+   - The plate (ANPR) camera and, on IN lanes, the driver's face camera: a menu "Belum ada" / "Kamera RTSP (isi
+     URL)" / "Webcam USB (isi nomor)". An RTSP URL must start with `rtsp://` and gets the same TCP check (port 554
+     unless the URL names one).
+3. Check: the server and a plain summary per lane (RFID, barrier and loop, plate camera, face camera; camera
+   passwords hidden), then "Ya, pasang sekarang" / "Batal".
+4. Install: agen-lokasi, then spbe-gate.
 
-It writes the config from `edge/config.example.yaml` with those lanes and devices (a `sim` ANPR camera reads the empty
-folder `/opt/spbe-gate/kamera-sim`; a `sim` face camera means no face check on that lane), shows a summary with camera
-passwords hidden and asks to go on. Then it runs agen-lokasi's `install.sh --url <server> --spbe` (skipped when the
-same agen-lokasi version and server are already installed) and `install.sh --config <the new config>` below, which
+It writes the config from `edge/config.example.yaml` with those lanes and devices (a simulated ANPR camera reads the
+empty folder `/opt/spbe-gate/kamera-sim`; no face camera means no face check on that lane). The summary reads the
+YAML with PyYAML (the installed edge's Python on a rerun, else `python3`) and falls back to the raw `lanes` and
+`devices` text without it. Then it runs agen-lokasi's `install.sh --url <server> --spbe` (skipped when the same
+agen-lokasi version and server are already installed) with its output in `/var/log/pasang-pc-spbe-agen.log` (one
+line on screen; the log's last lines on failure), and `install.sh --config <the new config>` below on screen, which
 asks the activation code and the first Developer. It ends with the services' status, the activation and the
-tablet's address. A rerun on an installed PC offers to keep the installed config. The activation code and PIN are
-typed into agen-lokasi's and the web app's own prompts; nothing is logged to a file.
+tablet's address. A rerun on an installed PC shows the installed lanes and offers to keep them. The activation code
+and PIN are typed into agen-lokasi's and the web app's own prompts; neither is logged to a file.
+
+Without a terminal (piped answers, as in the test) each menu prints numbered choices and reads the number (empty =
+1).
 
 The PC still needs internet during the install (apt, nodejs.org, GitHub for uv, PyPI, npm): the app is built on the
 PC, as below. Before going on site, get an activation code from the cloud's Bengkel page.
 
-`./pasang.sh --hanya-config <file>` only asks and writes the config to `<file>` (no root, nothing installed; tested by
-`edge/tests/test_pasang.py`).
+`./pasang.sh --hanya-config <file>` only asks the lanes, writes the config to `<file>` and shows the summary (no root,
+nothing installed; tested by `edge/tests/test_pasang.py`).
 
 ## Manual (fallback)
 
