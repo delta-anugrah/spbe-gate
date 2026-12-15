@@ -36,9 +36,9 @@ export const anprCameras = {
   update: (id: string, camera: AnprCameraIn) =>
     call<AnprCamera>(`/anpr-cameras/${id}`, send("PUT", camera)),
   remove: (id: string) => call<void>(`/anpr-cameras/${id}`, { method: "DELETE" }),
-  // straight to the edge, which seals it: the web app never stores a camera password
-  setPassword: (code: string, password: string) =>
-    call<void>(`/anpr-secrets/${encodeURIComponent(code)}`, send("PUT", { password })),
+  // passed on to the edge, which seals it: the web app never stores a camera password
+  setPassword: (id: string, password: string) =>
+    call<void>(`/anpr-cameras/${id}/password`, send("PUT", { password })),
   live: () => call<CameraLive[]>("/anpr/cameras"),
 };
 

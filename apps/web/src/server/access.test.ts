@@ -73,7 +73,10 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", plate, "GET", "/api/anpr/cameras")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", plate, "PUT", "/api/anpr-secrets/ANPR-001")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", plate, "POST", "/api/anpr-cameras")).toBe(false);
-    expect(allowed("DEVELOPER", {}, "PUT", "/api/anpr-secrets/ANPR-001")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", plate, "PUT", `/api/anpr-cameras/${ID}/password`)).toBe(
+      false,
+    );
+    expect(allowed("DEVELOPER", {}, "PUT", `/api/anpr-cameras/${ID}/password`)).toBe(true);
     expect(allowed("DEVELOPER", {}, "DELETE", `/api/anpr-cameras/${ID}`)).toBe(true);
   });
 

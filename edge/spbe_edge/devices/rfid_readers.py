@@ -4,6 +4,7 @@ rebinds the antennas to their lanes. Their reads go through TagRules onto the bu
 lately, desk antennas too, is kept for the Reader RFID and Tag RFID pages."""
 
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -18,7 +19,9 @@ from spbe_edge.devices.rfid import Binding, TagRules, hand_out, take
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.devices.rfid_uhf import UhfTcpReader
 
+log = logging.getLogger(__name__)
 RELOAD_S = 5.0  # how soon a change saved on the page reaches the readers
+SEEN_MAX = 200  # distinct tags kept per reader for the pages
 RECENT = timedelta(seconds=30)  # how long a read stays on the pages' list
 
 
@@ -71,7 +74,10 @@ class RfidReaders:
         pump = asyncio.create_task(hand_out(self.rules, self._bus, self._clock))
         try:
             while True:
-                await self.reload()
+                try:
+                    await self.reload()
+                except Exception:  # the DB away for a moment: keep the readers as they are, retry
+                    log.exception("RFID readers reload failed")
                 await asyncio.sleep(RELOAD_S)
         finally:
             pump.cancel()
@@ -132,6 +138,9 @@ class RfidReaders:
         if running is None:
             return
         seen = running.seen.get(read.epc)
+        if seen is None and len(running.seen) >= SEEN_MAX:  # a flood of tags must not grow memory
+            oldest = min(running.seen.values(), key=lambda t: t.last)
+            del running.seen[oldest.epc]
         if seen is None:
             running.seen[read.epc] = SeenTag(read.epc, read.antenna, read.rssi, 1, read.ts, read.ts)
         else:

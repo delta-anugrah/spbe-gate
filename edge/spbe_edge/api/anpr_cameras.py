@@ -1,5 +1,5 @@
 """The plate cameras set on the Kamera ANPR page (ADR 0004): whether each answers, and its password,
-which the edge seals here so the web app never holds the key."""
+which the web server passes on and the edge seals here, so the web app never holds the key."""
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
@@ -22,7 +22,7 @@ async def anpr_cameras(svc: Svc) -> list[CameraStatus]:
     return svc.anpr_cameras.status()
 
 
-# not under /anpr/: the plate reading pages may use /anpr/*, only the Kamera ANPR page sets this
+# not under /anpr/, which the plate pages use: only the web server calls it
 @router.put("/anpr-secrets/{code}", status_code=status.HTTP_204_NO_CONTENT)
 async def set_password(code: str, body: SecretIn, svc: Svc) -> None:
     async with svc.sessions() as s:

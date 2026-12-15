@@ -128,14 +128,17 @@ function useCameraForm({ camera, lanes, onSaved, onError }: CameraFormProps) {
   const [form, setForm] = useState(() => formOf(camera, lanes));
   const { saving, submit } = useSubmit(onError);
   const input = cameraInput(form);
+  const [created, setCreated] = useState<AnprCamera | null>(null); // saved, its password not yet
   const set: Set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const save = () =>
     submit(async () => {
       if (!input) return;
-      const saved = camera
-        ? await anprCameras.update(camera.id, input.camera)
+      const target = camera ?? created;
+      const saved = target
+        ? await anprCameras.update(target.id, input.camera)
         : await anprCameras.create(input.camera);
-      if (input.password !== null) await anprCameras.setPassword(saved.code, input.password);
+      setCreated(saved); // a failed password below retries as an edit, not a second camera
+      if (input.password !== null) await anprCameras.setPassword(saved.id, input.password);
       await onSaved(saved);
     });
   return { form, set, input, saving, save };

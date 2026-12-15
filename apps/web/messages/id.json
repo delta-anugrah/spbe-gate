@@ -26,12 +26,7 @@
     "PAYLOAD_TOO_LARGE": "Permintaan terlalu besar.",
     "RATE_LIMITED": "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.",
     "INTERNAL": "Terjadi kesalahan. Silakan coba lagi.",
-    "UNAVAILABLE": "Layanan sedang tidak tersedia. Silakan coba lagi nanti.",
-    "UNKNOWN_LANE": "Lajur tidak ditemukan",
-    "RFID_READER_NOT_FOUND": "Reader tidak ditemukan",
-    "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik",
-    "ANPR_CAMERA_NOT_FOUND": "Kamera ANPR tidak ditemukan",
-    "LANE_HAS_CAMERA": "Lajur ini sudah punya kamera ANPR"
+    "UNAVAILABLE": "Layanan sedang tidak tersedia. Silakan coba lagi nanti."
   },
   "shell": {
     "pages": "Halaman",
@@ -392,7 +387,11 @@
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
     "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi.",
-    "UNKNOWN_CAMERA": "Kamera ANPR tidak ditemukan; simpan kameranya dulu"
+    "UNKNOWN_CAMERA": "Kamera ANPR tidak ditemukan; simpan kameranya dulu",
+    "RFID_READER_NOT_FOUND": "Reader tidak ditemukan",
+    "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik",
+    "ANPR_CAMERA_NOT_FOUND": "Kamera ANPR tidak ditemukan",
+    "LANE_HAS_CAMERA": "Lajur ini sudah punya kamera ANPR"
   },
   "check": {
     "title": "Uji Face ID Driver",
@@ -1062,7 +1061,7 @@
     },
     "username": "Username",
     "password": "Password",
-    "passwordKeep": "Password (kosong = tetap)",
+    "passwordKeep": "Password (kosong = tetap; wajib diisi lagi bila alamat diubah)",
     "enabled": "Aktif (edge membaca kamera ini)",
     "save": "Simpan",
     "saving": "Menyimpan…",

@@ -48,7 +48,10 @@ class AnprCameras:
     async def run(self) -> None:
         """reload() every RELOAD_S, until cancelled."""
         while True:
-            await self.reload()
+            try:
+                await self.reload()
+            except Exception:  # the DB away for a moment: keep the cameras as they are, retry
+                log.exception("ANPR cameras reload failed")
             await asyncio.sleep(RELOAD_S)
 
     async def reload(self) -> None:
@@ -58,7 +61,7 @@ class AnprCameras:
         kept = {cfg.url for _, cfg, _ in wanted.values()}
         for _, old, _ in self._by_lane.values():
             if old.url not in kept:
-                self._cameras.drop(old)
+                await asyncio.to_thread(self._cameras.drop, old)  # its thread may take seconds
         self._by_lane = wanted
 
     def status(self) -> list[CameraStatus]:

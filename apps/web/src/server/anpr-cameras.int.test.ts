@@ -1,7 +1,14 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-import { anprSetup, createCamera, deleteCamera, updateCamera } from "./anpr-cameras";
+import {
+  anprSetup,
+  createCamera,
+  deleteCamera,
+  setCameraPassword,
+  updateCamera,
+} from "./anpr-cameras";
 import { db } from "./db";
+import { HTTP, Problem } from "./http";
 import { newStaff, refusal, unique } from "./testing";
 
 afterAll(() => db().end());
@@ -53,6 +60,46 @@ describe("Kamera ANPR (anpr_cameras)", () => {
     expect(await refusal(createCamera(db(), dev.id, camera(`X ${unique()}`, unknown)))).toEqual([
       422,
       "UNKNOWN_LANE",
+    ]);
+  });
+
+  it("hands a password to the edge, audits who set it without it, and stops when the edge refuses", async () => {
+    const dev = await newStaff("DEVELOPER", "246810");
+    const saved = await createCamera(db(), dev.id, camera(`Pw ${unique()}`, await lane("OUT-1")));
+    const sealed: [string, string][] = [];
+
+    const pw = { id: saved.id, password: "rahasia:1" };
+    await setCameraPassword(db(), dev.id, pw, (code, password) => {
+      sealed.push([code, password]);
+      return Promise.resolve();
+    });
+    const down = await refusal(
+      setCameraPassword(db(), dev.id, { ...pw, password: "x" }, () =>
+        Promise.reject(new Problem(HTTP.BAD_GATEWAY, "PROCESS_DOWN")),
+      ),
+    );
+    const audits = await db().query<{ detail: object }>(
+      "SELECT detail FROM audit_akses WHERE action = 'ANPR_CAMERA_PASSWORD_SET' AND \"by\" = $1",
+      [dev.id],
+    );
+    const stored = Buffer.from([0]); // stands for a password the edge sealed
+    await db().query("UPDATE anpr_cameras SET password_enc = $2 WHERE id = $1", [saved.id, stored]);
+    const renamed = await updateCamera(db(), dev.id, saved.id, {
+      ...camera("Nama baru", saved.lane_id),
+    });
+    const moved = await updateCamera(db(), dev.id, saved.id, {
+      ...camera("Nama baru", saved.lane_id),
+      host: "192.168.1.65",
+    });
+    await deleteCamera(db(), dev.id, saved.id);
+
+    expect([renamed.has_password, moved.has_password]).toEqual([true, false]); // never to a new host
+    expect(sealed).toEqual([[saved.code, "rahasia:1"]]);
+    expect(down).toEqual([502, "PROCESS_DOWN"]);
+    expect(audits.rows.map((r) => r.detail)).toEqual([{ code: saved.code }]);
+    expect(await refusal(setCameraPassword(db(), dev.id, pw))).toEqual([
+      404,
+      "ANPR_CAMERA_NOT_FOUND",
     ]);
   });
 });

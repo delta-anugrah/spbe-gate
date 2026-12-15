@@ -80,7 +80,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
 - **Kamera ANPR** (menu Developer, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
-  dikirim langsung ke edge dan disimpan terenkripsi (ADR 0004), tidak pernah ditampilkan lagi. Status
+  diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
 - Loop detector dan palang belum terhubung (kecuali modul Modbus TCP): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti

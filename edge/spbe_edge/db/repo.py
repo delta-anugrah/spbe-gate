@@ -47,7 +47,7 @@ async def rfid_setup(s: AsyncSession) -> list[ReaderSetup]:
     )
     rows = await s.execute(
         select(RfidAntenna.reader_id, RfidAntenna.antenna, Lane.code, RfidAntenna.min_rssi)
-        .outerjoin(Lane, Lane.id == RfidAntenna.lane_id)
+        .outerjoin(Lane, (Lane.id == RfidAntenna.lane_id) & Lane.deleted_at.is_(None))
         .order_by(RfidAntenna.antenna)
     )
     antennas: dict[uuid.UUID, list[AntennaSetup]] = {}
@@ -64,7 +64,7 @@ async def anpr_setup(s: AsyncSession) -> list[tuple[str, AnprCamera]]:
     rows = await s.execute(
         select(Lane.code, AnprCamera)
         .join(Lane, Lane.id == AnprCamera.lane_id)
-        .where(AnprCamera.enabled, AnprCamera.deleted_at.is_(None))
+        .where(AnprCamera.enabled, AnprCamera.deleted_at.is_(None), Lane.deleted_at.is_(None))
         .order_by(AnprCamera.code)
     )
     return [(lane, cam) for lane, cam in rows]

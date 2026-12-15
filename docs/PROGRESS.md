@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Kamera plat per lajur di database (migrasi 0011, ADR 0004): CCTV Hikvision lewat RTSP, stream 101 atau 102, satu per lajur; edge membaca tiap 5 s dan menutup stream yang alamatnya berubah (`edge/spbe_edge/devices/anpr_cameras.py`). Lajur tanpa kamera tetap memakai `anpr_camera` di config.
-- Password dikirim halaman langsung ke edge (`PUT /api/anpr-secrets/{code}`) dan disegel AES-256-GCM dengan kunci turunan HKDF dari `FACE_TEMPLATE_KEY` (`edge/spbe_edge/devices/secrets.py`); web tidak pernah memegang kunci atau membaca password.
+- Password diteruskan server web ke edge (`PUT /api/anpr-cameras/{id}/password`, audit `ANPR_CAMERA_PASSWORD_SET` tanpa password) dan disegel AES-256-GCM dengan kunci turunan HKDF dari `FACE_TEMPLATE_KEY` (`edge/spbe_edge/devices/secrets.py`); web tidak pernah memegang kunci atau membaca password.
 - Pembaca plat gate (AnprService) dan halaman Plat memakai kamera dari tabel.
 - Halaman **Kamera ANPR** (Developer, fitur `kamera-anpr`): tambah, ubah, hapus, status (tersambung, belum ada password, tidak ada gambar), tampilan langsung. Form Reader RFID dan Kamera ANPR berbagi `apps/web/src/components/device-form.tsx`.
 - Docs: SPEC-EDGE §5 dan §7, ADR 0004, STATUS.

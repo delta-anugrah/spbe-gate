@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 
 from helpers import ListSource
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.config import CameraConfig, load_config
@@ -98,3 +98,15 @@ async def test_a_password_sealed_with_another_key_reads_as_none(
 
     assert cams.for_lane(LANE_IN).url.startswith("rtsp://admin@192.168.1.64")
     assert cams.status()[0].has_password is False
+
+
+async def test_a_camera_on_a_deleted_lane_is_left_out(db: Sessions, face_key: bytes) -> None:
+    await add_camera(db, face_key)
+    async with db() as s:
+        await s.execute(update(m.Lane).where(m.Lane.code == "IN-1").values(deleted_at=func.now()))
+        await s.commit()
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+
+    assert cams.status() == [] and cams.for_lane(LANE_IN) == LANE_IN.anpr_camera

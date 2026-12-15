@@ -4,8 +4,10 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from spbe_edge.config import CameraConfig
+from spbe_edge.devices import camera
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import WEBCAM_IDLE_S, CaptureSource, open_camera
 from spbe_edge.devices.file_source import FileSource
@@ -217,3 +219,13 @@ def test_a_switched_off_tablet_source_drops_its_frame() -> None:
     source.switch(False)
 
     assert not source.on and source.latest() is None
+
+
+def test_an_rtsp_camera_opens_with_ffmpeg_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Another backend's failure message would print the URL, its password included."""
+    opened: list[tuple[object, ...]] = []
+    monkeypatch.setattr(camera.cv2, "VideoCapture", lambda *a: opened.append(a))
+
+    camera._open("rtsp://admin:pw@10.0.0.5:554/Streaming/Channels/101")
+
+    assert opened == [("rtsp://admin:pw@10.0.0.5:554/Streaming/Channels/101", cv2.CAP_FFMPEG)]

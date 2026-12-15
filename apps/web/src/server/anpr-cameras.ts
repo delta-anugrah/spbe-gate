@@ -11,18 +11,20 @@ import {
   type AnprSetup,
 } from "../lib/anpr-cameras";
 import { nextCode } from "./codes";
+import { processUrl } from "./config";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import { audit } from "./roles";
 import { safeText } from "./text";
 
-// anpr_cameras (edge migration 0011); the password never comes here: the edge seals it (ADR 0004)
+// anpr_cameras (edge migration 0011); a password only passes through to the edge, which seals it (ADR 0004)
 const NAME_MIN = 3;
 const NAME_MAX = 60;
 const USER_MAX = 64;
 const PORT_MAX = 65535;
 const HOST = /^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/; // an IP address or a host name
 const LOGIN = /^[^\s:@/]+$/; // the RTSP address carries it before the "@"
+const PASSWORD_MAX = 128;
 
 export const cameraIn = z.object({
   name: safeText(z.string().trim().min(NAME_MIN).max(NAME_MAX)),
@@ -111,7 +113,8 @@ export async function updateCamera(
     await tx.query("LOCK TABLE anpr_cameras IN SHARE ROW EXCLUSIVE MODE"); // one camera per lane
     await checkLane(tx, input, id);
     const sql = `UPDATE anpr_cameras SET name = $2, lane_id = $3, host = $4, port = $5,
-        username = $6, channel = $7, enabled = $8, updated_at = now(), updated_by = $9
+        username = $6, channel = $7, enabled = $8, updated_at = now(), updated_by = $9,
+        password_enc = CASE WHEN (host, port, username) = ($4, $5, $6) THEN password_enc END
       WHERE id = $1 AND deleted_at IS NULL RETURNING code`;
     const [row] = (await tx.query<{ code: string }>(sql, [id, ...fields(input), by])).rows;
     if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "ANPR_CAMERA_NOT_FOUND");
@@ -128,5 +131,36 @@ export async function deleteCamera(pool: Pool, by: string, id: string): Promise<
     const [row] = (await tx.query<{ code: string }>(sql, [id, by])).rows;
     if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "ANPR_CAMERA_NOT_FOUND");
     await audit(tx, by, "ANPR_CAMERA_DELETED", { code: row.code });
+  });
+}
+
+export const passwordIn = z.object({ password: z.string().min(1).max(PASSWORD_MAX) });
+
+/** Hands a camera's password to the edge, which seals it; 404 for a camera the edge does not know. */
+export type SealOnEdge = (code: string, password: string) => Promise<void>;
+
+export const sealOnEdge: SealOnEdge = async (code, password) => {
+  const res = await fetch(processUrl(`/anpr-secrets/${encodeURIComponent(code)}`), {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ password }),
+  }).catch(() => null);
+  if (res?.status === HTTP.NOT_FOUND) throw new Problem(HTTP.NOT_FOUND, "ANPR_CAMERA_NOT_FOUND");
+  if (!res?.ok) throw new Problem(HTTP.BAD_GATEWAY, "PROCESS_DOWN");
+};
+
+/** A new password for the camera, sealed by the edge first (never stored here), then audited without it. */
+export async function setCameraPassword(
+  pool: Pool,
+  by: string,
+  { id, password }: { id: string; password: string },
+  seal: SealOnEdge = sealOnEdge,
+): Promise<void> {
+  const { code } = await one(pool, id);
+  await seal(code, password);
+  await inTx(pool, async (tx) => {
+    const sql = "UPDATE anpr_cameras SET updated_at = now(), updated_by = $2 WHERE id = $1";
+    await tx.query(sql, [id, by]);
+    await audit(tx, by, "ANPR_CAMERA_PASSWORD_SET", { code });
   });
 }

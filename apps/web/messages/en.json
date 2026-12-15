@@ -26,12 +26,7 @@
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "RATE_LIMITED": "Too many requests. Please wait a moment and try again.",
     "INTERNAL": "Something went wrong. Please try again.",
-    "UNAVAILABLE": "The service is temporarily unavailable. Please try again soon.",
-    "UNKNOWN_LANE": "Lane not found",
-    "RFID_READER_NOT_FOUND": "Reader not found",
-    "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds",
-    "ANPR_CAMERA_NOT_FOUND": "ANPR camera not found",
-    "LANE_HAS_CAMERA": "This lane already has an ANPR camera"
+    "UNAVAILABLE": "The service is temporarily unavailable. Please try again soon."
   },
   "shell": {
     "pages": "Pages",
@@ -392,7 +387,11 @@
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
     "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again.",
-    "UNKNOWN_CAMERA": "ANPR camera not found; save the camera first"
+    "UNKNOWN_CAMERA": "ANPR camera not found; save the camera first",
+    "RFID_READER_NOT_FOUND": "Reader not found",
+    "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds",
+    "ANPR_CAMERA_NOT_FOUND": "ANPR camera not found",
+    "LANE_HAS_CAMERA": "This lane already has an ANPR camera"
   },
   "check": {
     "title": "Driver Face ID test",
@@ -1062,7 +1061,7 @@
     },
     "username": "Username",
     "password": "Password",
-    "passwordKeep": "Password (empty = keep)",
+    "passwordKeep": "Password (empty = keep; required again when the address changes)",
     "enabled": "Enabled (the edge reads this camera)",
     "save": "Save",
     "saving": "Saving…",

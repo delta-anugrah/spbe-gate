@@ -12,7 +12,7 @@ Each lane's plate camera sat in the edge's YAML config as `anpr_camera`, an RTSP
 
 The cameras live in `anpr_cameras` (edge migration 0011), one per lane, edited on the Developer-only page Kamera ANPR. The edge reads the table every 5 s (`edge/spbe_edge/devices/anpr_cameras.py`), builds the Hikvision address (stream channel 101 or 102) and closes a stream whose address changed; a lane with no camera there keeps the config's `anpr_camera`.
 
-The password goes from the page straight to the edge (`PUT /api/anpr-secrets/{code}`), which seals it with AES-256-GCM under a key derived from `FACE_TEMPLATE_KEY` by HKDF, the row id as associated data (`edge/spbe_edge/devices/secrets.py`). The web server never holds the key and never reads the password back; an empty password on the form keeps the one stored.
+The password goes from the page to the web server's route `PUT /api/anpr-cameras/{id}/password`, which passes it on to the edge (`PUT /api/anpr-secrets/{code}`) without storing it and audits `ANPR_CAMERA_PASSWORD_SET` without it. The edge seals it with AES-256-GCM under a key derived from `FACE_TEMPLATE_KEY` by HKDF, the row id as associated data (`edge/spbe_edge/devices/secrets.py`). The web server never holds the key, never stores the password and never reads it back; an empty password on the form keeps the one stored.
 
 ## Alternatives
 
