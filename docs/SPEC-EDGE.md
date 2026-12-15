@@ -239,7 +239,7 @@ langsung ikut sebelum kendaraan datang:
 - `kir_check` mati: KIR lewat tanggal tidak jadi `KIR_EXPIRED`; halaman Kendaraan menyembunyikan kolom dan isian KIR
   (tanggal yang tersimpan tetap ada).
 - `tag_check` hidup: `PLATE_RFID_MISMATCH` (tag milik kendaraan lain dari plat) tetap HOLD di mode warn, bisa diizinkan dengan alasan; mati: flag saja di mode warn. `RFID_MISSING` tidak terpengaruh.
-- `live_gate` mati: hanya web, menu Gate langsung disembunyikan (demo memakai simulasi di Gate); edge tidak membacanya.
+- `live_gate` mati: hanya web, halaman Gate langsung dan API-nya ditutup untuk semua role kecuali Developer (menu hilang, URL dialihkan, API 403; Developer melihatnya bertanda Nonaktif; demo memakai simulasi di Gate); edge tidak membacanya.
 
 Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati.
 Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.ts`): Logbook tanpa kolom Dokumen (`doc_check` mati) dan GR/GI
