@@ -125,6 +125,7 @@ class LaneController:
         self._stuck_told = False
         self._handling = 0  # bus events and ticks in hand
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
+        self._typed: dict[str, str | None] | None = None  # the number being checked, and by whom
 
     @property
     def busy(self) -> bool:
@@ -172,20 +173,33 @@ class LaneController:
 
         await self.act(event)
 
-    async def document(self, type_: str, number: str) -> None:
-        """The SPA / LO number the gate keeper typed: found, and judged against the vehicle."""
+    async def document(self, type_: str, number: str, staff_id: uuid.UUID | None = None) -> None:
+        """The SPA / LO number the gate keeper typed (again, after a DOC_* hold): found, and
+        judged against the vehicle. Who typed it goes in the logbook step it causes."""
         found: list[DocRef | None] = []
 
         def check(m: LaneIn) -> None:
-            _in(State.DOC_CHECK, "NOT_AT_DOC_CHECK")(m)
             if not m.rules.doc_check:
                 raise Refused(409, "DOC_CHECK_OFF")
+            if not m.awaiting_number():
+                raise Refused(409, "NOT_AT_DOC_CHECK")
 
         async def save(s: AsyncSession) -> None:
             row = await repo.document_by_number(s, type_, number, lock=True)
             found.append(_doc(row) if row else None)
+            user = await s.get(User, staff_id) if staff_id else None  # unknown: stays empty
+            self._typed = {
+                "type": type_,
+                "number": number,
+                "staff_id": str(staff_id) if staff_id else None,
+                "user_code": user.code if user else None,
+                "document_id": str(row.id) if row else None,
+            }
 
-        await self.act(lambda m, now: m.number(now, found[0]), check, save)
+        try:
+            await self.act(lambda m, now: m.number(now, found[0]), check, save)
+        finally:
+            self._typed = None
 
     async def checklist(
         self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None, notes: str | None
@@ -385,6 +399,8 @@ class LaneController:
                     await self._apply(s, m.documents(now))
                 case CheckFace():
                     await self._apply(s, await self._ask_face(s, e.vehicle))
+                case OpenGate() if not await self._still_open(s, e):
+                    await self._apply(s, m.document_taken(now))  # another lane got it first
                 case OpenGate():
                     await self._apply(s, m.opened(now, await self._open(s, e)))
                 case LoadVisit():
@@ -414,6 +430,8 @@ class LaneController:
             payload={"from": t.before, "to": t.after, "reason": t.reason, "flags": list(m.flags)},
             ts=now,
         )
+        if self._typed is not None:  # the step a typed number caused
+            step.payload["typed"] = self._typed
         s.add(step)
         if t.after is State.HOLD and t.reason is not None:
             alert = Alert(ts=now, code=t.reason, message=f"held: {t.reason}", severity="warning")
@@ -462,6 +480,16 @@ class LaneController:
         self._send(FACE_REQUEST, ask)
         return []
 
+    async def _still_open(self, s: AsyncSession, e: OpenGate) -> bool:
+        """The bound document, locked, is still OPEN: two lanes may have typed the same number,
+        and the first to get here wins (a document-less pass has nothing to lose)."""
+        if e.document is None:
+            return True
+        status = await s.scalar(
+            select(Document.status).where(Document.id == e.document.id).with_for_update()
+        )
+        return status == "OPEN"
+
     async def _open(self, s: AsyncSession, e: OpenGate) -> uuid.UUID:
         site_id, lane_id = await self._db_ids(s)
         assert self.attempt_id is not None
@@ -479,12 +507,6 @@ class LaneController:
         )
         s.add(visit)
         if e.document is not None:  # not taken by another vehicle while this one is in
-            # two lanes may have typed it at once: the first to get here wins, the other is refused
-            status = await s.scalar(
-                select(Document.status).where(Document.id == e.document.id).with_for_update()
-            )
-            if status != "OPEN":
-                raise Refused(409, "DOC_USED")
             await s.execute(
                 update(Document).where(Document.id == e.document.id).values(status="IN_USE")
             )

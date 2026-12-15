@@ -160,7 +160,8 @@ async def test_in_use_is_never_reverted(db: Sessions, http: httpx.AsyncClient, k
     assert (await kirim(http, [later])).status_code == 200
 
     d2 = await row(db, it["id"])  # every field stays; only the history follows
-    assert (d2.status, d2.qty, d2.number, d2.deleted_at) == (kept, 15000, "SPA-CLOUD-1", None)
+    kept_row = (d2.status, float(d2.qty), d2.number, d2.deleted_at)
+    assert kept_row == (kept, 15000, "SPA-CLOUD-1", None)
     async with db() as s:
         assert await s.scalar(select(func.count()).select_from(m.DocumentEdit)) == 1
 

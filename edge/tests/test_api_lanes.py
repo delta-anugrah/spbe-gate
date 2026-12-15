@@ -63,6 +63,7 @@ class SeedClock(SystemClock):
         return datetime.now(UTC) + self._shift
 
 
+STAFF = uuid.uuid4()
 PAPER = {SKID_TAG: ("SPA", "SPA-2026-000123"), TRUCK_TAG: ("LO", "LO-2026-000456")}
 
 
@@ -98,7 +99,19 @@ class Gate:
         """The gate keeper types the vehicle's SPA / LO number once the lane waits for it."""
         kind, printed = PAPER[tag]
         await self.until("DOC_CHECK")
-        return await self.post("document", {"type": kind, "number": number or printed})
+        return await self.type_number(kind, number or printed)
+
+    async def type_number(
+        self, kind: str, number: str, staff: uuid.UUID = STAFF
+    ) -> dict[str, Any]:
+        r = await self.http.post(
+            "/api/lanes/IN-1/document",
+            json={"type": kind, "number": number},
+            headers={"x-staff-id": str(staff)},
+        )
+        assert r.status_code == 200, r.text
+        out: dict[str, Any] = r.json()
+        return out
 
 
 @pytest.fixture
@@ -338,7 +351,9 @@ async def test_the_document_route_refuses_bad_input_and_a_lane_not_waiting_for_i
     gate: Gate,
 ) -> None:
     async def send(body: dict[str, Any]) -> tuple[int, Any]:
-        r = await gate.http.post("/api/lanes/IN-1/document", json=body)
+        r = await gate.http.post(
+            "/api/lanes/IN-1/document", json=body, headers={"x-staff-id": str(STAFF)}
+        )
         return r.status_code, r.json()["detail"]["reason"]
 
     idle = await send({"type": "SPA", "number": "SPA-2026-000123"})
@@ -362,12 +377,8 @@ async def test_a_lo_taken_by_one_truck_holds_the_next_that_types_it(gate: Gate) 
     await gate.post("rfid", {"epc": TRUCK_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})
     held = await gate.paper(TRUCK_TAG)
-    wrong = await gate.http.post(  # while held, another number cannot be typed
-        "/api/lanes/IN-1/document", json={"type": "LO", "number": "LO-2026-000456"}
-    )
 
     assert (held["state"], held["hold"], held["can_allow"]) == ("HOLD", "DOC_USED", True)
-    assert (wrong.status_code, wrong.json()["detail"]["reason"]) == (409, "NOT_AT_DOC_CHECK")
 
 
 async def test_a_number_nobody_issued_holds_and_a_reasoned_allow_goes_on(gate: Gate) -> None:
@@ -379,6 +390,73 @@ async def test_a_number_nobody_issued_holds_and_a_reasoned_allow_goes_on(gate: G
 
     assert (held["hold"], held["document"]) == ("DOC_NOT_FOUND", None)
     assert allowed["state"] in ("FACE_CHECK", "CHECKLIST") and allowed["document"] is None
+
+
+async def test_a_typo_holds_and_the_right_number_typed_again_goes_on(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    typo = await gate.paper(SKID_TAG, "SPA-2026-00123")
+    nothing = await gate.http.post("/api/lanes/IN-1/document")  # no body, no staff
+    again = await gate.type_number("SPA", "SPA-2026-000123")
+    lane = await gate.until("CHECKLIST")
+    await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
+    await gate.post("leave")
+
+    assert (typo["state"], typo["hold"]) == ("HOLD", "DOC_NOT_FOUND")
+    assert nothing.status_code == 422
+    assert (again["hold"], again["document"]["number"]) == (None, "SPA-2026-000123")
+    assert lane["document"]["number"] == "SPA-2026-000123"
+    async with gate.db() as s:
+        visit = await s.scalar(select(m.Visit))
+        doc = await s.get(m.Document, visit.document_id) if visit else None
+    assert doc is not None and doc.status == "IN_USE"
+
+
+async def test_the_lane_that_loses_the_race_for_a_document_is_held_on_it(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    async with gate.db() as s, s.begin():  # another lane opened its gate on the same SPA
+        doc = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+        assert doc is not None
+        doc.status = "IN_USE"
+
+    held = await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
+    allowed = await gate.post("override", {"action": "allow", "reason": "SPA dicek ke kantor"})
+
+    assert (held["state"], held["hold"], held["document"], held["barrier"]) == (
+        "HOLD",
+        "DOC_USED",
+        None,
+        "closed",
+    )
+    assert (allowed["state"], allowed["document"], allowed["barrier"]) == ("PASSING", None, "open")
+    async with gate.db() as s:
+        visit = await s.scalar(select(m.Visit))
+    assert visit is not None and visit.document_id is None
+
+
+async def test_who_typed_the_number_is_in_the_logbook_step_it_caused(gate: Gate) -> None:
+    user = await _gate_keeper(gate)
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.until("DOC_CHECK")
+    await gate.type_number("SPA", "SPA-2026-000123", staff=user.id)
+
+    async with gate.db() as s:
+        steps = await s.scalars(
+            select(m.GateEvent.payload)
+            .where(m.GateEvent.type == "STATE_CHANGE")
+            .order_by(m.GateEvent.ts)
+        )
+        typed = [p["typed"] for p in steps if "typed" in p]
+    assert len(typed) == 1
+    assert (typed[0]["staff_id"], typed[0]["user_code"]) == (str(user.id), "GK-001")
+    assert typed[0]["number"] == "SPA-2026-000123" and typed[0]["document_id"] is not None
 
 
 # --- lane OUT: what happened inside, then the Good Received / Good Issue -------------------------

@@ -243,12 +243,31 @@ class LaneIn:
         """The document the typed number names (None: no live one). The first check that fails
         holds the lane (the gate keeper may allow it, with a reason); a good one is bound."""
         v = self.vehicle
-        if self.state is not State.DOC_CHECK or v is None or not self.rules.doc_check:
+        if not self.awaiting_number() or v is None:
             return []
+        # a retype from a DOC_* hold goes on where that hold would have (the face, or the gate
+        # itself after a lost race), not back through the checks already passed
+        target = self.resume if self.state is State.HOLD and self.resume else self._after_doc()
+        self.hold = self.resume = None
         if (code := _doc_problem(doc, v, now)) is not None:
-            return self._stop(now, code, self._after_doc())
+            return self._stop(now, code, target)
         self.document = doc
-        return self._go(now, self._after_doc())
+        return self._go(now, target)
+
+    def awaiting_number(self) -> bool:
+        """DOC_CHECK, or held on a DOC_* code: a number may be typed (again)."""
+        if not self.rules.doc_check:
+            return False
+        held = self.state is State.HOLD and (self.hold or "").startswith("DOC_")
+        return self.state is State.DOC_CHECK or held
+
+    def document_taken(self, now: datetime) -> list[Effect]:
+        """The service found the bound document no longer OPEN when the gate was to open (another
+        lane took it first): unbind it and hold; allowing opens without a document."""
+        if self.state is not State.OPENING:
+            return []
+        self.document = None
+        return self._stop(now, "DOC_USED", State.OPENING)
 
     def _after_doc(self) -> State:
         return State.FACE_CHECK if self.rules.face_required else State.CHECKLIST

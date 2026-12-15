@@ -250,12 +250,51 @@ def test_a_good_number_binds_the_document_for_either_vehicle() -> None:
         assert (g.state, g.document, g.hold, g.flags) == (State.FACE_CHECK, doc, None, [])
 
 
-def test_a_number_is_only_taken_at_doc_check() -> None:
+def test_a_number_is_only_taken_at_doc_check_or_on_a_doc_hold() -> None:
     g = lane()
     assert g.number(at(0), SPA) == []  # idle
+    identified(g, OLD_KIR)
+    g.documents(at(1))
+    assert g.number(at(2), SPA) == [] and g.hold == "KIR_EXPIRED"  # another kind of hold
+    g2 = lane()
+    identified(g2)
+    g2.documents(at(1))
+    g2.number(at(2), SPA)
+    assert g2.number(at(3), LO) == [] and state(g2) is State.FACE_CHECK  # past the check
+
+
+def test_a_typo_is_typed_again_from_the_hold() -> None:
+    g = lane()
     identified(g)
-    g.number(at(1), None)
-    assert g.number(at(2), SPA) == [] and g.hold == "DOC_NOT_FOUND"  # in HOLD: not again
+    g.documents(at(1))
+    g.number(at(2), None)
+    assert (g.state, g.hold) == (State.HOLD, "DOC_NOT_FOUND")
+
+    g.number(at(3), replace(SPA, vehicle_id=uuid.uuid4()))  # a wrong one again: a new hold
+    assert (g.state, g.hold, g.resume) == (State.HOLD, "DOC_WRONG_VEHICLE", State.FACE_CHECK)
+    again = g.number(at(4), SPA)
+
+    assert CheckFace(SKID) in again
+    assert (g.state, g.hold, g.document, g.flags) == (State.FACE_CHECK, None, SPA, [])
+
+
+def test_a_document_taken_meanwhile_holds_the_gate_and_can_be_retyped() -> None:
+    g = lane(face_required=False)
+    identified(g)
+    g.documents(at(1))
+    g.number(at(1), SPA)
+    opening = g.checklist(at(5), apd_ok=True, seal_ok=True, qty_ok=None)
+    assert OpenGate("RECEIVING", SKID, SPA, None, ()) in opening
+
+    g.document_taken(at(5))
+    assert (g.state, g.hold, g.document, g.resume) == (State.HOLD, "DOC_USED", None, State.OPENING)
+    other = replace(SPA, id=uuid.uuid4(), number="SPA-2026-000999")
+    retyped = g.number(at(6), other)  # another SPA of its own goes straight to the gate
+
+    assert OpenGate("RECEIVING", SKID, other, None, ()) in retyped and state(g) is State.OPENING
+    g.document_taken(at(6))
+    allowed = g.override(at(7), "allow", "SPA diperiksa di kantor")
+    assert OpenGate("RECEIVING", SKID, None, None, ("DOC_USED", "OVERRIDE")) in allowed
 
 
 @pytest.mark.parametrize(

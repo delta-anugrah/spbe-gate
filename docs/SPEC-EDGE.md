@@ -207,9 +207,13 @@ DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRU
     8 DOC_WRONG_VEHICLE  SPA: vehicle_id beda
     9 DOC_WRONG_COMPANY  LO: company_id beda dengan perusahaan kendaraan
   lolos → dokumen diikat ke attempt → FACE_CHECK (atau CHECKLIST jika face_required=false);
-  status OPEN → IN_USE tetap saat palang dibuka (OPENING; baris dikunci FOR UPDATE, sudah bukan OPEN → 409 DOC_USED),
+  status OPEN → IN_USE tetap saat palang dibuka (OPENING). Baris dikunci FOR UPDATE; kalau sudah bukan OPEN (lajur lain
+  lebih dulu) dokumen dilepas dan lajur HOLD(DOC_USED) dengan resume OPENING (izinkan → buka tanpa dokumen).
   CONSUMED saat keluar. `DOC_MULTIPLE` dan `/select-document` dihapus (nomor itu unik).
-  Route hanya jalan saat lajur DOC_CHECK (409 NOT_AT_DOC_CHECK), type selain SPA/LO atau nomor kosong / >50 karakter → 400.
+  Route jalan saat lajur DOC_CHECK atau HOLD berkode `DOC_*` (ketik ulang: hold dibersihkan, cek jalan lagi, lolos →
+  lanjut ke resume hold itu); selain itu 409 NOT_AT_DOC_CHECK. type selain SPA/LO atau nomor kosong / >50 karakter → 400.
+  Header `x-staff-id` wajib; siapa yang mengetik dicatat di payload `typed` (type, number, staff_id, user_code,
+  document_id) pada langkah STATE_CHANGE yang ditimbulkannya.
 
 FACE_CHECK  publish face/request dengan kandidat:
              RECEIVING → crew aktif yang ter-assign ke vehicle / transportir-nya (role AMT)
