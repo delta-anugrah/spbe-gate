@@ -14,7 +14,7 @@ here; follow them when a step needs detail.
 ## Build the installer
 
 1. Update both repos: this one at `dev`, agen-lokasi at origin/main (a separate worktree is fine).
-2. From this repo's root (it needs `edge/models/minifasnet_fused.onnx`; run `make models` once):
+2. From this repo's root (it needs the model edge/models/minifasnet_fused.onnx; run `make models` once):
    `deploy/pc-spbe/bundle.sh <agen-lokasi checkout> setup-pc-spbe.run`.
 3. Note the version line it prints (`setup-pc-spbe-<sha>`) and the SHA-256.
 
