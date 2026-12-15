@@ -299,7 +299,11 @@
         "erp_ref": { "$ref": "#/$defs/erp_n" },
         "company_code": { "$ref": "#/$defs/kode" },
         "company_name": { "$ref": "#/$defs/nama_pt" },
-        "plate": { "$ref": "#/$defs/plat_n" }
+        "plate": { "$ref": "#/$defs/plat_n" },
+        "source": { "enum": ["CLOUD", "GATE"] },
+        "created_by_name": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 140 }] },
+        "reason": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 500 }] },
+        "cloud_checked": { "type": "boolean" }
       }
     },
     "awak": {

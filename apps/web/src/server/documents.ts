@@ -38,8 +38,8 @@ const LIST = `
   WHERE d.deleted_at IS NULL AND ($1::uuid[] IS NULL OR d.id = ANY($1))
   ORDER BY d.valid_from DESC, d.number`;
 const INSERT = `INSERT INTO documents
-  (id, type, number, site_id, company_id, vehicle_id, qty, uom, product, valid_from, valid_to)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
+  (id, type, number, site_id, company_id, vehicle_id, qty, uom, product, valid_from, valid_to, reason)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'Dimasukkan di gate')`; // source GATE needs a reason: the form asks for one in a later task
 
 export async function listDocuments(
   q: Queryable,

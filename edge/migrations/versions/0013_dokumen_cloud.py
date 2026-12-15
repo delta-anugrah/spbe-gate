@@ -1,0 +1,188 @@
+"""documents: origin, maker, conflict, number key; role actions; document edits; doc_check on
+
+Revision ID: 0013
+Revises: 0012
+Create Date: 2026-12-15 22:00:00
+
+SPA/LO are issued in the cloud and checked here (plan 2026-12-15-spa-lo-dari-cloud). A document
+says where it came from (`source`), who made it and why (a gate-made one needs a reason of at
+least 10 characters, the lanes override's rule), and whether the cloud has checked it. The number
+is unique by `number_key` (type + the number with its spaces and case folded, bpt's
+`normalise_number`) among live rows that are not in conflict, so a cloud copy and a gate copy of
+one number can sit side by side until a person settles them. The outbox payload of a document
+gains the new fields; it is built when the row is written (AFTER trigger), so every edit is its
+own version.
+"""
+
+import importlib.util
+from collections.abc import Sequence
+from pathlib import Path
+from types import ModuleType
+
+import sqlalchemy as sa
+from alembic import op
+from sqlalchemy.dialects import postgresql
+
+# revision identifiers, used by Alembic.
+revision: str = "0013"
+down_revision: str | Sequence[str] | None = "0012"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+REASON_MIN = 10  # lanes.py Override reason min_length
+OLD_REASON = "Data sebelum SPA/LO cloud"
+ACTIONS = ("buat_manual", "ubah", "batal")
+KEY = "type || ':' || upper(regexp_replace(btrim(number), '\\s+', ' ', 'g'))"
+# The cloud contract (bpt kontrak-spbe-v1 section 4) knows these four, optional: null is left out.
+# edited_by*, edit_reason and edited_at stay in the table only; the cloud has no key for them yet.
+EXTRA = (
+    ") || jsonb_strip_nulls(jsonb_build_object('source', x.source, "
+    "'created_by_name', x.created_by_name, 'reason', x.reason, 'cloud_checked', x.cloud_checked))"
+)
+TAIL = "'plate', v.plate_display)\n      INTO res FROM documents x"
+
+
+def _v4() -> ModuleType:
+    """0004, whose branches and function builder this one reuses (one source per SELECT)."""
+    path = Path(__file__).with_name("0004_outbox_lima_jenis.py")
+    spec = importlib.util.spec_from_file_location("outbox_0004", path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _outbox_data(v4: ModuleType, *, new: bool) -> str:
+    branches = v4._branches(v4._v3())
+    if new:
+        old = branches["documents"]
+        assert TAIL in old, "0004's documents SELECT changed: update 0013"
+        branches["documents"] = old.replace(TAIL, TAIL.replace(")\n", EXTRA + "\n", 1))
+    return str(v4._outbox_data(branches))
+
+
+def upgrade() -> None:
+    op.execute(
+        f"CREATE FUNCTION documents_number_key(type text, number text) RETURNS text "
+        f"LANGUAGE sql IMMUTABLE AS $$ SELECT {KEY} $$"
+    )
+    op.execute("""
+CREATE FUNCTION documents_key_trigger() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN NEW.number_key := documents_number_key(NEW.type, NEW.number); RETURN NEW; END $$""")
+
+    for col in (
+        "source text NOT NULL DEFAULT 'GATE'",
+        "created_by uuid",
+        "created_by_name text",
+        "reason text",
+        "cloud_checked boolean NOT NULL DEFAULT false",
+        "conflict boolean NOT NULL DEFAULT false",
+        "number_key text",
+        "edited_by uuid",
+        "edited_by_name text",
+        "edit_reason text",
+        "edited_at timestamptz",
+    ):
+        op.execute(f"ALTER TABLE documents ADD COLUMN {col}")
+    # Backfill without queueing every old row again (the cloud has them) or bumping updated_at.
+    op.execute("ALTER TABLE documents DISABLE TRIGGER USER")
+    op.execute(
+        f"UPDATE documents SET reason = '{OLD_REASON}', "
+        "number_key = documents_number_key(type, number)"
+    )
+    op.execute("ALTER TABLE documents ENABLE TRIGGER USER")
+    op.execute("ALTER TABLE documents ALTER COLUMN number_key SET NOT NULL")
+    op.create_check_constraint(
+        op.f("ck_documents_source"), "documents", "source IN ('CLOUD', 'GATE')"
+    )
+    op.create_check_constraint(
+        op.f("ck_documents_gate_reason"),
+        "documents",
+        f"source <> 'GATE' OR (reason IS NOT NULL AND char_length(btrim(reason)) >= {REASON_MIN})",
+    )
+    op.execute(
+        "CREATE TRIGGER documents_key BEFORE INSERT OR UPDATE ON documents "
+        "FOR EACH ROW EXECUTE FUNCTION documents_key_trigger()"
+    )
+    op.drop_constraint(op.f("uq_documents_type_number"), "documents", type_="unique")
+    op.execute(
+        "CREATE UNIQUE INDEX uq_documents_number_key ON documents (number_key) "
+        "WHERE NOT conflict AND deleted_at IS NULL AND status <> 'CANCELLED'"
+    )
+    op.execute(_outbox_data(_v4(), new=True))
+
+    op.create_table(
+        "role_actions",
+        sa.Column("role", sa.Text(), nullable=False),
+        sa.Column("feature", sa.Text(), nullable=False),
+        sa.Column("action", sa.Text(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["role"], ["roles.code"], name=op.f("fk_role_actions_role_roles"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("role", "feature", "action", name=op.f("pk_role_actions")),
+    )
+    for action in ACTIONS:
+        op.execute(
+            "INSERT INTO role_actions (role, feature, action) "
+            f"SELECT role, feature, '{action}' FROM role_permissions "
+            "WHERE feature = 'dokumen' AND level = 'EDIT'"
+        )
+
+    op.create_table(
+        "document_edits",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("document_id", sa.Uuid(), nullable=False),
+        sa.Column(
+            "at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False
+        ),
+        sa.Column("by_staff", sa.Uuid(), nullable=True),
+        sa.Column("by_name", sa.Text(), nullable=False),
+        sa.Column("origin", sa.Text(), nullable=False),
+        sa.Column("reason", sa.Text(), nullable=False),
+        sa.Column("changes", postgresql.JSONB(), server_default=sa.text("'{}'"), nullable=False),
+        sa.CheckConstraint("origin IN ('CLOUD', 'GATE')", name=op.f("ck_document_edits_origin")),
+        sa.ForeignKeyConstraint(
+            ["document_id"], ["documents.id"], name=op.f("fk_document_edits_document_id_documents")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_document_edits")),
+    )
+    op.create_index(op.f("ix_document_edits_document_id"), "document_edits", ["document_id", "at"])
+
+    op.execute(
+        "INSERT INTO sync_state (key, value) VALUES ('docs_cursor', ''), ('docs_pulled_at', '') "
+        "ON CONFLICT (key) DO NOTHING"
+    )
+    op.execute(
+        "INSERT INTO gate_settings (key, enabled) VALUES ('doc_check', true) "
+        "ON CONFLICT (key) DO NOTHING"
+    )
+
+
+def downgrade() -> None:
+    op.execute("DELETE FROM gate_settings WHERE key = 'doc_check' AND updated_by IS NULL")
+    op.execute("DELETE FROM sync_state WHERE key IN ('docs_cursor', 'docs_pulled_at')")
+    op.drop_table("document_edits")
+    op.drop_table("role_actions")
+    op.execute(_outbox_data(_v4(), new=False))
+    op.execute("DROP INDEX uq_documents_number_key")
+    op.execute("DROP TRIGGER documents_key ON documents")
+    op.drop_constraint(op.f("ck_documents_gate_reason"), "documents", type_="check")
+    op.drop_constraint(op.f("ck_documents_source"), "documents", type_="check")
+    for col in (
+        "edited_at",
+        "edit_reason",
+        "edited_by_name",
+        "edited_by",
+        "number_key",
+        "conflict",
+        "cloud_checked",
+        "reason",
+        "created_by_name",
+        "created_by",
+        "source",
+    ):
+        op.execute(f"ALTER TABLE documents DROP COLUMN {col}")
+    # fails if two live rows now share (type, number): settle the conflict first
+    op.create_unique_constraint(op.f("uq_documents_type_number"), "documents", ["type", "number"])
+    op.execute("DROP FUNCTION documents_key_trigger()")
+    op.execute("DROP FUNCTION documents_number_key(text, text)")
