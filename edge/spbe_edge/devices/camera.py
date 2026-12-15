@@ -186,6 +186,12 @@ class CameraRegistry:
             self._sources[key] = source
         return self._sources[key]
 
+    def drop(self, cfg: CameraConfig) -> None:
+        """Close a camera no lane uses any more (its address changed on the Kamera ANPR page)."""
+        source = self._sources.pop((cfg.driver, cfg.url), None)
+        if isinstance(source, CaptureSource):
+            source.stop()
+
     def stop(self) -> None:
         for source in self._sources.values():
             if isinstance(source, CaptureSource):

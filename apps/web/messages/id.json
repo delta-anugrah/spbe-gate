@@ -29,7 +29,9 @@
     "UNAVAILABLE": "Layanan sedang tidak tersedia. Silakan coba lagi nanti.",
     "UNKNOWN_LANE": "Lajur tidak ditemukan",
     "RFID_READER_NOT_FOUND": "Reader tidak ditemukan",
-    "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik"
+    "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik",
+    "ANPR_CAMERA_NOT_FOUND": "Kamera ANPR tidak ditemukan",
+    "LANE_HAS_CAMERA": "Lajur ini sudah punya kamera ANPR"
   },
   "shell": {
     "pages": "Halaman",
@@ -69,6 +71,7 @@
       "devPcs": "Aktivasi PC",
       "devGateSettings": "Setelan Gate",
       "devRfid": "Reader RFID",
+      "devAnpr": "Kamera ANPR",
       "rfidTags": "Tag RFID"
     },
     "account": "Akun",
@@ -388,7 +391,8 @@
     "AGEN_DOWN": "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
-    "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi."
+    "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi.",
+    "UNKNOWN_CAMERA": "Kamera ANPR tidak ditemukan; simpan kameranya dulu"
   },
   "check": {
     "title": "Uji Face ID Driver",
@@ -1036,5 +1040,54 @@
     "last": "Terakhir",
     "ago": "{s} dtk lalu",
     "empty": "Belum ada tag terbaca dalam 30 detik terakhir."
+  },
+  "anprCameras": {
+    "title": "Kamera ANPR",
+    "subtitle": "CCTV pembaca plat, satu per lajur; perubahan dipakai edge dalam beberapa detik",
+    "listTitle": "Kamera",
+    "count": "{count} kamera",
+    "empty": "Belum ada kamera. Tambah kamera pertama.",
+    "addTitle": "Tambah kamera",
+    "editTitle": "Ubah {code}",
+    "formHint": "CCTV Hikvision lewat RTSP. Password disimpan terenkripsi oleh edge dan tidak pernah ditampilkan lagi.",
+    "name": "Nama",
+    "namePlaceholder": "mis. Kamera plat gate masuk",
+    "lane": "Lajur",
+    "host": "Alamat IP",
+    "port": "Port RTSP",
+    "channel": "Stream",
+    "channels": {
+      "101": "Stream utama (101)",
+      "102": "Sub stream (102)"
+    },
+    "username": "Username",
+    "password": "Password",
+    "passwordKeep": "Password (kosong = tetap)",
+    "enabled": "Aktif (edge membaca kamera ini)",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "{code} disimpan",
+    "edit": "Ubah",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus {code}?",
+    "removeHint": "Edge menutup stream ini dalam beberapa detik; lajurnya kembali ke kamera di config.",
+    "removed": "{code} dihapus",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "lane": "Lajur",
+      "address": "Alamat",
+      "status": "Status"
+    },
+    "status": {
+      "off": "Nonaktif",
+      "noPassword": "Belum ada password",
+      "live": "Tersambung",
+      "down": "Tidak ada gambar"
+    },
+    "camera": "Kamera",
+    "previewTitle": "Tampilan langsung",
+    "previewEmpty": "Menunggu gambar dari kamera…",
+    "previewHint": "Plat yang terbaca tampil di halaman Plat."
   }
 }

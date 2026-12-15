@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock, SystemClock
 from spbe_edge.config import Settings
+from spbe_edge.devices.anpr_cameras import AnprCameras
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.rfid_readers import RfidReaders
@@ -36,9 +37,12 @@ class Services:
     tasks: list[asyncio.Task[None]] = field(default_factory=list)  # the lanes and their services
     io: dict[str, ModbusTcpIoModule] = field(default_factory=dict)  # by module id, once started
     rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
+    anpr_cameras: AnprCameras = field(init=False)  # the Kamera ANPR page's, run by start_lanes
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "rfid", RfidReaders(self.sessions, self.bus, self.clock))
+        cams = AnprCameras(self.sessions, self.face_key, self.cameras)
+        object.__setattr__(self, "anpr_cameras", cams)
 
 
 def _services(request: Request) -> Services:

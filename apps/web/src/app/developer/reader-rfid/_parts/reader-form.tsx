@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { FormDialog } from "@/components/form-dialog";
+import { DeviceFormDialog, EnabledCheck, HostPort } from "@/components/device-form";
 import { NumberInput, TextInput } from "@/components/inputs";
 import {
   type ReaderForm,
@@ -141,27 +141,12 @@ function ReaderFields({ form, set }: { form: ReaderForm; set: Set }) {
         <option value="uhf_tcp">{t("drivers.uhf_tcp")}</option>
         <option value="sim">{t("drivers.sim")}</option>
       </select>
-      <TextInput
-        name="host"
-        placeholder={t("host")}
-        aria-label={t("host")}
-        value={form.host}
-        onValue={(host) => set({ host })}
+      <HostPort labels={{ host: t("host"), port: t("port") }} value={form} set={set} />
+      <EnabledCheck
+        label={t("enabled")}
+        checked={form.enabled}
+        onChange={(enabled) => set({ enabled })}
       />
-      <NumberInput
-        name="port"
-        aria-label={t("port")}
-        value={form.port}
-        onValue={(port) => set({ port })}
-      />
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={form.enabled}
-          onChange={(e) => set({ enabled: e.target.checked })}
-        />
-        <span>{t("enabled")}</span>
-      </label>
     </>
   );
 }
@@ -193,12 +178,17 @@ export function ReaderFormDialog(props: ReaderFormProps) {
   const t = useTranslations("rfidReaders");
   const f = useReaderForm(props);
   return (
-    <FormDialog
-      title={props.reader ? t("editTitle", { code: props.reader.code }) : t("addTitle")}
-      hint={t("formHint")}
+    <DeviceFormDialog
+      labels={{
+        add: t("addTitle"),
+        edit: t("editTitle", { code: props.reader?.code ?? "" }),
+        hint: t("formHint"),
+        save: t("save"),
+        saving: t("saving"),
+      }}
+      isNew={props.reader === null}
       notice={props.notice}
       saving={f.saving}
-      submitLabel={f.saving ? t("saving") : t("save")}
       canSubmit={f.input !== null}
       onSubmit={() => void f.save()}
       onClose={props.onClose}
@@ -209,6 +199,6 @@ export function ReaderFormDialog(props: ReaderFormProps) {
         lanes={props.lanes}
         onRows={(antennas) => f.set({ antennas })}
       />
-    </FormDialog>
+    </DeviceFormDialog>
   );
 }

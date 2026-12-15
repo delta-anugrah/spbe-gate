@@ -244,6 +244,23 @@ class RfidAntenna(Base):
     min_rssi: Mapped[float] = mapped_column(server_default=text("-65"))
 
 
+class AnprCamera(Entity):
+    """A lane's plate camera (CCTV, RTSP) set on the Kamera ANPR page (migration 0011)."""
+
+    __tablename__ = "anpr_cameras"
+
+    code: Mapped[str]
+    name: Mapped[str]
+    lane_id: Mapped[uuid.UUID] = fk("lanes")
+    host: Mapped[str]
+    port: Mapped[int] = mapped_column(server_default=text("554"))
+    username: Mapped[str]
+    password_enc: Mapped[bytes | None]  # devices/secrets.py, the row id as AAD
+    channel: Mapped[int] = mapped_column(server_default=text("101"))
+    enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    updated_by: Mapped[uuid.UUID | None]
+
+
 class User(Entity):
     __tablename__ = "users"
 

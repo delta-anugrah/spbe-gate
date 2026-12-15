@@ -1,0 +1,100 @@
+"""The plate cameras set on the Kamera ANPR page (ADR 0004): the edge reads anpr_cameras on reload,
+opens each lane's CCTV by its RTSP address with the password it sealed, and a lane with none keeps
+the config's camera."""
+
+import uuid
+from pathlib import Path
+
+from helpers import ListSource
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from spbe_edge.config import CameraConfig, load_config
+from spbe_edge.db import models as m
+from spbe_edge.devices.anpr_cameras import AnprCameras, rtsp_url
+from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.secrets import device_key, seal_secret
+
+CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
+LANE_IN, LANE_OUT = CFG.lanes[0], CFG.lanes[1]
+Sessions = async_sessionmaker[AsyncSession]
+
+
+def _registry() -> CameraRegistry:
+    return CameraRegistry(lambda _cfg: ListSource([]))  # never a real stream
+
+
+async def add_camera(db: Sessions, key: bytes, password: str | None = "rahasia@1") -> uuid.UUID:
+    """ANPR-001 on IN-1, its password sealed as the edge does."""
+    async with db() as s:
+        lane = await s.scalar(select(m.Lane.id).where(m.Lane.code == "IN-1"))
+        assert lane is not None
+        cam = m.AnprCamera(
+            id=uuid.uuid4(), code="ANPR-001", name="Plat IN-1", lane_id=lane,
+            host="192.168.1.64", port=554, username="admin", channel=101,
+        )  # fmt: skip
+        if password is not None:
+            cam.password_enc = seal_secret(password, device_key(key), cam.id)
+        s.add(cam)
+        await s.commit()
+        return cam.id
+
+
+def test_the_rtsp_address_quotes_the_login() -> None:
+    url = rtsp_url("10.0.0.5", 554, "admin", "p@ss:w/rd", 102)
+
+    assert url == "rtsp://admin:p%40ss%3Aw%2Frd@10.0.0.5:554/Streaming/Channels/102"
+    assert rtsp_url("10.0.0.5", 554, "admin", None, 101).startswith("rtsp://admin@10.0.0.5:554/")
+
+
+async def test_a_lane_with_a_camera_uses_it_the_others_keep_the_config(
+    db: Sessions, face_key: bytes
+) -> None:
+    await add_camera(db, face_key)
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+
+    assert cams.for_lane(LANE_IN) == CameraConfig(
+        url="rtsp://admin:rahasia%401@192.168.1.64:554/Streaming/Channels/101", driver="rtsp"
+    )
+    assert cams.for_lane(LANE_OUT) == LANE_OUT.anpr_camera
+    [status] = cams.status()
+    assert (status.code, status.lane, status.has_password) == ("ANPR-001", "IN-1", True)
+
+
+async def test_a_changed_or_removed_camera_closes_the_old_stream(
+    db: Sessions, face_key: bytes
+) -> None:
+    row = await add_camera(db, face_key, password=None)
+    registry = _registry()
+    cams = AnprCameras(db, face_key, registry)
+    await cams.reload()
+    first = registry.get(cams.for_lane(LANE_IN))
+
+    async with db() as s:
+        await s.execute(update(m.AnprCamera).values(channel=102))
+        await s.commit()
+    await cams.reload()
+    on_102 = cams.for_lane(LANE_IN)
+    second = registry.get(on_102)
+    async with db() as s:
+        await s.execute(update(m.AnprCamera).where(m.AnprCamera.id == row).values(enabled=False))
+        await s.commit()
+    await cams.reload()
+
+    assert second is not first and cams.status() == []
+    assert cams.for_lane(LANE_IN) == LANE_IN.anpr_camera
+    assert registry.get(on_102) is not second  # the stream on channel 102 was closed
+
+
+async def test_a_password_sealed_with_another_key_reads_as_none(
+    db: Sessions, face_key: bytes
+) -> None:
+    await add_camera(db, bytes(32))  # sealed under another site's key
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+
+    assert cams.for_lane(LANE_IN).url.startswith("rtsp://admin@192.168.1.64")
+    assert cams.status()[0].has_password is False

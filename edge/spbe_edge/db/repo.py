@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
     GATE_SWITCHES,
+    AnprCamera,
     Crew,
     CrewVehicleLink,
     Document,
@@ -56,6 +57,17 @@ async def rfid_setup(s: AsyncSession) -> list[ReaderSetup]:
         ReaderSetup(r.code, r.driver, r.host, r.port, tuple(antennas.get(r.id, [])))
         for r in readers
     ]
+
+
+async def anpr_setup(s: AsyncSession) -> list[tuple[str, AnprCamera]]:
+    """The enabled plate cameras set on the Kamera ANPR page, with their lane's code."""
+    rows = await s.execute(
+        select(Lane.code, AnprCamera)
+        .join(Lane, Lane.id == AnprCamera.lane_id)
+        .where(AnprCamera.enabled, AnprCamera.deleted_at.is_(None))
+        .order_by(AnprCamera.code)
+    )
+    return [(lane, cam) for lane, cam in rows]
 
 
 async def site_by_code(s: AsyncSession, code: str) -> Site | None:

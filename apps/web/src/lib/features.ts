@@ -132,6 +132,15 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
+    code: "kamera-anpr",
+    menu: "/developer/kamera-anpr",
+    pages: ["/developer/kamera-anpr"],
+    // the live view and the edge's status; the password goes straight to the edge, which seals it
+    read: [/^\/api\/anpr-cameras$/, /^\/api\/anpr\/cameras$/, /^\/api\/anpr\/preview\.mjpg$/],
+    write: [/^\/api\/anpr-cameras(\/[^/]+)?$/, /^\/api\/anpr-secrets\/[^/]+$/],
+    developerOnly: true,
+  },
+  {
     code: "setelan-gate",
     menu: "/developer/setelan-gate",
     pages: ["/developer/setelan-gate"],

@@ -29,7 +29,9 @@
     "UNAVAILABLE": "The service is temporarily unavailable. Please try again soon.",
     "UNKNOWN_LANE": "Lane not found",
     "RFID_READER_NOT_FOUND": "Reader not found",
-    "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds"
+    "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds",
+    "ANPR_CAMERA_NOT_FOUND": "ANPR camera not found",
+    "LANE_HAS_CAMERA": "This lane already has an ANPR camera"
   },
   "shell": {
     "pages": "Pages",
@@ -69,6 +71,7 @@
       "devPcs": "PC activation",
       "devGateSettings": "Gate Settings",
       "devRfid": "RFID readers",
+      "devAnpr": "ANPR cameras",
       "rfidTags": "RFID tags"
     },
     "account": "Account",
@@ -388,7 +391,8 @@
     "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
-    "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again."
+    "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again.",
+    "UNKNOWN_CAMERA": "ANPR camera not found; save the camera first"
   },
   "check": {
     "title": "Driver Face ID test",
@@ -1036,5 +1040,54 @@
     "last": "Last",
     "ago": "{s} s ago",
     "empty": "No tag read in the last 30 seconds."
+  },
+  "anprCameras": {
+    "title": "ANPR cameras",
+    "subtitle": "Plate-reading CCTV, one per lane; the edge uses a change within seconds",
+    "listTitle": "Cameras",
+    "count": "{count} cameras",
+    "empty": "No cameras yet. Add the first one.",
+    "addTitle": "Add camera",
+    "editTitle": "Edit {code}",
+    "formHint": "Hikvision CCTV over RTSP. The password is stored encrypted by the edge and never shown again.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Entry gate plate camera",
+    "lane": "Lane",
+    "host": "IP address",
+    "port": "RTSP port",
+    "channel": "Stream",
+    "channels": {
+      "101": "Main stream (101)",
+      "102": "Sub stream (102)"
+    },
+    "username": "Username",
+    "password": "Password",
+    "passwordKeep": "Password (empty = keep)",
+    "enabled": "Enabled (the edge reads this camera)",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "{code} saved",
+    "edit": "Edit",
+    "remove": "Delete",
+    "confirmRemove": "Delete {code}?",
+    "removeHint": "The edge closes this stream within seconds; the lane goes back to its config camera.",
+    "removed": "{code} deleted",
+    "col": {
+      "code": "Code",
+      "name": "Name",
+      "lane": "Lane",
+      "address": "Address",
+      "status": "Status"
+    },
+    "status": {
+      "off": "Off",
+      "noPassword": "No password yet",
+      "live": "Connected",
+      "down": "No picture"
+    },
+    "camera": "Camera",
+    "previewTitle": "Live view",
+    "previewEmpty": "Waiting for a picture from the camera…",
+    "previewHint": "Plates read show on the Plate page."
   }
 }

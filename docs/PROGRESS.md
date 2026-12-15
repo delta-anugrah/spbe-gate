@@ -29,6 +29,36 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · edge+web · Kamera ANPR (CCTV) dari halaman web (branch feat/rfid-anpr-camera)
+
+**1. Result**
+
+- Kamera plat per lajur di database (migrasi 0011, ADR 0004): CCTV Hikvision lewat RTSP, stream 101 atau 102, satu per lajur; edge membaca tiap 5 s dan menutup stream yang alamatnya berubah (`edge/spbe_edge/devices/anpr_cameras.py`). Lajur tanpa kamera tetap memakai `anpr_camera` di config.
+- Password dikirim halaman langsung ke edge (`PUT /api/anpr-secrets/{code}`) dan disegel AES-256-GCM dengan kunci turunan HKDF dari `FACE_TEMPLATE_KEY` (`edge/spbe_edge/devices/secrets.py`); web tidak pernah memegang kunci atau membaca password.
+- Pembaca plat gate (AnprService) dan halaman Plat memakai kamera dari tabel.
+- Halaman **Kamera ANPR** (Developer, fitur `kamera-anpr`): tambah, ubah, hapus, status (tersambung, belum ada password, tidak ada gambar), tampilan langsung. Form Reader RFID dan Kamera ANPR berbagi `apps/web/src/components/device-form.tsx`.
+- Docs: SPEC-EDGE §5 dan §7, ADR 0004, STATUS.
+
+**2. Tests**
+
+| Check                                                          | Result                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| edge: ruff, mypy --strict                                      | pass                                                                           |
+| edge: pytest                                                   | pass: 431; 3 dilewati (bawaan Windows: `test_pasang`, `test_serah[mode]`)      |
+| `make fmt-check lint typecheck dup-check check-docs web-build` | pass                                                                           |
+| `vitest --project web`                                         | pass: 187                                                                      |
+| `vitest --config vitest.int.config.ts` (anpr-cameras, rfid)    | pass: 4                                                                        |
+| `make test`                                                    | fail: 6 bawaan Windows di `packages/core` (logger, ssrf)                       |
+| CCTV 192.168.1.64 di stack lokal                               | ANPR-001 tersimpan dan dipakai edge; gambar belum dicek (password diisi owner) |
+
+**3. Needed from you**
+
+- [ ] Isi password CCTV di Developer → Kamera ANPR → ANPR-001 → Ubah, lalu cek status "Tersambung" dan tampilan langsung.
+
+**4. Next**
+
+- Uji baca plat dari CCTV asli di halaman Plat; pilih stream 101 atau 102 menurut beban mini PC.
+
 ## 2026-12-15 · edge+web · Reader RFID dan Tag RFID dari halaman web (branch feat/rfid-anpr-camera)
 
 **1. Result**

@@ -1,0 +1,84 @@
+"""The lanes' plate cameras set on the Kamera ANPR page (anpr_cameras; ADR 0004): a CCTV read over
+RTSP, its password sealed by the edge (devices/secrets.py). reload() follows the page's changes and
+closes a stream whose address changed; a lane with no camera there keeps its config anpr_camera."""
+
+import asyncio
+import logging
+from dataclasses import dataclass
+from urllib.parse import quote
+
+from cryptography.exceptions import InvalidTag
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from spbe_edge.config import CameraConfig, LaneConfig
+from spbe_edge.db.models import AnprCamera
+from spbe_edge.db.repo import anpr_setup
+from spbe_edge.devices.camera import CameraRegistry, CaptureSource
+from spbe_edge.devices.secrets import device_key, open_secret
+
+log = logging.getLogger(__name__)
+RELOAD_S = 5.0  # how soon a change saved on the page reaches the lanes
+
+
+def rtsp_url(host: str, port: int, username: str, password: str | None, channel: int) -> str:
+    """A Hikvision stream: channel 101 the main stream, 102 the sub stream."""
+    login = quote(username, safe="") + (f":{quote(password, safe='')}" if password else "")
+    return f"rtsp://{login}@{host}:{port}/Streaming/Channels/{channel}"
+
+
+@dataclass(frozen=True)
+class CameraStatus:
+    code: str
+    lane: str
+    has_password: bool
+    live: bool  # its stream gives frames
+
+
+class AnprCameras:
+    def __init__(
+        self, sessions: async_sessionmaker[AsyncSession], face_key: bytes, cameras: CameraRegistry
+    ) -> None:
+        self._sessions, self._key, self._cameras = sessions, device_key(face_key), cameras
+        self._by_lane: dict[str, tuple[str, CameraConfig, bool]] = {}  # code, camera, password
+
+    def for_lane(self, lane: LaneConfig) -> CameraConfig:
+        found = self._by_lane.get(lane.id)
+        return found[1] if found else lane.anpr_camera
+
+    async def run(self) -> None:
+        """reload() every RELOAD_S, until cancelled."""
+        while True:
+            await self.reload()
+            await asyncio.sleep(RELOAD_S)
+
+    async def reload(self) -> None:
+        async with self._sessions() as s:
+            rows = await anpr_setup(s)
+        wanted = {lane: self._camera(cam) for lane, cam in rows}
+        kept = {cfg.url for _, cfg, _ in wanted.values()}
+        for _, old, _ in self._by_lane.values():
+            if old.url not in kept:
+                self._cameras.drop(old)
+        self._by_lane = wanted
+
+    def status(self) -> list[CameraStatus]:
+        out = []
+        for lane, (code, cfg, has_password) in sorted(self._by_lane.items()):
+            source = self._cameras.get(cfg)  # opens the stream: the page shows whether it answers
+            live = not isinstance(source, CaptureSource) or source.latest() is not None
+            out.append(CameraStatus(code, lane, has_password, live))
+        return out
+
+    def _camera(self, cam: AnprCamera) -> tuple[str, CameraConfig, bool]:
+        password = self._password(cam)
+        url = rtsp_url(cam.host, cam.port, cam.username, password, cam.channel)
+        return cam.code, CameraConfig(url=url, driver="rtsp"), password is not None
+
+    def _password(self, cam: AnprCamera) -> str | None:
+        if cam.password_enc is None:
+            return None
+        try:
+            return open_secret(cam.password_enc, self._key, cam.id)
+        except InvalidTag:  # sealed under another FACE_TEMPLATE_KEY: set it again on the page
+            log.warning("ANPR camera %s: its password does not open with this key", cam.code)
+            return None

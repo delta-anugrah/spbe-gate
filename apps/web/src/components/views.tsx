@@ -241,6 +241,18 @@ export const VIEWS = [
     ),
   },
   {
+    id: "devAnpr",
+    href: "/developer/kamera-anpr",
+    group: "developer",
+    feature: "kamera-anpr",
+    icon: (
+      <>
+        <rect x="2" y="7" width="14" height="10" rx="2" />
+        <path d="M16 10l5-3v10l-5-3M6 12h6" />
+      </>
+    ),
+  },
+  {
     id: "devGateSettings",
     href: "/developer/setelan-gate",
     group: "developer",

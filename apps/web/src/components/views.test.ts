@@ -34,6 +34,7 @@ describe("the sidebar's entries", () => {
       "/developer/hak-akses",
       "/developer/peran",
       "/developer/reader-rfid",
+      "/developer/kamera-anpr",
       "/developer/setelan-gate",
       "/developer/aktivasi-pc",
     ]);

@@ -48,10 +48,18 @@ def start_lanes(svc: Services) -> None:
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )
-    jobs = [*(c.run() for c in svc.lanes.values()), face.run(), svc.rfid.run()]
+    jobs = [
+        *(c.run() for c in svc.lanes.values()),
+        face.run(),
+        svc.rfid.run(),
+        svc.anpr_cameras.run(),
+    ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr
-        jobs.append(AnprService(svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock).run())
+        plates = AnprService(
+            svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock, svc.anpr_cameras.for_lane
+        )
+        jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
         if mod.driver == "modbus_tcp":
             svc.io[mod.id] = ModbusTcpIoModule(mod.host, mod.port, mod.unit)
