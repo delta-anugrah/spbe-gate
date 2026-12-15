@@ -224,7 +224,7 @@ def test_a_switched_off_tablet_source_drops_its_frame() -> None:
 def test_an_rtsp_camera_opens_with_ffmpeg_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """Another backend's failure message would print the URL, its password included."""
     opened: list[tuple[object, ...]] = []
-    monkeypatch.setattr(camera.cv2, "VideoCapture", lambda *a: opened.append(a))
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *a: opened.append(a))
 
     camera._open("rtsp://admin:pw@10.0.0.5:554/Streaming/Channels/101")
 
