@@ -152,12 +152,172 @@ async def test_in_use_is_never_reverted(db: Sessions, http: httpx.AsyncClient, k
     later = it | {
         "status": "CANCELLED",
         "qty": "99",
+        "number": "SPA-OTHER",
+        "deleted_at": (T0 + timedelta(days=9)).isoformat(),
+        "riwayat": [hist()],
         "updated_at": (T0 + timedelta(days=9)).isoformat(),
     }
     assert (await kirim(http, [later])).status_code == 200
 
-    d2 = await row(db, it["id"])
-    assert (d2.status, d2.qty) == (kept, 99)
+    d2 = await row(db, it["id"])  # every field stays; only the history follows
+    assert (d2.status, d2.qty, d2.number, d2.deleted_at) == (kept, 15000, "SPA-CLOUD-1", None)
+    async with db() as s:
+        assert await s.scalar(select(func.count()).select_from(m.DocumentEdit)) == 1
+
+
+async def test_locked_row_follows_only_the_conflict_flag(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    it = item(await company_id(db))
+    await kirim(http, [it])
+    async with db() as s, s.begin():
+        d = await s.get(m.Document, uuid.UUID(it["id"]))
+        assert d
+        d.status = "IN_USE"
+
+    flagged = it | {"conflict": True, "updated_at": (T0 + timedelta(days=9)).isoformat()}
+    await kirim(http, [flagged])
+
+    assert (await row(db, it["id"])).conflict is True
+
+
+async def test_update_into_a_clash_with_a_gate_row(db: Sessions, http: httpx.AsyncClient) -> None:
+    async with db() as s:
+        local = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+    assert local
+    it = item(local.company_id)
+    await kirim(http, [it])
+
+    moved = it | {"number": "SPA-2026-000123", "updated_at": (T0 + timedelta(hours=1)).isoformat()}
+    assert (await kirim(http, [moved])).status_code == 200
+
+    assert (await row(db, str(local.id))).conflict is True
+    assert (await row(db, it["id"])).conflict is False
+
+
+async def test_update_out_of_a_clash(db: Sessions, http: httpx.AsyncClient) -> None:
+    cid = await company_id(db)
+    first, second = item(cid), item(cid)
+    await kirim(http, [first, second])
+    assert (await row(db, second["id"])).conflict is True
+
+    fixed = second | {
+        "number": "SPA-CLOUD-2",
+        "conflict": False,
+        "updated_at": (T0 + timedelta(hours=1)).isoformat(),
+    }
+    await kirim(http, [fixed])
+
+    assert (await row(db, second["id"])).conflict is False
+
+
+async def test_two_items_of_one_page_clash(db: Sessions, http: httpx.AsyncClient) -> None:
+    cid = await company_id(db)
+    a, b = item(cid), item(cid, number="spa-cloud-1")
+
+    assert (await kirim(http, [a, b])).json() == {"diterima": 2}
+
+    assert [(await row(db, x["id"])).conflict for x in (a, b)] == [False, True]
+
+
+async def test_queued_flag_is_the_gate_rows_documents_event(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    async with db() as s:
+        local = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+        mark = await s.scalar(select(func.coalesce(func.max(m.Outbox.seq), 0)))
+    assert local
+    await kirim(http, [item(local.company_id, number="SPA-2026-000123")])
+
+    async with db() as s:
+        rows = list(await s.scalars(select(m.Outbox).where(m.Outbox.seq > mark)))
+    assert [(r.kind, r.payload["id"]) for r in rows] == [("documents", str(local.id))]
+
+
+async def test_pulled_delete_does_not_hide_an_in_use_row(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    it = item(await company_id(db))
+    await kirim(http, [it])
+    async with db() as s, s.begin():
+        d = await s.get(m.Document, uuid.UUID(it["id"]))
+        assert d
+        d.status = "IN_USE"
+
+    gone = it | {"deleted_at": T0.isoformat(), "updated_at": (T0 + timedelta(days=9)).isoformat()}
+    await kirim(http, [gone])
+
+    assert (await row(db, it["id"])).deleted_at is None
+
+
+async def test_db_error_mid_page_is_503_and_rolls_back(
+    db: Sessions, http: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    from spbe_edge.sync import inbox_dokumen as mod
+
+    real = mod._apply
+    calls = 0
+
+    async def boom(s: AsyncSession, it: mod.Item, site_id: uuid.UUID) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise IntegrityError("x", {}, Exception("race on uq_documents_number_key"))
+        await real(s, it, site_id)
+
+    monkeypatch.setattr(mod, "_apply", boom)
+    cid = await company_id(db)
+    a, b = item(cid), item(cid, number="SPA-B")
+
+    r = await kirim(http, [a, b])
+
+    assert r.status_code == 503 and r.json()["detail"] == {"reason": "INBOX_RETRY"}
+    async with db() as s:
+        assert await s.get(m.Document, uuid.UUID(a["id"])) is None
+
+
+async def test_stub_company_has_the_sentinel_clock_and_is_never_resent(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    cid = uuid.uuid4()
+    await kirim(http, [item(cid, company_code="NEW-2", company_name="PT Baru 2")])
+    async with db() as s:
+        c = await s.get(m.Company, cid)
+        assert c and c.updated_at == datetime(2000, 1, 1, tzinfo=UTC)
+        mark = await s.scalar(select(func.coalesce(func.max(m.Outbox.seq), 0)))
+    r = await http.post("/v1/outbox/resends", headers=AUTH)
+    assert r.status_code == 201
+
+    async with db() as s:
+        ids = {
+            r.payload["id"]
+            for r in await s.scalars(
+                select(m.Outbox).where(m.Outbox.seq > mark, m.Outbox.kind == "companies")
+            )
+        }
+    assert str(cid) not in ids and ids  # the real companies still go
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"qty": "-1"},
+        {"number": "x" * 51},
+        {"reason": "x" * 501},
+        {"valid_to": (T0 - timedelta(days=1)).isoformat()},
+    ],
+)
+async def test_item_limits_are_400_and_write_nothing(
+    db: Sessions, http: httpx.AsyncClient, bad: dict[str, Any]
+) -> None:
+    good = item(await company_id(db))
+    r = await kirim(http, [good, item(await company_id(db), **bad)])
+
+    assert r.status_code == 400
+    async with db() as s:
+        assert await s.get(m.Document, uuid.UUID(good["id"])) is None
 
 
 async def test_clash_with_a_gate_row_flags_it_and_queues_the_flag(

@@ -16,6 +16,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.db import models as m
@@ -128,6 +129,9 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
                 n = await terapkan(s, page.dokumen, page.waktu_server)
         except LookupError:
             raise _refuse(503, "INBOX_NO_SITE") from None
+        except DBAPIError:
+            # a race with a gate write (unique number, serialization): rolled back, agen retries
+            raise _refuse(503, "INBOX_RETRY") from None
         return {"diterima": n}
 
     app = FastAPI(title="SPBE Gate serah", docs_url=None, redoc_url=None, openapi_url=None)

@@ -2,9 +2,10 @@
 2026-12-15-spa-lo-dari-cloud, cloud contract section 4.8 + the pull's extras).
 
 Rules per item: an unknown id is inserted; a known one changes only when the item's `updated_at`
-is strictly newer; a stored IN_USE or CONSUMED row keeps its status (the gate's barrier decision
+is strictly newer; a stored IN_USE or CONSUMED row keeps every field (the gate's barrier decision
 stands). A live number that is already live on another row is a clash: a local GATE row is flagged
-`conflict` (and that flag is queued for the cloud), a local CLOUD row makes the item the conflict.
+`conflict` (the update is queued; the cloud flags clashes itself), a local CLOUD row makes the
+item the conflict.
 The cloud already has what it sent, so the writes set `spbe.dari_awan` and queue no outbox row."""
 
 import uuid
@@ -12,7 +13,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,7 @@ from spbe_edge.db import models as m
 
 GATE_REASON_MIN = 10  # same as the table's gate_reason check
 KEEP = ("IN_USE", "CONSUMED")
+STUB_AT = datetime(2000, 1, 1, tzinfo=UTC)  # keep equal to migration 0013's outbox_isi_awal
 
 
 class Change(BaseModel):
@@ -32,9 +34,9 @@ class Change(BaseModel):
 class Riwayat(BaseModel):
     id: uuid.UUID
     at: AwareDatetime
-    by_name: str
+    by_name: str = Field(max_length=140)
     origin: Literal["CLOUD", "GATE"]
-    reason: str
+    reason: str = Field(max_length=500)
     changes: list[Change] = []
 
 
@@ -44,24 +46,31 @@ class Item(BaseModel):
     updated_at: AwareDatetime
     deleted_at: AwareDatetime | None = None
     type: Literal["SPA", "LO"]
-    number: str = Field(min_length=1)
+    number: str = Field(min_length=1, max_length=50)
     company_id: uuid.UUID
     vehicle_id: uuid.UUID | None = None
-    qty: Decimal
+    qty: Decimal = Field(ge=0)
     uom: Literal["KG", "CYL"]
-    product: str
+    product: str = Field(max_length=140)
     valid_from: AwareDatetime
     valid_to: AwareDatetime
     status: Literal["OPEN", "IN_USE", "CONSUMED", "CANCELLED"]
-    erp_ref: str | None = None
-    company_code: str | None = None  # display helpers: only used to name a missing company
-    company_name: str | None = None
+    erp_ref: str | None = Field(default=None, max_length=140)
+    # display helpers: only used to name a missing company
+    company_code: str | None = Field(default=None, max_length=140)
+    company_name: str | None = Field(default=None, max_length=140)
     source: Literal["CLOUD", "GATE"] = "CLOUD"
-    created_by_name: str | None = None
-    reason: str | None = None
+    created_by_name: str | None = Field(default=None, max_length=140)
+    reason: str | None = Field(default=None, max_length=500)
     cloud_checked: bool = False
     conflict: bool = False
     riwayat: list[Riwayat] = Field(default=[], max_length=20)
+
+    @model_validator(mode="after")
+    def _validity(self) -> "Item":
+        if self.valid_to < self.valid_from:
+            raise ValueError("valid_to before valid_from")
+        return self
 
 
 class Halaman(BaseModel):
@@ -81,7 +90,8 @@ async def _dari_awan(s: AsyncSession, on: bool) -> None:
 
 async def _company(s: AsyncSession, it: Item) -> None:
     """The item's company must exist (FK). A master pull may not have brought it yet: store a stub
-    under the same id, which the master data overwrites later."""
+    under the same id, which the master data overwrites later. Its clock is the sentinel STUB_AT:
+    the cloud's newest-wins always prefers the real row, and outbox_isi_awal never queues it."""
     if await s.get(m.Company, it.company_id):
         return
     hex8 = it.company_id.hex[:8]
@@ -93,20 +103,24 @@ async def _company(s: AsyncSession, it: Item) -> None:
             id=it.company_id,
             code=code,
             name=it.company_name or code,
+            created_at=STUB_AT,
+            updated_at=STUB_AT,
             kind="AGENT" if it.type == "LO" else "TRANSPORTER",
         )
     )
     await s.flush()
 
 
-async def _clash(s: AsyncSession, it: Item, status: str) -> m.Document | None:
-    """The other live, unconflicted row with this item's number, when the item would be one too."""
-    if it.conflict or it.deleted_at or status == "CANCELLED":
+async def _clash(
+    s: AsyncSession, doc_id: uuid.UUID, type_: str, number: str, status: str, deleted: bool
+) -> m.Document | None:
+    """The other live, unconflicted row with this number (the caller checks that it is live too)."""
+    if deleted or status == "CANCELLED":
         return None
     return await s.scalar(
         select(m.Document).where(
-            m.Document.number_key == func.documents_number_key(it.type, it.number),
-            m.Document.id != it.id,
+            m.Document.number_key == func.documents_number_key(type_, number),
+            m.Document.id != doc_id,
             m.Document.conflict.is_(False),
             m.Document.deleted_at.is_(None),
             m.Document.status != "CANCELLED",
@@ -118,11 +132,30 @@ async def _apply(s: AsyncSession, it: Item, site_id: uuid.UUID) -> None:
     stored = await s.get(m.Document, it.id)
     if stored and it.updated_at <= stored.updated_at:
         return
-    status = stored.status if stored and stored.status in KEEP else it.status
+    if stored and stored.status in KEEP:
+        # The barrier decision stands: only the conflict flag follows the cloud (and stays set
+        # while a live row still holds the number, or the unique index would refuse it).
+        keep = it.conflict or bool(
+            await _clash(s, stored.id, stored.type, stored.number, stored.status, False)
+        )
+        await s.execute(
+            update(m.Document)
+            .where(m.Document.id == it.id)
+            .values(conflict=keep, updated_at=it.updated_at)
+        )
+        await s.refresh(stored)
+        return
+    status = it.status
     conflict = it.conflict
-    other = await _clash(s, it, status)
+    other = (
+        None
+        if conflict
+        else await _clash(s, it.id, it.type, it.number, status, it.deleted_at is not None)
+    )
     if other and other.source == "GATE":
-        await _dari_awan(s, False)  # the cloud must hear about this flag
+        # queued, but the documents payload has no `conflict`: the cloud only sees a newer row
+        # and flags clashes itself (spbe.tandai_bentrok)
+        await _dari_awan(s, False)
         await s.execute(update(m.Document).where(m.Document.id == other.id).values(conflict=True))
         await _dari_awan(s, True)
     elif other:

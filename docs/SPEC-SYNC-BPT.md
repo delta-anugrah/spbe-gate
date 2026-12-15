@@ -81,9 +81,13 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
   `{"dokumen": [item...], "waktu_server": iso}`; an item is the `dokumen` data plus `conflict` and up to 20
   `riwayat` rows `{id, at, by_name, origin, reason, changes: [{field, lama, baru}]}`. Answer `200 {"diterima": N}`
   with N the items received (a re-applied page answers the same N); `400` bad body (nothing written), `413` over
-  2 MB. Per item: unknown id inserted; known id changes only when `updated_at` is strictly newer; a stored IN_USE or
-  CONSUMED row keeps its status; a live number clash flags the local GATE row `conflict` (queued to the cloud) or
-  makes the CLOUD-made item the conflict. Pulled writes queue no outbox row.
+  2 MB; `503 INBOX_RETRY` a database race (the page is rolled back, the agent retries). Per item: unknown id
+  inserted; known id changes only when `updated_at` is strictly newer; a stored IN_USE or CONSUMED row keeps every
+  field (only its history and `conflict` follow the cloud); a live number clash flags the local GATE row `conflict`
+  or makes the CLOUD-made item the conflict. The flagged row's update is queued, but the `documents` payload has no
+  `conflict` field: the cloud sees only a newer row and flags clashes itself (`spbe.tandai_bentrok`, by
+  `nomor_kunci` across SPBEs). Pulled writes queue no outbox row. A company the PC does not know yet is stored as a
+  stub dated 2000-01-01 (never queued by `outbox_isi_awal`, overwritten by the real master row).
 
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`, `driver_name`; `override` `lane_code`, `plate`, `user_code`; `kendaraan`/`dokumen`

@@ -144,6 +144,10 @@ WHERE d.id = r.id AND r.rn > 1""")
     op.execute(_outbox_data(_v4(), new=True))
     op.execute(_jam(skip=True))
     op.execute(_tulis(skip=True))
+    # a stub company made for a pulled document (created_at = STUB_AT) never goes up;
+    # the quotes are doubled because the text sits inside a quoted string
+    skip_stub = "FROM %I WHERE created_at <> ''2000-01-01T00:00:00Z'' ORDER BY"
+    op.execute(_v4()._isi_awal(_v4().KIRIM).replace("FROM %I ORDER BY", skip_stub))
 
     op.create_table(
         "role_actions",
@@ -200,6 +204,7 @@ def downgrade() -> None:
     op.execute(_outbox_data(_v4(), new=False))
     op.execute(_jam(skip=False))
     op.execute(_tulis(skip=False))
+    op.execute(_v4()._isi_awal(_v4().KIRIM))
     op.execute("DROP INDEX uq_documents_number_key")
     op.execute("DROP TRIGGER documents_key ON documents")
     op.drop_constraint(op.f("ck_documents_gate_reason"), "documents", type_="check")
