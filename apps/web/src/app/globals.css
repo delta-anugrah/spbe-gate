@@ -6,7 +6,7 @@
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.5 0 0); /* 4.5:1 on the page background (--bg) */
   --border: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --radius: 0.625rem;
@@ -138,10 +138,24 @@ html {
 * {
   box-sizing: border-box;
 }
+html {
+  overscroll-behavior: none; /* no bounce or pull-to-refresh on the tablet */
+}
 body {
   margin: 0;
-  /* the skid tank scene, fixed to the bottom of the window: the pages scroll over it; veiled at night */
   background-color: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.5 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+/* the skid tank scene, fixed to the bottom of the window: the pages scroll over it; veiled at night.
+   A fixed layer, not background-attachment: fixed, which Chrome on Android scrolls with the page. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     linear-gradient(var(--scene-veil), var(--scene-veil)), url("./images/gate-scene.svg");
   background-position:
@@ -151,10 +165,6 @@ body {
     100% 100%,
     min(1400px, 82vw) auto;
   background-repeat: no-repeat;
-  background-attachment: fixed;
-  color: var(--fg);
-  font: 1rem/1.5 var(--font);
-  font-variant-numeric: tabular-nums;
 }
 body:has(.sidebar) {
   --scene-shift: calc(var(--side) / 2); /* centred in the content, beside the sidebar */
@@ -2215,5 +2225,83 @@ th[aria-sort="descending"] .sort-icon .down {
 @media (prefers-reduced-motion: reduce) {
   .memuat svg {
     animation: none;
+  }
+}
+
+/* ---- splash: the installed app's opening (components/splash.tsx), about 2 s, then it fades away ---- */
+.splash {
+  display: none;
+}
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .splash {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: var(--bg);
+    animation: splash-out 0.45s ease-in 1.6s forwards;
+  }
+}
+.splash-mark svg {
+  display: block;
+  width: 112px;
+  height: auto;
+}
+.splash-name {
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+}
+.splash-bar {
+  width: 180px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+.splash-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e5262b, #0455b5);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .splash-mark,
+  .splash-name {
+    animation: splash-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .splash-name {
+    animation-delay: 0.15s;
+  }
+  .splash-bar span {
+    animation: splash-fill 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
+  }
+}
+@media (prefers-reduced-motion: reduce) and (display-mode: standalone),
+  (prefers-reduced-motion: reduce) and (display-mode: fullscreen) {
+  .splash {
+    animation-duration: 0.2s;
+    animation-delay: 0.3s;
+  }
+}
+@keyframes splash-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+}
+@keyframes splash-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
   }
 }
