@@ -77,6 +77,13 @@ function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) 
 }
 
 const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "");
+
+/** The body's class: the face beside the details, and on a narrow screen (the portrait tablet) above them while the face step is lit. */
+function bodyClass(lane: Lane): string {
+  if (!faceShown(lane)) return "lane-body";
+  const atFace = stepsOf(lane)[stepOf(lane)] === "FACE_CHECK";
+  return atFace ? "lane-body with-face face-first" : "lane-body with-face";
+}
 interface LanePanelProps {
   lane: Lane;
   laneId: string;
@@ -102,7 +109,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
         {t(`state.${lane.state}`)}
       </p>
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
-      <div className={faceShown(lane) ? "lane-body with-face" : "lane-body"}>
+      <div className={bodyClass(lane)}>
         <div className="lane-info">
           {lane.state !== "IDLE" && <Details lane={lane} />}
           <LaneForm lane={lane} laneId={laneId} run={run} />

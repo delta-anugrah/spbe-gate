@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · web · Tablet potret jadi orientasi utama (branch feat/tablet-portrait)
+
+**1. Result**
+
+- Galaxy Tab A11 dipakai tegak (potret, 533×837 CSS px); landscape tetap jalan. Semua halaman difoto di kedua orientasi (headless Chrome, edge uji dengan kamera foto) dan dicek.
+- Gate potret: saat langkah Face ID (cek wajah atau HOLD wajah) kamera naik ke atas detail; saat checklist/jumlah keluar, form dan tombolnya di atas detail, jadi tombol "Simpan checklist" kelihatan tanpa scroll (sebelumnya ±240 px di bawah layar).
+- Uji Face ID potret: kamera dibuat lebih pendek supaya tombol "Cek wajah" kelihatan tanpa scroll.
+- Skor wajah (skor, live, jumlah frame) di Uji Face ID hanya tampil saat saklar "Alat gate terpasang" (`live_gate`) mati (demo); saat nyala hanya nama/crew atau alasan gagal (`showFaceScores`, `apps/web/src/lib/gate-settings.ts`). Gate, Logbook dan Daftar memang tidak pernah menampilkan skor.
+- Menu baris atas (potret): grup menu tidak lagi menyusut sehingga link Plat dan Perusahaan saling tumpuk, dan halaman yang dibuka digeser masuk ke baris itu.
+- Header potret: nama SPBE dan grup satu baris dengan judul; tombol kamera di gambar dan "Daftarkan wajah driver" minimal 44 px di layar sentuh.
+- `e2e/tablet.spec.ts` sekarang mencakup semua halaman (21 + /login) di kedua orientasi.
+- Docs: PROGRESS, TODO (T-47, T-56: uji potret di A11).
+
+**2. Tests**
+
+| Check              | Result                                    |
+| ------------------ | ----------------------------------------- |
+| lihat laporan sesi | `make check`, `make e2e`, tangkapan layar |
+
+**3. Needed from you**
+
+- [ ] Uji di A11 asli dalam posisi tegak (TODO T-47).
+
+**4. Next**
+
+- PWA (branch lain): manifest `orientation: portrait` supaya terpasang tegak.
+
 ## 2026-12-15 · edge+web · Halaman nonaktif di Setelan Gate (branch feat/halaman-nonaktif)
 
 **1. Result**
