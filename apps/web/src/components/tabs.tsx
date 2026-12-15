@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 
 import { useMe } from "@/lib/use-switches";
@@ -21,7 +21,6 @@ interface TabsProps {
 
 function TabsIn({ label, tabs }: TabsProps) {
   const me = useMe();
-  const router = useRouter();
   const path = usePathname();
   const asked = useSearchParams().get("tab");
   if (me === null) return null;
@@ -38,7 +37,8 @@ function TabsIn({ label, tabs }: TabsProps) {
               key={t.id}
               type="button"
               aria-pressed={t === current}
-              onClick={() => router.replace(`${path}?tab=${t.id}`, { scroll: false })}
+              // the address only: no server round trip, useSearchParams follows it
+              onClick={() => window.history.replaceState(null, "", `${path}?tab=${t.id}`)}
             >
               {t.label}
             </button>
