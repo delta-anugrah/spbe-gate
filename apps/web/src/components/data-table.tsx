@@ -5,6 +5,7 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { pageWindow } from "@/lib/arrange";
 import { PAGE_SIZES, type TableState } from "@/lib/use-table";
+import { Select } from "./inputs";
 
 interface DataTableProps {
   title: string;
@@ -66,17 +67,13 @@ function TableToolbar({ table }: { table: TableState }) {
       </label>
       <label className="table-size">
         <span>{t("show")}</span>
-        <select
-          name="size"
-          value={table.size}
-          onChange={(e) => table.resize(Number(e.target.value))}
-        >
+        <Select name="size" value={table.size} onValue={(v) => table.resize(Number(v))}>
           {PAGE_SIZES.map((n) => (
             <option key={n} value={n}>
               {n}
             </option>
           ))}
-        </select>
+        </Select>
         <span>{t("rows")}</span>
       </label>
     </div>

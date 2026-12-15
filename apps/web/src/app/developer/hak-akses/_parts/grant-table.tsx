@@ -7,6 +7,7 @@ import { VIEWS } from "@/components/views";
 import { edge, type GrantChange, type Matrix } from "@/lib/api";
 import type { Level } from "@/lib/features";
 import { useSubmit } from "@/lib/use-submit";
+import { Select } from "@/components/inputs";
 
 type Role = Matrix["roles"][number];
 type Feature = Matrix["features"][number];
@@ -64,17 +65,16 @@ function GrantCell({ label, level, locked, onPick }: CellProps) {
       </span>
     );
   return (
-    <select
+    <Select
       name={label}
-      autoComplete="off"
       aria-label={label}
       value={level ?? ""}
-      onChange={(e) => onPick(e.target.value === "" ? null : (e.target.value as Level))}
+      onValue={(v) => onPick(v === "" ? null : (v as Level))}
     >
       <option value="">{t("none")}</option>
       <option value="VIEW">{t("VIEW")}</option>
       <option value="EDIT">{t("EDIT")}</option>
-    </select>
+    </Select>
   );
 }
 

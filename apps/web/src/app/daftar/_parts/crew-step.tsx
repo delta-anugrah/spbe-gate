@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CompanySelect } from "@/components/company-select";
-import { TextInput } from "@/components/inputs";
+import { Select, TextInput } from "@/components/inputs";
 import { type Company, type Crew, edge, type FaceDraft, type Role } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
@@ -34,16 +34,10 @@ function RoleCompany({ role, setRole, company, setCompany, fitting }: RoleCompan
   const t = useTranslations("register");
   return (
     <div className="row">
-      <select
-        name="role"
-        autoComplete="off"
-        aria-label={t("role")}
-        value={role}
-        onChange={(e) => setRole(e.target.value as Role)}
-      >
+      <Select name="role" aria-label={t("role")} value={role} onValue={(v) => setRole(v as Role)}>
         <option value="AMT">{t("roleAmt")}</option>
         <option value="DRIVER">{t("roleDriver")}</option>
-      </select>
+      </Select>
       <CompanySelect
         label={t("company")}
         company={company}

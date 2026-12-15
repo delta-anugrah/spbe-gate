@@ -7,8 +7,9 @@ import { FormDialog } from "@/components/form-dialog";
 import { edge, type RoleRow, type Staff, type StaffListed } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
-import { RoleOptions } from "./add-staff";
+import { roleOptions } from "./add-staff";
 import type { NoticeText } from "@/components/notice";
+import { Select } from "@/components/inputs";
 
 interface ChangeRoleProps {
   staff: StaffListed;
@@ -39,15 +40,9 @@ export function ChangeRole(props: ChangeRoleProps) {
       onSubmit={() => void save()}
       onClose={props.onClose}
     >
-      <select
-        name="role"
-        autoComplete="off"
-        aria-label={t("role")}
-        value={role}
-        onChange={(e) => setRole(e.target.value)}
-      >
-        <RoleOptions roles={props.roles} />
-      </select>
+      <Select name="role" aria-label={t("role")} value={role} onValue={(v) => setRole(v)}>
+        {roleOptions(props.roles)}
+      </Select>
     </FormDialog>
   );
 }

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
-import { DateInput, NumberInput } from "@/components/inputs";
+import { DateInput, NumberInput, Select } from "@/components/inputs";
 import { edge, type Vehicle } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 import type { NoticeText } from "@/components/notice";
@@ -48,15 +48,10 @@ function DetailFields({ f, vehicle, kir }: { f: DetailsForm; vehicle: Vehicle; k
     <>
       <label className="field">
         <span className="label">{t("status")}</span>
-        <select
-          name="status"
-          autoComplete="off"
-          value={f.status}
-          onChange={(e) => f.setStatus(e.target.value as Vehicle["status"])}
-        >
+        <Select name="status" value={f.status} onValue={(v) => f.setStatus(v as Vehicle["status"])}>
           <option value="ACTIVE">{t("statusActive")}</option>
           <option value="BLOCKED">{t("blocked")}</option>
-        </select>
+        </Select>
       </label>
       {kir && (
         <label className="field">

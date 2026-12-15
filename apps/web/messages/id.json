@@ -947,6 +947,13 @@
     "next": "Halaman berikutnya",
     "noMatch": "Tidak ada yang cocok dengan “{query}”."
   },
+  "calendar": {
+    "pick": "Pilih tanggal",
+    "prevMonth": "Bulan sebelumnya",
+    "nextMonth": "Bulan berikutnya",
+    "today": "Hari ini",
+    "clear": "Kosongkan"
+  },
   "load": {
     "tank": {
       "title": "Skid tank",
