@@ -32,6 +32,8 @@ REQUIRED = {  # SPEC-EDGE §9 but offline_then_sync, which comes with the sync (
     "barrier_close_blocked_by_loop",
     "focus_in_no_document",  # the gate alone (gate_settings off), 2026-12-07
     "focus_exit_no_unloading",
+    "rfid_in_vehicle_inside_ignored",  # a tag on the wrong side of the gate, 2026-12-15
+    "rfid_out_vehicle_outside_ignored",
 }
 
 

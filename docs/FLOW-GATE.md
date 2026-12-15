@@ -29,7 +29,7 @@ Menu yang "disembunyikan" juga tertutup lewat URL dan API-nya untuk semua role k
 
 ![Alur gate masuk](img/gate-masuk.drawio.svg)
 
-1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama.
+1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama. Antena IN dan OUT berdekatan: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur masuk yang kosong, dan tag kendaraan di luar tidak memulai lintasan di lajur keluar yang kosong.
 2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru kendaraan itu.
 3. Gate keeper mencentang APD.
 4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.

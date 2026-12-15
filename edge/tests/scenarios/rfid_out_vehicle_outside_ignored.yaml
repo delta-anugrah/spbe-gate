@@ -1,0 +1,13 @@
+name: rfid_out_vehicle_outside_ignored
+site: SPBE-DEMO
+lane: OUT-1
+seed: fixtures/seed_basic.yaml
+steps:
+  # a truck queueing at IN, outside the SPBE, near the OUT antenna: the OUT lane does not count it
+  - { at: 0.0, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -50 } }
+  - { at: 3.0, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+expect:
+  final_state: IDLE
+  barrier_opened: false
+  outcome: null
+  holds: []
