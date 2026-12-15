@@ -88,7 +88,7 @@ Baca task di `docs/TASKS.md`; orchestrator/sync: test/skenario dulu; `make check
 - `write-adr`: a decision with lasting impact.
 - `new-module`: scaffold a new module.
 - `new-worktree`: a second Claude session on this repo, in its own folder and branch.
-- `setup-pc-spbe`: build the installer, then install, activate and check a PC SPBE and its tablet, then add its RFID readers on the web page Reader RFID and install the app on the tablet (PWA) (also a tablet test through a Mac before the mini PC is there).
+- `setup-pc-spbe`: build the installer, then install, activate and check a PC SPBE and its tablet, then add its RFID readers on the web page Perangkat (tab Reader RFID) and install the app on the tablet (PWA) (also a tablet test through a Mac before the mini PC is there).
 - `local-app-qa`: run the built web app and a test edge (photo camera) and check flows in your own headless Chrome (a face registration end to end needs `face.liveness: none`: photos cannot turn the head).
 - `template-update`: pull a new template version into this repo.
 - `write-skill`: capture a repeated procedure as a skill.

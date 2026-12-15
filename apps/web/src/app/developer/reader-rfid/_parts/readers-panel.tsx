@@ -5,13 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import { ReaderPick, RfidReads, useRfidLive } from "@/components/rfid-reads";
-import { Shell } from "@/components/shell";
 import { type ReaderLive, type RfidReader, rfid, type RfidSetup } from "@/lib/rfid";
 import { useReasonText } from "@/lib/reasons";
 
-import { ReaderFormDialog } from "./_parts/reader-form";
-import { ReaderList } from "./_parts/reader-list";
-import { SimTag } from "./_parts/sim-tag";
+import { ReaderFormDialog } from "./reader-form";
+import { ReaderList } from "./reader-list";
+import { SimTag } from "./sim-tag";
 
 interface LiveProps {
   readers: RfidReader[];
@@ -43,8 +42,8 @@ function LiveTags({ readers, live, onError }: LiveProps) {
   );
 }
 
-/** Reader RFID (Developer only): the readers at the gate and at the desk, used by the edge within seconds of a save. */
-export default function RfidReadersPage() {
+/** Perangkat's tab Reader RFID (Developer only): the readers at the gate and at the desk, used by the edge within seconds of a save. */
+export function ReadersPanel() {
   const t = useTranslations("rfidReaders");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
@@ -65,8 +64,9 @@ export default function RfidReadersPage() {
   }
 
   return (
-    <Shell view="devRfid" title={t("title")} subtitle={t("subtitle")}>
+    <>
       <Notice text={notice} />
+      <p className="muted">{t("subtitle")}</p>
       <ReaderList
         readers={setup.readers}
         live={live?.readers ?? []}
@@ -86,6 +86,6 @@ export default function RfidReadersPage() {
           onClose={() => setEditing(null)}
         />
       )}
-    </Shell>
+    </>
   );
 }

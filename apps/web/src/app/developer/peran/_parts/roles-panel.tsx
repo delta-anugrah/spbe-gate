@@ -4,15 +4,14 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
-import { Shell } from "@/components/shell";
 import { edge, type RoleInfo, type RoleRow } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
-import { AddRole } from "./_parts/add-role";
-import { RoleList } from "./_parts/role-list";
+import { AddRole } from "./add-role";
+import { RoleList } from "./role-list";
 
-/** Peran (Developer only): the roles accounts can hold, and the prefix of their staff codes. */
-export default function RolesPage() {
+/** Peran & Akses's tab Peran (Developer only): the roles accounts can hold, and the prefix of their staff codes. */
+export function RolesPanel() {
   const t = useTranslations("rolesPage");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
@@ -35,8 +34,9 @@ export default function RolesPage() {
   }
 
   return (
-    <Shell view="devRoles" title={t("title")} subtitle={t("subtitle")}>
+    <>
       <Notice text={notice} />
+      <p className="muted">{t("subtitle")}</p>
       <RoleList
         roles={roles}
         reload={reload}
@@ -55,6 +55,6 @@ export default function RolesPage() {
           onClose={() => setAdding(false)}
         />
       )}
-    </Shell>
+    </>
   );
 }

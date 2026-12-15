@@ -5,9 +5,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan 18 halaman (14 operasional: Gate, Gate langsung,
-  Proses, Skid tank, Truk agen, Logbook, Uji Face ID, Daftar Face ID Driver, Plat, Perusahaan, Kendaraan,
-  Dokumen, Petugas, Akun; dan 4 menu Developer: Hak Akses, Peran, Setelan Gate, Aktivasi PC) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate langsung,
+  Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
+  Dokumen, Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
+  Kamera ANPR), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
@@ -50,7 +51,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Kunjungan ("Cek data masuk"), Cek keluar (hanya bila `exit_check` nyala), Gerbang ("Palang buka").
   Langkah Face ID Driver hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
-  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke /daftar (hanya bagi peran yang boleh
+  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke Face ID tab Daftar (`/?tab=daftar`; hanya bagi peran yang boleh
   membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE
   dan lajur, berbingkai hijau saat wajah cocok dan merah saat tidak; tombol kamera kecil di pojok kanan atas, ikon
   kamera dicoret saat mati. Panel kendaraan setinggi layar, panel simulasi di bawahnya. Saat lajur dimuat tampil logo PERTA PAS berdenyut (seperti bpt). Baris Dokumen hanya tampil bila cek dokumen nyala. Kotak wajah tanpa angka skor: kuning
@@ -72,14 +73,17 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   _Ulangi cek wajah_. Mode `enforcement: warn` mengubah masalah ringan jadi catatan dan lanjut.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).
-- **Reader RFID** (menu Developer): reader UHF gate (`driver: uhf_tcp`, mode TCP Server + Active) dan
+- **Reader RFID** (menu Developer > Perangkat, tab Reader RFID): reader UHF gate (`driver: uhf_tcp`, mode TCP Server + Active) dan
   antenanya diatur di halaman web, bukan di config. Antena diikat ke lajur, atau tanpa lajur = meja
   pendaftaran. Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
   dan tag yang terbaca 30 detik terakhir tampil langsung. Reader `sim` menerima tag ketikan untuk uji.
-- **Tag RFID** (menu Data Master, fitur `tag-rfid`): tempel tag di depan reader (meja pendaftaran), tag muncul
+- **Tag RFID** (Kendaraan, tab Tag RFID, fitur `tag-rfid`; dulu menu sendiri): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
   Panel **Cek tag**: ketik atau scan EPC untuk melihat kendaraan pemilik tag (plat, jenis, perusahaan); jalan tanpa reader.
-- **Kamera ANPR** (menu Developer, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
+  Di tab Kendaraan, aksi baris **Pasang tag** / Ganti tag membuka dialog: bacaan reader meja (tombol Pakai) atau
+  reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
+  tetapi punya kapasitas.
+- **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
@@ -132,12 +136,14 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Face ID
 
-- **Uji Face ID** (`/`, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
+- Satu menu **Face ID** (`/`, halaman awal) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, `/?tab=daftar`;
+  `/daftar` dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Uji.
+- **Uji Face ID** (tab Uji, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
 - Kamera wajah (Uji Face ID, Gate, Gate langsung): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
-- **Daftar** (/daftar/): wajah dulu, lalu data crew.
+- **Daftar** (tab Daftar): wajah dulu, lalu data crew.
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
      Face ID (wajahnya dicerminkan seperti kamera depan ponsel): 5 foto lurus diambil otomatis (lolos
      quality gate dan liveness), lalu toleh kiri dan kanan mengikuti panah, urutan acak (salah arah:
@@ -214,7 +220,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - SPA (penerimaan): milik satu skid tank, perusahaannya ikut kendaraan, LPG curah dalam kg.
 - LO (penyaluran): milik agen dan berlaku untuk semua trucknya (atau satu truck), tabung 3/5,5/12/50 kg.
-- DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal WIB.
+- DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal WIB. Sejak 2026-12-16 form Tambah dokumen
+  hanya menawarkan SPA dan LO; API masih menerima kelimanya dan dokumen lama tetap tampil.
 - Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Batalkan hanya
   untuk dokumen yang belum dipakai. Aturannya sama dengan yang dipakai gate untuk mencari dokumen.
 
@@ -235,9 +242,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Layar Petugas (/petugas): kolom Peran menampilkan nama role; pilihan role diambil dari tabel `roles` (Developer hanya
   muncul untuk Developer; fitur Petugas boleh membaca `GET /api/roles` untuk pilihan ini). Aksi "Ganti role" hanya tampil
   untuk Developer; Ganti PIN dan Nonaktifkan tidak ditawarkan pada akun Developer bila yang melihat bukan Developer.
-- Menu Developer (hanya Developer): **Hak Akses** (/developer/hak-akses), tabel fitur × role, tiap sel Tidak ada / Lihat /
+- Menu Developer (hanya Developer): **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
+  lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
   Ubah; kolom Developer dan baris Hak Akses, Peran, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
-  untuk semua perubahan. **Peran** (/developer/peran): daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
+  untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
 - **Setelan Gate** (/developer/setelan-gate, hanya Developer): enam saklar "Cek dokumen SPA / LO" (`doc_check`),
@@ -246,11 +254,11 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   sudah terpasang" (`live_gate`, menampilkan menu Gate langsung), mati bawaan kecuali tukar tag (nyala, migrasi 0009); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,
-  GR/GI di Logbook, KIR di Kendaraan. Bagian **Halaman** (2026-12-15, migrasi 0012 `disabled_features`, GET/PUT
-  /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per halaman non-Developer; halaman yang dimatikan ditolak untuk
+  GR/GI di Logbook, KIR di Kendaraan. **Halaman** (2026-12-15, sejak 2026-12-16 tab di Peran & Akses; migrasi 0012 `disabled_features`, GET/PUT
+  /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per fitur non-Developer (halaman gabungan: satu per tab); halaman yang dimatikan ditolak untuk
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
   Dokumen, Proses dan Gate langsung terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate`, yang
-  kini juga menutup URL dan API-nya. Uji Face ID tidak bisa dimatikan: halamannya `/`, yang selalu terbuka. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
+  kini juga menutup URL dan API-nya. Uji Face ID tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
 - **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
   `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;

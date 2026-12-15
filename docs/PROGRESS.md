@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web · Menu digabung, Pasang tag, dokumen SPA/LO (branch fix/ui-uji-2-b)
+
+**1. Result**
+
+- Menu digabung jadi halaman bertab (`apps/web/src/components/tabs.tsx`, `?tab=`): Face ID `/` (Uji, Daftar), Kendaraan (Kendaraan, Tag RFID), Developer > Peran & Akses (Peran, Hak Akses, Halaman dari Setelan Gate), Developer > Perangkat (Reader RFID, Kamera ANPR). Alamat lama dialihkan di `next.config.ts`.
+- Kode fitur tidak berubah (tanpa migrasi): halaman gabungan terbuka bila role memegang salah satu fiturnya, tab hanya untuk fitur yang dipegang. Fitur `kendaraan` kini juga membaca reader RFID (dialog Pasang tag).
+- Halaman (saklar per fitur) kini dari `features.<code>`, termasuk Uji Face ID yang dulu tampil padahal tidak bisa dimatikan.
+- Tambah kendaraan: kolom kapasitas (`POST /api/vehicles` menerima `capacity`), tanpa kolom EPC. Aksi baris Pasang tag membuka dialog bacaan reader meja + kolom untuk reader USB (keyboard).
+- Dokumen: form hanya SPA dan LO; DO/SPP/BPPK lama tetap tampil, API tetap menerima.
+- Docs: SPEC-EDGE (Auth, RFID, ANPR, tabel API), STATUS, DEVELOPMENT, skill setup-pc-spbe, deploy/pc-spbe/README, CLAUDE.md.
+
+**2. Tests**
+
+| Check                                               | Result                                                     |
+| --------------------------------------------------- | ---------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`, `make web-build`     | pass                                                       |
+| `pnpm exec vitest run --exclude "**/*.int.test.ts"` | 380 pass, 1 fail (`packages/core` ssrf DNS, tidak terkait) |
+| `vehicles.int.test.ts` (kapasitas saat tambah), e2e | not run: butuh DB / `make e2e`                             |
+
+**Decisions**
+
+- Face ID tetap di `/` (bukan `/face-id`): `/` selalu terbuka dan jadi cadangan `firstPage`; pindah ke `/face-id` bisa membuat redirect berputar bagi role tanpa fitur.
+
 ## 2026-12-16 · web+edge · Perbaikan UI dari uji lokal Abel (branch fix/ui-uji-2026-12-15)
 
 **1. Result**

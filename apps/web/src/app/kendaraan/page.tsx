@@ -5,14 +5,18 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
+import { Tabs } from "@/components/tabs";
 import { type Company, edge, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
+import { TagPanel } from "@/app/tag-rfid/_parts/tag-panel";
 
 import { AddVehicle } from "./_parts/add-vehicle";
 import { EditVehicle } from "./_parts/edit-vehicle";
+import { TagDialog } from "./_parts/tag-dialog";
 import { VehicleList } from "./_parts/vehicle-list";
 
-type Form = "add" | Vehicle; // the open modal: a new vehicle, or this vehicle's details
+// the open modal: a new vehicle, this vehicle's details, or a tag for it
+type Form = "add" | Vehicle | { tag: Vehicle };
 
 /** The vehicles and the companies they can belong to; `onError` must be stable (it runs the load). */
 function useVehiclesData(onError: (e: unknown) => void) {
@@ -47,38 +51,40 @@ interface VehicleFormProps {
 /** The open modal; `onDone` gets what to tell the user once it saved. */
 function VehicleForm({ form, companies, kir, notice, onError, onDone, onClose }: VehicleFormProps) {
   const t = useTranslations("vehicles");
-  if (form !== "add") {
+  if (form === "add")
     return (
-      <EditVehicle
-        vehicle={form}
-        kir={kir}
+      <AddVehicle
+        companies={companies}
         notice={notice}
-        onSaved={(v) => onDone(t("detailsSaved", { plate: v.plate }))}
-        onCancel={onClose}
+        onSaved={(v) => onDone(t("savedNoTag", { plate: v.plate }))}
         onError={onError}
+        onClose={onClose}
       />
     );
-  }
-  const savedText = (v: Vehicle) => {
-    const tag = v.tags.find((x) => x.status === "ACTIVE");
-    return tag
-      ? t("savedWithTag", { plate: v.plate, epc: tag.epc })
-      : t("savedNoTag", { plate: v.plate });
-  };
+  if ("tag" in form)
+    return (
+      <TagDialog
+        vehicle={form.tag}
+        notice={notice}
+        onSaved={(v) => onDone(t("tagSaved", { plate: v.plate }))}
+        onError={onError}
+        onClose={onClose}
+      />
+    );
   return (
-    <AddVehicle
-      companies={companies}
+    <EditVehicle
+      vehicle={form}
+      kir={kir}
       notice={notice}
-      onSaved={(v) => onDone(savedText(v))}
+      onSaved={(v) => onDone(t("detailsSaved", { plate: v.plate }))}
+      onCancel={onClose}
       onError={onError}
-      onClose={onClose}
     />
   );
 }
 
-/** Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
-export default function VehiclesPage() {
-  const t = useTranslations("vehicles");
+/** Kendaraan's tab Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
+function VehiclesPanel() {
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [form, setForm] = useState<Form | null>(null);
@@ -97,7 +103,7 @@ export default function VehiclesPage() {
   }
 
   return (
-    <Shell view="vehicles" title={t("title")} subtitle={t("subtitle")}>
+    <>
       <Notice text={notice} />
       <VehicleList
         vehicles={vehicles}
@@ -106,6 +112,7 @@ export default function VehiclesPage() {
         onNotice={setNotice}
         onAdd={() => open("add")}
         onEdit={open}
+        onTag={(v) => open({ tag: v })}
       />
       {form && (
         <VehicleForm
@@ -118,6 +125,27 @@ export default function VehiclesPage() {
           onClose={() => setForm(null)}
         />
       )}
+    </>
+  );
+}
+
+/** Kendaraan: tab Kendaraan (the list) and tab Tag RFID (check a tag, register one from the desk reader; /tag-rfid redirects here). */
+export default function VehiclesPage() {
+  const t = useTranslations("vehicles");
+  return (
+    <Shell view="vehicles" title={t("title")} subtitle={t("subtitle")}>
+      <Tabs
+        label={t("title")}
+        tabs={[
+          {
+            id: "kendaraan",
+            label: t("tabs.list"),
+            feature: "kendaraan",
+            content: <VehiclesPanel />,
+          },
+          { id: "tag", label: t("tabs.tag"), feature: "tag-rfid", content: <TagPanel /> },
+        ]}
+      />
     </Shell>
   );
 }
