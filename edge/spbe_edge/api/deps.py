@@ -12,6 +12,7 @@ from spbe_edge.clock import Clock, SystemClock
 from spbe_edge.config import Settings
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
+from spbe_edge.devices.rfid_readers import RfidReaders
 from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
@@ -34,6 +35,10 @@ class Services:
     lanes: dict[str, LaneController] = field(default_factory=dict)  # by lane id, once started
     tasks: list[asyncio.Task[None]] = field(default_factory=list)  # the lanes and their services
     io: dict[str, ModbusTcpIoModule] = field(default_factory=dict)  # by module id, once started
+    rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "rfid", RfidReaders(self.sessions, self.bus, self.clock))
 
 
 def _services(request: Request) -> Services:

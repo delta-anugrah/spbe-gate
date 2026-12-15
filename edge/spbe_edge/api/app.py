@@ -12,7 +12,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, face, lanes
+from spbe_edge.api import anpr, face, lanes, rfid
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -61,6 +61,7 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
     app.include_router(face.router, prefix="/api")
     app.include_router(anpr.router, prefix="/api")
     app.include_router(lanes.router, prefix="/api")
+    app.include_router(rfid.router, prefix="/api")
     return app
 
 

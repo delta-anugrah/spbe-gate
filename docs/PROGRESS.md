@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · edge+web · Reader RFID dan Tag RFID dari halaman web (branch feat/rfid-anpr-camera)
+
+**1. Result**
+
+- Driver reader UHF gate `uhf_tcp` (`edge/spbe_edge/devices/rfid_uhf.py`, dari kode riset read_tags.py di luar repo): mode TCP Server + Active, edge hanya mendengar, sambung ulang tiap 2 s.
+- Reader dan antena di database (migrasi 0010, ADR 0003), bukan di config: edge membaca tiap 5 s dan menyambung, memutus, atau mengikat ulang antena ke lajur tanpa restart (`edge/spbe_edge/devices/rfid_readers.py`). Config lama dengan `rfid` tetap dimuat (diabaikan, ada peringatan); `deploy/pc-spbe/pasang.sh` tidak lagi menanyakan reader.
+- Halaman **Reader RFID** (Developer): tambah, ubah, hapus reader, antena ke lajur atau meja pendaftaran, status dan tag 30 s terakhir langsung, uji tag untuk reader `sim`.
+- Halaman **Tag RFID** (Data Master, fitur `tag-rfid`): tag dari reader didaftarkan ke kendaraan.
+- Docs: SPEC-EDGE §3.2, §3.3, §7 dan contoh config, ADR 0003, OPEN_QUESTIONS #21, STATUS, TODO T-8, skill `setup-pc-spbe`.
+
+**2. Tests**
+
+| Check                                         | Result                                                                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| edge: ruff, ruff format --check, mypy         | pass                                                                                                                  |
+| edge: pytest                                  | pass: 424; fail: 2 bawaan Windows (`test_pasang` input `\r\n`, `test_serah[mode]`)                                    |
+| `pnpm run lint`, web `tsc --noEmit`, prettier | pass                                                                                                                  |
+| `vitest --project web`                        | pass: 183                                                                                                             |
+| `make test-web-db`                            | pass: 86 (reader 2); fail: `apps/web/tools/tls-proxy.int.test.ts` (bash `deploy/pc-spbe/tls.sh` di Windows, dari dev) |
+| local-app-qa (reader `sim` di halaman)        | not run                                                                                                               |
+
+**3. Needed from you**
+
+- [ ] Uji dengan reader asli: tambah reader `uhf_tcp` di Reader RFID, cek nomor antena dan RSSI (OQ #21), lalu daftar tag di Tag RFID.
+
+**4. Next**
+
+- ANPR dari kamera CCTV (bagian kedua permintaan ini).
+
 ## 2026-12-15 · deploy, claude · skill setup-pc-spbe dan skrip cek PC SPBE
 
 **1. Result**

@@ -134,22 +134,18 @@ tanya_host() {  # tanya_host <var> <prompt> [<default>]: an IP or host name
 
 # Same address = one shared reader or module (next antenna or coil); parallel arrays as bash 3.2 has no maps.
 DEV_JENIS=() DEV_ALAMAT=() DEV_ID=() DEV_BARIS=() DEV_BERIKUT=()
-LALU_rfid="" LALU_io="" LANES=""  # LALU_*: the previous lane device as host:port, "sim" or empty
+LALU_io="" LANES=""  # LALU_io: the previous lane module as host:port, "sim" or empty
 
-cari_perangkat() {  # cari_perangkat <rfid|io> <host:port>: prints its index, or nothing
+cari_perangkat() {  # cari_perangkat io <host:port>: prints its index, or nothing
   local i
   for ((i = 0; i < ${#DEV_ID[@]}; i++)); do
     if [ "${DEV_JENIS[$i]}" = "$1" ] && [ "${DEV_ALAMAT[$i]}" = "$2" ]; then echo "$i"; return; fi
   done
 }
 
-perangkat() {  # perangkat <rfid|io> <lane>: sets PAKAI (device id) and NOMOR (antenna, or barrier coil), LOOP for io
+perangkat() {  # perangkat io <lane>: sets PAKAI (module id), NOMOR (barrier coil) and LOOP (loop input)
   local jenis="$1" h port unit i nama port_awal awal lalu hl pil opsi
-  if [ "$jenis" = rfid ]; then
-    nama="RFID reader (pembaca stiker kendaraan)"; port_awal=8888; awal=1; lalu="$LALU_rfid"
-  else
-    nama="Modul IO (pembuka palang dan sensor loop)"; port_awal=502; awal=0; lalu="$LALU_io"
-  fi
+  nama="Modul IO (pembuka palang dan sensor loop)"; port_awal=502; awal=0; lalu="$LALU_io"
   hl=""
   [ -z "$lalu" ] || [ "$lalu" = sim ] || hl="${lalu%:*}"
   while :; do
@@ -169,7 +165,7 @@ perangkat() {  # perangkat <rfid|io> <lane>: sets PAKAI (device id) and NOMOR (a
     cek_jangkau "$h" "$port" && break
   done
   if [ "$h" = sim ]; then lalu=sim; else lalu="$h:$port"; fi
-  if [ "$jenis" = rfid ]; then LALU_rfid="$lalu"; else LALU_io="$lalu"; fi
+  LALU_io="$lalu"
   i="$(cari_perangkat "$jenis" "$h:$port")"
   if [ -z "$i" ]; then
     i=${#DEV_ID[@]}
@@ -177,12 +173,8 @@ perangkat() {  # perangkat <rfid|io> <lane>: sets PAKAI (device id) and NOMOR (a
     DEV_ALAMAT[i]="$h:$port"
     DEV_ID[i]="$jenis-$(( $(printf '%s\n' "${DEV_JENIS[@]}" | grep -cx "$jenis") ))"
     DEV_BERIKUT[i]=$awal
-    if [ "$h" = sim ] && [ "$jenis" = rfid ]; then
-      DEV_BARIS[i]="    - { id: ${DEV_ID[i]}, driver: sim, host: 127.0.0.1, port: 1 }"
-    elif [ "$h" = sim ]; then
+    if [ "$h" = sim ]; then
       DEV_BARIS[i]="    - { id: ${DEV_ID[i]}, driver: sim, host: 127.0.0.1, port: 1, unit: 1 }"
-    elif [ "$jenis" = rfid ]; then
-      DEV_BARIS[i]="    - { id: ${DEV_ID[i]}, driver: chainway_ur4, host: $h, port: $port }"
     else
       tanya_angka unit "    ID unit Modbus (tertulis di modul, biasanya 1)" 1 0 255
       DEV_BARIS[i]="    - { id: ${DEV_ID[i]}, driver: modbus_tcp, host: $h, port: $port, unit: $unit }"
@@ -193,8 +185,6 @@ perangkat() {  # perangkat <rfid|io> <lane>: sets PAKAI (device id) and NOMOR (a
   LOOP="$NOMOR"
   if [ "$h" = sim ]; then
     :  # a simulated device has no plugs to ask about
-  elif [ "$jenis" = rfid ]; then
-    tanya_angka NOMOR "    Nomor colokan antena (ANT1 = 1, ANT2 = 2, dst.)" "$NOMOR" 1 64
   else
     echo "    Nomor di modul dihitung dari 0: \"Relay 1\" dan \"DI1\" = 0, \"Relay 2\" dan \"DI2\" = 1, dst."
     tanya_angka NOMOR "    Nomor relay pembuka palang" "$NOMOR" 0 255
@@ -203,7 +193,7 @@ perangkat() {  # perangkat <rfid|io> <lane>: sets PAKAI (device id) and NOMOR (a
   DEV_BERIKUT[i]=$(( NOMOR + 1 ))
 }
 
-baris_perangkat() {  # baris_perangkat <rfid|io>: the YAML list lines of that kind
+baris_perangkat() {  # baris_perangkat io: the YAML list lines of that kind
   local i
   for ((i = 0; i < ${#DEV_ID[@]}; i++)); do
     [ "${DEV_JENIS[$i]}" != "$1" ] || printf '%s\n' "${DEV_BARIS[$i]}"
@@ -241,8 +231,6 @@ tambah_lajur() {  # tambah_lajur <IN|OUT> <n>
   local id="$1-$2" anpr wajah wajib=false
   echo
   echo "  -- Jalur $id ($([ "$1" = IN ] && echo masuk || echo keluar)) --"
-  perangkat rfid "$id"
-  local rfid="{ reader: $PAKAI, antenna: $NOMOR, min_rssi: -65 }"
   perangkat io "$id"
   local io="{ module: $PAKAI, barrier_coil: $NOMOR, loop_input: $LOOP }"
   kamera anpr "Kamera plat nomor" "Belum ada (simulasi)"
@@ -255,7 +243,6 @@ tambah_lajur() {  # tambah_lajur <IN|OUT> <n>
   LANES+="  - id: $id
     direction: $1
     purpose: MIXED
-    rfid: $rfid
     anpr_camera: $anpr
     face_camera: $wajah
     io: $io
@@ -277,9 +264,9 @@ tulis_config() {  # tulis_config <file>: asks every lane and device, writes the 
   for ((i = 1; i <= masuk; i++)); do tambah_lajur IN "$i"; done
   for ((i = 1; i <= keluar; i++)); do tambah_lajur OUT "$i"; done
   # other template sections stay; ENVIRON (not -v) so a backslash in a camera URL is not read as an escape
-  BARU_LANES="$LANES" BARU_RFID="$(baris_perangkat rfid)" BARU_IO="$(baris_perangkat io)" awk '
-    /^lanes:/ { printf "lanes:\n%s\ndevices:\n  rfid_readers:\n%s\n  io_modules:\n%s\n\n",
-                ENVIRON["BARU_LANES"], ENVIRON["BARU_RFID"], ENVIRON["BARU_IO"]; skip = 1; next }
+  BARU_LANES="$LANES" BARU_IO="$(baris_perangkat io)" awk '
+    /^lanes:/ { printf "lanes:\n%s\ndevices:\n  io_modules:\n%s\n\n",
+                ENVIRON["BARU_LANES"], ENVIRON["BARU_IO"]; skip = 1; next }
     /^timeouts:/ { skip = 0 }
     !skip' "$TEMPLAT" > "$1"
 }
@@ -293,7 +280,7 @@ import yaml
 
 cfg = yaml.safe_load(open(sys.argv[1]))
 dev = cfg.get("devices") or {}
-alat = {d["id"]: d for k in ("rfid_readers", "io_modules") for d in dev.get(k) or []}
+alat = {d["id"]: d for d in dev.get("io_modules") or []}
 
 
 def nyata(d):
@@ -318,11 +305,11 @@ def kamera(k, kosong):
 
 baris = []
 for ln in cfg.get("lanes") or []:
-    r, io = ln.get("rfid") or {}, ln.get("io") or {}
-    rd, m = alat.get(r.get("reader")), alat.get(io.get("module"))
+    io = ln.get("io") or {}
+    m = alat.get(io.get("module"))
     masuk = ln.get("direction") == "IN"
     baris.append(f"  Jalur {ln.get('id')} ({'masuk' if masuk else 'keluar'})")
-    baris.append(f"    RFID          : {alamat(rd)}" + (f", antena {r.get('antenna')}" if nyata(rd) else ""))
+    baris.append("    RFID          : diatur di web, menu Developer > Reader RFID")
     palang = f" (unit {m.get('unit')}), relay {io.get('barrier_coil')}, input loop {io.get('loop_input')}"
     baris.append(f"    Palang & loop : {alamat(m)}" + (palang if nyata(m) else ""))
     baris.append(f"    Kamera plat   : {kamera(ln.get('anpr_camera'), 'tidak ada')}")

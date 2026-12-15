@@ -55,6 +55,19 @@ describe("who may do what", () => {
     }
   });
 
+  it("keeps the RFID readers for a Developer, the tag desk for whoever holds Tag RFID", () => {
+    const desk: Grants = { "tag-rfid": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", desk, "GET", "/api/rfid/readers")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", desk, "PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", desk, "POST", "/api/rfid-readers")).toBe(false);
+    const greedy: Grants = { "reader-rfid": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/reader-rfid")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/rfid/readers/RFID-001/sim")).toBe(
+      false,
+    );
+    expect(allowed("DEVELOPER", {}, "PUT", `/api/rfid-readers/${ID}`)).toBe(true);
+  });
+
   it("gives a Developer everything, whatever its grants", () => {
     expect(allowed("DEVELOPER", {}, "POST", "/api/roles")).toBe(true);
     expect(allowed("DEVELOPER", {}, "GET", "/developer/hak-akses")).toBe(true);

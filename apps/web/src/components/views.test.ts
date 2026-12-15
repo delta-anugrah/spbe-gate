@@ -33,6 +33,7 @@ describe("the sidebar's entries", () => {
     expect(group).toEqual([
       "/developer/hak-akses",
       "/developer/peran",
+      "/developer/reader-rfid",
       "/developer/setelan-gate",
       "/developer/aktivasi-pc",
     ]);

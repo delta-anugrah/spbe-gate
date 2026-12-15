@@ -19,7 +19,6 @@ lanes:
   - id: IN-1
     direction: IN # IN | OUT
     purpose: MIXED # RECEIVING | DISPATCH | MIXED (ditentukan dari tipe kendaraan)
-    rfid: { reader: ur4-1, antenna: 1, min_rssi: -65 }
     anpr_camera: { url: rtsp://user:pass@10.10.1.11/stream1, driver: rtsp }
     # kamera wajah: tablet = kamera depan tablet gate keeper (bawaan); atau rtsp / webcam
     face_camera: { url: tablet, driver: tablet }
@@ -30,15 +29,12 @@ lanes:
   - id: OUT-1
     direction: OUT
     purpose: MIXED
-    rfid: { reader: ur4-1, antenna: 2, min_rssi: -65 }
     anpr_camera: { url: rtsp://user:pass@10.10.1.21/stream1, driver: rtsp }
     face_camera: null
     io: { module: io-1, barrier_coil: 1, loop_input: 1 }
     face_required: false
 
 devices:
-  rfid_readers:
-    - { id: ur4-1, driver: chainway_ur4, host: 10.10.1.5, port: 8888 } # driver: sim untuk dev
   # modbus_tcp: edge baca loop dan pulse palang sendiri (cek dulu: python -m spbe_edge.devices.io_check).
   # sim: tanpa modul IO, loop dilapor manual dari halaman Gate (tombol Kendaraan datang/lewat). unit = Modbus unit/slave id.
   io_modules:

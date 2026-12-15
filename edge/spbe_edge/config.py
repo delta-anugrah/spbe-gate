@@ -1,9 +1,10 @@
 """Edge config: the YAML file from SPEC-EDGE §1, overridable by `SPBE_*` env vars (SPBE_DB__URL)."""
 
+import logging
 from collections import Counter
 from collections.abc import Hashable, Iterable
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
@@ -21,6 +22,9 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 
 Port = Annotated[int, Field(ge=1, le=65535)]
 Fraction = Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+log = logging.getLogger(__name__)
 
 
 class _Section(BaseModel):
@@ -59,12 +63,6 @@ class SerahConfig(_Section):
     token_file: str | None = None  # 0600 file holding 64 hex; None makes /v1/outbox answer 503
 
 
-class RfidBinding(_Section):
-    reader: str
-    antenna: PositiveInt
-    min_rssi: float
-
-
 class CameraConfig(_Section):
     url: str  # rtsp://... | webcam device index ("0") | image folder (file) | any name (tablet)
     driver: Literal["rtsp", "webcam", "file", "tablet"]
@@ -82,28 +80,33 @@ class IoBinding(_Section):
     loop_input: NonNegativeInt
 
 
+def _drop_moved(data: Any, key: str) -> Any:
+    """A config written before ADR 0003 still loads: its RFID part is ignored, with a warning."""
+    if isinstance(data, dict) and key in data:
+        log.warning("config %s ignored: RFID readers are set on the Reader RFID page", key)
+        return {k: v for k, v in data.items() if k != key}
+    return data
+
+
 class LaneConfig(_Section):
     id: str
     direction: Literal["IN", "OUT"]
     purpose: Literal["RECEIVING", "DISPATCH", "MIXED"]
-    rfid: RfidBinding
     anpr_camera: CameraConfig
     face_camera: CameraConfig | None = None
     io: IoBinding
     face_required: bool
+
+    @model_validator(mode="before")
+    @classmethod
+    def _rfid_moved(cls, data: Any) -> Any:
+        return _drop_moved(data, "rfid")
 
     @model_validator(mode="after")
     def _face_camera_when_required(self) -> Self:
         if self.face_required and self.face_camera is None:
             raise ValueError(f"lane {self.id}: face_required needs a face_camera")
         return self
-
-
-class RfidReaderConfig(_Section):
-    id: str
-    driver: Literal["chainway_ur4", "sim"]
-    host: str
-    port: Port
 
 
 class IoModuleConfig(_Section):
@@ -115,8 +118,12 @@ class IoModuleConfig(_Section):
 
 
 class DevicesConfig(_Section):
-    rfid_readers: list[RfidReaderConfig]
     io_modules: list[IoModuleConfig]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _readers_moved(cls, data: Any) -> Any:
+        return _drop_moved(data, "rfid_readers")
 
 
 class TimeoutsConfig(_Section):
@@ -192,18 +199,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_wiring(self) -> Self:
-        readers = [r.id for r in self.devices.rfid_readers]
         modules = [m.id for m in self.devices.io_modules]
         for lane in self.lanes:
-            if lane.rfid.reader not in readers:
-                raise ValueError(f"lane {lane.id}: unknown rfid reader {lane.rfid.reader!r}")
             if lane.io.module not in modules:
                 raise ValueError(f"lane {lane.id}: unknown io module {lane.io.module!r}")
-        _unique("rfid reader id", readers)
         _unique("io module id", modules)
         _unique("lane id", [lane.id for lane in self.lanes])
         # one lane per antenna/coil/loop: a shared coil would let one lane open another's barrier
-        _unique("lane (reader, antenna)", [(ln.rfid.reader, ln.rfid.antenna) for ln in self.lanes])
         _unique(
             "lane (module, barrier_coil)", [(ln.io.module, ln.io.barrier_coil) for ln in self.lanes]
         )

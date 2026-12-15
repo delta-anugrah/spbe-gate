@@ -48,7 +48,7 @@ def start_lanes(svc: Services) -> None:
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )
-    jobs = [*(c.run() for c in svc.lanes.values()), face.run()]
+    jobs = [*(c.run() for c in svc.lanes.values()), face.run(), svc.rfid.run()]
     if svc.anpr is not None:
         detector, ocr = svc.anpr
         jobs.append(AnprService(svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock).run())

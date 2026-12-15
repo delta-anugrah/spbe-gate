@@ -26,7 +26,10 @@
     "PAYLOAD_TOO_LARGE": "Permintaan terlalu besar.",
     "RATE_LIMITED": "Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.",
     "INTERNAL": "Terjadi kesalahan. Silakan coba lagi.",
-    "UNAVAILABLE": "Layanan sedang tidak tersedia. Silakan coba lagi nanti."
+    "UNAVAILABLE": "Layanan sedang tidak tersedia. Silakan coba lagi nanti.",
+    "UNKNOWN_LANE": "Lajur tidak ditemukan",
+    "RFID_READER_NOT_FOUND": "Reader tidak ditemukan",
+    "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik"
   },
   "shell": {
     "pages": "Halaman",
@@ -64,7 +67,9 @@
       "devGrants": "Hak Akses",
       "devRoles": "Peran",
       "devPcs": "Aktivasi PC",
-      "devGateSettings": "Setelan Gate"
+      "devGateSettings": "Setelan Gate",
+      "devRfid": "Reader RFID",
+      "rfidTags": "Tag RFID"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
@@ -956,5 +961,80 @@
     "save": "Simpan PIN",
     "saving": "Menyimpan…",
     "saved": "PIN diganti. Pakai PIN baru saat masuk berikutnya."
+  },
+  "rfidReaders": {
+    "title": "Reader RFID",
+    "subtitle": "Reader UHF di gate dan meja pendaftaran; perubahan dipakai edge dalam beberapa detik",
+    "listTitle": "Reader",
+    "count": "{count} reader",
+    "empty": "Belum ada reader. Tambah reader pertama.",
+    "addTitle": "Tambah reader",
+    "editTitle": "Ubah {code}",
+    "formHint": "Reader dalam mode TCP Server + Active. Antena tanpa lajur menjadi meja pendaftaran: tag di sana tidak memicu gate.",
+    "name": "Nama",
+    "namePlaceholder": "mis. Reader gate masuk",
+    "driver": "Driver",
+    "drivers": {
+      "uhf_tcp": "UHF TCP (reader gate)",
+      "sim": "Simulasi (tanpa alat)"
+    },
+    "host": "Alamat IP",
+    "port": "Port",
+    "enabled": "Aktif (edge menyambungkan reader ini)",
+    "antennas": "Antena",
+    "antenna": "Antena",
+    "lane": "Lajur",
+    "desk": "Meja pendaftaran",
+    "minRssi": "RSSI minimal (dBm)",
+    "addAntenna": "Tambah antena",
+    "removeAntenna": "Hapus antena {n}",
+    "repeated": "Antena {list} diisi lebih dari sekali",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "{code} disimpan",
+    "edit": "Ubah",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus {code}?",
+    "removeHint": "Edge memutus reader ini dalam beberapa detik.",
+    "removed": "{code} dihapus",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "address": "Alamat",
+      "status": "Status",
+      "antennas": "Antena"
+    },
+    "status": {
+      "connected": "Tersambung",
+      "off": "Nonaktif",
+      "starting": "Menyambung…",
+      "error": "Terputus: {error}"
+    },
+    "antennaTo": "Ant {n} → {to}",
+    "liveTitle": "Tag terbaca langsung",
+    "reader": "Reader",
+    "simTitle": "Uji tag (reader simulasi)",
+    "simEpc": "EPC tag",
+    "simSend": "Tempel tag"
+  },
+  "rfidTags": {
+    "title": "Tag RFID",
+    "subtitle": "Tempel tag di depan reader, lalu daftarkan ke kendaraan",
+    "reader": "Reader",
+    "noReader": "Belum ada reader aktif. Developer menambahkannya di menu Reader RFID.",
+    "pick": "Pilih kendaraan",
+    "register": "Daftar",
+    "registered": "Tag {epc} didaftarkan ke {plate}",
+    "owner": "Terdaftar: {plate}",
+    "readsTitle": "Tag di depan reader"
+  },
+  "rfidReads": {
+    "epc": "EPC",
+    "antenna": "Antena",
+    "rssi": "RSSI",
+    "count": "Jumlah",
+    "last": "Terakhir",
+    "ago": "{s} dtk lalu",
+    "empty": "Belum ada tag terbaca dalam 30 detik terakhir."
   }
 }

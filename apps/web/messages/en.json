@@ -26,7 +26,10 @@
     "PAYLOAD_TOO_LARGE": "The request is too large.",
     "RATE_LIMITED": "Too many requests. Please wait a moment and try again.",
     "INTERNAL": "Something went wrong. Please try again.",
-    "UNAVAILABLE": "The service is temporarily unavailable. Please try again soon."
+    "UNAVAILABLE": "The service is temporarily unavailable. Please try again soon.",
+    "UNKNOWN_LANE": "Lane not found",
+    "RFID_READER_NOT_FOUND": "Reader not found",
+    "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds"
   },
   "shell": {
     "pages": "Pages",
@@ -64,7 +67,9 @@
       "devGrants": "Permissions",
       "devRoles": "Roles",
       "devPcs": "PC activation",
-      "devGateSettings": "Gate Settings"
+      "devGateSettings": "Gate Settings",
+      "devRfid": "RFID readers",
+      "rfidTags": "RFID tags"
     },
     "account": "Account",
     "toDark": "Dark mode",
@@ -956,5 +961,80 @@
     "save": "Save PIN",
     "saving": "Saving…",
     "saved": "PIN changed. Use the new one next time you sign in."
+  },
+  "rfidReaders": {
+    "title": "RFID readers",
+    "subtitle": "UHF readers at the gate and at the registration desk; the edge uses a change within seconds",
+    "listTitle": "Readers",
+    "count": "{count} readers",
+    "empty": "No reader yet. Add the first one.",
+    "addTitle": "Add reader",
+    "editTitle": "Edit {code}",
+    "formHint": "The reader in TCP Server + Active mode. An antenna with no lane is a registration desk: a tag there never moves the gate.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Gate in reader",
+    "driver": "Driver",
+    "drivers": {
+      "uhf_tcp": "UHF TCP (gate reader)",
+      "sim": "Simulated (no device)"
+    },
+    "host": "IP address",
+    "port": "Port",
+    "enabled": "On (the edge connects this reader)",
+    "antennas": "Antennas",
+    "antenna": "Antenna",
+    "lane": "Lane",
+    "desk": "Registration desk",
+    "minRssi": "Least RSSI (dBm)",
+    "addAntenna": "Add antenna",
+    "removeAntenna": "Remove antenna {n}",
+    "repeated": "Antenna {list} is set more than once",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "{code} saved",
+    "edit": "Edit",
+    "remove": "Delete",
+    "confirmRemove": "Delete {code}?",
+    "removeHint": "The edge drops this reader within seconds.",
+    "removed": "{code} deleted",
+    "col": {
+      "code": "Code",
+      "name": "Name",
+      "address": "Address",
+      "status": "Status",
+      "antennas": "Antennas"
+    },
+    "status": {
+      "connected": "Connected",
+      "off": "Off",
+      "starting": "Connecting…",
+      "error": "Not connected: {error}"
+    },
+    "antennaTo": "Ant {n} → {to}",
+    "liveTitle": "Tags read now",
+    "reader": "Reader",
+    "simTitle": "Test tag (simulated reader)",
+    "simEpc": "Tag EPC",
+    "simSend": "Hold tag up"
+  },
+  "rfidTags": {
+    "title": "RFID tags",
+    "subtitle": "Hold a tag up to a reader, then register it to a vehicle",
+    "reader": "Reader",
+    "noReader": "No reader is on yet. A Developer adds one under RFID readers.",
+    "pick": "Pick a vehicle",
+    "register": "Register",
+    "registered": "Tag {epc} registered to {plate}",
+    "owner": "Registered: {plate}",
+    "readsTitle": "Tags at the reader"
+  },
+  "rfidReads": {
+    "epc": "EPC",
+    "antenna": "Antenna",
+    "rssi": "RSSI",
+    "count": "Count",
+    "last": "Last",
+    "ago": "{s} s ago",
+    "empty": "No tag read in the last 30 seconds."
   }
 }
