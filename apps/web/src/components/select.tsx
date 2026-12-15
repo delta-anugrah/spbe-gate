@@ -172,10 +172,7 @@ interface SelectProps {
   "aria-label"?: string;
 }
 
-/**
- * The app's one select: a field that opens a small list under it (the platform's own popup filled the screen on
- * Mac and Android). ARIA select-only combobox: arrows, Home/End, Enter, Escape and typing a name's first letters.
- */
+/** The app's one select (the native popup filled the screen on Mac and Android): an ARIA select-only combobox. */
 export function Select({ value, onValue, children, name, required, ...rest }: SelectProps) {
   const options = optionsOf(children);
   const current = String(value);

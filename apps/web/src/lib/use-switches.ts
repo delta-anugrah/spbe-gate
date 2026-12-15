@@ -5,9 +5,7 @@ import { useEffect, useState } from "react";
 import { edge, type Me } from "./api";
 import type { GateSwitches } from "./gate-settings";
 
-// The last /me of this page load: a page opened by a client-side link starts from it, so the
-// shell's menu and site code never blank between pages. Signing out loads /login afresh, which
-// drops it; forgetMe() clears it before that anyway.
+// The last /me of this page load, so the menu never blanks between pages; forgetMe() clears it on sign-out.
 let lastMe: Me | null = null;
 let pending: Promise<Me> | null = null;
 

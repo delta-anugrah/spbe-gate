@@ -51,7 +51,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Kunjungan ("Cek data masuk"), Cek keluar (hanya bila `exit_check` nyala), Gerbang ("Palang buka").
   Langkah Face ID Driver hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
-  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke Face ID tab Daftar (`/?tab=daftar`; hanya bagi peran yang boleh
+  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke Face ID tab Daftar (/?tab=daftar; hanya bagi peran yang boleh
   membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE
   dan lajur, berbingkai hijau saat wajah cocok dan merah saat tidak; tombol kamera kecil di pojok kanan atas, ikon
   kamera dicoret saat mati. Panel kendaraan setinggi layar, panel simulasi di bawahnya. Saat lajur dimuat tampil logo PERTA PAS berdenyut (seperti bpt). Baris Dokumen hanya tampil bila cek dokumen nyala. Kotak wajah tanpa angka skor: kuning
@@ -136,8 +136,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Face ID
 
-- Satu menu **Face ID** (`/`, halaman awal) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, `/?tab=daftar`;
-  `/daftar` dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Uji.
+- Satu menu **Face ID** (`/`, halaman awal) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, /?tab=daftar;
+  /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Uji.
 - **Uji Face ID** (tab Uji, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
 - Kamera wajah (Uji Face ID, Gate, Gate langsung): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
@@ -283,7 +283,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   skid tank diredupkan di mode gelap.
 - Tablet gate (Galaxy Tab A11), utamanya portrait (viewport CSS sekitar 533 x 837): menu samping jadi laci yang
   dibuka tombol hamburger di header (lebar 1100 px ke bawah, potret maupun landscape), menu akun (petugas, Keluar)
-  di kaki laci, header satu baris ringkas (judul, titik status, jam). Gate menaruh checklist dulu dan kamera wajah
+  di kaki laci, header satu baris ringkas yang menempel di atas (judul, titik merah hanya bila ada alat mati, jam). Gate menaruh checklist dulu dan kamera wajah
   paling atas saat cek wajah, baris tabel jadi kartu. Landscape (sekitar 1005 x 600 sampai 893 x 533) tetap jalan.
   Tombol di layar sentuh minimal 44 px. Dicek `e2e/tablet.spec.ts` (docs/DEVELOPMENT.md, Target tablet).
 
@@ -296,9 +296,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Web (`apps/web`): Next.js; data perusahaan, kendaraan, dokumen, Proses dan logbook lewat route handler
   dengan SQL langsung ke Postgres edge (`apps/web/src/server`), sisa /api diteruskan ke FastAPI. Tampilan mengikuti AutoGrade, font ikut
   di-bundle sehingga jalan tanpa internet.
-- Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master) yang bisa
-  diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`), header tetap terlihat saat
-  scroll dengan status database, kamera wajah, Palang & loop, Kamera plat dan RFID (tiga terakhir hanya bila ada yang diset) serta jam WIB. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
+- Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
+  diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci:
+  database, kamera wajah, Palang & loop, Kamera plat dan RFID (tiga terakhir hanya bila ada yang diset). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati dan jam WIB. Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.

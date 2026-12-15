@@ -12,8 +12,7 @@ import { forgetMe } from "@/lib/use-switches";
 
 import { ThemeToggle } from "./theme-toggle";
 
-// The header's right side: a red dot while a device is down, the time, the scheme switch and who
-// signed in; the devices' own lights sit in the menu (DeviceStatuses).
+// The header's right side: a red dot while a device is down; the lights themselves sit in the menu.
 const CLOCK_TICK_MS = 15_000;
 const HEALTH_POLL_MS = 10_000;
 
@@ -93,8 +92,7 @@ export function StaffMenu({ staff }: { staff: Me | null }) {
   );
 }
 
-// The last answer of this page load, so a page opened by a link shows it at once:
-// undefined before any answer, null when the last ask failed (the edge is down).
+// The last answer of this page load: undefined before any, null when the edge was down.
 let lastHealth: Health | null | undefined;
 const loadHealth = (): Promise<Health> =>
   edge.health().then(

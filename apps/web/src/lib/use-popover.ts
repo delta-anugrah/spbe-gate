@@ -19,10 +19,7 @@ function place(el: HTMLElement, at: HTMLElement, matchWidth: boolean) {
   el.style.maxHeight = `${spot.maxHeight}px`;
 }
 
-/**
- * A field and its popover="manual" element (the top layer: above a modal, never clipped by it), shown next to the
- * field while `open` and kept there on scroll and resize. A press outside both closes it.
- */
+/** A field and its top-layer popover (above a modal, never clipped), kept beside it; a press outside closes it. */
 export function usePopover(open: boolean, close: () => void, matchWidth = false) {
   const field = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
