@@ -51,6 +51,10 @@ for lane, ok in (e.get("cameras") or {}).items():
     print(("OK" if ok else "GAGAL") + f"|kamera wajah {lane}|" + ("siap" if ok else "tidak ada gambar (cek kabel, daya, dan URL kamera)"))
 for mod, ok in (e.get("io") or {}).items():
     print(("OK" if ok else "GAGAL") + f"|modul IO {mod}|" + ("tersambung" if ok else "tidak tersambung (cek kabel dan IP)"))
+for code, ok in (e.get("rfid") or {}).items():
+    print(("OK" if ok else "GAGAL") + f"|reader RFID {code}|" + ("tersambung" if ok else "tidak tersambung (cek kabel, daya, IP dan port)"))
+for code, ok in (e.get("anpr") or {}).items():
+    print(("OK" if ok else "GAGAL") + f"|kamera plat {code}|" + ("siap" if ok else "tidak ada gambar (cek kabel, daya, IP dan sandi kamera)"))
 PY
 )
 fi

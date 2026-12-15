@@ -5,6 +5,7 @@ closes a stream whose address changed; a lane with no camera there keeps its con
 import asyncio
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 from cryptography.exceptions import InvalidTag
@@ -18,6 +19,7 @@ from spbe_edge.devices.secrets import device_key, open_secret
 
 log = logging.getLogger(__name__)
 RELOAD_S = 5.0  # how soon a change saved on the page reaches the lanes
+STALE = timedelta(seconds=5)  # no new frame this long: the stream dropped, reconnecting
 
 
 def rtsp_url(host: str, port: int, username: str, password: str | None, channel: int) -> str:
@@ -70,6 +72,20 @@ class AnprCameras:
             source = self._cameras.get(cfg)  # opens the stream: the page shows whether it answers
             live = not isinstance(source, CaptureSource) or source.latest() is not None
             out.append(CameraStatus(code, lane, has_password, live))
+        return out
+
+    def health(self) -> dict[str, bool]:
+        """code -> live, for /health (polled by every page): never opens a stream. A stream opens at
+        a lane's first plate read or on the Kamera ANPR page; until then it is not known to be down.
+        An open one is live while it gave a frame within STALE (a drop leaves the old frame)."""
+        out: dict[str, bool] = {}
+        for code, cfg, _ in self._by_lane.values():
+            source = self._cameras.peek(cfg)
+            if not isinstance(source, CaptureSource):
+                out[code] = True
+                continue
+            frame = source.latest()  # an RTSP source has no idle_s: reading it opens nothing
+            out[code] = frame is not None and datetime.now(UTC) - frame[1] < STALE
         return out
 
     def _camera(self, cam: AnprCamera) -> tuple[str, CameraConfig, bool]:
