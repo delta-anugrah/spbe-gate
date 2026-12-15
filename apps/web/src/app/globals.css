@@ -2512,6 +2512,20 @@ th[aria-sort="descending"] .sort-icon .down {
     padding-top: 8px;
     text-align: right;
   }
+  .table.cards td.actions:empty {
+    display: none;
+  }
+  /* a row whose only action is the ⋯ menu: the menu in the card's top right corner, no empty line under the card */
+  .table.cards tr:has(> td.actions > .row-menu-button:first-child:nth-last-child(2)) {
+    position: relative;
+    padding-right: 56px;
+  }
+  .table.cards td.actions:has(> .row-menu-button:first-child:nth-last-child(2)) {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 0;
+  }
   .table.cards .reasons {
     min-width: 0;
   }
