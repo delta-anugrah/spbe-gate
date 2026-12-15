@@ -14,6 +14,7 @@ const DB_SPECS = [
   "**/setelan-gate.spec.ts",
   "**/logbook.spec.ts",
   "**/tablet.spec.ts",
+  "**/status-alat.spec.ts",
 ];
 // Desktop only: the fake agent holds one PC state; the tablet spec sets its own viewports.
 const ONE_PROJECT_SPECS = ["**/aktivasi-pc.spec.ts", "**/tablet.spec.ts"];

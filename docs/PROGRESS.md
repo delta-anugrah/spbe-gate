@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · edge+web · Lampu Kamera plat dan RFID di baris status (branch feat/status-alat)
+
+**1. Result**
+
+- `GET /api/health` menambah `rfid` (reader yang berjalan per kode: `connected`; sim selalu true) dan `anpr` (kamera Kamera ANPR per kode); salah satu mati membuat `status` `degraded`, seperti modul IO.
+- Kamera plat dianggap hidup bila stream-nya memberi frame dalam 5 s terakhir (`health()` di `edge/spbe_edge/devices/anpr_cameras.py`). Health tidak membuka stream: kamera yang belum dibuka (sebelum baca plat pertama atau halaman Kamera ANPR) dianggap hidup. `live` di GET /anpr/cameras tidak dipakai: ia membuka stream dan tetap true setelah stream putus (frame terakhir tertinggal).
+- Baris status di shell: lampu **Kamera plat** dan **RFID**, hanya bila ada satu yang diset; yang mati disebut kodenya ("terputus: RFID-002").
+- Docs: SPEC-EDGE §7 (baris GET /health).
+
+**2. Tests**
+
+| Check                                                                                | Result                                                                    |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `make test-edge`                                                                     | pass: 425, 11 dilewati                                                    |
+| `make check`                                                                         | fail: 1, `packages/core` ssrf.test.ts (DNS di Mac ini, bawaan)            |
+| `make dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                      |
+| `make e2e E2E_WEB_PORT=3411` (baru: `e2e/status-alat.spec.ts`)                       | pass: 44 (run sebelumnya `e2e/tablet.spec.ts` sekali timeout, lalu lulus) |
+
+**3. Needed from you**
+
+- [ ] Cek di gate: cabut kabel CCTV plat atau reader, lampu merah dengan kodenya dalam ±15 s.
+
+**4. Next**
+
+- Pertimbangkan membuka stream kamera plat sejak start (seperti kamera wajah RTSP), supaya lampu jujur sebelum truk pertama dan baca plat pertama tidak menunggu stream dibuka.
+
 ## 2026-12-15 · web · PWA tablet: manifest, ikon, splash, latar tidak ikut ter-scroll
 
 **1. Result**

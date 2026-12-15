@@ -189,6 +189,10 @@ class CameraRegistry:
             self._sources[key] = source
         return self._sources[key]
 
+    def peek(self, cfg: CameraConfig) -> FrameSource | None:
+        """The camera's source if something opened it already; never opens one (health)."""
+        return self._sources.get((cfg.driver, cfg.url))
+
     def drop(self, cfg: CameraConfig) -> None:
         """Close a camera no lane uses any more (its address changed on the Kamera ANPR page)."""
         source = self._sources.pop((cfg.driver, cfg.url), None)

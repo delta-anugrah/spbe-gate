@@ -1,0 +1,32 @@
+import { expect, test } from "./fixtures.ts";
+import { TEXT } from "./i18n.ts";
+import { type Account, signIn } from "./session.ts";
+
+test("the status row lights the plate cameras and RFID readers and names the ones down", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "STATUS_UJI" } });
+  expect(made.ok()).toBe(true);
+  await signIn(page, (await made.json()) as Account, "/akun"); // a page that asks the edge nothing else
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        status: "degraded",
+        db: true,
+        cameras: {},
+        anpr: { "ANPR-001": true },
+        rfid: { "RFID-001": true, "RFID-002": false },
+      },
+    }),
+  );
+  await page.reload();
+
+  const row = page.locator(".statuses");
+  const plate = row.locator(".status", { hasText: TEXT.shell.plateCamera });
+  const rfid = row.locator(".status", { hasText: TEXT.shell.rfidReader });
+  await expect(plate).toHaveClass(/\bok\b/);
+  await expect(rfid).toHaveClass(/\bdown\b/);
+  await expect(rfid).toContainText(TEXT.shell.downWhich.replace("{codes}", "RFID-002"));
+  await expect(rfid).not.toContainText("RFID-001");
+});

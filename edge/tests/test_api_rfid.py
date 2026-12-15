@@ -14,6 +14,7 @@ from test_rfid_readers import DESK_EPC, _reader
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
 from spbe_edge.config import load_config
+from spbe_edge.db import models as m
 from spbe_edge.devices.camera import CameraRegistry
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
@@ -53,6 +54,22 @@ async def test_a_tag_put_on_a_sim_reader_shows_in_its_reads(
     [reader] = readers
     assert (reader["code"], reader["connected"], reader["error"]) == ("RFID-001", True, None)
     assert [(r["epc"], r["antenna"], r["count"]) for r in reader["reads"]] == [(DESK_EPC, 4, 1)]
+
+
+async def test_health_lists_each_reader_and_one_not_connected_degrades_it(
+    edge: tuple[httpx.AsyncClient, Services], db: Sessions
+) -> None:
+    http, svc = edge
+    await _reader(db)  # sim: always connected
+    async with db() as s:  # a UHF reader nobody answers for (port 1 refuses)
+        s.add(m.RfidReader(code="RFID-002", name="Off", driver="uhf_tcp", host="127.0.0.1", port=1))
+        await s.commit()
+    await svc.rfid.reload()
+
+    health = (await http.get("/api/health")).json()
+
+    assert health["rfid"] == {"RFID-001": True, "RFID-002": False}
+    assert health["status"] == "degraded"
 
 
 async def test_only_a_running_sim_reader_takes_a_tag_and_only_a_tag(
