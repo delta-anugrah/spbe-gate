@@ -12,7 +12,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import func, select, text, update
@@ -27,6 +27,13 @@ KEEP = ("IN_USE", "CONSUMED")
 STUB_AT = datetime(2000, 1, 1, tzinfo=UTC)  # keep equal to migration 0013's outbox_isi_awal
 
 
+# Bounded like the columns: documents.qty is numeric(14, 3), and a time far from today would
+# overflow the driver's UTC conversion (a database error here would stall the whole pull).
+Moment = Annotated[
+    AwareDatetime, Field(ge=datetime(2000, 1, 1, tzinfo=UTC), le=datetime(2200, 1, 1, tzinfo=UTC))
+]
+
+
 class Change(BaseModel):
     field: str
     lama: Any = None
@@ -35,7 +42,7 @@ class Change(BaseModel):
 
 class Riwayat(BaseModel):
     id: uuid.UUID
-    at: AwareDatetime
+    at: Moment
     by_name: str = Field(max_length=140)
     origin: Literal["CLOUD", "GATE"]
     reason: str = Field(max_length=500)
@@ -44,18 +51,18 @@ class Riwayat(BaseModel):
 
 class Item(BaseModel):
     id: uuid.UUID
-    created_at: AwareDatetime
-    updated_at: AwareDatetime
-    deleted_at: AwareDatetime | None = None
+    created_at: Moment
+    updated_at: Moment
+    deleted_at: Moment | None = None
     type: Literal["SPA", "LO"]
     number: str = Field(min_length=1, max_length=50)
     company_id: uuid.UUID
     vehicle_id: uuid.UUID | None = None
-    qty: Decimal = Field(ge=0)
+    qty: Decimal = Field(ge=0, max_digits=14, decimal_places=3)
     uom: Literal["KG", "CYL"]
     product: str = Field(max_length=140)
-    valid_from: AwareDatetime
-    valid_to: AwareDatetime
+    valid_from: Moment
+    valid_to: Moment
     status: Literal["OPEN", "IN_USE", "CONSUMED", "CANCELLED"]
     erp_ref: str | None = Field(default=None, max_length=140)
     # display helpers: only used to name a missing company

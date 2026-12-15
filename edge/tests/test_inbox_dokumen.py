@@ -304,6 +304,11 @@ async def test_stub_company_has_the_sentinel_clock_and_is_never_resent(
     "bad",
     [
         {"qty": "-1"},
+        {"qty": "1e30"},
+        {"qty": "100000000000"},  # one digit past numeric(14, 3)
+        {"qty": "1.0005"},
+        {"valid_to": "9999-12-31T23:59:59-05:00"},
+        {"created_at": "0001-01-01T00:00:00+05:00"},
         {"number": "x" * 51},
         {"reason": "x" * 501},
         {"valid_to": (T0 - timedelta(days=1)).isoformat()},
