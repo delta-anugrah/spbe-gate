@@ -45,6 +45,9 @@
     "closeMenu": "Close menu",
     "down": "offline",
     "downWhich": "offline: {codes}",
+    "someDown": "A device is offline, see the menu",
+    "version": "Version {version}",
+    "toTop": "Back to top",
     "groups": {
       "operations": "Operations",
       "identify": "Identify",

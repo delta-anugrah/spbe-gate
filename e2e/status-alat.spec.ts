@@ -29,4 +29,6 @@ test("the status row lights the plate cameras and RFID readers and names the one
   await expect(rfid).toHaveClass(/\bdown\b/);
   await expect(rfid).toContainText(TEXT.shell.downWhich.replace("{codes}", "RFID-002"));
   await expect(rfid).not.toContainText("RFID-001");
+  // the header keeps only one red dot, named for screen readers
+  await expect(page.getByRole("img", { name: TEXT.shell.someDown })).toBeVisible();
 });

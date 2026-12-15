@@ -1,3 +1,4 @@
+import { loadProcessLoggerConfigOrDefaults } from "@spbe-gate/core";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -30,6 +31,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       lang={locale}
       data-sidebar={folded ? FOLDED : undefined}
       data-theme={theme === "system" ? undefined : theme}
+      // APP_VERSION at run time: the PC's installer sets it after `next build` (deploy/pc-spbe/install.sh)
+      data-version={loadProcessLoggerConfigOrDefaults().config.release.split("+")[0]}
     >
       <body className="antialiased">
         <Splash title={t("title")} />

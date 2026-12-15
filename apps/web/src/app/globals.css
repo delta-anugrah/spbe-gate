@@ -272,18 +272,74 @@ html[data-sidebar="folded"] {
   background: var(--panel2);
   color: var(--fg);
 }
-.nav-group {
+.nav-group,
+.nav-links {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+/* a group's name folds it shut (remembered on the device); the open page's group stays open */
 .group-name {
-  padding: 0 12px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
+  text-align: left;
   text-transform: uppercase;
+}
+.group-name:hover:not(:disabled) {
+  background: var(--panel2);
+  box-shadow: none;
+  color: var(--fg);
+  transform: none;
+}
+.group-name:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.sidebar .group-name svg {
+  width: 16px;
+  height: 16px;
+}
+.group-name:disabled svg {
+  visibility: hidden;
+}
+.nav-group[data-closed] .group-name svg {
+  transform: rotate(-90deg);
+}
+.nav-group[data-closed] .nav-links {
+  display: none;
+}
+/* the devices' lights, above the pages: one per line, the name beside its dot */
+.side-status .statuses {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  border-radius: 14px;
+}
+.side-status .status {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+.sidebar-foot {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+.app-version {
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 0.72rem;
 }
 .sidebar a {
   display: flex;
@@ -333,8 +389,14 @@ html[data-sidebar="folded"] {
     margin-left: 0;
   }
   html[data-sidebar="folded"] .brand-name,
-  html[data-sidebar="folded"] .group-name {
+  html[data-sidebar="folded"] .group-name,
+  html[data-sidebar="folded"] .side-status,
+  html[data-sidebar="folded"] .app-version {
     display: none;
+  }
+  /* no group names to unfold them by: every link shows */
+  html[data-sidebar="folded"] .nav-group[data-closed] .nav-links {
+    display: flex;
   }
   html[data-sidebar="folded"] .nav-group + .nav-group {
     padding-top: 12px;
@@ -356,6 +418,9 @@ html[data-sidebar="folded"] {
 @media (prefers-reduced-motion: no-preference) {
   .app {
     transition: grid-template-columns 0.18s ease;
+  }
+  .group-name svg {
+    transition: transform 0.15s ease;
   }
 }
 .menu-button,
@@ -425,7 +490,6 @@ html[data-sidebar="folded"] {
   }
   .drawer-staff {
     display: block;
-    margin-top: auto;
     padding-top: 14px;
     border-top: 1px solid var(--line);
   }
@@ -444,7 +508,7 @@ html[data-sidebar="folded"] {
   }
 }
 
-/* ---- header: where you are, the edge's health and the time; on a desktop it stays in view while scrolling ---- */
+/* ---- header: where you are, a red dot while a device is down, and the time; it stays in view while scrolling ---- */
 .topbar {
   position: sticky;
   top: 0;
@@ -527,6 +591,38 @@ html[data-sidebar="folded"] {
   background: var(--ok);
   box-shadow: 0 0 0 4px var(--ok-bg);
 }
+.health-alert {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+/* back to the top of a long page, bottom right, above the page's own content */
+.to-top {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 8px 20px rgba(2, 91, 176, 0.3);
+}
+.to-top svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .clock {
   display: inline-flex;
   align-items: center;
@@ -575,10 +671,9 @@ html[data-sidebar="folded"] {
   stroke-width: 2;
   stroke-linecap: round;
 }
-/* a tablet: one compact row (menu, title, health as dots, time, scheme) that scrolls away with the page */
+/* a tablet: one compact row (menu, title, the down dot, time, scheme), kept at the top while scrolling */
 @media (max-width: 1100px) {
   .topbar {
-    position: static;
     flex-wrap: nowrap;
     gap: 10px;
     margin-bottom: 12px;
@@ -617,27 +712,6 @@ html[data-sidebar="folded"] {
   .status-row {
     flex-wrap: nowrap;
     gap: 6px;
-  }
-  .statuses {
-    padding: 2px;
-  }
-  /* a working device is a green dot (its name stays for screen readers); one that is down says so in red */
-  .status {
-    min-height: 32px;
-    padding: 0 8px;
-    font-size: 0.78rem;
-  }
-  .status.ok {
-    position: relative;
-    gap: 0;
-  }
-  .status.ok .status-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .clock {
     min-width: 0;
