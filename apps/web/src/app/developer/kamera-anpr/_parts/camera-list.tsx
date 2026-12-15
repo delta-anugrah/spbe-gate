@@ -8,6 +8,8 @@ import { RowMenu } from "@/components/row-menu";
 import { type AnprCamera, anprCameras, type CameraLive } from "@/lib/anpr-cameras";
 import { useBusy } from "@/lib/use-busy";
 import { useTable } from "@/lib/use-table";
+import type { NoticeText } from "@/components/notice";
+import { rowOpen } from "@/lib/row-open";
 
 const COLUMNS = ["code", "name", "lane", "address", "status"] as const;
 const address = (c: AnprCamera) => `${c.host}:${c.port}`;
@@ -39,7 +41,7 @@ interface CameraRowProps {
 function CameraRow({ c, live, busy, onEdit, onRemove }: CameraRowProps) {
   const t = useTranslations("anprCameras");
   return (
-    <tr>
+    <tr {...rowOpen(onEdit)}>
       <td>
         <span className="epc">{c.code}</span>
       </td>
@@ -71,7 +73,7 @@ interface CameraListProps {
   cameras: AnprCamera[];
   live: CameraLive[];
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onAdd: () => void;
   onEdit: (camera: AnprCamera) => void;
 }

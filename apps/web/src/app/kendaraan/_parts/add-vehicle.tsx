@@ -10,6 +10,7 @@ import { PlateInput } from "@/components/plate-input";
 import { type Company, edge, type Vehicle, type VehicleType } from "@/lib/api";
 import { plateOk } from "@/lib/plate";
 import { useSubmit } from "@/lib/use-submit";
+import type { NoticeText } from "@/components/notice";
 
 const COMPANY_KIND: Record<VehicleType, Company["kind"]> = {
   SKID_TANK: "TRANSPORTER",
@@ -20,7 +21,7 @@ interface AddVehicleProps {
   companies: Company[];
   onSaved: (v: Vehicle) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 

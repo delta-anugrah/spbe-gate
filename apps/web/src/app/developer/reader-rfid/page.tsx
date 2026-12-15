@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { ReaderPick, RfidReads, useRfidLive } from "@/components/rfid-reads";
 import { Shell } from "@/components/shell";
 import { type ReaderLive, type RfidReader, rfid, type RfidSetup } from "@/lib/rfid";
@@ -47,7 +47,7 @@ function LiveTags({ readers, live, onError }: LiveProps) {
 export default function RfidReadersPage() {
   const t = useTranslations("rfidReaders");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [setup, setSetup] = useState<RfidSetup>({ readers: [], lanes: [] });
   const [editing, setEditing] = useState<RfidReader | "new" | null>(null);
   const live = useRfidLive();
@@ -60,7 +60,7 @@ export default function RfidReadersPage() {
 
   async function saved(reader: RfidReader) {
     setEditing(null);
-    setNotice(t("saved", { code: reader.code }));
+    setNotice(ok(t("saved", { code: reader.code })));
     await reload();
   }
 

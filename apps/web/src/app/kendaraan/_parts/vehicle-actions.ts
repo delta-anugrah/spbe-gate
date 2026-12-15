@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useModal } from "@/components/modal";
 import { edge, type Vehicle } from "@/lib/api";
 import { useBusy } from "@/lib/use-busy";
+import type { NoticeText } from "@/components/notice";
 
 export interface VehicleActions {
   busy: string | null;
@@ -18,7 +19,7 @@ export interface VehicleActions {
 /** Set or change a vehicle's RFID tag (a desk reader types into the modal), mark it lost, or delete the vehicle. */
 export function useVehicleActions(
   reload: () => Promise<void>,
-  onNotice: (text: string | null) => void,
+  onNotice: (text: NoticeText) => void,
 ): VehicleActions {
   const t = useTranslations("vehicles");
   const { confirm, prompt, modal } = useModal();

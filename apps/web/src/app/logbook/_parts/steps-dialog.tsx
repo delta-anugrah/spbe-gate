@@ -10,6 +10,7 @@ import type { LogStep } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
 
 import { useStepText } from "./step-text";
+import type { NoticeText } from "@/components/notice";
 
 /** One pass to show: its heading (Masuk IN-1) and its attempt. */
 export type Pass = { label: string; attempt: string };
@@ -39,7 +40,7 @@ export function StepsDialog({
   onClose,
 }: {
   shown: Shown;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onClose: () => void;
 }) {
   const t = useTranslations("logbook");

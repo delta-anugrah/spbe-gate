@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type RoleInfo, type RoleRow } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -15,7 +15,7 @@ import { RoleList } from "./_parts/role-list";
 export default function RolesPage() {
   const t = useTranslations("rolesPage");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [adding, setAdding] = useState(false);
   const [roles, setRoles] = useState<RoleRow[]>([]);
 
@@ -30,7 +30,7 @@ export default function RolesPage() {
 
   async function saved(r: RoleInfo) {
     setAdding(false);
-    setNotice(t("saved", { name: r.name }));
+    setNotice(ok(t("saved", { name: r.name })));
     await reload();
   }
 

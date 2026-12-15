@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useModal } from "@/components/modal";
 import { type Company, edge } from "@/lib/api";
 import { useBusy } from "@/lib/use-busy";
+import type { NoticeText } from "@/components/notice";
 
 export const NAME_MIN = 3; // the edge's rule too (server/companies.ts)
 
@@ -19,7 +20,7 @@ export interface CompanyActions {
 /** Rename a company, or delete one that nothing belongs to any more (the edge refuses it otherwise). */
 export function useCompanyActions(
   reload: () => Promise<void>,
-  onNotice: (text: string | null) => void,
+  onNotice: (text: NoticeText) => void,
 ): CompanyActions {
   const t = useTranslations("companies");
   const { confirm, prompt, modal } = useModal();

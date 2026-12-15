@@ -3,9 +3,10 @@
 import { useState } from "react";
 
 import { useReasonText } from "./reasons";
+import { type NoticeText, info, ok } from "@/components/notice";
 
 /** One action at a time on a list (busy: the row it runs on); what it did, or why not, goes to onNotice, then the list reloads. */
-export function useBusy(reload: () => Promise<void>, onNotice: (text: string | null) => void) {
+export function useBusy(reload: () => Promise<void>, onNotice: (text: NoticeText) => void) {
   const { errorText } = useReasonText();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -16,10 +17,10 @@ export function useBusy(reload: () => Promise<void>, onNotice: (text: string | n
     start: string | null = null,
   ) {
     setBusy(id);
-    onNotice(start);
+    onNotice(start === null ? null : info(start));
     try {
       await run();
-      onNotice(done);
+      onNotice(ok(done));
       await reload();
     } catch (e) {
       onNotice(errorText(e));

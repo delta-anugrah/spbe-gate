@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { type Company, edge, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -38,7 +38,7 @@ interface VehicleFormProps {
   form: Form;
   companies: Company[];
   kir: boolean;
-  notice: string | null;
+  notice: NoticeText;
   onError: (e: unknown) => void;
   onDone: (text: string) => Promise<void>;
   onClose: () => void;
@@ -80,7 +80,7 @@ function VehicleForm({ form, companies, kir, notice, onError, onDone, onClose }:
 export default function VehiclesPage() {
   const t = useTranslations("vehicles");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [form, setForm] = useState<Form | null>(null);
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
   const { vehicles, companies, kir, reload } = useVehiclesData(onError);
@@ -92,7 +92,7 @@ export default function VehiclesPage() {
 
   async function done(text: string) {
     setForm(null);
-    setNotice(text);
+    setNotice(ok(text));
     await reload();
   }
 

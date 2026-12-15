@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useModal } from "@/components/modal";
 import { edge, type Staff } from "@/lib/api";
 import { useBusy } from "@/lib/use-busy";
+import type { NoticeText } from "@/components/notice";
 
 export const PIN_MIN = 4; // the edge's rule too (server/sign-in.ts)
 export const DEVELOPER = "DEVELOPER"; // the role whose rights live in code (server/permissions.ts)
@@ -20,7 +21,7 @@ export interface StaffActions {
 /** Give a staff a new PIN, or switch it off (it can no longer sign in, at once). */
 export function useStaffActions(
   reload: () => Promise<void>,
-  onNotice: (text: string | null) => void,
+  onNotice: (text: NoticeText) => void,
 ): StaffActions {
   const t = useTranslations("staffPage");
   const { confirm, prompt, modal } = useModal();

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { type AnprSource, edge, type PlateCapture } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -38,7 +38,7 @@ function usePlateReads(source: string | null) {
 export default function PlatePage() {
   const t = useTranslations("plate");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [sources, setSources] = useState<AnprSource[]>([]);
   const [source, setSource] = useState<string | null>(null);
   const { capture, reads, clear } = usePlateReads(source);

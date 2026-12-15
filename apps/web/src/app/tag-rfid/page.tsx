@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, info, ok } from "@/components/notice";
 import { ReaderPick, RfidReads, useRfidLive } from "@/components/rfid-reads";
 import { Shell } from "@/components/shell";
 import { edge, type Vehicle } from "@/lib/api";
@@ -11,12 +11,13 @@ import { type RfidReader, rfid } from "@/lib/rfid";
 import { useReasonText } from "@/lib/reasons";
 
 import { TagAction } from "./_parts/tag-action";
+import { TagLookup } from "./_parts/tag-lookup";
 
 /** Tag RFID: a tag held up to a reader (its registration desk antenna), then given to a vehicle. */
 export default function RfidTagsPage() {
   const t = useTranslations("rfidTags");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [readers, setReaders] = useState<RfidReader[] | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [code, setCode] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export default function RfidTagsPage() {
   }, [onError]);
 
   async function registered(vehicle: Vehicle, epc: string) {
-    setNotice(t("registered", { epc, plate: vehicle.plate }));
+    setNotice(ok(t("registered", { epc, plate: vehicle.plate })));
     setVehicles(await edge.vehicles());
   }
 
@@ -43,7 +44,8 @@ export default function RfidTagsPage() {
   return (
     <Shell view="rfidTags" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
-      {readers?.length === 0 && <Notice text={t("noReader")} />}
+      {readers?.length === 0 && <Notice text={info(t("noReader"))} />}
+      <TagLookup vehicles={vehicles} />
       {readers && readers.length > 0 && (
         <RfidReads
           title={t("readsTitle")}

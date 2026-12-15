@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 
 import { Dialog } from "./dialog";
-import { Notice } from "./notice";
+import { IconCheck, IconClose } from "./modal-icons";
+import { Notice, type NoticeText } from "./notice";
 
 interface FormDialogProps {
   title: string;
@@ -14,7 +15,7 @@ interface FormDialogProps {
   canSubmit?: boolean; // false: the fields are not complete yet
   onSubmit: () => void;
   onClose: () => void;
-  notice: string | null; // why the last save failed: the page's own notice sits behind the backdrop
+  notice: NoticeText; // why the last save failed: the page's own notice sits behind the backdrop
   children: ReactNode;
 }
 
@@ -37,9 +38,11 @@ export function FormDialog(props: FormDialogProps) {
         <fieldset disabled={saving}>{props.children}</fieldset>
         <div className="modal-actions">
           <button type="button" className="danger" onClick={props.onClose}>
+            <IconClose />
             {t("cancel")}
           </button>
           <button type="submit" className="primary" disabled={saving || !canSubmit}>
+            <IconCheck />
             {submitLabel}
           </button>
         </div>

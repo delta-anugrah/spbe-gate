@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { type PcStatus, pc } from "@/lib/pc";
 import { useReasonText } from "@/lib/reasons";
@@ -50,7 +50,7 @@ function usePcStatus(onProblem: () => void) {
 /** Aktivasi PC (Developer only): whether this PC's location agent is activated, how it is doing, and the form that activates it. */
 export default function PcPage() {
   const t = useTranslations("pcPage");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const clearNotice = useCallback(() => setNotice(null), []); // a new problem replaces an older message
   const { status, problem, refresh } = usePcStatus(clearNotice);
 

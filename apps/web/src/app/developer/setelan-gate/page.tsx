@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { gateSettings, type GateSwitches } from "@/lib/gate-settings";
 import { pageSettings, type PagesOff } from "@/lib/page-settings";
@@ -16,7 +16,7 @@ import { SwitchForm } from "./_parts/switch-form";
 export default function GateSettingsPage() {
   const t = useTranslations("gateSettingsPage");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [saved, setSaved] = useState<GateSwitches | null>(null);
   const [pages, setPages] = useState<PagesOff | null>(null);
 
@@ -38,7 +38,7 @@ export default function GateSettingsPage() {
           saved={saved}
           onSaved={(fresh) => {
             setSaved(fresh);
-            setNotice(t("saved"));
+            setNotice(ok(t("saved")));
           }}
           onError={onError}
         />
@@ -49,7 +49,7 @@ export default function GateSettingsPage() {
           switches={saved}
           onSaved={(fresh) => {
             setPages(fresh);
-            setNotice(t("pages.saved"));
+            setNotice(ok(t("pages.saved")));
           }}
           onError={onError}
         />

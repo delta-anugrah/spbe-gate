@@ -4,12 +4,12 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CameraSwitch, FaceView, useFaceCamera } from "@/components/face-camera";
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type VerifyResult } from "@/lib/api";
 import { showFaceScores } from "@/lib/gate-settings";
 import { useReasonText } from "@/lib/reasons";
-import { useSwitches } from "@/lib/use-switches";
+import { useMe } from "@/lib/use-switches";
 
 const SCORE_DIGITS = 2;
 
@@ -20,7 +20,7 @@ function Verdict({ result }: { result: VerifyResult }) {
   const t = useTranslations("check");
   const role = useTranslations("role");
   const { reason } = useReasonText();
-  const scoresShown = showFaceScores(useSwitches());
+  const scoresShown = showFaceScores(useMe());
   const crew = result.reason === "MATCH" ? result.crew : null;
   const scores = {
     score: result.score.toFixed(SCORE_DIGITS),
@@ -44,7 +44,7 @@ function Verdict({ result }: { result: VerifyResult }) {
 export default function CheckPage() {
   const t = useTranslations("check");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const { camera, toggle, flip } = useFaceCamera(setNotice);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<VerifyResult | null>(null);

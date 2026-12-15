@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { type AnprCamera, anprCameras, type AnprSetup } from "@/lib/anpr-cameras";
 import { useReasonText } from "@/lib/reasons";
@@ -19,7 +19,7 @@ const LIVE_MS = 3000;
 export default function AnprCamerasPage() {
   const t = useTranslations("anprCameras");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [setup, setSetup] = useState<AnprSetup>({ cameras: [], lanes: [] });
   const [editing, setEditing] = useState<AnprCamera | "new" | null>(null);
   const [live] = usePoll(anprCameras.live, LIVE_MS);
@@ -32,7 +32,7 @@ export default function AnprCamerasPage() {
 
   async function saved(camera: AnprCamera) {
     setEditing(null);
-    setNotice(t("saved", { code: camera.code }));
+    setNotice(ok(t("saved", { code: camera.code })));
     await reload();
   }
 
