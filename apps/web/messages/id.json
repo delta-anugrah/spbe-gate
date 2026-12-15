@@ -45,6 +45,9 @@
     "closeMenu": "Tutup menu",
     "down": "terputus",
     "downWhich": "terputus: {codes}",
+    "someDown": "Ada perangkat terputus, lihat menu",
+    "version": "Versi {version}",
+    "toTop": "Kembali ke atas",
     "groups": {
       "operations": "Operasional",
       "identify": "Identifikasi",

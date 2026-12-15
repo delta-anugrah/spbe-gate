@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import {
   type ReactNode,
   type RefObject,
@@ -11,28 +10,27 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { edge, type Me } from "@/lib/api";
+import type { Health, Me } from "@/lib/api";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
+import { useMe } from "@/lib/use-switches";
 
+import { PageNav } from "./page-nav";
 import { PertaPasMark } from "./perta-pas-mark";
-import { StaffMenu, StatusRow } from "./status-row";
-import { GROUPS, mayOpen, type View, VIEWS } from "./views";
+import { DeviceStatuses, StaffMenu, StatusRow, useHealth } from "./status-row";
+import { ToTop } from "./to-top";
+import { type View, VIEWS } from "./views";
 
 type ShellView = View | "account"; // the account page is opened from the staff menu, not the sidebar
 
 const FOLD_COOKIE_AGE_S = 31_536_000; // a year
 const FOLD_EVENT = "sidebar-fold";
 
-/** Who signed in; null until known (the proxy has already let only a signed-in staff in). */
-function useStaff(): Me | null {
-  const [staff, setStaff] = useState<Me | null>(null);
-  useEffect(() => {
-    edge
-      .me()
-      .then(setStaff)
-      .catch(() => setStaff(null));
-  }, []);
-  return staff;
+const noSubscribe = (): (() => void) => () => undefined;
+const versionSnapshot = (): string => document.documentElement.dataset.version ?? "";
+
+/** The app's version, which the root layout puts on <html> from APP_VERSION. */
+function useVersion(): string {
+  return useSyncExternalStore(noSubscribe, versionSnapshot, () => "");
 }
 
 function subscribeFold(onFold: () => void): () => void {
@@ -111,50 +109,25 @@ interface SidebarProps {
   onFold: () => void;
   onClose: () => void;
   staff: Me | null;
+  health: Health | null | undefined;
 }
 
-function Sidebar({ view, folded, onFold, onClose, staff }: SidebarProps) {
+function Sidebar({ view, folded, onFold, onClose, staff, health }: SidebarProps) {
   const t = useTranslations("shell");
+  const version = useVersion();
   return (
     // Client-side links: no full page load (and no splash) between pages; each camera closes as its page unmounts.
     <div id="pages" className="sidebar">
       <Brand folded={folded} onFold={onFold} onClose={onClose} staff={staff} />
-      <nav className="sidebar-pages" aria-label={t("pages")}>
-        {GROUPS.map((group) => {
-          const views = VIEWS.filter(
-            (v) => v.group === group && staff !== null && mayOpen(staff, v),
-          );
-          if (views.length === 0) return null;
-          return (
-            <div key={group} className="nav-group" role="group" aria-label={t(`groups.${group}`)}>
-              <span className="group-name" aria-hidden="true">
-                {t(`groups.${group}`)}
-              </span>
-              {views.map((v) => (
-                <Link
-                  key={v.id}
-                  href={v.href}
-                  onClick={onClose}
-                  aria-current={v.id === view ? "page" : undefined}
-                  title={folded ? t(`nav.${v.id}`) : undefined}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    {v.icon}
-                  </svg>
-                  <span className="nav-name">
-                    {t(`nav.${v.id}`)}
-                    {staff?.disabled.includes(v.feature) === true && (
-                      <span className="tag warn nav-off">{t("off")}</span>
-                    )}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          );
-        })}
-      </nav>
-      <div className="drawer-staff">
-        <StaffMenu staff={staff} />
+      <div className="side-status">
+        <DeviceStatuses health={health} />
+      </div>
+      <PageNav view={view} folded={folded} onClose={onClose} staff={staff} />
+      <div className="sidebar-foot">
+        <div className="drawer-staff">
+          <StaffMenu staff={staff} />
+        </div>
+        {version && <small className="app-version">{t("version", { version })}</small>}
       </div>
     </div>
   );
@@ -165,12 +138,22 @@ interface HeaderProps {
   title: string;
   subtitle: string;
   staff: Me | null;
+  health: Health | null | undefined;
   menuOpen: boolean;
   onMenu: () => void;
   menuButton: RefObject<HTMLButtonElement | null>;
 }
 
-function Header({ view, title, subtitle, staff, menuOpen, onMenu, menuButton }: HeaderProps) {
+function Header({
+  view,
+  title,
+  subtitle,
+  staff,
+  health,
+  menuOpen,
+  onMenu,
+  menuButton,
+}: HeaderProps) {
   const t = useTranslations("shell");
   const site = useSiteCode(staff);
   const group = VIEWS.find((v) => v.id === view)?.group;
@@ -202,7 +185,7 @@ function Header({ view, title, subtitle, staff, menuOpen, onMenu, menuButton }: 
         <h1>{title}</h1>
         <span className="muted">{subtitle}</span>
       </div>
-      <StatusRow staff={staff} />
+      <StatusRow staff={staff} health={health} />
     </header>
   );
 }
@@ -237,11 +220,19 @@ export function Shell({
   children: ReactNode;
 }) {
   const [folded, onFold] = useFold();
-  const staff = useStaff();
+  const staff = useMe(); // the proxy has already let only a signed-in staff in
+  const health = useHealth();
   const { open, toggle, close, button } = useMenu();
   return (
     <div className="app" data-menu={open ? "open" : undefined}>
-      <Sidebar view={view} folded={folded} onFold={onFold} onClose={close} staff={staff} />
+      <Sidebar
+        view={view}
+        folded={folded}
+        onFold={onFold}
+        onClose={close}
+        staff={staff}
+        health={health}
+      />
       <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={close} />
       <div className="page">
         <Header
@@ -249,11 +240,13 @@ export function Shell({
           title={title}
           subtitle={subtitle}
           staff={staff}
+          health={health}
           menuOpen={open}
           onMenu={toggle}
           menuButton={button}
         />
         <main className="view">{children}</main>
+        <ToTop />
       </div>
     </div>
   );
