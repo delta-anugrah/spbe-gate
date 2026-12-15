@@ -1567,14 +1567,57 @@ label.check input {
   width: min(460px, calc(100vw - 32px));
   margin: auto; /* centered: Tailwind's preflight sets margin 0 on every element, dialogs too */
   padding: 0;
-  border: 0;
-  border-radius: var(--r-card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
   background: var(--card);
   color: var(--fg);
-  box-shadow: 0 24px 64px rgba(10, 18, 32, 0.28);
+  box-shadow:
+    0 1px 2px rgba(10, 18, 32, 0.08),
+    0 28px 72px rgba(10, 18, 32, 0.32);
 }
+/* the page behind blurs, so the question stands out (Abel 2026-12-16) */
 .modal::backdrop {
-  background: rgba(10, 18, 32, 0.45);
+  background: rgba(10, 18, 32, 0.38);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  backdrop-filter: blur(6px) saturate(120%);
+}
+.modal-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.modal-head > div {
+  display: grid;
+  gap: 6px;
+}
+.modal-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--brand);
+}
+.modal-icon.bad {
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.modal-icon svg,
+.modal-actions svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.modal-actions svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 .modal > form,
 .modal-body {
@@ -1615,9 +1658,27 @@ label.check input {
   padding-block: 8px;
   background: var(--card);
 }
+.modal-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border-radius: 14px;
+}
+/* the destructive action itself: solid red, like Keluar */
+.modal-actions button[type="submit"].danger {
+  border-color: #c62828;
+  background: #c62828;
+  color: #ffffff;
+}
+.modal-actions button[type="submit"].danger:hover:not(:disabled) {
+  border-color: #8e1b1b;
+  background: #b02020;
+}
 @media (prefers-reduced-motion: no-preference) {
   .modal[open] {
-    animation: modal-in 0.16s ease-out;
+    animation: modal-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
   }
   .modal[open]::backdrop {
     animation: fade-in 0.16s ease-out;
@@ -1626,7 +1687,7 @@ label.check input {
 @keyframes modal-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: translateY(8px) scale(0.96);
   }
 }
 @keyframes fade-in {

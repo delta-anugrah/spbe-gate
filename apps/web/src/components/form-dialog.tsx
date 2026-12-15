@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 
 import { Dialog } from "./dialog";
+import { IconCheck, IconClose } from "./modal-icons";
 import { Notice, type NoticeText } from "./notice";
 
 interface FormDialogProps {
@@ -37,9 +38,11 @@ export function FormDialog(props: FormDialogProps) {
         <fieldset disabled={saving}>{props.children}</fieldset>
         <div className="modal-actions">
           <button type="button" className="danger" onClick={props.onClose}>
+            <IconClose />
             {t("cancel")}
           </button>
           <button type="submit" className="primary" disabled={saving || !canSubmit}>
+            <IconCheck />
             {submitLabel}
           </button>
         </div>
