@@ -29,6 +29,47 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-11-06 · edge+web · Daftar wajah terpandu ala Face ID (branch feat/guided-face-enroll)
+
+**1. Result**
+
+- Daftar wajah dari kamera gate terpandu: wajah awak di lingkaran (dicerminkan seperti kamera depan ponsel), cincin 60 garis yang terisi tiap foto dan tiap toleh, panah toleh, teks langkah dan petunjuk dari i18n.
+- Edge (`edge/spbe_edge/vision/face/guide.py`): 5 foto lurus, lalu toleh kiri dan kanan urutan acak, oleh wajah yang sama; salah arah langsung gagal, tidak menoleh atau wajah lain gagal saat waktu habis.
+- API: progres di GET /face/cameras/{lane}/capture, satu capture per lajur (409 CAPTURE_BUSY), preview polos face.mjpg?plain=true; yaw kini bertanda (lebih dari 0 = toleh ke kiri awak).
+- Tiap toleh yang terhitung: ceklis dan cahaya hijau besar di lingkaran sekitar 1 detik (hanya cahaya, tanpa gerak, jadi tetap tampil saat reduced motion); ceklis tetap tampil setelah toleh terakhir.
+- Kamera wajah (Uji Face ID, Gate, Gate langsung): kotak dan confidence tidak lagi digambar ke video (buram setelah JPEG diperkecil); edge mengirim posisi wajah di GET /cameras/{lane}/face (`edge/spbe_edge/vision/face/preview.py`), tablet menggambar sudut kotak dan petunjuk i18n yang tajam; garis scan saat cek, lalu kilatan ✓ hijau / ✗ merah (`apps/web/src/components/face-mark.tsx`, dipakai juga di Daftar).
+- Kamera wajah = kamera tablet (ADR 0002): driver baru `browser` (`edge/spbe_edge/devices/pushed_source.py`), halaman web membuka kamera perangkat (depan/belakang, `apps/web/src/components/use-browser-camera.ts`) dan mengirim frame ke POST /cameras/{lane}/frame; satu perangkat per lajur (409 CAMERA_IN_USE); `Permissions-Policy: camera=(self)` di `apps/web/src/proxy.ts` (T-45); config dev IN-1 memakai kamera tablet.
+- Hak akses (setelah gabung dengan hak akses dev): GET progres capture masuk bacaan fitur `daftar-wajah`; tanpa itu non-Developer tidak melihat panah tapi edge tetap minta toleh (WRONG_TURN).
+- Docs: SPEC-EDGE §6.4 dan §7, STATUS (Daftar), OPEN_QUESTIONS #19.
+
+**2. Tests**
+
+| Check                                                                | Result                                                                                                   |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| edge: ruff check, ruff format --check, mypy (venv; uv tidak di PATH) | pass                                                                                                     |
+| edge: pytest                                                         | pass: 333                                                                                                |
+| `pnpm run format:check`, `pnpm run lint`, `pnpm run typecheck`       | pass                                                                                                     |
+| `pnpm run test`                                                      | fail: 6 di packages/core (path logger dengan backslash di Windows, SSRF rebind); paket itu tidak diubah  |
+| jscpd, check-doc-links, check-comments, check-workflows, env-example | pass                                                                                                     |
+| `node scripts/ai-lint.mjs`                                           | fail: hook test butuh python3; dengan python 8 error symlink dan os.killpg Windows; .claude tidak diubah |
+| `pnpm --dir apps/web run build`                                      | pass                                                                                                     |
+| local-app-qa (Chrome headless, edge dengan kamera foto)              | pass: daftar penuh, toleh kiri dan kanan tampil, daftar ulang dari tabel menggulir ke panduan            |
+
+**3. Needed from you**
+
+- [ ] Coba di tablet dengan kamera gate asli: daftar satu awak, lalu coba salah arah dan foto di HP.
+
+**4. Next**
+
+- Ukur `match_threshold` dengan wajah awak asli di kamera gate (OQ #19).
+- PR ke `dev`.
+
+**Decisions**
+
+- Template hanya dari foto lurus: template samping menaikkan FAR 3,5–4,5 kali (uji Pointing'04) tanpa menambah akurasi di gate.
+- `liveness: none` (dev) juga melewati toleh, supaya alur daftar bisa diuji ujung ke ujung dengan kamera foto: folder foto yang berulang hanya kadang lolos toleh acak.
+- Tanpa kedip: butuh model baru (MediaPipe Face Mesh, Apache-2.0) dan hanya sedikit menambah keamanan di atas toleh.
+
 ## 2026-11-18 · dev · make up tidak lagi menyalakan web tanpa database (PR #16)
 
 **1. Result**

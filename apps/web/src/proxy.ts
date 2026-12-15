@@ -29,9 +29,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const nonce = btoa(crypto.randomUUID());
   // eslint-disable-next-line no-restricted-properties -- Next inlines NODE_ENV at build time; it is not runtime config.
   const development = process.env.NODE_ENV === "development";
-  const headers = securityHeaders(nonce, {
-    development,
-  });
+  const headers: Record<string, string> = {
+    ...securityHeaders(nonce, { development }),
+    // the tablet's own camera checks faces on this site's pages; the template turns every camera off
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
+  };
   const staff = await authorize(request);
   const response =
     staff instanceof NextResponse

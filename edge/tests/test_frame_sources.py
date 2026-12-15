@@ -9,6 +9,7 @@ from spbe_edge.config import CameraConfig
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import WEBCAM_IDLE_S, CaptureSource, open_camera
 from spbe_edge.devices.file_source import FileSource
+from spbe_edge.devices.pushed_source import PUSH_STALE_S, PushedSource
 
 
 def test_file_source_cycles_images_with_increasing_timestamps(tmp_path: Path) -> None:
@@ -188,3 +189,35 @@ def test_open_camera_maps_drivers_to_sources(tmp_path: Path) -> None:
     assert isinstance(rtsp, CaptureSource) and rtsp.src == "rtsp://cam/stream1"
     assert rtsp.idle_s is None  # a gate camera stays open: no reconnect delay per vehicle
     assert isinstance(folder, FileSource)
+    assert isinstance(open_camera(CameraConfig(url="tablet-in-1", driver="browser")), PushedSource)
+
+
+FRAME = np.full((4, 4, 3), 7, np.uint8)
+
+
+def test_a_pushed_camera_is_on_while_its_device_keeps_sending() -> None:
+    now = [100.0]
+    source = PushedSource(clock=lambda: now[0])
+    before = (source.on, source.latest())
+
+    pushed = source.push(FRAME, "tablet-1")
+    fresh = source.latest()
+    now[0] += PUSH_STALE_S  # the tablet stopped sending
+    stale = (source.on, source.latest())
+
+    assert before == (False, None) and pushed
+    assert fresh is not None and int(fresh[0][0, 0, 0]) == 7
+    assert stale == (False, None)
+
+
+def test_a_second_device_waits_until_the_first_stops_sending() -> None:
+    now = [100.0]
+    source = PushedSource(clock=lambda: now[0])
+    source.push(FRAME, "tablet-1")
+
+    taken = source.push(FRAME, "laptop-1")
+    kept = source.push(FRAME, "tablet-1")
+    now[0] += PUSH_STALE_S
+    handed_over = source.push(FRAME, "laptop-1")
+
+    assert (taken, kept, handed_over) == (False, True, True)

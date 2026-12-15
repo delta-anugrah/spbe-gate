@@ -1,13 +1,25 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
+import { FaceMark } from "@/components/face-mark";
+import { useBrowserCamera } from "@/components/use-browser-camera";
 import { Viewer } from "@/components/viewer";
 import { edge, type FaceCamera, facePreviewUrl } from "@/lib/api";
+import { type Facing, saveFacing, savedFacing } from "@/lib/browser-camera";
+import { type FaceSeen, faceSeen, mirrored } from "@/lib/face-seen";
+import { PERCENT } from "@/lib/load";
 import { useReasonText } from "@/lib/reasons";
+import { usePoll } from "@/lib/use-poll";
 
-/** The lane's face camera and its on/off switch. Off is switched on the edge itself: the webcam closes at once, whatever else reads it. onNotice must be stable (a state setter). */
+/** A lane camera as this device has it: the tablet's own camera (browser) is on while this device sends it, on the side it last used. */
+function onThisDevice(camera: FaceCamera, facing: Facing | null): FaceCamera {
+  if (!camera.browser) return camera;
+  return { ...camera, on: facing !== null, facing: facing ?? camera.facing ?? "user" };
+}
+
+/** The lane's face camera and its switches. The edge's own camera (webcam, gate camera) is switched on the edge: it closes at once, whatever else reads it. The tablet's own camera is switched on this device, and the choice is kept across reloads. onNotice must be stable (a state setter). */
 export function useFaceCamera(onNotice: (text: string | null) => void) {
   const [camera, setCamera] = useState<FaceCamera | null>(null);
   const { errorText } = useReasonText();
@@ -15,13 +27,27 @@ export function useFaceCamera(onNotice: (text: string | null) => void) {
   useEffect(() => {
     edge
       .faceCameras()
-      .then((list) => setCamera(list[0] ?? null))
+      .then((list) => {
+        const first = list.at(0);
+        setCamera(first ? onThisDevice(first, savedFacing(first.lane)) : null);
+      })
       .catch((e: unknown) => onNotice(errorText(e)));
   }, [onNotice, errorText]);
+
+  /** This device's own camera on a side, or off (null). */
+  function setSide(facing: Facing | null) {
+    if (!camera) return;
+    saveFacing(camera.lane, facing);
+    setCamera(onThisDevice(camera, facing));
+  }
 
   async function toggle() {
     if (!camera) return;
     onNotice(null);
+    if (camera.browser) {
+      setSide(camera.on ? null : (camera.facing ?? "user"));
+      return;
+    }
     try {
       setCamera(await edge.setFaceCamera(camera.lane, !camera.on));
     } catch (e) {
@@ -29,37 +55,104 @@ export function useFaceCamera(onNotice: (text: string | null) => void) {
     }
   }
 
-  return { camera, toggle };
+  const flip = () => setSide(camera?.facing === "user" ? "environment" : "user");
+  return { camera, toggle, flip };
 }
 
+/** On/off, and for the tablet's own camera front/back. */
 export function CameraSwitch({
   camera,
   onClick,
+  onFlip,
   disabled = false,
 }: {
   camera: FaceCamera | null;
   onClick: () => void;
+  onFlip?: () => void;
   disabled?: boolean;
 }) {
   const t = useTranslations("camera");
   if (!camera) return null;
   return (
-    <button className={camera.on ? undefined : "primary"} onClick={onClick} disabled={disabled}>
-      {camera.on ? t("turnOff") : t("turnOn")}
-    </button>
+    <span className="camera-buttons">
+      {camera.browser && camera.on && onFlip && (
+        <button onClick={onFlip} disabled={disabled}>
+          {t("flip")}
+        </button>
+      )}
+      <button className={camera.on ? undefined : "primary"} onClick={onClick} disabled={disabled}>
+        {camera.on ? t("turnOff") : t("turnOn")}
+      </button>
+    </span>
   );
 }
 
-/** The live preview, the edge drawing the face box and what to fix over it. */
-export function FaceView({
-  camera,
-  big = false,
-  children,
-}: {
-  camera: FaceCamera | null;
-  big?: boolean;
-  children?: ReactNode;
-}) {
+const SEEN_POLL_MS = 250;
+const LOW_FACE = 0.7; // a box ending below this share of the frame has its tag above it
+const pct = (share: number) => `${share * PERCENT}%`;
+
+/** Corner marks around the face and what to fix, as sharp text: fitted to the picture, which the viewer letterboxes (object-fit: contain). */
+function FaceBox({ seen, mirror }: { seen: FaceSeen; mirror: boolean }) {
+  const t = useTranslations("camera");
+  const { reason } = useReasonText();
+  if (!seen.box) return null;
+  const [x, y, w, h] = mirror ? mirrored(seen.box) : seen.box;
+  const fit = {
+    width: `min(100cqw, ${seen.ratio * PERCENT}cqh)`,
+    height: `min(100cqh, ${PERCENT / seen.ratio}cqw)`,
+  };
+  return (
+    <div className="face-frame" style={fit}>
+      <div
+        className={`face-box ${seen.ok ? "ok" : "warn"}`}
+        style={{ left: pct(x), top: pct(y), width: pct(w), height: pct(h) }}
+      >
+        <span className={y + h > LOW_FACE ? "face-tag above" : "face-tag"}>
+          {seen.ok ? t("ready") : reason(seen.reason ?? "")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+interface Checked {
+  checking?: boolean; // a scan line runs across the picture
+  result?: "ok" | "bad" | null; // flashes once: unmounted while checking, so each new one flashes again
+}
+
+/** Over the picture: the face the edge sees, the scan while checking, the outcome, and why the camera does not work. */
+function FaceMarks({
+  seen,
+  mirror = false,
+  problem = null,
+  checking,
+  result,
+}: Checked & { seen: FaceSeen | null; mirror?: boolean; problem?: string | null }) {
+  return (
+    <>
+      {seen && <FaceBox seen={seen} mirror={mirror} />}
+      {checking && <span className="face-scan" aria-hidden="true" />}
+      {result && <FaceMark result={result} flash />}
+      {problem && (
+        <span className="glass bad face-problem" role="status">
+          {problem}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The face in the edge's preview, polled. */
+function EdgeMarks({ lane, ...checked }: Checked & { lane: string }) {
+  const load = useMemo(() => () => faceSeen(lane), [lane]);
+  const [seen] = usePoll(load, SEEN_POLL_MS);
+  return <FaceMarks seen={seen} {...checked} />;
+}
+
+type FaceViewProps = Checked & { camera: FaceCamera | null; big?: boolean; children?: ReactNode };
+
+/** The edge's own camera (a webcam, a gate camera): its MJPEG preview. */
+function EdgeFaceView({ camera, big = false, checking, result, children }: FaceViewProps) {
   const t = useTranslations("camera");
   return (
     <Viewer
@@ -67,8 +160,45 @@ export function FaceView({
       label={camera ? t("lane", { lane: camera.lane }) : null}
       empty={camera ? t("off") : t("missing")}
       big={big}
+      marks={camera?.on && <EdgeMarks lane={camera.lane} checking={checking} result={result} />}
     >
       {children}
     </Viewer>
   );
+}
+
+/** This device's own camera: its video at once, mirrored on the front side like a phone's, with the face the edge sees in the frames it sends. */
+function DeviceFaceView({
+  camera,
+  big = false,
+  checking,
+  result,
+  children,
+}: FaceViewProps & { camera: FaceCamera }) {
+  const t = useTranslations("camera");
+  const { reason } = useReasonText();
+  const facing = camera.facing ?? "user";
+  const lane = camera.on ? camera.lane : null;
+  const { videoRef, seen, problem } = useBrowserCamera(lane, facing, true);
+  const mirror = facing === "user";
+  const marks = { seen, mirror, problem: problem && reason(problem), checking, result };
+  return (
+    <Viewer
+      media={camera.on && <video ref={videoRef} className={mirror ? "mirror" : ""} playsInline />}
+      src={null}
+      label={t("lane", { lane: camera.lane })}
+      empty={t("deviceOff")}
+      big={big}
+      marks={camera.on && <FaceMarks {...marks} />}
+    >
+      {children}
+    </Viewer>
+  );
+}
+
+/** The live camera with the face drawn over it by the tablet, sharp at any size; while checking a scan line runs across it, then the outcome flashes. */
+export function FaceView(props: FaceViewProps) {
+  const { camera } = props;
+  if (camera?.browser) return <DeviceFaceView {...props} camera={camera} />;
+  return <EdgeFaceView {...props} />;
 }

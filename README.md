@@ -50,6 +50,8 @@ make dev      # for coding: the same stack in the foreground (Ctrl+C), then make
 
 `make developer` (`apps/web/tools/developer-pertama.mjs`) makes the first Developer, code DEV-001 or the next free one, with a 4-8 digit PIN typed twice without echo (never from argv, env or a file); it needs a terminal, reads `DATABASE_URL` if set (else the local dev Postgres), and refuses with "Developer sudah ada. Tambah Developer berikutnya dari halaman Petugas." once a Developer is in service. Later Developers come from the Petugas page. It is logged in `audit_akses` as `DEVELOPER_CREATED`.
 
+**The face camera is the tablet's own** (lane IN-1, `driver: browser`, [ADR 0002](docs/adr/0002-face-camera-is-the-tablet-camera.md)): on Uji Face ID, Daftar or Gate press _Nyalakan kamera_, and _Ganti kamera_ for the front or back camera; each device keeps its choice, and one device at a time sends a lane's camera. A browser opens a camera only over HTTPS or on localhost, so this laptop's browser at http://localhost:8010 works as is. On the tablet (Chrome, same Wi-Fi): open chrome://flags, set _Insecure origins treated as secure_ to http://<laptop-ip>:8010, relaunch Chrome, then open that address. HTTPS for production is OQ #20.
+
 `tools/stack.py` does the work of `up`, `down`, `status`, `logs` and `reset` (standard library only, Mac and Windows). `make down` stops only the web and edge that `make up` started, but it also stops the local Postgres, which a `make dev` in another terminal shares. `make up` and `make dev` start that Postgres first (`make db-ready`) and stop there if it fails, so the web app never starts without a database. Other ports: `make up WEB_PORT=8020 EDGE_PROCESS_PORT=8002`.
 
 ## Python services

@@ -86,7 +86,8 @@ export default function RegisterPage() {
   const t = useTranslations("register");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
-  const { camera, toggle } = useFaceCamera(setNotice);
+  const face = useFaceCamera(setNotice);
+  const { camera } = face;
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
   const { crews, licenses, companies, reload } = useCrewData(onError);
   const r = useRegistration(reload, setNotice);
@@ -98,8 +99,7 @@ export default function RegisterPage() {
       <Notice text={notice} />
       <div className="columns">
         <FaceStep
-          camera={camera}
-          toggle={toggle}
+          {...face}
           lane={lane}
           consent={r.consent}
           setConsent={r.setConsent}

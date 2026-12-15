@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { canRetryFace, faceShown, identifying, stepOf } from "./steps";
+import { canRetryFace, faceResult, faceShown, identifying, stepOf } from "./steps";
+
+describe("faceResult", () => {
+  const face = { reason: "MATCH", score: 0.71, live: 0.93 };
+  const crew = { code: "AMT-001", name: "Budi" };
+
+  it("flashes the face check's outcome once it is known, nothing while it runs", () => {
+    expect(faceResult({ state: "CHECKLIST", face, crew })).toBe("ok");
+    expect(faceResult({ state: "HOLD", face: { ...face, reason: "MISMATCH" }, crew: null })).toBe(
+      "bad",
+    );
+    expect(faceResult({ state: "FACE_CHECK", face, crew })).toBeNull();
+    expect(faceResult({ state: "DOC_CHECK", face: null, crew: null })).toBeNull();
+  });
+});
 
 describe("canRetryFace", () => {
   it("offers a new face check only for the holds the edge takes it for", () => {

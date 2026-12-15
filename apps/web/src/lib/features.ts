@@ -17,9 +17,11 @@ export const ALWAYS_API: readonly RegExp[] = [/^\/api\/auth\/(me|logout|pin)$/, 
 const LANES = /^\/api\/lanes(\/|$)/;
 const VEHICLES = /^\/api\/vehicles$/;
 const COMPANIES = /^\/api\/companies$/;
-const FACE_CAMERAS = [/^\/api\/face\/cameras$/, /^\/api\/cameras\/[^/]+\/face\.mjpg$/];
+// the cameras, a lane's preview and the face in it (drawn over the preview by the tablet)
+const FACE_CAMERAS = [/^\/api\/face\/cameras$/, /^\/api\/cameras\/[^/]+\/face(\.mjpg)?$/];
 const FACE_SWITCH = /^\/api\/face\/cameras\/[^/]+$/;
-const GATE = { read: [LANES, VEHICLES, ...FACE_CAMERAS], write: [LANES, FACE_SWITCH] };
+const FACE_FRAME = /^\/api\/cameras\/[^/]+\/frame$/; // the tablet's own camera sends its frames
+const GATE = { read: [LANES, VEHICLES, ...FACE_CAMERAS], write: [LANES, FACE_SWITCH, FACE_FRAME] };
 
 export const FEATURES: readonly Feature[] = [
   { code: "gate", menu: "/gate", pages: ["/gate"], ...GATE },
@@ -45,14 +47,19 @@ export const FEATURES: readonly Feature[] = [
     menu: "/",
     pages: ["/"],
     read: FACE_CAMERAS,
-    write: [/^\/api\/face\/verify$/, FACE_SWITCH],
+    write: [/^\/api\/face\/verify$/, FACE_SWITCH, FACE_FRAME],
   },
   {
     code: "daftar-wajah",
     menu: "/daftar",
     pages: ["/daftar"],
-    read: [/^\/api\/crews(\/licenses)?$/, COMPANIES, ...FACE_CAMERAS],
-    write: [/^\/api\/crews(\/|$)/, /^\/api\/face\/drafts$/, FACE_SWITCH],
+    read: [
+      /^\/api\/crews(\/licenses)?$/,
+      COMPANIES,
+      ...FACE_CAMERAS,
+      /^\/api\/face\/cameras\/[^/]+\/capture$/,
+    ],
+    write: [/^\/api\/crews(\/|$)/, /^\/api\/face\/drafts$/, FACE_SWITCH, FACE_FRAME],
   },
   {
     code: "plat",

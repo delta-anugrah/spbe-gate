@@ -16,6 +16,8 @@ from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
 from spbe_edge.vision.face.base import FaceEngine
 from spbe_edge.vision.face.drafts import FaceDrafts
+from spbe_edge.vision.face.guide import Progress
+from spbe_edge.vision.face.preview import FaceSeen
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,8 @@ class Services:
     anpr: tuple[PlateDetector, PlateOcr] | None = None  # None until `make models` fetched OCR
     plates: PlateCaptures = field(default_factory=PlateCaptures)  # last plate picture per source
     face_drafts: FaceDrafts = field(default_factory=FaceDrafts)  # faces of crews not saved yet
+    captures: dict[str, Progress] = field(default_factory=dict)  # guided enrollments, by lane
+    seen: dict[str, tuple[float, FaceSeen]] = field(default_factory=dict)  # open previews, by lane
     bus: Bus = field(default_factory=Bus)
     clock: Clock = field(default_factory=SystemClock)
     lanes: dict[str, LaneController] = field(default_factory=dict)  # by lane id, once started

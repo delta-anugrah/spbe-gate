@@ -1,5 +1,6 @@
 /** Typed calls to /api: the data routes are this app's (src/app/api), the rest go on to the edge processing service. */
 
+import type { Facing } from "./browser-camera";
 import { call, LOGIN, send } from "./call";
 import type { Level } from "./features";
 
@@ -70,7 +71,8 @@ export type VerifyResult = {
   frames_used: number;
 };
 
-export type FaceCamera = { lane: string; on: boolean }; // on false: switched off, stays closed
+// on false: switched off (closed), or for browser (the tablet's own camera) not sent from this device; facing: that camera's side
+export type FaceCamera = { lane: string; on: boolean; browser: boolean; facing?: Facing };
 
 export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
 
@@ -330,8 +332,9 @@ export const edge = {
     call<PlateCapture | null>(`/anpr/capture?source=${encodeURIComponent(source)}`),
 };
 
-export const facePreviewUrl = (lane: string) =>
-  `/api/cameras/${encodeURIComponent(lane)}/face.mjpg`;
+// plain: nothing drawn over the camera, the crew's own view while their face is taken
+export const facePreviewUrl = (lane: string, plain = false) =>
+  `/api/cameras/${encodeURIComponent(lane)}/face.mjpg${plain ? "?plain=true" : ""}`;
 export const platePreviewUrl = (source: string) =>
   `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
 // `at` in the URL: the picture is fetched again only when a different plate was read

@@ -636,17 +636,36 @@ input[type="range"] {
 
 /* ---- camera / video view ---- */
 .viewer {
+  container-type: size; /* cq units: the face marks fit the letterboxed picture */
   position: relative;
   overflow: hidden;
   border-radius: var(--r-md);
   background: var(--inset);
   aspect-ratio: 16 / 10;
 }
-.viewer img {
+.viewer img,
+.viewer video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+/* the front camera, mirrored like a phone's selfie view; its frames go to the edge unmirrored */
+video.mirror {
+  transform: scaleX(-1);
+}
+.camera-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.face-problem {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  max-width: 80%;
+  text-align: center;
 }
 .viewer .empty {
   position: absolute;
@@ -720,6 +739,235 @@ input[type="range"] {
 }
 .verdict.bad {
   background: rgba(167, 33, 25, 0.92);
+}
+
+/* ---- face guide: the crew's own view while their face is taken, like a phone's face ID ---- */
+.face-guide {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.face-guide + label.check {
+  margin-top: 14px;
+}
+.face-ring {
+  position: relative;
+  width: min(100%, 360px);
+  aspect-ratio: 1;
+}
+.face-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.face-ring line {
+  stroke: var(--line-strong);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.face-ring line.on {
+  stroke: var(--ok);
+}
+.face-hole {
+  position: absolute;
+  inset: 9%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--inset);
+  color: #cbd5e1;
+  text-align: center;
+}
+.face-hole img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* a mirror: the crew turns to their left, the face on screen too */
+}
+.face-hole video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.face-turn {
+  position: absolute;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  border: solid #fff;
+  border-width: 0 0 6px 6px;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+  translate: 0 -50%;
+}
+.face-turn.left {
+  left: 15%;
+  rotate: 45deg;
+}
+.face-turn.right {
+  right: 15%;
+  rotate: -135deg;
+}
+.face-say {
+  display: grid;
+  gap: 4px;
+  min-height: 3.6em; /* the panel keeps its height as a hint comes and goes */
+  margin: 0;
+  text-align: center;
+}
+.face-say strong {
+  font-size: 1.35rem;
+}
+.face-say span {
+  color: var(--warn);
+  font-weight: 700;
+}
+/* ---- face marks over a camera (FaceView) or the enrollment ring: drawn by the tablet, sharp at any size ---- */
+.face-frame {
+  position: absolute;
+  inset: 0;
+  margin: auto; /* the picture's own box inside the letterbox, sized in cq units by FaceView */
+  pointer-events: none;
+}
+.face-box {
+  --c: #4ade80;
+  position: absolute;
+  background:
+    linear-gradient(var(--c) 0 0) top left / 22% 4px,
+    linear-gradient(var(--c) 0 0) top left / 4px 22%,
+    linear-gradient(var(--c) 0 0) top right / 22% 4px,
+    linear-gradient(var(--c) 0 0) top right / 4px 22%,
+    linear-gradient(var(--c) 0 0) bottom left / 22% 4px,
+    linear-gradient(var(--c) 0 0) bottom left / 4px 22%,
+    linear-gradient(var(--c) 0 0) bottom right / 22% 4px,
+    linear-gradient(var(--c) 0 0) bottom right / 4px 22%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
+}
+.face-box.warn {
+  --c: #fbbf24;
+}
+.face-tag {
+  position: absolute;
+  top: calc(100% + 8px); /* under the face: the chips take the viewer's top edge */
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 80cqw;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: rgba(4, 97, 58, 0.92);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+}
+.face-tag.above {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.face-box.warn .face-tag {
+  background: rgba(122, 75, 0, 0.92);
+}
+.face-scan {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 3px rgba(74, 222, 128, 0.8);
+  pointer-events: none;
+}
+.face-scan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 75%, rgba(74, 222, 128, 0.4) 97%, #4ade80);
+  translate: 0 -100%;
+}
+.face-mark {
+  --c: var(--ok);
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--c) 45%, transparent);
+  /* a light change wide enough to see from the corner of the eye, the head still turned */
+  box-shadow:
+    inset 0 0 0 6px var(--c),
+    inset 0 0 64px 16px color-mix(in srgb, var(--c) 60%, transparent);
+  pointer-events: none;
+}
+.face-mark.bad {
+  --c: var(--bad);
+}
+.face-ring .face-mark {
+  inset: 9%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px var(--c),
+    0 0 64px 24px color-mix(in srgb, var(--c) 55%, transparent);
+}
+.face-ring .face-mark svg {
+  inset: 0;
+  width: 50%;
+  height: 50%;
+  margin: auto;
+}
+.face-mark svg {
+  position: absolute;
+  inset: 8% 0 auto; /* over a viewer: above the result box at its bottom */
+  width: 48%;
+  height: 48%;
+  margin: 0 auto;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+.face-mark.flash {
+  animation: face-flash 1.2s ease-out forwards; /* light only, no motion: also under reduced motion */
+}
+@keyframes face-flash {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .face-ring line {
+    transition: stroke 0.3s ease;
+  }
+  .face-turn {
+    animation: face-turn 0.8s ease-in-out infinite alternate;
+  }
+  .face-mark svg {
+    animation: face-pop 0.3s ease-out;
+  }
+  .face-box {
+    transition: all 0.25s linear; /* glides between the 250 ms polls */
+  }
+  .face-scan::after {
+    animation: face-scan 1.4s ease-in infinite;
+  }
+}
+@keyframes face-turn {
+  to {
+    opacity: 0.3;
+  }
+}
+@keyframes face-pop {
+  from {
+    scale: 0.4;
+  }
+}
+@keyframes face-scan {
+  to {
+    translate: 0 0;
+  }
 }
 
 /* ---- controls: one button height, a 1px lift on press ---- */

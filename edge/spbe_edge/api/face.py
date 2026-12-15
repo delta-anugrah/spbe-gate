@@ -5,17 +5,18 @@ long enough to be embedded, and nothing about a face is logged. Responses carry 
 codes; the tablet turns them into Indonesian text."""
 
 import asyncio
+import statistics
 import time
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, datetime
 from functools import partial
 from typing import Annotated, Literal
 
 import cv2
 import numpy as np
-from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
@@ -27,18 +28,24 @@ from spbe_edge.config import CameraConfig, FaceConfig
 from spbe_edge.db.models import Company, Crew, FaceTemplate
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
+from spbe_edge.devices.pushed_source import PushedSource
 from spbe_edge.text import aman
+from spbe_edge.vision.face import preview
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import encrypt_template
 from spbe_edge.vision.face.enroll import EnrollError, Template, enroll
+from spbe_edge.vision.face.guide import Challenge, Progress, look, random_turns
+from spbe_edge.vision.face.preview import FaceSeen
 from spbe_edge.vision.face.templates import TemplateKeyMismatch, load_templates
 from spbe_edge.vision.face.verifier import FrameAnalysis, analyze_frame, verify
 
 router = APIRouter()
 CAPTURE_COUNT = 5
 CAPTURE_GAP_S = 0.4  # spread the enrollment photos over a couple of seconds
-CAPTURE_TIMEOUT_S = 20.0
+CAPTURE_TIMEOUT_S = 30.0  # the frontal photos, then the head turns
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_FRAME_BYTES = 2 * 1024 * 1024  # one pushed camera frame; a 1280x720 JPEG is ~0.1 MB
+DEVICE_ID = r"^[A-Za-z0-9-]{8,64}$"  # the pushing page's own random id
 CODE_PREFIX = {"AMT": "AMT", "DRIVER": "DRV"}
 COMPANY_KIND = {"AMT": "TRANSPORTER", "DRIVER": "AGENT"}
 
@@ -95,7 +102,10 @@ class VerifyOut(BaseModel):
 
 class FaceCameraOut(BaseModel):
     lane: str
-    on: bool  # False: switched off on the tablet, the camera stays closed
+    on: bool  # False: switched off on the tablet (closed), or no device sending (browser)
+    browser: (
+        bool  # the tablet's own camera: its page pushes the frames (POST /cameras/{lane}/frame)
+    )
 
 
 class FaceCameraIn(BaseModel):
@@ -163,61 +173,123 @@ def _face_camera(svc: Services, lane: str | None) -> tuple[str, CameraConfig]:
 def _source(svc: Services, camera: CameraConfig) -> FrameSource:
     """The camera to read faces from; 409 while it is switched off (no wait for a timeout)."""
     source = svc.cameras.get(camera)
-    if isinstance(source, CaptureSource) and not source.on:
+    if isinstance(source, CaptureSource | PushedSource) and not source.on:
         raise _problem(409, "CAMERA_OFF")
     return source
 
 
-async def _capture(svc: Services, camera: CameraConfig) -> list[Image]:
-    """CAPTURE_COUNT frames that pass the quality gate and liveness, CAPTURE_GAP_S apart. On a
-    timeout the 422 names the most common problem of the faces seen, with the count of frames per
-    reason and the best liveness/sharpness reached (numbers only, no image)."""
-    source, cfg = _source(svc, camera), svc.cfg.face
-    loop = asyncio.get_running_loop()
-    photos: list[Image] = []
-    seen: Counter[str] = Counter()
-    best_live = best_blur = 0.0
+async def _new_frames(source: FrameSource, deadline: float) -> AsyncIterator[Image]:
+    """Each new frame of the camera until the deadline (a time.monotonic() value)."""
     last_ts = None
-    deadline = time.monotonic() + CAPTURE_TIMEOUT_S
-    while len(photos) < CAPTURE_COUNT and time.monotonic() < deadline:
+    while time.monotonic() < deadline:
         latest = source.latest()
         if latest is None or latest[1] == last_ts:
             await asyncio.sleep(0.05)
             continue
         img, last_ts = latest
+        yield img
+
+
+async def _capture(svc: Services, lane: str, camera: CameraConfig) -> list[Template]:
+    """Guided enrollment on the lane's camera (guide.py): CAPTURE_COUNT frontal photos, then the
+    head turns in a random order, shown on the tablet as it goes (GET /face/cameras/{lane}/capture).
+    Without liveness (`liveness: none`, dev only) no turns are asked either."""
+    source = _source(svc, camera)
+    if lane in svc.captures:
+        raise _problem(409, "CAPTURE_BUSY")
+    progress = Progress(random_turns() if svc.face.liveness else (), CAPTURE_COUNT)
+    svc.captures[lane] = progress
+    try:
+        deadline = time.monotonic() + CAPTURE_TIMEOUT_S
+        photos, yaws = await _frontal(svc, source, progress, deadline)
+        templates = await _enroll(svc, photos)
+        challenge = Challenge(progress.turns, statistics.median(yaws))
+        await _turns(svc, source, progress, challenge, templates, deadline)
+        return templates
+    finally:
+        del svc.captures[lane]
+
+
+async def _frontal(
+    svc: Services, source: FrameSource, progress: Progress, deadline: float
+) -> tuple[list[Image], list[float]]:
+    """CAPTURE_COUNT frames that pass the quality gate and liveness, CAPTURE_GAP_S apart, and their
+    yaw. On a timeout the 422 names the most common problem of the faces seen, with the count of
+    frames per reason and the best liveness/sharpness reached (numbers only, no image)."""
+    cfg, loop = svc.cfg.face, asyncio.get_running_loop()
+    photos: list[Image] = []
+    yaws: list[float] = []
+    seen: Counter[str] = Counter()
+    best_live = best_blur = 0.0
+    async for img in _new_frames(source, deadline):
         a = await loop.run_in_executor(None, analyze_frame, img, {}, cfg, svc.face)
-        if a.valid and a.live >= cfg.live_threshold:
+        if a.quality is not None and a.quality.ok and a.live >= cfg.live_threshold:
             photos.append(img)
+            yaws.append(a.quality.yaw_deg)
+            progress.photos, progress.hint = len(photos), None
+            if len(photos) == CAPTURE_COUNT:
+                return photos, yaws
             await asyncio.sleep(CAPTURE_GAP_S)
             continue
         if a.quality is not None:
             best_blur = max(best_blur, a.quality.blur)
         if a.valid:
             best_live = max(best_live, a.live)
-        seen["NO_FACE" if a.quality is None else a.quality.reason or "NOT_LIVE"] += 1
-    if len(photos) < CAPTURE_COUNT:
-        faces = {k: n for k, n in seen.items() if k != "NO_FACE"}  # says more than an empty frame
-        raise _problem(
-            422,
-            max(faces, key=faces.__getitem__) if faces else "NO_FACE",
-            frames=dict(seen),
-            best_live=round(best_live, 2),
-            best_blur=round(best_blur),
-        )
-    return photos
+        reason = "NO_FACE" if a.quality is None else a.quality.reason or "NOT_LIVE"
+        progress.hint = reason
+        seen[reason] += 1
+    faces = {k: n for k, n in seen.items() if k != "NO_FACE"}  # says more than an empty frame
+    raise _problem(
+        422,
+        max(faces, key=faces.__getitem__) if faces else "NO_FACE",
+        frames=dict(seen),
+        best_live=round(best_live, 2),
+        best_blur=round(best_blur),
+    )
+
+
+async def _turns(
+    svc: Services,
+    source: FrameSource,
+    progress: Progress,
+    challenge: Challenge,
+    templates: Sequence[Template],
+    deadline: float,
+) -> None:
+    """The head turns asked, each by the face just photographed; the wrong way fails at once. On a
+    timeout the 422 names what most frames showed: NO_TURN (the face, not turning), NO_FACE,
+    TOO_SMALL or NOT_SAME_FACE, with the count of frames per reason."""
+    cfg, loop = svc.cfg.face, asyncio.get_running_loop()
+    photographed = [t.embedding for t in templates]
+    seen: Counter[str] = Counter()
+    if (step := challenge.step) is None:
+        return
+    progress.step = step
+    async for img in _new_frames(source, deadline):
+        problem, yaw = await loop.run_in_executor(None, look, img, photographed, cfg, svc.face)
+        progress.hint = problem
+        if problem is None and not challenge.see(yaw):
+            raise _problem(422, "WRONG_TURN")
+        if (step := challenge.step) is None:
+            return
+        progress.step = step
+        seen[problem or "NO_TURN"] += 1
+    raise _problem(422, seen.most_common(1)[0][0] if seen else "NO_FACE", frames=dict(seen))
+
+
+async def _enroll(svc: Services, images: list[Image]) -> list[Template]:
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, enroll, images, svc.face, svc.cfg.face)
 
 
 async def _face_templates(
     svc: Services, lane: str | None, photos: list[UploadFile] | None = None
 ) -> list[Template]:
-    """From uploaded photos, or else from CAPTURE_COUNT good frames of the lane's face camera."""
+    """From uploaded photos, or else guided on the lane's face camera."""
     try:
         if photos:
-            images = [_decode(await p.read()) for p in photos]
-        else:
-            images = await _capture(svc, _face_camera(svc, lane)[1])
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(None, enroll, images, svc.face, svc.cfg.face)
+            return await _enroll(svc, [_decode(await p.read()) for p in photos])
+        return await _capture(svc, *_face_camera(svc, lane))
     except EnrollError as e:
         raise _problem(422, e.reason, photo=e.photo) from e
 
@@ -369,7 +441,15 @@ async def delete_face(crew_id: uuid.UUID, svc: Svc) -> Response:
 
 def _camera_out(svc: Services, lane: str, camera: CameraConfig) -> FaceCameraOut:
     source = svc.cameras.get(camera)
-    return FaceCameraOut(lane=lane, on=not isinstance(source, CaptureSource) or source.on)
+    on = source.on if isinstance(source, CaptureSource | PushedSource) else True
+    return FaceCameraOut(lane=lane, on=on, browser=isinstance(source, PushedSource))
+
+
+@router.get("/face/cameras/{lane}/capture")
+async def capture_progress(lane: str, svc: Svc) -> Progress | None:
+    """The guided enrollment running on the lane's face camera, for the tablet to show; null when
+    none runs."""
+    return svc.captures.get(_face_camera(svc, lane)[0])
 
 
 @router.get("/face/cameras")
@@ -417,56 +497,81 @@ async def face_test(body: VerifyIn, svc: Svc) -> VerifyOut:
     )
 
 
-# what the crew should do, drawn over the preview (cv2.putText: ASCII only)
-HINTS = {
-    "TOO_SMALL": "Mendekat ke kamera",
-    "YAW": "Hadap lurus ke kamera",
-    "DARK": "Terlalu gelap",
-    "BRIGHT": "Terlalu terang",
-    "BLUR": "Buram, diam sebentar",
-}
-
-
-def _label(a: FrameAnalysis, cfg: FaceConfig) -> str:
-    if not a.valid:
-        reason = a.quality.reason if a.quality else None
-        return HINTS.get(reason or "", reason or "")
-    return f"{'Siap' if a.live >= cfg.live_threshold else 'Bukan wajah asli?'} (live {a.live:.2f})"
-
-
-def _draw_face(img: Image, a: FrameAnalysis, cfg: FaceConfig) -> Image:
-    view = img.copy()
-    if a.face is not None:
-        x, y, w, h = a.face.bbox
-        good = a.valid and a.live >= cfg.live_threshold
-        cv2.rectangle(view, (x, y), (x + w, y + h), (0, 200, 0) if good else (0, 140, 255), 3)
-        cv2.putText(
-            view,
-            _label(a, cfg),
-            (x, max(y - 10, 20)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.7,
-            (255, 255, 255),
-            2,
-        )
-    return view
+SEEN_TTL_S = 1.0  # an open preview hands over its face on every frame; older: it closed
 
 
 def mjpeg(
-    source: FrameSource, engine: FaceEngine, cfg: FaceConfig, fps: float = stream.FPS
+    source: FrameSource,
+    engine: FaceEngine,
+    cfg: FaceConfig,
+    on_seen: Callable[[FaceSeen], None] | None = None,
+    fps: float = stream.FPS,
 ) -> AsyncIterator[bytes]:
-    """Live preview: the camera with the face box (green = good enough to enroll/verify)."""
-    return stream.mjpeg(
-        source,
-        partial(analyze_frame, candidates={}, cfg=cfg, engine=engine),
-        partial(_draw_face, cfg=cfg),
-        fps,
-    )
+    """Live preview, nothing drawn over it. With on_seen each frame's face goes there, for the
+    tablet to draw itself (GET /cameras/{lane}/face); without, frames are not analysed at all."""
+    if on_seen is None:
+        return stream.mjpeg(source, lambda _img: None, lambda img, _none: img, fps)
+
+    def hand_over(img: Image, a: FrameAnalysis) -> Image:
+        on_seen(preview.seen(img, a, cfg))
+        return img
+
+    analyze = partial(analyze_frame, candidates={}, cfg=cfg, engine=engine)
+    return stream.mjpeg(source, analyze, hand_over, fps)
 
 
 @router.get("/cameras/{lane}/face.mjpg")
-async def face_preview(lane: str, svc: Svc) -> StreamingResponse:
+async def face_preview(lane: str, svc: Svc, plain: bool = False) -> StreamingResponse:
+    """plain: the crew's own view while enrolling, not analysed (the tablet mirrors it)."""
     _, camera = _face_camera(svc, lane)
-    return StreamingResponse(
-        mjpeg(svc.cameras.get(camera), svc.face, svc.cfg.face), media_type=stream.MEDIA_TYPE
-    )
+
+    def keep(face: FaceSeen) -> None:
+        svc.seen[lane] = (time.monotonic(), face)
+
+    frames = mjpeg(svc.cameras.get(camera), svc.face, svc.cfg.face, None if plain else keep)
+    return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)
+
+
+@router.get("/cameras/{lane}/face")
+async def face_seen(lane: str, svc: Svc) -> FaceSeen | None:
+    """The face in the lane's open preview (face.mjpg), null while none is open."""
+    _face_camera(svc, lane)
+    at, face = svc.seen.get(lane, (0.0, None))
+    return face if time.monotonic() - at < SEEN_TTL_S else None
+
+
+async def _pushed_image(request: Request) -> Image:
+    """The pushed picture, capped while it arrives (the web proxy streams it: no Content-Length)."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_FRAME_BYTES:
+            raise _problem(413, "FRAME_TOO_BIG")
+    img = cv2.imdecode(np.frombuffer(bytes(data), np.uint8), cv2.IMREAD_COLOR) if data else None
+    if img is None:
+        raise _problem(422, "BAD_FRAME")
+    return np.asarray(img, np.uint8)
+
+
+@router.post("/cameras/{lane}/frame", response_model=None)
+async def push_frame(
+    lane: str,
+    svc: Svc,
+    request: Request,
+    device: Annotated[str, Query(pattern=DEVICE_ID)],
+    seen: bool = True,
+) -> FaceSeen | Response:
+    """A frame of the tablet's own camera (driver browser); back comes the face the edge sees in
+    it, for the tablet to draw. seen=false: only kept, for the guided enrollment's own checks."""
+    _, camera = _face_camera(svc, lane)
+    source = svc.cameras.get(camera)
+    if not isinstance(source, PushedSource):
+        raise _problem(409, "CAMERA_NOT_BROWSER")
+    img = await _pushed_image(request)
+    if not source.push(img, device):
+        raise _problem(409, "CAMERA_IN_USE")
+    if not seen:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    loop, cfg = asyncio.get_running_loop(), svc.cfg.face
+    a = await loop.run_in_executor(None, partial(analyze_frame, img, {}, cfg, svc.face))
+    return preview.seen(img, a, cfg)

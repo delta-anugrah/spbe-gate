@@ -5,7 +5,7 @@
 ```
 ┌──────────── LAPANGAN (per lane) ────────────┐   ┌──────────── EDGE (1 per SPBE) ─────────────┐   ┌────────── PUSAT ──────────┐
 │ Kamera ANPR (RTSP)                          │──▶│ devices/camera  → vision/anpr               │   │ central/api (FastAPI)     │
-│ Kamera wajah IR (RTSP, setinggi kabin)      │──▶│ devices/camera  → vision/face               │   │  - /sync/ingest           │
+│ Kamera wajah = kamera tablet (via web)      │──▶│ devices/camera  → vision/face               │   │  - /sync/ingest           │
 │ Antena RFID ─┐                              │   │ devices/rfid    (Chainway UR4, 4 port)       │   │  - /sync/master, /docs    │
 │ Antena RFID ─┴─ Reader UR4 (di gatehouse)   │──▶│        │                                    │   │  - master data CRUD       │
 │ Loop detector (DI)                          │──▶│ devices/io (Modbus TCP relay/DI module)     │   │  - KPI                    │
@@ -22,17 +22,18 @@
 
 ## Keputusan desain
 
-| Keputusan                                                                 | Alasan                                                                                                                                        |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Edge↔pusat pakai **HTTPS batch**                                          | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id`                                                                    |
-| Event bus edge **in-process** (asyncio), tanpa broker MQTT                | Semua komponen edge satu proses; satu service lebih sedikit per SPBE. Interface bus.py tetap, bisa diganti MQTT kalau komponen dipisah proses |
-| Orchestrator = state machine eksplisit per lane                           | Bisa dites deterministik dengan skenario, mudah diaudit                                                                                       |
-| Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few** | Akurasi tinggi dengan model ringan & lisensi aman (SFace)                                                                                     |
-| Semua device punya implementasi **sim**                                   | Dev & CI tanpa hardware                                                                                                                       |
-| Face engine di balik interface `FaceEmbedder`                             | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator                                                                          |
-| Tablet di-serve dari edge                                                 | Gate tetap jalan saat internet putus                                                                                                          |
-| `enforcement: warn                                                        | block`                                                                                                                                        | Pilot mulai mode peringatan, baru blokir setelah tuning |
-| API pusat = **FastAPI** (Python), sama dengan edge                        | Satu bahasa backend: pusat memakai ulang model SQLAlchemy & modul `edge/spbe_edge/vision/face` edge, tanpa face-worker terpisah               |
+| Keputusan                                                                 | Alasan                                                                                                                                                                      |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edge↔pusat pakai **HTTPS batch**                                          | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id`                                                                                                  |
+| Event bus edge **in-process** (asyncio), tanpa broker MQTT                | Semua komponen edge satu proses; satu service lebih sedikit per SPBE. Interface bus.py tetap, bisa diganti MQTT kalau komponen dipisah proses                               |
+| Orchestrator = state machine eksplisit per lane                           | Bisa dites deterministik dengan skenario, mudah diaudit                                                                                                                     |
+| Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few** | Akurasi tinggi dengan model ringan & lisensi aman (SFace)                                                                                                                   |
+| Semua device punya implementasi **sim**                                   | Dev & CI tanpa hardware                                                                                                                                                     |
+| Face engine di balik interface `FaceEmbedder`                             | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator                                                                                                        |
+| Tablet di-serve dari edge                                                 | Gate tetap jalan saat internet putus                                                                                                                                        |
+| Kamera wajah = **kamera tablet** (browser kirim frame ke edge)            | Satu tablet di gate untuk awak dan petugas; edge tetap yang menganalisis wajah. Kamera IR gate menyusul terpisah ([ADR 0002](adr/0002-face-camera-is-the-tablet-camera.md)) |
+| `enforcement: warn                                                        | block`                                                                                                                                                                      | Pilot mulai mode peringatan, baru blokir setelah tuning |
+| API pusat = **FastAPI** (Python), sama dengan edge                        | Satu bahasa backend: pusat memakai ulang model SQLAlchemy & modul `edge/spbe_edge/vision/face` edge, tanpa face-worker terpisah                                             |
 
 ## Alur data ringkas
 

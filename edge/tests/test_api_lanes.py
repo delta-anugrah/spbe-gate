@@ -19,7 +19,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_outbox import sent
 
-from spbe_edge.api import face as face_api
 from spbe_edge.api import lanes as lanes_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
@@ -73,10 +72,7 @@ class Gate:
 
 
 @pytest.fixture
-async def gate(
-    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[Gate]:
-    monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
+async def gate(db: Sessions, face_key: bytes) -> AsyncIterator[Gate]:
     camera = ListSource([])
     svc = Services(
         cfg=CFG,
@@ -92,10 +88,14 @@ async def gate(
 
 
 async def enroll(gate: Gate, code: str) -> None:
+    """The crew's face from uploaded photos (lossless PNG: the scripted models read their tag)."""
     async with gate.db() as s:
         crew_id = await s.scalar(select(m.Crew.id).where(m.Crew.code == code))
-    gate.camera.play(faces(6))
-    assert (await gate.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
+    files = [
+        ("photos", (f"{i}.png", cv2.imencode(".png", img)[1].tobytes(), "image/png"))
+        for i, img in enumerate(faces(3))
+    ]
+    assert (await gate.http.post(f"/api/crews/{crew_id}/enroll", files=files)).status_code == 200
 
 
 async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate: Gate) -> None:

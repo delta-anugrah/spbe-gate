@@ -2,7 +2,9 @@
 scripted camera, so every outcome is deterministic."""
 
 import asyncio
+import dataclasses
 import io
+import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -13,7 +15,7 @@ import cv2
 import httpx
 import numpy as np
 import pytest
-from helpers import ListSource, Scripted, face_box, textured
+from helpers import ListSource, Scripted, textured
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_outbox import sent
@@ -21,18 +23,26 @@ from test_outbox import sent
 from spbe_edge.api import face as face_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
+from spbe_edge.api.stream import jpeg
 from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource
 from spbe_edge.vision.face.crypto import decrypt_template
-from spbe_edge.vision.face.quality import Quality
-from spbe_edge.vision.face.verifier import FrameAnalysis
+from spbe_edge.vision.face.preview import FaceSeen
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
-A = (1.0, 0.0, 0.0)
-FACE, NO_FACE, LOW_LIVE = 1, 2, 3  # frame tags understood by the scripted models
-SCRIPT = {FACE: (1, A, 0.95), NO_FACE: (0, A, 0.95), LOW_LIVE: (1, A, 0.55)}
+A, B = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)
+FACE, NO_FACE, LOW_LIVE, LEFT, RIGHT, STRANGER = 1, 2, 3, 4, 5, 6  # frame tags (scripted models)
+SCRIPT = {
+    FACE: (1, A, 0.95),
+    NO_FACE: (0, A, 0.95),
+    LOW_LIVE: (1, A, 0.55),
+    LEFT: (1, A, 0.6),  # a turned face scores low on liveness; the turns do not ask for it
+    RIGHT: (1, A, 0.6),
+    STRANGER: (1, B, 0.95),
+}
+TURNS = {LEFT: 0.4, RIGHT: -0.4, STRANGER: 0.4}  # nose_dx: ~39° to the crew's left or right
 Sessions = async_sessionmaker[AsyncSession]
 
 
@@ -40,11 +50,17 @@ def frames(tag: int, n: int) -> list[Image]:
     return [textured(tag=tag, seed=i) for i in range(n)]
 
 
+def guided() -> list[Image]:
+    """The frontal photos, then the head turns as the fixture asks them: left, the front, right."""
+    return frames(FACE, 6) + frames(LEFT, 1) + frames(FACE, 1) + frames(RIGHT, 1)
+
+
 @dataclass
 class Api:
     http: httpx.AsyncClient
     camera: ListSource
     db: Sessions
+    svc: Services
 
     async def crew_id(self, code: str) -> uuid.UUID:
         async with self.db() as s:
@@ -62,11 +78,12 @@ class Api:
 async def api(db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Api]:
     monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
     monkeypatch.setattr(face_api, "CAPTURE_TIMEOUT_S", 0.5)
+    monkeypatch.setattr(face_api, "random_turns", lambda: ("LEFT", "RIGHT"))
     camera = ListSource([])
     services = Services(
         cfg=CFG,
         sessions=db,
-        face=Scripted(SCRIPT).engine(),
+        face=Scripted(SCRIPT, turns=TURNS).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
         face_key=face_key,
     )
@@ -74,7 +91,7 @@ async def api(db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch) ->
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://edge"
     ) as http:
-        yield Api(http, camera, db)
+        yield Api(http, camera, db, services)
 
 
 async def test_lists_crews_with_consent_and_enrolled_templates(api: Api) -> None:
@@ -110,7 +127,7 @@ async def test_crew_must_belong_to_a_company_that_fits_its_role(
 
 async def test_deleting_a_crew_removes_it_and_its_face_data(api: Api) -> None:
     crew_id = await api.crew_id("AMT-001")
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
     assert (await api.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
 
     r = await api.http.delete(f"/api/crews/{crew_id}")
@@ -123,7 +140,7 @@ async def test_deleting_a_crew_removes_it_and_its_face_data(api: Api) -> None:
 
 async def test_a_deleted_crew_is_not_recognized(api: Api) -> None:
     crew_id = await api.crew_id("AMT-001")
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
     assert (await api.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
     async with api.db() as s, s.begin():  # deleted elsewhere (central sync): templates still there
         crew = await s.get(m.Crew, crew_id)
@@ -146,7 +163,7 @@ async def test_no_templates_for_a_crew_deleted_or_unconsented_during_the_capture
     monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.1)  # the capture now takes ~0.5 s
     monkeypatch.setattr(face_api, "CAPTURE_TIMEOUT_S", 5.0)
     crew_id = await api.crew_id("AMT-001")
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
     method, path = during_capture.replace("{id}", str(crew_id)).split()
 
     enroll = asyncio.create_task(api.http.post(f"/api/crews/{crew_id}/enroll"))
@@ -161,7 +178,7 @@ async def test_no_templates_for_a_crew_deleted_or_unconsented_during_the_capture
 async def test_enroll_refuses_a_crew_without_biometric_consent(api: Api) -> None:
     body = {"name": "Tanpa Izin", "role": "DRIVER", "company_code": "AGT-001", "consent": False}
     crew = (await api.http.post("/api/crews", json=body)).json()
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
 
     r = await api.http.post(f"/api/crews/{crew['id']}/enroll")
 
@@ -173,7 +190,7 @@ async def test_enroll_from_camera_replaces_all_templates_with_encrypted_ones(
     api: Api, face_key: bytes
 ) -> None:
     crew_id = await api.crew_id("AMT-001")
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
 
     r = await api.http.post(f"/api/crews/{crew_id}/enroll")
 
@@ -202,7 +219,7 @@ async def test_crew_writes_stay_on_the_pc(api: Api) -> None:
 
 async def test_consent_withdrawn_goes_out_without_face_data(api: Api) -> None:
     crew_id = await api.crew_id("AMT-001")
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
     assert (await api.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
 
     r = await api.http.put(f"/api/crews/{crew_id}/consent", json={"consent": False})
@@ -224,7 +241,7 @@ async def test_crew_name_refuses_unsafe_text(api: Api) -> None:
 async def test_register_takes_the_face_first_then_saves_it_with_the_new_crew(
     api: Api, face_key: bytes
 ) -> None:
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
 
     draft = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
     crews_before = await api.http.get("/api/crews")
@@ -245,7 +262,7 @@ async def test_register_takes_the_face_first_then_saves_it_with_the_new_crew(
 
 
 async def test_a_face_is_only_taken_with_consent(api: Api) -> None:
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
 
     r = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": False})
 
@@ -253,7 +270,7 @@ async def test_a_face_is_only_taken_with_consent(api: Api) -> None:
 
 
 async def test_a_rejected_form_keeps_the_captured_face(api: Api) -> None:
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
     draft = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
     body = REGISTER | {"face_token": draft.json()["token"]}
 
@@ -302,9 +319,78 @@ async def test_enroll_from_uploaded_photos(api: Api) -> None:
     assert r.status_code == 200 and r.json() == {"templates": 3}
 
 
+async def test_a_face_that_never_turns_is_not_enrolled(api: Api) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(FACE, 9))  # a photo held up to the camera: it never turns
+
+    r = await api.http.post(f"/api/crews/{crew_id}/enroll")
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (422, "NO_TURN")
+    assert len(await api.templates(crew_id)) == 2  # the old templates stay
+
+
+async def test_turning_the_wrong_way_fails_at_once(api: Api) -> None:
+    api.camera.play(frames(FACE, 6) + frames(RIGHT, 1))  # left was asked first
+
+    r = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (422, "WRONG_TURN")
+
+
+async def test_another_face_cannot_make_the_turns(api: Api) -> None:
+    api.camera.play(frames(FACE, 6) + frames(STRANGER, 3))
+
+    r = await api.http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (422, "NOT_SAME_FACE")
+
+
+async def test_the_tablet_follows_the_capture_one_at_a_time_per_lane(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.1)  # the frontal photos now take ~0.4 s
+    monkeypatch.setattr(face_api, "CAPTURE_TIMEOUT_S", 5.0)
+    api.camera.play(guided())
+    progress, draft = "/api/face/cameras/IN-1/capture", "/api/face/drafts?lane=IN-1"
+
+    before = await api.http.get(progress)
+    capture = asyncio.create_task(api.http.post(draft, json={"consent": True}))
+    await asyncio.sleep(0.15)
+    during = (await api.http.get(progress)).json()
+    second = await api.http.post(draft, json={"consent": True})
+    done = await capture
+    after = await api.http.get(progress)
+
+    assert before.json() is None and after.json() is None
+    assert (during["step"], during["turns"], during["needed"]) == ("FRONT", ["LEFT", "RIGHT"], 5)
+    assert 1 <= during["photos"] < 5 and during["hint"] is None
+    assert (second.status_code, second.json()["detail"]["reason"]) == (409, "CAPTURE_BUSY")
+    assert done.status_code == 201
+
+
+async def test_without_liveness_no_head_turns_are_asked(
+    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
+    camera = ListSource(frames(FACE, 6))  # a photo folder: the dev camera of `liveness: none`
+    engine = dataclasses.replace(Scripted(SCRIPT).engine(), liveness=None)
+    services = Services(
+        cfg=CFG,
+        sessions=db,
+        face=engine,
+        cameras=CameraRegistry(lambda _cfg: camera),
+        face_key=face_key,
+    )
+    transport = httpx.ASGITransport(app=create_app(services))
+    async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
+        r = await http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
+
+    assert r.status_code == 201 and r.json()["templates"] == 5
+
+
 async def test_face_test_recognizes_the_enrolled_crew(api: Api) -> None:
     crew_id = await api.crew_id("AMT-002")
-    api.camera.play(frames(FACE, 6))
+    api.camera.play(guided())
     assert (await api.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
     api.camera.play(frames(FACE, 8))
 
@@ -351,7 +437,9 @@ async def test_face_cameras_and_health(api: Api) -> None:
     cameras = await api.http.get("/api/face/cameras")
     health = await api.http.get("/api/health")
 
-    assert cameras.json() == [{"lane": "IN-1", "on": True}]  # OUT-1 has no face camera
+    assert cameras.json() == [
+        {"lane": "IN-1", "on": True, "browser": False}
+    ]  # OUT-1 has no face camera
     assert health.json() == {"status": "ok", "db": True, "cameras": {"IN-1": True}}
 
 
@@ -408,10 +496,12 @@ async def test_a_switched_off_face_camera_refuses_face_test_and_enrollment(
     enroll = await http.post(f"/api/crews/{crew_id}/enroll?lane=IN-1")
     on = await http.put("/api/face/cameras/IN-1", json={"on": True})
 
-    assert off.json() == {"lane": "IN-1", "on": False} and listed.json() == [off.json()]
+    assert off.json() == {"lane": "IN-1", "on": False, "browser": False} and listed.json() == [
+        off.json()
+    ]
     for r in (test, enroll):  # at once, not after waiting 15-20 s for a face
         assert (r.status_code, r.json()["detail"]["reason"]) == (409, "CAMERA_OFF")
-    assert on.json() == {"lane": "IN-1", "on": True} and webcam_api.webcam.on
+    assert on.json() == {"lane": "IN-1", "on": True, "browser": False} and webcam_api.webcam.on
 
 
 async def test_only_a_real_camera_can_be_switched(api: Api) -> None:
@@ -422,21 +512,35 @@ async def test_only_a_real_camera_can_be_switched(api: Api) -> None:
     assert unknown.status_code == 404
 
 
-def test_preview_label_tells_the_crew_what_to_fix_in_indonesian() -> None:
-    def label(quality: Quality, live: float = 0.0) -> str:
-        return face_api._label(FrameAnalysis(face_box(), quality, live), CFG.face)
+async def test_preview_stream_sends_the_picture_as_is_and_its_face_to_the_tablet() -> None:
+    frame = frames(FACE, 1)[0]
+    seen: list[FaceSeen] = []
+    stream = face_api.mjpeg(ListSource([frame]), Scripted(SCRIPT).engine(), CFG.face, seen.append)
 
-    good = Quality(None, 0.0, 100.0, 120.0)
-    assert label(good, 0.93) == "Siap (live 0.93)"
-    assert label(good, 0.55) == "Bukan wajah asli? (live 0.55)"
-    assert label(Quality("TOO_SMALL", 0.0, 100.0, 120.0)) == "Mendekat ke kamera"
-    assert label(Quality("BLUR", 0.0, 10.0, 120.0)) == "Buram, diam sebentar"
+    parts = [await anext(stream) for _ in range(30) if not seen]
+
+    assert all(p.endswith(jpeg(frame) + b"\r\n") for p in parts)  # nothing drawn over the face
+    assert seen and seen[0].box is not None
 
 
-async def test_preview_stream_sends_jpeg_parts() -> None:
-    camera = ListSource(frames(FACE, 1))
-    stream = face_api.mjpeg(camera, Scripted(SCRIPT).engine(), CFG.face)
+async def test_the_crews_own_view_is_not_analysed() -> None:
+    stream = face_api.mjpeg(ListSource(frames(FACE, 1)), Scripted(SCRIPT).engine(), CFG.face)
 
     part = await anext(stream)
 
     assert part.startswith(b"--frame\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8")
+
+
+async def test_the_lane_face_is_the_open_previews_latest_and_null_once_it_closed(api: Api) -> None:
+    face = FaceSeen(box=(0.1, 0.2, 0.3, 0.4), ratio=1.6, ok=True, reason=None)
+
+    before = await api.http.get("/api/cameras/IN-1/face")
+    api.svc.seen["IN-1"] = (time.monotonic(), face)
+    now = await api.http.get("/api/cameras/IN-1/face")
+    api.svc.seen["IN-1"] = (time.monotonic() - face_api.SEEN_TTL_S, face)  # the preview closed
+    closed = await api.http.get("/api/cameras/IN-1/face")
+    unknown = await api.http.get("/api/cameras/XX-9/face")
+
+    assert (before.status_code, before.json()) == (200, None)
+    assert now.json() == {"box": [0.1, 0.2, 0.3, 0.4], "ratio": 1.6, "ok": True, "reason": None}
+    assert closed.json() is None and unknown.status_code == 404

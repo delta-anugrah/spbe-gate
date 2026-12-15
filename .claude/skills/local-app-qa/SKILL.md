@@ -39,3 +39,5 @@ The web app (`apps/web`) needs the edge's processing service and its Postgres. R
 - Stopping the edge task can kill its Postgres mid-write. The next start then recovers first, pgserver gives up after 10 s, and the Postgres may come back on another port. Start the edge again once it is up, and restart the web app with a fresh DATABASE_URL (otherwise its data routes answer 500, ECONNREFUSED).
 - The chrome-devtools browser tools are shared with other Claude sessions on the laptop: their clicks can land on your tab. Use your own headless Chrome (step 6).
 - Port 8000 belongs to another app on the dev laptop; a second session takes its own ports (the new-worktree skill).
+- A photo folder cannot reliably pass the head turns of a face registration (SPEC-EDGE §6.4): set `face.liveness: none` in the scratch config to register end to end (it skips the turns); keep `minifasnet` to see the turn steps.
+- Git Bash may have no make, pnpm or uv on PATH: run the Makefile recipe's commands, with `corepack pnpm …` for pnpm.
