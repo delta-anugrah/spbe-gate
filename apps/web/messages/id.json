@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "PERTA PAS SPBE Gate",
+    "shortName": "SPBE Gate",
     "description": "Gate otomatis SPBE: plat, tag RFID, wajah awak, dokumen"
   },
   "notFound": {

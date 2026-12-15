@@ -1,9 +1,9 @@
 import { ALWAYS_API, ALWAYS_PAGES, type Feature, FEATURES, type Level } from "../lib/features";
 import { DEVELOPER, type Grants } from "./permissions";
 
-// Open without signing in: the login itself, its icon and the framework's own files.
-const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/icon.svg"]);
-const PUBLIC_PREFIXES = ["/_next/", "/__nextjs", "/test-only/"]; // test-only answers 404 outside APP_ENV=test
+// Open without signing in: the login, its icons, the app manifest (installed before sign-in) and the framework's files.
+const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/icon.svg", "/manifest.webmanifest"]);
+const PUBLIC_PREFIXES = ["/_next/", "/__nextjs", "/test-only/", "/icons/"]; // test-only answers 404 outside APP_ENV=test
 const HOME = "/";
 
 export function isPublic(path: string): boolean {

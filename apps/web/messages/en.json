@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "PERTA PAS SPBE Gate",
+    "shortName": "SPBE Gate",
     "description": "Automatic SPBE gate: plate, RFID tag, crew face, documents"
   },
   "notFound": {

@@ -125,7 +125,15 @@ describe("who may do what", () => {
   });
 
   it("opens only the login and the framework's own files without a session", () => {
-    expect(["/login", "/api/auth/login", "/_next/static/chunk.js"].every(isPublic)).toBe(true);
+    expect(
+      [
+        "/login",
+        "/api/auth/login",
+        "/_next/static/chunk.js",
+        "/manifest.webmanifest",
+        "/icons/icon-192.png",
+      ].every(isPublic),
+    ).toBe(true);
     expect(["/gate", "/api/vehicles", "/api/auth/me"].some(isPublic)).toBe(false);
   });
 });
