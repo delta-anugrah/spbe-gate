@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Me } from "@/lib/api";
-import { FEATURES, SWITCHED } from "../lib/features";
+import { FEATURES } from "../lib/features";
 
 /** The sidebar's groups, top to bottom; their names are messages shell.groups.<id>. */
 export const GROUPS = ["operations", "identify", "master", "developer"] as const;
@@ -287,14 +287,13 @@ export const VIEWS = [
 
 export type View = (typeof VIEWS)[number]["id"];
 
-/** Whether the staff's role holds the page's feature, as access.ts's allowed() counts it: a Developer holds all, others never a developerOnly one. A feature whose gate switch is off is left out for everyone. */
+/** Whether the staff's role holds the page's feature, as access.ts's allowed() counts it: a Developer holds all (a page switched off too), others never a developerOnly or switched-off one. */
 export function mayOpen(
-  me: Pick<Me, "role" | "grants"> & { switches?: Me["switches"] },
+  me: Pick<Me, "role" | "grants" | "disabled">,
   view: { feature: string },
 ): boolean {
-  const gate = SWITCHED[view.feature];
-  if (gate !== undefined && me.switches?.[gate] !== true) return false;
   if (me.role === "DEVELOPER") return true;
+  if (me.disabled.includes(view.feature)) return false;
   const developerOnly = FEATURES.find((feature) => feature.code === view.feature)?.developerOnly;
   return !developerOnly && me.grants[view.feature] !== undefined;
 }

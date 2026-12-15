@@ -76,7 +76,8 @@
     "account": "Akun",
     "toDark": "Mode gelap",
     "toLight": "Mode terang",
-    "maker": "PERTA PAS"
+    "maker": "PERTA PAS",
+    "off": "Nonaktif"
   },
   "camera": {
     "camera": "Kamera",
@@ -227,7 +228,7 @@
     "subtitle": "Pemeriksaan tambahan di luar gate. Mati: gate hanya mencatat siapa lewat dan jam berapa",
     "doc_check": {
       "label": "Cek dokumen SPA / LO",
-      "hint": "Kendaraan harus punya dokumen aktif untuk masuk. Menampilkan menu Dokumen."
+      "hint": "Kendaraan harus punya dokumen aktif untuk masuk. Mati: halaman Dokumen ditutup untuk semua peran kecuali Developer, termasuk lewat alamat dan API."
     },
     "cargo_check": {
       "label": "Cek muatan di checklist",
@@ -235,7 +236,7 @@
     },
     "exit_check": {
       "label": "Cek keluar (bongkar, QC, jumlah)",
-      "hint": "Gate keluar menunggu data bongkar atau QC dan jumlah GR/GI. Menampilkan menu Proses."
+      "hint": "Gate keluar menunggu data bongkar atau QC dan jumlah GR/GI. Mati: halaman Proses ditutup untuk semua peran kecuali Developer, termasuk lewat alamat dan API."
     },
     "kir_check": {
       "label": "Cek masa berlaku KIR",
@@ -247,12 +248,19 @@
     },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
-      "hint": "Menampilkan menu Gate langsung (gate tanpa tombol simulasi). Biarkan mati selama demo; menu Gate tetap memakai simulasi."
+      "hint": "Membuka halaman Gate langsung (gate tanpa tombol simulasi); mati: ditutup untuk semua peran kecuali Developer, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate tetap memakai simulasi."
     },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
     "saving": "Menyimpan…",
-    "saved": "Setelan gate disimpan"
+    "saved": "Setelan gate disimpan",
+    "pages": {
+      "title": "Halaman",
+      "hint": "Halaman yang dimatikan ditutup untuk semua role kecuali Developer, termasuk lewat alamatnya langsung dan API-nya. Developer tetap melihatnya dengan tanda Nonaktif.",
+      "locked": "Mengikuti setelan \"{setting}\" di atas.",
+      "save": "Simpan halaman",
+      "saved": "Setelan halaman disimpan"
+    }
   },
   "companyKind": {
     "TRANSPORTER": "Transportir",

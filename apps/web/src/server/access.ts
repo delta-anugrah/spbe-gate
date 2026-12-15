@@ -29,6 +29,11 @@ export function allowed(role: string, grants: Grants, method: string, path: stri
   });
 }
 
+/** The grants without the features switched off: their pages, and the APIs no other held feature covers, are refused. */
+export function heldGrants(grants: Grants, off: ReadonlySet<string>): Grants {
+  return Object.fromEntries(Object.entries(grants).filter(([code]) => !off.has(code)));
+}
+
 /** Where a refused page sends the staff: the first feature page it may open, else the home page. */
 export function firstPage(role: string, grants: Grants): string {
   const pages = FEATURES.flatMap((feature) => feature.pages);

@@ -19,7 +19,7 @@ test("a Developer switches an optional check on and its menu shows, then off aga
   const box = page.getByRole("checkbox", { name: TEXT.gateSettingsPage[key].label });
   const save = async (on: boolean) => {
     await box.setChecked(on);
-    await page.getByRole("button", { name: TEXT.gateSettingsPage.save }).click();
+    await page.getByRole("button", { name: TEXT.gateSettingsPage.save, exact: true }).click();
     await expect(page.getByText(TEXT.gateSettingsPage.saved)).toBeVisible();
     await page.reload(); // the sidebar reads the switches when the page loads
   };
@@ -31,5 +31,46 @@ test("a Developer switches an optional check on and its menu shows, then off aga
 
   await save(false);
   await expect(box).not.toBeChecked();
+  // a Developer still sees the page, marked off; every other role is refused it
+  await expect(nav(page).getByRole("link", { name: menu })).toContainText(TEXT.shell.off);
+});
+
+const OK = 200;
+const REDIRECT = 307;
+const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
+const PAGE = {
+  desktop: { path: "/skid-tank", menu: TEXT.shell.nav.tank },
+  mobile: { path: "/truk-agen", menu: TEXT.shell.nav.truck },
+} as const;
+
+test("a page switched off is refused to a Supervisor by its address, then opens again", async ({
+  page,
+  request,
+}) => {
+  const { path, menu } = PAGE[test.info().project.name as keyof typeof PAGE];
+  const made = await request.post("/test-only/developer", { data: { clearRole: "HALAMAN_UJI" } });
+  expect(made.ok()).toBe(true);
+  const developer = (await made.json()) as Account;
+  const box = page.getByRole("checkbox", { name: menu, exact: true });
+  const asDeveloper = async (on: boolean) => {
+    await page.context().clearCookies();
+    await signIn(page, developer, "/developer/setelan-gate");
+    await box.setChecked(on);
+    await page.getByRole("button", { name: TEXT.gateSettingsPage.pages.save }).click();
+    await expect(page.getByText(TEXT.gateSettingsPage.pages.saved)).toBeVisible();
+  };
+  const supervisorOpens = async () => {
+    await page.context().clearCookies();
+    await signIn(page, SUPERVISOR, "/petugas");
+    return page.request.get(path, { maxRedirects: 0 });
+  };
+
+  await asDeveloper(false);
+  const refused = await supervisorOpens();
+  expect(refused.status()).toBe(REDIRECT);
+  expect(refused.headers().location).not.toContain(path);
   await expect(nav(page).getByRole("link", { name: menu })).toHaveCount(0);
+
+  await asDeveloper(true);
+  expect((await supervisorOpens()).status()).toBe(OK);
 });

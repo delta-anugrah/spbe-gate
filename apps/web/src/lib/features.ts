@@ -10,7 +10,7 @@ export type Feature = {
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
-/** Features hidden while their gate switch is off (Setelan Gate): the pages stay, the menu leaves them out. */
+/** Features off while their gate switch is off (Setelan Gate), like a page switched off; no row of their own. */
 export const SWITCHED: Readonly<Record<string, "doc_check" | "exit_check" | "live_gate">> = {
   dokumen: "doc_check",
   proses: "exit_check",
@@ -150,8 +150,9 @@ export const FEATURES: readonly Feature[] = [
     code: "setelan-gate",
     menu: "/developer/setelan-gate",
     pages: ["/developer/setelan-gate"],
-    read: [/^\/api\/gate-settings$/],
-    write: [/^\/api\/gate-settings$/],
+    // the gate switches and the pages switched off (Halaman)
+    read: [/^\/api\/(gate|page)-settings$/],
+    write: [/^\/api\/(gate|page)-settings$/],
     developerOnly: true,
   },
   {
@@ -163,3 +164,8 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
 ];
+
+/** What a Developer may switch off (Setelan Gate, Halaman): not Developer-only, SWITCHED, or uji-wajah ("/" stays open). */
+export const SWITCHABLE: readonly string[] = FEATURES.filter(
+  (f) => !f.developerOnly && SWITCHED[f.code] === undefined && f.code !== "uji-wajah",
+).map((f) => f.code);

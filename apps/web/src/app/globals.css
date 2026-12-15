@@ -298,6 +298,11 @@ html[data-sidebar="folded"] {
   color: var(--brand-ink);
   box-shadow: 0 6px 16px rgba(2, 91, 176, 0.25);
 }
+.nav-off {
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: 0.65rem;
+}
 .sidebar svg {
   width: 22px;
   height: 22px;

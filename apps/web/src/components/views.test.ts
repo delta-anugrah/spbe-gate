@@ -3,16 +3,9 @@ import { describe, expect, it } from "vitest";
 import { FEATURES } from "../lib/features";
 import { GROUPS, mayOpen, VIEWS } from "./views";
 
-const ALL_ON = {
-  doc_check: true,
-  cargo_check: true,
-  exit_check: true,
-  kir_check: true,
-  tag_check: true,
-  live_gate: true,
-};
-const ids = (me: Parameters<typeof mayOpen>[0]): string[] =>
-  VIEWS.filter((view) => mayOpen(me, view)).map((view) => view.id);
+type Who = { role: string; grants: Parameters<typeof mayOpen>[0]["grants"]; disabled?: string[] };
+const ids = ({ disabled = [], ...me }: Who): string[] =>
+  VIEWS.filter((view) => mayOpen({ ...me, disabled }, view)).map((view) => view.id);
 
 describe("the sidebar's entries", () => {
   it("each name a feature, and each feature with a menu has an entry", () => {
@@ -28,7 +21,7 @@ describe("the sidebar's entries", () => {
   });
 
   it("show a Developer everything, the Developer group included", () => {
-    expect(ids({ role: "DEVELOPER", grants: {}, switches: ALL_ON })).toHaveLength(VIEWS.length);
+    expect(ids({ role: "DEVELOPER", grants: {} })).toHaveLength(VIEWS.length);
     const group = VIEWS.filter((view) => view.group === "developer").map((view) => view.href);
     expect(group).toEqual([
       "/developer/hak-akses",
@@ -41,12 +34,11 @@ describe("the sidebar's entries", () => {
     expect(GROUPS.at(-1)).toBe("developer");
   });
 
-  it("hide Dokumen and Proses while their gate switch is off, from every role", () => {
+  it("hide a page switched off from every role but a Developer", () => {
     const grants = { dokumen: "EDIT", proses: "EDIT" } as const;
-    expect(ids({ role: "CUSTOM", grants })).toEqual([]);
-    expect(ids({ role: "DEVELOPER", grants: {} })).not.toContain("documents");
-    const on = { ...ALL_ON, exit_check: false };
-    expect(ids({ role: "CUSTOM", grants, switches: on })).toEqual(["documents"]);
+    expect(ids({ role: "CUSTOM", grants, disabled: ["proses"] })).toEqual(["documents"]);
+    expect(ids({ role: "CUSTOM", grants, disabled: ["dokumen", "proses"] })).toEqual([]);
+    expect(ids({ role: "DEVELOPER", grants: {}, disabled: ["dokumen"] })).toContain("documents");
   });
 
   it("ignore a developer feature a role holds a row for, as the proxy does", () => {

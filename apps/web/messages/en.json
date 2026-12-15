@@ -76,7 +76,8 @@
     "account": "Account",
     "toDark": "Dark mode",
     "toLight": "Light mode",
-    "maker": "PERTA PAS"
+    "maker": "PERTA PAS",
+    "off": "Off"
   },
   "camera": {
     "camera": "Camera",
@@ -227,7 +228,7 @@
     "subtitle": "Checks beyond the gate itself. Off: the gate only records who passes and when",
     "doc_check": {
       "label": "Check SPA / LO documents",
-      "hint": "A vehicle needs an active document to come in. Shows the Documents menu."
+      "hint": "A vehicle needs an active document to come in. Off: the Documents page is closed to every role but the Developer, by address and API too."
     },
     "cargo_check": {
       "label": "Check the cargo on the checklist",
@@ -235,7 +236,7 @@
     },
     "exit_check": {
       "label": "Exit check (unloading, QC, amount)",
-      "hint": "The exit gate waits for the unloading or QC readings and the GR/GI amount. Shows the Process menu."
+      "hint": "The exit gate waits for the unloading or QC readings and the GR/GI amount. Off: the Process page is closed to every role but the Developer, by address and API too."
     },
     "kir_check": {
       "label": "KIR validity check",
@@ -247,12 +248,19 @@
     },
     "live_gate": {
       "label": "Gate devices installed",
-      "hint": "Shows the Live gate menu (the gate without simulation buttons). Leave it off for a demo; the Gate menu keeps its simulation."
+      "hint": "Opens the Live gate page (the gate without simulation buttons); off: closed to every role but the Developer, by address and API too. Leave it off for a demo; the Gate menu keeps its simulation."
     },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
     "saving": "Saving…",
-    "saved": "Gate settings saved"
+    "saved": "Gate settings saved",
+    "pages": {
+      "title": "Pages",
+      "hint": "A page switched off is closed to every role but Developer, by its address and its API too. A Developer still sees it, marked Off.",
+      "locked": "Follows the \"{setting}\" switch above.",
+      "save": "Save pages",
+      "saved": "Pages saved"
+    }
   },
   "companyKind": {
     "TRANSPORTER": "Transporter",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FEATURES } from "../lib/features";
-import { allowed, firstPage, isPublic } from "./access";
+import { allowed, firstPage, heldGrants, isPublic } from "./access";
 import type { Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
@@ -122,6 +122,27 @@ describe("who may do what", () => {
     expect(firstPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate");
     expect(firstPage("AUDITOR", { logbook: "VIEW" })).toBe("/logbook");
     expect(firstPage("NOBODY", {})).toBe("/");
+  });
+
+  it("refuses a page switched off and the APIs only it covers, keeps shared ones and the Developer", () => {
+    const off = new Set(["logbook", "perusahaan"]);
+    const held = heldGrants(SUPERVISOR, off);
+    const supervisor = (method: string, path: string) =>
+      allowed("SITE_SUPERVISOR", held, method, path);
+    expect(supervisor("GET", "/logbook")).toBe(false);
+    expect(supervisor("GET", "/api/logbook")).toBe(false);
+    expect(supervisor("POST", "/api/companies")).toBe(false); // only Perusahaan writes companies
+    expect(supervisor("GET", "/api/companies")).toBe(true); // Kendaraan reads them too
+    expect(supervisor("GET", "/kendaraan")).toBe(true);
+    expect(supervisor("GET", "/akun")).toBe(true);
+    expect(allowed("DEVELOPER", heldGrants({}, off), "GET", "/logbook")).toBe(true);
+  });
+
+  it("sends a refused page past the pages switched off", () => {
+    expect(firstPage("GATE_KEEPER", heldGrants(GATE_KEEPER, new Set(["gate"])))).toBe(
+      "/gate-langsung",
+    );
+    expect(firstPage("AUDITOR", heldGrants({ logbook: "VIEW" }, new Set(["logbook"])))).toBe("/");
   });
 
   it("opens only the login and the framework's own files without a session", () => {
