@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { db, type Queryable } from "./db";
-import { clearGrantsCache, grantsOf } from "./permissions";
+import { ALL_ACTIONS, actionsOf, clearGrantsCache, grantsOf } from "./permissions";
 import { unique } from "./testing";
 
 afterAll(() => db().end());
@@ -55,5 +55,39 @@ describe("a role's grants", () => {
     expect((await grantsOf(db(), "GATE_KEEPER")).gate).toBe("EDIT");
     expect((await grantsOf(db(), "SITE_SUPERVISOR"))["hak-akses"]).toBeUndefined();
     expect((await grantsOf(db(), "DEVELOPER"))["hak-akses"]).toBe("EDIT");
+  });
+});
+
+describe("a role's actions", () => {
+  it("are read from role_actions, and read again once the cache is cleared", async () => {
+    const role = await newRole();
+    await db().query(
+      "INSERT INTO role_permissions (role, feature, level) VALUES ($1, 'dokumen', 'VIEW')",
+      [role],
+    );
+    expect(await actionsOf(db(), role)).toEqual({});
+
+    const sql = "INSERT INTO role_actions (role, feature, action) VALUES ($1, 'dokumen', $2)";
+    await db().query(sql, [role, "buat_manual"]);
+    expect(await actionsOf(db(), role)).toEqual({}); // cached until cleared
+    clearGrantsCache();
+    expect(await actionsOf(db(), role)).toEqual({ dokumen: ["buat_manual"] });
+  });
+
+  it("are every action for a Developer, and all three for a role that held Dokumen at EDIT", async () => {
+    expect(await actionsOf(db(), "DEVELOPER")).toEqual(ALL_ACTIONS);
+    const editors = await db().query<{ role: string }>(
+      `SELECT p.role FROM role_permissions p JOIN roles r ON r.code = p.role
+        WHERE p.feature = 'dokumen' AND p.level = 'EDIT' AND r.built_in AND p.role <> 'DEVELOPER'`,
+    );
+    expect(editors.rowCount).toBeGreaterThan(0);
+    for (const { role } of editors.rows) {
+      clearGrantsCache();
+      expect((await actionsOf(db(), role)).dokumen?.sort()).toEqual([
+        "batal",
+        "buat_manual",
+        "ubah",
+      ]);
+    }
   });
 });

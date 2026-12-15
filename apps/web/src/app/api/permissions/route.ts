@@ -11,8 +11,8 @@ export function GET(): Promise<Response> {
 
 export function PUT(req: Request): Promise<Response> {
   return respond(async () => {
-    const { changes } = await body(req, changesIn);
-    await saveMatrix(db(), staffOf(req), changes);
+    const { changes, actions } = await body(req, changesIn);
+    await saveMatrix(db(), staffOf(req), changes, actions);
     return matrix(db());
   });
 }

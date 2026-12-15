@@ -42,19 +42,46 @@ export function choices(picked: Picked, companies: Company[], vehicles: Vehicle[
   return { spa, fittingCompanies, company, fittingVehicles, vehicle, productList, product };
 }
 
-/** The form's state; the dates start at today, WIB. */
-export function useDocumentForm(companies: Company[], vehicles: Vehicle[]) {
-  const [type, setType] = useState<DocumentType>("SPA");
-  const [number, setNumber] = useState("");
-  const [companyCode, setCompanyCode] = useState("");
-  const [plate, setPlate] = useState("");
+export const REASON_MIN = 10; // as the server and the cloud ask (alasan_jelas)
+
+/** A reason the server will take: 10 characters or more, not one character repeated. */
+export function clearReason(text: string): boolean {
+  const r = text.trim();
+  return r.length >= REASON_MIN && new Set(r.toLowerCase()).size > 1;
+}
+
+export type FormInitial = Partial<Omit<Picked, "product"> & { number: string }>;
+
+/** Every field filled as the server will take it. */
+function filled(f: { number: string; qty: string; from: string; to: string; reason: string }) {
+  return (
+    f.number.trim() !== "" &&
+    Number(f.qty) > 0 &&
+    f.from !== "" &&
+    f.to >= f.from &&
+    clearReason(f.reason)
+  );
+}
+
+/** The form's state; the dates start at today, WIB; `initial` prefills it (the gate's truck and typed number). */
+export function useDocumentForm(
+  companies: Company[],
+  vehicles: Vehicle[],
+  initial: FormInitial = {},
+) {
+  const start = { type: "SPA" as DocumentType, number: "", companyCode: "", plate: "", ...initial };
+  const [type, setType] = useState<DocumentType>(start.type);
+  const [number, setNumber] = useState(start.number);
+  const [companyCode, setCompanyCode] = useState(start.companyCode);
+  const [plate, setPlate] = useState(start.plate);
   const [product, setProduct] = useState("LPG_BULK");
   const [qty, setQty] = useState("");
   const [from, setFrom] = useState(() => todayWib());
   const [to, setTo] = useState(() => todayWib());
+  const [reason, setReason] = useState("");
   const c = choices({ type, companyCode, plate, product }, companies, vehicles);
   const owned = c.spa ? c.vehicle !== undefined : c.company !== "";
-  const ready = number.trim() !== "" && Number(qty) > 0 && owned && from !== "" && to >= from;
+  const ready = owned && filled({ number, qty, from, to, reason });
   const body = () => ({
     type,
     number,
@@ -64,6 +91,7 @@ export function useDocumentForm(companies: Company[], vehicles: Vehicle[]) {
     product: c.product,
     valid_from: `${from}T00:00:00+07:00`, // whole days, WIB
     valid_to: `${to}T23:59:59+07:00`,
+    reason: reason.trim(),
   });
   return {
     type,
@@ -79,6 +107,8 @@ export function useDocumentForm(companies: Company[], vehicles: Vehicle[]) {
     setFrom,
     to,
     setTo,
+    reason,
+    setReason,
     ...c,
     ready,
     body,

@@ -6,7 +6,7 @@ import { allowed, firstPage, heldGrants, isPublic } from "./access";
 import { db } from "./db";
 import { HTTP } from "./http";
 import { disabledFeatures } from "./page-settings";
-import { grantsOf } from "./permissions";
+import { actionsOf, grantsOf } from "./permissions";
 import { type Session, SESSION_COOKIE, verify } from "./session";
 import { findStaff } from "./staff";
 
@@ -32,7 +32,8 @@ export async function authorize(request: NextRequest): Promise<string | null | N
     return NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(path)}`, request.url));
   }
   const grants = heldGrants(await grantsOf(db(), role), await disabledFeatures(db()));
-  if (allowed(role, grants, request.method, path)) return session.sid;
+  const actions = api ? await actionsOf(db(), role) : {}; // pages need no action
+  if (allowed({ role, actions }, grants, request.method, path)) return session.sid;
   if (api) return refuse(HTTP.FORBIDDEN, "NOT_ALLOWED");
   return NextResponse.redirect(new URL(firstPage(role, grants), request.url));
 }

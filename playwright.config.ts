@@ -15,9 +15,14 @@ const DB_SPECS = [
   "**/logbook.spec.ts",
   "**/tablet.spec.ts",
   "**/status-alat.spec.ts",
+  "**/dokumen-gate.spec.ts",
 ];
-// Desktop only: the fake agent holds one PC state; the tablet spec sets its own viewports.
-const ONE_PROJECT_SPECS = ["**/aktivasi-pc.spec.ts", "**/tablet.spec.ts"];
+// Desktop only: the fake agent holds one PC state; the tablet spec sets its own viewports; the gate's manual document is one flow.
+const ONE_PROJECT_SPECS = [
+  "**/aktivasi-pc.spec.ts",
+  "**/tablet.spec.ts",
+  "**/dokumen-gate.spec.ts",
+];
 const NO_DB_IGNORED = E2E_DB === "1" ? [] : DB_SPECS;
 if (!E2E_WEB_PORT) {
   throw new Error("run the e2e tests with make e2e: it builds the app and sets the ports");

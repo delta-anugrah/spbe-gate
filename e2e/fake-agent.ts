@@ -67,6 +67,10 @@ async function agentCall(req: IncomingMessage): Promise<Answer> {
   if (req.url === `${AGENT}/activation` && req.method === "POST") {
     return activate((await readJson(req)).code);
   }
+  // the cloud's SPA/LO register: online, and no other SPBE holds the number
+  if (req.url === `${AGENT}/dokumen/cek` && req.method === "POST") {
+    return [OK, { online: true, ada: false, di_spbe_ini: false, status: null, spbe_nama: null }];
+  }
   return [NOT_FOUND, {}];
 }
 

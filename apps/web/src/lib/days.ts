@@ -50,6 +50,12 @@ export function dayBounds(day: string, timeZone: string): [string, string] {
   return [iso(startOf(day, timeZone)), iso(startOf(next, timeZone))];
 }
 
+/** The local wall time (HH:MM, 24-hour) of `instant` in `timeZone`. */
+export function localTime(instant: Date, timeZone: string): string {
+  const format = { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" } as const;
+  return new Intl.DateTimeFormat("en-GB", format).format(instant);
+}
+
 /** The local date (YYYY-MM-DD, as en-CA writes dates) of `instant` in `timeZone`. */
 export function localDate(instant: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(instant);

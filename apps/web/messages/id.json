@@ -221,7 +221,15 @@
     "cell": "{feature} · {role}",
     "save": "Simpan {count} perubahan",
     "saving": "Menyimpan…",
-    "saved": "Hak akses disimpan"
+    "saved": "Hak akses disimpan",
+    "actionOn": "Boleh"
+  },
+  "actions": {
+    "dokumen": {
+      "buat_manual": "Buat manual",
+      "ubah": "Ubah",
+      "batal": "Batalkan"
+    }
   },
   "gateSettingsPage": {
     "title": "Setelan Gate",
@@ -286,7 +294,15 @@
     "VEHICLE_BLOCKED": "Kendaraan diblokir (lihat halaman Kendaraan)",
     "RFID_MISSING": "Tag RFID tidak terbaca, hanya plat",
     "PLATE_RFID_MISMATCH": "Plat dan tag RFID milik kendaraan yang berbeda",
-    "DOC_NOT_FOUND": "Tidak ada SPA/LO aktif untuk kendaraan ini",
+    "DOC_NOT_FOUND": "Nomor SPA/LO tidak ditemukan: periksa nomornya atau buat dokumen manual",
+    "DOC_CONFLICT": "Bentrok: nomor ini juga terdaftar di SPBE lain, hubungi Pertamina",
+    "DOC_CANCELLED": "Dokumen ini sudah dibatalkan",
+    "DOC_USED": "Dokumen ini sudah dipakai",
+    "DOC_NOT_YET": "Dokumen ini belum berlaku",
+    "DOC_EXPIRED": "Masa berlaku dokumen ini sudah habis",
+    "DOC_WRONG_TYPE": "Jenis dokumen salah (SPA untuk skid tank, LO untuk truk agen)",
+    "DOC_WRONG_VEHICLE": "Dokumen ini untuk kendaraan lain",
+    "DOC_WRONG_COMPANY": "Dokumen ini untuk perusahaan lain",
     "KIR_EXPIRED": "Masa berlaku KIR kendaraan sudah habis",
     "FACE_MISMATCH": "Wajah tidak cocok dengan awak yang terdaftar",
     "FACE_TIMEOUT": "Wajah tidak terlihat jelas sampai waktu habis",
@@ -295,12 +311,12 @@
     "LICENSE_EXPIRED": "SIM awak sudah habis masa berlakunya",
     "CHECKLIST_TIMEOUT": "Checklist belum diisi",
     "ANPR_MISS": "Plat tidak terbaca kamera",
-    "DOC_MULTIPLE": "Ada lebih dari satu dokumen aktif, dipakai yang paling awal",
     "OVERRIDE": "Diizinkan gate keeper",
     "NO_OPEN_VISIT": "Tidak ada catatan kendaraan ini masuk",
     "UNLOADING_INCOMPLETE": "Parameter bongkar (awal dan akhir) belum diisi di halaman Proses",
     "QC_MISSING": "QC sampling belum dicatat di halaman Proses",
-    "QTY_MISMATCH": "Jumlah tabung isi tidak sama dengan LO"
+    "QTY_MISMATCH": "Jumlah tabung isi tidak sama dengan LO",
+    "other": "Ditahan, periksa detail kunjungan"
   },
   "reasons": {
     "MATCH": "Cocok",
@@ -369,8 +385,20 @@
     "LO_NEEDS_AGENT": "LO harus untuk perusahaan agen",
     "VEHICLE_COMPANY_MISMATCH": "Kendaraan bukan milik perusahaan ini",
     "DOCUMENT_TAKEN": "Nomor dokumen ini sudah ada",
+    "DOCUMENT_TAKEN_CLOUD": "Nomor {type} {number} sudah terdaftar di {spbe_nama} (status {status, select, OPEN {Terbuka} IN_USE {Dipakai} CONSUMED {Selesai} CANCELLED {Dibatalkan} other {tidak diketahui}}). Dokumen tidak dibuat.",
     "DOCUMENT_NOT_FOUND": "Dokumen tidak ditemukan",
-    "DOCUMENT_NOT_OPEN": "Dokumen sudah dipakai, selesai, atau dibatalkan",
+    "DOCUMENT_IN_USE": "Dokumen sedang dipakai truk {plate} (masuk {since}). Tunggu truknya keluar.",
+    "DOCUMENT_IN_USE_ANY": "Dokumen sedang dipakai truk di dalam SPBE. Tunggu truknya keluar.",
+    "DOCUMENT_CONSUMED": "Dokumen sudah selesai dipakai dan tidak bisa diubah",
+    "DOCUMENT_CANCELLED": "Dokumen sudah dibatalkan",
+    "REASON_REQUIRED": "Isi alasan dulu",
+    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 10 huruf dengan kata yang bermakna",
+    "NO_CHANGE": "Tidak ada yang diubah",
+    "ACTION_NEEDS_VIEW": "Beri hak Lihat dulu sebelum aksi ini",
+    "BAD_TYPE": "Pilih jenis dokumen: SPA atau LO",
+    "BAD_NUMBER": "Nomor dokumen tidak valid",
+    "NOT_AT_DOC_CHECK": "Lajur tidak sedang menunggu nomor dokumen",
+    "DOC_CHECK_OFF": "Cek dokumen sedang dimatikan di Setelan Gate",
     "NO_SITE": "Data site belum ada di edge",
     "UNKNOWN_LANE": "Lajur gate tidak dikenal",
     "NOT_IN_HOLD": "Lajur tidak sedang menunggu keputusan",
@@ -670,6 +698,47 @@
     "cancelConfirm": "Batalkan dokumen",
     "cancelled": "{type} {number} dibatalkan",
     "validityLine": "{from} – {to}",
+    "typeShort": {
+      "SPA": "SPA",
+      "LO": "LO",
+      "DO": "DO",
+      "SPP": "SPP",
+      "BPPK": "BPPK"
+    },
+    "docStatus": {
+      "OPEN": "Terbuka",
+      "IN_USE": "Dipakai",
+      "CONSUMED": "Selesai",
+      "CANCELLED": "Dibatalkan"
+    },
+    "source": {
+      "CLOUD": "Cloud",
+      "GATE": "Manual gate"
+    },
+    "origin": {
+      "CLOUD": "Diubah di cloud",
+      "GATE": "Diubah di gate"
+    },
+    "conflict": "Bentrok",
+    "gateEdited": "Diubah di gate",
+    "checked": "Sudah dicek cloud",
+    "notChecked": "Belum dicek cloud",
+    "reason": "Alasan",
+    "reasonPlaceholder": "Alasan (minimal {min} huruf), misalnya: SPA kertas dari transportir, belum ada di cloud",
+    "savedOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
+    "pulledAt": "Data dokumen terakhir diperbarui {time}",
+    "neverPulled": "Belum pernah diperbarui",
+    "history": "Riwayat",
+    "historyTitle": "Riwayat {type} {number}",
+    "historyEmpty": "Belum pernah diubah.",
+    "historyReason": "Alasan: {reason}",
+    "historyChange": "{field}: {lama} menjadi {baru}",
+    "edit": "Ubah",
+    "editTitle": "Ubah {type} {number}",
+    "editHint": "Hanya dokumen yang masih terbuka yang bisa diubah. Tanggal dalam WIB.",
+    "editReason": "Alasan perubahan",
+    "saveEdit": "Simpan perubahan",
+    "edited": "{type} {number} diubah",
     "col": {
       "type": "Jenis",
       "number": "Nomor",
@@ -677,7 +746,11 @@
       "vehicle": "Kendaraan",
       "amount": "Jumlah",
       "validity": "Berlaku",
-      "status": "Status"
+      "status": "Status",
+      "source": "Sumber",
+      "createdBy": "Dibuat oleh",
+      "reason": "Alasan",
+      "check": "Status cek"
     }
   },
   "logbook": {
@@ -827,6 +900,12 @@
       "none": "Gate"
     },
     "laneSubtitle": "Lajur {lane}",
+    "docType": "Jenis dokumen",
+    "docNumber": "Nomor SPA/LO",
+    "docCheck": "Periksa",
+    "manualMake": "Buat dokumen manual",
+    "manualTitle": "Dokumen manual",
+    "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "laneGeneric": "Lajur gate",
     "lanes": "Lajur",
     "laneChoice": "{lane} · {direction}",

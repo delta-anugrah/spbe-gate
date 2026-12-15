@@ -7,11 +7,36 @@ export const DEVELOPER = "DEVELOPER"; // its rights live here, never in role_per
 
 export type Grants = Record<string, Level>; // feature code to level, for one role
 
+export type Actions = Record<string, string[]>; // feature code to the actions held in it (role_actions)
+
 const ALL_EDIT: Grants = Object.fromEntries(FEATURES.map((feature) => [feature.code, "EDIT"]));
+export const ALL_ACTIONS: Actions = Object.fromEntries(
+  FEATURES.flatMap((f) => (f.actions ? [[f.code, Object.keys(f.actions)]] : [])),
+);
 // on globalThis: the proxy and the route handlers are separate bundles in one process; a save clears it (spec 5.3)
-type Cache = { grants: Map<string, Grants>; generation: number; off?: ReadonlySet<string> };
+type Cache = {
+  grants: Map<string, Grants>;
+  actions?: Map<string, Actions>; // optional: a cache made before actions existed lives on in a dev server
+  generation: number;
+  off?: ReadonlySet<string>;
+};
 const shared = globalThis as { spbeGrantsCache?: Cache };
 const cache = (shared.spbeGrantsCache ??= { grants: new Map<string, Grants>(), generation: 0 });
+
+/** The actions the role holds, from role_actions, kept like the grants; a Developer holds every one. */
+export async function actionsOf(q: Queryable, role: string): Promise<Actions> {
+  if (role === DEVELOPER) return ALL_ACTIONS;
+  const map = (cache.actions ??= new Map<string, Actions>());
+  const cached = map.get(role);
+  if (cached) return cached;
+  const generation = cache.generation;
+  const sql = "SELECT feature, action FROM role_actions WHERE role = $1 ORDER BY feature, action";
+  const rows = (await q.query<{ feature: string; action: string }>(sql, [role])).rows;
+  const actions: Actions = {};
+  for (const row of rows) (actions[row.feature] ??= []).push(row.action);
+  if (generation === cache.generation) map.set(role, actions);
+  return actions;
+}
 
 /** What the role holds, from role_permissions; an unknown role holds nothing. */
 export async function grantsOf(q: Queryable, role: string): Promise<Grants> {
@@ -42,5 +67,6 @@ export async function cachedOff(
 export function clearGrantsCache(): void {
   cache.generation += 1;
   cache.grants.clear();
+  cache.actions?.clear();
   delete cache.off;
 }

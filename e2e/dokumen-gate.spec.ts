@@ -1,0 +1,133 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+import { TEXT } from "./i18n.ts";
+import { type Account, hydrated, signIn } from "./session.ts";
+
+const G = TEXT.gate;
+const D = TEXT.documents;
+const REASON = "LO kertas dari agen, belum ada di cloud";
+const USED = "LO-SUDAH-DIPAKAI";
+
+const letters = (n: number): string =>
+  Array.from({ length: n }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join(
+    "",
+  );
+const digits = (): string => String(1000 + Math.floor(Math.random() * 9000));
+
+type Lane = Record<string, unknown>;
+
+/** A message with its {placeholders} filled in. */
+function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key]));
+}
+
+/** An agent truck at lane IN-1 waiting for its LO number; the lane is the edge's, so it is played here. */
+function laneAt(vehicle: { id: string; plate: string }): Lane {
+  return {
+    lane: "IN-1",
+    direction: "IN",
+    state: "DOC_CHECK",
+    since: "2026-12-16T01:00:00Z",
+    flow: "DISPATCH",
+    vehicle: { ...vehicle, type: "AGENT_TRUCK" },
+    rfid_epc: null,
+    plate: vehicle.plate,
+    document: null,
+    crew: null,
+    face: null,
+    hold: null,
+    can_allow: false,
+    flags: [],
+    barrier: "closed",
+    visit_id: null,
+    doc_check: true,
+    cargo_check: false,
+    exit_check: false,
+    kir_check: false,
+    tag_check: true,
+  };
+}
+
+/** The edge's lane answers: the number typed decides the hold, as the edge's document check would. */
+async function fakeLane(page: Page, start: Lane, made: () => string | null): Promise<void> {
+  let lane = start;
+  await page.route(
+    (url) => url.pathname === "/api/lanes",
+    (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith("/api/lanes/"),
+    (route) => {
+      if (route.request().method() === "POST") {
+        const { number } = route.request().postDataJSON() as { number: string };
+        if (number === made()) lane = { ...lane, state: "PASSING", barrier: "open", hold: null };
+        else
+          lane = { ...lane, state: "HOLD", hold: number === USED ? "DOC_USED" : "DOC_NOT_FOUND" };
+      }
+      return route.fulfill({ json: lane });
+    },
+  );
+  await page.route(
+    (url) =>
+      [
+        "/api/face/cameras",
+        "/api/crews",
+        "/api/rfid/readers",
+        "/api/anpr/cameras",
+        "/api/anpr/sources",
+      ].includes(url.pathname),
+    (route) => route.fulfill({ json: [] }),
+  );
+}
+
+test("an unknown number makes a manual LO with a reason, the barrier opens, and Dokumen shows who and why", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "DOKUMEN_UJI" } });
+  expect(made.ok()).toBe(true);
+  await signIn(page, (await made.json()) as Account, "/dokumen");
+
+  const company = await page.request.post("/api/companies", {
+    data: { name: `PT Agen Uji ${letters(6)}`, kind: "AGENT" },
+  });
+  expect(company.ok()).toBe(true);
+  const { code } = (await company.json()) as { code: string };
+  const truck = await page.request.post("/api/vehicles", {
+    data: { plate: `B ${digits()} ${letters(3)}`, type: "AGENT_TRUCK", company_code: code },
+  });
+  expect(truck.ok()).toBe(true);
+  const vehicle = (await truck.json()) as { id: string; plate: string };
+  const number = `LO-UJI-${digits()}${letters(4)}`;
+  let saved: string | null = null;
+  await fakeLane(page, laneAt(vehicle), () => saved);
+
+  await page.goto("/gate");
+  await hydrated(page);
+  await page.getByLabel(G.docNumber).fill(USED);
+  await page.getByRole("button", { name: G.docCheck, exact: true }).click();
+  await expect(page.getByText(TEXT.holds.DOC_USED).first()).toBeVisible();
+
+  await page.getByLabel(G.docNumber).fill(number);
+  await page.getByRole("button", { name: G.docCheck, exact: true }).click();
+  await expect(page.getByText(TEXT.holds.DOC_NOT_FOUND).first()).toBeVisible();
+  await page.getByRole("button", { name: G.manualMake }).click();
+
+  const form = page.getByRole("dialog", { name: G.manualTitle });
+  await expect(form.getByLabel(D.number)).toHaveValue(number);
+  await form.getByLabel(fill(D.qtyLabel, { unit: TEXT.unit.CYL })).fill("560");
+  const save = form.getByRole("button", { name: D.save });
+  await expect(save).toBeDisabled(); // no reason yet
+  await form.getByLabel(D.reason, { exact: true }).fill(REASON);
+  saved = number;
+  await save.click();
+  await expect(page.getByText(G.barrierOpen, { exact: true })).toBeVisible();
+
+  await page.goto("/dokumen");
+  await hydrated(page);
+  const row = page.getByRole("row", { name: new RegExp(number) });
+  await expect(row).toContainText(D.source.GATE);
+  await expect(row).toContainText("Developer Uji");
+  await expect(row).toContainText(REASON);
+  await expect(row).toContainText(D.checked);
+});

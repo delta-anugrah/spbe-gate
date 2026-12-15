@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayBounds, localDate } from "./days";
+import { dayBounds, localDate, localTime } from "./days";
 
 describe("a day in a time zone", () => {
   it("runs a WIB day from 17:00 UTC the day before", () => {
@@ -20,5 +20,10 @@ describe("a day in a time zone", () => {
   it("names the local date of an instant", () => {
     expect(localDate(new Date("2026-01-01T16:59:00Z"), "Asia/Jakarta")).toBe("2026-01-01");
     expect(localDate(new Date("2026-01-01T17:01:00Z"), "Asia/Jakarta")).toBe("2026-01-02");
+  });
+
+  it("names the local wall time of an instant, 24-hour", () => {
+    expect(localTime(new Date("2026-01-01T16:59:00Z"), "Asia/Jakarta")).toBe("23:59");
+    expect(localTime(new Date("2026-01-01T17:04:00Z"), "Asia/Makassar")).toBe("01:04");
   });
 });

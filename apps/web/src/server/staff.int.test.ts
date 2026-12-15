@@ -30,6 +30,7 @@ describe("the signed-in staff's profile (/api/auth/me)", () => {
       ...staff,
       roleName: "Peran Uji",
       grants: { logbook: "VIEW" },
+      actions: {},
       disabled: [...(await disabledFeatures(db()))].sort(),
       switches: await gateSwitches(db()),
       site: sites.rows[0],

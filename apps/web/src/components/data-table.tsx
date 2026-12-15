@@ -11,6 +11,7 @@ interface DataTableProps {
   count?: string;
   table: TableState; // the columns, the search, the sort and the page (lib/use-table.ts)
   buttons?: boolean; // false: the rows have none, so no column for them
+  wide?: boolean; // too many columns for a landscape tablet: cards up to 1100 px, not 760
   empty: string | null; // shown instead of the table while there are no rows at all
   add?: { label: string; onClick: () => void };
   tools?: ReactNode; // other controls for the head: a day picker, a reload button
@@ -170,7 +171,7 @@ export function DataTable(props: DataTableProps) {
         <>
           <TableToolbar table={table} />
           <div className="table-wrap">
-            <table className="table cards">
+            <table className={props.wide ? "table cards wide" : "table cards"}>
               <thead>
                 <tr>
                   {table.heads.map((h) => (

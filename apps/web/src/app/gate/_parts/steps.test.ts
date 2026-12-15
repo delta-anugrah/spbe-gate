@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  awaitingNumber,
   canRetryFace,
+  DOC_HOLDS,
   dirClass,
   faceResult,
   faceShown,
@@ -53,6 +55,18 @@ describe("stepOf", () => {
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "CHECKLIST_TIMEOUT" })).toBe(3);
+  });
+
+  it("shows every document hold at the document step, where the number can be typed again", () => {
+    for (const hold of DOC_HOLDS) {
+      expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold }), hold).toBe(1);
+      expect(awaitingNumber({ ...FULL, state: "HOLD", hold }), hold).toBe(true);
+    }
+    expect(awaitingNumber({ ...FULL, state: "DOC_CHECK", hold: null })).toBe(true);
+    expect(awaitingNumber({ ...FULL, state: "HOLD", hold: "KIR_EXPIRED" })).toBe(false);
+    expect(awaitingNumber({ ...FULL, doc_check: false, state: "DOC_CHECK", hold: null })).toBe(
+      false,
+    );
   });
 });
 
@@ -112,9 +126,9 @@ describe("toneOf", () => {
 
 describe("failedChecks", () => {
   it("keeps the failed checks and leaves out the notes", () => {
-    const flags = ["FACE_MISMATCH", "OVERRIDE", "DOC_MULTIPLE", "RFID_MISSING"];
+    const flags = ["FACE_MISMATCH", "OVERRIDE", "RFID_MISSING"];
     expect(failedChecks({ flags })).toEqual(["FACE_MISMATCH", "RFID_MISSING"]);
-    expect(failedChecks({ flags: ["DOC_MULTIPLE"] })).toEqual([]);
+    expect(failedChecks({ flags: ["OVERRIDE"] })).toEqual([]);
   });
 });
 
@@ -128,7 +142,7 @@ describe("notesMissing", () => {
   });
 
   it("keeps the note optional for a clean pass and for a rejection", () => {
-    expect(notesMissing({ flags: ["DOC_MULTIPLE"] }, true, "")).toBe(false);
+    expect(notesMissing({ flags: ["OVERRIDE"] }, true, "")).toBe(false);
     expect(notesMissing(failed, false, "")).toBe(false);
   });
 });

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "./db";
 import { parse } from "./http";
-import { grantsOf } from "./permissions";
+import { actionsOf, grantsOf } from "./permissions";
 import { ROLE_CODE } from "./role-code";
 import { createRole, deleteRole, listRoles, matrix, renameRole, roleIn, saveMatrix } from "./roles";
 import { refusal, unique } from "./testing";
@@ -194,5 +194,39 @@ describe("the permission matrix", () => {
 
     expect(await grantsOf(db(), role.code)).toEqual({ logbook: "VIEW" });
     expect(await auditCount()).toBe(before + 3);
+  });
+
+  it("ticks an action only while the role can open its feature, and drops it with the feature", async () => {
+    const role = await another();
+    const tick = (action: string, on = true) => ({
+      role: role.code,
+      feature: "dokumen",
+      action,
+      on,
+    });
+    const before = await auditCount();
+
+    expect(await refusal(saveMatrix(db(), BY, [], [tick("ubah")]))).toEqual([
+      422,
+      "ACTION_NEEDS_VIEW",
+    ]);
+    expect(await refusal(saveMatrix(db(), BY, [], [tick("hapus")]))).toEqual([
+      422,
+      "INVALID_INPUT",
+    ]);
+    expect(await auditCount()).toBe(before);
+
+    await saveMatrix(
+      db(),
+      BY,
+      [{ role: role.code, feature: "dokumen", level: "VIEW" }],
+      [tick("buat_manual")],
+    );
+    expect(await actionsOf(db(), role.code)).toEqual({ dokumen: ["buat_manual"] });
+    expect((await matrix(db())).actions[role.code]).toEqual({ dokumen: ["buat_manual"] });
+    expect(await auditCount()).toBe(before + 2); // the level and the action, each a line
+
+    await saveMatrix(db(), BY, [{ role: role.code, feature: "dokumen", level: null }]);
+    expect(await actionsOf(db(), role.code)).toEqual({});
   });
 });

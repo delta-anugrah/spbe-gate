@@ -1,0 +1,144 @@
+import "server-only";
+
+import type { PoolClient } from "pg";
+
+import { localTime } from "../lib/days";
+import type { CekDokumen } from "./agen";
+import { companyByCode } from "./companies";
+import type { Queryable } from "./db";
+import { HTTP, Problem } from "./http";
+import type { NormalizePlate, Plate } from "./plates";
+
+const REASON_MIN = 10; // ck_documents_gate_reason and the cloud's alasan_jelas
+const YEAR_MIN = 2001;
+const YEAR_MAX = 2099;
+export const BULK = "LPG_BULK";
+
+export type CloudCheck = (type: string, number: string) => Promise<CekDokumen>;
+
+/** Who makes or changes a document at the gate, and how plates are read; `check` asks the cloud (createDocument only). */
+export type GateHand = { staff: string; plates: NormalizePlate; check?: CloudCheck };
+
+export type VehicleRow = { id: string; type: string; company_id: string };
+type Owner = { companyId: string; vehicleId: string | null };
+type Terms = { type: string; product: string; valid_from: string; valid_to: string };
+export type Stored = {
+  id: string;
+  type: string;
+  status: string;
+  product: string;
+  company_id: string;
+  company_code: string;
+  company_name: string;
+  vehicle_id: string | null;
+  vehicle_plate: string | null;
+  qty: number;
+  valid_from: string;
+  valid_to: string;
+};
+
+const STORED = `
+  SELECT d.id, d.type, d.status, d.product, d.company_id, c.code AS company_code,
+         c.name AS company_name, d.vehicle_id, v.plate_display AS vehicle_plate, d.qty::float8 AS qty,
+         to_json(d.valid_from) #>> '{}' AS valid_from, to_json(d.valid_to) #>> '{}' AS valid_to
+  FROM documents d JOIN companies c ON c.id = d.company_id LEFT JOIN vehicles v ON v.id = d.vehicle_id
+  WHERE d.id = $1 AND d.deleted_at IS NULL FOR UPDATE OF d`;
+
+/** A clear reason, as the cloud's alasan_jelas: at least 10 characters, not one repeated character. */
+export function clearReason(text: string | undefined): string {
+  const r = (text ?? "").trim();
+  if (r === "") throw new Problem(HTTP.BAD_REQUEST, "REASON_REQUIRED");
+  if (r.length < REASON_MIN || new Set(r.toLowerCase()).size === 1)
+    throw new Problem(HTTP.UNPROCESSABLE, "REASON_UNCLEAR");
+  return r;
+}
+
+function year(iso: string): number {
+  return new Date(iso).getUTCFullYear();
+}
+
+/** A validity inside 2001..2099 that ends after it starts; an SPA is for bulk LPG, an LO for cylinders. */
+export function checkTerms(input: Terms): void {
+  const years = [year(input.valid_from), year(input.valid_to)];
+  if (
+    Date.parse(input.valid_to) <= Date.parse(input.valid_from) ||
+    years.some((y) => y < YEAR_MIN || y > YEAR_MAX)
+  )
+    throw new Problem(HTTP.UNPROCESSABLE, "BAD_VALIDITY");
+  const bulk = input.product === BULK;
+  if ((input.type === "SPA" && !bulk) || (input.type === "LO" && bulk))
+    throw new Problem(HTTP.UNPROCESSABLE, "PRODUCT_MISMATCH");
+}
+
+/** A vehicle in use (not deleted, not blocked) by its plate, as the gate finds it; 422 UNKNOWN_VEHICLE otherwise. */
+export async function usableVehicle(
+  q: Queryable,
+  plates: NormalizePlate,
+  text: string | null | undefined,
+): Promise<VehicleRow | null> {
+  if (!text) return null;
+  const plate: Plate | null = await plates(text);
+  if (plate === null) throw new Problem(HTTP.UNPROCESSABLE, "UNKNOWN_VEHICLE");
+  const sql = `SELECT id, type, company_id FROM vehicles
+    WHERE plate_key = $1 AND deleted_at IS NULL AND status = 'ACTIVE'`;
+  const [vehicle] = (await q.query<VehicleRow>(sql, [plate.key])).rows;
+  if (vehicle === undefined) throw new Problem(HTTP.UNPROCESSABLE, "UNKNOWN_VEHICLE");
+  return vehicle;
+}
+
+/** An SPA belongs to one skid tank, and so to its company. */
+function skidTankOwner(vehicle: VehicleRow | null): Owner {
+  if (vehicle?.type !== "SKID_TANK") throw new Problem(HTTP.UNPROCESSABLE, "SPA_NEEDS_SKID_TANK");
+  return { companyId: vehicle.company_id, vehicleId: vehicle.id };
+}
+
+/** An SPA its skid tank's; the others a company's (an LO an agent's), for one of its vehicles or any. */
+export async function ownerOf(
+  q: Queryable,
+  type: string,
+  companyCode: string | null | undefined,
+  vehicle: VehicleRow | null,
+): Promise<Owner> {
+  if (type === "SPA") return skidTankOwner(vehicle);
+  const company = companyCode ? await companyByCode(q, companyCode) : null;
+  if (company === null) throw new Problem(HTTP.UNPROCESSABLE, "UNKNOWN_COMPANY");
+  if (type === "LO" && company.kind !== "AGENT")
+    throw new Problem(HTTP.UNPROCESSABLE, "LO_NEEDS_AGENT");
+  if (vehicle && vehicle.company_id !== company.id)
+    throw new Problem(HTTP.UNPROCESSABLE, "VEHICLE_COMPANY_MISMATCH");
+  return { companyId: company.id, vehicleId: vehicle?.id ?? null };
+}
+
+export async function staffName(q: Queryable, staff: string): Promise<string> {
+  const sql = "SELECT name FROM users WHERE id = $1";
+  const [user] = (await q.query<{ name: string }>(sql, [staff])).rows;
+  if (user === undefined) throw new Problem(HTTP.UNAUTHORIZED, "NOT_SIGNED_IN");
+  return user.name;
+}
+
+/** The document as stored, locked for the change; 404 when there is none. */
+export async function stored(tx: PoolClient, id: string): Promise<Stored> {
+  const [doc] = (await tx.query<Stored>(STORED, [id])).rows;
+  if (doc === undefined) throw new Problem(HTTP.NOT_FOUND, "DOCUMENT_NOT_FOUND");
+  return doc;
+}
+
+/** Only an OPEN document changes; the others with the reason the cloud gives (Decision 12). */
+export async function refuseNotOpen(tx: PoolClient, doc: Stored): Promise<void> {
+  if (doc.status === "OPEN") return;
+  if (doc.status === "IN_USE") {
+    const sql = `SELECT v.plate_display AS plate, s.timezone, vi.gate_in_at
+      FROM visits vi JOIN vehicles v ON v.id = vi.vehicle_id JOIN sites s ON s.id = vi.site_id
+      WHERE vi.document_id = $1 AND vi.state = 'IN_SITE' ORDER BY vi.gate_in_at DESC LIMIT 1`;
+    type Row = { plate: string; timezone: string; gate_in_at: Date };
+    const [visit] = (await tx.query<Row>(sql, [doc.id])).rows;
+    const extra = visit
+      ? { plate: visit.plate, since: localTime(visit.gate_in_at, visit.timezone) }
+      : {};
+    throw new Problem(HTTP.CONFLICT, "DOCUMENT_IN_USE", extra);
+  }
+  throw new Problem(
+    HTTP.CONFLICT,
+    doc.status === "CONSUMED" ? "DOCUMENT_CONSUMED" : "DOCUMENT_CANCELLED",
+  );
+}

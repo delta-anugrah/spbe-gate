@@ -297,3 +297,13 @@ export function mayOpen(
   const developerOnly = FEATURES.find((feature) => feature.code === view.feature)?.developerOnly;
   return !developerOnly && me.grants[view.feature] !== undefined;
 }
+
+/** Whether the staff may do one of a feature's actions (role_actions), as access.ts counts it: the feature held and the action on. */
+export function mayDo(
+  me: Pick<Me, "role" | "grants" | "disabled" | "actions">,
+  feature: string,
+  action: string,
+): boolean {
+  if (me.role === "DEVELOPER") return true;
+  return mayOpen(me, { feature }) && (me.actions[feature] ?? []).includes(action);
+}

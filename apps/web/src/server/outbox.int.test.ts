@@ -40,7 +40,9 @@ const doc = (number: string) => ({
   product: "LPG_BULK" as const,
   valid_from: "2026-11-01T00:00:00Z",
   valid_to: "2026-12-01T00:00:00Z",
+  reason: "SPA kertas dari transportir",
 });
+const offline = () => Promise.resolve({ online: false as const });
 
 beforeAll(async () => {
   by = (await newStaff("GATE_KEEPER", "135790")).id;
@@ -92,9 +94,9 @@ describe("one outbox row per web write", () => {
     const created = await createDocument(
       db(),
       { ...doc(`SPA-${unique()}`), vehicle_plate: vehicle.plate },
-      testPlates,
+      { staff: by, plates: testPlates, check: offline },
     );
-    await cancelDocument(db(), created.id);
+    await cancelDocument(db(), created.id, by);
     const rows = await outboxOf(created.id);
 
     expect(kinds(rows)).toEqual(["documents", "documents"]);

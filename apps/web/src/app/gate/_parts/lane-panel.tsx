@@ -8,11 +8,21 @@ import type { FaceCamera, Lane } from "@/lib/api";
 
 import { ChecklistForm } from "./checklist-form";
 import { Details } from "./details";
+import { DocumentInput } from "./document-input";
 import { ExitForm } from "./exit-form";
 import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
 import type { Run } from "./run";
-import { dirClass, faceResult, faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
+import {
+  awaitingNumber,
+  dirClass,
+  faceResult,
+  faceShown,
+  stepOf,
+  stepsOf,
+  type Tone,
+  toneOf,
+} from "./steps";
 
 // done: a tick on green, now: a dot on amber, stop: a cross on red, todo: an empty ring on grey
 const MARK: Record<Tone, ReactNode> = {
@@ -50,6 +60,7 @@ function StepBar({ lane }: { lane: Lane }) {
 }
 
 function LaneForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+  if (awaitingNumber(lane)) return <DocumentInput lane={lane} laneId={laneId} run={run} />;
   if (lane.state === "CHECKLIST") return <ChecklistForm lane={lane} laneId={laneId} run={run} />;
   if (lane.state === "EXIT_CHECK")
     return <ExitForm key={lane.visit_id} lane={lane} laneId={laneId} run={run} />;

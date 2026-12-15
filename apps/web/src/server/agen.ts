@@ -95,6 +95,40 @@ export async function agenStatus(timeoutMs: number = STATUS_TIMEOUT_MS): Promise
   return expectShape(statusIn, json);
 }
 
+export const CEK_TIMEOUT_MS = 3_500; // the operator waits at the form: past this, save as not checked
+const STATUS_DOKUMEN = z.enum(["OPEN", "IN_USE", "CONSUMED", "CANCELLED"]);
+const cekIn = z.union([
+  z.object({ online: z.literal(false) }),
+  z.object({
+    online: z.literal(true),
+    ada: z.boolean(),
+    di_spbe_ini: z.boolean(),
+    status: STATUS_DOKUMEN.nullable(),
+    spbe_nama: text.nullable(),
+  }),
+]);
+export type CekDokumen = z.output<typeof cekIn>;
+
+/** Whether the cloud already has this SPA/LO number at any SPBE (agen-lokasi asks it); any failure is `{online: false}`, never an error. */
+export async function cekDokumen(
+  type: string,
+  number: string,
+  timeoutMs: number = CEK_TIMEOUT_MS,
+): Promise<CekDokumen> {
+  try {
+    const { status, json } = await ask(
+      "/dokumen/cek",
+      { method: "POST", body: { type, number } },
+      timeoutMs,
+    );
+    if (status !== HTTP.OK) return { online: false };
+    const result = cekIn.safeParse(json);
+    return result.success ? result.data : { online: false };
+  } catch {
+    return { online: false };
+  }
+}
+
 export async function agenAktivasi(
   kode: string,
   timeoutMs: number = AGEN_TIMEOUT_MS,

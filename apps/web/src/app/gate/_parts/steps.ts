@@ -12,7 +12,19 @@ export const IDENTITY_HOLDS = [
 ];
 export const VISIT_HOLDS = ["NO_OPEN_VISIT", "UNLOADING_INCOMPLETE", "QC_MISSING"]; // recorded later: check again
 const EXIT_HOLDS = ["UNLOADING_INCOMPLETE", "QC_MISSING", "QTY_MISMATCH"];
-const DOC_HOLDS = ["DOC_NOT_FOUND", "KIR_EXPIRED"];
+// the edge's DocRef problems, in its order: the number typed did not fit (lane_in), so it may be typed again
+export const DOC_HOLDS = [
+  "DOC_NOT_FOUND",
+  "DOC_CONFLICT",
+  "DOC_CANCELLED",
+  "DOC_USED",
+  "DOC_NOT_YET",
+  "DOC_EXPIRED",
+  "DOC_WRONG_TYPE",
+  "DOC_WRONG_VEHICLE",
+  "DOC_WRONG_COMPANY",
+];
+const DOC_STEP_HOLDS = [...DOC_HOLDS, "KIR_EXPIRED"];
 // lane IN: the face on screen from arrival to the checklist (the check takes ~1 s; APD is looked at too)
 const FACE_SHOWN: LaneState[] = ["IDENTIFYING", "DOC_CHECK", "FACE_CHECK", "CHECKLIST", "HOLD"];
 
@@ -31,7 +43,7 @@ export function stepsOf(lane: Checks): LaneState[] {
 
 /** The step a HOLD stopped at. */
 function holdStep(hold: string): LaneState {
-  if (DOC_HOLDS.includes(hold)) return "DOC_CHECK";
+  if (DOC_STEP_HOLDS.includes(hold)) return "DOC_CHECK";
   if (hold === "NO_OPEN_VISIT") return "VISIT_CHECK";
   if (EXIT_HOLDS.includes(hold)) return "EXIT_CHECK";
   if (FACE_HOLDS.includes(hold)) return "FACE_CHECK";
@@ -78,8 +90,13 @@ export const identifying = (lane: Pick<Lane, "state" | "hold">): boolean =>
   lane.state === "IDENTIFYING" ||
   (lane.state === "HOLD" && IDENTITY_HOLDS.includes(lane.hold ?? ""));
 
+/** The lane waits for the SPA/LO number: at DOC_CHECK, or held on a document code (typed again), as the edge's awaiting_number(). */
+export const awaitingNumber = (lane: Pick<Lane, "state" | "hold" | "doc_check">): boolean =>
+  lane.doc_check &&
+  (lane.state === "DOC_CHECK" || (lane.state === "HOLD" && DOC_HOLDS.includes(lane.hold ?? "")));
+
 // flags that note something without a check having failed
-const INFO_FLAGS = ["DOC_MULTIPLE", "OVERRIDE"];
+const INFO_FLAGS = ["OVERRIDE"];
 
 /** The checks this pass failed and was let through anyway (warn mode, or the gate keeper's allow): asked about before the barrier opens. */
 export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>

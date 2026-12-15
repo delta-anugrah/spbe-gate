@@ -11,7 +11,7 @@ import { createRateLimiter } from "../platform/rate-limit";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
-import { DEVELOPER, grantsOf } from "./permissions";
+import { actionsOf, DEVELOPER, grantsOf } from "./permissions";
 import { audit, roleCode } from "./roles";
 import { PIN } from "./sign-in";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
@@ -78,7 +78,11 @@ async function refuseAbove(
   const mine = await grantsOf(tx, giver);
   const theirs = Object.entries(await grantsOf(tx, role));
   const above = theirs.some(([feature, level]) => RANK[level] > rankOf(mine[feature]));
-  if (above || (role === DEVELOPER && giver !== DEVELOPER))
+  const myActions = await actionsOf(tx, giver);
+  const extra = Object.entries(await actionsOf(tx, role)).some(([feature, held]) =>
+    held.some((action) => !myActions[feature]?.includes(action)),
+  ); // an action the giver lacks is above it too
+  if (above || extra || (role === DEVELOPER && giver !== DEVELOPER))
     throw new Problem(HTTP.FORBIDDEN, reason);
 }
 
