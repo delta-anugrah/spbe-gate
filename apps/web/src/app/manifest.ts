@@ -12,6 +12,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     start_url: "/",
     scope: "/",
     display: "standalone",
+    orientation: "portrait", // the gate tablet (Galaxy Tab A11) stands upright
     background_color: "#eef2f7", // the page's --bg, so Chrome's own launch screen blends into the splash
     theme_color: "#eef2f7",
     icons: [

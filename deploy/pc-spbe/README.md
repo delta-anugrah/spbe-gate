@@ -114,7 +114,7 @@ Once per tablet (Samsung Galaxy Tab A11, Chrome):
 3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
    on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
 4. Install it as an app: Chrome menu > "Tambahkan ke layar utama" > Instal. The gate then opens full screen from its
-   own icon after a 2 s PERTA PAS splash (the web app's manifest, `apps/web/src/app/manifest.ts`, and
+   own icon, upright (portrait), after a 2 s PERTA PAS splash (the web app's manifest, `apps/web/src/app/manifest.ts`, and
    `components/splash.tsx`, shown only in the installed app). It needs step 3's https; over http Chrome only
    makes a bookmark. Pin it (Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Sematkan aplikasi) so the operator stays on the gate.
 
