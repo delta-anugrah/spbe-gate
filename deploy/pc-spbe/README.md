@@ -117,6 +117,16 @@ Risk: the tablet camera is RGB only, with no infrared, so anti-spoofing rests on
 screen held up to it is a real risk. The Kajian recommends an RGB+IR camera for production (`rtsp` or a dedicated
 face terminal).
 
+## Check an installed PC
+
+`sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
+check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
+the edge's database, face cameras and IO modules (`/api/health`), the HTTPS certificate covering each IPv4 address,
+`https://<PC>:8443/` and the CA page, the NTP clock, and the root disk under 90 %. Each GAGAL line says what to do. It
+exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
+open), so the tablet's own camera is checked by walking the flow on the tablet. The
+installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
+
 ## Barrier and loop (IO module, Modbus TCP)
 
 Any Modbus TCP IO module works (Advantech ADAM-6000, Waveshare, ...): the edge writes one coil (function 05) to open
