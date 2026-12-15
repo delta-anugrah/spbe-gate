@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { ErrorReporter } from "@/components/error-reporter";
+import { Splash } from "@/components/splash";
 import { FOLDED, SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { THEME_COOKIE, themeOf } from "@/lib/theme";
 import { failLayoutOnTestSwitch } from "@/platform/test-only";
@@ -20,6 +21,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   await failLayoutOnTestSwitch();
   const locale = await getLocale();
+  const t = await getTranslations("meta");
   const jar = await cookies();
   const folded = jar.get(SIDEBAR_COOKIE)?.value === FOLDED;
   const theme = themeOf(jar.get(THEME_COOKIE)?.value);
@@ -30,6 +32,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       data-theme={theme === "system" ? undefined : theme}
     >
       <body className="antialiased">
+        <Splash title={t("title")} />
         <ErrorReporter />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>

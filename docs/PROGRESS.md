@@ -29,6 +29,19 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · web · PWA tablet: manifest, ikon, splash, latar tidak ikut ter-scroll
+
+**1. Result**
+
+- Tablet bisa memasang gate sebagai aplikasi (layar penuh, ikon sendiri): `apps/web/src/app/manifest.ts` (teks dari `meta` di messages), ikon `apps/web/public/icons/`; manifest dan ikonnya terbuka tanpa sesi (`apps/web/src/server/access.ts`).
+- Splash PERTA PAS ±2 detik, CSS saja, hanya di aplikasi terpasang (`apps/web/src/components/splash.tsx`, kelas splash di `apps/web/src/app/globals.css`).
+- Latar truk jadi lapisan `body::before` tetap, bukan `background-attachment: fixed` (Chrome Android ikut men-scroll-nya, glitch di Tab A11); `overscroll-behavior: none`; `--muted-foreground` digelapkan ke 4,5:1.
+
+**2. Tests**
+
+- `make fmt-check lint typecheck check-comments check-docs`, vitest web 177, `make e2e` 22 lulus; Chrome CDP: 0 installability error; splash hilang di ~2,05 detik.
+- Belum: di Tab A11 sungguhan (butuh installer baru).
+
 ## 2026-12-15 · edge+web · Face ID terpandu masuk ke dev (branch feat/guided-face-enroll)
 
 **1. Result**

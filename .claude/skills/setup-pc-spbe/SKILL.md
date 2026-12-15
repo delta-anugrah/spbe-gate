@@ -41,6 +41,8 @@ here; follow them when a step needs detail.
 2. Install it: Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat >
    Sertifikat CA, then pick spbe-gate-ca.crt.
 3. Open `https://<PC address>:8443/`, sign in, tap **Izinkan** for the camera.
+   Then Chrome menu > **Tambahkan ke layar utama** > **Instal**: the gate opens full screen from its icon. Pin it
+   (Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Sematkan aplikasi).
 4. Walk the flow: **Daftar Face ID Driver** (tick consent, capture), one truck through **Gate** to the barrier, then
    **Logbook**, in landscape and portrait.
 5. The check cannot see the tablet camera (it always reads OK for a tablet), so step 4 is the camera test: the
