@@ -165,7 +165,7 @@ export const FEATURES: readonly Feature[] = [
   },
 ];
 
-/** The features a Developer may switch off on Setelan Gate (Halaman): never a Developer-only or a SWITCHED one. */
+/** What a Developer may switch off (Setelan Gate, Halaman): not Developer-only, SWITCHED, or uji-wajah ("/" stays open). */
 export const SWITCHABLE: readonly string[] = FEATURES.filter(
-  (f) => !f.developerOnly && SWITCHED[f.code] === undefined,
+  (f) => !f.developerOnly && SWITCHED[f.code] === undefined && f.code !== "uji-wajah",
 ).map((f) => f.code);

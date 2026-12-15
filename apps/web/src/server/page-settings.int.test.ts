@@ -41,6 +41,7 @@ describe("Setelan Gate, Halaman (disabled_features)", () => {
     expect(await save("setelan-gate")).toEqual([403, "FEATURE_LOCKED"]);
     expect(await save("hak-akses")).toEqual([403, "FEATURE_LOCKED"]);
     expect(await save("dokumen")).toEqual([403, "FEATURE_LOCKED"]);
+    expect(await save("uji-wajah")).toEqual([403, "FEATURE_LOCKED"]); // its page is "/", always open
     expect(await pagesOff(db())).toEqual({ disabled: [] });
   });
 

@@ -36,7 +36,7 @@ export function disabledFeatures(q: Queryable): Promise<ReadonlySet<string>> {
 
 function refuseBad(code: string): void {
   if (!CODES.has(code)) throw new Problem(HTTP.UNPROCESSABLE, "INVALID_INPUT");
-  // a Developer page (never locked out) or one that follows its gate switch
+  // a Developer page (never locked out), one that follows its gate switch, or uji-wajah (its page is always open)
   if (!SWITCHABLE.includes(code)) throw new Problem(HTTP.FORBIDDEN, "FEATURE_LOCKED");
 }
 
@@ -53,6 +53,8 @@ export async function savePagesOff(pool: Pool, by: string, next: PagesOff): Prom
   next.disabled.forEach(refuseBad);
   const wanted = new Set(next.disabled);
   await inTx(pool, async (tx) => {
+    // two Developers saving at once: the second waits, so the result is one of the sets asked for
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext('page_settings'))");
     const before = new Set((await pagesOff(tx)).disabled);
     const changed = SWITCHABLE.filter((code) => before.has(code) !== wanted.has(code));
     for (const code of changed) await write(tx, by, code, wanted.has(code));
