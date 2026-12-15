@@ -263,6 +263,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - Akun (/akun/, dibuka dari nama petugas di header): profil (kode, nama, peran), tampilan, dan ganti PIN
   sendiri (PIN lama dicek, PIN baru dua kali; 5 percobaan per 5 menit).
+- Dipasang sebagai aplikasi (PWA) di tablet: layar penuh, splash PERTA PAS sekitar 2 detik saat dibuka, latar
+  tidak ikut tergulir (`apps/web/src/app/manifest.ts`, `apps/web/src/components/splash.tsx`).
 - Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
   Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
   skid tank diredupkan di mode gelap.
