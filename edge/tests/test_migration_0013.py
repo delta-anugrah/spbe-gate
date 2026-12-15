@@ -178,7 +178,8 @@ def test_outbox_snapshot_per_update() -> None:
             _sql(
                 url,
                 "UPDATE documents SET qty = 11, edited_by_name = 'Budi', "
-                "edit_reason = 'Salah ketik jumlah' WHERE number = 'LO/1'",
+                "edit_reason = 'Salah ketik jumlah', edited_at = '2026-12-16T03:04:05Z' "
+                "WHERE number = 'LO/1'",
             )
         )
         asyncio.run(_sql(url, "UPDATE documents SET qty = 12 WHERE number = 'LO/1'"))
@@ -186,7 +187,9 @@ def test_outbox_snapshot_per_update() -> None:
         p = [r.payload for r in asyncio.run(_sql(url, q))]
         assert [x["qty"] for x in p] == ["10.000", "11.000", "12.000"]
         assert p[0]["source"] == "GATE" and p[0]["cloud_checked"] is False
-        assert "edited_by_name" not in p[1] and "created_by_name" not in p[1]  # not in the contract
+        assert "edited_by_name" not in p[0] and "created_by_name" not in p[1]  # null is left out
+        assert p[1]["edited_by_name"] == "Budi" and p[1]["edit_reason"] == "Salah ketik jumlah"
+        assert p[1]["edited_at"].startswith("2026-12-16T03:04:05") and "edited_by" not in p[1]
         assert p[0]["reason"] == "Dokumen fisik dari agen"
     finally:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))

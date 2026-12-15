@@ -37,11 +37,12 @@ OLD_REASON = "Data sebelum SPA/LO cloud"
 ACTIONS = ("buat_manual", "ubah", "batal")
 # collapse whitespace first, then trim: btrim alone leaves a tab or newline at the edge
 KEY = "type || ':' || upper(btrim(regexp_replace(number, '\\s+', ' ', 'g')))"
-# The cloud contract (bpt kontrak-spbe-v1 section 4) knows these four, optional: null is left out.
-# edited_by*, edit_reason and edited_at stay in the table only; the cloud has no key for them yet.
+# kontrak-spbe-v1 section 4: seven optional keys, null left out; edited_by stays local
 EXTRA = (
     ") || jsonb_strip_nulls(jsonb_build_object('source', x.source, "
-    "'created_by_name', x.created_by_name, 'reason', x.reason, 'cloud_checked', x.cloud_checked))"
+    "'created_by_name', x.created_by_name, 'reason', x.reason, 'cloud_checked', x.cloud_checked, "
+    "'edited_by_name', x.edited_by_name, 'edit_reason', x.edit_reason, "
+    "'edited_at', outbox_waktu(x.edited_at)))"
 )
 TAIL = "'plate', v.plate_display)\n      INTO res FROM documents x"
 

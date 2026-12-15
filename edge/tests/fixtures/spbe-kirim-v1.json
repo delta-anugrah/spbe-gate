@@ -301,9 +301,18 @@
         "company_name": { "$ref": "#/$defs/nama_pt" },
         "plate": { "$ref": "#/$defs/plat_n" },
         "source": { "enum": ["CLOUD", "GATE"] },
-        "created_by_name": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 140 }] },
+        "created_by_name": {
+          "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 140 }]
+        },
         "reason": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 500 }] },
-        "cloud_checked": { "type": "boolean" }
+        "cloud_checked": { "type": "boolean" },
+        "edited_by_name": {
+          "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 1, "maxLength": 140 }]
+        },
+        "edit_reason": {
+          "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 10, "maxLength": 500 }]
+        },
+        "edited_at": { "$ref": "#/$defs/waktu" }
       }
     },
     "awak": {
