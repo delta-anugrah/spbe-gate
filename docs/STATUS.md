@@ -249,7 +249,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per halaman non-Developer; halaman yang dimatikan ditolak untuk
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
   Dokumen, Proses dan Gate langsung terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate`, yang
-  kini juga menutup URL dan API-nya. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
+  kini juga menutup URL dan API-nya. Uji Face ID tidak bisa dimatikan: halamannya `/`, yang selalu terbuka. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
 - **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
   `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;
