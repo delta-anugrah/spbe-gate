@@ -10,7 +10,8 @@ import { type DocumentForm, useDocumentForm } from "./document-form";
 import type { NoticeText } from "@/components/notice";
 import { DateInput } from "@/components/inputs";
 
-const TYPES: DocumentType[] = ["SPA", "LO", "DO", "SPP", "BPPK"];
+// only SPA and LO are entered here; older DO/SPP/BPPK rows still list (the API keeps all five)
+const TYPES: DocumentType[] = ["SPA", "LO"];
 
 function TypeNumber({ f }: { f: DocumentForm }) {
   const t = useTranslations("documents");
@@ -161,7 +162,7 @@ interface AddDocumentProps {
   onClose: () => void;
 }
 
-/** A new SPA, LO, DO, SPP or BPPK, valid for whole days in WIB. */
+/** A new SPA or LO, valid for whole days in WIB. */
 export function AddDocument(props: AddDocumentProps) {
   const t = useTranslations("documents");
   const f = useDocumentForm(props.companies, props.vehicles);
