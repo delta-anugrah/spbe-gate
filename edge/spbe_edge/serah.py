@@ -16,11 +16,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select, update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.db import models as m
-from spbe_edge.sync.inbox_dokumen import Halaman, gate_reason_ok, terapkan
+from spbe_edge.sync.inbox_dokumen import Halaman, parse_items, terapkan
 
 # Edge table names (agent maps them to jenis); five since 0004, bpt contract v1 section 11.
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
@@ -122,17 +122,17 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
             page = Halaman.model_validate_json(body)
         except ValidationError:
             raise _refuse(400, "INBOX_BODY") from None
-        if not all(gate_reason_ok(it) for it in page.dokumen):
-            raise _refuse(400, "INBOX_BODY")
+        items = parse_items(page.dokumen)
         try:
             async with sessions() as s, s.begin():
-                n = await terapkan(s, page.dokumen, page.waktu_server)
+                await terapkan(s, items, page.waktu_server)
         except LookupError:
             raise _refuse(503, "INBOX_NO_SITE") from None
-        except DBAPIError:
-            # a race with a gate write (unique number, serialization): rolled back, agen retries
+        except (IntegrityError, OperationalError):
+            # a race with a gate write (unique number, serialization, deadlock, connection):
+            # rolled back, agen retries. Any other database error stays a 500.
             raise _refuse(503, "INBOX_RETRY") from None
-        return {"diterima": n}
+        return {"diterima": len(page.dokumen)}  # received, skipped bad items included
 
     app = FastAPI(title="SPBE Gate serah", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(router)

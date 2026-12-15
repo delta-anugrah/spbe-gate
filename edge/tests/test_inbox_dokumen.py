@@ -67,7 +67,7 @@ def item(company: uuid.UUID, **over: Any) -> dict[str, Any]:
     return base | over
 
 
-async def kirim(http: httpx.AsyncClient, items: list[dict[str, Any]]) -> httpx.Response:
+async def kirim(http: httpx.AsyncClient, items: list[Any]) -> httpx.Response:
     body = {"dokumen": items, "waktu_server": T0.isoformat()}
     return await http.post("/v1/inbox/documents", json=body, headers=AUTH)
 
@@ -309,15 +309,60 @@ async def test_stub_company_has_the_sentinel_clock_and_is_never_resent(
         {"valid_to": (T0 - timedelta(days=1)).isoformat()},
     ],
 )
-async def test_item_limits_are_400_and_write_nothing(
+async def test_bad_item_is_skipped_not_blocking(
+    db: Sessions,
+    http: httpx.AsyncClient,
+    bad: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    good = item(await company_id(db))
+    broken = item(await company_id(db), **({"number": "SECRET-NUMBER"} | bad))
+
+    with caplog.at_level("WARNING"):
+        r = await kirim(http, [good, broken])
+
+    assert (r.status_code, r.json()) == (200, {"diterima": 2})
+    async with db() as s:
+        assert await s.get(m.Document, uuid.UUID(good["id"])) is not None
+        assert await s.get(m.Document, uuid.UUID(broken["id"])) is None
+    assert broken["id"] in caplog.text and "SECRET-NUMBER" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"id": "bukan-uuid"},
+        {"source": "GATE", "reason": "pendek"},
+        {"number": "SPA\x00X"},
+        {"created_by_name": "a\x00b"},
+        {
+            "riwayat": [
+                {
+                    "id": str(uuid.uuid4()),
+                    "at": T0.isoformat(),
+                    "by_name": "x\x00",
+                    "origin": "CLOUD",
+                    "reason": "r",
+                }
+            ]
+        },
+    ],
+)
+async def test_other_bad_items_are_skipped_too(
     db: Sessions, http: httpx.AsyncClient, bad: dict[str, Any]
 ) -> None:
     good = item(await company_id(db))
-    r = await kirim(http, [good, item(await company_id(db), **bad)])
 
-    assert r.status_code == 400
+    r = await kirim(http, [item(await company_id(db), **bad), 5, good])
+
+    assert (r.status_code, r.json()) == (200, {"diterima": 3})
     async with db() as s:
-        assert await s.get(m.Document, uuid.UUID(good["id"])) is None
+        assert await s.scalar(select(func.count()).where(m.Document.number == good["number"])) == 1
+
+
+async def test_too_many_items_is_400(http: httpx.AsyncClient) -> None:
+    r = await kirim(http, [{}] * 501)
+    assert r.status_code == 400
 
 
 async def test_clash_with_a_gate_row_flags_it_and_queues_the_flag(
@@ -391,27 +436,17 @@ async def test_bad_bearer_is_401(http: httpx.AsyncClient) -> None:
     "bad",
     [
         {"dokumen": "x", "waktu_server": T0.isoformat()},
-        {"dokumen": [1], "waktu_server": T0.isoformat()},
         {"dokumen": [], "waktu_server": "nanti"},
         {"dokumen": []},
     ],
 )
-async def test_bad_body_is_400_and_writes_nothing(
-    db: Sessions, http: httpx.AsyncClient, bad: dict[str, Any]
-) -> None:
-    good = item(await company_id(db))
+async def test_bad_envelope_is_400(http: httpx.AsyncClient, bad: dict[str, Any]) -> None:
     r = await http.post("/v1/inbox/documents", json=bad, headers=AUTH)
     assert r.status_code == 400
 
-    broken = good | {"id": "bukan-uuid"}
-    r2 = await kirim(http, [good, broken])
-    assert r2.status_code == 400
-    async with db() as s:
-        assert await s.get(m.Document, uuid.UUID(good["id"])) is None
 
-
-async def test_gate_item_without_a_reason_is_400(db: Sessions, http: httpx.AsyncClient) -> None:
-    r = await kirim(http, [item(await company_id(db), source="GATE", reason="pendek")])
+async def test_body_that_is_not_an_object_is_400(http: httpx.AsyncClient) -> None:
+    r = await http.post("/v1/inbox/documents", json=[1], headers=AUTH)
     assert r.status_code == 400
 
 

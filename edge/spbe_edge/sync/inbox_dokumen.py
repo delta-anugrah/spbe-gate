@@ -8,12 +8,13 @@ stands). A live number that is already live on another row is a clash: a local G
 item the conflict.
 The cloud already has what it sent, so the writes set `spbe.dari_awan` and queue no outbox row."""
 
+import logging
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from spbe_edge.db import models as m
 
 GATE_REASON_MIN = 10  # same as the table's gate_reason check
+log = logging.getLogger(__name__)
 KEEP = ("IN_USE", "CONSUMED")
 STUB_AT = datetime(2000, 1, 1, tzinfo=UTC)  # keep equal to migration 0013's outbox_isi_awal
 
@@ -70,16 +72,50 @@ class Item(BaseModel):
     def _validity(self) -> "Item":
         if self.valid_to < self.valid_from:
             raise ValueError("valid_to before valid_from")
+        if self.source == "GATE" and len((self.reason or "").strip()) < GATE_REASON_MIN:
+            raise ValueError("a GATE row needs a reason")
         return self
 
 
 class Halaman(BaseModel):
-    dokumen: list[Item] = Field(max_length=500)
+    """The envelope only: an item is checked on its own (`parse_items`), so one bad item cannot
+    block the pull (agen-lokasi keeps its cursor on any non-200)."""
+
+    dokumen: list[Any] = Field(max_length=500)
     waktu_server: AwareDatetime
 
 
-def gate_reason_ok(it: Item) -> bool:
-    return it.source != "GATE" or len((it.reason or "").strip()) >= GATE_REASON_MIN
+def _has_nul(v: Any) -> bool:
+    if isinstance(v, str):
+        return "\x00" in v
+    if isinstance(v, list):
+        return any(_has_nul(x) for x in v)
+    if isinstance(v, dict):
+        return any(_has_nul(k) or _has_nul(x) for k, x in v.items())
+    return False
+
+
+def parse_items(raw: list[Any]) -> list[Item]:
+    """The valid items; an invalid one is skipped and logged by id and field names only."""
+    items = []
+    for r in raw:
+        try:
+            if _has_nul(r):
+                raise ValueError("NUL character")
+            items.append(Item.model_validate(r))
+        except (ValidationError, ValueError) as e:
+            ident = r.get("id") if isinstance(r, dict) else None
+            try:
+                ident = str(uuid.UUID(str(ident)))
+            except ValueError:
+                ident = None
+            fields = (
+                sorted({".".join(str(p) for p in x["loc"]) for x in e.errors()})
+                if isinstance(e, ValidationError)
+                else ["nul"]
+            )
+            log.warning("inbox documents: item %s skipped, invalid: %s", ident, ", ".join(fields))
+    return items
 
 
 async def _dari_awan(s: AsyncSession, on: bool) -> None:

@@ -80,7 +80,9 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
   `POST /v1/inbox/documents` (same bearer as `/v1/outbox`, body cap 2 MB), body
   `{"dokumen": [item...], "waktu_server": iso}`; an item is the `dokumen` data plus `conflict` and up to 20
   `riwayat` rows `{id, at, by_name, origin, reason, changes: [{field, lama, baru}]}`. Answer `200 {"diterima": N}`
-  with N the items received (a re-applied page answers the same N); `400` bad body (nothing written), `413` over
+  with N the items received (a re-applied page answers the same N); `400` only for a bad envelope (not an object, `dokumen` not a list or over 500, `waktu_server` missing or bad;
+  nothing written; an invalid single item, or one with a NUL character, is skipped and logged by id and field
+  names, still counted in N, so it never blocks the pull), `413` over
   2 MB; `503 INBOX_RETRY` a database race (the page is rolled back, the agent retries). Per item: unknown id
   inserted; known id changes only when `updated_at` is strictly newer; a stored IN_USE or CONSUMED row keeps every
   field (only its history and `conflict` follow the cloud); a live number clash flags the local GATE row `conflict`

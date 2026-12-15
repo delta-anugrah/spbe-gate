@@ -12,6 +12,9 @@ is unique by `number_key` (type + the number with its spaces and case folded, bp
 one number can sit side by side until a person settles them. The outbox payload of a document
 gains the new fields; it is built when the row is written (AFTER trigger), so every edit is its
 own version.
+
+Edited in place after its first commit (outbox_jam/outbox_tulis skip on `spbe.dari_awan`, the
+stub-company skip in outbox_isi_awal): 0013 was never released, only applied on dev databases.
 """
 
 import importlib.util
