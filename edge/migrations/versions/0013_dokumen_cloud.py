@@ -32,7 +32,8 @@ depends_on: str | Sequence[str] | None = None
 REASON_MIN = 10  # lanes.py Override reason min_length
 OLD_REASON = "Data sebelum SPA/LO cloud"
 ACTIONS = ("buat_manual", "ubah", "batal")
-KEY = "type || ':' || upper(regexp_replace(btrim(number), '\\s+', ' ', 'g'))"
+# collapse whitespace first, then trim: btrim alone leaves a tab or newline at the edge
+KEY = "type || ':' || upper(btrim(regexp_replace(number, '\\s+', ' ', 'g')))"
 # The cloud contract (bpt kontrak-spbe-v1 section 4) knows these four, optional: null is left out.
 # edited_by*, edit_reason and edited_at stay in the table only; the cloud has no key for them yet.
 EXTRA = (
@@ -90,6 +91,13 @@ BEGIN NEW.number_key := documents_number_key(NEW.type, NEW.number); RETURN NEW; 
         f"UPDATE documents SET reason = '{OLD_REASON}', "
         "number_key = documents_number_key(type, number)"
     )
+    # Old data may hold 'LO/1' and ' lo/1' as live rows: the oldest stays, the newer ones become
+    # conflicts (the cloud's direction), or the unique index below could not be built.
+    op.execute("""
+UPDATE documents d SET conflict = true FROM (
+  SELECT id, row_number() OVER (PARTITION BY number_key ORDER BY created_at, id) AS rn
+  FROM documents WHERE deleted_at IS NULL AND status <> 'CANCELLED') r
+WHERE d.id = r.id AND r.rn > 1""")
     op.execute("ALTER TABLE documents ENABLE TRIGGER USER")
     op.execute("ALTER TABLE documents ALTER COLUMN number_key SET NOT NULL")
     op.create_check_constraint(

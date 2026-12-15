@@ -190,3 +190,34 @@ def test_outbox_snapshot_per_update() -> None:
         assert p[0]["reason"] == "Dokumen fisik dari agen"
     finally:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+def test_0013_legacy_clashes_become_conflicts() -> None:
+    """Legacy rows sharing a key: the oldest stays, the newer become conflicts, upgrade passes."""
+    server, name, url, cfg = _db()
+    try:
+        command.upgrade(cfg, "0012")
+        for tbl, vals in (
+            ("sites (id, code, name, timezone)", "gen_random_uuid(), 'S', 'S', 'Asia/Jakarta'"),
+            ("companies (id, code, name, kind)", "gen_random_uuid(), 'C', 'C', 'AGENT'"),
+        ):
+            asyncio.run(_sql(url, f"INSERT INTO {tbl} VALUES ({vals})"))
+        for n in ("LO/1", " lo/1", "lo/1  ", "LO/2"):
+            asyncio.run(_sql(url, OLD, {"t": "LO", "n": n}))
+            asyncio.run(_sql(url, "SELECT pg_sleep(0.01)"))  # distinct created_at
+        asyncio.run(_sql(url, OLD, {"t": "LO", "n": "\tLO/9\n"}))
+        asyncio.run(_sql(url, OLD, {"t": "LO", "n": "LO/9"}))  # legal: the raw strings differ
+        asyncio.run(_sql(url, "UPDATE documents SET status = 'CANCELLED' WHERE number = 'LO/9'"))
+        command.upgrade(cfg, "0013")
+        q = "SELECT number, conflict, number_key FROM documents ORDER BY created_at, id"
+        rows = asyncio.run(_sql(url, q))
+        assert [(r.number, r.conflict) for r in rows][:4] == [
+            ("LO/1", False),
+            (" lo/1", True),
+            ("lo/1  ", True),
+            ("LO/2", False),
+        ]
+        assert {r.number_key for r in rows[4:]} == {"LO:LO/9"}  # tab and newline trimmed
+        assert [r.conflict for r in rows[4:]] == [False, False]  # the cancelled one is no clash
+    finally:
+        asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
