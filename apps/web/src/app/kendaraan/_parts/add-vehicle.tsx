@@ -5,12 +5,14 @@ import { useState } from "react";
 
 import { CompanySelect } from "@/components/company-select";
 import { FormDialog } from "@/components/form-dialog";
-import { Select, TextInput } from "@/components/inputs";
+import { Select } from "@/components/inputs";
 import { PlateInput } from "@/components/plate-input";
 import { type Company, edge, type Vehicle, type VehicleType } from "@/lib/api";
 import { plateOk } from "@/lib/plate";
 import { useSubmit } from "@/lib/use-submit";
 import type { NoticeText } from "@/components/notice";
+
+import { CapacityField, capacityOf } from "./edit-vehicle";
 
 const COMPANY_KIND: Record<VehicleType, Company["kind"]> = {
   SKID_TANK: "TRANSPORTER",
@@ -62,7 +64,7 @@ function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
   const [plate, setPlate] = useState("");
   const [type, setType] = useState<VehicleType>("SKID_TANK");
   const [companyCode, setCompanyCode] = useState("");
-  const [epc, setEpc] = useState("");
+  const [capacity, setCapacity] = useState("");
   const { saving, submit } = useSubmit(onError);
   const fitting = companies.filter((c) => c.kind === COMPANY_KIND[type]);
   const company = fitting.some((c) => c.code === companyCode)
@@ -74,7 +76,7 @@ function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
         plate,
         type,
         company_code: company,
-        ...(epc.trim() ? { epc } : {}),
+        capacity: capacityOf(capacity),
       });
       await onSaved(v);
     });
@@ -85,15 +87,15 @@ function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
     setType,
     company,
     setCompanyCode,
-    epc,
-    setEpc,
+    capacity,
+    setCapacity,
     fitting,
     saving,
     save,
   };
 }
 
-/** A new vehicle: its plate, its type with a company of the fitting kind, and its RFID tag (may come later). */
+/** A new vehicle: its plate, its type with a company of the fitting kind, and its capacity; its RFID tag comes after (row action Pasang tag). */
 export function AddVehicle(props: AddVehicleProps) {
   const t = useTranslations("vehicles");
   const f = useVehicleForm(props);
@@ -123,13 +125,7 @@ export function AddVehicle(props: AddVehicleProps) {
         setCompany={f.setCompanyCode}
         fitting={f.fitting}
       />
-      <TextInput
-        name="epc"
-        placeholder={t("epcPlaceholder")}
-        aria-label={t("epc")}
-        value={f.epc}
-        onValue={f.setEpc}
-      />
+      <CapacityField type={f.type} value={f.capacity} onValue={f.setCapacity} />
     </FormDialog>
   );
 }

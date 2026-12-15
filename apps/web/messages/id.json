@@ -60,8 +60,7 @@
       "gate": "Gate",
       "process": "Proses",
       "logbook": "Logbook",
-      "check": "Uji Face ID",
-      "register": "Daftar Face ID Driver",
+      "faceId": "Face ID",
       "plate": "Plat",
       "companies": "Perusahaan",
       "vehicles": "Kendaraan",
@@ -70,19 +69,63 @@
       "tank": "Skid tank",
       "truck": "Truk agen",
       "gateLive": "Gate langsung",
-      "devGrants": "Hak Akses",
-      "devRoles": "Peran",
+      "devAccess": "Peran & Akses",
+      "devDevices": "Perangkat",
       "devPcs": "Aktivasi PC",
-      "devGateSettings": "Setelan Gate",
-      "devRfid": "Reader RFID",
-      "devAnpr": "Kamera ANPR",
-      "rfidTags": "Tag RFID"
+      "devGateSettings": "Setelan Gate"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
     "toLight": "Mode terang",
     "maker": "PERTA PAS",
     "off": "Nonaktif"
+  },
+  "features": {
+    "gate": "Gate",
+    "gate-langsung": "Gate langsung",
+    "proses": "Proses",
+    "logbook": "Logbook",
+    "skid-tank": "Skid tank",
+    "truk-agen": "Truk agen",
+    "uji-wajah": "Uji Face ID",
+    "daftar-wajah": "Daftar Face ID Driver",
+    "plat": "Plat",
+    "perusahaan": "Perusahaan",
+    "kendaraan": "Kendaraan",
+    "dokumen": "Dokumen",
+    "petugas": "Petugas",
+    "hak-akses": "Hak Akses",
+    "peran": "Peran",
+    "tag-rfid": "Tag RFID",
+    "reader-rfid": "Reader RFID",
+    "kamera-anpr": "Kamera ANPR",
+    "setelan-gate": "Setelan Gate",
+    "aktivasi-pc": "Aktivasi PC"
+  },
+  "faceIdPage": {
+    "title": "Face ID",
+    "subtitle": "Uji pengenalan wajah driver, dan daftarkan wajah driver baru",
+    "tabs": {
+      "uji": "Uji",
+      "daftar": "Daftar"
+    }
+  },
+  "accessPage": {
+    "title": "Peran & Akses",
+    "subtitle": "Role akun, hak tiap role, dan halaman yang dimatikan",
+    "tabs": {
+      "peran": "Peran",
+      "hakAkses": "Hak Akses",
+      "halaman": "Halaman"
+    }
+  },
+  "devicesPage": {
+    "title": "Perangkat",
+    "subtitle": "Reader RFID dan kamera ANPR yang dipakai edge",
+    "tabs": {
+      "rfid": "Reader RFID",
+      "anpr": "Kamera ANPR"
+    }
   },
   "camera": {
     "camera": "Kamera",
@@ -440,7 +483,7 @@
     "look": "Ikuti petunjuk di lingkaran wajah, foto diambil otomatis…",
     "faceReady": "Wajah siap. Lanjut isi data crew.",
     "faceStep": "1. Ambil wajah",
-    "faceReadyChip": "Wajah siap · {count} foto",
+    "faceReadyChip": "Pengambilan wajah selesai",
     "consent": "Crew menyetujui pengambilan dan pemrosesan data biometrik wajah (UU 27/2022 PDP).",
     "retake": "Ulangi ambil wajah",
     "capturing": "Mengambil wajah…",
@@ -566,10 +609,13 @@
   "vehicles": {
     "title": "Kendaraan",
     "subtitle": "Plat nomor dan tag RFID",
-    "savedWithTag": "{plate} terdaftar dengan tag RFID {epc}",
-    "savedNoTag": "{plate} terdaftar, tag RFID belum diisi",
+    "tabs": {
+      "list": "Kendaraan",
+      "tag": "Tag RFID"
+    },
+    "savedNoTag": "{plate} terdaftar. Pasang tag RFID-nya lewat menu baris, Pasang tag.",
     "addTitle": "Tambah kendaraan",
-    "addHint": "Plat boleh ditulis bebas (mis. b9123kxa), disimpan dalam format plat Indonesia. Kode tag RFID boleh dikosongkan dan diisi nanti.",
+    "addHint": "Plat boleh ditulis bebas (mis. b9123kxa), disimpan dalam format plat Indonesia. Kapasitas boleh kosong. Tag RFID dipasang sesudahnya.",
     "platePlaceholder": "Nomor plat, mis. B 9123 KXA",
     "plate": "Nomor plat",
     "type": "Jenis kendaraan",
@@ -585,10 +631,13 @@
     "noTag": "Belum ada tag RFID",
     "blocked": "Diblokir",
     "changeTag": "Ganti tag",
-    "setTag": "Isi tag",
+    "setTag": "Pasang tag",
     "remove": "Hapus",
     "tagTitleChange": "Ganti tag RFID {plate}",
-    "tagTitleSet": "Isi tag RFID {plate}",
+    "tagTitleSet": "Pasang tag RFID {plate}",
+    "tagHint": "Tempel tag di depan reader meja lalu pilih Pakai, atau scan dengan reader USB ke kolom kode.",
+    "tagReads": "Tag di depan reader",
+    "useTag": "Pakai",
     "tagReplaced": "Tag lama dicabut dan tidak dikenali gate lagi.",
     "saveTag": "Simpan tag",
     "tagSaved": "Tag RFID {plate} disimpan",
@@ -610,9 +659,9 @@
     "kirUntil": "s.d. {day}",
     "kirExpired": "Habis {day}",
     "loseTag": "Tag hilang",
-    "tagLostBadge": "Tag hilang, isi tag baru",
+    "tagLostBadge": "Tag hilang, pasang tag baru",
     "confirmLoseTag": "Tag RFID {plate} hilang?",
-    "loseTagHint": "Tag ini tidak dikenali gate lagi. Isi tag baru sesudahnya.",
+    "loseTagHint": "Tag ini tidak dikenali gate lagi. Pasang tag baru sesudahnya.",
     "tagLost": "Tag RFID {plate} ditandai hilang",
     "col": {
       "plate": "Plat",
@@ -1064,7 +1113,7 @@
     "title": "Tag RFID",
     "subtitle": "Tempel tag di depan reader, lalu daftarkan ke kendaraan",
     "reader": "Reader",
-    "noReader": "Belum ada reader aktif. Developer menambahkannya di menu Reader RFID.",
+    "noReader": "Belum ada reader aktif. Developer menambahkannya di menu Perangkat, Reader RFID.",
     "pick": "Pilih kendaraan",
     "register": "Daftar",
     "registered": "Tag {epc} didaftarkan ke {plate}",

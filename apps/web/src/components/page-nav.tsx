@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 
 import type { Me } from "@/lib/api";
 
-import { type Group, GROUPS, mayOpen, type View, VIEWS } from "./views";
+import { type Group, GROUPS, mayOpen, type View, viewOff, VIEWS } from "./views";
 
 // The sidebar's pages in their groups; a group's name folds it shut, remembered on this device.
 const CLOSED_GROUPS_KEY = "nav-groups-closed"; // localStorage: the groups shut, comma-separated
@@ -88,9 +88,7 @@ function NavGroup({ group, view, folded, shut, onToggle, onClose, staff }: NavGr
             </svg>
             <span className="nav-name">
               {t(`nav.${v.id}`)}
-              {staff.disabled.includes(v.feature) && (
-                <span className="tag warn nav-off">{t("off")}</span>
-              )}
+              {viewOff(staff, v) && <span className="tag warn nav-off">{t("off")}</span>}
             </span>
           </Link>
         ))}

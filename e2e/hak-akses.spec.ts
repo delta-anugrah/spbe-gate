@@ -54,14 +54,14 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
   expect(made.ok()).toBe(true);
   developer = (await made.json()) as Account;
 
-  await signIn(page, developer, "/developer/peran");
+  await signIn(page, developer, "/developer/peran-akses");
   await page.getByRole("button", { name: TEXT.rolesPage.addTitle }).click();
   await page.getByLabel(TEXT.rolesPage.name).fill(r.name);
   await page.getByLabel(TEXT.rolesPage.prefix).fill(r.prefix);
   await page.getByRole("button", { name: TEXT.rolesPage.save }).click();
   await expect(page.getByText(fill(TEXT.rolesPage.saved, { name: r.name }))).toBeVisible();
 
-  await open(page, "/developer/hak-akses");
+  await page.getByRole("button", { name: TEXT.accessPage.tabs.hakAkses, exact: true }).click();
   const cell = (feature: string, roleName: string) =>
     page.getByRole("combobox", {
       name: fill(TEXT.grantsPage.cell, { feature, role: roleName }),
@@ -69,9 +69,9 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
     });
   // locked: the Developer's own column and a Developer-only feature
   await expect(page.getByRole("img", { name: TEXT.grantsPage.locked }).first()).toBeVisible();
-  await expect(cell(TEXT.shell.nav.logbook, "Developer")).toHaveCount(0);
-  await expect(cell(TEXT.shell.nav.devGrants, r.name)).toHaveCount(0);
-  await pick(page, cell(TEXT.shell.nav.logbook, r.name), TEXT.grantsPage.VIEW);
+  await expect(cell(TEXT.features.logbook, "Developer")).toHaveCount(0);
+  await expect(cell(TEXT.features["hak-akses"], r.name)).toHaveCount(0);
+  await pick(page, cell(TEXT.features.logbook, r.name), TEXT.grantsPage.VIEW);
   await page.getByRole("button", { name: fill(TEXT.grantsPage.save, { count: 1 }) }).click();
   await expect(page.getByText(TEXT.grantsPage.saved)).toBeVisible();
 
@@ -107,7 +107,9 @@ test.describe("with the refusal's console error", () => {
 
   test("a role still in use is not deleted", async ({ page }) => {
     const r = role();
-    await signIn(page, developer, "/developer/peran");
+    await signIn(page, developer, "/petugas");
+    await open(page, "/developer/peran"); // the old address opens its tab
+    await expect(page).toHaveURL(/\/developer\/peran-akses\?tab=peran$/);
     await openRowMenu(page, r.name);
     await page.getByRole("button", { name: TEXT.rolesPage.remove }).click();
     await page.getByRole("dialog").getByRole("button", { name: TEXT.rolesPage.remove }).click();

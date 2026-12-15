@@ -262,7 +262,7 @@ export const edge = {
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
   health: () => call<Health>("/health"),
   vehicles: () => call<Vehicle[]>("/vehicles"),
-  createVehicle: (body: { plate: string; type: VehicleType; company_code: string; epc?: string }) =>
+  createVehicle: (body: Pick<Vehicle, "plate" | "type" | "company_code" | "capacity">) =>
     call<Vehicle>("/vehicles", send("POST", body)),
   setVehicleTag: (id: string, epc: string) =>
     call<Vehicle>(`/vehicles/${id}/tag`, send("PUT", { epc })),
