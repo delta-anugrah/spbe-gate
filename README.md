@@ -1,123 +1,158 @@
-# spbe-gate
+# SPBE Gate
 
-SPBE Gate: gate otomatis SPBE (plat ANPR, tag RFID, wajah awak, dokumen aktif), logbook digital, sync ke pusat. Status: `docs/STATUS.md`; spec: `docs/ARCHITECTURE.md`.
+Gate otomatis untuk SPBE (Stasiun Pengisian Bulk Elpiji). Setiap truk yang masuk atau keluar dicek otomatis:
+**plat nomor (ANPR), tag RFID, wajah awak, dan dokumen**. Semua kejadian tercatat sebagai logbook digital, lalu
+dikirim ke cloud BPT (PERTA PAS).
 
-## Repo map
+Sistem ini jalan di **PC SPBE** (mini PC di lokasi), jadi gate tetap bekerja walaupun internet putus. Gate keeper
+memakainya dari **tablet** (Samsung Galaxy Tab A11) sebagai aplikasi web.
 
-```
-apps/web/        Next.js (halaman gate keeper + data), di PC edge; /api yang tidak dijawab di sini diteruskan ke FastAPI
-  src/app/         halaman (gate, proses, logbook per kunjungan, absen, daftar, plat, kendaraan, dokumen) + route handler data
-  src/server/      akses Postgres (pg) dan helper route
-  messages/        teks UI (id = bahasa tampilan, en = kunci yang sama)
-edge/            Python 3.11: service proses per SPBE (device, vision, orchestrator, API proses, sync)
-  spbe_edge/
-    config.py        load YAML + env
-    bus.py           event bus in-process (asyncio, pesan typed pydantic)
-    topics.py        topik bus dan payload-nya (SPEC-EDGE §2)
-    clock.py         waktu edge: asli, atau palsu untuk test dan simulator
-    db/              SQLAlchemy 2 models, repo
-    devices/         rfid, io (palang + loop), camera: masing2 punya implementasi real + sim
-    vision/anpr/     deteksi plat + OCR + normalisasi plat Indonesia
-    vision/face/     detector, embedder, liveness, verifier, enrollment
-    orchestrator/    state machine per lajur + controller di atas bus (satu event = satu transaksi + outbox)
-    sim/             skenario gate (SPEC-EDGE §9): device sim + jam palsu, untuk test dan tools/sim.py
-    serah.py         hand-off outbox di 127.0.0.1:8471 untuk agen-lokasi (SPEC-EDGE §8)
-    sync/            kirim_bpt.py: pengirim dev dari outbox ke bpt.spbe.kirim (agen asli = agen-lokasi)
-    api/             FastAPI: kamera, ANPR, wajah, lajur gate
-  migrations/      Alembic (pemilik skema DB)
-  tests/           pytest; tests/scenarios/*.yaml = skenario end-to-end via simulator
-  models/          file ONNX (gitignored), download via make models
-central/api/     Python 3.11: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (package spbe_central)
-packages/        core + tooling dari project-template (template-owned)
-deploy/          docker-compose dev/prod
-tools/           dev runner (dev.py) + make up/down (stack.py), simulator skenario (sim.py run <skenario.yaml>), skrip benchmark & konversi model
-docs/            spec (sumber kebenaran desain) + docs dari template
-```
+![Cara kerja SPBE Gate](docs/img/cara-kerja.drawio.svg)
 
-## Run it on your computer
+## Daftar isi
 
-```bash
-make setup    # once: web (pnpm), edge (uv) and the ONNX models; CI (CI=true) installs only the web side
-make up       # production build of the web app + edge + local Postgres in the background; prints http://localhost:8010/
-make up DEV=1 # the same, but the web app runs next dev (live reload) instead of a build
-make developer # once, after setup: the first Developer account (asks Nama, PIN, Ulangi PIN; the PIN is hidden)
-make status   # what is running
-make logs     # follow the log (.devdata/dev.log); Ctrl+C stops following, not the stack
-make down     # stop web, edge and the local Postgres; the data in .devdata stays
-make reset    # down, then delete .devdata (local DB, dev face key, QC signatures); asks first
-make dev      # for coding: the same stack in the foreground (Ctrl+C), then make down for the Postgres
-```
+- [Fitur](#fitur)
+- [Arsitektur singkat](#arsitektur-singkat)
+- [Mulai cepat](#mulai-cepat)
+- [Perintah sehari-hari](#perintah-sehari-hari)
+- [Struktur repo](#struktur-repo)
+- [Tes dan cek kualitas](#tes-dan-cek-kualitas)
+- [Pasang di PC SPBE](#pasang-di-pc-spbe)
+- [Dokumentasi](#dokumentasi)
+- [Kontribusi](#kontribusi)
+- [Keamanan](#keamanan)
 
-`make developer` (`apps/web/tools/developer-pertama.mjs`) makes the first Developer, code DEV-001 or the next free one, with a 4-8 digit PIN typed twice without echo (never from argv, env or a file); it needs a terminal, reads `DATABASE_URL` if set (else the local dev Postgres), and refuses with "Developer sudah ada. Tambah Developer berikutnya dari halaman Petugas." once a Developer is in service. Later Developers come from the Petugas page. It is logged in `audit_akses` as `DEVELOPER_CREATED`.
+## Fitur
 
-The driver's face camera of a gate lane is by default the gate keeper's own tablet (`driver: tablet`, [ADR 0002](docs/adr/0002-face-camera-is-the-tablet-camera.md)): on Uji Face ID, Daftar or Gate press _Nyalakan kamera_, and _Ganti kamera_ for the front or back camera; the page shows the device's own video, posts its frames to the edge (`POST /api/cameras/{lane}/frame`, `apps/web/src/components/use-browser-camera.ts`) and draws the face the edge sees; each device keeps its choice, and one device at a time sends a lane's camera. Chrome allows the camera only on https or localhost: this laptop's browser at http://localhost:8010 works as is; a PC SPBE also serves the app on `https://<PC>:8443/` with its own CA (deploy/pc-spbe/README.md, "Tablet camera and HTTPS"); a tablet trying a dev laptop over Wi-Fi needs Chrome's flag _Insecure origins treated as secure_ set to http://<laptop-ip>:8010. The tablet camera is RGB only, so anti-spoofing rests on MiniFASNet alone. `rtsp` and `webcam` stay as other choices. Before a mini PC is there, `node apps/web/tools/teruskan-port.mjs <VM address>` forwards a Mac's 8443 and 8009 to a PC SPBE VM so a tablet on the same Wi-Fi can be tried (test only; skill `setup-pc-spbe`).
+| Fitur             | Isi                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| Gate masuk/keluar | Truk dikenali dari tag RFID dan plat, palang dibuka otomatis kalau cocok, HOLD kalau ada yang salah    |
+| Face ID awak      | Wajah pengemudi dicocokkan ke awak kendaraan itu saja (1:few), dengan cek wajah asli (anti foto/video) |
+| Logbook digital   | Setiap kunjungan (jam masuk, keluar, riwayat langkah) tercatat dan bisa dicari                         |
+| Data master       | Perusahaan, kendaraan, tag RFID, dokumen SPA/LO, awak, petugas                                         |
+| Hak akses         | Peran dan fitur per petugas diatur dari web (menu Developer)                                           |
+| Setelan Gate      | Pemeriksaan tambahan (dokumen, muatan, KIR, cek keluar) dinyalakan atau dimatikan tanpa ubah kode      |
+| Sinkron ke cloud  | Perubahan data masuk antrian (outbox) dan dikirim ke cloud BPT oleh agen-lokasi                        |
+| Jalan tanpa alat  | Semua perangkat (RFID, kamera, palang) punya versi simulasi, jadi bisa dikembangkan di laptop          |
 
-The gate's RFID readers and each lane's plate CCTV are set by a Developer on the web pages Reader RFID and Kamera ANPR (Developer menu), not in the config: the edge picks up a change within 5 s (ADR 0003, ADR 0004). Tags are registered to vehicles on the Tag RFID page; a role other than Developer gets it once a Developer grants the `tag-rfid` feature.
+Status lengkap per fitur: [docs/STATUS.md](docs/STATUS.md).
 
-A PC SPBE in production is installed instead with one command, `sudo bash setup-pc-spbe.run` (one file made by `deploy/pc-spbe/bundle.sh`, which runs `deploy/pc-spbe/pasang.sh`) (it asks the lanes and devices, then runs agen-lokasi's installer and `deploy/pc-spbe/install.sh`: systemd services, its Site and lanes from the PC's activation): see [deploy/pc-spbe/README.md](deploy/pc-spbe/README.md).
+## Arsitektur singkat
 
-`tools/stack.py` does the work of `up`, `down`, `status`, `logs` and `reset` (standard library only, Mac and Windows). `make down` stops only the web and edge that `make up` started, but it also stops the local Postgres, which a `make dev` in another terminal shares. `make up` and `make dev` start that Postgres first (`make db-ready`) and stop there if it fails, so the web app never starts without a database. Other ports: `make up WEB_PORT=8020 EDGE_PROCESS_PORT=8002`.
+| Lapis     | Isi                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------- |
+| Lapangan  | Kamera plat (RTSP), reader RFID UHF, loop detector dan palang (modul IO Modbus TCP), tablet gate keeper |
+| PC SPBE   | `edge/` (Python, proses gate), `apps/web` (Next.js, tampilan tablet), PostgreSQL lokal, agen-lokasi     |
+| Cloud BPT | bptauto menerima data dari agen-lokasi; `central/` di repo ini baru kerangka                            |
 
-## Python services
+Tech stack: Next.js 16 + TypeScript (web), Python 3.11 + FastAPI + SQLAlchemy 2 + Alembic (edge), PostgreSQL,
+model ONNX (YuNet, SFace, MiniFASNet) untuk wajah. Penjelasan lengkap dan alasan desainnya:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Alur di palang langkah demi langkah: [docs/FLOW-GATE.md](docs/FLOW-GATE.md).
 
-```bash
-make edge-install    # cd edge && uv sync (make setup runs it outside CI)
-make test-edge       # ruff + mypy + pytest
-make test-web-db     # web data routes on a real Postgres with the edge schema (apps/web/.pgtest)
-make edge-dev        # Postgres lokal (pgserver) + migrate + seed + FastAPI proses (python tools/dev.py)
-make models          # download model ONNX (YuNet, SFace, MiniFASNet); make setup runs it outside CI
-make central-install # central/api: uv sync
-make test-central    # central/api: ruff + mypy + pytest
-```
+## Mulai cepat
 
-The edge process serves two loopback ports: its API (`EDGE_PROCESS_PORT`, behind the web proxy) and the hand-off for `agen-lokasi` (config key serah, port 8471 by default, never proxied). The hand-off needs a bearer token from the file named by serah token_file (64 hex, mode 0600, else it answers 503); in dev that is .devdata/serah-token, made by tools/dev.py. `make reset` deletes it with the rest of .devdata.
+### Prasyarat
 
-To push the outbox to a bpt cloud without the real agent (dev and test only, standard library):
+| Alat                 | Versi                                                |
+| -------------------- | ---------------------------------------------------- |
+| Node.js              | 26.12.1 (lihat `.nvmrc`)                             |
+| pnpm                 | 12.15.0 (`npm i -g pnpm@12.15.0`)                    |
+| Python + uv          | Python 3.11 untuk edge                               |
+| Docker, gh, gitleaks | untuk `make ci`, GitHub, dan cek rahasia saat commit |
+
+`make doctor` mengecek semua alat dan versinya.
+
+### Jalankan di laptop
 
 ```bash
-cd edge && uv run python -m spbe_edge.sync.kirim_bpt --serah http://127.0.0.1:8471 \
-  --serah-token-file ../.devdata/serah-token --bpt http://127.0.0.1:8001 --host bpt.localhost \
-  --token-file <key:secret file> [--gerbang-file <f>] [--sertifikat-file <pem>] --sekali
+make setup      # sekali: pasang dependensi web, edge, dan model ONNX
+make up         # nyalakan web + edge + PostgreSQL lokal di background
+make developer  # sekali: buat akun Developer pertama (isi nama dan PIN)
 ```
 
-`--sertifikat-file` takes a PEM or bpt's `siapkan_uji` certificate file (the one ending in .sertifikat, already escaped). It prints `baru=<n> sudah=<n> tolak=<n>`, `lewati=<n>` (unknown kind, left unsent) and a count per refusal reason, each refused row counted once however many rounds fetch it again. It stops with exit 1 on a temporary code (`tunda`, `batas-harian`, `bentrok`, `waktu-depan`), a non-200 answer or an empty token file, and prints that summary line before it exits. It never prints a token or a payload.
+Buka **http://localhost:8010**, lalu masuk dengan kode Developer (misal `DEV-001`) dan PIN tadi. Kamera wajah
+memakai kamera laptop, perangkat lain disimulasikan dari halaman Gate.
 
-A lane on an IO module with `driver: modbus_tcp` reads its loop and pulses its barrier relay itself (`edge/spbe_edge/devices/io_modbus.py`); with `driver: sim` the gate keeper reports the loop on the Gate page. `GET /api/health` lists each modbus_tcp module under `io` (reachable or not) and the tablet's status row shows it as "Palang & loop"; `rfid` (the running readers) and `anpr` (the Kamera ANPR cameras) are listed too, shown as the "RFID" and "Kamera plat" lights once any is set, and a dead one makes `status` degraded. A technician checks a module with `python -m spbe_edge.devices.io_check` (deploy/pc-spbe/README.md).
+Matikan dengan `make down`. Datanya tetap tersimpan di folder .devdata.
 
-The web app's data routes (`apps/web/src/server`) query the edge's Postgres directly (`DATABASE_URL`) and keep QC signatures under `SPBE_DATA_DIR`; `make web-dev` sets both for the local Postgres of `tools/dev.py`.
+## Perintah sehari-hari
 
-On Windows the dev laptop also needs a `python3` command (the Claude hooks) and fnm with Node 26.12.1 (`.nvmrc`); `make dev` starts the web app on port 8010 and the edge's processing service on 8011.
+| Perintah        | Fungsi                                                              |
+| --------------- | ------------------------------------------------------------------- |
+| `make up`       | Nyalakan semua di background (web pakai build produksi)             |
+| `make up DEV=1` | Sama, tapi web reload otomatis saat kode diubah                     |
+| `make dev`      | Semua di foreground untuk ngoding (Ctrl+C untuk berhenti)           |
+| `make status`   | Lihat apa saja yang sedang jalan                                    |
+| `make logs`     | Ikuti log                                                           |
+| `make down`     | Matikan semua; data tetap ada                                       |
+| `make reset`    | Matikan lalu hapus .devdata (database lokal, dll.); ditanya dulu    |
+| `make check`    | Jalankan semua cek (format, lint, typecheck, tes); wajib sebelum PR |
+| `make help`     | Daftar semua perintah                                               |
 
-## Quick start
+Setelah mengubah kode web, jalankan `make down` lalu `make up` lagi (atau pakai `make up DEV=1`).
 
-1. Install Node 26.12.1 (the version in `.nvmrc`).
-2. Run `npm i -g pnpm@12.15.0`.
-3. Install Docker, gh, gitleaks and Python 3.9 or newer (the Claude hooks need it).
-4. Run `make doctor` to check your setup.
-5. Run `make setup` to install dependencies (web, edge and the models), then `make up` to start the app, then `make developer` to make the first Developer account.
-6. Run `make check` to run every check. `make test` (part of it) enforces the coverage gate: 80% lines and 75% branches for `packages/core/src`.
-7. Open Claude Code in the repo and say "kickoff" for the first session.
+## Struktur repo
 
-Every env var is listed in `.env.example` with a safe placeholder. Config is read and checked only in `packages/core/src/config/load.ts`, against the schema that file builds from `packages/core/src/config/schema.ts` (core keys) and `packages/core/src/config/project-schema.ts` (project keys); `make check` fails if the two lists differ. Add this project's own keys in `packages/core/src/config/project-schema.ts` and its own error codes in `packages/core/src/errors/project-codes.ts`: the rest of `packages/core` belongs to the template, and these two files survive `copier update`. Each new error code also needs a message under `errors` in every `apps/web/messages/<locale>.json`.
+```text
+apps/web/      Aplikasi web Next.js untuk tablet gate keeper (halaman + route data)
+edge/          Service Python per SPBE: perangkat, vision (plat, wajah), state machine lajur, API
+  migrations/    Skema database (Alembic)
+  tests/         pytest; tests/scenarios/*.yaml = skenario gate lewat simulator
+central/api/   API pusat (kerangka, belum dipakai)
+packages/      Kode bersama TypeScript dari project-template
+deploy/        Installer PC SPBE (deploy/pc-spbe) dan docker-compose
+tools/         Runner dev (make up/down), simulator skenario, skrip model
+e2e/           Tes end-to-end Playwright
+docs/          Spesifikasi, status, keputusan desain (ADR)
+```
 
-The web app signs the staff sessions with `SESSION_SECRET` (prod refuses the change-me placeholder) and, while the edge has no supervisor, creates the first one (code SPV-001) from `SUPERVISOR_PIN` (default `123456`, the same on every PC for now: change it per PC or remove it before production, see `docs/TODO.md`); empty it to switch the shortcut off.
+Peta yang lebih rinci per folder: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-The Aktivasi PC screen's routes (`GET /api/pc/status`, `POST /api/pc/activation` `{code}` → 201, Developer only) call the location agent (GET v1/agent/status, POST v1/agent/activation) on its loopback address, `AGEN_URL` (default `http://127.0.0.1:8472`; the config refuses any host but 127.0.0.1, localhost or [::1], so the token cannot leave the PC), with the token in the file `AGEN_TOKEN_FILE` (the agent's `serah-token`, 0600, same Linux user as the web app; on a production PC SPBE a copy owned by `spbegate`, see deploy/pc-spbe/README.md; read on every call; empty: the agent counts as down, "Agen lokasi tidak berjalan di PC ini"). The screen is `apps/web/src/app/developer/aktivasi-pc` (status, code field, "Foto QR" read in the browser with `jsqr`, Aktivasi). `make e2e` points both web servers at a fake agent (`e2e/fake-agent.ts`, port 3199, token file in e2e/.output (created on the run)), so `e2e/aktivasi-pc.spec.ts` needs no real agent; it runs on desktop only because the fake holds one PC's state. The shell's header names the PC's own site: `GET /api/auth/me` returns `site: {code, name}` from the edge DB (`siteLabel` in `apps/web/src/server/site.ts`), or null before activation, shown as "Belum aktivasi".
+## Tes dan cek kualitas
 
-Run `make configure` to change your answers later, for example when you know the domains and the deploy server, or to add a component (web, api, worker): it then runs `pnpm install` so the pnpm lockfile picks up the new dependencies; review that diff and commit both.
+| Perintah           | Yang dites                                                                         |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| `make check`       | Semua cek TypeScript: format, lint, typecheck, unit test, cek docs                 |
+| `make test-edge`   | Edge: ruff, mypy, pytest (termasuk skenario gate)                                  |
+| `make test-web-db` | Route data web terhadap PostgreSQL asli                                            |
+| `make e2e`         | Playwright di desktop dan tablet (sekali: `pnpm exec playwright install chromium`) |
 
-## Web
+Putar satu skenario gate di simulator (setelah `make setup`):
 
-`apps/web` is a Next.js App Router app with Tailwind and shadcn/ui (the shadcn CLI reads `apps/web/components.json`). Run `make web-dev` to start it in watch mode on port 3001 (`WEB_PORT`; `make web-dev WEB_PORT=4000` picks another) (`make dev` does the same); `make web-build` runs `next build`, and `make check` runs it too. Every response gets a nonce-based CSP and the standard security headers from `apps/web/src/proxy.ts`, and pages render per request so the nonce reaches Next's scripts. The strict style CSP blocks inline `style="..."` attributes in production only (dev allows them), so style with classes. The error pages (`apps/web/src/app/error.tsx`, `apps/web/src/app/global-error.tsx`, `apps/web/src/app/not-found.tsx`) show a generic message and Next's error digest, never the error message. Text lives in `apps/web/messages/<locale>.json` (`en` and `id`) and renders through next-intl in one language, `default_locale`, without locale routing; `apps/web/src/i18n/messages.test.ts` fails when the locales' keys differ, when a core error code has no message, or when a page asks for a key that is missing. Add a language by adding a JSON file to `MESSAGES` in `apps/web/src/i18n/messages.ts`. Errors the browser raises (window errors, unhandled rejections and the error pages) are sent with `sendBeacon` by `apps/web/src/platform/report-client.ts` to `POST /client-errors` (`apps/web/src/app/client-errors/route.ts`), which logs them as `source=frontend`: it takes at most 16 KiB and 30 reports a minute per IP, and at most 120 well-formed reports a minute across all clients, counted only for reports that pass the per-IP limit, so one noisy client cannot use up everyone's budget (in memory, one process; behind a reverse proxy it keys on the last `X-Forwarded-For` address, and without a trusted proxy a client can spoof that header to rotate its key, see `docs/TODO.md`), scrubs emails and long digit runs, and logs the error type (err.type) only for native error names (`TypeError`, `ChunkLoadError` and the like), so any other name becomes `FrontendError` and a client cannot open new error groups. Errors on the server (server components, route handlers, actions) are logged by `onRequestError` in `apps/web/src/instrumentation.ts`, also as `source=frontend`, with the same digest the error page shows, so a user's digest finds the log line; the request body and headers are never logged. The route reads only `APP_ENV`, `APP_VERSION`, `GIT_SHA` and `LOG_LEVEL` (no database settings); with an invalid key it still logs the report, keeps the valid keys (so `env=prod` stays) and defaults only the bad one, with a warning. `next build` keeps its source maps (`productionBrowserSourceMaps`) only to turn minified stacks into source files and lines: `apps/web/scripts/move-source-maps.mjs` moves them to a git-ignored folder named .sourcemaps inside `apps/web`, where they are never served (the proxy also answers 404 for any path ending in .map), so deploy that folder with the app. `make web-build` (and `make web-dev`) first builds `packages/core` with `tsc -b`, because Next bundles core from its `dist` (Turbopack cannot compile core's source, which imports its own files with a .js ending); `make web-build` then runs `next build` and moves the maps. After you change `packages/core`, restart `make web-dev` so the dev server picks up the rebuilt `dist`. The dev server keeps no Turbopack file cache (`experimental.turbopackFileSystemCacheForDev: false` in `apps/web/next.config.ts`): a stale one under the dev build folder (.next inside `apps/web`) made every browser tab reload in a loop; if a tab still loops, stop the dev server and move that folder away. `make web-dev` sets `APP_ENV=local` if it is unset. `apps/web/src/platform/**` and `apps/web/scripts/**` are template-owned. The error pages translate too; `apps/web/src/app/global-error.tsx` brings its own provider because it replaces the root layout. `dangerouslySetInnerHTML` and literal text in JSX (MAINT-1: render `t("key")` from the messages) are banned by lint. Write web tests as .test.ts files for now: the web tests run under the `react-server` condition (React's server build, as Next uses for server code), so a .tsx component test would not work, and `make check` fails on any .test.tsx file in `apps/web`. `apps/web/src/platform/**` is template-owned: change it upstream, not here; its modules start with `import "server-only"`, except the ones that also run in the browser: `apps/web/src/platform/report-client.ts`, `apps/web/src/platform/report-limits.ts`, `apps/web/src/platform/test-switches.ts` and `apps/web/src/platform/error-digest.ts` (the digest the error pages show). Platform code never imports from `apps/web/src/lib`, which the project owns. A form in a modal uses `apps/web/src/components/form-dialog.tsx`, which draws Batal (red) and the save button side by side (`submitLabel`, `canSubmit`); every typed plate goes through `apps/web/src/components/plate-input.tsx`, whose rules (`apps/web/src/lib/plate.ts`) the vehicles route checks again.
+```bash
+edge/.venv/bin/python tools/sim.py run edge/tests/scenarios/receiving_happy.yaml
+```
 
-The tablet installs the app from Chrome as a PWA: `apps/web/src/app/manifest.ts` serves the manifest at the address manifest.webmanifest (public, with the icons folder, because Chrome reads them before sign-in), and `apps/web/src/components/splash.tsx` shows a 3 s PERTA PAS splash only when the installed app opens; menu links navigate on the client, so a page change shows no splash.
+## Pasang di PC SPBE
 
-### Target tablet
+PC SPBE produksi dipasang dengan satu berkas installer, `sudo bash setup-pc-spbe.run`. Installer menanyakan lajur
+dan perangkat, memasang agen-lokasi, lalu menyalakan service-nya. Langkah lengkap, HTTPS untuk kamera tablet, dan
+cek modul IO: [deploy/pc-spbe/README.md](deploy/pc-spbe/README.md).
 
-The gate keeper uses the app on a Samsung Galaxy Tab A11 (8.7", 1340 x 800 px) as an installed app, portrait first (held upright, about 533 x 837 CSS px); landscape (about 1005 x 600 down to 893 x 533, device pixel ratio 1.33 to 1.5) still works. `apps/web/src/app/globals.css` keeps two widths: above 1100px the desktop (the sidebar folds on request); 1100px and below the tablet and the phone (the sidebar is a drawer opened by a hamburger button in the header, the account menu sits in the drawer footer, the header is one compact row, tables use tighter cells and break a long tag code, the gate puts the checklist first and the face camera first at the face step, and every `DataTable` row becomes a card whose cells carry their column name in `data-label`). On a touch screen (`pointer: coarse`) every small control is at least 44px. A dialog keeps its buttons in view while its fields scroll, two fields in a `form .row` stack when the column is too narrow for both, and the sidebar is `100dvh` tall so Chrome's bar never hides its last links. `e2e/tablet.spec.ts` loads every page, device pages included, at 893 x 477 and 533 x 837 and fails on any sideways scroll, of the page or of a table.
+## Dokumentasi
 
-### End-to-end tests
+| Baca ini                                         | Kalau mau tahu                                        |
+| ------------------------------------------------ | ----------------------------------------------------- |
+| [docs/STATUS.md](docs/STATUS.md)                 | Apa yang sudah jalan dan belum                        |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)     | Komponen sistem dan aliran datanya                    |
+| [docs/FLOW-GATE.md](docs/FLOW-GATE.md)           | Urutan pemeriksaan di gate masuk dan keluar           |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)       | Detail teknis: config, port, web, e2e, service Python |
+| [docs/SPEC-EDGE.md](docs/SPEC-EDGE.md)           | Spesifikasi edge: perangkat, API, skenario            |
+| [docs/SPEC-DATA.md](docs/SPEC-DATA.md)           | Skema database                                        |
+| [docs/SPEC-SYNC-BPT.md](docs/SPEC-SYNC-BPT.md)   | Kontrak kirim data ke cloud BPT                       |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md)             | Arti istilah (SPA, LO, GR/GI, lane, dll.)             |
+| [docs/adr/](docs/adr/)                           | Keputusan desain dan alasannya                        |
+| [docs/TODO.md](docs/TODO.md)                     | Pekerjaan yang belum selesai                          |
+| [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) | Pertanyaan yang masih menunggu jawaban                |
 
-`make e2e` builds the web app for production and runs the Playwright specs in `e2e/` on a desktop and a mobile Chrome (install the browser once with `pnpm exec playwright install chromium`; CI installs it in `.github/workflows/e2e.yml`, which runs nightly on `dev`, on pull requests that touch `apps/web`, `e2e`, `playwright.config.ts`, `packages/core` or the lockfile, and it can be called by the promote workflow (added in a later release)). Playwright starts the servers itself and stops them afterwards: the build on port 3101 with `APP_ENV=test`, and the same build on port 3102 without it (`E2E_WEB_PORT` change the ports). Both read their own Postgres with the edge schema, which `make e2e` prepares in a git-ignored folder named .pgtest inside `e2e` through `tools/dev.py url` when the edge is installed (`make edge-install`; a failure there stops `make e2e`). Without the edge, as in the template's e2e job, `playwright.config.ts` leaves the signed-in specs out and `make e2e` says so in one line (`make e2e E2E_DB=` does the same on a laptop); the project's python workflow runs them all in its `e2e` job. Signed-in specs such as `e2e/hak-akses.spec.ts` get a fresh Developer from the test-only route `POST /test-only/developer` (404 outside `APP_ENV=test`), never a fixed PIN. Every spec imports `test` from `e2e/fixtures.ts` (template-owned): its page guard aborts requests to any other origin and fails the test on a console error, an uncaught error or a failed request; a test that expects an error page's console errors says so with `test.use({ allowedConsoleErrors })`. The specs check the translated texts in `default_locale`, the security headers and the CSP nonce, that source maps are not served, that the error pages and `global-error` never show an error message (a canary), that a browser error reaches the log as `source=frontend`, and axe on the home, 404 and error pages. They reach the error pages through the test-only route `GET /test-only/throw` and a header that makes the root layout throw (`apps/web/src/platform/test-only.ts`); both work only when `APP_ENV=test` and answer 404 or do nothing anywhere else. Traces of failed tests stay in a git-ignored folder named .output inside `e2e` (open one with `pnpm exec playwright show-trace <file>`), next to the test web server's log, web.log. focused or skipped tests (`only`, `skip`) and `waitForTimeout` fail lint, and `forbidOnly` fails the run.
+## Kontribusi
 
-A Developer switches pages off on Setelan Gate (Halaman): every other role then gets the page refused by address and its API refused too, while the Developer still sees it tagged "Nonaktif" (`apps/web/src/server/page-settings.ts`, table `disabled_features`; `e2e/setelan-gate.spec.ts` checks it).
+- Buat branch dari `dev` dengan nama `<tipe>/<deskripsi>` (misal fix/tablet-menu), lalu PR ke `dev`.
+- Pesan commit pakai format Conventional Commits, bahasa Inggris.
+- Jalankan `make check` sebelum membuka PR, dan perbarui docs yang terkait ([docs/DOCS-MAP.md](docs/DOCS-MAP.md)).
+
+Aturan lengkap: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Keamanan
+
+Jangan laporkan celah keamanan lewat issue publik. Caranya ada di [SECURITY.md](SECURITY.md).

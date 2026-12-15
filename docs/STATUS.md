@@ -157,7 +157,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   kamera); pilihannya disimpan per perangkat. Tablet menampilkan videonya sendiri (kamera depan dicerminkan),
   mengirim sekitar 6 frame/detik ke edge, dan menggambar kotak wajah yang dilihat edge. Satu perangkat per lajur:
   perangkat lain mendapat "Kamera lajur ini sedang dipakai perangkat lain". PC SPBE menyajikan HTTPS untuk tablet
-  (`https://<PC>:8443/`); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (README).
+  (`https://<PC>:8443/`); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (docs/DEVELOPMENT.md).
 - Kamera edge (webcam, `driver: webcam`) hanya menyala selama ada yang membaca frame dan mati 5 detik
   sesudahnya; tombolnya mematikannya langsung di edge, untuk semua halaman.
 - **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,
@@ -277,7 +277,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   dibuka tombol hamburger di header (lebar 1100 px ke bawah, potret maupun landscape), menu akun (petugas, Keluar)
   di kaki laci, header satu baris ringkas (judul, titik status, jam). Gate menaruh checklist dulu dan kamera wajah
   paling atas saat cek wajah, baris tabel jadi kartu. Landscape (sekitar 1005 x 600 sampai 893 x 533) tetap jalan.
-  Tombol di layar sentuh minimal 44 px. Dicek `e2e/tablet.spec.ts` (README, Target tablet).
+  Tombol di layar sentuh minimal 44 px. Dicek `e2e/tablet.spec.ts` (docs/DEVELOPMENT.md, Target tablet).
 
 ### Edge & web
 
