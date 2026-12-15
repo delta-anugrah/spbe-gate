@@ -32,7 +32,9 @@ class PushedSource:
         return True
 
     def latest(self) -> tuple[Image, datetime] | None:
-        return self._latest if self.on else None
+        if not self.on:
+            self._latest = None  # a face picture is not kept once the device stopped sending
+        return self._latest
 
     async def frames(self, n: int, interval_ms: int) -> list[tuple[Image, datetime]]:
         return await sample(self.latest, n, interval_ms)

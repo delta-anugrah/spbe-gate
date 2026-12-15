@@ -121,3 +121,10 @@ async def test_only_a_tablet_camera_takes_frames(db: Sessions, face_key: bytes) 
         r = await http.post(URL, content=FRAME)
 
     assert (r.status_code, r.json()["detail"]["reason"]) == (409, "NOT_TABLET_CAMERA")
+
+
+async def test_a_frame_for_an_unknown_lane_is_refused(db: Sessions, face_key: bytes) -> None:
+    async with _edge(CFG, db, face_key) as http:
+        r = await http.post(URL.replace("IN-1", "XX-9"), content=FRAME)
+
+    assert r.status_code == 404

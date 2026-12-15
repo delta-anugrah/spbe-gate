@@ -84,11 +84,7 @@
     "flip": "Flip camera",
     "ready": "Ready",
     "turnOff": "Switch camera off",
-    "turnOn": "Switch camera on",
-    "tabletInsecure": "The tablet camera needs https. Open the app at https://(PC address):8443/ once the certificate is installed (see http://(PC address):8009/).",
-    "tabletDenied": "Camera permission denied. Allow the camera for this site in Chrome settings, then reload the page.",
-    "tabletMissing": "No front camera found on this tablet.",
-    "tabletFailed": "The tablet camera could not be opened. Close other apps using the camera, then reload the page."
+    "turnOn": "Switch camera on"
   },
   "signature": {
     "clear": "Clear signature"
@@ -315,7 +311,7 @@
     "NO_FACE_CAMERA": "No face camera found",
     "CAMERA_OFF": "The face camera is switched off, switch it on first",
     "CAMERA_NOT_SWITCHABLE": "This camera cannot be switched off",
-    "CAMERA_NEEDS_HTTPS": "The device camera needs HTTPS: open the site over https://, or allow this address in chrome://flags (see README)",
+    "CAMERA_NEEDS_HTTPS": "The device camera needs HTTPS: open the app at https://(PC address):8443/ once the certificate is installed (see http://(PC address):8009/); a dev laptop: allow this address in chrome://flags (see README)",
     "CAMERA_DENIED": "The browser was refused the camera, allow the camera for this site",
     "CAMERA_NOT_FOUND": "No camera found on this device",
     "CAMERA_BUSY": "Another app on this device is using the camera",

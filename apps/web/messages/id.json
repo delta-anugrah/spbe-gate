@@ -84,11 +84,7 @@
     "flip": "Ganti kamera",
     "ready": "Siap",
     "turnOff": "Matikan kamera",
-    "turnOn": "Nyalakan kamera",
-    "tabletInsecure": "Kamera tablet butuh alamat https. Buka aplikasi lewat https://(alamat PC):8443/ setelah sertifikat dipasang (lihat http://(alamat PC):8009/).",
-    "tabletDenied": "Izin kamera ditolak. Izinkan kamera untuk situs ini di setelan Chrome, lalu muat ulang halaman.",
-    "tabletMissing": "Kamera depan tablet tidak ditemukan.",
-    "tabletFailed": "Kamera tablet tidak bisa dibuka. Tutup aplikasi lain yang memakai kamera, lalu muat ulang halaman."
+    "turnOn": "Nyalakan kamera"
   },
   "signature": {
     "clear": "Hapus tanda tangan"
@@ -315,7 +311,7 @@
     "NO_FACE_CAMERA": "Kamera wajah tidak ditemukan",
     "CAMERA_OFF": "Kamera wajah sedang dimatikan, nyalakan dulu",
     "CAMERA_NOT_SWITCHABLE": "Kamera ini tidak bisa dimatikan",
-    "CAMERA_NEEDS_HTTPS": "Kamera perangkat butuh HTTPS: buka lewat https://, atau izinkan alamat ini di chrome://flags (lihat README)",
+    "CAMERA_NEEDS_HTTPS": "Kamera perangkat butuh HTTPS: buka aplikasi lewat https://(alamat PC):8443/ setelah sertifikat dipasang (lihat http://(alamat PC):8009/); laptop dev: izinkan alamat ini di chrome://flags (lihat README)",
     "CAMERA_DENIED": "Izin kamera ditolak browser, izinkan kamera untuk situs ini",
     "CAMERA_NOT_FOUND": "Kamera tidak ditemukan di perangkat ini",
     "CAMERA_BUSY": "Kamera sedang dipakai aplikasi lain di perangkat ini",

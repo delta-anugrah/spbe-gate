@@ -152,9 +152,9 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
   Kalau barrier tipe tanpa auto-close, pakai `set_coil` hold + close setelah loop clear.
 - barrier/state = perintah terakhir yang berhasil (`fault` bila modul IO gagal); setelah `open` jadi `closed` begitu loop clear (auto-close, OQ #4).
 
-### 3.5 Kamera tablet (driver browser)
+### 3.5 Kamera tablet (driver tablet)
 
-Kamera wajah lajur bisa kamera tablet itu sendiri (`face_camera: { url: <nama>, driver: browser }`, keputusan
+Kamera wajah lajur bisa kamera tablet itu sendiri (`face_camera: { url: <nama>, driver: tablet }`, keputusan
 owner 2026-12-01, ADR 0002; kamera IR gate menyusul terpisah). Halaman web di tablet membuka kameranya
 (depan atau belakang, bisa diganti), menampilkan videonya sendiri, dan mengirim frame ke edge
 (`edge/spbe_edge/devices/pushed_source.py`):

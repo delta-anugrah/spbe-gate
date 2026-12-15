@@ -23,6 +23,7 @@ A lane's face camera can be `driver: tablet` (the default since 2026-12-14): the
 - The browser opens a camera only on HTTPS or localhost. A PC SPBE serves the app on `https://<PC>:8443/` with its own CA, trusted once on the tablet (`deploy/pc-spbe/README.md`); a dev laptop over Wi-Fi uses a Chrome flag on the tablet ([README](../../README.md)).
 - The template's headers turn every camera off; `apps/web/src/proxy.ts` allows `camera=(self)` until the template has an option (T-45).
 - One device per lane: while one sends, another gets `CAMERA_IN_USE`; a device that stops for 2 s lets go.
+- Liveness (MiniFASNet) catches a photo or screen held up to a camera, not frames a signed-in staff session sends straight to the API (a recorded video of an enrolled crew); the head-turn challenge runs only at enrollment. Pushing frames is limited to the face features with EDIT; tying it to a registered tablet is TODO T-58.
 - The tablet's RGB camera sees less at night than an IR camera; the IR gate camera stays possible as another driver.
 - Frames cross the gate Wi-Fi: about 0.1 MB each, kept in memory only (never stored), like the RTSP frames.
 

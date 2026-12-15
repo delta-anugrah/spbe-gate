@@ -65,7 +65,8 @@ async function stream(
   const canvas = document.createElement("canvas");
   while (live.on) {
     const started = performance.now();
-    const frame = await snapshot(video, canvas);
+    // a hidden page's video may freeze: never hand the edge an old picture as live
+    const frame = document.hidden ? null : await snapshot(video, canvas);
     const wait = frame ? await send(sender, frame, report) : MIN_GAP_MS;
     await pause(Math.max(0, wait - (performance.now() - started)));
   }

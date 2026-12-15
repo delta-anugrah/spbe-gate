@@ -577,9 +577,9 @@ Newest first. Every entry follows this format:
 - API: progres di GET /face/cameras/{lane}/capture, satu capture per lajur (409 CAPTURE_BUSY), preview polos face.mjpg?plain=true; yaw kini bertanda (lebih dari 0 = toleh ke kiri awak).
 - Tiap toleh yang terhitung: ceklis dan cahaya hijau besar di lingkaran sekitar 1 detik (hanya cahaya, tanpa gerak, jadi tetap tampil saat reduced motion); ceklis tetap tampil setelah toleh terakhir.
 - Kamera wajah (Uji Face ID, Gate, Gate langsung): kotak dan confidence tidak lagi digambar ke video (buram setelah JPEG diperkecil); edge mengirim posisi wajah di GET /cameras/{lane}/face (`edge/spbe_edge/vision/face/preview.py`), tablet menggambar sudut kotak dan petunjuk i18n yang tajam; garis scan saat cek, lalu kilatan ✓ hijau / ✗ merah (`apps/web/src/components/face-mark.tsx`, dipakai juga di Daftar).
-- Kamera wajah = kamera tablet (ADR 0002): driver baru `browser` (`edge/spbe_edge/devices/pushed_source.py`), halaman web membuka kamera perangkat (depan/belakang, `apps/web/src/components/use-browser-camera.ts`) dan mengirim frame ke POST /cameras/{lane}/frame; satu perangkat per lajur (409 CAMERA_IN_USE); `Permissions-Policy: camera=(self)` di `apps/web/src/proxy.ts` (T-45); config dev IN-1 memakai kamera tablet.
+- Kamera wajah = kamera tablet (ADR 0002): driver baru `browser`, kini `tablet` (`edge/spbe_edge/devices/pushed_source.py`), halaman web membuka kamera perangkat (depan/belakang, `apps/web/src/components/use-browser-camera.ts`) dan mengirim frame ke POST /cameras/{lane}/frame; satu perangkat per lajur (409 CAMERA_IN_USE); `Permissions-Policy: camera=(self)` di `apps/web/src/proxy.ts` (T-45); config dev IN-1 memakai kamera tablet.
 - Hak akses (setelah gabung dengan hak akses dev): GET progres capture masuk bacaan fitur `daftar-wajah`; tanpa itu non-Developer tidak melihat panah tapi edge tetap minta toleh (WRONG_TURN).
-- Docs: SPEC-EDGE §6.4 dan §7, STATUS (Daftar), OPEN_QUESTIONS #19.
+- Docs: SPEC-EDGE §6.4 dan §7, STATUS (Daftar), OPEN_QUESTIONS #19 (kini #22).
 
 **2. Tests**
 
@@ -600,7 +600,7 @@ Newest first. Every entry follows this format:
 
 **4. Next**
 
-- Ukur `match_threshold` dengan wajah awak asli di kamera gate (OQ #19).
+- Ukur `match_threshold` dengan wajah awak asli di kamera gate (OQ #22).
 - PR ke `dev`.
 
 **Decisions**
