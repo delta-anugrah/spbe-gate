@@ -45,7 +45,7 @@ Newest first. Every entry follows this format:
 | edge: ruff, mypy, pytest               | pass: 456; 3 dilewati (bawaan Windows: `test_pasang`, `test_serah[mode]`) |
 | `make -k check`                        | pass kecuali bawaan Windows: `packages/core` (6) dan `ai-lint`            |
 | `vitest --project web`                 | pass: 193                                                                 |
-| `vitest --config vitest.int.config.ts` | pass: 89; `tools/tls-proxy.int.test.ts` gagal di Windows (bash)           |
+| `vitest --config vitest.int.config.ts` | pass: 89; `apps/web/tools/tls-proxy.int.test.ts` gagal di Windows (bash)  |
 
 **3. Needed from you**
 
