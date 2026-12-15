@@ -4,56 +4,42 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { useFaceCamera } from "@/components/face-camera";
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
-import {
-  ApiError,
-  type Company,
-  type Crew,
-  type CrewLicense,
-  edge,
-  type FaceDraft,
-} from "@/lib/api";
+import { ApiError, type Company, type Crew, edge, type FaceDraft } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
 import { CrewList } from "./_parts/crew-list";
 import { CrewStep } from "./_parts/crew-step";
-import { EditLicense } from "./_parts/edit-license";
 import { FaceStep } from "./_parts/face-step";
 
-/** The crews with their SIM, and the companies a new crew can belong to; `onError` must be stable (it runs the load). */
+/** The crews, and the companies a new crew can belong to; `onError` must be stable (it runs the load). The SIM is hidden (Abel 2026-12-15). */
 function useCrewData(onError: (e: unknown) => void) {
   const [crews, setCrews] = useState<Crew[]>([]);
-  const [licenses, setLicenses] = useState<CrewLicense[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
-  const reload = useCallback(async () => {
-    const [crewList, licenseList] = await Promise.all([edge.crews(), edge.crewLicenses()]);
-    setCrews(crewList);
-    setLicenses(licenseList);
-  }, []);
+  const reload = useCallback(async () => setCrews(await edge.crews()), []);
 
   useEffect(() => {
-    Promise.all([edge.companies(), edge.crews(), edge.crewLicenses()])
-      .then(([companyList, crewList, licenseList]) => {
+    Promise.all([edge.companies(), edge.crews()])
+      .then(([companyList, crewList]) => {
         setCompanies(companyList);
         setCrews(crewList);
-        setLicenses(licenseList);
       })
       .catch(onError);
   }, [onError]);
 
-  return { crews, licenses, companies, reload };
+  return { crews, companies, reload };
 }
 
 /** A new crew's steps: the consent and the face draft, reset once the crew is saved. */
-function useRegistration(reload: () => Promise<void>, setNotice: (text: string) => void) {
+function useRegistration(reload: () => Promise<void>, setNotice: (text: NoticeText) => void) {
   const t = useTranslations("register");
   const { errorText } = useReasonText();
   const [consent, setConsent] = useState(false);
   const [draft, setDraft] = useState<FaceDraft | null>(null);
 
   async function saved(crew: Crew) {
-    setNotice(t("saved", { name: crew.name, code: crew.code, count: crew.templates }));
+    setNotice(ok(t("saved", { name: crew.name, code: crew.code, count: crew.templates })));
     setDraft(null);
     setConsent(false); // the next crew is asked again
     await reload();
@@ -67,31 +53,16 @@ function useRegistration(reload: () => Promise<void>, setNotice: (text: string) 
   return { consent, setConsent, draft, setDraft, saved, failed };
 }
 
-/** The crew whose SIM is being edited, and its save. */
-function useLicenseEdit(reload: () => Promise<void>, setNotice: (text: string) => void) {
-  const t = useTranslations("register");
-  const [editing, setEditing] = useState<Crew | null>(null);
-
-  async function licenseSaved(crew: Crew) {
-    setEditing(null);
-    setNotice(t("licenseSaved", { name: crew.name }));
-    await reload();
-  }
-
-  return { editing, setEditing, licenseSaved };
-}
-
 /** Daftar Face ID Driver: the face first (with the crew's consent), then the crew's data. */
 export default function RegisterPage() {
   const t = useTranslations("register");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const face = useFaceCamera(setNotice);
   const { camera } = face;
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
-  const { crews, licenses, companies, reload } = useCrewData(onError);
+  const { crews, companies, reload } = useCrewData(onError);
   const r = useRegistration(reload, setNotice);
-  const { editing, setEditing, licenseSaved } = useLicenseEdit(reload, setNotice);
   const lane = camera?.on ? camera.lane : null; // taking a face needs the camera on
 
   return (
@@ -109,27 +80,7 @@ export default function RegisterPage() {
         />
         <CrewStep companies={companies} draft={r.draft} onSaved={r.saved} onError={r.failed} />
       </div>
-      <CrewList
-        crews={crews}
-        licenses={licenses}
-        lane={lane}
-        reload={reload}
-        onNotice={setNotice}
-        onEditLicense={(crew) => {
-          setNotice(null); // from here the notice is the modal's own: why its save failed
-          setEditing(crew);
-        }}
-      />
-      {editing && (
-        <EditLicense
-          crew={editing}
-          license={licenses.find((l) => l.id === editing.id)}
-          notice={notice}
-          onSaved={licenseSaved}
-          onCancel={() => setEditing(null)}
-          onError={onError}
-        />
-      )}
+      <CrewList crews={crews} lane={lane} reload={reload} onNotice={setNotice} />
     </Shell>
   );
 }

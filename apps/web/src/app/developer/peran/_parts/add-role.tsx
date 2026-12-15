@@ -9,6 +9,7 @@ import { edge, type RoleInfo, type RoleRow } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { NAME_MIN } from "./role-actions";
+import type { NoticeText } from "@/components/notice";
 
 const PREFIX = /^[A-Za-z]{2,4}$/; // the server's rule too (server/roles.ts)
 const PREFIX_MAX = 4;
@@ -18,7 +19,7 @@ interface AddRoleProps {
   roles: RoleRow[];
   onSaved: (r: RoleInfo) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 

@@ -7,6 +7,8 @@ import { type Company, type Document, type DocumentType, edge, type Vehicle } fr
 import { useSubmit } from "@/lib/use-submit";
 
 import { type DocumentForm, useDocumentForm } from "./document-form";
+import type { NoticeText } from "@/components/notice";
+import { DateInput } from "@/components/inputs";
 
 const TYPES: DocumentType[] = ["SPA", "LO", "DO", "SPP", "BPPK"];
 
@@ -140,26 +142,11 @@ function Validity({ f }: { f: DocumentForm }) {
     <div className="row">
       <label className="field">
         <span className="label">{t("validFrom")}</span>
-        <input
-          type="date"
-          name="valid_from"
-          autoComplete="off"
-          value={f.from}
-          onChange={(e) => f.setFrom(e.target.value)}
-          required
-        />
+        <DateInput name="valid_from" value={f.from} onValue={f.setFrom} required />
       </label>
       <label className="field">
         <span className="label">{t("validTo")}</span>
-        <input
-          type="date"
-          name="valid_to"
-          autoComplete="off"
-          value={f.to}
-          min={f.from}
-          onChange={(e) => f.setTo(e.target.value)}
-          required
-        />
+        <DateInput name="valid_to" value={f.to} min={f.from} onValue={f.setTo} required />
       </label>
     </div>
   );
@@ -168,7 +155,7 @@ function Validity({ f }: { f: DocumentForm }) {
 interface AddDocumentProps {
   companies: Company[];
   vehicles: Vehicle[];
-  notice: string | null;
+  notice: NoticeText;
   onSaved: (d: Document) => Promise<void>;
   onError: (e: unknown) => void;
   onClose: () => void;

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type Matrix } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -14,7 +14,7 @@ import { GrantTable } from "./_parts/grant-table";
 export default function GrantsPage() {
   const t = useTranslations("grantsPage");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [matrix, setMatrix] = useState<Matrix | null>(null);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export default function GrantsPage() {
           matrix={matrix}
           onSaved={(fresh) => {
             setMatrix(fresh);
-            setNotice(t("saved"));
+            setNotice(ok(t("saved")));
           }}
           onError={(e) => setNotice(errorText(e))}
         />

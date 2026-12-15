@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { useFaceCamera } from "@/components/face-camera";
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText } from "@/components/notice";
 import { Loading } from "@/components/perta-pas-mark";
 import { Shell } from "@/components/shell";
 import { edge, type LaneInfo, type Vehicle } from "@/lib/api";
@@ -47,7 +47,7 @@ function LaneChoices({
 }
 
 /** The site's lanes (the one last worked on picked again) and, to simulate tags, the vehicles. */
-function useLanes(onNotice: (text: string | null) => void, simulate: boolean) {
+function useLanes(onNotice: (text: NoticeText) => void, simulate: boolean) {
   const { errorText } = useReasonText();
   const [lanes, setLanes] = useState<LaneInfo[]>([]);
   const [laneId, setLaneId] = useState<string | null>(null);
@@ -71,7 +71,7 @@ function useLanes(onNotice: (text: string | null) => void, simulate: boolean) {
 export function GateView({ view, simulate }: { view: "gate" | "gateLive"; simulate: boolean }) {
   const t = useTranslations("gate");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const { lanes, laneId, setLaneId, vehicles } = useLanes(setNotice, simulate);
   const face = useFaceCamera(setNotice);
   // the lane, every second: its timeouts come due on the edge as it is polled

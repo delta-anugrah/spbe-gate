@@ -4,7 +4,7 @@ import { newId } from "@spbe-gate/core";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import type { Company } from "../lib/api";
+import type { Company, CompanyDetail } from "../lib/api";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
@@ -44,6 +44,21 @@ async function one(q: Queryable, id: string): Promise<Company> {
   const [company] = (await q.query<Company>(LIST, [id])).rows;
   if (company === undefined) throw new Problem(HTTP.NOT_FOUND, "COMPANY_NOT_FOUND");
   return company;
+}
+
+const VEHICLES_OF = `SELECT plate_display AS plate, type, status FROM vehicles
+  WHERE company_id = $1 AND deleted_at IS NULL ORDER BY plate_display`;
+const CREWS_OF = `SELECT code, name, role FROM crews
+  WHERE company_id = $1 AND deleted_at IS NULL ORDER BY name`;
+
+/** One company with its vehicles and crews, for its detail (Perusahaan); 404 when it is not in use. */
+export async function companyDetail(q: Queryable, id: string): Promise<CompanyDetail> {
+  const company = await one(q, id);
+  const [vehicles, crews] = await Promise.all([
+    q.query<CompanyDetail["vehicle_list"][number]>(VEHICLES_OF, [id]),
+    q.query<CompanyDetail["crew_list"][number]>(CREWS_OF, [id]),
+  ]);
+  return { ...company, vehicle_list: vehicles.rows, crew_list: crews.rows };
 }
 
 /** The company with this code, for a vehicle or a document to belong to; null when there is none. */

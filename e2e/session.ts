@@ -4,11 +4,13 @@ import { TEXT } from "./i18n.ts";
 
 export type Account = { code: string; pin: string };
 
-export const nav = (page: Page) => page.getByRole("navigation", { name: TEXT.shell.pages });
+// includeHidden: on a tablet or phone the menu sits in a closed drawer
+export const nav = (page: Page) =>
+  page.getByRole("navigation", { name: TEXT.shell.pages, includeHidden: true });
 
 /** The sidebar fills in once the page's script asked who signed in: its buttons work from then on. */
 export async function hydrated(page: Page): Promise<void> {
-  await expect(nav(page).getByRole("link").first()).toBeVisible();
+  await expect(nav(page).getByRole("link", { includeHidden: true }).first()).toBeAttached();
 }
 
 /** Signs in on /login and lands on `next`. */

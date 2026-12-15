@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web+edge · Perbaikan UI dari uji lokal Abel (branch fix/ui-uji-2026-12-15)
+
+**1. Result**
+
+- Menu samping di layar 1100 px ke bawah jadi laci (tombol hamburger di header), menggantikan rel ikon dan baris atas; menu akun (petugas, Keluar merah) di kaki laci; header tablet satu baris ringkas.
+- Link menu pakai navigasi klien Next: pindah halaman tanpa muat ulang penuh, jadi splash PWA tidak muncul lagi tiap pindah (±0,3 s, sebelumnya ±1,5 s + splash). Splash 3 detik saat aplikasi dibuka.
+- Notice: error teks merah tanpa bar biru, sukses hijau, info netral (`apps/web/src/components/notice.tsx`).
+- Skor wajah (skor, live, frame) hanya untuk peran Developer (`showFaceScores`), menggantikan aturan saklar `live_gate`.
+- SIM disembunyikan di web (kolom crew dan dialog ubah SIM dihapus); edge tetap menahan `LICENSE_EXPIRED` untuk tanggal yang sudah tersimpan.
+- Logbook: tombol "Langkah" jadi "Riwayat". Baris logbook, kendaraan, kamera ANPR, reader RFID dan perusahaan bisa diklik langsung untuk detail.
+- Perusahaan: modal detail berisi kendaraan dan crew (`GET /api/companies/{id}`).
+- Tag RFID: panel Cek tag (ketik/scan EPC, tampil kendaraan pemiliknya), jalan tanpa reader.
+- `DateInput` bersama (ikon kalender, "16 Des 2026") untuk tanggal KIR, hari logbook, berlaku dokumen.
+- Badge status/dokumen berwarna dan selebar sama, hover tabel terbaca di mode terang, latar di tengah, jenis kendaraan rata kanan, tanda X wajah tidak muncul lagi setelah kamera mati/nyala, ikon wajah di tengah.
+- Edge: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur IN yang IDLE, kendaraan di luar tidak di lajur OUT yang IDLE (antena bersebelahan); skenario `rfid_in_vehicle_inside_ignored`, `rfid_out_vehicle_outside_ignored`.
+- Docs: STATUS, TODO (T-47), README, deploy/pc-spbe/README, SPEC-EDGE, FLOW-GATE.
+
+**2. Tests**
+
+| Check              | Result                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `make e2e`         | lulus: 46                                                                              |
+| `make test-web-db` | lulus: 95                                                                              |
+| edge `pytest`      | 453 lulus, 1 gagal `test_pasang` (sudah gagal di `dev`)                                |
+| `make test`        | 378 lulus, 1 gagal `packages/core/src/http/ssrf.test.ts` rebind (sudah gagal di `dev`) |
+
+**3. Needed from you**
+
+- [ ] Uji di A11 asli: laci menu, pindah halaman tanpa splash (TODO T-47).
+
+**4. Next**
+
+- Lintasan dimulai dari loop detector, RFID hanya mengenali (saat modul IO terpasang).
+
 ## 2026-12-15 · web · Tablet potret jadi orientasi utama (branch feat/tablet-portrait)
 
 **1. Result**

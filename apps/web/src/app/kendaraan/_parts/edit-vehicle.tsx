@@ -4,9 +4,10 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
-import { NumberInput } from "@/components/inputs";
+import { DateInput, NumberInput } from "@/components/inputs";
 import { edge, type Vehicle } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
+import type { NoticeText } from "@/components/notice";
 
 /** A vehicle's capacity unit: kg for a skid tank, cylinders for an agent truck. */
 export const unitOf = (v: Vehicle) => (v.type === "SKID_TANK" ? "KG" : "CYL");
@@ -17,7 +18,7 @@ interface EditVehicleProps {
   onSaved: (v: Vehicle) => Promise<void>;
   onCancel: () => void;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
 }
 
 /** The form's state, from the vehicle as it is, and its save. */
@@ -60,13 +61,7 @@ function DetailFields({ f, vehicle, kir }: { f: DetailsForm; vehicle: Vehicle; k
       {kir && (
         <label className="field">
           <span className="label">{t("kir")}</span>
-          <input
-            type="date"
-            name="kir_valid_until"
-            autoComplete="off"
-            value={f.kir}
-            onChange={(e) => f.setKir(e.target.value)}
-          />
+          <DateInput name="kir_valid_until" value={f.kir} onValue={f.setKir} />
         </label>
       )}
       <label className="field">

@@ -41,6 +41,8 @@
     "app": "SPBE Gate",
     "fold": "Ciutkan menu",
     "unfold": "Lebarkan menu",
+    "menu": "Menu",
+    "closeMenu": "Tutup menu",
     "down": "terputus",
     "downWhich": "terputus: {codes}",
     "groups": {
@@ -482,24 +484,13 @@
     "crewRemoved": "Crew {name} dihapus",
     "enrolled": "Wajah {name} terdaftar",
     "enrollLook": "{name}: ikuti petunjuk di lingkaran wajah, foto diambil otomatis…",
-    "editLicense": "Ubah SIM",
-    "licenseTitle": "SIM {name}",
-    "licenseHint": "Gate menahan awak yang SIM-nya lewat tanggal berlaku (bisa diizinkan dengan alasan). Kosongkan bila belum ada.",
-    "licenseNo": "Nomor SIM",
-    "licenseUntil": "SIM berlaku sampai",
-    "saveLicense": "Simpan SIM",
-    "licenseSaved": "SIM {name} disimpan",
-    "noLicense": "Belum diisi",
-    "licenseValid": "s.d. {day}",
-    "licenseExpired": "Habis {day}",
     "col": {
       "code": "Kode",
       "name": "Nama",
       "role": "Peran",
       "company": "Perusahaan",
       "consent": "Izin biometrik",
-      "face": "Wajah",
-      "license": "SIM"
+      "face": "Wajah"
     }
   },
   "plate": {
@@ -553,6 +544,13 @@
     "confirmRemove": "Hapus perusahaan {name}?",
     "removeHint": "Hanya bisa dihapus bila tidak punya kendaraan, crew, atau dokumen aktif.",
     "removed": "Perusahaan {name} dihapus",
+    "detailVehicles": "Kendaraan ({count})",
+    "detailCrews": "Crew ({count})",
+    "detailNoVehicles": "Belum ada kendaraan.",
+    "detailNoCrews": "Belum ada crew.",
+    "detailDocuments": "{count} dokumen aktif",
+    "close": "Tutup",
+    "blocked": "Diblokir",
     "col": {
       "code": "Kode",
       "name": "Nama",
@@ -699,7 +697,7 @@
     "manual": "Izin manual",
     "minutes": "{m} mnt",
     "hours": "{h} j {m} mnt",
-    "stepsOf": "Langkah {plate}",
+    "stepsOf": "Riwayat {plate}",
     "noSteps": "Belum ada langkah tercatat.",
     "unknownVehicle": "Kendaraan tidak dikenal",
     "laneIn": "Masuk {lane}",
@@ -718,7 +716,7 @@
       "ABANDONED": "Mundur",
       "AT_GATE": "Masih di gate"
     },
-    "steps": "Langkah",
+    "steps": "Riwayat",
     "close": "Tutup",
     "state": {
       "IDLE": "Selesai",
@@ -1060,7 +1058,10 @@
     "pick": "Pilih kendaraan",
     "register": "Daftar",
     "registered": "Tag {epc} didaftarkan ke {plate}",
-    "owner": "Terdaftar: {plate}",
+    "lookupTitle": "Cek tag",
+    "lookupHint": "Tempel tag di reader meja (mode keyboard) atau ketik kodenya untuk melihat kendaraannya.",
+    "lookupLabel": "Kode tag (EPC)",
+    "notRegistered": "Tag ini belum terdaftar ke kendaraan mana pun.",
     "readsTitle": "Tag di depan reader"
   },
   "rfidReads": {

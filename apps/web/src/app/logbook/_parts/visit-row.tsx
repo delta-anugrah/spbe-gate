@@ -20,6 +20,7 @@ import {
   visitText,
   visitValue,
 } from "./visit";
+import { rowOpen } from "@/lib/row-open";
 
 const DASH = "-";
 const HOUR_MIN = 60;
@@ -82,7 +83,7 @@ function VisitRow({
 }) {
   const t = useTranslations("logbook");
   return (
-    <tr>
+    <tr {...rowOpen(onSteps)}>
       <td>
         <span className="plate small">{visit.plate}</span>
       </td>

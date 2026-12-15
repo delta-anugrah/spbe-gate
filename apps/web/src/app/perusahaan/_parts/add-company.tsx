@@ -9,13 +9,14 @@ import { type Company, edge } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { NAME_MIN } from "./company-actions";
+import type { NoticeText } from "@/components/notice";
 
 type Kind = Company["kind"];
 
 interface AddCompanyProps {
   onSaved: (c: Company) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 

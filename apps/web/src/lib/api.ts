@@ -65,6 +65,12 @@ export type Company = {
   documents: number;
 };
 
+/** A company with what belongs to it, for its detail (Perusahaan). */
+export type CompanyDetail = Company & {
+  vehicle_list: { plate: string; type: string; status: string }[];
+  crew_list: { code: string; name: string; role: string }[];
+};
+
 export type VerifyResult = {
   reason: string;
   crew: Crew | null;
@@ -231,6 +237,7 @@ export const edge = {
     call<Company>("/companies", send("POST", body)),
   renameCompany: (id: string, name: string) =>
     call<Company>(`/companies/${id}`, send("PATCH", { name })),
+  company: (id: string) => call<CompanyDetail>(`/companies/${id}`),
   deleteCompany: (id: string) => call<void>(`/companies/${id}`, { method: "DELETE" }),
   faceCameras: () => call<FaceCamera[]>("/face/cameras"),
   setFaceCamera: (lane: string, on: boolean) =>

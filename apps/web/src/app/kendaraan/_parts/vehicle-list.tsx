@@ -11,6 +11,8 @@ import { useTable } from "@/lib/use-table";
 
 import { unitOf } from "./edit-vehicle";
 import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
+import type { NoticeText } from "@/components/notice";
+import { rowOpen } from "@/lib/row-open";
 
 const COLUMNS = ["plate", "type", "company", "tag", "kir", "capacity", "status"] as const;
 const NO_KIR = COLUMNS.filter((c) => c !== "kir"); // the KIR switch is off (Setelan Gate)
@@ -61,7 +63,7 @@ function VehicleRow(props: RowProps) {
   const units = useTranslations("unit");
   const blocked = v.status !== "ACTIVE";
   return (
-    <tr>
+    <tr {...rowOpen(() => props.onEdit(v))}>
       <td>
         <span className="plate small">{v.plate}</span>
       </td>
@@ -100,7 +102,7 @@ interface VehicleListProps {
   vehicles: Vehicle[];
   kir: boolean;
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onEdit: (v: Vehicle) => void;
   onAdd: () => void;
 }

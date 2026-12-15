@@ -78,6 +78,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   dan tag yang terbaca 30 detik terakhir tampil langsung. Reader `sim` menerima tag ketikan untuk uji.
 - **Tag RFID** (menu Data Master, fitur `tag-rfid`): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
+  Panel **Cek tag**: ketik atau scan EPC untuk melihat kendaraan pemilik tag (plat, jenis, perusahaan); jalan tanpa reader.
 - **Kamera ANPR** (menu Developer, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
@@ -126,13 +127,13 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   `doc_check` mati, GR/GI bila `exit_check` mati (`apps/web/src/app/logbook/_parts/log-columns.ts`).
 - Di bawahnya "Tidak jadi masuk atau keluar": attempt yang tidak membuka atau menutup kunjungan (ditolak, mundur,
   masih di gate) dengan jam, plat, lajur, hasil dan HOLD-nya.
-- _Langkah_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
+- _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
   keputusan gate keeper beserta alasannya, palang).
 
 ### Face ID
 
 - **Uji Face ID** (`/`, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
-  kode, peran, perusahaan; skor, liveness dan jumlah frame hanya saat saklar "Alat gate terpasang" mati, yaitu demo).
+  kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
 - Kamera wajah (Uji Face ID, Gate, Gate langsung): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
@@ -148,7 +149,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
 - **Kelola crew** (tabel di halaman Daftar Face ID Driver): daftar ulang wajah (lewat lingkaran
   panduan yang sama; halaman menggulir ke sana), hapus wajah, cabut/beri izin (cabut =
-  wajah dihapus), SIM lewat modal (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
+  wajah dihapus), SIM tidak ditampilkan dan tidak bisa diubah di web sejak 2026-12-16 (edge tetap menahan `LICENSE_EXPIRED` untuk tanggal yang sudah tersimpan),
   hapus crew (soft delete, template wajah dihapus permanen).
 - **Kamera wajah = kamera tablet** (`driver: tablet`, bawaan sejak 2026-12-14, ADR 0002): kamera perangkat yang
   membuka halaman (tablet, atau browser laptop di localhost). Tombol _Nyalakan/Matikan kamera_ dan _Ganti
@@ -267,14 +268,15 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - Akun (/akun/, dibuka dari nama petugas di header): profil (kode, nama, peran), tampilan, dan ganti PIN
   sendiri (PIN lama dicek, PIN baru dua kali; 5 percobaan per 5 menit).
-- Dipasang sebagai aplikasi (PWA) di tablet: layar penuh, splash PERTA PAS sekitar 2 detik saat dibuka, latar
+- Dipasang sebagai aplikasi (PWA) di tablet: layar penuh, splash PERTA PAS sekitar 3 detik saat dibuka (tidak muncul lagi tiap pindah halaman), latar
   tidak ikut tergulir (`apps/web/src/app/manifest.ts`, `apps/web/src/components/splash.tsx`).
 - Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
   Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
   skid tank diredupkan di mode gelap.
-- Tablet gate (Galaxy Tab A11), utamanya portrait (viewport CSS sekitar 533 x 837): menu jadi baris di atas yang
-  menggulir ke halaman aktif, gate menaruh checklist dulu dan kamera wajah paling atas saat cek wajah, baris tabel
-  jadi kartu. Landscape (sekitar 1005 x 600 sampai 893 x 533) tetap jalan: rel ikon 96 px, header dua baris.
+- Tablet gate (Galaxy Tab A11), utamanya portrait (viewport CSS sekitar 533 x 837): menu samping jadi laci yang
+  dibuka tombol hamburger di header (lebar 1100 px ke bawah, potret maupun landscape), menu akun (petugas, Keluar)
+  di kaki laci, header satu baris ringkas (judul, titik status, jam). Gate menaruh checklist dulu dan kamera wajah
+  paling atas saat cek wajah, baris tabel jadi kartu. Landscape (sekitar 1005 x 600 sampai 893 x 533) tetap jalan.
   Tombol di layar sentuh minimal 44 px. Dicek `e2e/tablet.spec.ts` (README, Target tablet).
 
 ### Edge & web
@@ -288,14 +290,14 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   di-bundle sehingga jalan tanpa internet.
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master) yang bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`), header tetap terlihat saat
-  scroll dengan status database, kamera wajah, Palang & loop, Kamera plat dan RFID (tiga terakhir hanya bila ada yang diset) serta jam WIB. Di ponsel menu jadi baris di atas.
+  scroll dengan status database, kamera wajah, Palang & loop, Kamera plat dan RFID (tiga terakhir hanya bila ada yang diset) serta jam WIB. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.
-- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯)
+- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID dan perusahaan membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya)
   dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
   di ponsel tabel bergulir di dalam panelnya. Form tambah dan
-  ubah (data master, Proses, SIM) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
+  ubah (data master, Proses) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
   form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian. Tombol modal satu baris
   dibagi rata: Batal merah di kiri, Simpan di kanan (`FormDialog` memegang keduanya); di modal konfirmasi
   yang aksinya merah (hapus, tolak), Batal tetap polos. Semua dropdown memakai panah sendiri yang berjarak

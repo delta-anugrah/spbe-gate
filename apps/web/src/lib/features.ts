@@ -81,7 +81,7 @@ export const FEATURES: readonly Feature[] = [
     code: "perusahaan",
     menu: "/perusahaan",
     pages: ["/perusahaan"],
-    read: [COMPANIES],
+    read: [COMPANIES, /^\/api\/companies\/[^/]+$/], // one company's detail: its vehicles and crews
     write: [/^\/api\/companies(\/[^/]+)?$/],
   },
   {

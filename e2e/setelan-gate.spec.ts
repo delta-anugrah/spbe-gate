@@ -27,12 +27,14 @@ test("a Developer switches an optional check on and its menu shows, then off aga
   await signIn(page, developer, "/developer/setelan-gate");
   await save(true);
   await expect(box).toBeChecked();
-  await expect(nav(page).getByRole("link", { name: menu })).toBeVisible();
+  await expect(nav(page).getByRole("link", { includeHidden: true, name: menu })).toBeAttached();
 
   await save(false);
   await expect(box).not.toBeChecked();
   // a Developer still sees the page, marked off; every other role is refused it
-  await expect(nav(page).getByRole("link", { name: menu })).toContainText(TEXT.shell.off);
+  await expect(nav(page).getByRole("link", { includeHidden: true, name: menu })).toContainText(
+    TEXT.shell.off,
+  );
 });
 
 const OK = 200;
@@ -69,7 +71,7 @@ test("a page switched off is refused to a Supervisor by its address, then opens 
   const refused = await supervisorOpens();
   expect(refused.status()).toBe(REDIRECT);
   expect(refused.headers().location).not.toContain(path);
-  await expect(nav(page).getByRole("link", { name: menu })).toHaveCount(0);
+  await expect(nav(page).getByRole("link", { includeHidden: true, name: menu })).toHaveCount(0);
 
   await asDeveloper(true);
   expect((await supervisorOpens()).status()).toBe(OK);

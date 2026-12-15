@@ -88,7 +88,9 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
 
 test("the role's account sees only Logbook, and Petugas sends it back", async ({ page }) => {
   await signIn(page, account, "/logbook");
-  await expect(nav(page).getByRole("link")).toHaveText([TEXT.shell.nav.logbook]);
+  await expect(nav(page).getByRole("link", { includeHidden: true })).toHaveText([
+    TEXT.shell.nav.logbook,
+  ]);
   await page.goto("/petugas");
   await expect(page).toHaveURL(/\/logbook$/);
 });
@@ -109,8 +111,12 @@ test.describe("with the refusal's console error", () => {
 
 test("a Supervisor sees no Developer menu and cannot change a role", async ({ page }) => {
   await signIn(page, SUPERVISOR, "/petugas");
-  await expect(nav(page).getByRole("link", { name: TEXT.shell.nav.staff })).toBeVisible();
-  await expect(nav(page).getByRole("group", { name: TEXT.shell.groups.developer })).toHaveCount(0);
+  await expect(
+    nav(page).getByRole("link", { includeHidden: true, name: TEXT.shell.nav.staff }),
+  ).toBeAttached();
+  await expect(
+    nav(page).getByRole("group", { includeHidden: true, name: TEXT.shell.groups.developer }),
+  ).toHaveCount(0);
   await page.getByLabel(TEXT.table.search).fill(SUPERVISOR.code);
   await openRowMenu(page, "Supervisor");
   await expect(page.getByRole("button", { name: TEXT.staffPage.changePin })).toBeVisible();

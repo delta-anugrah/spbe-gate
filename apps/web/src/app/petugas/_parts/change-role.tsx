@@ -8,13 +8,14 @@ import { edge, type RoleRow, type Staff, type StaffListed } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { RoleOptions } from "./add-staff";
+import type { NoticeText } from "@/components/notice";
 
 interface ChangeRoleProps {
   staff: StaffListed;
   roles: RoleRow[];
   onSaved: (s: Staff) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 

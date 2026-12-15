@@ -15,6 +15,7 @@ import {
   type RfidSetup,
 } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
+import type { NoticeText } from "@/components/notice";
 
 const DEFAULT_PORT = "49152"; // the gate's UHF reader in TCP Server mode
 const DEFAULT_RSSI = "-65";
@@ -154,7 +155,7 @@ function ReaderFields({ form, set }: { form: ReaderForm; set: Set }) {
 interface ReaderFormProps {
   reader: RfidReader | null; // null: a new one
   lanes: Lanes;
-  notice: string | null;
+  notice: NoticeText;
   onSaved: (reader: RfidReader) => Promise<void>;
   onError: (e: unknown) => void;
   onClose: () => void;

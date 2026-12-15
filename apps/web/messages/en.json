@@ -41,6 +41,8 @@
     "app": "SPBE Gate",
     "fold": "Collapse menu",
     "unfold": "Expand menu",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
     "down": "offline",
     "downWhich": "offline: {codes}",
     "groups": {
@@ -482,24 +484,13 @@
     "crewRemoved": "Crew {name} deleted",
     "enrolled": "{name}'s face registered",
     "enrollLook": "{name}: follow the guide in the face circle, photos are taken automatically…",
-    "editLicense": "Edit licence",
-    "licenseTitle": "{name}'s driving licence",
-    "licenseHint": "The gate holds a crew whose driving licence (SIM) is past its date (it can be allowed with a reason). Leave empty if there is none yet.",
-    "licenseNo": "Licence number",
-    "licenseUntil": "Licence valid until",
-    "saveLicense": "Save licence",
-    "licenseSaved": "{name}'s licence saved",
-    "noLicense": "Not set",
-    "licenseValid": "Until {day}",
-    "licenseExpired": "Expired {day}",
     "col": {
       "code": "Code",
       "name": "Name",
       "role": "Role",
       "company": "Company",
       "consent": "Biometric consent",
-      "face": "Face",
-      "license": "SIM"
+      "face": "Face"
     }
   },
   "plate": {
@@ -553,6 +544,13 @@
     "confirmRemove": "Delete company {name}?",
     "removeHint": "Only possible while it has no vehicles, crews or active documents.",
     "removed": "Company {name} deleted",
+    "detailVehicles": "Vehicles ({count})",
+    "detailCrews": "Crews ({count})",
+    "detailNoVehicles": "No vehicles yet.",
+    "detailNoCrews": "No crews yet.",
+    "detailDocuments": "{count} active documents",
+    "close": "Close",
+    "blocked": "Blocked",
     "col": {
       "code": "Code",
       "name": "Name",
@@ -699,7 +697,7 @@
     "manual": "Manual allow",
     "minutes": "{m} min",
     "hours": "{h} h {m} min",
-    "stepsOf": "Steps of {plate}",
+    "stepsOf": "History of {plate}",
     "noSteps": "No steps recorded.",
     "unknownVehicle": "Unknown vehicle",
     "laneIn": "In {lane}",
@@ -718,7 +716,7 @@
       "ABANDONED": "Backed out",
       "AT_GATE": "Still at the gate"
     },
-    "steps": "Steps",
+    "steps": "History",
     "close": "Close",
     "state": {
       "IDLE": "Done",
@@ -1060,7 +1058,10 @@
     "pick": "Pick a vehicle",
     "register": "Register",
     "registered": "Tag {epc} registered to {plate}",
-    "owner": "Registered: {plate}",
+    "lookupTitle": "Check a tag",
+    "lookupHint": "Hold the tag to the desk reader (keyboard mode) or type its code to see its vehicle.",
+    "lookupLabel": "Tag code (EPC)",
+    "notRegistered": "This tag is not registered to any vehicle.",
     "readsTitle": "Tags at the reader"
   },
   "rfidReads": {

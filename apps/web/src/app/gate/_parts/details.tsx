@@ -42,11 +42,11 @@ function VehicleRow({ lane }: { lane: Lane }) {
     <>
       <div className="kv-item wide">
         <dt>{t("vehicle")}</dt>
-        <dd>
+        <dd className={v ? "vehicle-line" : undefined}>
           {v ? (
             <>
-              <span className="plate small">{v.plate}</span>{" "}
-              {types.has(v.type) ? types(v.type) : v.type}
+              <span className="plate small">{v.plate}</span>
+              <span>{types.has(v.type) ? types(v.type) : v.type}</span>
             </>
           ) : (
             t("notIdentified")

@@ -8,6 +8,7 @@ import type { StaffListed } from "@/lib/api";
 import { useTable } from "@/lib/use-table";
 
 import { DEVELOPER, type StaffActions, useStaffActions } from "./staff-actions";
+import type { NoticeText } from "@/components/notice";
 
 const COLUMNS = ["code", "name", "role"] as const;
 
@@ -55,7 +56,7 @@ interface StaffListProps {
   staff: StaffListed[];
   isDeveloper: boolean;
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onChangeRole: (s: StaffListed) => void;
   onAdd: () => void;
 }

@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type RoleRow, type Staff, type StaffListed } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -36,7 +36,7 @@ function useStaffData(onError: (e: unknown) => void) {
 export default function StaffPage() {
   const t = useTranslations("staffPage");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [dialog, setDialog] = useState<"add" | StaffListed | null>(null); // a staff: its role change
   const showError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
   const { staff, roles, isDeveloper, reload } = useStaffData(showError);
@@ -46,7 +46,7 @@ export default function StaffPage() {
   };
   const done = async (text: string) => {
     setDialog(null);
-    setNotice(text);
+    setNotice(ok(text));
     await reload();
   };
   const roleName = (s: Staff) => roles.find((r) => r.code === s.role)?.name ?? s.role;

@@ -9,6 +9,7 @@ import { edge, type RoleRow, type Staff, type StaffRole } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { PIN_MIN } from "./staff-actions";
+import type { NoticeText } from "@/components/notice";
 
 const NAME_MIN = 3; // the edge's rules too (server/staff-admin.ts)
 
@@ -16,7 +17,7 @@ interface AddStaffProps {
   roles: RoleRow[]; // what the signed-in staff may hand out; the server still refuses a role above it
   onSaved: (s: Staff) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 

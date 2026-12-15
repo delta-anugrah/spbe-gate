@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 
 import { Dialog } from "./dialog";
-import { Notice } from "./notice";
+import { Notice, type NoticeText } from "./notice";
 
 interface FormDialogProps {
   title: string;
@@ -14,7 +14,7 @@ interface FormDialogProps {
   canSubmit?: boolean; // false: the fields are not complete yet
   onSubmit: () => void;
   onClose: () => void;
-  notice: string | null; // why the last save failed: the page's own notice sits behind the backdrop
+  notice: NoticeText; // why the last save failed: the page's own notice sits behind the backdrop
   children: ReactNode;
 }
 

@@ -114,7 +114,10 @@
     0 1px 2px light-dark(rgba(12, 19, 16, 0.05), rgba(0, 0, 0, 0.3)),
     0 3px 10px light-dark(rgba(12, 19, 16, 0.07), rgba(0, 0, 0, 0.35));
   --topbar: light-dark(rgb(255 255 255 / 0.9), rgb(15 22 35 / 0.9));
-  --row-hover: light-dark(rgb(243 246 250 / 0.7), rgb(41 54 74 / 0.55));
+  --row-hover: light-dark(
+    #e8f0fa,
+    #22304a
+  ); /* opaque: the gate scene never shows through a hovered row */
   --stage-top: light-dark(#fafcfe, #18233a);
   --stage-mid: light-dark(#eef3f8, #121b2b);
   --stage-bottom: light-dark(#dfe7f0, #0e1522);
@@ -160,7 +163,7 @@ body::before {
     linear-gradient(var(--scene-veil), var(--scene-veil)), url("./images/gate-scene.svg");
   background-position:
     0 0,
-    calc(50% + var(--scene-shift, 0px)) bottom;
+    calc(50% + var(--scene-shift, 0px)) center;
   background-size:
     100% 100%,
     min(1400px, 82vw) auto;
@@ -169,9 +172,9 @@ body::before {
 body:has(.sidebar) {
   --scene-shift: calc(var(--side) / 2); /* centred in the content, beside the sidebar */
 }
-@media (max-width: 760px) {
+@media (max-width: 1100px) {
   body:has(.sidebar) {
-    --scene-shift: 0px; /* the sidebar is a row on top */
+    --scene-shift: 0px; /* the pages are a drawer */
   }
 }
 .muted {
@@ -192,6 +195,11 @@ body:has(.sidebar) {
 html[data-sidebar="folded"] {
   --side: var(--side-folded);
 }
+/* only groups the links for screen readers: the sidebar lays them out */
+.sidebar-pages {
+  display: contents;
+}
+
 .sidebar {
   position: sticky;
   top: 0;
@@ -345,80 +353,94 @@ html[data-sidebar="folded"] {
     white-space: nowrap;
   }
 }
-/* a landscape tablet (the gate's Galaxy Tab A11): a rail, each icon over its name, whatever the fold */
-@media (min-width: 761px) and (max-width: 1100px) {
-  :root,
-  html[data-sidebar="folded"] {
-    --side: 96px;
-  }
-  .sidebar {
-    gap: 12px;
-    padding: 12px 8px;
-  }
-  .brand {
-    justify-content: center;
-    padding-bottom: 12px;
-  }
-  .brand-name,
-  .group-name,
-  .fold {
-    display: none;
-  }
-  .nav-group + .nav-group {
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-  }
-  .sidebar a {
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-    min-height: 60px;
-    padding: 8px 4px;
-    font-size: 0.72rem;
-    line-height: 1.2;
-    text-align: center;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .app {
     transition: grid-template-columns 0.18s ease;
   }
 }
-@media (max-width: 760px) {
+.menu-button,
+.menu-close,
+.scrim {
+  display: none;
+}
+.drawer-staff {
+  display: none;
+}
+/* a tablet (the gate's Galaxy Tab A11, either way up): the pages in a drawer behind the menu button */
+@media (max-width: 1100px) {
   .app {
     display: block;
   }
   .sidebar {
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    padding: 6px;
-    overflow: auto hidden;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: min(300px, 86vw);
+    height: 100dvh;
+    gap: 14px;
+    border-right: 1px solid var(--line);
+    box-shadow: 0 20px 48px rgba(10, 18, 32, 0.28);
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
   }
-  .brand {
-    padding: 0 6px 0 0;
-    border-bottom: 0;
+  .app[data-menu="open"] .sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease;
   }
-  .brand-name,
-  .fold,
-  .group-name {
+  .fold {
     display: none;
   }
-  .nav-group {
-    flex: none; /* a group shrunk in the scrolling row laid its links over each other */
-    flex-direction: row;
-  }
-  .sidebar a {
+  .menu-close {
+    display: grid;
     flex: none;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 72px;
+    place-items: center;
+    width: 40px;
+    min-height: 40px;
+    margin-left: auto;
+    padding: 0;
+    border-color: var(--line);
+    background: var(--card);
+  }
+  .menu-close svg {
+    width: 20px;
+    height: 20px;
+  }
+  .app[data-menu="open"] .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    width: 100%;
     min-height: 0;
-    padding: 8px 4px;
-    font-size: 0.72rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: rgb(10 18 32 / 0.4);
+    transform: none;
+    box-shadow: none;
+  }
+  .drawer-staff {
+    display: block;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .drawer-staff .staff-menu {
+    display: grid;
+    gap: 10px;
+  }
+  .header-staff {
+    display: none;
+  }
+}
+@media (max-width: 1100px) and (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .app[data-menu="open"] .sidebar {
+    transition: none;
   }
 }
 
@@ -529,44 +551,108 @@ html[data-sidebar="folded"] {
 .clock-day span {
   color: #9fb0c6;
 }
-/* a tablet: the header in two short rows (title, then health, time and staff) that scroll away with the page */
+/* the staff's name (opens the account) and Keluar, in the header on a desktop, at the drawer's foot on a tablet */
+.staff-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.staff-menu button.danger {
+  border-color: #c62828;
+  background: #c62828;
+  color: #ffffff;
+}
+.staff-menu button.danger:hover:not(:disabled) {
+  border-color: #8e1b1b;
+  background: #b02020;
+}
+.menu-button svg,
+.menu-close svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* a tablet: one compact row (menu, title, health as dots, time, scheme) that scrolls away with the page */
 @media (max-width: 1100px) {
   .topbar {
     position: static;
-    gap: 8px 12px;
+    flex-wrap: nowrap;
+    gap: 10px;
     margin-bottom: 12px;
-    padding: 8px var(--pad);
+    padding: 8px 12px;
+  }
+  .menu-button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    padding: 0;
+  }
+  .menu-button svg {
+    width: 22px;
+    height: 22px;
   }
   .topbar .title {
-    flex-flow: row wrap;
-    align-items: baseline;
-    column-gap: 10px;
+    flex: 1;
+    gap: 0;
   }
   .eyebrow {
-    flex-basis: 100%;
+    overflow: hidden;
+    font-size: 0.68rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .topbar h1 {
-    font-size: 1.25rem;
+    overflow: hidden;
+    font-size: 1.15rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
+  .topbar .title .muted {
+    display: none;
+  }
+  .status-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .statuses {
+    padding: 2px;
+  }
+  /* a working device is a green dot (its name stays for screen readers); one that is down says so in red */
   .status {
-    min-height: 34px;
-    padding: 0 10px;
-    font-size: 0.8rem;
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+  }
+  .status.ok {
+    position: relative;
+    gap: 0;
+  }
+  .status.ok .status-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .clock {
     min-width: 0;
     min-height: 40px;
-    padding: 0 12px;
+    padding: 0 10px;
     border-radius: 12px;
   }
   .clock b {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
   }
-}
-/* the portrait tablet: the site and group on the title's line, so the page starts higher */
-@media (max-width: 760px) {
-  .eyebrow {
-    flex-basis: auto;
+  .clock-day {
+    display: none;
+  }
+  .theme-toggle {
+    flex: none;
   }
 }
 
@@ -750,6 +836,13 @@ input[type="range"] {
 .kv-item.wide {
   grid-column: 1 / -1;
 }
+/* the plate on the left, the vehicle's type at the right edge */
+.kv-item dd.vehicle-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 .kv-item dt {
   color: var(--muted);
   font-size: 0.8rem;
@@ -830,8 +923,19 @@ a.button.add-face {
   border-radius: var(--r-md);
   background: var(--card);
   border: 1px solid var(--line);
-  border-left: 5px solid var(--brand);
   box-shadow: var(--shadow-card);
+}
+/* a failure in red, a success in green (components/notice.tsx) */
+.notice.bad {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  font-weight: 600;
+}
+.notice.ok {
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 600;
 }
 .hint {
   margin: 10px 2px 14px;
@@ -1158,10 +1262,10 @@ video.mirror {
 }
 .face-mark svg {
   position: absolute;
-  inset: 8% 0 auto; /* over a viewer: above the result box at its bottom */
-  width: 48%;
-  height: 48%;
-  margin: 0 auto;
+  inset: 0; /* centred both ways over the picture */
+  width: 40%;
+  height: 40%;
+  margin: auto;
   fill: none;
   stroke: #fff;
   stroke-width: 3;
@@ -1352,7 +1456,6 @@ fieldset {
 }
 .choices.lanes button:is(.dir-in, .dir-out) {
   border-color: var(--dir);
-  border-top-width: 4px;
 }
 .choices.lanes button:is(.dir-in, .dir-out)[aria-pressed="true"] {
   background: var(--dir-bg);
@@ -1361,13 +1464,57 @@ fieldset {
 }
 .lane-panel:is(.dir-in, .dir-out) {
   border-color: var(--dir);
-  border-top: 4px solid var(--dir);
 }
 input[type="text"],
 input[type="number"],
-input[type="date"],
 select {
   width: 100%;
+}
+/* components/inputs.tsx DateInput: the day in words with a calendar icon; the platform's date field lies
+   invisible over it, so a tap anywhere opens its picker */
+.date-input {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--button-h);
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--fg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.table-tools .date-input {
+  width: auto;
+  min-width: 11rem;
+}
+.date-input .icon {
+  flex: none;
+  color: var(--brand);
+}
+.date-input:focus-within {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.date-input input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.date-input input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
 }
 label.field {
   display: grid;
@@ -1519,6 +1666,8 @@ label.check input {
   display: inline-block;
   padding: 2px 10px;
   border-radius: 999px;
+  background: var(--panel2); /* a tag with no tone: grey, never bare text */
+  color: var(--muted);
   font-size: 0.8rem;
   font-weight: 700;
   white-space: nowrap;
@@ -1534,6 +1683,14 @@ label.check input {
 .tag.bad {
   background: var(--bad-bg);
   color: var(--bad);
+}
+.tag.info {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+.tag.alt {
+  background: light-dark(rgba(109, 40, 217, 0.1), rgba(167, 139, 250, 0.18));
+  color: light-dark(#5b21b6, #c4b5fd);
 }
 
 /* ---- gate lane: the steps, the state, a HOLD, the vehicle's details ---- */
@@ -1697,6 +1854,18 @@ input[type="file"] {
   margin-top: 4px;
 }
 
+/* Tag RFID: the vehicle a tag is on */
+.tag-owner {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+  font-weight: 600;
+}
+.lookup-result {
+  margin: 12px 0 0;
+}
 /* ---- codes: RFID tags, company and staff codes ---- */
 .epc {
   font-family: ui-monospace, Consolas, monospace;
@@ -1768,6 +1937,28 @@ input[type="file"] {
 }
 .log-steps li {
   margin-bottom: 2px;
+}
+/* a company's vehicles and crews in its detail */
+.detail-list {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.detail-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--panel2);
+}
+.detail-list .tag {
+  margin-left: 8px;
 }
 
 /* ---- sign-in: one panel, no rail; the staff and sign-out in the status row ---- */
@@ -2021,6 +2212,19 @@ th[aria-sort="descending"] .sort-icon .down {
 .table tbody tr:hover td {
   background: var(--row-hover);
 }
+/* a row that opens its detail on a click (lib/row-open.ts) */
+.table tr.row-open {
+  cursor: pointer;
+}
+/* status badges in a column line up: one width, centred */
+.table td > .tag,
+.table td > .tags > .tag:first-child {
+  min-width: 7.5rem;
+  text-align: center;
+}
+.table td > .tag:is(.info, .alt) {
+  min-width: 3.5rem; /* SPA, LO */
+}
 .table td.actions {
   width: 1%;
   text-align: right;
@@ -2256,7 +2460,7 @@ th[aria-sort="descending"] .sort-icon .down {
   }
 }
 
-/* ---- splash: the installed app's opening (components/splash.tsx), about 2 s, then it fades away ---- */
+/* ---- splash: the installed app's opening (components/splash.tsx), 3 s, then it fades away ---- */
 .splash {
   display: none;
 }
@@ -2271,7 +2475,7 @@ th[aria-sort="descending"] .sort-icon .down {
     justify-content: center;
     gap: 18px;
     background: var(--bg);
-    animation: splash-out 0.45s ease-in 1.6s forwards;
+    animation: splash-out 0.45s ease-in 2.55s forwards; /* gone at 3 s */
   }
 }
 .splash-mark svg {
@@ -2306,7 +2510,7 @@ th[aria-sort="descending"] .sort-icon .down {
     animation-delay: 0.15s;
   }
   .splash-bar span {
-    animation: splash-fill 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
+    animation: splash-fill 2.4s cubic-bezier(0.65, 0, 0.35, 1) 0.1s both;
   }
 }
 @media (prefers-reduced-motion: reduce) and (display-mode: standalone),

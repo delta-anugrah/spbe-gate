@@ -15,6 +15,7 @@ import {
   cameraInput,
 } from "@/lib/anpr-cameras";
 import { useSubmit } from "@/lib/use-submit";
+import type { NoticeText } from "@/components/notice";
 
 const DEFAULT_PORT = "554"; // RTSP
 
@@ -118,7 +119,7 @@ function LoginFields({ form, set, saved }: { form: CameraForm; set: Set; saved: 
 interface CameraFormProps {
   camera: AnprCamera | null; // null: a new one
   lanes: Lanes;
-  notice: string | null;
+  notice: NoticeText;
   onSaved: (camera: AnprCamera) => Promise<void>;
   onError: (e: unknown) => void;
   onClose: () => void;
