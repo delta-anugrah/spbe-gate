@@ -30,7 +30,7 @@ memakainya dari **tablet** (Samsung Galaxy Tab A11) sebagai aplikasi web.
 | Face ID awak      | Wajah pengemudi dicocokkan ke awak kendaraan itu saja (1:few), dengan cek wajah asli (anti foto/video) |
 | Logbook digital   | Setiap kunjungan (jam masuk, keluar, riwayat langkah) tercatat dan bisa dicari                         |
 | Data master       | Perusahaan, kendaraan, tag RFID, dokumen SPA/LO, awak, petugas                                         |
-| Hak akses         | Peran dan fitur per petugas diatur dari web (menu Developer)                                           |
+| Hak akses         | Peran dan fitur per petugas diatur dari web (Developer > Peran & Akses)                                |
 | Setelan Gate      | Pemeriksaan tambahan (dokumen, muatan, KIR, cek keluar) dinyalakan atau dimatikan tanpa ubah kode      |
 | Sinkron ke cloud  | Perubahan data masuk antrian (outbox) dan dikirim ke cloud BPT oleh agen-lokasi                        |
 | Jalan tanpa alat  | Semua perangkat (RFID, kamera, palang) punya versi simulasi, jadi bisa dikembangkan di laptop          |

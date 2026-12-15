@@ -95,7 +95,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   wajah terdaftar (AMT transportir / driver agen); kalau tidak, di mode warn langsung dicatat
   "Belum ada awak terdaftar".
 - Kamera wajah bawaan = kamera depan tablet gate keeper (driver `tablet`): web mengirim frame JPEG
-  640 px ke edge selama layar tampil, untuk Gate dan Daftar Face ID Driver. Butuh HTTPS di LAN
+  640 px ke edge selama layar tampil, untuk Gate dan tab Daftar di Face ID. Butuh HTTPS di LAN
   (`https://<IP PC>:8443`, sertifikat CA dari `http://<IP PC>:8009`). Hanya RGB tanpa IR, jadi
   anti-spoofing bergantung pada MiniFASNet saja (T-56).
 
@@ -153,13 +153,13 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
-- **Kelola crew** (tabel di halaman Daftar Face ID Driver): daftar ulang wajah (lewat lingkaran
+- **Kelola crew** (tabel di tab Daftar di Face ID): daftar ulang wajah (lewat lingkaran
   panduan yang sama; halaman menggulir ke sana), hapus wajah, cabut/beri izin (cabut =
   wajah dihapus), SIM tidak ditampilkan dan tidak bisa diubah di web sejak 2026-12-16 (edge tetap menahan `LICENSE_EXPIRED` untuk tanggal yang sudah tersimpan),
   hapus crew (soft delete, template wajah dihapus permanen).
 - **Kamera wajah = kamera tablet** (`driver: tablet`, bawaan sejak 2026-12-14, ADR 0002): kamera perangkat yang
   membuka halaman (tablet, atau browser laptop di localhost). Tombol _Nyalakan/Matikan kamera_ dan _Ganti
-  kamera_ (depan/belakang) di Uji Face ID, Daftar Face ID Driver, dan Gate saat cek wajah (di sana di pojok gambar
+  kamera_ (depan/belakang) di tab Uji dan Daftar Face ID, dan Gate saat cek wajah (di sana di pojok gambar
   kamera); pilihannya disimpan per perangkat. Tablet menampilkan videonya sendiri (kamera depan dicerminkan),
   mengirim sekitar 6 frame/detik ke edge, dan menggambar kotak wajah yang dilihat edge. Satu perangkat per lajur:
   perangkat lain mendapat "Kamera lajur ini sedang dipakai perangkat lain". PC SPBE menyajikan HTTPS untuk tablet
@@ -205,9 +205,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Daftar kendaraan: plat (spasi bebas dan huruf kecil boleh, jadi kapital saat diketik; harus 1-2 huruf,
   1-4 angka tanpa 0 di depan, 0-3 huruf, paling banyak 11 karakter, kalau tidak kolomnya merah dengan
   penjelasan, dan server menolak `BAD_PLATE`; disimpan dalam format plat Indonesia, sama seperti hasil
-  ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kode tag RFID
-  (EPC heksadesimal; boleh diisi nanti).
-- Ganti tag: tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
+  ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kapasitas (kg skid tank / tabung truk agen); tag
+  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB).
+- Ganti tag (dialog Pasang tag): tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
 - Ubah data: status (diblokir = ditahan di gate, `VEHICLE_BLOCKED`), KIR berlaku sampai (lewat
   tanggalnya = ditahan, `KIR_EXPIRED`), kapasitas (kg untuk skid tank, tabung utuh untuk truk agen).
