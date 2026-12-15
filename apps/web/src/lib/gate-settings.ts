@@ -6,6 +6,10 @@ export type GateSwitches = Record<
   boolean
 >;
 
+/** The face check's scores (match, liveness, frames) are a demo's test aid: never shown on a real gate, nor before the switches are known. */
+export const showFaceScores = (switches: GateSwitches | null): boolean =>
+  switches?.live_gate === false;
+
 export const gateSettings = {
   get: () => call<GateSwitches>("/gate-settings"),
   save: (switches: GateSwitches) => call<GateSwitches>("/gate-settings", send("PUT", switches)),

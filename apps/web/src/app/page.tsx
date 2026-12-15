@@ -7,7 +7,9 @@ import { CameraSwitch, FaceView, useFaceCamera } from "@/components/face-camera"
 import { Notice } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type VerifyResult } from "@/lib/api";
+import { showFaceScores } from "@/lib/gate-settings";
 import { useReasonText } from "@/lib/reasons";
+import { useSwitches } from "@/lib/use-switches";
 
 const SCORE_DIGITS = 2;
 
@@ -18,6 +20,7 @@ function Verdict({ result }: { result: VerifyResult }) {
   const t = useTranslations("check");
   const role = useTranslations("role");
   const { reason } = useReasonText();
+  const scoresShown = showFaceScores(useSwitches());
   const crew = result.reason === "MATCH" ? result.crew : null;
   const scores = {
     score: result.score.toFixed(SCORE_DIGITS),
@@ -32,7 +35,7 @@ function Verdict({ result }: { result: VerifyResult }) {
           {t("crewLine", { code: crew.code, role: role(crew.role), company: crew.company_name })}
         </span>
       )}
-      <span>{t("scores", scores)}</span>
+      {scoresShown && <span>{t("scores", scores)}</span>}
     </div>
   );
 }

@@ -408,6 +408,7 @@ html[data-sidebar="folded"] {
     display: none;
   }
   .nav-group {
+    flex: none; /* a group shrunk in the scrolling row laid its links over each other */
     flex-direction: row;
   }
   .sidebar a {
@@ -562,6 +563,12 @@ html[data-sidebar="folded"] {
     font-size: 1.3rem;
   }
 }
+/* the portrait tablet: the site and group on the title's line, so the page starts higher */
+@media (max-width: 760px) {
+  .eyebrow {
+    flex-basis: auto;
+  }
+}
 
 /* ---- Skid tank and agent truck pictures (SVG, oblique 3D) ---- */
 .load-stage {
@@ -699,6 +706,15 @@ input[type="range"] {
 @media (max-width: 760px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* the portrait tablet: at the face step the camera comes first, in view without scrolling */
+  .lane-body.face-first .gate-face {
+    order: -1;
+  }
+  /* and the form due now (checklist, exit amount) above the details, its button in view */
+  .lane-info > form {
+    order: -1;
+    margin: 0 0 14px;
   }
 }
 /* the vehicle at the gate: details and the form beside the face camera, stacked on a narrow screen */
@@ -942,6 +958,11 @@ video.mirror {
 .viewer.tall {
   aspect-ratio: auto;
   height: max(240px, calc(100dvh - 270px));
+}
+@media (max-width: 760px) {
+  .viewer.tall {
+    height: max(240px, calc(100dvh - 420px)); /* the portrait tablet's taller header and menu row */
+  }
 }
 .verdict {
   flex: 1 1 100%;
@@ -2182,7 +2203,9 @@ th[aria-sort="descending"] .sort-icon .down {
   .pager button,
   .table td.actions > button,
   .row-menu button,
-  .theme-toggle {
+  .theme-toggle,
+  .overlay-action .cam-switch,
+  a.button.add-face {
     min-height: 44px;
   }
   .pager button,

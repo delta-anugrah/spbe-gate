@@ -121,6 +121,12 @@ interface SidebarProps {
 
 function Sidebar({ view, folded, onFold, staff }: SidebarProps) {
   const t = useTranslations("shell");
+  // a row on top (portrait tablet): the current page scrolled into the row, not cut off at its end
+  useEffect(() => {
+    document
+      .querySelector('.sidebar a[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [staff, view]);
   return (
     // Plain <a>: a full page load closes the camera stream of the page being left.
     <nav className="sidebar" aria-label={t("pages")}>

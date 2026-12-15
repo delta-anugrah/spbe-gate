@@ -9,7 +9,15 @@ const TABLET = [
 ];
 const PAGES = [
   "/gate",
+  "/gate-langsung",
+  "/",
+  "/daftar",
   "/logbook",
+  "/proses",
+  "/skid-tank",
+  "/truk-agen",
+  "/tag-rfid",
+  "/plat",
   "/kendaraan",
   "/perusahaan",
   "/dokumen",
@@ -18,6 +26,8 @@ const PAGES = [
   "/developer/hak-akses",
   "/developer/setelan-gate",
   "/developer/aktivasi-pc",
+  "/developer/reader-rfid",
+  "/developer/kamera-anpr",
   "/akun",
 ];
 
@@ -65,6 +75,14 @@ async function fakeEdge(page: Page): Promise<void> {
     (url) => url.pathname === "/api/face/cameras",
     (route) => route.fulfill({ json: [] }),
   );
+  // the edge's lists the other pages read: empty, no device or crew set up
+  await page.route(
+    (url) =>
+      ["/api/crews", "/api/rfid/readers", "/api/anpr/cameras", "/api/anpr/sources"].includes(
+        url.pathname,
+      ),
+    (route) => route.fulfill({ json: [] }),
+  );
   await page.route(
     (url) => url.pathname === "/api/logbook",
     (route) => route.fulfill({ json: { visits: [], attempts: [] } }),
@@ -81,6 +99,7 @@ const overflow = (page: Page) =>
 test.use({ hasTouch: true, deviceScaleFactor: 1.5 });
 
 test("every page fits the gate tablet without sideways scrolling", async ({ page, request }) => {
+  test.setTimeout(120_000); // every page, in both orientations
   const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
   expect(made.ok()).toBe(true);
   await fakeEdge(page);

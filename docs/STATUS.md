@@ -132,7 +132,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Face ID
 
 - **Uji Face ID** (`/`, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
-  kode, peran, perusahaan, skor, liveness, jumlah frame).
+  kode, peran, perusahaan; skor, liveness dan jumlah frame hanya saat saklar "Alat gate terpasang" mati, yaitu demo).
 - Kamera wajah (Uji Face ID, Gate, Gate langsung): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
@@ -272,8 +272,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
   Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
   skid tank diredupkan di mode gelap.
-- Tablet gate (Galaxy Tab A11, viewport CSS sekitar 1005 x 600 sampai 893 x 533): landscape memakai rel ikon
-  96 px, header dua baris, tabel tanpa gulir ke samping; portrait menampilkan baris tabel sebagai kartu.
+- Tablet gate (Galaxy Tab A11), utamanya portrait (viewport CSS sekitar 533 x 837): menu jadi baris di atas yang
+  menggulir ke halaman aktif, gate menaruh checklist dulu dan kamera wajah paling atas saat cek wajah, baris tabel
+  jadi kartu. Landscape (sekitar 1005 x 600 sampai 893 x 533) tetap jalan: rel ikon 96 px, header dua baris.
   Tombol di layar sentuh minimal 44 px. Dicek `e2e/tablet.spec.ts` (README, Target tablet).
 
 ### Edge & web
