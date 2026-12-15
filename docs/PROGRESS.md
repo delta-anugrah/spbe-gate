@@ -43,6 +43,7 @@ Newest first. Every entry follows this format:
 - Tag RFID: panel Cek tag (ketik/scan EPC, tampil kendaraan pemiliknya), jalan tanpa reader.
 - `DateInput` bersama (ikon kalender, "16 Des 2026") untuk tanggal KIR, hari logbook, berlaku dokumen.
 - Badge status/dokumen berwarna dan selebar sama, hover tabel terbaca di mode terang, latar di tengah, jenis kendaraan rata kanan, tanda X wajah tidak muncul lagi setelah kamera mati/nyala, ikon wajah di tengah.
+- Modal: ikon di samping judul (merah untuk aksi berbahaya), ikon di tombol Batal dan aksi, aksi berbahaya merah penuh, halaman di belakang di-blur.
 - Edge: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur IN yang IDLE, kendaraan di luar tidak di lajur OUT yang IDLE (antena bersebelahan); skenario `rfid_in_vehicle_inside_ignored`, `rfid_out_vehicle_outside_ignored`.
 - Docs: STATUS, TODO (T-47), README, deploy/pc-spbe/README, SPEC-EDGE, FLOW-GATE.
 
