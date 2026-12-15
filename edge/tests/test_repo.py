@@ -42,37 +42,69 @@ async def test_blocked_vehicle_does_not_resolve(db: Sessions) -> None:
         assert await repo.vehicle_by_epc(s, "E28011700000020A1B2C3D11") is None
 
 
-async def test_skid_tank_gets_its_open_spa_only_while_valid(db: Sessions) -> None:
+async def test_a_typed_number_finds_its_document_whatever_the_spaces_and_case(db: Sessions) -> None:
     async with db() as s:
-        site = await repo.site_by_code(s, "SPBE-DEMO")
-        assert site is not None
-        tank = await _vehicle(s, "B9123KXA")
-
-        docs = await repo.active_documents(s, site_id=site.id, vehicle=tank, now=NOW)
-        assert [d.number for d in docs] == ["SPA-2026-000123"]
-
-        later = datetime(2026, 12, 1, tzinfo=UTC)
-        assert await repo.active_documents(s, site_id=site.id, vehicle=tank, now=later) == []
-
-        other_tank = await _vehicle(s, "B9124KXA")
-        assert await repo.active_documents(s, site_id=site.id, vehicle=other_tank, now=NOW) == []
+        for typed in ("SPA-2026-000123", "  spa-2026-000123 ", "Spa-2026-000123\t"):
+            doc = await repo.document_by_number(s, "SPA", typed)
+            assert doc is not None and doc.number == "SPA-2026-000123", typed
+        assert await repo.document_by_number(s, "LO", "SPA-2026-000123") is None  # the type counts
+        assert await repo.document_by_number(s, "SPA", "SPA-2026-999999") is None
+        assert await repo.document_by_number(s, "SPA", "   ") is None
 
 
-async def test_agent_truck_gets_its_agents_open_lo(db: Sessions) -> None:
+async def _lo(s: AsyncSession, **changes: object) -> m.Document:
+    lo = await s.scalar(select(m.Document).where(m.Document.number == "LO-2026-000456"))
+    assert lo is not None
+    for name, value in changes.items():
+        setattr(lo, name, value)
+    return lo
+
+
+async def test_the_unconflicted_live_row_wins_then_a_cancelled_one_then_a_conflict(
+    db: Sessions,
+) -> None:
+    async with db() as s, s.begin():
+        old = await _lo(s, status="CANCELLED")
+        await s.flush()
+        twin = m.Document(  # a re-issued LO with the same number, live
+            type="LO",
+            number="lo-2026-000456",
+            site_id=old.site_id,
+            company_id=old.company_id,
+            qty=old.qty,
+            uom=old.uom,
+            product=old.product,
+            source="CLOUD",
+            valid_from=old.valid_from,
+            valid_to=old.valid_to,
+        )
+        s.add(twin)
+        await s.flush()
+        twin_id, old_id = twin.id, old.id
     async with db() as s:
-        site = await repo.site_by_code(s, "SPBE-DEMO")
-        assert site is not None
-        truck = await _vehicle(s, "D8124ABC")
-
-        docs = await repo.active_documents(s, site_id=site.id, vehicle=truck, now=NOW)
-        assert [d.number for d in docs] == ["LO-2026-000456"]
+        found = await repo.document_by_number(s, "LO", "LO-2026-000456")
+        assert found is not None and found.id == twin_id
 
     async with db() as s, s.begin():
-        lo = await s.scalar(select(m.Document).where(m.Document.number == "LO-2026-000456"))
-        assert lo is not None
-        lo.status = "IN_USE"  # already taken by another truck
+        gone = await s.get(m.Document, twin_id)
+        assert gone is not None
+        gone.deleted_at = NOW  # leaves only the cancelled one
     async with db() as s:
-        assert await repo.active_documents(s, site_id=site.id, vehicle=truck, now=NOW) == []
+        found = await repo.document_by_number(s, "LO", "LO-2026-000456")
+        assert found is not None and (found.id, found.status) == (old_id, "CANCELLED")
+
+    async with db() as s, s.begin():
+        (await _lo(s, status="OPEN", conflict=True))  # only a conflict row left
+    async with db() as s:
+        found = await repo.document_by_number(s, "LO", "LO-2026-000456")
+        assert found is not None and found.conflict
+
+
+async def test_a_deleted_document_is_not_found(db: Sessions) -> None:
+    async with db() as s, s.begin():
+        await _lo(s, deleted_at=NOW)
+    async with db() as s:
+        assert await repo.document_by_number(s, "LO", "LO-2026-000456") is None
 
 
 async def test_receiving_candidates_are_active_amts_of_vehicle_or_transporter(db: Sessions) -> None:

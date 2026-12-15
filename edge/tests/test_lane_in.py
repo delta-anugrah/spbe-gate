@@ -1,6 +1,7 @@
 """Lane IN decisions (SPEC-EDGE §4.1), driven event by event: no DB, no devices, no real clock."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -20,11 +21,12 @@ from spbe_edge.orchestrator.lane_in import (
 )
 
 T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
-SKID = VehicleRef(uuid.uuid4(), "B 9123 KXA", "SKID_TANK")
-TRUCK = VehicleRef(uuid.uuid4(), "D 8123 ABC", "AGENT_TRUCK")
-SPA = DocRef(uuid.uuid4(), "SPA", "SPA-2026-000123", 15000, "KG")
-SPA_LATER = DocRef(uuid.uuid4(), "SPA", "SPA-2026-000124", 15000, "KG")
-LO = DocRef(uuid.uuid4(), "LO", "LO-2026-000456", 560, "CYL")
+TRANSPORTER, AGENT = uuid.uuid4(), uuid.uuid4()
+SKID = VehicleRef(uuid.uuid4(), "B 9123 KXA", "SKID_TANK", company_id=TRANSPORTER)
+TRUCK = VehicleRef(uuid.uuid4(), "D 8123 ABC", "AGENT_TRUCK", company_id=AGENT)
+FROM, TO = T0 - timedelta(days=1), T0 + timedelta(days=1)
+SPA = DocRef(uuid.uuid4(), "SPA", "SPA-2026-000123", 15000, "KG", "OPEN", FROM, TO, SKID.id)
+LO = DocRef(uuid.uuid4(), "LO", "LO-2026-000456", 560, "CYL", "OPEN", FROM, TO, None, AGENT)
 AMT = CrewRef(uuid.uuid4(), "AMT-001", "Budi Santoso")
 DRIVER = CrewRef(uuid.uuid4(), "DRV-001", "Slamet Riyadi")
 
@@ -49,7 +51,8 @@ def identified(g: LaneIn, vehicle: VehicleRef = SKID) -> None:
 
 def at_face_check(g: LaneIn, vehicle: VehicleRef = SKID, doc: DocRef = SPA) -> None:
     identified(g, vehicle)
-    g.documents(at(1), [doc])
+    g.documents(at(1))
+    g.number(at(1), doc)
 
 
 def test_a_skid_tank_with_its_spa_and_amt_passes_the_gate() -> None:
@@ -59,7 +62,8 @@ def test_a_skid_tank_with_its_spa_and_amt_passes_the_gate() -> None:
     g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
     agreed = g.plate(at(0.8), "B 9123 KXA", SKID)  # tag and plate agree: no wait for the timer
     assert state(g) is State.DOC_CHECK and LoadDocuments(SKID) in agreed
-    assert CheckFace(SKID) in g.documents(at(0.9), [SPA]) and state(g) is State.FACE_CHECK
+    assert g.documents(at(0.9)) == [] and state(g) is State.DOC_CHECK  # waits for the number
+    assert CheckFace(SKID) in g.number(at(0.9), SPA) and state(g) is State.FACE_CHECK
     g.face(at(2), "MATCH", AMT)
     assert (g.state, g.flow, g.crew) == (State.CHECKLIST, "RECEIVING", AMT)
     opening = g.checklist(at(10), apd_ok=True, seal_ok=True, qty_ok=None)
@@ -188,7 +192,8 @@ def test_no_document_holds_even_in_warn_mode_and_an_allow_goes_on_without_one(
     g = lane(enforcement)
     identified(g)
 
-    g.documents(at(1), [])
+    g.documents(at(1))
+    g.number(at(1), None)
     assert (g.state, g.hold) == (State.HOLD, "DOC_NOT_FOUND")
     allowed = g.override(at(5), "allow", "SPA menyusul dari kantor")
 
@@ -196,13 +201,61 @@ def test_no_document_holds_even_in_warn_mode_and_an_allow_goes_on_without_one(
     assert (g.document, g.flags) == (None, ["DOC_NOT_FOUND", "OVERRIDE"])
 
 
-def test_two_open_documents_take_the_earliest_and_say_so() -> None:
+A_LO_OF_OTHERS = replace(LO, company_id=uuid.uuid4())
+A_SPA_OF_OTHERS = replace(SPA, vehicle_id=uuid.uuid4())
+
+
+@pytest.mark.parametrize(
+    ("vehicle", "doc", "code"),
+    [
+        (SKID, None, "DOC_NOT_FOUND"),
+        (SKID, replace(SPA, conflict=True), "DOC_CONFLICT"),
+        (SKID, replace(SPA, conflict=True, status="CANCELLED"), "DOC_CONFLICT"),
+        (SKID, replace(SPA, status="CANCELLED"), "DOC_CANCELLED"),
+        (SKID, replace(SPA, status="IN_USE"), "DOC_USED"),
+        (TRUCK, replace(LO, status="CONSUMED"), "DOC_USED"),  # 1 LO = 1 truck = 1 trip
+        (SKID, replace(SPA, valid_from=T0 + timedelta(hours=1)), "DOC_NOT_YET"),
+        (SKID, replace(SPA, valid_to=T0 - timedelta(hours=1)), "DOC_EXPIRED"),
+        (SKID, LO, "DOC_WRONG_TYPE"),  # an LO for a skid tank
+        (TRUCK, SPA, "DOC_WRONG_TYPE"),  # an SPA for an agent truck
+        (SKID, A_SPA_OF_OTHERS, "DOC_WRONG_VEHICLE"),
+        (TRUCK, A_LO_OF_OTHERS, "DOC_WRONG_COMPANY"),
+        # the first problem in the order wins: cancelled and expired and for another vehicle
+        (SKID, replace(A_SPA_OF_OTHERS, status="CANCELLED", valid_to=FROM), "DOC_CANCELLED"),
+        (SKID, replace(A_SPA_OF_OTHERS, valid_to=FROM), "DOC_EXPIRED"),
+    ],
+)
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_a_typed_number_that_does_not_fit_holds_even_in_warn_mode(
+    vehicle: VehicleRef, doc: DocRef | None, code: str, enforcement: str
+) -> None:
+    g = lane(enforcement)
+    identified(g, vehicle)
+    g.documents(at(1))
+
+    g.number(at(2), doc)
+
+    assert (g.state, g.hold, g.document) == (State.HOLD, code, None)
+    assert g.resume is State.FACE_CHECK  # the gate keeper may allow it, with a reason
+
+
+def test_a_good_number_binds_the_document_for_either_vehicle() -> None:
+    for vehicle, doc in ((SKID, SPA), (TRUCK, LO)):
+        g = lane()
+        identified(g, vehicle)
+        g.documents(at(1))
+
+        g.number(at(2), doc)
+
+        assert (g.state, g.document, g.hold, g.flags) == (State.FACE_CHECK, doc, None, [])
+
+
+def test_a_number_is_only_taken_at_doc_check() -> None:
     g = lane()
+    assert g.number(at(0), SPA) == []  # idle
     identified(g)
-
-    g.documents(at(1), [SPA, SPA_LATER])  # earliest valid_from first, as the repo returns them
-
-    assert (g.document, g.flags) == (SPA, ["DOC_MULTIPLE"])
+    g.number(at(1), None)
+    assert g.number(at(2), SPA) == [] and g.hold == "DOC_NOT_FOUND"  # in HOLD: not again
 
 
 @pytest.mark.parametrize(
@@ -244,13 +297,15 @@ def test_without_a_face_camera_the_document_leads_to_the_checklist() -> None:
     g = lane(face_required=False)
     identified(g)
 
-    assert g.documents(at(1), [SPA]) and state(g) is State.CHECKLIST
+    g.documents(at(1))
+    assert g.number(at(1), SPA) and state(g) is State.CHECKLIST
 
 
 def test_a_rejected_hold_ends_the_attempt_rejected() -> None:
     g = lane()
     identified(g)
-    g.documents(at(1), [])
+    g.documents(at(1))
+    g.number(at(1), None)
 
     g.override(at(5), "reject", "SPA tidak ada, kembali ke depot")
 
@@ -299,20 +354,22 @@ def test_a_blocked_vehicle_holds_and_cannot_be_allowed(enforcement: str) -> None
 def test_an_expired_kir_holds_until_the_gate_keeper_allows_it(enforcement: str) -> None:
     g = lane(enforcement)
     identified(g, OLD_KIR)
-    held = g.documents(at(1), [SPA])
+    held = g.documents(at(1))
 
     assert (state(g), g.hold) == (State.HOLD, "KIR_EXPIRED")
     assert not any(isinstance(e, CheckFace) for e in held)
     again = g.override(at(5), "allow", "KIR sedang diperpanjang, surat ada")
-    assert LoadDocuments(OLD_KIR) in again  # the documents once more, this time on to the face
-    g.documents(at(6), [SPA])
+    assert LoadDocuments(OLD_KIR) in again  # the documents once more: now it waits for the number
+    g.documents(at(6))
+    g.number(at(7), SPA)
     assert (state(g), g.document, g.flags) == (State.FACE_CHECK, SPA, ["KIR_EXPIRED", "OVERRIDE"])
 
 
 def test_with_the_kir_switch_off_an_expired_kir_goes_on() -> None:
     g = LaneIn(Rules("block", True, 6, 300, 15, kir_check=False))
     identified(g, OLD_KIR)
-    g.documents(at(1), [SPA])
+    g.documents(at(1))
+    g.number(at(1), SPA)
 
     assert (state(g), g.hold, g.flags) == (State.FACE_CHECK, None, [])
 
@@ -332,7 +389,8 @@ def test_the_gate_alone_needs_no_document_and_asks_only_apd() -> None:
     g = LaneIn(Rules("block", True, 6, 300, 15, doc_check=False, cargo_check=False))
     identified(g)
 
-    assert CheckFace(SKID) in g.documents(at(1), []) and g.hold is None  # no SPA: no HOLD
+    assert CheckFace(SKID) in g.documents(at(1)) and g.hold is None  # no SPA: no HOLD
+    assert g.number(at(1.5), SPA) == []  # a typed number means nothing with the check off
     g.face(at(2), "MATCH", AMT)
     opening = g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=None)
     assert OpenGate("RECEIVING", SKID, None, AMT, ()) in opening and state(g) is State.OPENING
@@ -341,7 +399,7 @@ def test_the_gate_alone_needs_no_document_and_asks_only_apd() -> None:
 def test_without_apd_the_gate_alone_still_rejects() -> None:
     g = LaneIn(Rules("block", False, 6, 300, 15, doc_check=False, cargo_check=False))
     identified(g)
-    g.documents(at(1), [])
+    g.documents(at(1))
 
     g.checklist(at(10), apd_ok=False, seal_ok=None, qty_ok=None)
     assert state(g) is State.REJECTED

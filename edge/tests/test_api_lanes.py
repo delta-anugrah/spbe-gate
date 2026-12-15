@@ -63,6 +63,9 @@ class SeedClock(SystemClock):
         return datetime.now(UTC) + self._shift
 
 
+PAPER = {SKID_TAG: ("SPA", "SPA-2026-000123"), TRUCK_TAG: ("LO", "LO-2026-000456")}
+
+
 def faces(n: int) -> list[Image]:
     return [textured(tag=FACE, seed=i) for i in range(n)]
 
@@ -90,6 +93,12 @@ class Gate:
             if lane["state"] == state or time.monotonic() > deadline:
                 return lane
             await asyncio.sleep(0.05)
+
+    async def paper(self, tag: str, number: str | None = None) -> dict[str, Any]:
+        """The gate keeper types the vehicle's SPA / LO number once the lane waits for it."""
+        kind, printed = PAPER[tag]
+        await self.until("DOC_CHECK")
+        return await self.post("document", {"type": kind, "number": number or printed})
 
 
 @pytest.fixture
@@ -132,10 +141,13 @@ async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate:
     await gate.post("arrive")
     await gate.post("rfid", {"epc": SKID_TAG})
     await gate.post("plate", {"plate": "b 9123 kxa"})  # typed, or read by the ANPR
+    waiting = await gate.until("DOC_CHECK")
+    await gate.paper(SKID_TAG, " spa-2026-000123  ")  # the number as typed: spaces and case fold
     lane = await gate.until("CHECKLIST")
     passing = await gate.post("checklist", {"apd_ok": True, "seal_ok": True})
     idle = await gate.post("leave")
 
+    assert (waiting["state"], waiting["document"]) == ("DOC_CHECK", None)  # no pick for the gate
     assert (lane["flow"], lane["vehicle"]["plate"], lane["document"]["number"]) == (
         "RECEIVING",
         "B 9123 KXA",
@@ -177,6 +189,7 @@ async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mo
     await gate.post("arrive")
     await gate.post("rfid", {"epc": TRUCK_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
     lane = await gate.until("CHECKLIST")
     bare = {"apd_ok": True, "qty_ok": True}  # cylinders match the LO
     silent = await gate.http.post("/api/lanes/IN-1/checklist", json={**bare, "notes": "  "})
@@ -287,6 +300,7 @@ async def test_a_failed_checklist_keeps_the_gate_shut(gate: Gate) -> None:
     await gate.post("arrive")
     await gate.post("rfid", {"epc": TRUCK_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
     await gate.until("CHECKLIST")
 
     rejected = await gate.post("checklist", {"apd_ok": False, "qty_ok": True})  # no APD
@@ -320,6 +334,53 @@ async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
     assert (unknown.status_code, unknown.json()["detail"]["reason"]) == (404, "UNKNOWN_LANE")
 
 
+async def test_the_document_route_refuses_bad_input_and_a_lane_not_waiting_for_it(
+    gate: Gate,
+) -> None:
+    async def send(body: dict[str, Any]) -> tuple[int, Any]:
+        r = await gate.http.post("/api/lanes/IN-1/document", json=body)
+        return r.status_code, r.json()["detail"]["reason"]
+
+    idle = await send({"type": "SPA", "number": "SPA-2026-000123"})
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.until("DOC_CHECK")
+
+    assert idle == (409, "NOT_AT_DOC_CHECK")
+    assert await send({"type": "DO", "number": "SPA-2026-000123"}) == (400, "BAD_TYPE")
+    assert await send({"type": "SPA", "number": "   "}) == (400, "BAD_NUMBER")
+    assert await send({"type": "SPA", "number": "X" * 51}) == (400, "BAD_NUMBER")
+    still = (await gate.http.get("/api/lanes/IN-1")).json()
+    assert still["state"] == "DOC_CHECK"  # the refusals changed nothing
+
+
+async def test_a_lo_taken_by_one_truck_holds_the_next_that_types_it(gate: Gate) -> None:
+    await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})  # LO now IN_USE
+
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    held = await gate.paper(TRUCK_TAG)
+    wrong = await gate.http.post(  # while held, another number cannot be typed
+        "/api/lanes/IN-1/document", json={"type": "LO", "number": "LO-2026-000456"}
+    )
+
+    assert (held["state"], held["hold"], held["can_allow"]) == ("HOLD", "DOC_USED", True)
+    assert (wrong.status_code, wrong.json()["detail"]["reason"]) == (409, "NOT_AT_DOC_CHECK")
+
+
+async def test_a_number_nobody_issued_holds_and_a_reasoned_allow_goes_on(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    held = await gate.paper(SKID_TAG, "SPA-0000")
+    allowed = await gate.post("override", {"action": "allow", "reason": "nomor SPA salah ketik"})
+
+    assert (held["hold"], held["document"]) == ("DOC_NOT_FOUND", None)
+    assert allowed["state"] in ("FACE_CHECK", "CHECKLIST") and allowed["document"] is None
+
+
 # --- lane OUT: what happened inside, then the Good Received / Good Issue -------------------------
 
 
@@ -339,6 +400,7 @@ async def through_in(gate: Gate, tag: str, plate: str, checks: dict[str, bool]) 
     await gate.post("arrive")
     await gate.post("rfid", {"epc": tag})
     await gate.post("plate", {"plate": plate})
+    await gate.paper(tag)
     await gate.until("CHECKLIST")
     await gate.post("checklist", {"apd_ok": True, **checks, "notes": NOTE})
     await gate.post("leave")

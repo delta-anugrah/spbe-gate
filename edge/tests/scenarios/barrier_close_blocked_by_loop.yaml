@@ -6,6 +6,7 @@ steps:
   - { at: 0.0, loop: occupied }
   - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
   - { at: 0.5, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  - { at: 1.0, tablet.document: { type: SPA, number: SPA-2026-000123 } }
   - { at: 2.0, face: { crew_id: "AMT-001", score: 0.62, live_score: 0.97 } }
   - { at: 4.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
   - { at: 5.0, barrier: close } # the truck is still on the loop

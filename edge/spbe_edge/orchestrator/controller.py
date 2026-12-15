@@ -172,6 +172,21 @@ class LaneController:
 
         await self.act(event)
 
+    async def document(self, type_: str, number: str) -> None:
+        """The SPA / LO number the gate keeper typed: found, and judged against the vehicle."""
+        found: list[DocRef | None] = []
+
+        def check(m: LaneIn) -> None:
+            _in(State.DOC_CHECK, "NOT_AT_DOC_CHECK")(m)
+            if not m.rules.doc_check:
+                raise Refused(409, "DOC_CHECK_OFF")
+
+        async def save(s: AsyncSession) -> None:
+            row = await repo.document_by_number(s, type_, number, lock=True)
+            found.append(_doc(row) if row else None)
+
+        await self.act(lambda m, now: m.number(now, found[0]), check, save)
+
     async def checklist(
         self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None, notes: str | None
     ) -> None:
@@ -367,7 +382,7 @@ class LaneController:
                 case Transition():
                     await self._log(s, e)
                 case LoadDocuments():
-                    await self._apply(s, m.documents(now, await self._documents(s, e.vehicle)))
+                    await self._apply(s, m.documents(now))
                 case CheckFace():
                     await self._apply(s, await self._ask_face(s, e.vehicle))
                 case OpenGate():
@@ -433,18 +448,6 @@ class LaneController:
             await self._take_switches(s)
         self._show()
 
-    async def _documents(self, s: AsyncSession, v: VehicleRef) -> list[DocRef]:
-        if not self.machine.rules.doc_check:
-            return []
-        site_id, _ = await self._db_ids(s)
-        vehicle = await s.get(Vehicle, v.id)
-        if vehicle is None:
-            return []
-        docs = await repo.active_documents(
-            s, site_id=site_id, vehicle=vehicle, now=self.clock.now()
-        )
-        return [_doc(d) for d in docs]
-
     async def _ask_face(self, s: AsyncSession, v: VehicleRef) -> list[Effect]:
         """face/request for the crews who may drive it; none at all: NO_CANDIDATES at once."""
         vehicle = await s.get(Vehicle, v.id)
@@ -475,7 +478,13 @@ class LaneController:
             flags=list(e.flags),
         )
         s.add(visit)
-        if e.document is not None:  # not offered to another vehicle while this one is in
+        if e.document is not None:  # not taken by another vehicle while this one is in
+            # two lanes may have typed it at once: the first to get here wins, the other is refused
+            status = await s.scalar(
+                select(Document.status).where(Document.id == e.document.id).with_for_update()
+            )
+            if status != "OPEN":
+                raise Refused(409, "DOC_USED")
             await s.execute(
                 update(Document).where(Document.id == e.document.id).values(status="IN_USE")
             )
@@ -594,7 +603,8 @@ class LaneController:
         if v is None:
             return None
         kir_expired = v.kir_valid_until is not None and v.kir_valid_until < self._today()
-        return VehicleRef(v.id, v.plate_display, v.type, v.status == "BLOCKED", kir_expired)
+        blocked = v.status == "BLOCKED"
+        return VehicleRef(v.id, v.plate_display, v.type, blocked, kir_expired, v.company_id)
 
     async def _crew(self, crew_id: uuid.UUID) -> CrewRef | None:
         async with self.sessions() as s:
@@ -622,7 +632,19 @@ async def visit_ref(s: AsyncSession, visit: Visit) -> VisitRef:
 
 
 def _doc(d: Document) -> DocRef:
-    return DocRef(d.id, d.type, d.number, float(d.qty), d.uom)
+    return DocRef(
+        d.id,
+        d.type,
+        d.number,
+        float(d.qty),
+        d.uom,
+        d.status,
+        d.valid_from,
+        d.valid_to,
+        d.vehicle_id,
+        d.company_id,
+        d.conflict,
+    )
 
 
 def _transaction(v: VisitRef, qty: float) -> Transaction:

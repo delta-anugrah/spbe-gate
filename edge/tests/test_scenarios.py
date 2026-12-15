@@ -30,6 +30,7 @@ REQUIRED = {  # SPEC-EDGE §9 but offline_then_sync, which comes with the sync (
     "exit_qty_mismatch",
     "exit_no_open_visit",
     "barrier_close_blocked_by_loop",
+    "doc_typed_number",  # the SPA number typed with stray spaces and case (2026-12-16)
     "focus_in_no_document",  # the gate alone (gate_settings off), 2026-12-07
     "focus_exit_no_unloading",
 }

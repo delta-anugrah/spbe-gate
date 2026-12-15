@@ -107,6 +107,11 @@ class PlateIn(BaseModel):
     plate: str
 
 
+class DocumentIn(BaseModel):
+    type: str
+    number: str  # as printed on the paper; spaces and case fold. Checked by the route (400)
+
+
 class ChecklistIn(BaseModel):
     apd_ok: bool
     seal_ok: bool | None = None  # skid tank
@@ -194,6 +199,17 @@ async def plate_photo(
     snap = await _answer(lane, lane.plate(r.plate, arriving=True))
     read = PlateReadOut(conf=r.conf, raw_text=r.raw_text)
     return PlatePhotoOut(**snap.model_dump(), plate_read=read)
+
+
+@router.post("/{lane_id}/document")
+async def document(lane_id: str, body: DocumentIn, svc: Svc) -> LaneSnapshot:
+    """The SPA / LO number the gate keeper typed, while the lane waits at DOC_CHECK."""
+    if body.type not in ("SPA", "LO"):
+        raise HTTPException(400, {"reason": "BAD_TYPE"})
+    if not body.number.strip() or len(body.number) > 50:  # blank folds to nothing
+        raise HTTPException(400, {"reason": "BAD_NUMBER"})
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.document(body.type, body.number))
 
 
 @router.post("/{lane_id}/checklist")

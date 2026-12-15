@@ -193,11 +193,23 @@ IDENTIFYING  kumpulkan RFID (EPC, RSSI terbaik) + voting plat ANPR
 
 DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRUCK
   KIR lewat tanggal → HOLD(KIR_EXPIRED), hanya bila kir_check hidup (bisa diizinkan)
-  RECEIVING: cari dokumen SPA status OPEN, site cocok, vehicle cocok, now ∈ [valid_from, valid_to]
-  DISPATCH : cari LO status OPEN, agent = vehicle.agent, now ∈ valid, belum terpakai
-  0 dokumen  → HOLD(DOC_NOT_FOUND)
-  >1 dokumen → pilih valid_from paling awal, flag DOC_MULTIPLE (tablet bisa ganti)
-  1 dokumen  → FACE_CHECK (atau CHECKLIST jika face_required=false)
+  Lajur menunggu POST tablet /lanes/{lane}/document {type: SPA|LO, number} (nomor yang diketik gate keeper;
+  spasi berulang dilipat, huruf besar/kecil sama: `number_key`, migrasi 0013). Dicari lewat `repo.document_by_number`:
+  baris hidup tanpa konflik menang, lalu yang CANCELLED, lalu baris konflik. Urutan cek, yang pertama gagal jadi HOLD
+  (bisa diizinkan dengan alasan, kode `DOC_*` bukan SOFT: tetap HOLD di mode warn):
+    1 DOC_NOT_FOUND   tidak ada baris hidup dengan nomor itu
+    2 DOC_CONFLICT    hanya ada baris konflik (cloud dan gate sama-sama membuat nomor itu)
+    3 DOC_CANCELLED
+    4 DOC_USED        IN_USE atau CONSUMED (1 LO = 1 truk = 1 trip)
+    5 DOC_NOT_YET     now < valid_from
+    6 DOC_EXPIRED     now > valid_to
+    7 DOC_WRONG_TYPE  SPA untuk skid tank, LO untuk truk agen
+    8 DOC_WRONG_VEHICLE  SPA: vehicle_id beda
+    9 DOC_WRONG_COMPANY  LO: company_id beda dengan perusahaan kendaraan
+  lolos → dokumen diikat ke attempt → FACE_CHECK (atau CHECKLIST jika face_required=false);
+  status OPEN → IN_USE tetap saat palang dibuka (OPENING; baris dikunci FOR UPDATE, sudah bukan OPEN → 409 DOC_USED),
+  CONSUMED saat keluar. `DOC_MULTIPLE` dan `/select-document` dihapus (nomor itu unik).
+  Route hanya jalan saat lajur DOC_CHECK (409 NOT_AT_DOC_CHECK), type selain SPA/LO atau nomor kosong / >50 karakter → 400.
 
 FACE_CHECK  publish face/request dengan kandidat:
              RECEIVING → crew aktif yang ter-assign ke vehicle / transportir-nya (role AMT)
@@ -210,7 +222,7 @@ FACE_CHECK  publish face/request dengan kandidat:
 
 CHECKLIST  tunggu POST tablet /checklist (timeout checklist_s → HOLD(CHECKLIST_TIMEOUT))
   apd_ok=false atau (RECEIVING & seal_ok=false) → REJECTED(CHECKLIST_FAIL)
-  lolos tapi attempt punya flag cek gagal (selain DOC_MULTIPLE, OVERRIDE) dan notes kosong
+  lolos tapi attempt punya flag cek gagal (selain OVERRIDE) dan notes kosong
                                                 → tolak 422 NOTES_REQUIRED, state tetap (Abel 2026-12-14)
   RECEIVING wajib foto segel (belum dibangun; hanya bila `cargo_check` hidup)
   ok → OPENING
@@ -232,7 +244,7 @@ pilihan Developer yang sudah tersimpan tidak ditimpa). Controller membacanya saa
 untuk kendaraan berikutnya; lajur yang IDLE membacanya ulang tiap 5 detik (`SWITCHES_EVERY`), jadi langkah di tablet
 langsung ikut sebelum kendaraan datang:
 
-- `doc_check` mati: DOC_CHECK hanya memeriksa KIR (bila `kir_check` hidup), tanpa mencari dokumen (tidak ada `DOC_NOT_FOUND`), visit tanpa dokumen.
+- `doc_check` mati: DOC_CHECK hanya memeriksa KIR (bila `kir_check` hidup), tanpa nomor dokumen (tidak ada `DOC_*`), visit tanpa dokumen.
 - `cargo_check` mati: CHECKLIST hanya `apd_ok`; `seal_ok` / `qty_ok` diabaikan.
 - `exit_check` mati (lane OUT): visit ditemukan → langsung OPENING, tanpa `UNLOADING_INCOMPLETE`, `QC_MISSING`,
   `QTY_MISMATCH` dan tanpa Transaction GR/GI; visit ditutup dengan jam keluar.
@@ -247,7 +259,7 @@ Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.
 
 **Mode `enforcement: warn`**: HOLD karena `ANPR_MISS`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `FACE_*`,
 `LIVENESS_FAIL`, `NO_ENROLLED_CREW` TIDAK berhenti — dicatat sebagai flag dan lanjut. Yang tetap HOLD
-di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), `DOC_NOT_FOUND` (bila `doc_check` hidup), `PLATE_RFID_MISMATCH` (bila `tag_check` hidup). Checklist tetap wajib.
+di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), semua `DOC_*` (bila `doc_check` hidup), `PLATE_RFID_MISMATCH` (bila `tag_check` hidup). Checklist tetap wajib.
 
 ### 4.2 State — lane OUT
 
@@ -417,7 +429,7 @@ Auth (web app, `apps/web/src/proxy.ts`): masuk dengan kode petugas + PIN (argon2
 | POST                              | `/lanes/{lane}/checklist`                                                                                                                                                                                                                                     | `{attempt_id, apd_ok, seal_ok?, photos[]}` (multipart)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | POST                              | `/lanes/{lane}/override`                                                                                                                                                                                                                                      | `{attempt_id, action: allow\|reject, reason, photo}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | POST                              | `/lanes/{lane}/manual-plate`                                                                                                                                                                                                                                  | input plat manual saat ANPR gagal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| POST                              | `/lanes/{lane}/select-document`                                                                                                                                                                                                                               | ganti dokumen jika DOC_MULTIPLE                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| POST                              | `/lanes/{lane}/document`                                                                                                                                                                                                                                      | `{type: SPA\|LO, number}`: nomor yang diketik gate keeper, hanya saat DOC_CHECK (§4.1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | POST                              | `/lanes/{lane}/exit-qty`                                                                                                                                                                                                                                      | `{attempt_id, qty_cylinders}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | POST **web**                      | `/visits/{id}/unloading`                                                                                                                                                                                                                                      | `{phase: start\|end, level_pct, pressure_kgcm2, temp_c, source: manual\|atg}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | POST **web**                      | `/visits/{id}/qc`                                                                                                                                                                                                                                             | `{samples: [{weight_kg, leak_ok}], agent_rep_name, signature_png}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
