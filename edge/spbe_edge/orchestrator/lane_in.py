@@ -261,13 +261,17 @@ class LaneIn:
         held = self.state is State.HOLD and (self.hold or "").startswith("DOC_")
         return self.state is State.DOC_CHECK or held
 
-    def document_taken(self, now: datetime) -> list[Effect]:
-        """The service found the bound document no longer OPEN when the gate was to open (another
-        lane took it first): unbind it and hold; allowing opens without a document."""
-        if self.state is not State.OPENING:
+    def recheck_document(self, now: datetime, fresh: DocRef | None) -> list[Effect]:
+        """The bound document as the service read it (locked) when the gate was to open. Taken by
+        another lane, cancelled by the cloud or run out meanwhile: unbind it and hold on what is
+        wrong with it; allowing opens without a document. Nothing wrong: no effects."""
+        v = self.vehicle
+        if self.state is not State.OPENING or self.document is None or v is None:
+            return []
+        if (code := _doc_problem(fresh, v, now)) is None:
             return []
         self.document = None
-        return self._stop(now, "DOC_USED", State.OPENING)
+        return self._stop(now, code, State.OPENING)
 
     def _after_doc(self) -> State:
         return State.FACE_CHECK if self.rules.face_required else State.CHECKLIST

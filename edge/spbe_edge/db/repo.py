@@ -108,12 +108,17 @@ async def document_by_number(
     s: AsyncSession, type_: str, number: str, *, lock: bool = False
 ) -> Document | None:
     """The live document a typed number names (migration 0013's key: spaces folded, case folded).
-    The unconflicted one wins, a cancelled one next (so the gate can say so), else a conflict row.
-    `lock`: FOR UPDATE, so two lanes binding one number take turns."""
+    The unconflicted live one wins, then a live conflict row (the gate keeper must see the clash),
+    then a cancelled one (so the gate can say so). `lock`: FOR UPDATE, so two lanes binding one
+    number take turns."""
     key = func.documents_number_key(type_, number)
-    rank = case(
-        (Document.conflict, 2), (Document.status == "CANCELLED", 1), else_=0
-    )  # smaller wins
+    cancelled = Document.status == "CANCELLED"
+    rank = case(  # smaller wins
+        (~Document.conflict & ~cancelled, 0),
+        (Document.conflict & ~cancelled, 1),
+        (~Document.conflict, 2),
+        else_=3,
+    )
     q = select(Document).where(Document.number_key == key, Document.deleted_at.is_(None))
     q = q.order_by(rank, Document.valid_from.desc(), Document.id).limit(1)
     return await s.scalar(q.with_for_update() if lock else q)

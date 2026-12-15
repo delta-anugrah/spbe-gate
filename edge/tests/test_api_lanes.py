@@ -439,6 +439,86 @@ async def test_the_lane_that_loses_the_race_for_a_document_is_held_on_it(gate: G
     assert visit is not None and visit.document_id is None
 
 
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"status": "CANCELLED"}, "DOC_CANCELLED"),  # the cloud cancelled it meanwhile
+        ({"valid_to": SEED_DAY - timedelta(days=1)}, "DOC_EXPIRED"),  # ran out during the checklist
+    ],
+)
+async def test_a_document_that_went_bad_before_the_gate_opened_holds_the_lane_on_it(
+    gate: Gate, change: dict[str, Any], code: str
+) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    async with gate.db() as s, s.begin():
+        doc = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+        assert doc is not None
+        for name, value in change.items():
+            setattr(doc, name, value)
+
+    held = await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
+
+    assert (held["state"], held["hold"], held["document"], held["barrier"]) == (
+        "HOLD",
+        code,
+        None,
+        "closed",
+    )
+    async with gate.db() as s:
+        assert await s.scalar(select(m.Visit)) is None
+        doc = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+    assert doc is not None and doc.status != "IN_USE"  # not taken by this lane
+
+
+async def test_only_the_step_the_number_caused_carries_who_typed_it(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)  # no driver enrolled: NO_ENROLLED_CREW follows in the same event
+    await gate.until("CHECKLIST")
+
+    async with gate.db() as s:
+        steps = await s.scalars(
+            select(m.GateEvent.payload)
+            .where(m.GateEvent.type == "STATE_CHANGE")
+            .order_by(m.GateEvent.ts)
+        )
+        payloads = list(steps)
+    assert [p["to"] for p in payloads if "typed" in p] == ["FACE_CHECK"]
+    assert [p["to"] for p in payloads][-2:] == ["FACE_CHECK", "CHECKLIST"]
+
+
+async def test_a_truck_typed_in_and_out_leaves_its_lo_consumed(gate: Gate) -> None:
+    visit_id = await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})
+    async with gate.db() as s:
+        lo = await s.scalar(select(m.Document).where(m.Document.number == "LO-2026-000456"))
+        assert lo is not None
+        assert lo.status == "IN_USE"
+
+    await at_out(gate, TRUCK_TAG, "D 8123 ABC", "HOLD")
+    samples = [{"weight_kg": 8.1, "leak_ok": True}]
+    await record(
+        gate,
+        m.QcSampling(
+            visit_id=visit_id, samples=samples, agent_rep_name="Budi", signature_ref="s/qc.png"
+        ),
+    )
+    await gate.post("recheck", lane="OUT-1")
+    passing = await gate.post("exit-qty", {"qty": 560}, lane="OUT-1")  # the LO's cylinders
+    await gate.post("leave", lane="OUT-1")
+
+    assert passing["state"] == "PASSING"
+    async with gate.db() as s:
+        lo = await s.scalar(select(m.Document).where(m.Document.number == "LO-2026-000456"))
+        visit = await s.get(m.Visit, visit_id)
+    assert lo is not None and visit is not None
+    assert (lo.status, visit.state) == ("CONSUMED", "COMPLETED")
+
+
 async def test_who_typed_the_number_is_in_the_logbook_step_it_caused(gate: Gate) -> None:
     user = await _gate_keeper(gate)
     await gate.post("arrive")

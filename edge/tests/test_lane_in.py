@@ -286,15 +286,40 @@ def test_a_document_taken_meanwhile_holds_the_gate_and_can_be_retyped() -> None:
     opening = g.checklist(at(5), apd_ok=True, seal_ok=True, qty_ok=None)
     assert OpenGate("RECEIVING", SKID, SPA, None, ()) in opening
 
-    g.document_taken(at(5))
+    assert g.recheck_document(at(5), SPA) == []  # still fine: nothing to do
+    g.recheck_document(at(5), replace(SPA, status="IN_USE"))
     assert (g.state, g.hold, g.document, g.resume) == (State.HOLD, "DOC_USED", None, State.OPENING)
     other = replace(SPA, id=uuid.uuid4(), number="SPA-2026-000999")
     retyped = g.number(at(6), other)  # another SPA of its own goes straight to the gate
 
     assert OpenGate("RECEIVING", SKID, other, None, ()) in retyped and state(g) is State.OPENING
-    g.document_taken(at(6))
+    g.recheck_document(at(6), replace(other, status="IN_USE"))
     allowed = g.override(at(7), "allow", "SPA diperiksa di kantor")
     assert OpenGate("RECEIVING", SKID, None, None, ("DOC_USED", "OVERRIDE")) in allowed
+
+
+@pytest.mark.parametrize(
+    ("fresh", "code"),
+    [
+        (replace(SPA, status="CANCELLED"), "DOC_CANCELLED"),  # the cloud cancelled it meanwhile
+        (replace(SPA, valid_to=T0 - timedelta(minutes=1)), "DOC_EXPIRED"),  # a long checklist
+        (replace(SPA, status="CONSUMED"), "DOC_USED"),
+        (replace(SPA, conflict=True), "DOC_CONFLICT"),
+        (None, "DOC_NOT_FOUND"),  # deleted
+    ],
+)
+def test_a_document_that_went_bad_before_the_gate_opens_holds_on_what_is_wrong(
+    fresh: DocRef | None, code: str
+) -> None:
+    g = lane(face_required=False)
+    identified(g)
+    g.documents(at(1))
+    g.number(at(1), SPA)
+    g.checklist(at(5), apd_ok=True, seal_ok=True, qty_ok=None)
+
+    g.recheck_document(at(5), fresh)
+
+    assert (g.state, g.hold, g.document, g.resume) == (State.HOLD, code, None, State.OPENING)
 
 
 @pytest.mark.parametrize(

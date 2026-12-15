@@ -100,6 +100,31 @@ async def test_the_unconflicted_live_row_wins_then_a_cancelled_one_then_a_confli
         assert found is not None and found.conflict
 
 
+async def test_a_live_conflict_row_outranks_a_cancelled_one(db: Sessions) -> None:
+    async with db() as s, s.begin():
+        old = await _lo(s, status="CANCELLED")
+        await s.flush()
+        clash = m.Document(
+            type="LO",
+            number="LO-2026-000456",
+            site_id=old.site_id,
+            company_id=old.company_id,
+            qty=old.qty,
+            uom=old.uom,
+            product=old.product,
+            valid_from=old.valid_from,
+            valid_to=old.valid_to,
+            source="CLOUD",
+            conflict=True,
+        )
+        s.add(clash)
+        await s.flush()
+        clash_id = clash.id
+    async with db() as s:
+        found = await repo.document_by_number(s, "LO", "LO-2026-000456")
+        assert found is not None and found.id == clash_id and found.conflict
+
+
 async def test_a_deleted_document_is_not_found(db: Sessions) -> None:
     async with db() as s, s.begin():
         await _lo(s, deleted_at=NOW)

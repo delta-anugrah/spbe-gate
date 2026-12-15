@@ -399,8 +399,8 @@ class LaneController:
                     await self._apply(s, m.documents(now))
                 case CheckFace():
                     await self._apply(s, await self._ask_face(s, e.vehicle))
-                case OpenGate() if not await self._still_open(s, e):
-                    await self._apply(s, m.document_taken(now))  # another lane got it first
+                case OpenGate() if held := m.recheck_document(now, await self._locked_doc(s, e)):
+                    await self._apply(s, held)  # taken, cancelled or run out since it was typed
                 case OpenGate():
                     await self._apply(s, m.opened(now, await self._open(s, e)))
                 case LoadVisit():
@@ -430,8 +430,8 @@ class LaneController:
             payload={"from": t.before, "to": t.after, "reason": t.reason, "flags": list(m.flags)},
             ts=now,
         )
-        if self._typed is not None:  # the step a typed number caused
-            step.payload["typed"] = self._typed
+        if self._typed is not None:  # the step a typed number caused, and only that one
+            step.payload["typed"], self._typed = self._typed, None
         s.add(step)
         if t.after is State.HOLD and t.reason is not None:
             alert = Alert(ts=now, code=t.reason, message=f"held: {t.reason}", severity="warning")
@@ -480,15 +480,14 @@ class LaneController:
         self._send(FACE_REQUEST, ask)
         return []
 
-    async def _still_open(self, s: AsyncSession, e: OpenGate) -> bool:
-        """The bound document, locked, is still OPEN: two lanes may have typed the same number,
-        and the first to get here wins (a document-less pass has nothing to lose)."""
+    async def _locked_doc(self, s: AsyncSession, e: OpenGate) -> DocRef | None:
+        """The bound document as it is now, row locked: two lanes may have typed the same number,
+        and the first to get here wins; the cloud may have cancelled it meanwhile."""
         if e.document is None:
-            return True
-        status = await s.scalar(
-            select(Document.status).where(Document.id == e.document.id).with_for_update()
-        )
-        return status == "OPEN"
+            return None
+        q = select(Document).where(Document.id == e.document.id).with_for_update()
+        row = await s.scalar(q.execution_options(populate_existing=True))
+        return _doc(row) if row is not None and row.deleted_at is None else None
 
     async def _open(self, s: AsyncSession, e: OpenGate) -> uuid.UUID:
         site_id, lane_id = await self._db_ids(s)
