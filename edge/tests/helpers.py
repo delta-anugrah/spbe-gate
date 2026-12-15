@@ -88,17 +88,20 @@ def face_box(x: int = 50, y: int = 50, w: int = 100, nose_dx: float = 0.0) -> Fa
 @dataclass
 class Scripted:
     """Detector + embedder + liveness in one, scripted per frame by its tag pixel:
-    tag -> (number of faces, embedding direction, live score)."""
+    tag -> (number of faces, embedding direction, live score); `turns`: tag -> the face's nose_dx
+    (face_box)."""
 
     script: Mapping[int, tuple[int, tuple[float, ...], float]]
     name: str = "scripted"
     dim: int = 3
+    turns: Mapping[int, float] = field(default_factory=dict)
 
     def _row(self, img: Image) -> tuple[int, tuple[float, ...], float]:
         return self.script[int(img[0, 0, 0])]
 
     def detect(self, img: Image) -> list[FaceBox]:
-        return [face_box() for _ in range(self._row(img)[0])]
+        nose_dx = self.turns.get(int(img[0, 0, 0]), 0.0)
+        return [face_box(nose_dx=nose_dx) for _ in range(self._row(img)[0])]
 
     def embed(self, img: Image, face: FaceBox) -> Embedding:
         v = np.array(self._row(img)[1], np.float32)

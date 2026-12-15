@@ -26,6 +26,7 @@ const SUPERVISORS_ONLY = [
   ["POST", "/api/crews"],
   ["PUT", `/api/crews/${ID}/license`],
   ["POST", "/api/face/drafts"],
+  ["GET", "/api/face/cameras/IN-1/capture"],
   ["GET", "/api/staff"],
   ["GET", "/perusahaan"],
   ["GET", "/daftar"],
@@ -36,11 +37,12 @@ describe("who may do what", () => {
     expect(gateKeeper("POST", "/api/lanes/IN-1/checklist")).toBe(true);
     expect(gateKeeper("POST", `/api/visits/${ID}/qc`)).toBe(true);
     expect(gateKeeper("POST", "/api/face/verify")).toBe(true);
-    expect(gateKeeper("POST", "/api/cameras/IN-1/face-frame")).toBe(true);
-    expect(
-      allowed("GATE_KEEPER", { logbook: "VIEW" }, "POST", "/api/cameras/IN-1/face-frame"),
-    ).toBe(false);
+    expect(allowed("GATE_KEEPER", { logbook: "VIEW" }, "POST", "/api/cameras/IN-1/frame")).toBe(
+      false,
+    );
     expect(gateKeeper("GET", "/api/vehicles")).toBe(true);
+    expect(gateKeeper("GET", "/api/cameras/IN-1/face")).toBe(true);
+    expect(gateKeeper("POST", "/api/cameras/IN-1/frame")).toBe(true); // the tablet's own camera
     expect(gateKeeper("GET", "/gate")).toBe(true);
     expect(gateKeeper("GET", "/gate-langsung")).toBe(true);
     expect(gateKeeper("GET", "/akun")).toBe(true);
@@ -92,6 +94,9 @@ describe("who may do what", () => {
     expect(allowed("AUDITOR", viewer, "GET", "/api/visits")).toBe(true);
     expect(allowed("AUDITOR", viewer, "POST", `/api/visits/${ID}/qc`)).toBe(false);
     expect(allowed("AUDITOR", viewer, "GET", "/gate")).toBe(false);
+    const face = (level: "VIEW" | "EDIT") =>
+      allowed("AUDITOR", { "uji-wajah": level }, "POST", "/api/cameras/IN-1/frame");
+    expect([face("VIEW"), face("EDIT")]).toEqual([false, true]);
   });
 
   it("refuses an API no feature owns, and a Developer-only feature to anyone else", () => {

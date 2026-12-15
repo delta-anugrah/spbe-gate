@@ -11,6 +11,8 @@ import { useReasonText } from "@/lib/reasons";
 
 const SCORE_DIGITS = 2;
 
+const outcome = (r: VerifyResult | null) => r && (r.reason === "MATCH" ? "ok" : "bad");
+
 /** Who the edge says the face is, over the camera: name and company, or why not. */
 function Verdict({ result }: { result: VerifyResult }) {
   const t = useTranslations("check");
@@ -40,7 +42,7 @@ export default function CheckPage() {
   const t = useTranslations("check");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<string | null>(null);
-  const { camera, toggle } = useFaceCamera(setNotice);
+  const { camera, toggle, flip } = useFaceCamera(setNotice);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<VerifyResult | null>(null);
 
@@ -65,6 +67,7 @@ export default function CheckPage() {
           <h2>{t("camera")}</h2>
           <CameraSwitch
             camera={camera}
+            onFlip={flip}
             onClick={() => {
               setResult(null);
               void toggle();
@@ -72,7 +75,7 @@ export default function CheckPage() {
             disabled={checking}
           />
         </div>
-        <FaceView camera={camera} big>
+        <FaceView camera={camera} big checking={checking} result={outcome(result)}>
           {result && <Verdict result={result} />}
         </FaceView>
         <button

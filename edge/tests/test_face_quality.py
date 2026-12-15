@@ -16,8 +16,9 @@ def test_face_narrower_than_min_face_px_is_rejected() -> None:
     assert check_quality(textured(), face_box(w=60), FACE_CFG).reason == "TOO_SMALL"
 
 
-@pytest.mark.parametrize(("nose_dx", "yaw"), [(0.0, 0.0), (0.25, 26.565), (-0.25, 26.565)])
+@pytest.mark.parametrize(("nose_dx", "yaw"), [(0.0, 0.0), (0.25, 26.565), (-0.25, -26.565)])
 def test_yaw_is_estimated_from_nose_offset_between_the_eyes(nose_dx: float, yaw: float) -> None:
+    # the nose to the picture's right: the face turned to its own left, a positive yaw
     assert estimate_yaw(face_box(nose_dx=nose_dx).landmarks) == pytest.approx(yaw, abs=0.01)
 
 

@@ -64,7 +64,7 @@ class SerahConfig(_Section):
 
 
 class CameraConfig(_Section):
-    url: str  # rtsp://... | webcam device index ("0") | image folder (file) | any name (tablet)
+    url: str  # rtsp://... | webcam index ("0") | image folder (file) | any name (tablet)
     driver: Literal["rtsp", "webcam", "file", "tablet"]
 
     @model_validator(mode="after")

@@ -12,7 +12,7 @@ import { ExitForm } from "./exit-form";
 import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
 import type { Run } from "./run";
-import { dirClass, faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
+import { dirClass, faceResult, faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
 
 // done: a tick on green, now: a dot on amber, stop: a cross on red, todo: an empty ring on grey
 const MARK: Record<Tone, ReactNode> = {
@@ -58,7 +58,7 @@ function LaneForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
 
 /** The crew's face camera, framed green once matched and red when not; no LIVE or lane chips (Abel 2026-12-08). */
 function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) {
-  const { camera, toggle } = face;
+  const { camera, toggle, flip } = face;
   let tone = "";
   if (lane.face) tone = lane.crew ? " ok" : " bad";
   return (
@@ -66,7 +66,9 @@ function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) 
       <FaceView
         camera={camera}
         bare
-        action={<CameraSwitch camera={camera} onClick={() => void toggle()} />}
+        checking={lane.state === "FACE_CHECK"}
+        result={faceResult(lane)}
+        action={<CameraSwitch camera={camera} onClick={() => void toggle()} onFlip={flip} />}
       >
         <FaceVerdict lane={lane} />
       </FaceView>
@@ -78,7 +80,7 @@ const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "")
 interface LanePanelProps {
   lane: Lane;
   laneId: string;
-  face: { camera: FaceCamera | null; toggle: () => Promise<void> };
+  face: { camera: FaceCamera | null; toggle: () => Promise<void>; flip: () => void };
   run: Run;
 }
 

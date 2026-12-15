@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · edge+web · Face ID terpandu masuk ke dev (branch feat/guided-face-enroll)
+
+**1. Result**
+
+- Daftar wajah terpandu (toleh kiri/kanan dengan panah dan ceklis), animasi cek Face ID, kotak wajah digambar tablet, dan ganti kamera depan/belakang sekarang ada di `dev`.
+- Kamera tablet sempat dibuat dua kali (PR #36 dan branch ini). Versi branch ini dipakai, dengan nama driver dari `dev` (`driver: tablet`), jadi installer dan PC SPBE yang sudah terpasang tetap jalan. Dari versi PR #36 tetap ada: HTTPS LAN untuk tablet, tombol kamera di pojok gambar, aturan health (kamera tablet selalu OK), cap waktu frame yang selalu naik.
+- Gagal liveness tampil "Mendeteksi..." di layar, bukan "Bukan wajah asli" (Abel 2026-12-08).
+- Docs: README, ARCHITECTURE, SPEC-EDGE §3.2/§3.5/§7, STATUS, ADR 0002, OPEN_QUESTIONS #22 dan #23 (dulu #19/#20 di branch ini; #23 dijawab HTTPS PR #36).
+
+**2. Tests**
+
+| Check                                  | Result                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| edge: ruff, mypy, pytest               | pass: 456; 3 dilewati (bawaan Windows: `test_pasang`, `test_serah[mode]`) |
+| `make -k check`                        | pass kecuali bawaan Windows: `packages/core` (6) dan `ai-lint`            |
+| `vitest --project web`                 | pass: 193                                                                 |
+| `vitest --config vitest.int.config.ts` | pass: 89; `apps/web/tools/tls-proxy.int.test.ts` gagal di Windows (bash)  |
+
+**3. Needed from you**
+
+- [ ] Coba di tablet lewat `https://<PC>:8443/`: Daftar Face ID (toleh kiri/kanan), Uji Face ID, dan Gate saat cek wajah.
+
+**4. Next**
+
+- Hapus stash lama `guided-face-enroll WIP` setelah dicek (isinya sudah ada di branch ini).
+
 ## 2026-12-15 · edge+web · Kamera ANPR (CCTV) dari halaman web (branch feat/rfid-anpr-camera)
 
 **1. Result**
@@ -144,8 +170,8 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Edge: sumber kamera wajah `driver: tablet` (`edge/spbe_edge/devices/tablet.py`): tablet mengirim frame JPEG ke `POST /api/cameras/{lane}/face-frame`, edge menyimpan frame terbaru saja di memori (basi setelah 2 s), dibaca verifikasi dan pendaftaran wajah seperti kamera lain. `GET /api/face/cameras` menambah `tablet`.
-- Web: `FaceView` membuka kamera depan (`getUserMedia`, `facingMode: user`) untuk lane bertablet, menampilkan video lokal (dicerminkan) dan mengirim 4 frame 640 px per detik selama tampilan wajah terbuka (`apps/web/src/components/tablet-camera.tsx`); pesan Indonesia untuk izin ditolak, kamera tidak ada, dan halaman bukan https. `Permissions-Policy` jadi `camera=(self)`; cookie sesi Secure juga di balik proxy TLS (`x-forwarded-proto`).
+- Edge: sumber kamera wajah `driver: tablet` (tablet.py, diganti versi Face ID saat merge 2026-12-15): tablet mengirim frame JPEG ke `POST /api/cameras/{lane}/face-frame`, edge menyimpan frame terbaru saja di memori (basi setelah 2 s), dibaca verifikasi dan pendaftaran wajah seperti kamera lain. `GET /api/face/cameras` menambah `tablet`.
+- Web: `FaceView` membuka kamera depan (`getUserMedia`, `facingMode: user`) untuk lane bertablet, menampilkan video lokal (dicerminkan) dan mengirim 4 frame 640 px per detik selama tampilan wajah terbuka (tablet-camera.tsx (diganti versi Face ID saat merge 2026-12-15)); pesan Indonesia untuk izin ditolak, kamera tidak ada, dan halaman bukan https. `Permissions-Policy` jadi `camera=(self)`; cookie sesi Secure juga di balik proxy TLS (`x-forwarded-proto`).
 - Deploy: `spbe-tls` (deploy/pc-spbe/spbe-tls.service): CA milik PC + sertifikat untuk alamat LAN-nya (`deploy/pc-spbe/tls.sh`), HTTPS di 8443 lewat `apps/web/tools/tls-proxy.ts`, halaman unduh CA dan langkah Android di http 8009; http 8010 tetap jalan. Installer menu: kamera wajah "Kamera tablet (kamera depan tablet)" pertama dan bawaan (Abel 2026-12-14); templat config IN-1 juga tablet.
 - Docs: README.md, deploy/pc-spbe/README.md, docs/SPEC-EDGE.md, docs/TODO.md (T-56, T-41).
 
@@ -541,6 +567,47 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Uji agen + edge + cloud sekaligus setelah PR #19 dan agen-lokasi PR #7 merge.
+
+## 2026-11-06 · edge+web · Daftar wajah terpandu ala Face ID (branch feat/guided-face-enroll)
+
+**1. Result**
+
+- Daftar wajah dari kamera gate terpandu: wajah awak di lingkaran (dicerminkan seperti kamera depan ponsel), cincin 60 garis yang terisi tiap foto dan tiap toleh, panah toleh, teks langkah dan petunjuk dari i18n.
+- Edge (`edge/spbe_edge/vision/face/guide.py`): 5 foto lurus, lalu toleh kiri dan kanan urutan acak, oleh wajah yang sama; salah arah langsung gagal, tidak menoleh atau wajah lain gagal saat waktu habis.
+- API: progres di GET /face/cameras/{lane}/capture, satu capture per lajur (409 CAPTURE_BUSY), preview polos face.mjpg?plain=true; yaw kini bertanda (lebih dari 0 = toleh ke kiri awak).
+- Tiap toleh yang terhitung: ceklis dan cahaya hijau besar di lingkaran sekitar 1 detik (hanya cahaya, tanpa gerak, jadi tetap tampil saat reduced motion); ceklis tetap tampil setelah toleh terakhir.
+- Kamera wajah (Uji Face ID, Gate, Gate langsung): kotak dan confidence tidak lagi digambar ke video (buram setelah JPEG diperkecil); edge mengirim posisi wajah di GET /cameras/{lane}/face (`edge/spbe_edge/vision/face/preview.py`), tablet menggambar sudut kotak dan petunjuk i18n yang tajam; garis scan saat cek, lalu kilatan ✓ hijau / ✗ merah (`apps/web/src/components/face-mark.tsx`, dipakai juga di Daftar).
+- Kamera wajah = kamera tablet (ADR 0002): driver baru `browser`, kini `tablet` (`edge/spbe_edge/devices/pushed_source.py`), halaman web membuka kamera perangkat (depan/belakang, `apps/web/src/components/use-browser-camera.ts`) dan mengirim frame ke POST /cameras/{lane}/frame; satu perangkat per lajur (409 CAMERA_IN_USE); `Permissions-Policy: camera=(self)` di `apps/web/src/proxy.ts` (T-45); config dev IN-1 memakai kamera tablet.
+- Hak akses (setelah gabung dengan hak akses dev): GET progres capture masuk bacaan fitur `daftar-wajah`; tanpa itu non-Developer tidak melihat panah tapi edge tetap minta toleh (WRONG_TURN).
+- Docs: SPEC-EDGE §6.4 dan §7, STATUS (Daftar), OPEN_QUESTIONS #19 (kini #22).
+
+**2. Tests**
+
+| Check                                                                | Result                                                                                                   |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| edge: ruff check, ruff format --check, mypy (venv; uv tidak di PATH) | pass                                                                                                     |
+| edge: pytest                                                         | pass: 333                                                                                                |
+| `pnpm run format:check`, `pnpm run lint`, `pnpm run typecheck`       | pass                                                                                                     |
+| `pnpm run test`                                                      | fail: 6 di packages/core (path logger dengan backslash di Windows, SSRF rebind); paket itu tidak diubah  |
+| jscpd, check-doc-links, check-comments, check-workflows, env-example | pass                                                                                                     |
+| `node scripts/ai-lint.mjs`                                           | fail: hook test butuh python3; dengan python 8 error symlink dan os.killpg Windows; .claude tidak diubah |
+| `pnpm --dir apps/web run build`                                      | pass                                                                                                     |
+| local-app-qa (Chrome headless, edge dengan kamera foto)              | pass: daftar penuh, toleh kiri dan kanan tampil, daftar ulang dari tabel menggulir ke panduan            |
+
+**3. Needed from you**
+
+- [ ] Coba di tablet dengan kamera gate asli: daftar satu awak, lalu coba salah arah dan foto di HP.
+
+**4. Next**
+
+- Ukur `match_threshold` dengan wajah awak asli di kamera gate (OQ #22).
+- PR ke `dev`.
+
+**Decisions**
+
+- Template hanya dari foto lurus: template samping menaikkan FAR 3,5–4,5 kali (uji Pointing'04) tanpa menambah akurasi di gate.
+- `liveness: none` (dev) juga melewati toleh, supaya alur daftar bisa diuji ujung ke ujung dengan kamera foto: folder foto yang berulang hanya kadang lolos toleh acak.
+- Tanpa kedip: butuh model baru (MediaPipe Face Mesh, Apache-2.0) dan hanya sedikit menambah keamanan di atas toleh.
 
 ## 2026-11-18 · dev · make up tidak lagi menyalakan web tanpa database (PR #16)
 

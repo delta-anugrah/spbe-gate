@@ -65,6 +65,12 @@ export function toneOf(lane: ToneLane, k: number): Tone {
 
 export const canRetryFace = (hold: string): boolean => RETRY_FACE_HOLDS.includes(hold);
 
+/** The face check's outcome, flashed over the camera: none while it runs or before it ran. */
+export function faceResult(lane: Pick<Lane, "state" | "face" | "crew">): "ok" | "bad" | null {
+  if (lane.state === "FACE_CHECK" || !lane.face) return null;
+  return lane.crew ? "ok" : "bad";
+}
+
 export const faceShown = (lane: Pick<Lane, "direction" | "state">): boolean =>
   lane.direction === "IN" && FACE_SHOWN.includes(lane.state);
 

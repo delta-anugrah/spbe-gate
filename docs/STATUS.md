@@ -133,18 +133,32 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - **Uji Face ID** (`/`, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan, skor, liveness, jumlah frame).
+- Kamera wajah (Uji Face ID, Gate, Gate langsung): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
+  dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
+  berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
 - **Daftar** (/daftar/): wajah dulu, lalu data crew.
-  1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_: 5 foto bagus diambil otomatis (lolos
-     quality gate dan liveness).
+  1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
+     Face ID (wajahnya dicerminkan seperti kamera depan ponsel): 5 foto lurus diambil otomatis (lolos
+     quality gate dan liveness), lalu toleh kiri dan kanan mengikuti panah, urutan acak (salah arah:
+     ulangi). Cincin di sekeliling wajah terisi tiap foto dan tiap toleh. Tiap toleh yang terhitung
+     menyalakan ceklis dan cahaya hijau sekitar 1 detik (terlihat dari sudut mata walau kepala masih
+     menoleh); setelah toleh terakhir ceklis tetap tampil.
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
-- **Kelola crew** (tabel di halaman Daftar Face ID Driver): daftar ulang wajah, hapus wajah, cabut/beri izin (cabut =
+- **Kelola crew** (tabel di halaman Daftar Face ID Driver): daftar ulang wajah (lewat lingkaran
+  panduan yang sama; halaman menggulir ke sana), hapus wajah, cabut/beri izin (cabut =
   wajah dihapus), SIM lewat modal (nomor dan berlaku sampai; lewat tanggalnya ditahan gate, `LICENSE_EXPIRED`),
   hapus crew (soft delete, template wajah dihapus permanen).
-- **Kamera wajah:** webcam hanya menyala selama ada yang membaca frame dan mati 5 detik sesudahnya.
-  Tombol _Matikan/Nyalakan kamera_ (di Uji Face ID, Daftar Face ID Driver, dan Gate saat cek wajah, di sana di pojok gambar kamera)
-  mematikannya langsung di edge, untuk semua halaman.
+- **Kamera wajah = kamera tablet** (`driver: tablet`, bawaan sejak 2026-12-14, ADR 0002): kamera perangkat yang
+  membuka halaman (tablet, atau browser laptop di localhost). Tombol _Nyalakan/Matikan kamera_ dan _Ganti
+  kamera_ (depan/belakang) di Uji Face ID, Daftar Face ID Driver, dan Gate saat cek wajah (di sana di pojok gambar
+  kamera); pilihannya disimpan per perangkat. Tablet menampilkan videonya sendiri (kamera depan dicerminkan),
+  mengirim sekitar 6 frame/detik ke edge, dan menggambar kotak wajah yang dilihat edge. Satu perangkat per lajur:
+  perangkat lain mendapat "Kamera lajur ini sedang dipakai perangkat lain". PC SPBE menyajikan HTTPS untuk tablet
+  (`https://<PC>:8443/`); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (README).
+- Kamera edge (webcam, `driver: webcam`) hanya menyala selama ada yang membaca frame dan mati 5 detik
+  sesudahnya; tombolnya mematikannya langsung di edge, untuk semua halaman.
 - **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,
   tidak pernah di-log.
 
@@ -288,7 +302,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | Cek wajah sampai cocok (wajah jelas, laptop tidak sibuk)                     | 0,22–0,32 s (7 frame)                                    |
 | Cek wajah saat laptop sibuk program lain                                     | 1,0–1,5 s                                                |
 | Webcam menyala dari mati                                                     | 0,85–1,5 s                                               |
-| Daftar wajah (5 foto)                                                        | ±2,4 s                                                   |
+| Daftar wajah, 5 foto lurus (sebelum toleh)                                   | ±2,4 s                                                   |
 | Baca plat (`POST /api/anpr/read`, voting 5 frame)                            | ±1,1–1,3 s                                               |
 | Uji plat di video uji (68 jendela voting)                                    | 24 plat lengkap benar, 41 tanpa plat terlihat, 3 lainnya |
 | CPU edge tanpa halaman terbuka                                               | ±0% (webcam mati)                                        |
