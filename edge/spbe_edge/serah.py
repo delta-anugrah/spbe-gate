@@ -13,16 +13,18 @@ import re
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.db import models as m
+from spbe_edge.sync.inbox_dokumen import Halaman, gate_reason_ok, terapkan
 
 # Edge table names (agent maps them to jenis); five since 0004, bpt contract v1 section 11.
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
 MAX_BATCH = 500
+MAX_INBOX_BYTES = 2 * 1024 * 1024
 _HEX64 = re.compile(rb"[0-9a-f]{64}")
 _BEARER = re.compile(r"Bearer ([0-9a-f]{64})")
 
@@ -107,6 +109,28 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
             n = await s.scalar(select(func.count()).where(m.Outbox.seq > (before or 0)))
             return {"queued": n or 0}
 
+    inbox = APIRouter(prefix="/v1/inbox", dependencies=[Depends(authorize)])
+
+    @inbox.post("/documents")
+    async def documents(request: Request) -> dict[str, int]:
+        """A page of SPA/LO pulled from the cloud. 200 `{diterima: N}` means all N were stored."""
+        body = await request.body()
+        if len(body) > MAX_INBOX_BYTES:
+            raise _refuse(413, "INBOX_TOO_LARGE")
+        try:
+            page = Halaman.model_validate_json(body)
+        except ValidationError:
+            raise _refuse(400, "INBOX_BODY") from None
+        if not all(gate_reason_ok(it) for it in page.dokumen):
+            raise _refuse(400, "INBOX_BODY")
+        try:
+            async with sessions() as s, s.begin():
+                n = await terapkan(s, page.dokumen, page.waktu_server)
+        except LookupError:
+            raise _refuse(503, "INBOX_NO_SITE") from None
+        return {"diterima": n}
+
     app = FastAPI(title="SPBE Gate serah", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(router)
+    app.include_router(inbox)
     return app

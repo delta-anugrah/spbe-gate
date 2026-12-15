@@ -75,6 +75,16 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
   `induk-tidak-ada` and `langkah-penuh` no longer occur. The cloud shows per visit: plate, company, driver, gate in,
   gate out, duration, state.
 
+- 2026-12-15 (SPA/LO from the cloud, bpt §4.8/§4.8a wins on any difference): `dokumen` also carries the optional
+  `source` (CLOUD|GATE), `created_by_name`, `reason`, `cloud_checked`. The downlink is the PC's local serah
+  `POST /v1/inbox/documents` (same bearer as `/v1/outbox`, body cap 2 MB), body
+  `{"dokumen": [item...], "waktu_server": iso}`; an item is the `dokumen` data plus `conflict` and up to 20
+  `riwayat` rows `{id, at, by_name, origin, reason, changes: [{field, lama, baru}]}`. Answer `200 {"diterima": N}`
+  with N the items received (a re-applied page answers the same N); `400` bad body (nothing written), `413` over
+  2 MB. Per item: unknown id inserted; known id changes only when `updated_at` is strictly newer; a stored IN_USE or
+  CONSUMED row keeps its status; a live number clash flags the local GATE row `conflict` (queued to the cloud) or
+  makes the CLOUD-made item the conflict. Pulled writes queue no outbox row.
+
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`, `driver_name`; `override` `lane_code`, `plate`, `user_code`; `kendaraan`/`dokumen`
 `company_code`, `company_name` (`dokumen` also `plate`).

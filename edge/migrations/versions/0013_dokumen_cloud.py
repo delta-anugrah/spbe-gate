@@ -62,6 +62,30 @@ def _outbox_data(v4: ModuleType, *, new: bool) -> str:
     return str(v4._outbox_data(branches))
 
 
+# Pulled documents (inbox_dokumen.py) set the transaction-local `spbe.dari_awan` = 'on': the cloud
+# already has those rows, so neither the clock stamp (it keeps the cloud's updated_at) nor the
+# outbox row happens. 0003's bodies otherwise.
+SKIP = "IF current_setting('spbe.dari_awan', true) = 'on' THEN RETURN {ret}; END IF;\n  "
+
+
+def _jam(*, skip: bool) -> str:
+    guard = SKIP.format(ret="NEW") if skip else ""
+    return (
+        "CREATE OR REPLACE FUNCTION outbox_jam() RETURNS trigger LANGUAGE plpgsql AS $$\n"
+        f"BEGIN {guard}NEW.updated_at := clock_timestamp(); RETURN NEW; END $$"
+    )
+
+
+def _tulis(*, skip: bool) -> str:
+    guard = SKIP.format(ret="NULL") if skip else ""
+    return (
+        "CREATE OR REPLACE FUNCTION outbox_tulis() RETURNS trigger LANGUAGE plpgsql AS $$\n"
+        f"BEGIN\n  {guard}INSERT INTO outbox (event_id, kind, payload)\n"
+        "  VALUES (outbox_uuid7(), TG_TABLE_NAME, outbox_data(TG_TABLE_NAME, NEW.id));\n"
+        "  RETURN NULL;\nEND $$"
+    )
+
+
 def upgrade() -> None:
     op.execute(
         f"CREATE FUNCTION documents_number_key(type text, number text) RETURNS text "
@@ -118,6 +142,8 @@ WHERE d.id = r.id AND r.rn > 1""")
         "WHERE NOT conflict AND deleted_at IS NULL AND status <> 'CANCELLED'"
     )
     op.execute(_outbox_data(_v4(), new=True))
+    op.execute(_jam(skip=True))
+    op.execute(_tulis(skip=True))
 
     op.create_table(
         "role_actions",
@@ -172,6 +198,8 @@ def downgrade() -> None:
     op.drop_table("document_edits")
     op.drop_table("role_actions")
     op.execute(_outbox_data(_v4(), new=False))
+    op.execute(_jam(skip=False))
+    op.execute(_tulis(skip=False))
     op.execute("DROP INDEX uq_documents_number_key")
     op.execute("DROP TRIGGER documents_key ON documents")
     op.drop_constraint(op.f("ck_documents_gate_reason"), "documents", type_="check")
