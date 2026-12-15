@@ -143,7 +143,12 @@ function Sidebar({ view, folded, onFold, staff }: SidebarProps) {
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   {v.icon}
                 </svg>
-                <span className="nav-name">{t(`nav.${v.id}`)}</span>
+                <span className="nav-name">
+                  {t(`nav.${v.id}`)}
+                  {staff?.disabled.includes(v.feature) === true && (
+                    <span className="tag warn nav-off">{t("off")}</span>
+                  )}
+                </span>
               </a>
             ))}
           </div>

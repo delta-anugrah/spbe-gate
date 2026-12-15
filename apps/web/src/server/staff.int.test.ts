@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { db, inTx } from "./db";
 import { gateSwitches } from "./gate-settings";
+import { disabledFeatures } from "./page-settings";
 import { clearGrantsCache } from "./permissions";
 import { findProfile } from "./staff";
 import { newStaff, unique } from "./testing";
@@ -29,6 +30,7 @@ describe("the signed-in staff's profile (/api/auth/me)", () => {
       ...staff,
       roleName: "Peran Uji",
       grants: { logbook: "VIEW" },
+      disabled: [...(await disabledFeatures(db()))].sort(),
       switches: await gateSwitches(db()),
       site: sites.rows[0],
     });

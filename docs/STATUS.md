@@ -36,7 +36,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Gate (/gate/): lajur dikerjakan dari halaman Gate, perangkatnya disimulasikan di panel di bawah lajur sampai alat asli
   terpasang (M7).
 - Gate langsung (/gate-langsung/): lajur yang sama tanpa panel simulasi, seperti nanti dengan alat asli; gate
-  keeper juga bisa membukanya. Menunya tersembunyi sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
+  keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, kecuali Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
 - Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar kuning tua (tema terang dan gelap).
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
   konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
@@ -222,7 +222,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada supervisor.
 - Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca,
-  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses (dua ini tersembunyi selama saklarnya mati), Logbook (lihat),
+  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses (dua ini tertutup selama saklarnya mati), Logbook (lihat),
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 5 menit; PIN benar menghapus hitungan kodenya.
@@ -245,7 +245,11 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   sudah terpasang" (`live_gate`, menampilkan menu Gate langsung), mati bawaan kecuali tukar tag (nyala, migrasi 0009); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,
-  GR/GI di Logbook, KIR di Kendaraan.
+  GR/GI di Logbook, KIR di Kendaraan. Bagian **Halaman** (2026-12-15, migrasi 0012 `disabled_features`, GET/PUT
+  /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per halaman non-Developer; halaman yang dimatikan ditolak untuk
+  semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
+  Dokumen, Proses dan Gate langsung terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate`, yang
+  kini juga menutup URL dan API-nya. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
 - **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
   `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;

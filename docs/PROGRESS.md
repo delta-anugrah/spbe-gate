@@ -29,6 +29,39 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · edge+web · Halaman nonaktif di Setelan Gate (branch feat/halaman-nonaktif)
+
+**1. Result**
+
+- Developer > Setelan Gate punya bagian **Halaman**: satu saklar per halaman non-Developer, disimpan di `disabled_features` (migrasi 0012, ada baris = mati), API GET/PUT /api/page-settings, audit `PAGE_SETTINGS`.
+- Halaman yang dimatikan ditolak untuk semua role kecuali Developer: lewat URL dialihkan ke halaman pertama yang boleh, API yang hanya dicakup fitur itu dijawab 403 `NOT_ALLOWED`; API yang dipakai fitur lain yang masih aktif tetap jalan (`heldGrants` di `apps/web/src/server/access.ts`).
+- Saklar `doc_check` / `exit_check` / `live_gate` kini juga menutup URL dan API Dokumen / Proses / Gate langsung (dulu hanya menyembunyikan menu). Ketiganya terkunci di bagian Halaman.
+- Fitur Developer tidak bisa dimatikan. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
+- Daftar halaman nonaktif ikut cache hak akses (`clearGrantsCache()`, dihapus tiap simpan Halaman dan Setelan Gate), jadi proxy tidak menambah query per request.
+- Docs: SPEC-EDGE (Auth), STATUS, FLOW-GATE, PROGRESS.
+
+**2. Tests**
+
+| Check              | Result                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| `make check`       | fail: 1 bawaan (`packages/core` ssrf.test.ts, DNS di Mac ini); 370 lulus; langkah lain lulus |
+| `make test-web-db` | pass: 93 (18 file, termasuk page-settings.int.test.ts)                                       |
+| `make test-edge`   | pass: ruff, mypy, pytest 424 (11 dilewati), termasuk test_migration_0012.py                  |
+| `make e2e`         | 43 lulus, 1 gagal: tablet.spec.ts timeout 30 s saat jalan paralel; sendirian lulus (16,4 s)  |
+
+**3. Needed from you**
+
+- [ ] Coba di tablet: matikan satu halaman, buka URL-nya sebagai Gate keeper, harus dialihkan.
+
+**4. Next**
+
+- Review dan PR ke branch feat/rfid-anpr-camera, atau ke dev setelah branch itu masuk.
+
+**Decisions**
+
+- Halaman nonaktif dikurangi dari grants sebelum `allowed()` (bukan parameter ke-5): `allowed()` dan `firstPage()` tidak berubah, batas `max-params` 4 tetap.
+- Uji Face ID (`/`) bisa dimatikan, tetapi `/` tetap terbuka sebagai halaman dasar (`ALWAYS_PAGES`); yang tertutup menunya dan API verifikasi wajahnya.
+
 ## 2026-12-15 · edge+web · Lampu Kamera plat dan RFID di baris status (branch feat/status-alat)
 
 **1. Result**

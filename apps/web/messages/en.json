@@ -76,7 +76,8 @@
     "account": "Account",
     "toDark": "Dark mode",
     "toLight": "Light mode",
-    "maker": "PERTA PAS"
+    "maker": "PERTA PAS",
+    "off": "Off"
   },
   "camera": {
     "camera": "Camera",
@@ -252,7 +253,14 @@
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
     "saving": "Saving…",
-    "saved": "Gate settings saved"
+    "saved": "Gate settings saved",
+    "pages": {
+      "title": "Pages",
+      "hint": "A page switched off is closed to every role but Developer, by its address and its API too. A Developer still sees it, marked Off.",
+      "locked": "Follows the \"{setting}\" switch above.",
+      "save": "Save pages",
+      "saved": "Pages saved"
+    }
   },
   "companyKind": {
     "TRANSPORTER": "Transporter",

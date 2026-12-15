@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import type { GateSwitches } from "../lib/gate-settings";
 import { inTx, type Queryable } from "./db";
+import { clearGrantsCache } from "./permissions";
 import { audit } from "./roles";
 
 // gate_settings' keys (migrations 0006, 0007); the edge reads them at each vehicle's arrival
@@ -55,4 +56,5 @@ export async function saveGateSwitches(pool: Pool, by: string, next: GateSwitche
       await audit(tx, by, "GATE_SETTINGS", detail);
     }
   });
+  clearGrantsCache(); // three switches also switch their pages off (page-settings.ts)
 }

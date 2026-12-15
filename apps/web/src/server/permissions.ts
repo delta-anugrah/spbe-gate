@@ -9,7 +9,7 @@ export type Grants = Record<string, Level>; // feature code to level, for one ro
 
 const ALL_EDIT: Grants = Object.fromEntries(FEATURES.map((feature) => [feature.code, "EDIT"]));
 // on globalThis: the proxy and the route handlers are separate bundles in one process; a save clears it (spec 5.3)
-type Cache = { grants: Map<string, Grants>; generation: number };
+type Cache = { grants: Map<string, Grants>; generation: number; off?: ReadonlySet<string> };
 const shared = globalThis as { spbeGrantsCache?: Cache };
 const cache = (shared.spbeGrantsCache ??= { grants: new Map<string, Grants>(), generation: 0 });
 
@@ -27,8 +27,20 @@ export async function grantsOf(q: Queryable, role: string): Promise<Grants> {
   return grants;
 }
 
-/** Call after any change to role_permissions or roles, so the next request reads them again. */
+/** The features switched off (page-settings.ts), from load once, then kept until the next clear, as the grants are. */
+export async function cachedOff(
+  load: () => Promise<ReadonlySet<string>>,
+): Promise<ReadonlySet<string>> {
+  if (cache.off) return cache.off;
+  const generation = cache.generation;
+  const off = await load();
+  if (generation === cache.generation) cache.off = off;
+  return off;
+}
+
+/** Call after any change to role_permissions, roles, disabled_features or gate_settings, so the next request reads them again. */
 export function clearGrantsCache(): void {
   cache.generation += 1;
   cache.grants.clear();
+  delete cache.off;
 }

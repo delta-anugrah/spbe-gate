@@ -17,8 +17,8 @@ export type Staff = { id: string; code: string; name: string; role: StaffRole };
 /** A staff as the Petugas list shows it, with its role's name. */
 export type StaffListed = Staff & { roleName: string };
 
-/** The signed-in staff with its role's name and grants (feature code to level), and this PC's switches and site. */
-export type Me = StaffListed & PcContext & { grants: Record<string, Level> };
+/** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
+export type Me = StaffListed & PcContext & { grants: Record<string, Level>; disabled: string[] };
 
 export type RoleInfo = {
   code: string;

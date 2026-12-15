@@ -21,6 +21,8 @@ gate. Lima saklar mati bawaan sejak migrasi 0006 (Mas Samuel, 2026-12-07). Bloki
 
 Perubahan saklar berlaku untuk kendaraan berikutnya yang tiba di gate; lajur yang kosong ikut dalam 5 detik, jadi langkah di tablet langsung berubah. Data lama tidak dihapus.
 
+Menu yang "disembunyikan" juga tertutup lewat URL dan API-nya untuk semua role kecuali Developer (sejak 2026-12-15). Halaman lain bisa dimatikan sendiri di bagian Halaman pada layar yang sama.
+
 ## Alur aktif (fokus gate)
 
 ### Masuk
