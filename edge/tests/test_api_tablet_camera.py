@@ -1,4 +1,4 @@
-"""The tablet's own camera as a lane's face camera (driver browser): the web app pushes its frames,
+"""The tablet's own camera as a lane's face camera (driver tablet): the web app pushes its frames,
 the edge checks faces in them as in any other camera's (SPEC-EDGE §3.5)."""
 
 from collections.abc import AsyncIterator
@@ -19,16 +19,19 @@ from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.pushed_source import PushedSource
 
-BASE = load_config(Path(__file__).parents[1] / "config.example.yaml")  # IN-1: an RTSP face camera
-TABLET = CameraConfig(url="tablet-in-1", driver="browser")
-CFG = BASE.model_copy(
-    update={
-        "lanes": [
-            lane.model_copy(update={"face_camera": TABLET}) if lane.id == "IN-1" else lane
-            for lane in BASE.lanes
-        ]
-    }
-)
+EXAMPLE = load_config(Path(__file__).parents[1] / "config.example.yaml")
+
+
+def _with_face_camera(camera: CameraConfig) -> Settings:
+    lanes = [
+        lane.model_copy(update={"face_camera": camera}) if lane.id == "IN-1" else lane
+        for lane in EXAMPLE.lanes
+    ]
+    return EXAMPLE.model_copy(update={"lanes": lanes})
+
+
+CFG = _with_face_camera(CameraConfig(url="tablet-in-1", driver="tablet"))
+BASE = _with_face_camera(CameraConfig(url="rtsp://10.10.1.12/stream1", driver="rtsp"))
 FACE = 1
 SCRIPT = {FACE: (1, (1.0, 0.0, 0.0), 0.95)}
 FRAME = cv2.imencode(".png", textured(tag=FACE))[1].tobytes()  # lossless: the tag pixel stays
@@ -37,7 +40,7 @@ Sessions = async_sessionmaker[AsyncSession]
 
 
 def _open(cfg: CameraConfig) -> FrameSource:
-    return PushedSource() if cfg.driver == "browser" else ListSource([])
+    return PushedSource() if cfg.driver == "tablet" else ListSource([])
 
 
 @asynccontextmanager
@@ -67,9 +70,9 @@ async def test_a_pushed_frame_comes_back_with_the_face_the_edge_sees_in_it(
     r = await http.post(URL, content=FRAME)
     after = await http.get("/api/face/cameras")
 
-    assert before.json() == [{"lane": "IN-1", "on": False, "browser": True}]
+    assert before.json() == [{"lane": "IN-1", "on": False, "tablet": True}]
     assert r.status_code == 200 and r.json()["box"] is not None
-    assert after.json() == [{"lane": "IN-1", "on": True, "browser": True}]
+    assert after.json() == [{"lane": "IN-1", "on": True, "tablet": True}]
 
 
 async def test_a_frame_for_the_guide_alone_is_kept_without_looking_for_a_face(
@@ -113,8 +116,8 @@ async def test_with_no_device_sending_the_face_steps_stop_at_once(http: httpx.As
     assert (switch.status_code, switch.json()["detail"]["reason"]) == (409, "CAMERA_NOT_SWITCHABLE")
 
 
-async def test_only_a_browser_camera_takes_frames(db: Sessions, face_key: bytes) -> None:
+async def test_only_a_tablet_camera_takes_frames(db: Sessions, face_key: bytes) -> None:
     async with _edge(BASE, db, face_key) as http:
         r = await http.post(URL, content=FRAME)
 
-    assert (r.status_code, r.json()["detail"]["reason"]) == (409, "CAMERA_NOT_BROWSER")
+    assert (r.status_code, r.json()["detail"]["reason"]) == (409, "NOT_TABLET_CAMERA")

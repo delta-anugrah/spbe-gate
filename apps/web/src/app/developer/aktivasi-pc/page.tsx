@@ -59,7 +59,7 @@ export default function PcPage() {
       <Notice text={notice} />
       <Notice text={problem} />
       {status && <PcStatusPanel status={status} />}
-      {status && !status.aktif && <ActivationForm onNotice={setNotice} onActivated={refresh} />}
+      {status && !status.activated && <ActivationForm onNotice={setNotice} onActivated={refresh} />}
     </Shell>
   );
 }

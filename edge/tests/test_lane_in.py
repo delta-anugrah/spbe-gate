@@ -131,6 +131,31 @@ def test_an_identity_doubt_holds_in_block_mode_and_is_a_flag_in_warn_mode(
         assert (g.state, g.vehicle, g.flags) == (State.DOC_CHECK, vehicle, [code])
 
 
+def test_with_the_tag_switch_on_a_swapped_tag_holds_even_in_warn_mode() -> None:
+    g = LaneIn(Rules("warn", True, 6, 300, 15, tag_check=True))
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    g.plate(at(0.8), TRUCK.plate, TRUCK)
+    g.tick(at(6))
+
+    assert (state(g), g.hold) == (State.HOLD, "PLATE_RFID_MISMATCH")
+    g.override(at(9), "allow", "tag ditukar bengkel, surat ada")
+    assert (state(g), g.vehicle, g.flags) == (
+        State.DOC_CHECK,
+        SKID,
+        ["PLATE_RFID_MISMATCH", "OVERRIDE"],
+    )
+
+
+def test_the_tag_switch_leaves_a_missing_tag_a_flag_in_warn_mode() -> None:
+    g = LaneIn(Rules("warn", True, 6, 300, 15, tag_check=True))
+    g.arrive(at(0))
+    g.plate(at(0.8), SKID.plate, SKID)
+    g.tick(at(6))
+
+    assert (state(g), g.flags) == (State.DOC_CHECK, ["RFID_MISSING"])
+
+
 @pytest.mark.parametrize("enforcement", ["block", "warn"])
 def test_an_unknown_vehicle_holds_even_in_warn_mode_and_cannot_be_allowed(
     enforcement: str,
@@ -284,6 +309,14 @@ def test_an_expired_kir_holds_until_the_gate_keeper_allows_it(enforcement: str) 
     assert (state(g), g.document, g.flags) == (State.FACE_CHECK, SPA, ["KIR_EXPIRED", "OVERRIDE"])
 
 
+def test_with_the_kir_switch_off_an_expired_kir_goes_on() -> None:
+    g = LaneIn(Rules("block", True, 6, 300, 15, kir_check=False))
+    identified(g, OLD_KIR)
+    g.documents(at(1), [SPA])
+
+    assert (state(g), g.hold, g.flags) == (State.FACE_CHECK, None, [])
+
+
 @pytest.mark.parametrize("enforcement", ["block", "warn"])
 def test_an_amt_with_an_expired_licence_holds_after_the_face_matches(enforcement: str) -> None:
     g = lane(enforcement)
@@ -293,3 +326,22 @@ def test_an_amt_with_an_expired_licence_holds_after_the_face_matches(enforcement
     assert (state(g), g.hold, g.crew) == (State.HOLD, "LICENSE_EXPIRED", NO_SIM)
     g.override(at(5), "allow", "SIM baru sudah diambil, fotokopi ada")
     assert state(g) is State.CHECKLIST
+
+
+def test_the_gate_alone_needs_no_document_and_asks_only_apd() -> None:
+    g = LaneIn(Rules("block", True, 6, 300, 15, doc_check=False, cargo_check=False))
+    identified(g)
+
+    assert CheckFace(SKID) in g.documents(at(1), []) and g.hold is None  # no SPA: no HOLD
+    g.face(at(2), "MATCH", AMT)
+    opening = g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=None)
+    assert OpenGate("RECEIVING", SKID, None, AMT, ()) in opening and state(g) is State.OPENING
+
+
+def test_without_apd_the_gate_alone_still_rejects() -> None:
+    g = LaneIn(Rules("block", False, 6, 300, 15, doc_check=False, cargo_check=False))
+    identified(g)
+    g.documents(at(1), [])
+
+    g.checklist(at(10), apd_ok=False, seal_ok=None, qty_ok=None)
+    assert state(g) is State.REJECTED

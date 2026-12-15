@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useFaceCamera } from "@/components/face-camera";
 import { Notice } from "@/components/notice";
+import { Loading } from "@/components/perta-pas-mark";
 import { Shell } from "@/components/shell";
 import { edge, type LaneInfo, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -13,6 +14,7 @@ import { usePoll } from "@/lib/use-poll";
 import { DevicePanel } from "./device-panel";
 import { LanePanel } from "./lane-panel";
 import type { Run } from "./run";
+import { dirClass } from "./steps";
 
 const POLL_MS = 1000;
 const LANE_KEY = "gate-lane"; // the lane last worked on: back on it after a trip to Proses
@@ -29,9 +31,14 @@ function LaneChoices({
   const t = useTranslations("gate");
   if (lanes.length <= 1) return null;
   return (
-    <div className="choices" role="group" aria-label={t("lanes")}>
+    <div className="choices lanes" role="group" aria-label={t("lanes")}>
       {lanes.map((l) => (
-        <button key={l.id} aria-pressed={l.id === laneId} onClick={() => onChoose(l.id)}>
+        <button
+          key={l.id}
+          className={dirClass(l.direction)}
+          aria-pressed={l.id === laneId}
+          onClick={() => onChoose(l.id)}
+        >
           {t("laneChoice", { lane: l.id, direction: t(`direction.${l.direction}`) })}
         </button>
       ))}
@@ -102,7 +109,7 @@ export function GateView({ view, simulate }: { view: "gate" | "gateLive"; simula
       <Notice text={notice} />
       {laneId && lane && lane.lane === laneId ? (
         simulate ? (
-          <div className="columns">
+          <div className="stack">
             <LanePanel lane={lane} laneId={laneId} face={face} run={run} />
             <DevicePanel lane={lane} laneId={laneId} vehicles={vehicles} run={run} />
           </div>
@@ -110,7 +117,7 @@ export function GateView({ view, simulate }: { view: "gate" | "gateLive"; simula
           <LanePanel lane={lane} laneId={laneId} face={face} run={run} />
         )
       ) : (
-        <p className="muted">{t("loading")}</p>
+        <Loading text={t("loading")} />
       )}
     </Shell>
   );

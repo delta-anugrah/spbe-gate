@@ -1,11 +1,15 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef } from "react";
 
-/** The picture: this device's own camera (media, a video element), the MJPEG stream (src), or what to say instead. */
-function Screen(props: { src: string | null; media: ReactNode; alt: string; empty: string }) {
-  if (props.media) return props.media;
-  if (props.src) return <Picture src={props.src} alt={props.alt} />;
-  return <div className="empty">{props.empty}</div>;
+/** A camera glyph (Lucide's camera / camera-off), struck through when `off`. */
+export function CameraIcon({ off = false }: { off?: boolean }) {
+  return (
+    <svg className="cam-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" />
+      <circle cx="12" cy="13" r="3" />
+      {off && <path d="M2 2l20 20" />}
+    </svg>
+  );
 }
 
 /** A camera or video view: the live picture with chips over its top and bottom edge. */
@@ -17,6 +21,7 @@ export function Viewer({
   live = true,
   big = false,
   marks,
+  action,
   children,
 }: {
   src: string | null;
@@ -26,19 +31,33 @@ export function Viewer({
   live?: boolean; // false: a still picture, no LIVE badge
   big?: boolean; // as tall as the screen allows
   marks?: ReactNode; // drawn over the picture, under the chips
+  action?: ReactNode; // a button in the top right corner (the camera's on/off)
   children?: ReactNode;
 }) {
   const t = useTranslations("camera");
   const showing = Boolean(media) || src !== null;
   return (
     <div className={big ? "viewer tall" : "viewer"}>
-      <Screen src={src} media={media} alt={label ?? t("camera")} empty={empty} />
+      {media || <Screen src={src} alt={label} empty={empty} />}
       {marks}
       <div className="overlay-top">
         {showing && live && <span className="glass live">{t("live")}</span>}
         {label && <span className="glass">{label}</span>}
       </div>
+      <div className="overlay-action">{action}</div>
       {children && <div className="overlay-bottom">{children}</div>}
+    </div>
+  );
+}
+
+/** The stream, or what is missing in its place. */
+function Screen({ src, alt, empty }: { src: string | null; alt: string | null; empty: string }) {
+  const t = useTranslations("camera");
+  if (src) return <Picture src={src} alt={alt ?? t("camera")} />;
+  return (
+    <div className="empty">
+      <CameraIcon off />
+      {empty}
     </div>
   );
 }

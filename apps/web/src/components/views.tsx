@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Me } from "@/lib/api";
-import { FEATURES } from "../lib/features";
+import { FEATURES, SWITCHED } from "../lib/features";
 
 /** The sidebar's groups, top to bottom; their names are messages shell.groups.<id>. */
 export const GROUPS = ["operations", "identify", "master", "developer"] as const;
@@ -217,6 +217,19 @@ export const VIEWS = [
     ),
   },
   {
+    id: "devGateSettings",
+    href: "/developer/setelan-gate",
+    group: "developer",
+    feature: "setelan-gate",
+    icon: (
+      <>
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+        <circle cx="16" cy="7" r="2" />
+        <circle cx="10" cy="17" r="2" />
+      </>
+    ),
+  },
+  {
     id: "devPcs",
     href: "/developer/aktivasi-pc",
     group: "developer",
@@ -238,8 +251,13 @@ export const VIEWS = [
 
 export type View = (typeof VIEWS)[number]["id"];
 
-/** Whether the staff's role holds the page's feature, as access.ts's allowed() counts it: a Developer holds all, others never a developerOnly one. */
-export function mayOpen(me: Pick<Me, "role" | "grants">, view: { feature: string }): boolean {
+/** Whether the staff's role holds the page's feature, as access.ts's allowed() counts it: a Developer holds all, others never a developerOnly one. A feature whose gate switch is off is left out for everyone. */
+export function mayOpen(
+  me: Pick<Me, "role" | "grants"> & { switches?: Me["switches"] },
+  view: { feature: string },
+): boolean {
+  const gate = SWITCHED[view.feature];
+  if (gate !== undefined && me.switches?.[gate] !== true) return false;
   if (me.role === "DEVELOPER") return true;
   const developerOnly = FEATURES.find((feature) => feature.code === view.feature)?.developerOnly;
   return !developerOnly && me.grants[view.feature] !== undefined;

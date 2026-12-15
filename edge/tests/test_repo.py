@@ -108,13 +108,18 @@ async def test_amt_linked_to_vehicle_counts_even_from_another_transporter(db: Se
         assert codes == {"AMT-001", "AMT-002", "AMT-009"}
 
 
-async def test_dispatch_candidates_are_active_drivers_of_the_agent(db: Sessions) -> None:
+async def test_any_driver_of_the_agent_may_drive_any_of_its_trucks(db: Sessions) -> None:
+    """OQ #5 (meeting 2026-12-13): a driver belongs to the truck's agent, not to one truck."""
+    async with db() as s, s.begin():
+        other = m.Company(code="AGT-009", name="PT Agen Lain", kind="AGENT")
+        s.add(other)
+        await s.flush()
+        s.add(m.Crew(code="DRV-009", name="Driver Lain", role="DRIVER", company_id=other.id))
     async with db() as s:
-        truck = await _vehicle(s, "D8123ABC")
-        assert {c.code for c in await repo.candidate_crews(s, vehicle=truck)} == {
-            "DRV-001",
-            "DRV-002",
-        }
+        for plate in ("D8123ABC", "D8124ABC"):
+            truck = await _vehicle(s, plate)
+            codes = {c.code for c in await repo.candidate_crews(s, vehicle=truck)}
+            assert codes == {"DRV-001", "DRV-002"}, plate
 
 
 async def test_open_visit_returns_only_in_site_visit(db: Sessions) -> None:

@@ -29,6 +29,460 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · deploy, claude · skill setup-pc-spbe dan skrip cek PC SPBE
+
+**1. Result**
+
+- Skill `setup-pc-spbe`: bikin installer, pasang, aktivasi, cek, tablet sekali pasang, update, dan tes tablet lewat Mac sebelum mini PC ada (`apps/web/tools/teruskan-port.mjs`).
+- `deploy/pc-spbe/cek.sh`: satu baris OK/GAGAL per cek (layanan, aktivasi dan alarm agen, database, kamera, modul IO, sertifikat per IPv4, https 8443, halaman CA, jam NTP, disk), exit 1 kalau ada yang gagal; ringkasan installer menyebutnya.
+- Docs: `deploy/pc-spbe/README.md` (Check an installed PC), `CLAUDE.md` bagian 7.
+
+**2. Tests**
+
+| Check                                                    | Result                                         |
+| -------------------------------------------------------- | ---------------------------------------------- |
+| `sudo bash cek.sh` di VM pc-spbe-paket (PL-00008, UJT52) | pass: 13 OK, exit 0                            |
+| sama, dengan `spbe-tls` dimatikan                        | pass: 3 GAGAL (tls, https, halaman CA), exit 1 |
+| teruskan-port.mjs lewat alamat Mac                       | pass: https 307 verify 0, halaman CA 200       |
+| `make ai-lint`                                           | pass                                           |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Pakai skill ini untuk mini PC sebelum uji Kamis.
+
+## 2026-12-14 · web · semua halaman pas di tablet gate (Galaxy Tab A11)
+
+**1. Result**
+
+- Lebar 761-1100 px (tablet landscape): sidebar jadi rel ikon 96 px dengan nama di bawah ikon, header dua baris pendek yang ikut tergulung, sel tabel lebih rapat, kode tag RFID panjang boleh patah, kendaraan dan kamera wajah di gate tetap berdampingan, Daftar Face ID/Plat/Akun dua kolom.
+- Lebar 760 px ke bawah (tablet portrait, HP): tiap baris DataTable dan Hak Akses jadi kartu, tiap sel diberi nama kolomnya (`data-label`).
+- Layar sentuh (`pointer: coarse`): tombol tabel, pencarian, jumlah baris, halaman, menu baris dan tema minimal 44 px.
+- Dialog: tombol Batal/Simpan menempel di bawah saat isi dialog digulung; dua isian sebaris turun jadi satu kolom kalau sempit.
+- Sidebar setinggi `100dvh`, jadi menu bawah tidak tertutup bilah alamat Chrome.
+- Tes baru `e2e/tablet.spec.ts`: semua halaman di 893x477 dan 533x837 tanpa gulir ke samping.
+- Docs: README (Target tablet).
+
+**2. Tests**
+
+| Check                                                                       | Result            |
+| --------------------------------------------------------------------------- | ----------------- |
+| `make check-comments check-docs fmt-check lint typecheck`                   | pass              |
+| screenshot Playwright 1005x544, 893x477, 600x949, 533x837 (sentuh, Android) | dicek per halaman |
+
+**3. Needed from you**
+
+- [ ] Buka app di Chrome Tab A11 (landscape dan portrait), cek Gate, Logbook dan satu dialog.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-14 · edge, web, deploy · kamera depan tablet jadi kamera wajah bawaan, HTTPS di LAN
+
+**1. Result**
+
+- Edge: sumber kamera wajah `driver: tablet` (tablet.py, diganti versi Face ID saat merge 2026-12-15): tablet mengirim frame JPEG ke `POST /api/cameras/{lane}/face-frame`, edge menyimpan frame terbaru saja di memori (basi setelah 2 s), dibaca verifikasi dan pendaftaran wajah seperti kamera lain. `GET /api/face/cameras` menambah `tablet`.
+- Web: `FaceView` membuka kamera depan (`getUserMedia`, `facingMode: user`) untuk lane bertablet, menampilkan video lokal (dicerminkan) dan mengirim 4 frame 640 px per detik selama tampilan wajah terbuka (tablet-camera.tsx (diganti versi Face ID saat merge 2026-12-15)); pesan Indonesia untuk izin ditolak, kamera tidak ada, dan halaman bukan https. `Permissions-Policy` jadi `camera=(self)`; cookie sesi Secure juga di balik proxy TLS (`x-forwarded-proto`).
+- Deploy: `spbe-tls` (deploy/pc-spbe/spbe-tls.service): CA milik PC + sertifikat untuk alamat LAN-nya (`deploy/pc-spbe/tls.sh`), HTTPS di 8443 lewat `apps/web/tools/tls-proxy.ts`, halaman unduh CA dan langkah Android di http 8009; http 8010 tetap jalan. Installer menu: kamera wajah "Kamera tablet (kamera depan tablet)" pertama dan bawaan (Abel 2026-12-14); templat config IN-1 juga tablet.
+- Docs: README.md, deploy/pc-spbe/README.md, docs/SPEC-EDGE.md, docs/TODO.md (T-56, T-41).
+
+**2. Tests**
+
+| Check                                                                                                                 | Result                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                                                                                      | pass                                                                                                                                                                                                                         |
+| `make test`                                                                                                           | pass kecuali tes DNS ssrf di packages/core (gagal di sandbox ini, sudah dikenal)                                                                                                                                             |
+| `make test-web-db`                                                                                                    | pass (termasuk `apps/web/tools/tls-proxy.int.test.ts`)                                                                                                                                                                       |
+| uji manual: build produksi + edge (`driver: tablet`) + proxy TLS, Chromium Playwright dengan kamera palsu (y4m wajah) | login lewat form di https, cookie Secure; /daftar: centang izin, Ambil wajah, Simpan crew (AMT-004, 5 foto); gate IN-1: tag + plat, langkah wajah MATCH (live 0.99) lalu CHECKLIST; http di nama LAN menampilkan pesan https |
+| `make e2e`                                                                                                            | pass: 41                                                                                                                                                                                                                     |
+| `shellcheck deploy/pc-spbe/tls.sh deploy/pc-spbe/install.sh deploy/pc-spbe/pasang.sh`                                 | pass                                                                                                                                                                                                                         |
+| tablet Galaxy Tab A11 asli                                                                                            | belum: uji lapangan Kamis (T-56)                                                                                                                                                                                             |
+
+**3. Needed from you**
+
+- [ ] Uji di tablet asli (T-56).
+
+**4. Next**
+
+- Uji lapangan Kamis 2026-12-17 dengan kamera tablet.
+
+**Decisions**
+
+- HTTPS lewat proxy Node kecil + CA openssl, bukan Caddy: tanpa paket baru, bisa dites di laptop dan CI, sertifikat diperbarui sendiri saat alamat PC berubah (saat layanan start).
+
+## 2026-12-14 · deploy · kode aktivasi salah atau kosong ditanya ulang, installer tidak berhenti (T-55)
+
+**1. Result**
+
+- `deploy/pc-spbe/aktivasi.sh` membungkus `python -m agen aktivasi` di `deploy/pc-spbe/install.sh`: kode kosong ditanya ulang tanpa panggilan server, kode ditolak server ditanya ulang (maks 5 kali, lalu berhenti dengan pesan server), server tidak terjangkau ditawari "Coba lagi? [Y/n]". Penolakan lain (kode terpakai, 429, 503) tetap berhenti.
+- Tanpa terminal perilaku tetap: installer berhenti sebelum bertanya.
+- Docs: deploy/pc-spbe/README.md (langkah 3), TODO T-55 (sisa traceback di repo agen-lokasi).
+
+**2. Tests**
+
+| Check                                                                  | Result                                         |
+| ---------------------------------------------------------------------- | ---------------------------------------------- |
+| `cd edge && uv run pytest tests/test_aktivasi.py tests/test_pasang.py` | pass: 8 (6 baru, agen-lokasi ditiru skrip)     |
+| `shellcheck deploy/pc-spbe/aktivasi.sh deploy/pc-spbe/install.sh`      | pass                                           |
+| aktivasi sungguhan di PC/VM Ubuntu                                     | not run: butuh root, agen-lokasi dan kode asli |
+
+**3. Needed from you**
+
+- [ ] Saat memasang PC SPBE berikutnya: ketik kode kosong lalu kode salah, cek installer bertanya ulang.
+
+**4. Next**
+
+- T-55 sisa: pesan bersih untuk traceback di agen-lokasi.
+
+## 2026-12-14 · deploy · installer PC SPBE pakai menu pilihan, bahasa awam, ringkasan rapi
+
+**1. Result**
+
+- `deploy/pc-spbe/pasang.sh`: tiap pertanyaan berpilihan jadi menu panah atas/bawah + Enter (alat: "Belum ada alat (simulasi)" / "Isi alamat IP" / "Sama dengan jalur sebelumnya"; kamera: "Belum ada" / "Kamera RTSP (isi URL)" / "Webcam USB (isi nomor)"; cek sambungan gagal, pakai config lama, lanjut memasang). Tanpa terminal (tes, jawaban di-pipe) menu jadi pilihan bernomor.
+- Empat langkah berjudul ("Langkah 1/4: Server" sampai langkah 4), kalimat tanya untuk orang awam (nomor relay/input dijelaskan "Relay 1" dan "DI1" = 0), alat simulasi tidak ditanya nomornya.
+- Ringkasan per jalur (RFID, palang & loop, kamera plat, kamera wajah) menggantikan YAML mentah; `--hanya-config` juga menampilkannya.
+- Keluaran installer agen-lokasi (pip, pesan aktivasi yang menyesatkan) masuk berkas log pasang-pc-spbe-agen.log di /var/log; layar cuma satu baris, ekor log kalau gagal. Installer spbe-gate tetap di layar karena menanyakan kode aktivasi dan Developer.
+- Docs: deploy/pc-spbe/README.md.
+
+**2. Tests**
+
+| Check                                                     | Result                                                       |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| `cd edge && uv run pytest tests/test_pasang.py`           | pass: 2 (jawaban bernomor, ringkasan dicek)                  |
+| `shellcheck deploy/pc-spbe/pasang.sh`                     | pass                                                         |
+| `make check-comments check-docs`                          | pass                                                         |
+| `--hanya-config` di pseudo-terminal dengan tombol panah   | pass: menu terlipat jadi satu baris jawaban, ringkasan benar |
+| alur penuh sebagai root (langkah 1, 3, 4) di PC/VM Ubuntu | not run: butuh root dan Linux                                |
+
+**3. Needed from you**
+
+- [ ] Jalankan bundel baru di PC SPBE atau VM sampai langkah 3 lalu pilih Batal, cek tampilannya.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-14 · web + edge · logbook per kunjungan, catatan wajib saat buka palang dengan cek gagal
+
+**1. Result**
+
+- Logbook: satu baris per kunjungan (plat, perusahaan, awak, jam masuk, jam keluar atau "-", durasi, status Di dalam / Selesai / Dibatalkan / Menunggu lewat, tanda "Izin manual"); judul "X kunjungan · Y di dalam · Z selesai"; kunjungan ikut hari masuk dan hari keluarnya.
+- Logbook: attempt yang tidak jadi kunjungan (ditolak, mundur, masih di gate) di tabel terpisah "Tidak jadi masuk atau keluar"; _Langkah_ kini dialog berisi langkah masuk lalu keluar.
+- `GET /api/logbook` kini `{visits, attempts}` (`apps/web/src/server/logbook.ts`, tipe di `apps/web/src/lib/logbook.ts`).
+- Gate: catatan checklist wajib bila palang dibuka dengan cek gagal ("Buka palang" mati, petunjuk merah); edge menolak tanpa catatan dengan 422 `NOTES_REQUIRED` (`edge/spbe_edge/orchestrator/controller.py`).
+- Docs: README (repo map), STATUS (Gate, Logbook), SPEC-EDGE (§4.1 CHECKLIST, tabel API), CLAUDE.md (spec e2e yang perlu DB).
+
+**2. Tests**
+
+| Check                                                                                                         | Result                                                                                        |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `make test`                                                                                                   | pass kecuali `packages/core/src/http/ssrf.test.ts` (DNS sandbox, sudah dikenal): 357 dari 358 |
+| `make fmt-check lint typecheck dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                                          |
+| `make test-web-db`                                                                                            | pass: 84                                                                                      |
+| `make test-edge`                                                                                              | pass: 395, 11 skipped                                                                         |
+| `make e2e`                                                                                                    | pass: 41                                                                                      |
+
+**3. Needed from you**
+
+- [ ] Cek di tablet: Logbook (dua tabel, dialog Langkah) dan catatan wajib di checklist Gate.
+
+**4. Next**
+
+- T-11 ekspor Logbook (CSV/PDF) dari tabel per kunjungan.
+
+**Decisions**
+
+- Kunjungan tampil di hari masuk dan di hari keluarnya, supaya yang menginap tetap tercatat di hari keluar.
+- Attempt tanpa kunjungan dari lajur keluar (mis. `NO_OPEN_VISIT`) ikut tabel kedua, judulnya "Tidak jadi masuk atau keluar".
+- "Menunggu lewat" = kunjungan yang attempt terakhirnya belum berakhir (palang terbuka, loop belum kosong).
+
+## 2026-12-14 · web · perbaikan UI dari uji di PC SPBE (modal, dropdown, plat, lajur, logbook)
+
+**1. Result**
+
+- Semua modal tambah/ubah: Batal (merah) dan Simpan satu baris, masing-masing setengah lebar; `FormDialog` kini memegang tombol simpan (`submitLabel`, `canSubmit`). Modal konfirmasi ikut 50/50.
+- Dropdown di seluruh app: panah sendiri berjarak dari tepi kanan (`appearance: none`).
+- Plat kendaraan (form Kendaraan dan plat manual panel simulasi Gate): kapital saat diketik, maks. 11 karakter, pola 1-2 huruf / 1-4 angka / 0-3 huruf; salah = kolom merah dan penjelasan; route `POST /api/vehicles` menolak `BAD_PLATE` sebelum normalisasi edge.
+- Gate: tab dan panel lajur IN hijau, OUT kuning tua; buka palang dengan pemeriksaan yang tidak lolos minta konfirmasi (daftar yang gagal + catatan, "Ya, buka palang").
+- Logbook: awak kosong tampil "–" dan "Tanpa awak terdaftar".
+- Docs: README (Web), STATUS, SPEC-EDGE (/vehicles).
+
+**2. Tests**
+
+| Check                                                                                          | Result                                                                                        |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `make check`                                                                                   | pass kecuali `packages/core/src/http/ssrf.test.ts` (DNS sandbox, sudah dikenal): 349 dari 350 |
+| `make dup-check check-docs check-comments check-workflows check-env-example ai-lint web-build` | pass                                                                                          |
+| `make test-web-db`                                                                             | pass: 81                                                                                      |
+| `make e2e`                                                                                     | pass: 39                                                                                      |
+
+**3. Needed from you**
+
+- [ ] Cek tampilan di tablet gate (terang dan gelap): modal, dropdown, warna lajur, modal buka palang.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-14 · deploy · pasang PC SPBE dengan satu perintah dari bundel (T-53 sebagian)
+
+**1. Result**
+
+- `deploy/pc-spbe/pasang.sh`: tanya server, jumlah jalur IN/OUT, dan per jalur RFID reader, modul IO, kamera ANPR dan wajah (IP/URL atau `sim`, cek TCP 3 detik, ulangi atau pakai saja), tulis config dari templat, ringkasan (sandi kamera disamarkan), lalu jalankan installer agen-lokasi (dilewati bila versi dan server sama) dan `deploy/pc-spbe/install.sh --config`. Jalan ulang menawarkan config yang terpasang.
+- `deploy/pc-spbe/bundle.sh`: satu berkas .run (kepala shell + tar.gz) atau tar.gz berisi spbe-gate HEAD, agen-lokasi cabang main, model ONNX, pasang.sh di atas, VERSI, SHA256SUMS; `deploy/pc-spbe/install.sh` membaca versi dari berkas .versi di bundel.
+- Docs: deploy/pc-spbe/README.md (jalur satu perintah dulu, manual jadi cadangan), README, TODO (T-53).
+
+**2. Tests**
+
+| Check                                                       | Result                                                                                                                                             |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                            | pass: 406 (2 tes baru `edge/tests/test_pasang.py`)                                                                                                 |
+| `shellcheck deploy/pc-spbe/*.sh`                            | pass                                                                                                                                               |
+| bundel di VM Ubuntu 24.04 arm64 baru, semua perangkat `sim` | pass sampai kode aktivasi (agen-lokasi terpasang, config sah, PC belum diaktivasi: exit 1); jalan ulang: config dipakai lagi, agen-lokasi dilewati |
+| build aplikasi, layanan, Developer pertama lewat bundel     | not run: tanpa kode aktivasi                                                                                                                       |
+
+**3. Needed from you**
+
+- [ ] Coba bundel di PC SPBE asli dengan kode aktivasi dari halaman Bengkel.
+
+**4. Next**
+
+- Unduh bundel lewat `curl` dari server kita (T-53).
+
+## 2026-12-14 · web · header menampilkan kode SPBE dari DB, bukan "SPBE-DEMO"
+
+**1. Result**
+
+- Menu samping dan judul halaman menampilkan kode site edge ini dari tabel `sites` (nama site saat kursor di atasnya), lewat field `site` di jawaban /api/auth/me; sebelum aktivasi tertulis "Belum aktivasi", bukan error.
+- Teks tetap "SPBE-DEMO" (kunci shell.site) dihapus dari messages id dan en.
+- Docs: SPEC-EDGE (isi jawaban /auth/me).
+
+**2. Tests**
+
+| Check              | Result                                   |
+| ------------------ | ---------------------------------------- |
+| `make test-web-db` | pass: 81 (1 tes baru: tanpa site → null) |
+| `make e2e`         | pass: 39                                 |
+
+**3. Needed from you**
+
+- [ ] Cek header di PC SPBE asli setelah update: harus kode SPBE-nya (mis. UJT52).
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-14 · deploy · installer produksi PC SPBE, Site dan lajur dari aktivasi (T-51)
+
+**1. Result**
+
+- `deploy/pc-spbe/install.sh` memasang SPBE Gate di PC SPBE (Ubuntu 24.04) sebagai layanan systemd `spbe-edge` dan `spbe-web`, aman dijalankan ulang. Keempat temuan T-51: (1) Site + lajur dibuat di DB kosong oleh `python -m spbe_edge.provision`, kode dan nama SPBE dari jawaban aktivasi cloud (loket agen-lokasi `spbe`), lajur dari `lanes` di config; tanya manual hanya bila cloud tidak mengirim; (2) `libatomic1` dipasang; (3) `FACE_TEMPLATE_KEY` di edge.env (/etc/spbe-gate, 0600 root, `EnvironmentFile`), dibuat sekali dan tidak pernah diganti; (4) web dan edge jalan sebagai `spbegate` dan membaca salinan serah-token 0600 miliknya.
+- PostgreSQL lewat peer auth (tanpa sandi), Node/pnpm/uv dipatok versinya dan dicek checksum, `APP_ENV=prod`, `SUPERVISOR_PIN` kosong, Developer pertama ditanya di akhir.
+- Docs: deploy/pc-spbe/README.md (baru), README, TODO (T-51 selesai, T-52 baru, T-27).
+
+**2. Tests**
+
+| Check                                                                                                                                                                                                                                                                                                           | Result                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `make test-edge`                                                                                                                                                                                                                                                                                                | pass: 385, 11 skip (7 tes baru `edge/tests/test_provision.py`) |
+| `shellcheck -S warning deploy/pc-spbe/install.sh`                                                                                                                                                                                                                                                               | pass                                                           |
+| Ujung ke ujung di VM Multipass Ubuntu 24.04 arm64: agen-lokasi install, installer run 1 (berhenti minta isi lajur, exit 3), run 2 (aktivasi ke cloud.localhost lewat gerbang perangkat nginx, SPBE `UJI-T51` dari aktivasi, Site + IN-1/OUT-1, layanan), run 3 ulang (identitas dibaca lagi, Developer DEV-001) | pass                                                           |
+| Di VM: izin /etc/spbe-gate, `tag_check` nyala (0009), web baca status agen, truk masuk IN-1 (RFID + plat + checklist), visit + kendaraan + perusahaan sampai cloud (karantina 0)                                                                                                                                | pass                                                           |
+| Jalur tanya kode/nama manual (cloud lama tanpa `spbe`)                                                                                                                                                                                                                                                          | belum dites ujung ke ujung: cloud lokal sudah versi baru       |
+
+**3. Needed from you**
+
+- [ ] Rilis bpt (identitas SPBE di aktivasi) ke cloud dulu, lalu coba installer di PC SPBE asli (T-52).
+
+**4. Next**
+
+- T-27: rilis siap pakai (tanpa build ~5 menit di PC), backup, TLS.
+
+## 2026-12-14 · edge · tukar tag RFID diblokir bawaan (migrasi 0009)
+
+**1. Result**
+
+- Migrasi 0009 menulis baris `tag_check` hidup di `gate_settings`, jadi setiap PC SPBE baru atau yang naik versi memblokir tag tukaran tanpa disetel. Pilihan Developer yang sudah tersimpan tidak ditimpa; turun ke 0008 hanya menghapus baris tanpa `updated_by`.
+- Docs: FLOW-GATE, SPEC-EDGE, SPEC-DATA, STATUS, TODO (T-46).
+
+**2. Tests**
+
+| Check            | Result                                  |
+| ---------------- | --------------------------------------- |
+| `make test-edge` | pass: 378, 11 skip (1 tes migrasi baru) |
+
+**3. Needed from you**
+
+- Tidak ada.
+
+**Decisions**
+
+- Abel 2026-12-14: saklar Blokir tukar tag RFID selalu nyala bawaan.
+
+## 2026-12-13 · edge · penjaga outbox (T-40, migrasi 0008)
+
+**1. Result**
+
+- Hapus keras di `companies`, `vehicles`, `documents`, `visits`, `overrides` ditolak (trigger `BEFORE DELETE` per statement); data tetap dihapus lunak lewat `deleted_at`.
+- Baris outbox belum terkirim di luar lima jenis kontrak ditolak saat ditulis (CHECK `ck_outbox_unsent_kind`), bukan lagi bikin `GET /v1/outbox/events` 503 untuk semua baris di belakangnya.
+- `outbox_waktu` STABLE (dulu IMMUTABLE).
+- Docs: SPEC-EDGE §8, SPEC-DATA, SPEC-SYNC-BPT, TODO (T-40 selesai).
+
+**2. Tests**
+
+| Check              | Result                                                  |
+| ------------------ | ------------------------------------------------------- |
+| `make test-edge`   | pass: 377, 11 skip (7 tes baru, termasuk turun ke 0007) |
+| `make test-web-db` | pass: 80/80                                             |
+
+**3. Needed from you**
+
+- Tidak ada.
+
+## 2026-12-13 · edge, web · saklar "Blokir tukar tag RFID" (`tag_check`)
+
+**1. Result**
+
+- Saklar baru di Setelan Gate (migrasi 0007, mati bawaan): hidup = tag RFID milik kendaraan lain dari plat yang terbaca jadi HOLD `PLATE_RFID_MISMATCH` walau `enforcement: warn`, bisa diizinkan dengan alasan; mati = flag saja seperti sebelumnya. `RFID_MISSING` tidak terpengaruh.
+- Ditemukan di gladi 2026-12-13: di mode warn truk dengan tag tukaran lolos, hanya diberi tanda.
+- Docs: SPEC-EDGE, SPEC-DATA, STATUS, TODO (T-46).
+
+**2. Tests**
+
+| Check                                                                       | Result                                                                      |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `make test-edge`                                                            | pass: 370, 11 skip (2 tes baru `tag_check`)                                 |
+| `make test-web-db`                                                          | pass: 80/80 (simpan dan baca `tag_check` lewat CHECK migrasi 0007)          |
+| `make test`                                                                 | pass kecuali `packages/core/src/http/ssrf.test.ts` (gagal sejak sebelumnya) |
+| `make fmt-check lint typecheck dup-check check-docs check-comments ai-lint` | pass                                                                        |
+| Layar Setelan Gate di browser                                               | belum dites: tidak menyalakan stack                                         |
+
+**3. Needed from you**
+
+- Putuskan saklar ini nyala atau mati untuk pilot (saran: nyala).
+
+## 2026-12-08 · edge, web · tampilan gate untuk tablet, saklar Gate langsung
+
+**1. Result**
+
+- Latar halaman: truk dengan logo resmi Pertamina (SVG dari Wikimedia Commons "File:Pertamina Logo.svg").
+- Loading: logo PERTA PAS berdenyut seperti bpt (`Loading` di `apps/web/src/components/perta-pas-mark.tsx`, dipakai halaman Gate).
+- Merek: NEXIO diganti PERTA PAS (sidebar, login, judul tab), logo P merah-biru PERTA PAS seperti bpt, juga favicon.
+- Gate: tab IN-1/OUT-1 selebar halaman, detail kendaraan jadi kotak-kotak, tombol kamera di pojok kanan atas gambar kamera.
+- Gate (revisi 2): lajur masuk 3 langkah (Identifikasi, Face ID Driver, Gerbang; checklist APD di langkah Gerbang), kamera tanpa label LIVE/lajur, bingkai hijau/merah sesuai hasil, ikon kamera dicoret saat mati, panel kendaraan setinggi layar; kotak wajah kuning "Mendeteksi..." lalu hijau "Wajah terdeteksi" (edge).
+- Kotak wajah di kamera tanpa tulisan "Siap (live …)"; kartu "Cocok" tanpa skor dan live.
+- Gate: kendaraan selebar halaman, langkah satu baris dengan ikon status, detail di samping kamera, panel simulasi di bawah; baris Dokumen hilang bila cek dokumen mati.
+- Saklar baru `live_gate` ("Alat gate sudah terpasang", migrasi 0006 diubah): mati = menu Gate langsung disembunyikan.
+- Form memakai `method="post"` dan dev mengizinkan 127.0.0.1: sebelumnya di 127.0.0.1 halaman tidak hidup dan PIN terkirim di URL.
+- Saklar mati = hilang di semua layar: lajur kosong membaca saklar ulang tiap 5 detik (OUT tidak lagi menampilkan "Cek keluar"), kolom Dokumen (Logbook, Perusahaan) dan GR/GI (Logbook) ikut saklar.
+- Gate (revisi 3): langkah Face ID merah bila lolos tanpa awak cocok, tombol "Daftarkan wajah driver" di kotak Awak, detail dua kolom tanpa kotak menggantung, checklist sejajar kaki kamera.
+- `make dev`: cache Turbopack dev dimatikan (`turbopackFileSystemCacheForDev: false` di `apps/web/next.config.ts`); cache basi dari sesi sebelumnya bikin tiap tab reload terus-terusan (halaman nyangkut di "Memuat lajur...", status "terputus").
+- Keterangan langkah Kunjungan di OUT: "Kunjungan terbuka" jadi "Cek data masuk".
+- Langkah Gerbang hijau begitu palang buka; tombol Masuk di login tetap mati setelah diklik; form yang memakai `useSubmit` menolak klik kedua selama simpan jalan.
+- Docs: FLOW-GATE, SPEC-EDGE, SPEC-DATA, STATUS, ARCHITECTURE, DOCS-MAP, CLAUDE.md, TODO (T-47, T-49), OPEN_QUESTIONS (#19, #20).
+
+**2. Tests**
+
+| Check                                                   | Result                                                                                                                                                              |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                        | pass: 379 (termasuk lajur kosong ikut saklar)                                                                                                                       |
+| `make test-web-db`                                      | pass: 80/80                                                                                                                                                         |
+| `npx vitest run src/app/logbook`                        | pass: 2 (kolom Logbook ikut saklar)                                                                                                                                 |
+| Playwright lokal 1180x820                               | pass: tombol Masuk mati setelah klik; Logbook dan Perusahaan tanpa kolom Dokumen/GR-GI                                                                              |
+| `make test`                                             | pass kecuali `packages/core/src/http/ssrf.test.ts` (gagal sejak sebelumnya)                                                                                         |
+| `make lint typecheck check-docs`                        | pass                                                                                                                                                                |
+| Playwright lokal 768x1024, 1024x768, 1180x820, 1440x900 | pass: tanpa scroll ke samping, langkah dan detail terbaca                                                                                                           |
+| `make e2e`                                              | pass: 39 (port agen palsu sementara 3198, dikembalikan); tes Supervisor di Aktivasi PC kini mengizinkan 502 karena Gate memanggil edge yang tidak ada di e2e (T-31) |
+
+**3. Needed from you**
+
+- Tes manual di tablet (TODO T-47); PR #21 merged ke `dev`.
+
+## 2026-12-07 · edge, web · gate fokus: cek dokumen, muatan dan cek keluar di balik saklar
+
+**1. Result**
+
+- Mas Samuel: gate fokus ke siapa lewat dan kapan. Tabel `gate_settings` (migrasi 0006): `doc_check`, `cargo_check`, `exit_check`, `kir_check`, tidak ada baris = mati (bawaan).
+- Masuk: RFID + plat → wajah → APD → palang; keluar: RFID + plat → kunjungan terbuka → palang. Kode alur lengkap tetap ada.
+- Developer > Setelan Gate (halaman /developer/setelan-gate, API GET/PUT /api/gate-settings, audit `GATE_SETTINGS`); berlaku untuk kendaraan berikutnya.
+- Menu Dokumen dan Proses disembunyikan selama saklarnya mati; tablet menyembunyikan langkah dokumen dan cek keluar, checklist hanya APD.
+- Halaman Masuk: tombol tidak lagi mati saat Chrome mengisi kode dan PIN otomatis; nilai dibaca dari form saat dikirim, aturan PIN 4-8 angka dicek browser (`apps/web/src/app/login/page.tsx`).
+- KIR (Abel): dimatikan dulu lewat saklar `kir_check`; KIR lewat tanggal tidak ditahan, kolom dan isian KIR di Kendaraan disembunyikan, tanggal tersimpan tetap ada.
+- Docs: FLOW-GATE (diagram aktif + lengkap, draw.io), ARCHITECTURE (diagram cara kerja baru), SPEC-EDGE, SPEC-DATA, STATUS, DOCS-MAP, CLAUDE.md.
+
+**2. Tests**
+
+| Check                                              | Result                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                   | pass: 378 (2 skenario baru `focus_*`, 1 tes saklar KIR)                                                                                                                                                                                                                                                                           |
+| `make test-web-db`                                 | pass: 80/80                                                                                                                                                                                                                                                                                                                       |
+| `make test`                                        | pass kecuali `packages/core/src/http/ssrf.test.ts` (sudah gagal sebelum perubahan ini, DNS lokal)                                                                                                                                                                                                                                 |
+| `make lint typecheck web-build`                    | pass                                                                                                                                                                                                                                                                                                                              |
+| `make e2e`                                         | pass: 39 (port agen palsu 3199 dipakai proses lain, dijalankan di 3198 lalu dikembalikan)                                                                                                                                                                                                                                         |
+| QA lokal di browser (edge + web build, DB sendiri) | pass: saklar mati semua, masuk langsung ke checklist APD lalu palang buka, keluar langsung palang buka, logbook mencatat jam masuk dan keluar; KIR habis: saklar mati lolos ke checklist dan kolom KIR hilang, saklar nyala HOLD `KIR_EXPIRED` dan kolom tampil; migrasi 0006 diturunkan lalu dinaikkan lagi; tanpa error console |
+
+**3. Needed from you**
+
+- Tidak ada.
+
+**4. Next**
+
+- Foto saat override (kolom `photo_ref` ada, belum diisi).
+- Saklar lain yang perlu diatur Developer tanpa ubah kode (mis. `enforcement`).
+
+## 2026-12-01 · edge, web · API lokal ke agen-lokasi berbahasa Inggris
+
+**1. Result**
+
+- Outbox API: `GET /v1/outbox/events?limit=` (`{events}`), `POST /v1/outbox/acks` (`{acknowledged}`), `POST /v1/outbox/resends` (201 `{queued}`); kode `OUTBOX_TOKEN`, `OUTBOX_TOKEN_FILE`, `OUTBOX_KIND`. Dulu serah ambil, tandai, ulang.
+- Agen: web memanggil `GET /v1/agent/status` dan `POST /v1/agent/activation` `{code}` (201); field `activated, name, kind, certificate_expires_at, last_report_at, queue_size, alarms`, galat `{message}`. Route web `POST /api/pc/activation`.
+- Harus naik bareng agen-lokasi versi yang sama (belum ada PC di lapangan, jadi tanpa masa transisi).
+- Docs: README, SPEC-EDGE, SPEC-SYNC-BPT, STATUS.
+
+**2. Tests**
+
+| Check             | Result                                                                                          |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| `make test-edge`  | pass: 372                                                                                       |
+| `make check-docs` | pass                                                                                            |
+| `make -k check`   | lokal gagal hanya di `fmt-check` (berkas lokal) dan `packages/core/src/http/ssrf.test.ts` (DNS) |
+
+**3. Needed from you**
+
+- [ ] Merge bareng agen-lokasi PR bahasa Inggris.
+
+**4. Next**
+
+- PC BPT memakai pola outbox yang sama.
+
+## 2026-12-01 · edge · kirim ulang semua untuk identitas PC baru (PR #19)
+
+**1. Result**
+
+- `POST /serah/v1/ulang` menjalankan `outbox_isi_awal()`: semua baris lima tabel kontrak masuk outbox lagi dengan event_id baru, jawab `{"diantrikan": n}`. agen-lokasi (PR #7) memanggilnya sekali tiap identitas PC berubah (snag 12 gladi 2026-11-20).
+- `test_api_lanes` jalan di jam `SeedClock` (mulai 2026-11-15): SPA dan LO di `edge/tests/fixtures/seed_basic.yaml` habis 2026-11-30, jadi 6 tes gagal sejak 2026-12-01.
+- Docs: SPEC-EDGE.md (Serah, §8 Uplink), SPEC-SYNC-BPT.md (hand-off).
+
+**2. Tests**
+
+| Check              | Result                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `make test-edge`   | pass: 372                                                                                                    |
+| `make test-web-db` | pass                                                                                                         |
+| `make -k check`    | fail di luar perubahan ini: format 3 berkas lokal tak ter-track, `packages/core/src/http/ssrf.test.ts` (DNS) |
+
+**3. Needed from you**
+
+- [ ] Review dan merge PR #19.
+
+**4. Next**
+
+- Uji agen + edge + cloud sekaligus setelah PR #19 dan agen-lokasi PR #7 merge.
+
 ## 2026-11-06 · edge+web · Daftar wajah terpandu ala Face ID (branch feat/guided-face-enroll)
 
 **1. Result**

@@ -28,7 +28,8 @@ from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource
-from spbe_edge.vision.face.crypto import decrypt_template
+from spbe_edge.devices.pushed_source import PushedSource
+from spbe_edge.vision.face.crypto import decrypt_template, encrypt_template
 from spbe_edge.vision.face.preview import FaceSeen
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
@@ -438,9 +439,10 @@ async def test_face_cameras_and_health(api: Api) -> None:
     health = await api.http.get("/api/health")
 
     assert cameras.json() == [
-        {"lane": "IN-1", "on": True, "browser": False}
+        {"lane": "IN-1", "on": True, "tablet": False}
     ]  # OUT-1 has no face camera
-    assert health.json() == {"status": "ok", "db": True, "cameras": {"IN-1": True}}
+    expected = {"status": "ok", "db": True, "cameras": {"IN-1": True}, "io": {}}  # no lanes yet
+    assert health.json() == expected
 
 
 @dataclass
@@ -496,12 +498,12 @@ async def test_a_switched_off_face_camera_refuses_face_test_and_enrollment(
     enroll = await http.post(f"/api/crews/{crew_id}/enroll?lane=IN-1")
     on = await http.put("/api/face/cameras/IN-1", json={"on": True})
 
-    assert off.json() == {"lane": "IN-1", "on": False, "browser": False} and listed.json() == [
+    assert off.json() == {"lane": "IN-1", "on": False, "tablet": False} and listed.json() == [
         off.json()
     ]
     for r in (test, enroll):  # at once, not after waiting 15-20 s for a face
         assert (r.status_code, r.json()["detail"]["reason"]) == (409, "CAMERA_OFF")
-    assert on.json() == {"lane": "IN-1", "on": True, "browser": False} and webcam_api.webcam.on
+    assert on.json() == {"lane": "IN-1", "on": True, "tablet": False} and webcam_api.webcam.on
 
 
 async def test_only_a_real_camera_can_be_switched(api: Api) -> None:
@@ -544,3 +546,62 @@ async def test_the_lane_face_is_the_open_previews_latest_and_null_once_it_closed
     assert (before.status_code, before.json()) == (200, None)
     assert now.json() == {"box": [0.1, 0.2, 0.3, 0.4], "ratio": 1.6, "ok": True, "reason": None}
     assert closed.json() is None and unknown.status_code == 404
+
+
+@pytest.fixture
+async def tablet_api(
+    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[httpx.AsyncClient]:
+    """The API over a real PushedSource, fed through POST /cameras/{lane}/frame."""
+    monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
+    tablet = PushedSource()
+    services = Services(
+        cfg=CFG,
+        sessions=db,
+        face=Scripted(SCRIPT).engine(),
+        cameras=CameraRegistry(lambda _cfg: tablet),
+        face_key=face_key,
+    )
+    transport = httpx.ASGITransport(app=create_app(services))
+    async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
+        yield http
+
+
+async def test_frames_from_the_tablet_feed_the_face_check(
+    tablet_api: httpx.AsyncClient, db: Sessions, face_key: bytes
+) -> None:
+    http = tablet_api
+    url = "/api/cameras/IN-1/frame?device=tablet-0001&seen=false"
+    async with db() as s:  # AMT-002 enrolled (the guided enrollment has its own tests)
+        crew_id = await s.scalar(select(m.Crew.id).where(m.Crew.code == "AMT-002"))
+        assert crew_id is not None
+        vector = np.asarray(A, np.float32).tobytes()
+        s.add(
+            m.FaceTemplate(
+                crew_id=crew_id,
+                model_name="scripted",
+                embedding_enc=encrypt_template(vector, face_key, crew_id),
+            )
+        )
+        await s.commit()
+
+    sending = asyncio.Event()
+
+    async def feed() -> None:  # the tablet sends frames while its face view is open
+        for i in range(200):
+            frame = bytes(cv2.imencode(".png", textured(tag=FACE, seed=i))[1])  # lossless
+            r = await http.post(url, content=frame)
+            assert r.status_code == 204
+            sending.set()
+            await asyncio.sleep(0.01)
+
+    feeding = asyncio.create_task(feed())
+    try:
+        await sending.wait()  # the camera is on once the tablet's first frame is in
+        verify = await http.post("/api/face/verify", json={"lane": "IN-1", "timeout_s": 3})
+        cameras = (await http.get("/api/face/cameras")).json()
+    finally:
+        feeding.cancel()
+
+    assert (verify.json()["reason"], verify.json()["crew"]["code"]) == ("MATCH", "AMT-002")
+    assert cameras == [{"lane": "IN-1", "on": True, "tablet": True}]

@@ -3,6 +3,8 @@
 import type { Facing } from "./browser-camera";
 import { call, LOGIN, send } from "./call";
 import type { Level } from "./features";
+import type { Logbook, LogStep } from "./logbook";
+import type { PcContext } from "./pc";
 
 export { ApiError } from "./call";
 
@@ -15,8 +17,8 @@ export type Staff = { id: string; code: string; name: string; role: StaffRole };
 /** A staff as the Petugas list shows it, with its role's name. */
 export type StaffListed = Staff & { roleName: string };
 
-/** The signed-in staff with its role's name and grants (feature code to level), for the sidebar. */
-export type Me = StaffListed & { grants: Record<string, Level> };
+/** The signed-in staff with its role's name and grants (feature code to level), and this PC's switches and site. */
+export type Me = StaffListed & PcContext & { grants: Record<string, Level> };
 
 export type RoleInfo = {
   code: string;
@@ -71,8 +73,8 @@ export type VerifyResult = {
   frames_used: number;
 };
 
-// on false: switched off (closed), or for browser (the tablet's own camera) not sent from this device; facing: that camera's side
-export type FaceCamera = { lane: string; on: boolean; browser: boolean; facing?: Facing };
+// on false: switched off (closed), or for the tablet's own camera not sent from this device; facing: that camera's side
+export type FaceCamera = { lane: string; on: boolean; tablet: boolean; facing?: Facing };
 
 export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
 
@@ -142,7 +144,7 @@ export type Lane = {
   flags: string[];
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
-};
+} & Omit<PcContext["switches"], "live_gate">; // the optional checks this pass runs: a step left out is not shown
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 
@@ -178,21 +180,6 @@ export type Visit = {
   } | null;
 };
 
-export type LogEntry = {
-  id: string; // the attempt
-  lane: string;
-  direction: "IN" | "OUT";
-  started_at: string;
-  ended_at: string | null;
-  outcome: "PASSED" | "REJECTED" | "ABANDONED" | null; // null: still at the gate
-  flags: string[];
-  plate: string | null;
-  vehicle_type: string | null;
-  visit: Visit | null; // opened (IN) or closed (OUT) by this pass
-};
-
-export type LogStep = { type: string; payload: Record<string, unknown>; ts: string };
-
 export type AnprSource = { id: string; label: string; video: boolean }; // video: can play/pause
 
 export type PlateCapture = {
@@ -204,7 +191,8 @@ export type PlateCapture = {
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
-export type Health = { status: string; db: boolean; cameras: Record<string, boolean> };
+// What the status row reads of /api/health; io: the modbus_tcp IO modules by id, empty without one.
+export type Health = { db: boolean; cameras: Record<string, boolean>; io?: Health["cameras"] };
 
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
@@ -321,7 +309,7 @@ export const edge = {
     id: string,
     body: { samples: QcSample[]; agent_rep_name: string; signature_png: string },
   ) => call<Visit>(`/visits/${id}/qc`, send("POST", body)),
-  logbook: (day: string) => call<LogEntry[]>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
+  logbook: (day: string) => call<Logbook>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
   logbookSteps: (attempt: string) => call<LogStep[]>(`/logbook/${attempt}`),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) =>

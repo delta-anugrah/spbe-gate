@@ -57,7 +57,7 @@ function DeviceHole({ camera }: { camera: FaceCamera }) {
 /** The crew's own face, round and mirrored like a phone's front camera. */
 function Hole({ camera }: { camera: FaceCamera | null }) {
   const t = useTranslations("camera");
-  if (camera?.browser)
+  if (camera?.tablet)
     return (
       <div className="face-hole">
         <DeviceHole camera={camera} />

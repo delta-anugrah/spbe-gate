@@ -1,0 +1,179 @@
+# Installing a PC SPBE (production)
+
+## One command (bundle)
+
+On a build machine with both repos and `edge/models/minifasnet_fused.onnx` (`make models`):
+
+```bash
+deploy/pc-spbe/bundle.sh ../agen-lokasi setup-pc-spbe.run
+```
+
+The bundle holds this repo's HEAD (`git archive`), agen-lokasi's `origin/main`, the ONNX models (checked or
+downloaded by `tools/models.py`), `pasang.sh` on top, a `VERSI` stamp and `SHA256SUMS`. A `.run` output is one
+self-unpacking file (a shell header, then the tar.gz); it unpacks into a new `/var/tmp/setup-pc-spbe.*` folder and
+runs `pasang.sh` there. Copy it to the PC (USB or `scp`), then:
+
+```bash
+sudo bash setup-pc-spbe.run
+```
+
+A `.tar.gz` output is the plain archive: `tar xzf setup-pc-spbe.tar.gz && cd setup-pc-spbe-*/ && sudo ./pasang.sh`.
+
+`pasang.sh` checks `SHA256SUMS`, then walks through four steps (`Langkah 1/4` to `4/4`). Every question with fixed
+answers is a menu (arrow keys up/down, then Enter; the first entry is the default); numbers and addresses are typed,
+with the default in square brackets.
+
+1. Server: the device server (default `https://device-bptauto.smagri.id`, or the one agen-lokasi already has).
+2. Lanes: how many IN and OUT lanes (1 and 1), then per lane:
+   - RFID reader and IO module (barrier and loop): a menu "Belum ada alat (simulasi)" / "Isi alamat IP", plus "Sama
+     dengan jalur sebelumnya (IP:port)" first once an earlier lane named a real one (it shares that reader or module
+     on the next antenna or relay). A typed IP asks the port (8888 for RFID, 502 for the IO module) and gets a
+     3-second TCP check; when it fails, a menu asks to type it again or keep it (the device is switched on later). A
+     new IO module asks its Modbus unit id (default 1). A real reader asks its antenna plug (ANT1 = 1); a real module
+     asks the barrier relay and loop input numbers, counted from 0 ("Relay 1" and "DI1" on the module = 0). A
+     simulated device asks no numbers.
+   - The plate (ANPR) camera and, on IN lanes, the driver's face camera: a menu "Belum ada" / "Kamera RTSP (isi
+     URL)" / "Webcam USB (isi nomor)". The face camera's menu starts with "Kamera tablet (kamera depan tablet)", the
+     default (Abel 2026-12-14): the gate keeper's tablet sends its front camera's frames to the edge (`driver:
+tablet`, see "Tablet camera and HTTPS" below). An RTSP URL must start with `rtsp://` and gets the same TCP check
+     (port 554 unless the URL names one).
+3. Check: the server and a plain summary per lane (RFID, barrier and loop, plate camera, face camera; camera
+   passwords hidden), then "Ya, pasang sekarang" / "Batal".
+4. Install: agen-lokasi, then spbe-gate.
+
+It writes the config from `edge/config.example.yaml` with those lanes and devices (a simulated ANPR camera reads the
+empty folder `/opt/spbe-gate/kamera-sim`; no face camera means no face check on that lane). The summary reads the
+YAML with PyYAML (the installed edge's Python on a rerun, else `python3`) and falls back to the raw `lanes` and
+`devices` text without it. Then it runs agen-lokasi's `install.sh --url <server> --spbe` (skipped when the same
+agen-lokasi version and server are already installed) with its output in `/var/log/pasang-pc-spbe-agen.log` (one
+line on screen; the log's last lines on failure), and `install.sh --config <the new config>` below on screen, which
+asks the activation code and the first Developer. It ends with the services' status, the activation and the
+tablet's address. A rerun on an installed PC shows the installed lanes and offers to keep them. The activation code
+and PIN are typed into agen-lokasi's and the web app's own prompts; neither is logged to a file.
+
+Without a terminal (piped answers, as in the test) each menu prints numbered choices and reads the number (empty =
+1).
+
+The PC still needs internet during the install (apt, nodejs.org, GitHub for uv, PyPI, npm): the app is built on the
+PC, as below. Before going on site, get an activation code from the cloud's Bengkel page.
+
+`./pasang.sh --hanya-config <file>` only asks the lanes, writes the config to `<file>` and shows the summary (no root,
+nothing installed; tested by `edge/tests/test_pasang.py`).
+
+## Manual (fallback)
+
+`install.sh` installs SPBE Gate on a PC SPBE (Ubuntu 24.04, x86_64 or arm64) as systemd services. It runs as root from
+a copy of this repo, after agen-lokasi, and is safe to run again (an update is the same command on a newer copy). It
+rebuilds the app from scratch on every run, with `spbe-edge` and `spbe-web` stopped meanwhile (about 5 minutes, the
+gate closed): update outside operating hours.
+
+## Before you start
+
+- agen-lokasi installed as a PC SPBE: `sudo ./install.sh --url https://perangkat.<domain> --spbe` in its repo.
+- An activation code for this PC from the cloud's Bengkel page (Tambah PC on the SPBE's card).
+- `edge/models/minifasnet_fused.onnx` in this copy (made with `make models` on a build machine; the other models are
+  downloaded and checksum-verified by the installer, or taken from the copy when already there, as in a bundle).
+- Internet access for apt, nodejs.org, GitHub (uv), PyPI and the npm registry.
+
+## Steps
+
+1. `sudo deploy/pc-spbe/install.sh`. The first run installs the system packages, Node, pnpm and uv, copies `edge/config.example.yaml`
+   to `/etc/spbe-gate/config.yaml` and stops (exit 3).
+2. Fill in `lanes` and `devices` there: each gate lane with its RFID reader antenna, ANPR and face cameras and IO
+   module. Nothing else: the SPBE comes from the activation.
+3. `sudo deploy/pc-spbe/install.sh` again. It asks for the activation code when the PC is not activated yet, takes the
+   SPBE's kode and nama from the cloud's activation answer (agen-lokasi's loket, `spbe` in `/v1/agent/status`), makes
+   the Site and the config's lanes in the empty DB, starts `spbe-edge` and `spbe-web`, and asks for the first
+   Developer's name and PIN. Only when the cloud sent no SPBE (an older cloud) does it ask for the kode and nama; they
+   can also be given as `--kode <kode> --nama <nama>`. `--config <file>` installs a prepared config instead of step 2.
+   The activation (`aktivasi.sh` around agen-lokasi's `python -m agen aktivasi`) asks again after an empty code, after
+   a code the server refuses (at most 5 times, then it stops with the server's message) and, on Enter, after the
+   server could not be reached; any other refusal stops the installer. Without a terminal it stops before asking.
+
+The tablet opens `https://<PC address>:8443/` (or `http://<PC address>:8010/`, without the tablet camera).
+
+## Tablet camera and HTTPS
+
+Chrome on Android opens the camera only on a secure page, so the installer also runs `spbe-tls` (`deploy/pc-spbe/spbe-tls.service`):
+
+- `deploy/pc-spbe/tls.sh` (as root, before every start) makes the PC's own CA once in `/etc/spbe-gate/tls` (kept: the
+  tablet trusts it once) and a server certificate for the PC's current addresses (`hostname -I`, its host name,
+  `<host>.local`), renewed when they change or it nears its end (825 days). An address that changes while the service
+  runs needs `sudo systemctl restart spbe-tls`: give the PC a fixed address or a DHCP reservation.
+- `apps/web/tools/tls-proxy.ts` (Node, standard library only) serves `https://<PC>:8443/` in front of the web app on
+  8010, telling it `x-forwarded-proto: https` and the client address (the session cookie is then marked Secure), and a
+  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 stays open over http.
+
+Once per tablet (Samsung Galaxy Tab A11, Chrome):
+
+1. Open `http://<PC address>:8009/` and tap "Unduh sertifikat".
+2. Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat > Sertifikat CA
+   (other Android: Setelan > Keamanan > Enkripsi & kredensial > Pasang sertifikat > Sertifikat CA), "Tetap pasang",
+   the screen PIN, then `spbe-gate-ca.crt` from Downloads.
+3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
+   on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
+
+Risk: the tablet camera is RGB only, with no infrared, so anti-spoofing rests on MiniFASNet alone; a good photo or
+screen held up to it is a real risk. The Kajian recommends an RGB+IR camera for production (`rtsp` or a dedicated
+face terminal).
+
+## Check an installed PC
+
+`sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
+check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
+the edge's database, face cameras and IO modules (`/api/health`), the HTTPS certificate covering each IPv4 address,
+`https://<PC>:8443/` and the CA page, the NTP clock, and the root disk under 90 %. Each GAGAL line says what to do. It
+exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
+open), so the tablet's own camera is checked by walking the flow on the tablet. The
+installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
+
+## Barrier and loop (IO module, Modbus TCP)
+
+Any Modbus TCP IO module works (Advantech ADAM-6000, Waveshare, ...): the edge writes one coil (function 05) to open
+the barrier and reads one discrete input (function 02) for the loop detector.
+
+1. Wire the barrier controller's "open" contact to a relay output and the loop detector's presence output to a
+   digital input. Give the module a fixed IP on the gate LAN and note its Modbus unit (slave) id (often 1; some
+   modules ignore it).
+2. In `/etc/spbe-gate/config.yaml`: the module under `devices.io_modules` with `driver: modbus_tcp`, its `host`,
+   `port` (502) and `unit`; per lane `io: { module: <id>, barrier_coil: <relay>, loop_input: <input> }`. Numbers are
+   Modbus addresses from 0: a module whose labels start at 1 ("Relay 1", "DI1") means 0. The relay is pulsed for
+   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself.
+3. Check it before trucks come (`spbe-edge` may keep running; stand on or drive over the loop while `--watch` runs):
+
+   ```bash
+   cd /opt/spbe-gate/app/edge
+   sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --watch
+   sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1
+   ```
+
+   A wrong relay or input number shows as the wrong barrier opening or a loop that never changes; fix the config and
+   check again. Then `sudo systemctl restart spbe-edge`.
+
+While the module is unreachable the tablet's status row shows "Palang & loop" down, `/api/health` lists it under `io`,
+the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
+IO module keeps `driver: sim`: the lane is then driven by hand only.
+
+## What it sets up
+
+| Where                                     | What                                                                                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                      |
+| `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                |
+| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (0.0.0.0:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                              |
+| `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                    |
+| PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere                                                                                                                       |
+| `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG` |
+| `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                           |
+| `/etc/spbe-gate/serah-token`              | 0600 `spbegate`, a copy of agen-lokasi's `/etc/perta-pas/serah-token` for the hand-off and the Aktivasi PC screen; run the installer again after rotating it                                                 |
+| `/var/lib/spbe-gate/data`                 | QC signatures                                                                                                                                                                                                |
+
+The Site and lanes come from `python -m spbe_edge.provision` (edge/spbe_edge/provision.py): a rerun updates the Site,
+soft-deletes a lane taken out of the config and restores one put back; a DB holding another SPBE is refused, and so is
+a PC already installed for another SPBE. An unfilled config (still the template), the activation and the SPBE are
+checked before the running services are stopped, so such a refusal leaves the gate as it was; an invalid config, a
+failed build or a failed migration leaves it stopped.
+
+## Back up
+
+`/etc/spbe-gate` (above all `FACE_TEMPLATE_KEY`: without it the enrolled faces cannot be read) and the `spbe_edge` DB.

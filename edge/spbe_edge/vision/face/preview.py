@@ -13,7 +13,7 @@ class FaceSeen:
     box: tuple[float, float, float, float] | None  # x, y, w, h as shares of the frame
     ratio: float  # frame width / height: the tablet fits the box to the picture it shows
     ok: bool  # good enough to enroll or verify
-    reason: str | None  # why not: NO_FACE, a quality reason or NOT_LIVE
+    reason: str | None  # why not: NO_FACE, a quality reason or DETECTING (liveness not passed)
 
 
 def seen(img: Image, a: FrameAnalysis, cfg: FaceConfig) -> FaceSeen:
@@ -22,5 +22,6 @@ def seen(img: Image, a: FrameAnalysis, cfg: FaceConfig) -> FaceSeen:
         return FaceSeen(None, w / h, False, "NO_FACE")
     x, y, bw, bh = a.face.bbox
     ok = a.valid and a.live >= cfg.live_threshold
-    reason = None if ok else (a.quality and a.quality.reason) or "NOT_LIVE"
+    # no liveness verdict on the crew's screen: it reads as still detecting (Abel 2026-12-08)
+    reason = None if ok else (a.quality and a.quality.reason) or "DETECTING"
     return FaceSeen((x / w, y / h, bw / w, bh / h), w / h, ok, reason)

@@ -201,6 +201,21 @@ class AuditAkses(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
 
 
+GATE_SWITCHES = ("doc_check", "cargo_check", "exit_check", "kir_check", "live_gate", "tag_check")
+
+
+class GateSetting(Base):
+    """A Developer's switch for an optional gate check; no row reads as off (migration 0006)."""
+
+    __tablename__ = "gate_settings"
+    __table_args__ = (one_of("key", *GATE_SWITCHES),)
+
+    key: Mapped[str] = mapped_column(primary_key=True)
+    enabled: Mapped[bool]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
 class User(Entity):
     __tablename__ = "users"
 
@@ -370,7 +385,15 @@ class DeviceHeartbeat(Entity):
 
 class Outbox(Base):
     __tablename__ = "outbox"
-    __table_args__ = (Index("ix_outbox_unsent", "seq", postgresql_where=text("sent_at IS NULL")),)
+    __table_args__ = (
+        Index("ix_outbox_unsent", "seq", postgresql_where=text("sent_at IS NULL")),
+        # migration 0008: only the five contract kinds may wait to be sent
+        CheckConstraint(
+            "sent_at IS NOT NULL OR kind IN "
+            "('companies', 'vehicles', 'documents', 'visits', 'overrides')",
+            name="unsent_kind",
+        ),
+    )
 
     event_id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
     kind: Mapped[str]

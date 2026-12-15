@@ -10,6 +10,7 @@ import { DAY, TIME, WEEKDAY } from "@/lib/format";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { usePoll } from "@/lib/use-poll";
 
+import { PertaPasMark } from "./perta-pas-mark";
 import { ThemeToggle } from "./theme-toggle";
 import { GROUPS, mayOpen, type View, VIEWS } from "./views";
 
@@ -66,18 +67,32 @@ function useFold(): [boolean, () => void] {
   return [folded, toggle];
 }
 
-function Brand({ folded, onFold }: { folded: boolean; onFold: () => void }) {
+/** This edge's site code, empty until the staff is known, the fallback before the PC is activated. */
+function useSiteCode(staff: Me | null): string {
   const t = useTranslations("shell");
+  if (staff === null) return "";
+  return staff.site?.code ?? t("noSite");
+}
+
+interface BrandProps {
+  folded: boolean;
+  onFold: () => void;
+  staff: Me | null;
+}
+
+function Brand({ folded, onFold, staff }: BrandProps) {
+  const t = useTranslations("shell");
+  const site = useSiteCode(staff);
   const action = t(folded ? "unfold" : "fold");
   return (
     <div className="brand">
       <span className="logo" aria-hidden="true">
-        {t("logo")}
+        <PertaPasMark />
       </span>
       <span className="brand-name">
         <span className="brand-maker">{t("maker")}</span>
         <b>{t("app")}</b>
-        <span>{t("site")}</span>
+        <span title={staff?.site?.name}>{site}</span>
       </span>
       <button
         type="button"
@@ -109,7 +124,7 @@ function Sidebar({ view, folded, onFold, staff }: SidebarProps) {
   return (
     // Plain <a>: a full page load closes the camera stream of the page being left.
     <nav className="sidebar" aria-label={t("pages")}>
-      <Brand folded={folded} onFold={onFold} />
+      <Brand folded={folded} onFold={onFold} staff={staff} />
       {GROUPS.map((group) => {
         const views = VIEWS.filter((v) => v.group === group && staff !== null && mayOpen(staff, v));
         if (views.length === 0) return null;
@@ -187,11 +202,13 @@ function StatusRow({ staff }: { staff: Me | null }) {
   const t = useTranslations("shell");
   const [health] = usePoll(edge.health, HEALTH_POLL_MS);
   const camerasOk = health !== null && Object.values(health.cameras).every(Boolean);
+  const io = Object.values(health?.io ?? {}); // empty: no modbus_tcp module, nothing to show
   return (
     <div className="status-row">
       <span className="statuses">
         <Status ok={health?.db === true} label={t("database")} />
         <Status ok={camerasOk} label={t("faceCamera")} />
+        {io.length > 0 && <Status ok={io.every(Boolean)} label={t("ioModule")} />}
       </span>
       <Clock />
       <ThemeToggle />
@@ -209,13 +226,19 @@ interface HeaderProps {
 
 function Header({ view, title, subtitle, staff }: HeaderProps) {
   const t = useTranslations("shell");
+  const site = useSiteCode(staff);
   const group = VIEWS.find((v) => v.id === view)?.group;
   return (
     <header className="topbar">
       <div className="title">
-        <span className="eyebrow">
-          {t("site")}
-          {group !== undefined && <> · {t(`groups.${group}`)}</>}
+        <span className="eyebrow" title={staff?.site?.name}>
+          {site}
+          {group !== undefined && (
+            <>
+              {site && " · "}
+              {t(`groups.${group}`)}
+            </>
+          )}
         </span>
         <h1>{title}</h1>
         <span className="muted">{subtitle}</span>

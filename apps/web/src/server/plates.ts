@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { plateOk } from "../lib/plate";
 import { processUrl } from "./config";
 import { HTTP, Problem } from "./http";
 
@@ -18,3 +19,7 @@ export const normalizePlate: NormalizePlate = async (text) => {
   if (!res?.ok) throw new Problem(HTTP.BAD_GATEWAY, "PROCESS_DOWN");
   return PLATE.parse(await res.json());
 };
+
+/** A plate typed into a form: the Indonesian pattern within PLATE_MAX first (the edge also corrects OCR misreads), then the edge's rules. */
+export const normalizeTypedPlate: NormalizePlate = (text) =>
+  plateOk(text) ? normalizePlate(text) : Promise.resolve(null);

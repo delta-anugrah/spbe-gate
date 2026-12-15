@@ -5,8 +5,6 @@ import { useTranslations } from "next-intl";
 import type { Lane } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
-const SCORE_DIGITS = 2;
-
 /** Over the face camera: what the crew must do, then the face check's result. */
 export function FaceVerdict({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
@@ -19,14 +17,6 @@ export function FaceVerdict({ lane }: { lane: Lane }) {
     <div className={`verdict ${crew ? "ok" : "bad"}`} role="status">
       <strong>{crew ? t("match", { name: crew.name }) : reason(f.reason)}</strong>
       {crew && <span>{crew.code}</span>}
-      {f.reason !== "NO_CANDIDATES" && (
-        <span>
-          {t("faceScores", {
-            score: f.score.toFixed(SCORE_DIGITS),
-            live: f.live.toFixed(SCORE_DIGITS),
-          })}
-        </span>
-      )}
     </div>
   );
 }

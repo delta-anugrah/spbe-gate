@@ -77,9 +77,9 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 ## M7 — Driver hardware
 
 - [ ] rtsp.py grabber + reconnect + test dengan stream lokal (mediamtx di docker)
-- [ ] modbus_tcp.py (pymodbus) + test terhadap pymodbus server simulator
+- [x] io_modbus.py (klien Modbus TCP asyncio, tanpa pymodbus) + test terhadap server Modbus palsu di 127.0.0.1; dipasang saat runtime untuk lajur dengan IO module `modbus_tcp`
 - [ ] chainway_ur4.py: adapter + TODO protokol; fake socket test. **Berhenti dan tanya** jika SDK/protokol belum ada di vendor/chainway/.
-- [ ] /api/health menampilkan status per device
+- [ ] /api/health menampilkan status per device (IO module `modbus_tcp` dan kamera wajah sudah; RFID belum)
       **DoD**: edge bisa start dengan campuran driver real (kamera RTSP lokal) + sim.
 
 ## M8 — Sync edge
@@ -106,12 +106,13 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 
 ## M11 — Hardening & deploy
 
-- [ ] deploy/docker-compose.edge.yml (prod) + systemd unit alternatif
+- [x] systemd unit + installer PC SPBE: `deploy/pc-spbe` (T-51)
 - [ ] Backup Postgres edge harian, rotasi frames
-- [ ] TLS, secret via env, key wajah tidak pernah di repo
+- [x] Secret via env, key wajah tidak pernah di repo (edge.env 0600 di /etc/spbe-gate, T-51)
+- [ ] TLS
 - [ ] Prometheus metrics (/metrics): latensi tiap state, HOLD rate, outbox lag
-- [ ] Runbook docs/RUNBOOK.md: install site baru, ganti tag, re-enroll, troubleshooting palang
-      **DoD**: install bersih di mesin baru dengan satu skrip; runbook dicoba ulang.
+- [ ] Runbook docs/RUNBOOK.md (install site baru sudah di `deploy/pc-spbe/README.md`): ganti tag, re-enroll, troubleshooting palang
+      **DoD**: install bersih di mesin baru dengan satu skrip (ada: `deploy/pc-spbe/install.sh`, dicoba di VM 2026-12-14; rilis tanpa build di PC belum, T-27); runbook dicoba ulang.
 
 ## Fase 3 (nanti)
 

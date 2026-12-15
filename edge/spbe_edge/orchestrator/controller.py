@@ -11,6 +11,7 @@ import copy
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, TypeVar
@@ -83,6 +84,7 @@ from spbe_edge.topics import (
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 TICK_S = 0.5  # how soon a timeout comes due
+SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
 log = logging.getLogger(__name__)
 Event = Callable[[LaneIn, datetime], list[Effect]]
 Check = Callable[[LaneIn], None]
@@ -122,6 +124,7 @@ class LaneController:
         self._shown: LaneSnapshot | None = None
         self._stuck_told = False
         self._handling = 0  # bus events and ticks in hand
+        self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
 
     @property
     def busy(self) -> bool:
@@ -172,6 +175,14 @@ class LaneController:
     async def checklist(
         self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None, notes: str | None
     ) -> None:
+        """The gate keeper's checklist; opening the barrier despite failed checks needs a note."""
+
+        def check(m: LaneIn) -> None:
+            _in(State.CHECKLIST, "NOT_AT_CHECKLIST")(m)
+            opens = m.checklist_opens(apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok)
+            if opens and m.failed_checks() and not (notes or "").strip():
+                raise Refused(422, "NOTES_REQUIRED")
+
         async def save(s: AsyncSession) -> None:
             row = Checklist(
                 attempt_id=self.attempt_id,
@@ -184,7 +195,7 @@ class LaneController:
 
         await self.act(
             lambda m, now: m.checklist(now, apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok),
-            _in(State.CHECKLIST, "NOT_AT_CHECKLIST"),
+            check,
             save,
         )
 
@@ -250,6 +261,7 @@ class LaneController:
     async def tick(self) -> None:
         """Timeouts that came due; BARRIER_STUCK once if the vehicle stays on the loop too long."""
         await self.act(lambda m, now: [])
+        await self._idle_switches()
         m, now = self.machine, self.clock.now()
         late = timedelta(seconds=self.cfg.timeouts.passing_s)
         if m.state is State.PASSING and m.since and now - m.since >= late and not self._stuck_told:
@@ -375,6 +387,7 @@ class LaneController:
             s.add(attempt)
             await s.flush()
             self.attempt_id, self._attempt_vehicle, self._stuck_told = attempt.id, None, False
+            await self._take_switches(s)  # a change counts from the next vehicle
         if m.vehicle is not None and m.vehicle.id != self._attempt_vehicle:
             known = await s.get(Attempt, self.attempt_id)
             assert known is not None
@@ -391,7 +404,38 @@ class LaneController:
             alert = Alert(ts=now, code=t.reason, message=f"held: {t.reason}", severity="warning")
             self._send(ALERT, alert)
 
+    async def _take_switches(self, s: AsyncSession) -> None:
+        """Setelan Gate's switches into the lane's rules."""
+        on = await repo.gate_switches(s)
+        m = self.machine
+        m.rules = replace(
+            m.rules,
+            doc_check=on["doc_check"],
+            cargo_check=on["cargo_check"],
+            exit_check=on["exit_check"],
+            kir_check=on["kir_check"],
+            tag_check=on["tag_check"],
+        )
+        self._switches_at = self.clock.now()
+
+    async def _idle_switches(self) -> None:
+        """An empty lane shows the switches as they are now.
+
+        Before its first vehicle it held the defaults (all on), so the tablet drew steps the
+        Developer had switched off (Abel 2026-12-08).
+        """
+        now = self.clock.now()
+        if self.machine.state is not State.IDLE or self._lock.locked():
+            return
+        if self._switches_at and now - self._switches_at < SWITCHES_EVERY:
+            return
+        async with self._lock, self.sessions() as s:
+            await self._take_switches(s)
+        self._show()
+
     async def _documents(self, s: AsyncSession, v: VehicleRef) -> list[DocRef]:
+        if not self.machine.rules.doc_check:
+            return []
         site_id, _ = await self._db_ids(s)
         vehicle = await s.get(Vehicle, v.id)
         if vehicle is None:
@@ -518,6 +562,10 @@ class LaneController:
             flags=list(m.flags),
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
+            doc_check=m.rules.doc_check,
+            cargo_check=m.rules.cargo_check,
+            exit_check=m.rules.exit_check,
+            kir_check=m.rules.kir_check,
         )
 
     def _show(self) -> None:

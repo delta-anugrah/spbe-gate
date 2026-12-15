@@ -5,6 +5,8 @@ import { authorize } from "./server/auth-gate";
 import { STAFF_HEADER } from "./server/session";
 
 const NOT_FOUND = 404;
+// the face check may use the tablet's own camera (this origin only); the template's headers allow none
+const PERMISSIONS = "camera=(self), microphone=(), geolocation=()";
 
 /** The request on its way, told who signed in (only the proxy sets the staff header) and its CSP nonce. */
 function pass(
@@ -29,17 +31,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const nonce = btoa(crypto.randomUUID());
   // eslint-disable-next-line no-restricted-properties -- Next inlines NODE_ENV at build time; it is not runtime config.
   const development = process.env.NODE_ENV === "development";
-  const headers: Record<string, string> = {
-    ...securityHeaders(nonce, { development }),
-    // the tablet's own camera checks faces on this site's pages; the template turns every camera off
-    "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
-  };
+  const headers: Record<string, string> = securityHeaders(nonce, { development });
   const staff = await authorize(request);
   const response =
     staff instanceof NextResponse
       ? staff
       : pass(request, staff, headers["Content-Security-Policy"] ?? "", nonce);
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+  response.headers.set("Permissions-Policy", PERMISSIONS);
   return response;
 }
 

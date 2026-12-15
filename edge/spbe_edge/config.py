@@ -56,7 +56,7 @@ class CentralConfig(_Section):
 
 class SerahConfig(_Section):
     port: PositiveInt = 8471  # loopback only; agen-lokasi's hand-off (spbe_edge/serah.py)
-    token_file: str | None = None  # 0600 file holding 64 hex; None makes /serah/v1 answer 503
+    token_file: str | None = None  # 0600 file holding 64 hex; None makes /v1/outbox answer 503
 
 
 class RfidBinding(_Section):
@@ -66,8 +66,8 @@ class RfidBinding(_Section):
 
 
 class CameraConfig(_Section):
-    url: str  # rtsp://... | webcam index ("0") | image folder (file) | name (browser: the tablet's)
-    driver: Literal["rtsp", "webcam", "file", "browser"]
+    url: str  # rtsp://... | webcam index ("0") | image folder (file) | any name (tablet)
+    driver: Literal["rtsp", "webcam", "file", "tablet"]
 
     @model_validator(mode="after")
     def _webcam_url_is_device_index(self) -> Self:

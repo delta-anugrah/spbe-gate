@@ -33,6 +33,8 @@ export function ChangeRole(props: ChangeRoleProps) {
       hint={t("roleHint")}
       notice={props.notice}
       saving={saving}
+      submitLabel={saving ? t("saving") : t("saveRole")}
+      canSubmit={role !== props.staff.role}
       onSubmit={() => void save()}
       onClose={props.onClose}
     >
@@ -45,9 +47,6 @@ export function ChangeRole(props: ChangeRoleProps) {
       >
         <RoleOptions roles={props.roles} />
       </select>
-      <button type="submit" className="primary" disabled={role === props.staff.role}>
-        {saving ? t("saving") : t("saveRole")}
-      </button>
     </FormDialog>
   );
 }

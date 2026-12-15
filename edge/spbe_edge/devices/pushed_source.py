@@ -3,7 +3,7 @@ frame while its device keeps sending, held by that one device so two never mix t
 
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from spbe_edge.devices.base import Image, sample
 
@@ -25,7 +25,10 @@ class PushedSource:
         """False while another device is sending."""
         if self.on and device != self._device:
             return False
-        self._latest, self._at, self._device = (img, datetime.now(UTC)), self._clock(), device
+        now = datetime.now(UTC)
+        if self._latest is not None and now <= self._latest[1]:  # readers tell frames apart by ts
+            now = self._latest[1] + timedelta(microseconds=1)
+        self._latest, self._at, self._device = (img, now), self._clock(), device
         return True
 
     def latest(self) -> tuple[Image, datetime] | None:

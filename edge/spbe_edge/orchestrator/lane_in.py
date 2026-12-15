@@ -32,6 +32,7 @@ SOFT = {
     "LIVENESS_FAIL",
     "NO_ENROLLED_CREW",
 }
+INFO_FLAGS = {"DOC_MULTIPLE", "OVERRIDE"}  # note something, no check failed (web: failedChecks)
 IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a new read decides
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
 FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be checked
@@ -134,6 +135,12 @@ class Rules:
     identify_s: float
     checklist_s: float
     face_s: float  # no answer from the face service by then: FACE_TIMEOUT
+    # the optional checks (gate_settings); the controller sets them from the DB per attempt
+    doc_check: bool = True  # an OPEN SPA / LO is needed to come in
+    cargo_check: bool = True  # the checklist's seal (skid tank) or cylinder count (agent truck)
+    exit_check: bool = True  # lane OUT: unloading / QC recorded and the amount entered
+    kir_check: bool = True  # a vehicle whose KIR is past its date is held (allowed with a reason)
+    tag_check: bool = False  # a tag of another vehicle holds it even in warn mode (a swapped tag)
 
 
 @dataclass(frozen=True)
@@ -195,9 +202,12 @@ class LaneIn:
         if self.state is not State.DOC_CHECK:
             return []
         v = self.vehicle
-        if v is not None and v.kir_expired and "KIR_EXPIRED" not in self.flags:
+        held = v is not None and v.kir_expired and self.rules.kir_check
+        if held and "KIR_EXPIRED" not in self.flags:
             return self._stop(now, "KIR_EXPIRED", State.DOC_CHECK)  # allowed: flagged, look again
         after = State.FACE_CHECK if self.rules.face_required else State.CHECKLIST
+        if not self.rules.doc_check:
+            return self._go(now, after)
         if not docs:
             return self._stop(now, "DOC_NOT_FOUND", after)
         if len(docs) > 1:
@@ -232,14 +242,23 @@ class LaneIn:
     def checklist(
         self, now: datetime, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None
     ) -> list[Effect]:
-        """APD always; the seal for a skid tank, the cylinder count of the LO for an agent truck."""
+        """APD always; with cargo_check also the seal for a skid tank, the cylinder count of the
+        LO for an agent truck."""
         if self.state is not State.CHECKLIST:
             return []
-        second = seal_ok if self.flow == "RECEIVING" else qty_ok
-        if not (apd_ok and second):
+        if not self.checklist_opens(apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok):
             self.outcome = "REJECTED"
             return self._go(now, State.REJECTED, "CHECKLIST_FAIL")
         return self._go(now, State.OPENING)
+
+    def checklist_opens(self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None) -> bool:
+        """Whether this checklist lets the vehicle through rather than rejecting it."""
+        cargo = seal_ok if self.flow == "RECEIVING" else qty_ok
+        return apd_ok and bool(cargo if self.rules.cargo_check else True)
+
+    def failed_checks(self) -> list[str]:
+        """The checks this pass failed and was let through anyway (warn mode or an allow)."""
+        return [f for f in self.flags if f not in INFO_FLAGS]
 
     def opened(self, now: datetime, visit_id: uuid.UUID | None) -> list[Effect]:
         """The service recorded (lane OUT: closed) the visit and opened the gate."""
@@ -333,7 +352,8 @@ class LaneIn:
 
     def _stop(self, now: datetime, code: str, resume: State | None) -> list[Effect]:
         """A problem: a HOLD for the gate keeper, or in warn mode a flag and on to `resume`."""
-        if self.rules.enforcement == "warn" and code in SOFT and resume is not None:
+        strict = code == "PLATE_RFID_MISMATCH" and self.rules.tag_check
+        if self.rules.enforcement == "warn" and code in SOFT and resume is not None and not strict:
             self._flag(code)
             return self._go(now, resume, code)
         self.hold, self.resume = code, resume

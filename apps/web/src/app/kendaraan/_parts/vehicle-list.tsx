@@ -13,6 +13,7 @@ import { unitOf } from "./edit-vehicle";
 import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
 
 const COLUMNS = ["plate", "type", "company", "tag", "kir", "capacity", "status"] as const;
+const NO_KIR = COLUMNS.filter((c) => c !== "kir"); // the KIR switch is off (Setelan Gate)
 
 const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> = {
   plate: (v) => v.plate,
@@ -27,7 +28,7 @@ const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> =
 function TagCell({ v }: { v: Vehicle }) {
   const t = useTranslations("vehicles");
   const tag = v.tags.find((x) => x.status === "ACTIVE");
-  if (tag) return <span className="epc">{tag.epc}</span>;
+  if (tag) return <span className="epc long">{tag.epc}</span>;
   const lost = v.tags.some((x) => x.status === "LOST");
   return (
     <span className={`tag ${lost ? "bad" : "warn"}`}>{lost ? t("tagLostBadge") : t("noTag")}</span>
@@ -36,6 +37,7 @@ function TagCell({ v }: { v: Vehicle }) {
 
 interface RowProps {
   v: Vehicle;
+  kir: boolean;
   actions: VehicleActions;
   onEdit: (v: Vehicle) => void;
 }
@@ -53,7 +55,7 @@ function RowActions({ v, actions, onEdit }: RowProps) {
 }
 
 function VehicleRow(props: RowProps) {
-  const { v } = props;
+  const { v, kir } = props;
   const t = useTranslations("vehicles");
   const types = useTranslations("vehicleType");
   const units = useTranslations("unit");
@@ -68,14 +70,16 @@ function VehicleRow(props: RowProps) {
       <td>
         <TagCell v={v} />
       </td>
-      <td>
-        <ExpiryTag
-          until={v.kir_valid_until}
-          missing={t("noKir")}
-          valid={(day) => t("kirUntil", { day })}
-          expired={(day) => t("kirExpired", { day })}
-        />
-      </td>
+      {kir && (
+        <td>
+          <ExpiryTag
+            until={v.kir_valid_until}
+            missing={t("noKir")}
+            valid={(day) => t("kirUntil", { day })}
+            expired={(day) => t("kirExpired", { day })}
+          />
+        </td>
+      )}
       <td className="nowrap">
         {v.capacity !== null &&
           t("capacityLine", { capacity: NUM.format(v.capacity), unit: units(unitOf(v)) })}
@@ -94,6 +98,7 @@ function VehicleRow(props: RowProps) {
 
 interface VehicleListProps {
   vehicles: Vehicle[];
+  kir: boolean;
   reload: () => Promise<void>;
   onNotice: (text: string | null) => void;
   onEdit: (v: Vehicle) => void;
@@ -101,12 +106,12 @@ interface VehicleListProps {
 }
 
 /** The registered vehicles with their active RFID tag, KIR and status. */
-export function VehicleList({ vehicles, reload, onNotice, onEdit, onAdd }: VehicleListProps) {
+export function VehicleList({ vehicles, kir, reload, onNotice, onEdit, onAdd }: VehicleListProps) {
   const t = useTranslations("vehicles");
   const types = useTranslations("vehicleType");
   const actions = useVehicleActions(reload, onNotice);
   const table = useTable(vehicles, {
-    columns: COLUMNS,
+    columns: kir ? COLUMNS : NO_KIR,
     label: (c) => t(`col.${c}`),
     value: VALUE,
     text: (v) => [v.plate, types(v.type), v.company_name, ...v.tags.map((x) => x.epc)].join(" "),
@@ -121,7 +126,7 @@ export function VehicleList({ vehicles, reload, onNotice, onEdit, onAdd }: Vehic
         add={{ label: t("addTitle"), onClick: onAdd }}
       >
         {table.rows.map((v) => (
-          <VehicleRow key={v.id} v={v} actions={actions} onEdit={onEdit} />
+          <VehicleRow key={v.id} v={v} kir={kir} actions={actions} onEdit={onEdit} />
         ))}
       </DataTable>
       {actions.modal}

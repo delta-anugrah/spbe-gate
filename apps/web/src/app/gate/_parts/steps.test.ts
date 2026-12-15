@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { canRetryFace, faceResult, faceShown, identifying, stepOf } from "./steps";
+import {
+  canRetryFace,
+  dirClass,
+  faceResult,
+  faceShown,
+  failedChecks,
+  identifying,
+  notesMissing,
+  stepOf,
+  stepsOf,
+  toneOf,
+} from "./steps";
 
 describe("faceResult", () => {
   const face = { reason: "MATCH", score: 0.71, live: 0.93 };
@@ -25,19 +36,45 @@ describe("canRetryFace", () => {
   });
 });
 
+const FULL = { doc_check: true, exit_check: true };
+
 describe("stepOf", () => {
   it("lights the step a lane IN is at, the barrier for OPENING and none when idle", () => {
-    expect(stepOf({ direction: "IN", state: "FACE_CHECK", hold: null })).toBe(2);
-    expect(stepOf({ direction: "IN", state: "OPENING", hold: null })).toBe(4);
-    expect(stepOf({ direction: "IN", state: "IDLE", hold: null })).toBe(-1);
+    expect(stepOf({ ...FULL, direction: "IN", state: "FACE_CHECK", hold: null })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "OPENING", hold: null })).toBe(3);
+    expect(stepOf({ ...FULL, direction: "IN", state: "CHECKLIST", hold: null })).toBe(3);
+    expect(stepOf({ ...FULL, direction: "IN", state: "IDLE", hold: null })).toBe(-1);
   });
 
   it("shows a HOLD at the step it stopped", () => {
-    expect(stepOf({ direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(1);
-    expect(stepOf({ direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
-    expect(stepOf({ direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
-    expect(stepOf({ direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
-    expect(stepOf({ direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(1);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
+    expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
+    expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "CHECKLIST_TIMEOUT" })).toBe(3);
+  });
+});
+
+describe("stepsOf and stepOf with the optional checks off", () => {
+  const GATE_ONLY = { doc_check: false, exit_check: false };
+
+  it("leaves out the document and exit steps", () => {
+    expect(stepsOf({ ...GATE_ONLY, direction: "IN" })).toEqual([
+      "IDENTIFYING",
+      "FACE_CHECK",
+      "PASSING",
+    ]);
+    expect(stepsOf({ ...GATE_ONLY, direction: "OUT" })).toEqual([
+      "IDENTIFYING",
+      "VISIT_CHECK",
+      "PASSING",
+    ]);
+  });
+
+  it("shows a KIR hold at the identity step, the document step being gone", () => {
+    expect(stepOf({ ...GATE_ONLY, direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(0);
+    expect(stepOf({ ...GATE_ONLY, direction: "IN", state: "FACE_CHECK", hold: null })).toBe(1);
   });
 });
 
@@ -52,5 +89,53 @@ describe("faceShown and identifying", () => {
     expect(identifying({ state: "IDENTIFYING", hold: null })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "RFID_MISSING" })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "DOC_NOT_FOUND" })).toBe(false);
+  });
+});
+
+describe("toneOf", () => {
+  const lane = { ...FULL, doc_check: false, direction: "IN" as const, hold: null };
+  const crew = { code: "AMT-008", name: "ABEL" };
+
+  it("ticks the face step only when the face matched a crew", () => {
+    expect(toneOf({ ...lane, state: "CHECKLIST", crew }, 1)).toBe("done");
+    expect(toneOf({ ...lane, state: "CHECKLIST", crew: null }, 1)).toBe("stop");
+    expect(toneOf({ ...lane, state: "OPENING", crew: null }, 1)).toBe("stop");
+  });
+
+  it("ticks the gate step once the barrier is up, red at a hold", () => {
+    expect(toneOf({ ...lane, state: "OPENING", crew }, 2)).toBe("done");
+    expect(toneOf({ ...lane, state: "CHECKLIST", crew }, 2)).toBe("now");
+    expect(toneOf({ ...lane, state: "HOLD", hold: "FACE_MISMATCH", crew: null }, 1)).toBe("stop");
+    expect(toneOf({ ...lane, state: "FACE_CHECK", crew: null }, 2)).toBe("todo");
+  });
+});
+
+describe("failedChecks", () => {
+  it("keeps the failed checks and leaves out the notes", () => {
+    const flags = ["FACE_MISMATCH", "OVERRIDE", "DOC_MULTIPLE", "RFID_MISSING"];
+    expect(failedChecks({ flags })).toEqual(["FACE_MISMATCH", "RFID_MISSING"]);
+    expect(failedChecks({ flags: ["DOC_MULTIPLE"] })).toEqual([]);
+  });
+});
+
+describe("notesMissing", () => {
+  const failed = { flags: ["FACE_MISMATCH", "OVERRIDE"] };
+
+  it("asks for a note before the barrier opens with failed checks", () => {
+    expect(notesMissing(failed, true, "")).toBe(true);
+    expect(notesMissing(failed, true, "   ")).toBe(true);
+    expect(notesMissing(failed, true, "wajah dicek manual")).toBe(false);
+  });
+
+  it("keeps the note optional for a clean pass and for a rejection", () => {
+    expect(notesMissing({ flags: ["DOC_MULTIPLE"] }, true, "")).toBe(false);
+    expect(notesMissing(failed, false, "")).toBe(false);
+  });
+});
+
+describe("dirClass", () => {
+  it("colours lane IN and lane OUT apart", () => {
+    expect(dirClass("IN")).toBe("dir-in");
+    expect(dirClass("OUT")).toBe("dir-out");
   });
 });

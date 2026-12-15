@@ -13,16 +13,17 @@ import {
 } from "./fake-agent-config.ts";
 
 const OK = 200;
+const CREATED = 201;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
 const SERVER_ERROR = 500;
 const TOKEN_FILE_MODE = 0o600;
-const AGENT = "/agen/v1";
+const AGENT = "/v1/agent";
 
 const REFUSAL =
   "Kode aktivasi tidak sah atau sudah tidak berlaku. Buat kode baru di halaman Bengkel.";
-const PC = { nama: "PL-00012", sertifikat_sampai: "2027-02-16T00:00:00Z" };
+const PC = { name: "PL-00012", certificate_expires_at: "2027-02-16T00:00:00Z" };
 
 type Answer = [number, unknown];
 
@@ -33,24 +34,24 @@ function status(): Answer {
   return [
     OK,
     {
-      aktif: state.active,
-      nama: state.active ? PC.nama : null,
-      jenis: state.active ? "SPBE" : null,
+      activated: state.active,
+      name: state.active ? PC.name : null,
+      kind: state.active ? "SPBE" : null,
       server: "mesin.pertapas.id",
-      sertifikat_sampai: state.active ? PC.sertifikat_sampai : null,
-      lapor_terakhir: state.active ? "2026-11-18T07:02:00Z" : null,
-      antrian: 0,
-      alarm: [],
+      certificate_expires_at: state.active ? PC.certificate_expires_at : null,
+      last_report_at: state.active ? "2026-11-18T07:02:00Z" : null,
+      queue_size: 0,
+      alarms: [],
     },
   ];
 }
 
 function activate(code: unknown): Answer {
   if (typeof code !== "string" || code.replaceAll("-", "") !== GOOD_CODE.replaceAll("-", "")) {
-    return [UNPROCESSABLE, { alasan: REFUSAL }];
+    return [UNPROCESSABLE, { message: REFUSAL }];
   }
   state.active = true;
-  return [OK, PC];
+  return [CREATED, PC];
 }
 
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -63,8 +64,8 @@ async function agentCall(req: IncomingMessage): Promise<Answer> {
   if (req.headers.authorization !== `Bearer ${AGEN_TOKEN}`) return [UNAUTHORIZED, {}];
   if (state.down) return [SERVER_ERROR, {}];
   if (req.url === `${AGENT}/status`) return status();
-  if (req.url === `${AGENT}/aktivasi` && req.method === "POST") {
-    return activate((await readJson(req)).kode);
+  if (req.url === `${AGENT}/activation` && req.method === "POST") {
+    return activate((await readJson(req)).code);
   }
   return [NOT_FOUND, {}];
 }

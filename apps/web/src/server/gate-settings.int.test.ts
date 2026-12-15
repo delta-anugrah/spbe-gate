@@ -1,0 +1,40 @@
+import { afterAll, describe, expect, it } from "vitest";
+
+import { db } from "./db";
+import { gateSwitches, saveGateSwitches } from "./gate-settings";
+import { newStaff } from "./testing";
+
+afterAll(() => db().end());
+
+const ALL = (on: boolean) => ({
+  doc_check: on,
+  cargo_check: on,
+  exit_check: on,
+  kir_check: on,
+  tag_check: on,
+  live_gate: on,
+});
+const audits = async (by: string): Promise<object[]> => {
+  const sql =
+    "SELECT detail FROM audit_akses WHERE \"by\" = $1 AND action = 'GATE_SETTINGS' ORDER BY at";
+  return (await db().query<{ detail: object }>(sql, [by])).rows.map((row) => row.detail);
+};
+
+describe("Setelan Gate (gate_settings)", () => {
+  it("saves every switch, audits only what changed, and reads it back", async () => {
+    const dev = await newStaff("DEVELOPER", "246810");
+    await saveGateSwitches(db(), dev.id, ALL(false));
+    const before = (await audits(dev.id)).length;
+
+    await saveGateSwitches(db(), dev.id, { ...ALL(false), exit_check: true });
+    expect(await gateSwitches(db())).toEqual({ ...ALL(false), exit_check: true });
+    await saveGateSwitches(db(), dev.id, { ...ALL(false), exit_check: true }); // no change, no audit
+    await saveGateSwitches(db(), dev.id, ALL(false));
+
+    expect((await audits(dev.id)).slice(before)).toEqual([
+      { exit_check: true },
+      { exit_check: false },
+    ]);
+    expect(await gateSwitches(db())).toEqual(ALL(false));
+  });
+});

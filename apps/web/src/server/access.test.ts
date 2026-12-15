@@ -37,6 +37,9 @@ describe("who may do what", () => {
     expect(gateKeeper("POST", "/api/lanes/IN-1/checklist")).toBe(true);
     expect(gateKeeper("POST", `/api/visits/${ID}/qc`)).toBe(true);
     expect(gateKeeper("POST", "/api/face/verify")).toBe(true);
+    expect(allowed("GATE_KEEPER", { logbook: "VIEW" }, "POST", "/api/cameras/IN-1/frame")).toBe(
+      false,
+    );
     expect(gateKeeper("GET", "/api/vehicles")).toBe(true);
     expect(gateKeeper("GET", "/api/cameras/IN-1/face")).toBe(true);
     expect(gateKeeper("POST", "/api/cameras/IN-1/frame")).toBe(true); // the tablet's own camera
@@ -79,7 +82,7 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/roles")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "PATCH", "/api/roles/ADMIN_SPBE")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/permissions")).toBe(false);
-    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/aktivasi")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/activation")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/pc/status")).toBe(false);
   });
 

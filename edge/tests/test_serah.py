@@ -1,4 +1,4 @@
-"""The loopback hand-off of the outbox to agen-lokasi (/serah/v1): unsent rows by seq, marked by
+"""The loopback outbox API for agen-lokasi (/v1/outbox): unsent rows by seq, marked by
 event_id, behind a bearer token read from a 0600 file."""
 
 import secrets
@@ -44,16 +44,16 @@ async def http(db: Sessions, tmp_path: Path) -> AsyncIterator[httpx.AsyncClient]
 
 
 async def ambil(http: httpx.AsyncClient, batas: int = 500) -> list[dict[str, Any]]:
-    r = await http.get("/serah/v1/ambil", params={"batas": batas}, headers=AUTH)
+    r = await http.get("/v1/outbox/events", params={"limit": batas}, headers=AUTH)
     assert r.status_code == 200, r.text
-    rows: list[dict[str, Any]] = r.json()["baris"]
+    rows: list[dict[str, Any]] = r.json()["events"]
     return rows
 
 
 async def tandai(http: httpx.AsyncClient, ids: list[str]) -> int:
-    r = await http.post("/serah/v1/tandai", json={"event_ids": ids}, headers=AUTH)
+    r = await http.post("/v1/outbox/acks", json={"event_ids": ids}, headers=AUTH)
     assert r.status_code == 200, r.text
-    n: int = r.json()["ditandai"]
+    n: int = r.json()["acknowledged"]
     return n
 
 
@@ -75,7 +75,7 @@ async def test_ambil_returns_unsent_rows_by_seq(http: httpx.AsyncClient) -> None
 async def test_batas(http: httpx.AsyncClient) -> None:
     assert len(await ambil(http, 2)) == 2
     for batas in (0, 501):
-        r = await http.get("/serah/v1/ambil", params={"batas": batas}, headers=AUTH)
+        r = await http.get("/v1/outbox/events", params={"limit": batas}, headers=AUTH)
         assert r.status_code == 422
 
 
@@ -91,7 +91,7 @@ async def test_tandai_is_idempotent(http: httpx.AsyncClient) -> None:
 async def test_tandai_body_is_validated(http: httpx.AsyncClient) -> None:
     bodies: list[dict[str, Any]] = [{"event_ids": []}, {"event_ids": ["nope"]}, {}]
     for body in bodies:
-        r = await http.post("/serah/v1/tandai", json=body, headers=AUTH)
+        r = await http.post("/v1/outbox/acks", json=body, headers=AUTH)
         assert r.status_code == 422
 
 
@@ -120,6 +120,27 @@ async def test_sent_rows_are_not_handed_again(db: Sessions, http: httpx.AsyncCli
     assert await ambil(http) == []
 
 
+async def test_ulang_enqueues_every_row_again(db: Sessions, http: httpx.AsyncClient) -> None:
+    first = await ambil(http)
+    await tandai(http, [r["event_id"] for r in first])
+    assert await ambil(http) == []
+
+    r = await http.post("/v1/outbox/resends", headers=AUTH)
+    assert r.status_code == 201, r.text
+    again = await ambil(http)
+    async with db() as s:
+        live = sum(
+            [
+                await s.scalar(select(func.count()).select_from(t)) or 0
+                for t in (m.Company, m.Vehicle, m.Document, m.Visit, m.Override)
+            ]
+        )
+    assert r.json() == {"queued": live} and len(again) == min(live, 500)
+    assert {x["event_id"] for x in again}.isdisjoint(x["event_id"] for x in first)
+    kinds = [x["kind"] for x in again]
+    assert kinds.index("companies") < kinds.index("vehicles")  # parents first
+
+
 @pytest.mark.parametrize(
     ("headers", "status"),
     [
@@ -135,11 +156,12 @@ async def test_token_refusals(
 ) -> None:
     body = {"event_ids": [str(uuid.uuid4())]}
     for r in (
-        await http.get("/serah/v1/ambil", headers=headers),
-        await http.post("/serah/v1/tandai", json=body, headers=headers),
+        await http.get("/v1/outbox/events", headers=headers),
+        await http.post("/v1/outbox/acks", json=body, headers=headers),
+        await http.post("/v1/outbox/resends", headers=headers),
     ):
         assert r.status_code == status
-        assert r.json() == {"detail": {"reason": "SERAH_TOKEN"}}
+        assert r.json() == {"detail": {"reason": "OUTBOX_TOKEN"}}
 
 
 @pytest.mark.parametrize("broken", ["mode", "none", "short", "missing", "upper"])
@@ -154,9 +176,9 @@ async def test_token_file_problems(db: Sessions, tmp_path: Path, broken: str) ->
     elif broken == "upper":
         path = token_file(tmp_path, content=TOKEN.upper())
     async with client(db, path) as c:
-        r = await c.get("/serah/v1/ambil", headers=AUTH)
+        r = await c.get("/v1/outbox/events", headers=AUTH)
     assert r.status_code == 503
-    assert r.json() == {"detail": {"reason": "SERAH_TOKEN_FILE"}}
+    assert r.json() == {"detail": {"reason": "OUTBOX_TOKEN_FILE"}}
 
 
 async def test_edge_app_has_no_serah(db: Sessions, face_key: bytes) -> None:
@@ -169,5 +191,5 @@ async def test_edge_app_has_no_serah(db: Sessions, face_key: bytes) -> None:
     )
     transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as c:
-        for path in ("/serah/v1/ambil", "/api/serah/v1/ambil"):
+        for path in ("/v1/outbox/events", "/api/v1/outbox/events"):
             assert (await c.get(path, headers=AUTH)).status_code == 404

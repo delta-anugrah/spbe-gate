@@ -1,0 +1,55 @@
+# Alur Gate SPBE (inti)
+
+Gate fokus ke satu pertanyaan: kendaraan dan pengemudi ini sah, boleh lewat? Jam masuk dan jam keluar
+tercatat di logbook. Detail teknis (state, timer, kode HOLD): `docs/SPEC-EDGE.md` §3.4 dan §4.
+Diagram ada di `docs/img/*.drawio.svg` dan bisa diedit langsung di draw.io (app.diagrams.net atau ekstensi VS
+Code Draw.io Integration).
+
+## Saklar (Developer > Setelan Gate)
+
+Pemeriksaan di luar gate tetap ada di kode, masing-masing di balik saklar. Saklar mati berarti alurnya fokus
+gate. Lima saklar mati bawaan sejak migrasi 0006 (Mas Samuel, 2026-12-07). Blokir tukar tag RFID (0007) nyala bawaan sejak migrasi 0009 (Abel, 2026-12-14).
+
+| Saklar                 | Nyala                                                                                        | Mati (sekarang)                            |
+| ---------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Cek dokumen SPA / LO   | Masuk butuh dokumen aktif (`DOC_NOT_FOUND`); menu Dokumen tampil                             | Tanpa dokumen; menu Dokumen disembunyikan  |
+| Cek muatan (checklist) | Checklist juga menanyakan segel (skid tank) atau jumlah tabung sesuai LO                     | Checklist hanya APD                        |
+| Cek keluar             | Keluar menunggu data bongkar / QC dan jumlah GR/GI; menu Proses tampil                       | Keluar langsung, hanya jam keluar dicatat  |
+| Cek masa berlaku KIR   | KIR lewat tanggal jadi HOLD (bisa diizinkan); KIR tampil di Kendaraan                        | KIR tidak dicek dan disembunyikan          |
+| Blokir tukar tag RFID  | (sekarang) Plat dan RFID beda kendaraan (`PLATE_RFID_MISMATCH`) jadi HOLD, juga di mode warn | Di mode warn hanya dicatat, tidak berhenti |
+| Alat gate terpasang    | Menu Gate langsung (tanpa simulasi) tampil                                                   | Menu Gate langsung disembunyikan (demo)    |
+
+Perubahan saklar berlaku untuk kendaraan berikutnya yang tiba di gate; lajur yang kosong ikut dalam 5 detik, jadi langkah di tablet langsung berubah. Data lama tidak dihapus.
+
+## Alur aktif (fokus gate)
+
+### Masuk
+
+![Alur gate masuk](img/gate-masuk.drawio.svg)
+
+1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama.
+2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru kendaraan itu.
+3. Gate keeper mencentang APD.
+4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.
+5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.
+
+### Keluar
+
+![Alur gate keluar](img/gate-keluar.drawio.svg)
+
+1. Baca RFID + plat, cari kunjungan yang masih terbuka. Tidak ada: HOLD.
+2. Ada: palang buka, kunjungan ditutup dengan jam keluar.
+
+## Alur lengkap (semua saklar nyala)
+
+![Alur gate masuk lengkap](img/gate-masuk-lengkap.drawio.svg)
+
+![Alur gate keluar lengkap](img/gate-keluar-lengkap.drawio.svg)
+
+## Aturan penting
+
+- Kendaraan berstatus diblokir tidak bisa masuk. KIR yang habis jadi HOLD (bisa diizinkan) hanya bila saklar KIR nyala.
+- Palang tidak bisa menutup selama loop masih terisi (supaya tidak menimpa truk).
+- Mode `warn` (masa awal): gagal RFID, plat, atau wajah hanya dicatat, tidak berhenti. Kendaraan tidak dikenal tetap HOLD. Plat dan RFID beda kendaraan juga HOLD bila saklar Blokir tukar tag RFID nyala.
+- Tetap jalan saat internet putus; data dikirim ke cloud setelah tersambung.
+- Semua keputusan manual tercatat (siapa dan alasannya). Foto saat override belum dibangun.

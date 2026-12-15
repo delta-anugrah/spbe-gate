@@ -1,7 +1,8 @@
 """The gate lanes for the tablet (SPEC-EDGE §7): each lane's LaneController
-(orchestrator/controller.py) behind HTTP, its snapshot as the answer. Until the device drivers
-run (M7), the tablet reports the loop (arrive/leave), the RFID tag (a desk reader or typed) and,
-if the ANPR misses, the plate; the barrier is simulated."""
+(orchestrator/controller.py) behind HTTP, its snapshot as the answer. A lane on a modbus_tcp IO
+module reads its loop and opens its barrier there; the tablet's arrive/leave stay as the manual
+way (and the only one on a sim module). Until the RFID driver runs (M7), the tablet reports the
+tag (a desk reader or typed) and, if the ANPR misses, the plate."""
 
 import asyncio
 import re
@@ -14,6 +15,8 @@ from pydantic import BaseModel, Field
 
 from spbe_edge.api import face as face_api
 from spbe_edge.api.deps import Services, Svc
+from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import aman
 from spbe_edge.topics import LaneSnapshot
@@ -36,7 +39,8 @@ def _epc(raw: str) -> str:
 
 def start_lanes(svc: Services) -> None:
     """A controller per configured lane on the bus, with the face check and the plate read that
-    answer it; once per process."""
+    answer it, and the loop and barrier of a lane on a modbus_tcp IO module (a sim module stays
+    the tablet's arrive/leave); once per process."""
     if svc.lanes:
         return
     for lane in svc.cfg.lanes:
@@ -48,16 +52,27 @@ def start_lanes(svc: Services) -> None:
     if svc.anpr is not None:
         detector, ocr = svc.anpr
         jobs.append(AnprService(svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock).run())
+    for mod in svc.cfg.devices.io_modules:
+        if mod.driver == "modbus_tcp":
+            svc.io[mod.id] = ModbusTcpIoModule(mod.host, mod.port, mod.unit)
+    pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
+    for lane in svc.cfg.lanes:
+        if (module := svc.io.get(lane.io.module)) is not None:
+            jobs.append(LaneIo(lane, module, pulse_ms, svc.bus, svc.clock).run())
     svc.tasks.extend(asyncio.create_task(job) for job in jobs)
 
 
 async def stop_lanes(svc: Services) -> None:
-    """Stop the lanes and their services (shutdown, tests): they use the cameras and the DB."""
+    """Stop the lanes and their services (shutdown, tests): they use the cameras, the DB and the
+    IO modules."""
     for task in svc.tasks:
         task.cancel()
     await asyncio.gather(*svc.tasks, return_exceptions=True)
     svc.tasks.clear()
     svc.lanes.clear()
+    for module in svc.io.values():
+        module.close()
+    svc.io.clear()
 
 
 class LaneInfo(BaseModel):
@@ -132,7 +147,7 @@ async def lane_state(lane_id: str, svc: Svc) -> LaneSnapshot:
 
 @router.post("/{lane_id}/arrive")
 async def arrive(lane_id: str, svc: Svc) -> LaneSnapshot:
-    """A vehicle on the loop (simulated until the IO driver)."""
+    """A vehicle on the loop, as the gate keeper sees it (the IO module's loop also reports it)."""
     lane = _lane(svc, lane_id)
     return await _answer(lane, lane.arrive())
 
@@ -205,7 +220,7 @@ async def retry_face(lane_id: str, svc: Svc) -> LaneSnapshot:
 
 @router.post("/{lane_id}/leave")
 async def leave(lane_id: str, svc: Svc) -> LaneSnapshot:
-    """The loop is clear again: the vehicle passed, or backed out (simulated)."""
+    """The loop is clear again: the vehicle passed, or backed out (as the gate keeper sees it)."""
     lane = _lane(svc, lane_id)
     return await _answer(lane, lane.leave())
 

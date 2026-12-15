@@ -86,8 +86,12 @@ test.describe("with the agent's refusal in the console", () => {
   });
 });
 
-test("a Supervisor cannot open the screen", async ({ page }) => {
-  await signIn(page, SUPERVISOR, "/petugas");
-  await page.goto(PATH);
-  await expect(page).not.toHaveURL(new RegExp(`${PATH}$`));
+test.describe("sent to the gate, which asks the edge the e2e run lacks (docs/TODO.md T-31)", () => {
+  test.use({ allowedConsoleErrors: /status of 502/ });
+
+  test("a Supervisor cannot open the screen", async ({ page }) => {
+    await signIn(page, SUPERVISOR, "/petugas");
+    await page.goto(PATH);
+    await expect(page).not.toHaveURL(new RegExp(`${PATH}$`));
+  });
 });

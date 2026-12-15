@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from helpers import BERHENTI, JENIS, valid
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.db import models as m
@@ -255,9 +256,7 @@ async def test_fill_enqueues_every_row_in_contract_order(db: Sessions) -> None:
 
     async with db() as s:
         kinds = list(await s.scalars(select(m.Outbox.kind).order_by(m.Outbox.seq)))
-        counts = {
-            k: await s.scalar(text(f"SELECT count(*) FROM {k}")) for k in CONTRACT_ORDER
-        }
+        counts = {k: await s.scalar(text(f"SELECT count(*) FROM {k}")) for k in CONTRACT_ORDER}
     assert len(kinds) == sum(counts.values())
     assert {k: kinds.count(k) for k in CONTRACT_ORDER} == counts
     walk = [CONTRACT_ORDER.index(k) for k in kinds]
@@ -288,3 +287,20 @@ async def test_amounts_go_out_exact(db: Sessions) -> None:
 
     assert payload["erp_ref"] == "ERP-1"
     assert isinstance(payload["qty"], str) and Decimal(payload["qty"]) == Decimal("15000")
+
+
+@pytest.mark.parametrize("table", CONTRACT_ORDER)
+async def test_a_hard_delete_of_a_contract_row_is_refused(db: Sessions, table: str) -> None:
+    """Migration 0008: rows go away by deleted_at, so the cloud always hears of it."""
+    with pytest.raises(DBAPIError, match="hard delete"):
+        async with db() as s, s.begin():
+            await s.execute(text(f"DELETE FROM {table}"))  # noqa: S608 (table from a fixed list)
+
+
+async def test_an_unsent_row_of_another_kind_is_refused(db: Sessions) -> None:
+    """Migration 0008: a wrong kind fails when written, not later as 503 OUTBOX_KIND."""
+    with pytest.raises(IntegrityError):
+        async with db() as s, s.begin():
+            s.add(m.Outbox(kind="crews", payload={}))
+    async with db() as s, s.begin():  # a sent row of a retired kind (0004) may stay
+        s.add(m.Outbox(kind="crews", payload={}, sent_at=T0))

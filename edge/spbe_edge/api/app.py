@@ -17,6 +17,7 @@ from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource
+from spbe_edge.devices.pushed_source import PushedSource
 from spbe_edge.vision.anpr.engine import load_anpr
 from spbe_edge.vision.face.crypto import load_face_key
 from spbe_edge.vision.face.engine import load_face_engine
@@ -40,10 +41,14 @@ async def health(svc: Svc) -> dict[str, object]:
         for lane in svc.cfg.lanes
         if lane.face_camera is not None
     }
-    return {"status": "ok" if db_ok else "degraded", "db": db_ok, "cameras": cameras}
+    io = {mod_id: module.ok for mod_id, module in svc.io.items()}  # modbus_tcp modules only
+    status = "ok" if db_ok and all(io.values()) else "degraded"
+    return {"status": status, "db": db_ok, "cameras": cameras, "io": io}
 
 
 def _camera_ok(source: FrameSource) -> bool:
+    if isinstance(source, PushedSource):  # frames come only while the tablet shows a face view
+        return True
     if isinstance(source, CaptureSource):  # not latest(): that read would turn a webcam on
         return not source.failed
     return source.latest() is not None

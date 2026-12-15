@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "NEXIO SPBE Gate",
+    "title": "PERTA PAS SPBE Gate",
     "description": "Automatic SPBE gate: plate, RFID tag, crew face, documents"
   },
   "notFound": {
@@ -30,11 +30,11 @@
   },
   "shell": {
     "pages": "Pages",
-    "logo": "SG",
     "database": "Database",
     "faceCamera": "Face camera",
+    "ioModule": "Barrier & loop",
     "wib": "WIB",
-    "site": "SPBE-DEMO",
+    "noSite": "Not activated",
     "app": "SPBE Gate",
     "fold": "Collapse menu",
     "unfold": "Expand menu",
@@ -63,12 +63,13 @@
       "gateLive": "Live gate",
       "devGrants": "Permissions",
       "devRoles": "Roles",
-      "devPcs": "PC activation"
+      "devPcs": "PC activation",
+      "devGateSettings": "Gate Settings"
     },
     "account": "Account",
     "toDark": "Dark mode",
     "toLight": "Light mode",
-    "maker": "NEXIO"
+    "maker": "PERTA PAS"
   },
   "camera": {
     "camera": "Camera",
@@ -80,7 +81,11 @@
     "flip": "Flip camera",
     "ready": "Ready",
     "turnOff": "Switch camera off",
-    "turnOn": "Switch camera on"
+    "turnOn": "Switch camera on",
+    "tabletInsecure": "The tablet camera needs https. Open the app at https://(PC address):8443/ once the certificate is installed (see http://(PC address):8009/).",
+    "tabletDenied": "Camera permission denied. Allow the camera for this site in Chrome settings, then reload the page.",
+    "tabletMissing": "No front camera found on this tablet.",
+    "tabletFailed": "The tablet camera could not be opened. Close other apps using the camera, then reload the page."
   },
   "signature": {
     "clear": "Clear signature"
@@ -88,6 +93,9 @@
   "modal": {
     "cancel": "Cancel",
     "close": "Close"
+  },
+  "plateField": {
+    "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
   },
   "role": {
     "AMT": "AMT",
@@ -211,6 +219,38 @@
     "saving": "Saving…",
     "saved": "Permissions saved"
   },
+  "gateSettingsPage": {
+    "title": "Gate Settings",
+    "subtitle": "Checks beyond the gate itself. Off: the gate only records who passes and when",
+    "doc_check": {
+      "label": "Check SPA / LO documents",
+      "hint": "A vehicle needs an active document to come in. Shows the Documents menu."
+    },
+    "cargo_check": {
+      "label": "Check the cargo on the checklist",
+      "hint": "The gate keeper's checklist also asks for the seal (skid tank) or cylinder count (agent truck), not only PPE."
+    },
+    "exit_check": {
+      "label": "Exit check (unloading, QC, amount)",
+      "hint": "The exit gate waits for the unloading or QC readings and the GR/GI amount. Shows the Process menu."
+    },
+    "kir_check": {
+      "label": "KIR validity check",
+      "hint": "A vehicle whose KIR has passed its date is held first (it can be allowed with a reason). Shows the KIR column and field on the Vehicles page."
+    },
+    "tag_check": {
+      "label": "Block swapped RFID tags",
+      "hint": "When the RFID tag belongs to another vehicle than the plate read, the vehicle is held first (it can be allowed with a reason). Off: the vehicle goes on with a flag only."
+    },
+    "live_gate": {
+      "label": "Gate devices installed",
+      "hint": "Shows the Live gate menu (the gate without simulation buttons). Leave it off for a demo; the Gate menu keeps its simulation."
+    },
+    "note": "Changes apply to the next vehicle that reaches the gate.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Gate settings saved"
+  },
   "companyKind": {
     "TRANSPORTER": "Transporter",
     "AGENT": "Agent"
@@ -278,7 +318,7 @@
     "CAMERA_BUSY": "Another app on this device is using the camera",
     "CAMERA_FAILED": "The device camera could not be opened",
     "CAMERA_IN_USE": "Another device is using this lane's camera",
-    "CAMERA_NOT_BROWSER": "This lane uses the gate camera, not a device camera",
+    "NOT_TABLET_CAMERA": "This lane uses the gate camera, not a device camera",
     "BAD_FRAME": "The camera picture could not be read",
     "FRAME_TOO_BIG": "The camera picture is too big",
     "FACE_DRAFT_GONE": "The captured face has expired (over 10 minutes), capture it again",
@@ -325,6 +365,7 @@
     "NOT_IN_HOLD": "The lane is not waiting for a decision",
     "NOTHING_TO_ALLOW": "An unknown vehicle cannot be allowed: read its tag or type its plate, or reject it",
     "NOT_AT_CHECKLIST": "The lane is not at the checklist",
+    "NOTES_REQUIRED": "Some checks failed: write a note before the barrier opens",
     "NOT_A_FACE_HOLD": "The face check can only be repeated after a face problem",
     "NOT_AN_OUT_LANE": "Only for an exit lane",
     "NOT_AT_EXIT_CHECK": "The lane is not waiting for the exit amount",
@@ -358,7 +399,8 @@
     "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
-    "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again."
+    "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again.",
+    "DETECTING": "Detecting..."
   },
   "check": {
     "title": "Driver Face ID test",
@@ -538,7 +580,8 @@
     "removed": "Vehicle {plate} deleted",
     "edit": "Edit details",
     "editTitle": "Edit {plate}",
-    "editHint": "A blocked vehicle is held at the gate. So is one whose KIR has passed its date (it can be allowed with a reason). The capacity may stay empty.",
+    "editHint": "A blocked vehicle is held at the gate. The capacity may stay empty.",
+    "kirHint": "So is one whose KIR has passed its date (it can be allowed with a reason).",
     "status": "Status",
     "statusActive": "Active",
     "kir": "KIR valid until",
@@ -624,14 +667,29 @@
   "logbook": {
     "title": "Logbook",
     "subtitle": "Every vehicle through the gates",
-    "summary": "{events} events · {entered} in · {left} out",
+    "summary": "{visits} visits · {inside} inside · {done} done",
     "day": "Date",
     "reload": "Reload",
-    "empty": "No vehicles on this date yet.",
+    "empty": "No visits on this date yet.",
+    "attemptsTitle": "Did not get in or out",
+    "attemptsCount": "{count} passes turned away, backed out or still at the gate",
+    "attemptsEmpty": "None on this date.",
+    "status": {
+      "PASSING": "Waiting to pass",
+      "IN_SITE": "Inside",
+      "COMPLETED": "Done",
+      "CANCELLED": "Cancelled"
+    },
+    "manual": "Manual allow",
+    "minutes": "{m} min",
+    "hours": "{h} h {m} min",
+    "stepsOf": "Steps of {plate}",
+    "noSteps": "No steps recorded.",
     "unknownVehicle": "Unknown vehicle",
     "laneIn": "In {lane}",
     "laneOut": "Out {lane}",
     "noDocument": "No document",
+    "noCrew": "No registered crew",
     "transaction": "{kind} {qty} {unit}",
     "variance": "(difference {value})",
     "kind": {
@@ -642,7 +700,7 @@
       "PASSED": "Passed",
       "REJECTED": "Rejected",
       "ABANDONED": "Backed out",
-      "AT_GATE": "At the gate"
+      "AT_GATE": "Still at the gate"
     },
     "steps": "Steps",
     "close": "Close",
@@ -671,7 +729,11 @@
       "company": "Company",
       "document": "Document",
       "crew": "Crew",
+      "in": "In",
+      "out": "Out",
+      "duration": "Duration",
       "transaction": "Transaction",
+      "status": "Status",
       "outcome": "Outcome"
     }
   },
@@ -759,13 +821,22 @@
     "loading": "Loading the lane…",
     "steps": "Steps",
     "step": {
-      "IDENTIFYING": "Identify",
+      "IDENTIFYING": "Identification",
       "DOC_CHECK": "Document",
-      "FACE_CHECK": "Crew face",
+      "FACE_CHECK": "Driver Face ID",
       "CHECKLIST": "Checklist",
-      "PASSING": "Barrier",
+      "PASSING": "Gate",
       "VISIT_CHECK": "Visit",
       "EXIT_CHECK": "Exit check"
+    },
+    "stepHint": {
+      "IDENTIFYING": "RFID and plate",
+      "DOC_CHECK": "SPA / LO",
+      "FACE_CHECK": "Driver's face",
+      "PASSING": "Checklist and barrier",
+      "VISIT_CHECK": "Entry record check",
+      "EXIT_CHECK": "Unloading, QC, amount",
+      "PASSING_OUT": "Barrier opens"
     },
     "state": {
       "IDLE": "Waiting for a vehicle",
@@ -797,7 +868,6 @@
     "matching": "Matching the crew's face…",
     "lookAtCamera": "Ask the crew to look at the camera",
     "match": "Match: {name}",
-    "faceScores": "score {score} · live {live}",
     "vehicle": "Vehicle",
     "notIdentified": "Not identified yet",
     "flow": "Flow",
@@ -807,6 +877,7 @@
     "documentLine": "{document} · {amount}",
     "crew": "Crew",
     "crewLine": "{name} ({code})",
+    "addFace": "Register driver face",
     "notes": "Notes",
     "notOk": "Something is not right",
     "notOkMessage": "The vehicle will be rejected and the barrier stays closed.",
@@ -816,7 +887,12 @@
     "cylinders": "The cylinders brought match the LO",
     "cylindersLo": "The cylinders brought match the LO ({amount})",
     "notesPlaceholder": "Notes (optional)",
+    "notesRequiredPlaceholder": "Notes (required)",
+    "notesRequired": "Some checks failed: write why the barrier opens anyway.",
     "openBarrier": "Open the barrier",
+    "failedTitle": "Open the barrier although checks failed?",
+    "failedMessage": "Notes: {notes}. Failed:",
+    "openAnyway": "Yes, open the barrier",
     "saveChecklist": "Save the checklist",
     "receivedKg": "LPG received (kg)",
     "receivedKgSpa": "LPG received (kg): leave empty if as the SPA, {amount}",

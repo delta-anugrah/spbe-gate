@@ -1,4 +1,4 @@
-"""The dev sender: serah /ambil -> bpt.spbe.kirim -> serah /tandai, against two fake servers."""
+"""The dev sender: outbox events -> bpt.spbe.kirim -> outbox acks, against two fake servers."""
 
 import json
 import threading
@@ -47,11 +47,11 @@ def make_serah(kinds: list[str], seen: dict[str, Any]) -> type[BaseHTTPRequestHa
 
         def do_GET(self) -> None:
             seen["get"] = (self.path, self.headers["Authorization"])
-            reply(self, 200, {"baris": [] if seen.get("tandai") else baris})
+            reply(self, 200, {"events": [] if seen.get("tandai") else baris})
 
         def do_POST(self) -> None:
             seen["tandai"] = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            reply(self, 200, {"ditandai": len(seen["tandai"]["event_ids"])})
+            reply(self, 200, {"acknowledged": len(seen["tandai"]["event_ids"])})
 
     return H
 
@@ -99,7 +99,7 @@ def test_round_acks_only_baru_and_sudah(capsys: pytest.CaptureFixture[str]) -> N
     assert ringkasan.alasan == {"field-asing": 1}
     assert ringkasan.baris() == "baru=1 sudah=0 tolak=1 field-asing=1"
     assert s_seen["tandai"] == {"event_ids": [IDS[0]]}
-    assert s_seen["get"] == ("/serah/v1/ambil?batas=500", "Bearer " + "a" * 64)
+    assert s_seen["get"] == ("/v1/outbox/events?limit=500", "Bearer " + "a" * 64)
     assert b_seen["headers"]["authorization"] == "token k:s"
     assert b_seen["headers"]["host"] == "bpt.localhost"
     assert b_seen["headers"]["x-bpt-gerbang-perangkat"] == "g" * 8

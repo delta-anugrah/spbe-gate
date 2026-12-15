@@ -164,7 +164,7 @@ def open_camera(cfg: CameraConfig) -> FrameSource:
         return FileSource(path)
     if cfg.driver == "webcam":
         return CaptureSource(int(cfg.url), idle_s=WEBCAM_IDLE_S)
-    if cfg.driver == "browser":
+    if cfg.driver == "tablet":  # the tablet pushes its own camera's frames
         return PushedSource()
     return CaptureSource(cfg.url)
 

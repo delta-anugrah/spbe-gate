@@ -7,7 +7,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,27 +19,48 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_outbox import sent
 
+from spbe_edge.api import face as face_api
 from spbe_edge.api import lanes as lanes_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
+from spbe_edge.clock import SystemClock
 from spbe_edge.config import load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.orchestrator import controller
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 
 BASE = load_config(Path(__file__).parents[1] / "config.example.yaml")  # enforcement: warn
+SIM_IO = [m.model_copy(update={"driver": "sim"}) for m in BASE.devices.io_modules]
 CFG = BASE.model_copy(
-    # identify_s: long enough for arrive + tag + typed plate, short for the test that waits it out
-    update={"timeouts": BASE.timeouts.model_copy(update={"identify_s": 1.5, "face_s": 2})}
+    update={
+        # identify_s: long enough for arrive + tag + typed plate, short for a test that waits it out
+        "timeouts": BASE.timeouts.model_copy(update={"identify_s": 1.5, "face_s": 2}),
+        # the tablet reports the loop here; test_io_modbus.py runs a lane on a Modbus device
+        "devices": BASE.devices.model_copy(update={"io_modules": SIM_IO}),
+    }
 )
 FACE = 1
 SCRIPT = {FACE: (1, (1.0, 0.0, 0.0), 0.95)}
 SKID_TAG = "E28011700000020A1B2C3D01"  # B 9123 KXA, linked to AMT-001
 TRUCK_TAG = "E28011700000020A1B2C3D11"  # D 8123 ABC, of agent AGT-001
+NOTE = "awak belum rekam wajah, dicek manual"  # a flagged pass opens only with a note
 WAIT_S = 5.0
 Sessions = async_sessionmaker[AsyncSession]
+SEED_DAY = datetime(2026, 11, 15, 3, tzinfo=UTC)  # inside seed_basic's SPA and LO validity
+
+
+class SeedClock(SystemClock):
+    """Real seconds (the lane's timeouts run on them), counted from a day the seeded documents are
+    valid: on the system date the tests failed once the SPA ran out (1 December 2026)."""
+
+    def __init__(self) -> None:
+        self._shift = SEED_DAY - datetime.now(UTC)
+
+    def now(self) -> datetime:
+        return datetime.now(UTC) + self._shift
 
 
 def faces(n: int) -> list[Image]:
@@ -72,7 +93,12 @@ class Gate:
 
 
 @pytest.fixture
-async def gate(db: Sessions, face_key: bytes) -> AsyncIterator[Gate]:
+async def gate(
+    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Gate]:
+    monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
+    async with db() as s, s.begin():  # these tests walk the full flow: every optional check on
+        s.add_all(m.GateSetting(key=k, enabled=True) for k in m.GATE_SWITCHES)
     camera = ListSource([])
     svc = Services(
         cfg=CFG,
@@ -80,6 +106,7 @@ async def gate(db: Sessions, face_key: bytes) -> AsyncIterator[Gate]:
         face=Scripted(SCRIPT).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
         face_key=face_key,
+        clock=SeedClock(),
     )
     transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
@@ -151,8 +178,13 @@ async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mo
     await gate.post("rfid", {"epc": TRUCK_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})
     lane = await gate.until("CHECKLIST")
-    await gate.post("checklist", {"apd_ok": True, "qty_ok": True})  # cylinders match the LO
+    bare = {"apd_ok": True, "qty_ok": True}  # cylinders match the LO
+    silent = await gate.http.post("/api/lanes/IN-1/checklist", json={**bare, "notes": "  "})
+    await gate.post("checklist", {**bare, "notes": "sopir baru, belum rekam wajah"})
     await gate.post("leave")
+
+    # opening with a failed check needs the gate keeper's note; the refusal changed nothing
+    assert (silent.status_code, silent.json()["detail"]) == (422, {"reason": "NOTES_REQUIRED"})
 
     assert (lane["flow"], lane["document"]["number"], lane["crew"]) == (
         "DISPATCH",
@@ -165,7 +197,7 @@ async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mo
         checklist = await s.scalar(select(m.Checklist))
     assert visit is not None and checklist is not None
     assert (visit.flow, visit.crew_id, visit.flags) == ("DISPATCH", None, ["NO_ENROLLED_CREW"])
-    assert checklist.qty_ok is True
+    assert (checklist.qty_ok, checklist.notes) == (True, "sopir baru, belum rekam wajah")
 
 
 async def test_an_unknown_tag_holds_until_the_gate_keeper_rejects_it(gate: Gate) -> None:
@@ -308,7 +340,7 @@ async def through_in(gate: Gate, tag: str, plate: str, checks: dict[str, bool]) 
     await gate.post("rfid", {"epc": tag})
     await gate.post("plate", {"plate": plate})
     await gate.until("CHECKLIST")
-    await gate.post("checklist", {"apd_ok": True, **checks})
+    await gate.post("checklist", {"apd_ok": True, **checks, "notes": NOTE})
     await gate.post("leave")
     visits = await inside(gate)
     assert len(visits) == 1
@@ -448,6 +480,7 @@ async def photo_gate(db: Sessions, face_key: bytes) -> AsyncIterator[Gate]:
         face=Scripted(SCRIPT).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
         face_key=face_key,
+        clock=SeedClock(),
         anpr=(FakeDetector([box]), FakeOcr([("B 9123 KXA", 0.95)])),
     )
     transport = httpx.ASGITransport(app=create_app(svc))
@@ -499,3 +532,19 @@ async def test_a_photo_on_an_idle_lane_brings_the_vehicle_to_the_gate(photo_gate
 
     assert r.status_code == 200, r.text
     assert (r.json()["state"], r.json()["plate"]) == ("IDENTIFYING", "B 9123 KXA")  # tag awaited
+
+
+async def test_an_idle_lane_shows_the_switches_as_they_are_now(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Before its first vehicle the lane held the rules' defaults, all checks on: the tablet drew
+    Cek keluar on OUT-1 with the switch off (Abel 2026-12-08)."""
+    monkeypatch.setattr(controller, "SWITCHES_EVERY", timedelta(0))
+    on = (await gate.http.get("/api/lanes/OUT-1")).json()
+    async with gate.db() as s, s.begin():
+        row = await s.get(m.GateSetting, "exit_check")
+        assert row is not None
+        row.enabled = False
+    off = (await gate.http.get("/api/lanes/OUT-1")).json()
+
+    assert (on["state"], on["exit_check"], off["exit_check"]) == ("IDLE", True, False)

@@ -31,27 +31,28 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan
 
 ## Operasional (edge → pusat)
 
-| Tabel               | Kolom utama                                                                                                                                                                           |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `attempts`          | lane_id, started_at, ended_at, outcome `PASSED\|REJECTED\|ABANDONED`, vehicle_id?, flags text[]                                                                                       |
-| `visits`            | site_id, flow `RECEIVING\|DISPATCH`, vehicle_id, crew_id?, document_id, in_attempt_id, out_attempt_id?, gate_in_at, gate_out_at?, state `IN_SITE\|COMPLETED\|CANCELLED`, flags text[] |
-| `gate_events`       | attempt_id, visit_id?, lane_id, type `STATE_CHANGE\|RFID\|ANPR\|FACE\|BARRIER\|ALERT\|OVERRIDE`, payload jsonb, frame_ref?, ts                                                        |
-| `checklists`        | attempt_id, user_id, apd_ok, seal_ok? (skid tank), qty_ok? (truk agen: tabung yang dibawa sesuai LO, lihat OQ #13), notes, photo_refs text[]                                          |
-| `overrides`         | attempt_id, user_id, hold_code, action `ALLOW\|REJECT`, reason, photo_ref                                                                                                             |
-| `unloading_params`  | visit_id, phase `START\|END`, level_pct, pressure_kgcm2, temp_c, source `MANUAL\|ATG`, user_id?, ts                                                                                   |
-| `qc_samplings`      | visit_id, samples jsonb `[{weight_kg, leak_ok}]`, agent_rep_name, signature_ref, user_id                                                                                              |
-| `transactions`      | visit_id, kind `GR\|GI`, document_id, qty, uom, qty_document, variance, posted_to_erp_at?, erp_ref?                                                                                   |
-| `device_heartbeats` | lane_id?, device_id, status, ts (edge simpan 7 hari, pusat hanya status terakhir)                                                                                                     |
+| Tabel               | Kolom utama                                                                                                                                                                            |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attempts`          | lane_id, started_at, ended_at, outcome `PASSED\|REJECTED\|ABANDONED`, vehicle_id?, flags text[]                                                                                        |
+| `visits`            | site_id, flow `RECEIVING\|DISPATCH`, vehicle_id, crew_id?, document_id?, in_attempt_id, out_attempt_id?, gate_in_at, gate_out_at?, state `IN_SITE\|COMPLETED\|CANCELLED`, flags text[] |
+| `gate_events`       | attempt_id, visit_id?, lane_id, type `STATE_CHANGE\|RFID\|ANPR\|FACE\|BARRIER\|ALERT\|OVERRIDE`, payload jsonb, frame_ref?, ts                                                         |
+| `checklists`        | attempt_id, user_id, apd_ok, seal_ok? (skid tank), qty_ok? (truk agen: tabung yang dibawa sesuai LO, lihat OQ #13), notes, photo_refs text[]                                           |
+| `overrides`         | attempt_id, user_id, hold_code, action `ALLOW\|REJECT`, reason, photo_ref                                                                                                              |
+| `unloading_params`  | visit_id, phase `START\|END`, level_pct, pressure_kgcm2, temp_c, source `MANUAL\|ATG`, user_id?, ts                                                                                    |
+| `qc_samplings`      | visit_id, samples jsonb `[{weight_kg, leak_ok}]`, agent_rep_name, signature_ref, user_id                                                                                               |
+| `transactions`      | visit_id, kind `GR\|GI`, document_id, qty, uom, qty_document, variance, posted_to_erp_at?, erp_ref?                                                                                    |
+| `device_heartbeats` | lane_id?, device_id, status, ts (edge simpan 7 hari, pusat hanya status terakhir)                                                                                                      |
 
 ## Edge-only
 
-| Tabel              | Kolom                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `outbox`           | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error |
-| `sync_state`       | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                           |
-| `roles`            | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at     |
-| `role_permissions` | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`            |
-| `audit_akses`      | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                |
+| Tabel              | Kolom                                                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outbox`           | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error                                                                                  |
+| `sync_state`       | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                                                                                                            |
+| `roles`            | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at                                                                                      |
+| `role_permissions` | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`                                                                                             |
+| `audit_akses`      | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                                                                                                 |
+| `gate_settings`    | key PK (`doc_check\|cargo_check\|exit_check\|kir_check\|live_gate\|tag_check`), enabled, updated_at, updated_by uuid?; tidak ada baris = mati; migrasi 0009 mengisi `tag_check` hidup |
 
 Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor"
 `SPV`, `GATE_KEEPER` "Petugas Gate" `GK`. Tidak ada baris `role_permissions` = tidak ada akses; `DEVELOPER` tidak
@@ -68,8 +69,8 @@ dan seed ikut tanpa kode tambahan. Trigger BEFORE di sembilan tabel itu mengisi 
 (bukan `now()`). `kind` = nama tabel; `attempts`, `gate_events`, `checklists` tidak masuk outbox lagi. `seq`
 hanya untuk urutan; penanda terkirim per `event_id`. Isi awal (`outbox_isi_awal`) memasukkan baris yang sudah ada
 (termasuk yang dihapus lunak) berurutan companies, vehicles, crews, documents, visits, transactions, overrides,
-unloading_params, qc_samplings. Fungsi `outbox_waktu` dideklarasikan IMMUTABLE padahal `to_char` bersifat STABLE:
-tidak dipakai di indeks atau kolom generated, jadi tidak berdampak; perbaikan (STABLE) hanya lewat migrasi baru.
+unloading_params, qc_samplings. Fungsi `outbox_waktu` STABLE sejak migrasi 0008 (dulu IMMUTABLE, padahal `to_char`
+STABLE; tidak dipakai di indeks atau kolom generated, jadi tidak berdampak).
 
 Sejak migrasi 0004 (2026-11-17, kontrak bpt §11) tinggal lima tabel yang masuk outbox: `companies`, `vehicles`,
 `documents`, `visits`, `overrides` (urutan isi awal juga begitu). `crews`, `transactions`, `unloading_params`,

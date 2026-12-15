@@ -26,7 +26,7 @@ lanes:
     purpose: MIXED
     rfid: { reader: rfid-sim, antenna: 1, min_rssi: -65 }
     anpr_camera: { url: video/anpr/mobilspbejalan.mp4, driver: file }
-    face_camera: { url: tablet-in-1, driver: browser }
+    face_camera: { url: tablet-in-1, driver: tablet }
     io: { module: io-sim, barrier_coil: 0, loop_input: 0 }
     face_required: true
   - id: OUT-1

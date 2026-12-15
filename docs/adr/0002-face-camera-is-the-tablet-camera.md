@@ -10,7 +10,7 @@ The face checks (Uji Face ID, the gate lane, the guided registration) read a cam
 
 ## Decision
 
-A lane's face camera can be `driver: browser`: the web page on the tablet opens the camera (getUserMedia), shows its own video and pushes frames to the edge (`POST /cameras/{lane}/frame`, about 6 a second). The edge keeps every face check: detection, liveness, matching and the head turns run on the pushed frames as on any camera's ([SPEC-EDGE §3.5](../SPEC-EDGE.md)).
+A lane's face camera can be `driver: tablet` (the default since 2026-12-14): the web page on the tablet opens the camera (getUserMedia), shows its own video and pushes frames to the edge (`POST /cameras/{lane}/frame`, about 6 a second). The edge keeps every face check: detection, liveness, matching and the head turns run on the pushed frames as on any camera's ([SPEC-EDGE §3.5](../SPEC-EDGE.md)).
 
 ## Alternatives
 
@@ -20,7 +20,7 @@ A lane's face camera can be `driver: browser`: the web page on the tablet opens 
 
 ## Consequences
 
-- The browser opens a camera only on HTTPS or localhost. Dev uses a Chrome flag on the tablet ([README](../../README.md)); production HTTPS on the gate network is OQ #20.
+- The browser opens a camera only on HTTPS or localhost. A PC SPBE serves the app on `https://<PC>:8443/` with its own CA, trusted once on the tablet (`deploy/pc-spbe/README.md`); a dev laptop over Wi-Fi uses a Chrome flag on the tablet ([README](../../README.md)).
 - The template's headers turn every camera off; `apps/web/src/proxy.ts` allows `camera=(self)` until the template has an option (T-45).
 - One device per lane: while one sends, another gets `CAMERA_IN_USE`; a device that stops for 2 s lets go.
 - The tablet's RGB camera sees less at night than an IR camera; the IR gate camera stays possible as another driver.
@@ -28,5 +28,5 @@ A lane's face camera can be `driver: browser`: the web page on the tablet opens 
 
 ## Enforced by
 
-- `edge/tests/test_frame_sources.py` and `edge/tests/test_api_browser_camera.py`: the pushed camera, one device per lane, the frame checks, `CAMERA_OFF` with no device sending.
+- `edge/tests/test_frame_sources.py` and `edge/tests/test_api_tablet_camera.py`: the pushed camera, one device per lane, the frame checks, `CAMERA_OFF` with no device sending.
 - `apps/web/src/server/access.test.ts`: only the face features with EDIT may push frames.

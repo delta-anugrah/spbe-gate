@@ -14,13 +14,13 @@ function stamp(iso: string | null, fallback: string): string {
 /** This PC's agent: its server, and once activated its name, certificate, last report, queue and alarms. */
 export function PcStatusPanel({ status }: { status: PcStatus }) {
   const t = useTranslations("pcPage");
-  const active = status.aktif && status.nama !== null;
+  const active = status.activated && status.name !== null;
   return (
     <section className="panel">
       <div className="panel-head">
         <h2>{t("statusTitle")}</h2>
         <span className={`tag ${active ? "ok" : "warn"}`}>
-          {active ? t("activeAs", { name: status.nama ?? "" }) : t("notActive")}
+          {active ? t("activeAs", { name: status.name ?? "" }) : t("notActive")}
         </span>
       </div>
       <dl className="kv">
@@ -29,18 +29,18 @@ export function PcStatusPanel({ status }: { status: PcStatus }) {
         {active && (
           <>
             <dt>{t("kind")}</dt>
-            <dd>{status.jenis}</dd>
+            <dd>{status.kind}</dd>
             <dt>{t("certUntil")}</dt>
-            <dd>{stamp(status.sertifikatSampai, "-")}</dd>
+            <dd>{stamp(status.certificateExpiresAt, "-")}</dd>
             <dt>{t("lastReport")}</dt>
-            <dd>{stamp(status.laporTerakhir, t("neverReported"))}</dd>
+            <dd>{stamp(status.lastReportAt, t("neverReported"))}</dd>
             <dt>{t("queue")}</dt>
-            <dd>{INT.format(status.antrian)}</dd>
+            <dd>{INT.format(status.queueSize)}</dd>
             <dt>{t("alarms")}</dt>
             <dd>
-              {status.alarm.length === 0
+              {status.alarms.length === 0
                 ? t("noAlarms")
-                : status.alarm.map((text) => <div key={text}>{text}</div>)}
+                : status.alarms.map((text) => <div key={text}>{text}</div>)}
             </dd>
           </>
         )}

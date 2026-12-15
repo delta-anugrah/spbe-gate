@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "NEXIO SPBE Gate",
+    "title": "PERTA PAS SPBE Gate",
     "description": "Gate otomatis SPBE: plat, tag RFID, wajah awak, dokumen"
   },
   "notFound": {
@@ -30,11 +30,11 @@
   },
   "shell": {
     "pages": "Halaman",
-    "logo": "SG",
     "database": "Database",
     "faceCamera": "Kamera wajah",
+    "ioModule": "Palang & loop",
     "wib": "WIB",
-    "site": "SPBE-DEMO",
+    "noSite": "Belum aktivasi",
     "app": "SPBE Gate",
     "fold": "Ciutkan menu",
     "unfold": "Lebarkan menu",
@@ -63,12 +63,13 @@
       "gateLive": "Gate langsung",
       "devGrants": "Hak Akses",
       "devRoles": "Peran",
-      "devPcs": "Aktivasi PC"
+      "devPcs": "Aktivasi PC",
+      "devGateSettings": "Setelan Gate"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
     "toLight": "Mode terang",
-    "maker": "NEXIO"
+    "maker": "PERTA PAS"
   },
   "camera": {
     "camera": "Kamera",
@@ -80,7 +81,11 @@
     "flip": "Ganti kamera",
     "ready": "Siap",
     "turnOff": "Matikan kamera",
-    "turnOn": "Nyalakan kamera"
+    "turnOn": "Nyalakan kamera",
+    "tabletInsecure": "Kamera tablet butuh alamat https. Buka aplikasi lewat https://(alamat PC):8443/ setelah sertifikat dipasang (lihat http://(alamat PC):8009/).",
+    "tabletDenied": "Izin kamera ditolak. Izinkan kamera untuk situs ini di setelan Chrome, lalu muat ulang halaman.",
+    "tabletMissing": "Kamera depan tablet tidak ditemukan.",
+    "tabletFailed": "Kamera tablet tidak bisa dibuka. Tutup aplikasi lain yang memakai kamera, lalu muat ulang halaman."
   },
   "signature": {
     "clear": "Hapus tanda tangan"
@@ -88,6 +93,9 @@
   "modal": {
     "cancel": "Batal",
     "close": "Tutup"
+  },
+  "plateField": {
+    "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
   },
   "role": {
     "AMT": "AMT",
@@ -211,6 +219,38 @@
     "saving": "Menyimpan…",
     "saved": "Hak akses disimpan"
   },
+  "gateSettingsPage": {
+    "title": "Setelan Gate",
+    "subtitle": "Pemeriksaan tambahan di luar gate. Mati: gate hanya mencatat siapa lewat dan jam berapa",
+    "doc_check": {
+      "label": "Cek dokumen SPA / LO",
+      "hint": "Kendaraan harus punya dokumen aktif untuk masuk. Menampilkan menu Dokumen."
+    },
+    "cargo_check": {
+      "label": "Cek muatan di checklist",
+      "hint": "Checklist gate keeper juga menanyakan segel (skid tank) atau jumlah tabung (truk agen), bukan hanya APD."
+    },
+    "exit_check": {
+      "label": "Cek keluar (bongkar, QC, jumlah)",
+      "hint": "Gate keluar menunggu data bongkar atau QC dan jumlah GR/GI. Menampilkan menu Proses."
+    },
+    "kir_check": {
+      "label": "Cek masa berlaku KIR",
+      "hint": "Kendaraan dengan KIR lewat tanggal ditahan dulu (bisa diizinkan dengan alasan). Menampilkan kolom dan isian KIR di halaman Kendaraan."
+    },
+    "tag_check": {
+      "label": "Blokir tukar tag RFID",
+      "hint": "Kalau tag RFID milik kendaraan lain dari plat yang terbaca, kendaraan ditahan dulu (bisa diizinkan dengan alasan). Mati: kendaraan tetap lanjut dan hanya diberi tanda."
+    },
+    "live_gate": {
+      "label": "Alat gate sudah terpasang",
+      "hint": "Menampilkan menu Gate langsung (gate tanpa tombol simulasi). Biarkan mati selama demo; menu Gate tetap memakai simulasi."
+    },
+    "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "Setelan gate disimpan"
+  },
   "companyKind": {
     "TRANSPORTER": "Transportir",
     "AGENT": "Agen"
@@ -278,7 +318,7 @@
     "CAMERA_BUSY": "Kamera sedang dipakai aplikasi lain di perangkat ini",
     "CAMERA_FAILED": "Kamera perangkat gagal dibuka",
     "CAMERA_IN_USE": "Kamera lajur ini sedang dipakai perangkat lain",
-    "CAMERA_NOT_BROWSER": "Lajur ini memakai kamera gate, bukan kamera perangkat",
+    "NOT_TABLET_CAMERA": "Lajur ini memakai kamera gate, bukan kamera perangkat",
     "BAD_FRAME": "Gambar kamera tidak terbaca",
     "FRAME_TOO_BIG": "Gambar kamera terlalu besar",
     "FACE_DRAFT_GONE": "Wajah yang diambil sudah tidak berlaku (lewat 10 menit), ambil wajah lagi",
@@ -325,6 +365,7 @@
     "NOT_IN_HOLD": "Lajur tidak sedang menunggu keputusan",
     "NOTHING_TO_ALLOW": "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
     "NOT_AT_CHECKLIST": "Lajur tidak sedang di checklist",
+    "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
     "NOT_A_FACE_HOLD": "Cek wajah hanya bisa diulang saat wajah bermasalah",
     "NOT_AN_OUT_LANE": "Hanya untuk lajur keluar",
     "NOT_AT_EXIT_CHECK": "Lajur tidak sedang menunggu jumlah keluar",
@@ -358,7 +399,8 @@
     "AGEN_DOWN": "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
-    "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi."
+    "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi.",
+    "DETECTING": "Mendeteksi..."
   },
   "check": {
     "title": "Uji Face ID Driver",
@@ -538,7 +580,8 @@
     "removed": "Kendaraan {plate} dihapus",
     "edit": "Ubah data",
     "editTitle": "Ubah data {plate}",
-    "editHint": "Kendaraan diblokir ditahan di gate. KIR yang lewat tanggalnya juga ditahan (bisa diizinkan dengan alasan). Kapasitas boleh kosong.",
+    "editHint": "Kendaraan diblokir ditahan di gate. Kapasitas boleh kosong.",
+    "kirHint": "KIR yang lewat tanggalnya juga ditahan (bisa diizinkan dengan alasan).",
     "status": "Status",
     "statusActive": "Aktif",
     "kir": "KIR berlaku sampai",
@@ -624,14 +667,29 @@
   "logbook": {
     "title": "Logbook",
     "subtitle": "Semua kendaraan yang lewat gate",
-    "summary": "{events} kejadian · {entered} masuk · {left} keluar",
+    "summary": "{visits} kunjungan · {inside} di dalam · {done} selesai",
     "day": "Tanggal",
     "reload": "Muat ulang",
-    "empty": "Belum ada kendaraan di tanggal ini.",
+    "empty": "Belum ada kunjungan di tanggal ini.",
+    "attemptsTitle": "Tidak jadi masuk atau keluar",
+    "attemptsCount": "{count} kendaraan ditolak, mundur, atau masih di gate",
+    "attemptsEmpty": "Tidak ada di tanggal ini.",
+    "status": {
+      "PASSING": "Menunggu lewat",
+      "IN_SITE": "Di dalam",
+      "COMPLETED": "Selesai",
+      "CANCELLED": "Dibatalkan"
+    },
+    "manual": "Izin manual",
+    "minutes": "{m} mnt",
+    "hours": "{h} j {m} mnt",
+    "stepsOf": "Langkah {plate}",
+    "noSteps": "Belum ada langkah tercatat.",
     "unknownVehicle": "Kendaraan tidak dikenal",
     "laneIn": "Masuk {lane}",
     "laneOut": "Keluar {lane}",
     "noDocument": "Tanpa dokumen",
+    "noCrew": "Tanpa awak terdaftar",
     "transaction": "{kind} {qty} {unit}",
     "variance": "(selisih {value})",
     "kind": {
@@ -642,7 +700,7 @@
       "PASSED": "Lewat",
       "REJECTED": "Ditolak",
       "ABANDONED": "Mundur",
-      "AT_GATE": "Di gate"
+      "AT_GATE": "Masih di gate"
     },
     "steps": "Langkah",
     "close": "Tutup",
@@ -671,7 +729,11 @@
       "company": "Perusahaan",
       "document": "Dokumen",
       "crew": "Awak",
+      "in": "Jam masuk",
+      "out": "Jam keluar",
+      "duration": "Durasi",
       "transaction": "Transaksi",
+      "status": "Status",
       "outcome": "Hasil"
     }
   },
@@ -761,11 +823,20 @@
     "step": {
       "IDENTIFYING": "Identifikasi",
       "DOC_CHECK": "Dokumen",
-      "FACE_CHECK": "Wajah awak",
+      "FACE_CHECK": "Face ID Driver",
       "CHECKLIST": "Checklist",
-      "PASSING": "Palang",
+      "PASSING": "Gerbang",
       "VISIT_CHECK": "Kunjungan",
       "EXIT_CHECK": "Cek keluar"
+    },
+    "stepHint": {
+      "IDENTIFYING": "RFID dan plat kendaraan",
+      "DOC_CHECK": "SPA / LO",
+      "FACE_CHECK": "Wajah driver",
+      "PASSING": "Checklist dan palang",
+      "VISIT_CHECK": "Cek data masuk",
+      "EXIT_CHECK": "Bongkar, QC, jumlah",
+      "PASSING_OUT": "Palang buka"
     },
     "state": {
       "IDLE": "Menunggu kendaraan",
@@ -797,7 +868,6 @@
     "matching": "Mencocokkan wajah awak…",
     "lookAtCamera": "Minta awak melihat ke kamera",
     "match": "Cocok: {name}",
-    "faceScores": "skor {score} · live {live}",
     "vehicle": "Kendaraan",
     "notIdentified": "Belum dikenali",
     "flow": "Alur",
@@ -807,6 +877,7 @@
     "documentLine": "{document} · {amount}",
     "crew": "Awak",
     "crewLine": "{name} ({code})",
+    "addFace": "Daftarkan wajah driver",
     "notes": "Catatan",
     "notOk": "Ada yang belum sesuai",
     "notOkMessage": "Kendaraan akan ditolak dan palang tetap tertutup.",
@@ -816,7 +887,12 @@
     "cylinders": "Jumlah tabung yang dibawa sesuai LO",
     "cylindersLo": "Jumlah tabung yang dibawa sesuai LO ({amount})",
     "notesPlaceholder": "Catatan (boleh kosong)",
+    "notesRequiredPlaceholder": "Catatan (wajib)",
+    "notesRequired": "Ada cek yang tidak lolos: tulis alasan palang tetap dibuka.",
     "openBarrier": "Buka palang",
+    "failedTitle": "Buka palang meski ada yang tidak lolos?",
+    "failedMessage": "Catatan: {notes}. Yang tidak lolos:",
+    "openAnyway": "Ya, buka palang",
     "saveChecklist": "Simpan checklist",
     "receivedKg": "LPG diterima (kg)",
     "receivedKgSpa": "LPG diterima (kg): kosongkan bila sesuai SPA, {amount}",

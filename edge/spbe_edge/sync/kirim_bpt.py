@@ -1,4 +1,4 @@
-"""DEV/TEST stand-in for agen-lokasi: serah /ambil -> bpt.spbe.kirim -> serah /tandai.
+"""DEV/TEST stand-in for agen-lokasi: outbox events -> bpt.spbe.kirim -> outbox acks.
 
 Standard library only. Not for sites: the site agent adds backoff, quarantine and its certificate
 handling. Never prints a token or a payload."""
@@ -29,9 +29,7 @@ class SenderError(Exception):
     pass
 
 
-def _call(
-    url: str, headers: dict[str, str], body: dict[str, Any] | None = None
-) -> dict[str, Any]:
+def _call(url: str, headers: dict[str, str], body: dict[str, Any] | None = None) -> dict[str, Any]:
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, headers=headers)
     if data is not None:
@@ -88,7 +86,7 @@ def satu_putaran(
     raises SenderError after the rows that did go through are acknowledged."""
     ringkasan = ringkasan or Ringkasan()
     auth = {"Authorization": f"Bearer {serah_token}"}
-    baris = _call(f"{serah}/serah/v1/ambil?batas=500", auth)["baris"]
+    baris = _call(f"{serah}/v1/outbox/events?limit=500", auth)["events"]
     counts: Counter[str] = Counter()
     items = []
     for b in baris:
@@ -114,9 +112,7 @@ def satu_putaran(
         # a PEM, or bpt's siapkan_uji `.sertifikat` file, which is already escaped; a PEM has no %
         pem = urllib.parse.unquote(sertifikat)
         headers["X-BPT-Sertifikat"] = urllib.parse.quote(pem, safe="")
-    answer = _call(
-        f"{bpt}/api/method/bpt.spbe.kirim", headers, {"versi": 1, "kejadian": items}
-    )
+    answer = _call(f"{bpt}/api/method/bpt.spbe.kirim", headers, {"versi": 1, "kejadian": items})
     acked, wait = [], None
     for h in answer["message"]["hasil"]:
         if h["hasil"] == "tolak" and h.get("alasan") in TEMPORARY:
@@ -126,7 +122,7 @@ def satu_putaran(
         if h["hasil"] in ("baru", "sudah"):
             acked.append(h["event_id"])
     if acked:
-        _call(f"{serah}/serah/v1/tandai", auth, {"event_ids": acked})
+        _call(f"{serah}/v1/outbox/acks", auth, {"event_ids": acked})
     if wait:
         raise SenderError(f"temporary code {wait}: try again later")
     return dict(counts)

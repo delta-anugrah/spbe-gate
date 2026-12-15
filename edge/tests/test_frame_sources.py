@@ -189,7 +189,7 @@ def test_open_camera_maps_drivers_to_sources(tmp_path: Path) -> None:
     assert isinstance(rtsp, CaptureSource) and rtsp.src == "rtsp://cam/stream1"
     assert rtsp.idle_s is None  # a gate camera stays open: no reconnect delay per vehicle
     assert isinstance(folder, FileSource)
-    assert isinstance(open_camera(CameraConfig(url="tablet-in-1", driver="browser")), PushedSource)
+    assert isinstance(open_camera(CameraConfig(url="tablet", driver="tablet")), PushedSource)
 
 
 FRAME = np.full((4, 4, 3), 7, np.uint8)
@@ -221,3 +221,13 @@ def test_a_second_device_waits_until_the_first_stops_sending() -> None:
     handed_over = source.push(FRAME, "laptop-1")
 
     assert (taken, kept, handed_over) == (False, True, True)
+
+
+def test_each_pushed_frame_is_newer_than_the_last() -> None:
+    source = PushedSource()
+    source.push(FRAME, "tablet-1")
+    first = source.latest()
+    source.push(FRAME, "tablet-1")  # within the clock's resolution, as on Windows
+    second = source.latest()
+
+    assert first is not None and second is not None and second[1] > first[1]

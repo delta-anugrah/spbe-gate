@@ -12,7 +12,7 @@ from typing import Any, Literal, Self
 
 import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.bus import Bus, Subscription
@@ -70,6 +70,7 @@ class ChecklistStep(_Strict):
     apd_ok: bool
     seal_ok: bool | None = None
     qty_ok: bool | None = None
+    notes: str | None = None  # required when the barrier opens despite failed checks
     photos: list[str] = []  # the seal photo: not taken by the lane yet (T-12)
 
 
@@ -144,6 +145,7 @@ class Scenario(_Strict):
     lane: str
     seed: str  # the seed the DB holds
     enforcement: Literal["warn", "block"] | None = None  # None: the config's
+    full_flow: bool = True  # every optional check on (gate_settings); false: the gate alone
     start: AwareDatetime = START
     given: Given = Given()
     steps: list[Step]
@@ -264,7 +266,7 @@ class _Run:
         elif step.checklist is not None:
             c = step.checklist
             await controller.checklist(
-                apd_ok=c.apd_ok, seal_ok=c.seal_ok, qty_ok=c.qty_ok, notes=None
+                apd_ok=c.apd_ok, seal_ok=c.seal_ok, qty_ok=c.qty_ok, notes=c.notes
             )
         elif step.override is not None:
             await controller.override(step.override.action, step.override.reason)
@@ -318,6 +320,7 @@ async def play(sc: Scenario, sessions: Sessions, cfg: Settings) -> Outcome:
         {r.id: SimRfidReader(clock) for r in cfg.devices.rfid_readers},
         {mod.id: SimIoModule(clock) for mod in cfg.devices.io_modules},
     )
+    await _switches(sc, sessions)
     given = await _given(sc, sessions, cfg)
     with bus.subscribe(sc.lane, ALERT) as alerts, bus.subscribe(sc.lane, BARRIER_STATE) as barrier:
         seen = (alerts, barrier)
@@ -335,6 +338,12 @@ async def play(sc: Scenario, sessions: Sessions, cfg: Settings) -> Outcome:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
     return await _outcome(run, given)
+
+
+async def _switches(sc: Scenario, sessions: Sessions) -> None:
+    async with sessions() as s, s.begin():
+        await s.execute(delete(m.GateSetting))
+        s.add_all(m.GateSetting(key=k, enabled=sc.full_flow) for k in m.GATE_SWITCHES)
 
 
 async def _given(sc: Scenario, sessions: Sessions, cfg: Settings) -> uuid.UUID | None:

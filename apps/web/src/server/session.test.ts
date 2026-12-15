@@ -1,7 +1,7 @@
 import { fixedClock } from "@spbe-gate/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { sign, verify } from "./session";
+import { sessionCookie, sign, verify } from "./session";
 
 const SID = "0190f000-0000-7000-8000-000000000001";
 const SIGNED_AT = fixedClock("2026-11-05T01:00:00Z");
@@ -28,5 +28,15 @@ describe("staff session", () => {
     expect(verify(`${payload}.${signature}`, SIGNED_AT)).toBeNull();
     expect(verify(undefined, SIGNED_AT)).toBeNull();
     expect(verify("not-a-session", SIGNED_AT)).toBeNull();
+  });
+
+  it("marks the cookie secure over HTTPS, also behind the PC SPBE's TLS proxy", () => {
+    const behind = new Request("http://127.0.0.1:8010/api/auth/login", {
+      headers: { "x-forwarded-proto": "https" },
+    });
+
+    expect(sessionCookie(new Request("http://10.0.0.5:8010/")).secure).toBe(false);
+    expect(sessionCookie(new Request("https://10.0.0.5:8443/")).secure).toBe(true);
+    expect(sessionCookie(behind).secure).toBe(true);
   });
 });

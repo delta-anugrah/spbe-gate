@@ -102,10 +102,8 @@ class VerifyOut(BaseModel):
 
 class FaceCameraOut(BaseModel):
     lane: str
-    on: bool  # False: switched off on the tablet (closed), or no device sending (browser)
-    browser: (
-        bool  # the tablet's own camera: its page pushes the frames (POST /cameras/{lane}/frame)
-    )
+    on: bool  # False: switched off on the tablet (closed), or no device sending (driver tablet)
+    tablet: bool  # driver tablet: its page pushes the frames (POST /cameras/{lane}/frame)
 
 
 class FaceCameraIn(BaseModel):
@@ -442,7 +440,7 @@ async def delete_face(crew_id: uuid.UUID, svc: Svc) -> Response:
 def _camera_out(svc: Services, lane: str, camera: CameraConfig) -> FaceCameraOut:
     source = svc.cameras.get(camera)
     on = source.on if isinstance(source, CaptureSource | PushedSource) else True
-    return FaceCameraOut(lane=lane, on=on, browser=isinstance(source, PushedSource))
+    return FaceCameraOut(lane=lane, on=on, tablet=isinstance(source, PushedSource))
 
 
 @router.get("/face/cameras/{lane}/capture")
@@ -467,7 +465,7 @@ async def switch_face_camera(lane: str, body: FaceCameraIn, svc: Svc) -> FaceCam
     when something reads it, like the preview."""
     lane_id, camera = _face_camera(svc, lane)
     source = svc.cameras.get(camera)
-    if not isinstance(source, CaptureSource):  # a photo folder: nothing to switch
+    if not isinstance(source, CaptureSource):  # a photo folder or the tablet: nothing to switch
         raise _problem(409, "CAMERA_NOT_SWITCHABLE")
     source.switch(body.on)
     return _camera_out(svc, lane_id, camera)
@@ -561,12 +559,12 @@ async def push_frame(
     device: Annotated[str, Query(pattern=DEVICE_ID)],
     seen: bool = True,
 ) -> FaceSeen | Response:
-    """A frame of the tablet's own camera (driver browser); back comes the face the edge sees in
+    """A frame of the tablet's own camera (driver tablet); back comes the face the edge sees in
     it, for the tablet to draw. seen=false: only kept, for the guided enrollment's own checks."""
     _, camera = _face_camera(svc, lane)
     source = svc.cameras.get(camera)
     if not isinstance(source, PushedSource):
-        raise _problem(409, "CAMERA_NOT_BROWSER")
+        raise _problem(409, "NOT_TABLET_CAMERA")
     img = await _pushed_image(request)
     if not source.push(img, device):
         raise _problem(409, "CAMERA_IN_USE")

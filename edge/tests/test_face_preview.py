@@ -27,7 +27,7 @@ def test_says_what_to_fix_with_the_face_still_boxed() -> None:
     flat = seen(FRAME, FrameAnalysis(face_box(), GOOD, 0.55), CFG)
 
     assert (small.ok, small.reason, small.box is not None) == (False, "TOO_SMALL", True)
-    assert (flat.ok, flat.reason) == (False, "NOT_LIVE")
+    assert (flat.ok, flat.reason) == (False, "DETECTING")  # no liveness verdict on screen
 
 
 def test_no_face_has_no_box() -> None:
