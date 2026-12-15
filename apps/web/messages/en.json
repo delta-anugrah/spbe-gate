@@ -950,6 +950,13 @@
     "next": "Next page",
     "noMatch": "Nothing matches “{query}”."
   },
+  "calendar": {
+    "pick": "Pick a date",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today",
+    "clear": "Clear"
+  },
   "load": {
     "tank": {
       "title": "Skid tank",

@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { CompanySelect } from "@/components/company-select";
 import { FormDialog } from "@/components/form-dialog";
-import { TextInput } from "@/components/inputs";
+import { Select, TextInput } from "@/components/inputs";
 import { PlateInput } from "@/components/plate-input";
 import { type Company, edge, type Vehicle, type VehicleType } from "@/lib/api";
 import { plateOk } from "@/lib/plate";
@@ -38,16 +38,15 @@ function TypeCompany({ type, setType, company, setCompany, fitting }: TypeCompan
   const types = useTranslations("vehicleType");
   return (
     <div className="row">
-      <select
+      <Select
         name="type"
-        autoComplete="off"
         aria-label={t("type")}
         value={type}
-        onChange={(e) => setType(e.target.value as VehicleType)}
+        onValue={(v) => setType(v as VehicleType)}
       >
         <option value="SKID_TANK">{types("SKID_TANK")}</option>
         <option value="AGENT_TRUCK">{types("AGENT_TRUCK")}</option>
-      </select>
+      </Select>
       <CompanySelect
         label={t("company")}
         company={company}

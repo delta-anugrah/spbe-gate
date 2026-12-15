@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Viewer } from "@/components/viewer";
 import { type AnprCamera, laneSource } from "@/lib/anpr-cameras";
 import { platePreviewUrl } from "@/lib/api";
+import { Select } from "@/components/inputs";
 
 /** One camera's live view, as the gate sees it; plates read show on the Plat page. */
 export function CameraPreview({ cameras }: { cameras: AnprCamera[] }) {
@@ -18,17 +19,13 @@ export function CameraPreview({ cameras }: { cameras: AnprCamera[] }) {
     <section className="panel">
       <div className="panel-head">
         <h2>{t("previewTitle")}</h2>
-        <select
-          aria-label={t("camera")}
-          value={picked.code}
-          onChange={(e) => setCode(e.target.value)}
-        >
+        <Select aria-label={t("camera")} value={picked.code} onValue={(v) => setCode(v)}>
           {ready.map((c) => (
             <option key={c.code} value={c.code}>
               {c.code} · {c.lane_code}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <Viewer
         key={picked.code} // a new stream per camera

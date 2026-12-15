@@ -6,6 +6,7 @@ import { useState } from "react";
 import { edge, type Vehicle } from "@/lib/api";
 import { ownerOf, type SeenTag } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
+import { Select } from "@/components/inputs";
 
 interface TagActionProps {
   read: SeenTag;
@@ -38,14 +39,14 @@ export function TagAction({ read, vehicles, onRegistered, onError }: TagActionPr
     submit(async () => onRegistered(await edge.setVehicleTag(pick, read.epc), read.epc));
   return (
     <span className="row-tools">
-      <select aria-label={t("pick")} value={pick} onChange={(e) => setPick(e.target.value)}>
+      <Select aria-label={t("pick")} value={pick} onValue={(v) => setPick(v)}>
         <option value="">{t("pick")}</option>
         {vehicles.map((v) => (
           <option key={v.id} value={v.id}>
             {v.plate}
           </option>
         ))}
-      </select>
+      </Select>
       <button className="primary" disabled={!pick || saving} onClick={() => void register()}>
         {t("register")}
       </button>
