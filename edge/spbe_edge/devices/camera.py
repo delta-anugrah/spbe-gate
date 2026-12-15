@@ -38,6 +38,9 @@ def _open(src: int | str) -> Capture:
     if isinstance(src, int) and sys.platform == "win32":
         # the default MSMF backend takes seconds to open a webcam
         return cv2.VideoCapture(src, cv2.CAP_DSHOW)
+    if isinstance(src, str) and src.startswith("rtsp://"):
+        # FFmpeg only: another backend's failure message prints the URL, its password included
+        return cv2.VideoCapture(src, cv2.CAP_FFMPEG)
     return cv2.VideoCapture(src)
 
 
@@ -88,7 +91,7 @@ class CaptureSource:
 
     def start(self) -> None:
         self._stop.clear()
-        self._thread = threading.Thread(target=self._run, name=f"camera-{self.src}", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="camera", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -185,6 +188,12 @@ class CameraRegistry:
                 source.start()
             self._sources[key] = source
         return self._sources[key]
+
+    def drop(self, cfg: CameraConfig) -> None:
+        """Close a camera no lane uses any more (its address changed on the Kamera ANPR page)."""
+        source = self._sources.pop((cfg.driver, cfg.url), None)
+        if isinstance(source, CaptureSource):
+            source.stop()
 
     def stop(self) -> None:
         for source in self._sources.values():

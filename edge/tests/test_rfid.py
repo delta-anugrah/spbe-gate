@@ -3,18 +3,16 @@ the bus. No reader hardware: the sim reader and a fake clock."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
-from spbe_edge.config import load_config
 from spbe_edge.devices.base import TagRead
-from spbe_edge.devices.rfid import TagRules, route
+from spbe_edge.devices.rfid import Binding, TagRules, route
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.topics import RFID
 
 # IN-1 on antenna 1, OUT-1 on antenna 2 of reader ur4-1, both min_rssi -65
-LANES = load_config(Path(__file__).parents[1] / "config.example.yaml").lanes
+LANES = {("ur4-1", 1): Binding("IN-1", -65), ("ur4-1", 2): Binding("OUT-1", -65)}
 IN, OUT = 1, 2
 T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
 EPC = "E28011700000020A1B2C3D01"
@@ -116,3 +114,12 @@ async def test_reads_reach_the_bus_on_their_lane_once_decided() -> None:
         assert early
         assert (got.epc, got.antenna, got.rssi, got.ts) == (EPC, IN, -48, at(0.1))
         assert lane_in.empty() and lane_out.empty()
+
+
+def test_rebound_antennas_count_for_their_new_lane() -> None:
+    rules = TagRules(LANES)
+    rules.rebind({("ur4-1", 1): Binding("OUT-1", -65)})  # the Reader RFID page moved antenna 1
+    rules.offer("ur4-1", read(IN, -48, 0))
+    rules.offer("ur4-1", read(OUT, -48, 0.1, epc="E2800000000000000000BEEF"))  # no lane any more
+
+    assert [t.lane for t in rules.due(at(1))] == ["OUT-1"]

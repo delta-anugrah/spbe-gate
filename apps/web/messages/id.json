@@ -64,7 +64,10 @@
       "devGrants": "Hak Akses",
       "devRoles": "Peran",
       "devPcs": "Aktivasi PC",
-      "devGateSettings": "Setelan Gate"
+      "devGateSettings": "Setelan Gate",
+      "devRfid": "Reader RFID",
+      "devAnpr": "Kamera ANPR",
+      "rfidTags": "Tag RFID"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
@@ -400,6 +403,11 @@
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
     "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi.",
+    "UNKNOWN_CAMERA": "Kamera ANPR tidak ditemukan; simpan kameranya dulu",
+    "RFID_READER_NOT_FOUND": "Reader tidak ditemukan",
+    "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik",
+    "ANPR_CAMERA_NOT_FOUND": "Kamera ANPR tidak ditemukan",
+    "LANE_HAS_CAMERA": "Lajur ini sudah punya kamera ANPR",
     "DETECTING": "Mendeteksi..."
   },
   "check": {
@@ -980,5 +988,129 @@
     "save": "Simpan PIN",
     "saving": "Menyimpan…",
     "saved": "PIN diganti. Pakai PIN baru saat masuk berikutnya."
+  },
+  "rfidReaders": {
+    "title": "Reader RFID",
+    "subtitle": "Reader UHF di gate dan meja pendaftaran; perubahan dipakai edge dalam beberapa detik",
+    "listTitle": "Reader",
+    "count": "{count} reader",
+    "empty": "Belum ada reader. Tambah reader pertama.",
+    "addTitle": "Tambah reader",
+    "editTitle": "Ubah {code}",
+    "formHint": "Reader dalam mode TCP Server + Active. Antena tanpa lajur menjadi meja pendaftaran: tag di sana tidak memicu gate.",
+    "name": "Nama",
+    "namePlaceholder": "mis. Reader gate masuk",
+    "driver": "Driver",
+    "drivers": {
+      "uhf_tcp": "UHF TCP (reader gate)",
+      "sim": "Simulasi (tanpa alat)"
+    },
+    "host": "Alamat IP",
+    "port": "Port",
+    "enabled": "Aktif (edge menyambungkan reader ini)",
+    "antennas": "Antena",
+    "antenna": "Antena",
+    "lane": "Lajur",
+    "desk": "Meja pendaftaran",
+    "minRssi": "RSSI minimal (dBm)",
+    "addAntenna": "Tambah antena",
+    "removeAntenna": "Hapus antena {n}",
+    "repeated": "Antena {list} diisi lebih dari sekali",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "{code} disimpan",
+    "edit": "Ubah",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus {code}?",
+    "removeHint": "Edge memutus reader ini dalam beberapa detik.",
+    "removed": "{code} dihapus",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "address": "Alamat",
+      "status": "Status",
+      "antennas": "Antena"
+    },
+    "status": {
+      "connected": "Tersambung",
+      "off": "Nonaktif",
+      "starting": "Menyambung…",
+      "error": "Terputus: {error}"
+    },
+    "antennaTo": "Ant {n} → {to}",
+    "liveTitle": "Tag terbaca langsung",
+    "reader": "Reader",
+    "simTitle": "Uji tag (reader simulasi)",
+    "simEpc": "EPC tag",
+    "simSend": "Tempel tag"
+  },
+  "rfidTags": {
+    "title": "Tag RFID",
+    "subtitle": "Tempel tag di depan reader, lalu daftarkan ke kendaraan",
+    "reader": "Reader",
+    "noReader": "Belum ada reader aktif. Developer menambahkannya di menu Reader RFID.",
+    "pick": "Pilih kendaraan",
+    "register": "Daftar",
+    "registered": "Tag {epc} didaftarkan ke {plate}",
+    "owner": "Terdaftar: {plate}",
+    "readsTitle": "Tag di depan reader"
+  },
+  "rfidReads": {
+    "epc": "EPC",
+    "antenna": "Antena",
+    "rssi": "RSSI",
+    "count": "Jumlah",
+    "last": "Terakhir",
+    "ago": "{s} dtk lalu",
+    "empty": "Belum ada tag terbaca dalam 30 detik terakhir."
+  },
+  "anprCameras": {
+    "title": "Kamera ANPR",
+    "subtitle": "CCTV pembaca plat, satu per lajur; perubahan dipakai edge dalam beberapa detik",
+    "listTitle": "Kamera",
+    "count": "{count} kamera",
+    "empty": "Belum ada kamera. Tambah kamera pertama.",
+    "addTitle": "Tambah kamera",
+    "editTitle": "Ubah {code}",
+    "formHint": "CCTV Hikvision lewat RTSP. Password disimpan terenkripsi oleh edge dan tidak pernah ditampilkan lagi.",
+    "name": "Nama",
+    "namePlaceholder": "mis. Kamera plat gate masuk",
+    "lane": "Lajur",
+    "host": "Alamat IP",
+    "port": "Port RTSP",
+    "channel": "Stream",
+    "channels": {
+      "101": "Stream utama (101)",
+      "102": "Sub stream (102)"
+    },
+    "username": "Username",
+    "password": "Password",
+    "passwordKeep": "Password (kosong = tetap; wajib diisi lagi bila alamat diubah)",
+    "enabled": "Aktif (edge membaca kamera ini)",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "{code} disimpan",
+    "edit": "Ubah",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus {code}?",
+    "removeHint": "Edge menutup stream ini dalam beberapa detik; lajurnya kembali ke kamera di config.",
+    "removed": "{code} dihapus",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "lane": "Lajur",
+      "address": "Alamat",
+      "status": "Status"
+    },
+    "status": {
+      "off": "Nonaktif",
+      "noPassword": "Belum ada password",
+      "live": "Tersambung",
+      "down": "Tidak ada gambar"
+    },
+    "camera": "Kamera",
+    "previewTitle": "Tampilan langsung",
+    "previewEmpty": "Menunggu gambar dari kamera…",
+    "previewHint": "Plat yang terbaca tampil di halaman Plat."
   }
 }

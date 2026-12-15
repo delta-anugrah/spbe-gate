@@ -1,8 +1,8 @@
 """The gate lanes for the tablet (SPEC-EDGE §7): each lane's LaneController
 (orchestrator/controller.py) behind HTTP, its snapshot as the answer. A lane on a modbus_tcp IO
 module reads its loop and opens its barrier there; the tablet's arrive/leave stay as the manual
-way (and the only one on a sim module). Until the RFID driver runs (M7), the tablet reports the
-tag (a desk reader or typed) and, if the ANPR misses, the plate."""
+way (and the only one on a sim module). Tags come from the readers set on the Reader RFID page
+(devices/rfid_readers.py); the tablet can still report one, and the plate if the ANPR misses."""
 
 import asyncio
 import re
@@ -48,10 +48,18 @@ def start_lanes(svc: Services) -> None:
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )
-    jobs = [*(c.run() for c in svc.lanes.values()), face.run()]
+    jobs = [
+        *(c.run() for c in svc.lanes.values()),
+        face.run(),
+        svc.rfid.run(),
+        svc.anpr_cameras.run(),
+    ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr
-        jobs.append(AnprService(svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock).run())
+        plates = AnprService(
+            svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock, svc.anpr_cameras.for_lane
+        )
+        jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
         if mod.driver == "modbus_tcp":
             svc.io[mod.id] = ModbusTcpIoModule(mod.host, mod.port, mod.unit)

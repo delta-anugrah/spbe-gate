@@ -166,6 +166,18 @@ export const VIEWS = [
     ),
   },
   {
+    id: "rfidTags",
+    href: "/tag-rfid",
+    group: "master",
+    feature: "tag-rfid",
+    icon: (
+      <>
+        <rect x="4" y="6" width="16" height="12" rx="2" />
+        <path d="M8 10a3 3 0 0 1 0 4M11 8.5a5.5 5.5 0 0 1 0 7" />
+      </>
+    ),
+  },
+  {
     id: "documents",
     href: "/dokumen",
     group: "master",
@@ -213,6 +225,30 @@ export const VIEWS = [
         <circle cx="9" cy="8" r="3.5" />
         <path d="M2 21v-1a7 7 0 0 1 14 0v1" />
         <path d="M17 6.5l1.2 1.3 2.3-2.6" />
+      </>
+    ),
+  },
+  {
+    id: "devRfid",
+    href: "/developer/reader-rfid",
+    group: "developer",
+    feature: "reader-rfid",
+    icon: (
+      <>
+        <rect x="3" y="8" width="18" height="10" rx="2" />
+        <path d="M8 8V5M16 8V5M7 13h3" />
+      </>
+    ),
+  },
+  {
+    id: "devAnpr",
+    href: "/developer/kamera-anpr",
+    group: "developer",
+    feature: "kamera-anpr",
+    icon: (
+      <>
+        <rect x="2" y="7" width="14" height="10" rx="2" />
+        <path d="M16 10l5-3v10l-5-3M6 12h6" />
       </>
     ),
   },

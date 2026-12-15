@@ -25,11 +25,12 @@ with the default in square brackets.
 
 1. Server: the device server (default `https://device-bptauto.smagri.id`, or the one agen-lokasi already has).
 2. Lanes: how many IN and OUT lanes (1 and 1), then per lane:
-   - RFID reader and IO module (barrier and loop): a menu "Belum ada alat (simulasi)" / "Isi alamat IP", plus "Sama
-     dengan jalur sebelumnya (IP:port)" first once an earlier lane named a real one (it shares that reader or module
-     on the next antenna or relay). A typed IP asks the port (8888 for RFID, 502 for the IO module) and gets a
+   - IO module (barrier and loop): a menu "Belum ada alat (simulasi)" / "Isi alamat IP", plus "Sama
+     dengan jalur sebelumnya (IP:port)" first once an earlier lane named a real one (it shares that module
+     on the next relay). RFID readers are not asked: a Developer sets them on the web page Reader RFID after the
+     install (ADR 0003). A typed IP asks the port (502 for the IO module) and gets a
      3-second TCP check; when it fails, a menu asks to type it again or keep it (the device is switched on later). A
-     new IO module asks its Modbus unit id (default 1). A real reader asks its antenna plug (ANT1 = 1); a real module
+     new IO module asks its Modbus unit id (default 1). A real module
      asks the barrier relay and loop input numbers, counted from 0 ("Relay 1" and "DI1" on the module = 0). A
      simulated device asks no numbers.
    - The plate (ANPR) camera and, on IN lanes, the driver's face camera: a menu "Belum ada" / "Kamera RTSP (isi
@@ -37,7 +38,7 @@ with the default in square brackets.
      default (Abel 2026-12-14): the gate keeper's tablet sends its front camera's frames to the edge (`driver:
 tablet`, see "Tablet camera and HTTPS" below). An RTSP URL must start with `rtsp://` and gets the same TCP check
      (port 554 unless the URL names one).
-3. Check: the server and a plain summary per lane (RFID, barrier and loop, plate camera, face camera; camera
+3. Check: the server and a plain summary per lane (barrier and loop, plate camera, face camera; camera
    passwords hidden), then "Ya, pasang sekarang" / "Batal".
 4. Install: agen-lokasi, then spbe-gate.
 
@@ -79,8 +80,8 @@ gate closed): update outside operating hours.
 
 1. `sudo deploy/pc-spbe/install.sh`. The first run installs the system packages, Node, pnpm and uv, copies `edge/config.example.yaml`
    to `/etc/spbe-gate/config.yaml` and stops (exit 3).
-2. Fill in `lanes` and `devices` there: each gate lane with its RFID reader antenna, ANPR and face cameras and IO
-   module. Nothing else: the SPBE comes from the activation.
+2. Fill in `lanes` and `devices` there: each gate lane with its ANPR and face cameras and IO module (RFID readers
+   and plate CCTV are set later on the web pages Reader RFID and Kamera ANPR). Nothing else: the SPBE comes from the activation.
 3. `sudo deploy/pc-spbe/install.sh` again. It asks for the activation code when the PC is not activated yet, takes the
    SPBE's kode and nama from the cloud's activation answer (agen-lokasi's loket, `spbe` in `/v1/agent/status`), makes
    the Site and the config's lanes in the empty DB, starts `spbe-edge` and `spbe-web`, and asks for the first

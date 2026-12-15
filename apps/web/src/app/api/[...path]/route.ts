@@ -10,6 +10,9 @@ async function forward(
   ctx: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
   const { path } = await ctx.params;
+  // the web server's own call (server/anpr-cameras.ts), audited there: never straight from a browser
+  if (path[0] === "anpr-secrets")
+    return Response.json({ detail: { reason: "NOT_FOUND" } }, { status: 404 });
   const target = processUrl(`/${path.map(encodeURIComponent).join("/")}${new URL(req.url).search}`);
   const headers = new Headers(req.headers);
   HOP.forEach((h) => headers.delete(h));

@@ -84,7 +84,7 @@ def _sources(svc: Services) -> dict[str, tuple[str, CameraConfig]]:
     out: dict[str, tuple[str, CameraConfig]] = {}
     first: dict[tuple[str, str], str] = {}
     for lane in svc.cfg.lanes:
-        cam = lane.anpr_camera
+        cam = svc.anpr_cameras.for_lane(lane)
         if (sid := first.get((cam.driver, cam.url))) is not None:
             out[sid] = (f"{out[sid][0]}, {lane.id}", cam)
             continue

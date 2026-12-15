@@ -64,7 +64,10 @@
       "devGrants": "Permissions",
       "devRoles": "Roles",
       "devPcs": "PC activation",
-      "devGateSettings": "Gate Settings"
+      "devGateSettings": "Gate Settings",
+      "devRfid": "RFID readers",
+      "devAnpr": "ANPR cameras",
+      "rfidTags": "RFID tags"
     },
     "account": "Account",
     "toDark": "Dark mode",
@@ -400,6 +403,11 @@
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
     "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again.",
+    "UNKNOWN_CAMERA": "ANPR camera not found; save the camera first",
+    "RFID_READER_NOT_FOUND": "Reader not found",
+    "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds",
+    "ANPR_CAMERA_NOT_FOUND": "ANPR camera not found",
+    "LANE_HAS_CAMERA": "This lane already has an ANPR camera",
     "DETECTING": "Detecting..."
   },
   "check": {
@@ -980,5 +988,129 @@
     "save": "Save PIN",
     "saving": "Saving…",
     "saved": "PIN changed. Use the new one next time you sign in."
+  },
+  "rfidReaders": {
+    "title": "RFID readers",
+    "subtitle": "UHF readers at the gate and at the registration desk; the edge uses a change within seconds",
+    "listTitle": "Readers",
+    "count": "{count} readers",
+    "empty": "No reader yet. Add the first one.",
+    "addTitle": "Add reader",
+    "editTitle": "Edit {code}",
+    "formHint": "The reader in TCP Server + Active mode. An antenna with no lane is a registration desk: a tag there never moves the gate.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Gate in reader",
+    "driver": "Driver",
+    "drivers": {
+      "uhf_tcp": "UHF TCP (gate reader)",
+      "sim": "Simulated (no device)"
+    },
+    "host": "IP address",
+    "port": "Port",
+    "enabled": "On (the edge connects this reader)",
+    "antennas": "Antennas",
+    "antenna": "Antenna",
+    "lane": "Lane",
+    "desk": "Registration desk",
+    "minRssi": "Least RSSI (dBm)",
+    "addAntenna": "Add antenna",
+    "removeAntenna": "Remove antenna {n}",
+    "repeated": "Antenna {list} is set more than once",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "{code} saved",
+    "edit": "Edit",
+    "remove": "Delete",
+    "confirmRemove": "Delete {code}?",
+    "removeHint": "The edge drops this reader within seconds.",
+    "removed": "{code} deleted",
+    "col": {
+      "code": "Code",
+      "name": "Name",
+      "address": "Address",
+      "status": "Status",
+      "antennas": "Antennas"
+    },
+    "status": {
+      "connected": "Connected",
+      "off": "Off",
+      "starting": "Connecting…",
+      "error": "Not connected: {error}"
+    },
+    "antennaTo": "Ant {n} → {to}",
+    "liveTitle": "Tags read now",
+    "reader": "Reader",
+    "simTitle": "Test tag (simulated reader)",
+    "simEpc": "Tag EPC",
+    "simSend": "Hold tag up"
+  },
+  "rfidTags": {
+    "title": "RFID tags",
+    "subtitle": "Hold a tag up to a reader, then register it to a vehicle",
+    "reader": "Reader",
+    "noReader": "No reader is on yet. A Developer adds one under RFID readers.",
+    "pick": "Pick a vehicle",
+    "register": "Register",
+    "registered": "Tag {epc} registered to {plate}",
+    "owner": "Registered: {plate}",
+    "readsTitle": "Tags at the reader"
+  },
+  "rfidReads": {
+    "epc": "EPC",
+    "antenna": "Antenna",
+    "rssi": "RSSI",
+    "count": "Count",
+    "last": "Last",
+    "ago": "{s} s ago",
+    "empty": "No tag read in the last 30 seconds."
+  },
+  "anprCameras": {
+    "title": "ANPR cameras",
+    "subtitle": "Plate-reading CCTV, one per lane; the edge uses a change within seconds",
+    "listTitle": "Cameras",
+    "count": "{count} cameras",
+    "empty": "No cameras yet. Add the first one.",
+    "addTitle": "Add camera",
+    "editTitle": "Edit {code}",
+    "formHint": "Hikvision CCTV over RTSP. The password is stored encrypted by the edge and never shown again.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Entry gate plate camera",
+    "lane": "Lane",
+    "host": "IP address",
+    "port": "RTSP port",
+    "channel": "Stream",
+    "channels": {
+      "101": "Main stream (101)",
+      "102": "Sub stream (102)"
+    },
+    "username": "Username",
+    "password": "Password",
+    "passwordKeep": "Password (empty = keep; required again when the address changes)",
+    "enabled": "Enabled (the edge reads this camera)",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "{code} saved",
+    "edit": "Edit",
+    "remove": "Delete",
+    "confirmRemove": "Delete {code}?",
+    "removeHint": "The edge closes this stream within seconds; the lane goes back to its config camera.",
+    "removed": "{code} deleted",
+    "col": {
+      "code": "Code",
+      "name": "Name",
+      "lane": "Lane",
+      "address": "Address",
+      "status": "Status"
+    },
+    "status": {
+      "off": "Off",
+      "noPassword": "No password yet",
+      "live": "Connected",
+      "down": "No picture"
+    },
+    "camera": "Camera",
+    "previewTitle": "Live view",
+    "previewEmpty": "Waiting for a picture from the camera…",
+    "previewHint": "Plates read show on the Plate page."
   }
 }

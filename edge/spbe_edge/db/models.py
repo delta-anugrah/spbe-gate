@@ -216,6 +216,51 @@ class GateSetting(Base):
     updated_by: Mapped[uuid.UUID | None]
 
 
+class RfidReader(Entity):
+    """A reader set on the Reader RFID page (migration 0010); the edge connects the enabled ones."""
+
+    __tablename__ = "rfid_readers"
+    __table_args__ = (one_of("driver", "uhf_tcp", "sim"),)
+
+    code: Mapped[str]
+    name: Mapped[str]
+    driver: Mapped[str]
+    host: Mapped[str]
+    port: Mapped[int]
+    enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    updated_by: Mapped[uuid.UUID | None]
+
+
+class RfidAntenna(Base):
+    """An antenna of a reader and the lane it serves; no lane: a registration desk."""
+
+    __tablename__ = "rfid_antennas"
+
+    reader_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rfid_readers.id", ondelete="CASCADE"), primary_key=True
+    )
+    antenna: Mapped[int] = mapped_column(primary_key=True)
+    lane_id: Mapped[uuid.UUID | None] = fk("lanes")
+    min_rssi: Mapped[float] = mapped_column(server_default=text("-65"))
+
+
+class AnprCamera(Entity):
+    """A lane's plate camera (CCTV, RTSP) set on the Kamera ANPR page (migration 0011)."""
+
+    __tablename__ = "anpr_cameras"
+
+    code: Mapped[str]
+    name: Mapped[str]
+    lane_id: Mapped[uuid.UUID] = fk("lanes")
+    host: Mapped[str]
+    port: Mapped[int] = mapped_column(server_default=text("554"))
+    username: Mapped[str]
+    password_enc: Mapped[bytes | None]  # devices/secrets.py, the row id as AAD
+    channel: Mapped[int] = mapped_column(server_default=text("101"))
+    enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    updated_by: Mapped[uuid.UUID | None]
+
+
 class User(Entity):
     __tablename__ = "users"
 

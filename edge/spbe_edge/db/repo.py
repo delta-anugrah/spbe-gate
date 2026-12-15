@@ -1,6 +1,7 @@
 """Queries the orchestrator and the API need (SPEC-EDGE §4, SPEC-DATA)."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import ColumnElement, or_, select
@@ -8,16 +9,65 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
     GATE_SWITCHES,
+    AnprCamera,
     Crew,
     CrewVehicleLink,
     Document,
     GateSetting,
     Lane,
+    RfidAntenna,
+    RfidReader,
     RfidTag,
     Site,
     Vehicle,
     Visit,
 )
+
+
+@dataclass(frozen=True)
+class AntennaSetup:
+    antenna: int
+    lane: str | None  # the lane's code; None: a registration desk
+    min_rssi: float
+
+
+@dataclass(frozen=True)
+class ReaderSetup:
+    code: str
+    driver: str
+    host: str
+    port: int
+    antennas: tuple[AntennaSetup, ...]
+
+
+async def rfid_setup(s: AsyncSession) -> list[ReaderSetup]:
+    """The enabled readers set on the Reader RFID page, each with its antennas and their lanes."""
+    readers = await s.scalars(
+        select(RfidReader).where(RfidReader.enabled, RfidReader.deleted_at.is_(None))
+    )
+    rows = await s.execute(
+        select(RfidAntenna.reader_id, RfidAntenna.antenna, Lane.code, RfidAntenna.min_rssi)
+        .outerjoin(Lane, (Lane.id == RfidAntenna.lane_id) & Lane.deleted_at.is_(None))
+        .order_by(RfidAntenna.antenna)
+    )
+    antennas: dict[uuid.UUID, list[AntennaSetup]] = {}
+    for reader_id, antenna, lane, min_rssi in rows:
+        antennas.setdefault(reader_id, []).append(AntennaSetup(antenna, lane, min_rssi))
+    return [
+        ReaderSetup(r.code, r.driver, r.host, r.port, tuple(antennas.get(r.id, [])))
+        for r in readers
+    ]
+
+
+async def anpr_setup(s: AsyncSession) -> list[tuple[str, AnprCamera]]:
+    """The enabled plate cameras set on the Kamera ANPR page, with their lane's code."""
+    rows = await s.execute(
+        select(Lane.code, AnprCamera)
+        .join(Lane, Lane.id == AnprCamera.lane_id)
+        .where(AnprCamera.enabled, AnprCamera.deleted_at.is_(None), Lane.deleted_at.is_(None))
+        .order_by(AnprCamera.code)
+    )
+    return [(lane, cam) for lane, cam in rows]
 
 
 async def site_by_code(s: AsyncSession, code: str) -> Site | None:
