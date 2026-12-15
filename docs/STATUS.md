@@ -11,7 +11,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
-- **Belum ada:** driver perangkat gate (reader RFID, loop, palang masih simulasi), sinkron ke pusat,
+- **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP), sinkron ke pusat,
   dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
   Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
@@ -72,8 +72,18 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   _Ulangi cek wajah_. Mode `enforcement: warn` mengubah masalah ringan jadi catatan dan lanjut.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).
-- Loop detector, reader RFID gate dan palang belum terhubung: diganti tombol simulasi di halaman
-  Gate (reader RFID meja mode keyboard bisa mengetik ke kolom tag). Kamera ANPR bisa diganti
+- **Reader RFID** (menu Developer): reader UHF gate (`driver: uhf_tcp`, mode TCP Server + Active) dan
+  antenanya diatur di halaman web, bukan di config. Antena diikat ke lajur, atau tanpa lajur = meja
+  pendaftaran. Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
+  dan tag yang terbaca 30 detik terakhir tampil langsung. Reader `sim` menerima tag ketikan untuk uji.
+- **Tag RFID** (menu Data Master, fitur `tag-rfid`): tempel tag di depan reader (meja pendaftaran), tag muncul
+  dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
+- **Kamera ANPR** (menu Developer, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
+  atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
+  diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
+  (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
+- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP): diganti tombol simulasi di halaman
+  Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
 - Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya
   (gate keeper juga melihat APD awak). Cek wajah hanya jalan bila kendaraan punya awak dengan

@@ -29,6 +29,65 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-15 · edge+web · Kamera ANPR (CCTV) dari halaman web (branch feat/rfid-anpr-camera)
+
+**1. Result**
+
+- Kamera plat per lajur di database (migrasi 0011, ADR 0004): CCTV Hikvision lewat RTSP, stream 101 atau 102, satu per lajur; edge membaca tiap 5 s dan menutup stream yang alamatnya berubah (`edge/spbe_edge/devices/anpr_cameras.py`). Lajur tanpa kamera tetap memakai `anpr_camera` di config.
+- Password diteruskan server web ke edge (`PUT /api/anpr-cameras/{id}/password`, audit `ANPR_CAMERA_PASSWORD_SET` tanpa password) dan disegel AES-256-GCM dengan kunci turunan HKDF dari `FACE_TEMPLATE_KEY` (`edge/spbe_edge/devices/secrets.py`); web tidak pernah memegang kunci atau membaca password.
+- Pembaca plat gate (AnprService) dan halaman Plat memakai kamera dari tabel.
+- Halaman **Kamera ANPR** (Developer, fitur `kamera-anpr`): tambah, ubah, hapus, status (tersambung, belum ada password, tidak ada gambar), tampilan langsung. Form Reader RFID dan Kamera ANPR berbagi `apps/web/src/components/device-form.tsx`.
+- Docs: SPEC-EDGE §5 dan §7, ADR 0004, STATUS.
+
+**2. Tests**
+
+| Check                                                          | Result                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| edge: ruff, mypy --strict                                      | pass                                                                           |
+| edge: pytest                                                   | pass: 431; 3 dilewati (bawaan Windows: `test_pasang`, `test_serah[mode]`)      |
+| `make fmt-check lint typecheck dup-check check-docs web-build` | pass                                                                           |
+| `vitest --project web`                                         | pass: 187                                                                      |
+| `vitest --config vitest.int.config.ts` (anpr-cameras, rfid)    | pass: 4                                                                        |
+| `make test`                                                    | fail: 6 bawaan Windows di `packages/core` (logger, ssrf)                       |
+| CCTV 192.168.1.64 di stack lokal                               | ANPR-001 tersimpan dan dipakai edge; gambar belum dicek (password diisi owner) |
+
+**3. Needed from you**
+
+- [ ] Isi password CCTV di Developer → Kamera ANPR → ANPR-001 → Ubah, lalu cek status "Tersambung" dan tampilan langsung.
+
+**4. Next**
+
+- Uji baca plat dari CCTV asli di halaman Plat; pilih stream 101 atau 102 menurut beban mini PC.
+
+## 2026-12-15 · edge+web · Reader RFID dan Tag RFID dari halaman web (branch feat/rfid-anpr-camera)
+
+**1. Result**
+
+- Driver reader UHF gate `uhf_tcp` (`edge/spbe_edge/devices/rfid_uhf.py`, dari kode riset read_tags.py di luar repo): mode TCP Server + Active, edge hanya mendengar, sambung ulang tiap 2 s.
+- Reader dan antena di database (migrasi 0010, ADR 0003), bukan di config: edge membaca tiap 5 s dan menyambung, memutus, atau mengikat ulang antena ke lajur tanpa restart (`edge/spbe_edge/devices/rfid_readers.py`). Config lama dengan `rfid` tetap dimuat (diabaikan, ada peringatan); `deploy/pc-spbe/pasang.sh` tidak lagi menanyakan reader.
+- Halaman **Reader RFID** (Developer): tambah, ubah, hapus reader, antena ke lajur atau meja pendaftaran, status dan tag 30 s terakhir langsung, uji tag untuk reader `sim`.
+- Halaman **Tag RFID** (Data Master, fitur `tag-rfid`): tag dari reader didaftarkan ke kendaraan.
+- Docs: SPEC-EDGE §3.2, §3.3, §7 dan contoh config, ADR 0003, OPEN_QUESTIONS #21, STATUS, TODO T-8, skill `setup-pc-spbe`.
+
+**2. Tests**
+
+| Check                                         | Result                                                                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| edge: ruff, ruff format --check, mypy         | pass                                                                                                                  |
+| edge: pytest                                  | pass: 424; fail: 2 bawaan Windows (`test_pasang` input `\r\n`, `test_serah[mode]`)                                    |
+| `pnpm run lint`, web `tsc --noEmit`, prettier | pass                                                                                                                  |
+| `vitest --project web`                        | pass: 183                                                                                                             |
+| `make test-web-db`                            | pass: 86 (reader 2); fail: `apps/web/tools/tls-proxy.int.test.ts` (bash `deploy/pc-spbe/tls.sh` di Windows, dari dev) |
+| local-app-qa (reader `sim` di halaman)        | not run                                                                                                               |
+
+**3. Needed from you**
+
+- [ ] Uji dengan reader asli: tambah reader `uhf_tcp` di Reader RFID, cek nomor antena dan RSSI (OQ #21), lalu daftar tag di Tag RFID.
+
+**4. Next**
+
+- ANPR dari kamera CCTV (bagian kedua permintaan ini).
+
 ## 2026-12-15 · deploy, claude · skill setup-pc-spbe dan skrip cek PC SPBE
 
 **1. Result**

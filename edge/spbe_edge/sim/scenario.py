@@ -4,7 +4,7 @@ a DB, with what should come of it (`expect`). Tests (run_scenario) and tools/sim
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,7 +22,7 @@ from spbe_edge.db import models as m
 from spbe_edge.db import repo
 from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_sim import SimIoModule
-from spbe_edge.devices.rfid import TagRules, route
+from spbe_edge.devices.rfid import Binding, TagRules, route
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.topics import (
@@ -188,6 +188,17 @@ def differences(expect: Expect, got: Outcome) -> dict[str, tuple[object, object]
     return wrong
 
 
+SIM_READER = "rfid-sim"  # one sim reader, lane k on antenna k + 1 (the gate's are set on a page)
+
+
+def _antenna(lanes: Sequence[LaneConfig], lane_id: str) -> int:
+    return next(k for k, ln in enumerate(lanes) if ln.id == lane_id) + 1
+
+
+def _bindings(lanes: Sequence[LaneConfig]) -> dict[tuple[str, int], Binding]:
+    return {(SIM_READER, k + 1): Binding(ln.id, -65) for k, ln in enumerate(lanes)}
+
+
 @dataclass
 class _Run:
     """One scenario on its lanes: the controllers, the sim devices, what the lane published."""
@@ -214,7 +225,7 @@ class _Run:
             for ln in self.cfg.lanes
         ]
         return [
-            route(self.readers, TagRules(self.cfg.lanes), self.bus, self.clock),
+            route(self.readers, TagRules(_bindings(self.cfg.lanes)), self.bus, self.clock),
             *(io.run() for io in ios),
             *(c.run() for c in self.controllers.values()),
         ]
@@ -254,8 +265,8 @@ class _Run:
         if step.loop is not None:
             self.modules[lane.io.module].inputs[lane.io.loop_input] = step.loop == "occupied"
         elif step.rfid is not None:
-            reader = self.readers[lane.rfid.reader]
-            reader.inject(step.rfid.epc, lane.rfid.antenna, step.rfid.rssi)
+            antenna = _antenna(self.cfg.lanes, lane.id)
+            self.readers[SIM_READER].inject(step.rfid.epc, antenna, step.rfid.rssi)
         elif step.anpr is not None:
             plate = step.anpr.plate
             bus.publish(
@@ -317,7 +328,7 @@ async def play(sc: Scenario, sessions: Sessions, cfg: Settings) -> Outcome:
         clock,
         bus,
         {ln.id: LaneController(ln, cfg, sessions, bus, clock) for ln in cfg.lanes},
-        {r.id: SimRfidReader(clock) for r in cfg.devices.rfid_readers},
+        {SIM_READER: SimRfidReader(clock)},
         {mod.id: SimIoModule(clock) for mod in cfg.devices.io_modules},
     )
     await _switches(sc, sessions)

@@ -24,6 +24,8 @@ export const ALWAYS_API: readonly RegExp[] = [/^\/api\/auth\/(me|logout|pin)$/, 
 const LANES = /^\/api\/lanes(\/|$)/;
 const VEHICLES = /^\/api\/vehicles$/;
 const COMPANIES = /^\/api\/companies$/;
+const RFID_READERS = /^\/api\/rfid-readers$/; // the readers set on the Reader RFID page
+const RFID_LIVE = /^\/api\/rfid\/readers$/; // what they read lately (the edge)
 const FACE_CAMERAS = [/^\/api\/face\/cameras$/, /^\/api\/cameras\/[^/]+\/face\.mjpg$/];
 // the switch, and the frames of a lane whose face camera is the tablet itself
 const FACE_SWITCH = [/^\/api\/face\/cameras\/[^/]+$/, /^\/api\/cameras\/[^/]+\/face-frame$/];
@@ -111,6 +113,31 @@ export const FEATURES: readonly Feature[] = [
     pages: ["/developer/peran"],
     read: [/^\/api\/roles(\/|$)/],
     write: [/^\/api\/roles(\/|$)/],
+    developerOnly: true,
+  },
+  {
+    // a tag held up to a reader, then given to a vehicle (the desk antenna never reaches a lane)
+    code: "tag-rfid",
+    menu: "/tag-rfid",
+    pages: ["/tag-rfid"],
+    read: [RFID_LIVE, RFID_READERS, VEHICLES],
+    write: [/^\/api\/vehicles\/[^/]+\/tag$/],
+  },
+  {
+    code: "reader-rfid",
+    menu: "/developer/reader-rfid",
+    pages: ["/developer/reader-rfid"],
+    read: [RFID_READERS, RFID_LIVE],
+    write: [/^\/api\/rfid-readers(\/[^/]+)?$/, /^\/api\/rfid\/readers\/[^/]+\/sim$/],
+    developerOnly: true,
+  },
+  {
+    code: "kamera-anpr",
+    menu: "/developer/kamera-anpr",
+    pages: ["/developer/kamera-anpr"],
+    // the live view and the edge's status; a password goes through the web app, which audits it
+    read: [/^\/api\/anpr-cameras$/, /^\/api\/anpr\/cameras$/, /^\/api\/anpr\/preview\.mjpg$/],
+    write: [/^\/api\/anpr-cameras(\/[^/]+(\/password)?)?$/],
     developerOnly: true,
   },
   {

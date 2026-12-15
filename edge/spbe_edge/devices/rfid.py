@@ -5,19 +5,29 @@ strong: the first); a lane hears a tag in view once every 2 s."""
 
 import asyncio
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
-from spbe_edge.config import LaneConfig
 from spbe_edge.devices.base import RfidReader, TagRead
 from spbe_edge.topics import RFID, RfidRead
 
 RIVAL = timedelta(milliseconds=500)  # a read of the tag on another lane this close competes
 REPEAT = timedelta(seconds=2)
 TICK_S = 0.1  # how often route() hands out the decided reads
+
+
+@dataclass(frozen=True)
+class Binding:
+    """The lane a reader's antenna serves, and how strong a read must be to count for it."""
+
+    lane: str
+    min_rssi: float
+
+
+Bindings = Mapping[tuple[str, int], Binding]  # (reader, antenna): an antenna missing serves no lane
 
 
 @dataclass(frozen=True)
@@ -30,17 +40,21 @@ class TagRules:
     """offer() each read as it comes; due() hands out those decided by then, oldest first. A read
     is decided once RIVAL has passed: until then a stronger read may come on another lane."""
 
-    def __init__(self, lanes: Sequence[LaneConfig]) -> None:
-        self._lanes = {(ln.rfid.reader, ln.rfid.antenna): ln for ln in lanes}
+    def __init__(self, bindings: Bindings) -> None:
+        self._lanes = dict(bindings)
         self._waiting: deque[LaneTag] = deque()
         self._recent: dict[str, deque[LaneTag]] = {}  # per EPC, what a waiting read competes with
         self._heard: dict[tuple[str, str], datetime] = {}  # (lane, EPC): the last read handed out
 
+    def rebind(self, bindings: Bindings) -> None:
+        """New antennas and lanes (the Reader RFID page changed them); reads offered after count."""
+        self._lanes = dict(bindings)
+
     def offer(self, reader: str, read: TagRead) -> None:
         lane = self._lanes.get((reader, read.antenna))
-        if lane is None or read.rssi < lane.rfid.min_rssi:
+        if lane is None or read.rssi < lane.min_rssi:
             return
-        tag = LaneTag(lane.id, read)
+        tag = LaneTag(lane.lane, read)
         self._waiting.append(tag)
         self._recent.setdefault(read.epc, deque()).append(tag)
 
@@ -82,26 +96,36 @@ def _strength(tag: LaneTag) -> tuple[float, float, str]:
     return tag.read.rssi, -tag.read.ts.timestamp(), tag.lane  # the lane: a tie still picks one
 
 
+async def take(
+    reader_id: str,
+    reader: RfidReader,
+    rules: TagRules,
+    seen: Callable[[str, TagRead], None] | None = None,
+) -> None:
+    """A reader's reads offered to `rules` (and each shown to `seen`) until cancelled."""
+    await reader.start()
+    try:
+        async for read in reader.reads():
+            if seen is not None:
+                seen(reader_id, read)
+            rules.offer(reader_id, read)
+    finally:
+        await reader.stop()
+
+
+async def hand_out(rules: TagRules, bus: Bus, clock: Clock) -> None:
+    """The decided reads onto the bus as lane/{lane}/rfid, every TICK_S, until cancelled."""
+    while True:
+        await clock.sleep(TICK_S)
+        for tag in rules.due(clock.now()):
+            r = tag.read
+            event = RfidRead(ts=r.ts, epc=r.epc, antenna=r.antenna, rssi=r.rssi)
+            bus.publish(tag.lane, RFID, event)
+
+
 async def route(readers: Mapping[str, RfidReader], rules: TagRules, bus: Bus, clock: Clock) -> None:
-    """The readers' reads, decided by `rules`, onto the bus, until cancelled."""
-
-    async def take(reader_id: str, reader: RfidReader) -> None:
-        await reader.start()
-        try:
-            async for read in reader.reads():
-                rules.offer(reader_id, read)
-        finally:
-            await reader.stop()
-
-    async def hand_out() -> None:
-        while True:
-            await clock.sleep(TICK_S)
-            for tag in rules.due(clock.now()):
-                r = tag.read
-                event = RfidRead(ts=r.ts, epc=r.epc, antenna=r.antenna, rssi=r.rssi)
-                bus.publish(tag.lane, RFID, event)
-
+    """A fixed set of readers' reads, decided by `rules`, onto the bus, until cancelled."""
     async with asyncio.TaskGroup() as tasks:
         for reader_id, reader in readers.items():
-            tasks.create_task(take(reader_id, reader))
-        tasks.create_task(hand_out())
+            tasks.create_task(take(reader_id, reader, rules))
+        tasks.create_task(hand_out(rules, bus, clock))

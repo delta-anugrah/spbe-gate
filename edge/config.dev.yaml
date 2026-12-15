@@ -23,7 +23,6 @@ lanes:
   - id: IN-1
     direction: IN
     purpose: MIXED
-    rfid: { reader: rfid-sim, antenna: 1, min_rssi: -65 }
     anpr_camera: { url: video/anpr/mobilspbejalan.mp4, driver: file }
     face_camera: { url: "0", driver: webcam }
     io: { module: io-sim, barrier_coil: 0, loop_input: 0 }
@@ -31,15 +30,12 @@ lanes:
   - id: OUT-1
     direction: OUT
     purpose: MIXED
-    rfid: { reader: rfid-sim, antenna: 2, min_rssi: -65 }
     anpr_camera: { url: video/anpr/mobilspbejalan.mp4, driver: file }
     face_camera: null
     io: { module: io-sim, barrier_coil: 1, loop_input: 1 }
     face_required: false
 
 devices:
-  rfid_readers:
-    - { id: rfid-sim, driver: sim, host: 127.0.0.1, port: 1 }
   io_modules:
     - { id: io-sim, driver: sim, host: 127.0.0.1, port: 1, unit: 1 }
 

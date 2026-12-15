@@ -7,7 +7,7 @@ const DIGITS = 3;
 /** The next code with this prefix (PREFIX-001, …), the table locked for the rest of the transaction; deleted rows count too, as their codes stay taken. */
 export async function nextCode(
   tx: PoolClient,
-  table: "companies" | "users",
+  table: "companies" | "users" | "rfid_readers" | "anpr_cameras",
   prefix: string,
 ): Promise<string> {
   await tx.query(`LOCK TABLE ${table} IN SHARE ROW EXCLUSIVE MODE`);

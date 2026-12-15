@@ -1231,6 +1231,16 @@ label.check input {
   padding: 8px 14px;
   font-size: 0.9rem;
 }
+/* controls side by side on one line: a reader pick and its state, an antenna's fields */
+.row-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.row-tools input[type="number"] {
+  width: 7em;
+}
 .tag {
   display: inline-block;
   padding: 2px 10px;
