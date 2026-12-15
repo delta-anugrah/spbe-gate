@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Kerangka: `/me` dan status alat disimpan selama aplikasi terbuka (`useMe`, `forgetMe` saat Keluar), jadi menu dan kode SPBE tidak kosong saat pindah halaman. Lampu status pindah ke puncak laci; header hanya titik merah bila ada alat mati, menempel saat scroll; kelompok menu bisa dilipat (`nav-groups-closed`); versi aplikasi di bawah Keluar; tombol kembali ke atas.
+- Kerangka: data akun (me) dan status alat disimpan selama aplikasi terbuka (`useMe`, `forgetMe` saat Keluar), jadi menu dan kode SPBE tidak kosong saat pindah halaman. Lampu status pindah ke puncak laci; header hanya titik merah bila ada alat mati, menempel saat scroll; kelompok menu bisa dilipat (`nav-groups-closed`); versi aplikasi di bawah Keluar; tombol kembali ke atas.
 - `Select` dan `DateInput` milik app (`apps/web/src/components/select.tsx`, `apps/web/src/components/date-input.tsx`): daftar pilihan dan kalender di popover top layer (di atas modal, naik ke atas bila ruang di bawah sempit), keyboard lengkap; menggantikan semua select dan isian tanggal bawaan.
 - Kartu baris (layar sempit): tombol ⋯ di pojok kanan atas.
 - Daftar Face ID: label "Pengambilan wajah selesai" setelah 5 foto.
