@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web · SPA/LO dari cloud: nomor diketik di gate, dokumen manual dengan alasan (branch feat/dokumen-cloud, T-54)
+
+**1. Result**
+
+- Gate: gate keeper mengetik jenis dan nomor SPA/LO lalu Periksa; DOC_MULTIPLE dihapus; setiap HOLD DOC\_\* punya teks id/en, tidak pernah kode mentah (`raw-codes.test.ts` menjaga ini).
+- DOC_NOT_FOUND menawarkan "Buat dokumen manual": nomor terisi, alasan minimal 10 karakter; dicek ke cloud (agen `cekDokumen`, 3,5 detik); nomor yang hidup di SPBE lain ditolak (DOCUMENT_TAKEN_CLOUD), saat offline disimpan dengan catatan belum dicek.
+- Dokumen: kolom Sumber, Dibuat oleh, Alasan, Status cek, pill Bentrok, baris "Data dokumen terakhir diperbarui HH:MM", aksi Ubah/Batalkan dan panel Riwayat (`document_edits`).
+- Hak Akses: centang per aksi (Buat manual, Ubah, Batalkan) di dalam fitur Dokumen (`role_actions`); path aksi ditolak tanpa centang.
+- Outbox membawa `edited_by_name`, `edit_reason`, `edited_at` (kontrak-spbe-v1 bagian 4).
+- Docs: SPEC-DATA, GLOSSARY (Manual gate, Bentrok), OPEN_QUESTIONS #2 dijawab, TODO (T-54 ditutup; plan di bpt `docs/superpowers/plans/2026-12-15-spa-lo-dari-cloud.md`).
+
+**2. Tests**
+
+| Check              | Result                                           |
+| ------------------ | ------------------------------------------------ |
+| lihat laporan sesi | `make test-web-db`, `make test-edge`, `make e2e` |
+
+**3. Needed from you**
+
+- [ ] Uji di tablet: ketik nomor, buat dokumen manual, cek pill Bentrok setelah cloud menarik.
+
+**4. Next**
+
+- Merge bersama PR bpt T-54 (pintu `dokumen` dan `cek`).
+
 ## 2026-12-15 · web · Tablet potret jadi orientasi utama (branch feat/tablet-portrait)
 
 **1. Result**
