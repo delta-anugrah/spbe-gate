@@ -482,7 +482,7 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   tidak pernah melihat yang dikirim identitas lama (gladi 2026-11-20, snag 12). `KINDS` di serah.py = lima nama
   itu; CHECK `ck_outbox_unsent_kind` (0008) menolak baris belum terkirim di luar daftar saat ditulis; bila tetap ada, `events` menjawab 503 `OUTBOX_KIND`. Token dari file 0600
   (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
-  = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (README).
+  = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (docs/DEVELOPMENT.md).
 - **Downlink**: tidak dipakai: data master dimasukkan di site.
 - **Site dan lajur** di PC produksi: `python -m spbe_edge.provision --code --name` (dipanggil `deploy/pc-spbe/install.sh`) membuat Site dari kode dan nama SPBE jawaban aktivasi dan lajur dari `lanes` di config; DB berisi SPBE lain ditolak. Tanpa itu lajur menjawab 503 `NO_SITE`.
 - Edge offline → semua validasi pakai data lokal; outbox menumpuk dan terkirim saat agen jalan lagi.
