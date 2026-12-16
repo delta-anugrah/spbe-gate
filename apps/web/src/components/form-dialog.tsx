@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 
-import { Dialog } from "./dialog";
+import { Dialog, DialogHead } from "./dialog";
 import { IconCheck, IconClose } from "./modal-icons";
 import { Notice, type NoticeText } from "./notice";
 
@@ -34,8 +34,7 @@ export function FormDialog(props: FormDialogProps) {
           props.onSubmit();
         }}
       >
-        <h2 id={titleId}>{title}</h2>
-        <p>{hint}</p>
+        <DialogHead titleId={titleId} title={title} sub={hint} onClose={props.onClose} />
         <Notice text={notice} />
         <fieldset disabled={saving}>{props.children}</fieldset>
         <div className="modal-actions">
