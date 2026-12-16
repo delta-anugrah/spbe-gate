@@ -42,6 +42,18 @@ echo "Firewall aktif: masuk ditutup kecuali SSH (port ${PORT_SSH:-22}) dan gate 
 # ---------- SSH: no root; no password once a key is there (else the team would be locked out) ----------
 langkah "SSH"
 SSHD=/etc/ssh/sshd_config.d/10-spbe-gate.conf  # 10-: sshd takes the first value, before 50-cloud-init.conf
+# the team's keys (ssh-tim.pub, public keys only) go to the installing user, so no ssh-copy-id step
+TIM="$(dirname "${BASH_SOURCE[0]}")/ssh-tim.pub"
+if [ -n "${SUDO_USER:-}" ] && [ -f "$TIM" ]; then
+  RUMAH="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+  install -d -m 0700 -o "$SUDO_USER" -g "$(id -gn "$SUDO_USER")" "$RUMAH/.ssh"
+  touch "$RUMAH/.ssh/authorized_keys"
+  while IFS= read -r k; do
+    case "$k" in ssh-*|ecdsa-*|sk-*) grep -qxF -- "$k" "$RUMAH/.ssh/authorized_keys" || printf '%s\n' "$k" >> "$RUMAH/.ssh/authorized_keys" ;; esac
+  done < "$TIM"
+  chown "$SUDO_USER:$(id -gn "$SUDO_USER")" "$RUMAH/.ssh/authorized_keys"
+  chmod 0600 "$RUMAH/.ssh/authorized_keys"
+fi
 # only the installing user's own key counts: another user's key would lock this one out
 KEY_SSH=(/home/*/.ssh/authorized_keys)
 if [ -n "${SUDO_USER:-}" ]; then KEY_SSH=("$(getent passwd "$SUDO_USER" | cut -d: -f6)/.ssh/authorized_keys"); fi
@@ -50,7 +62,7 @@ if grep -qsE '^(ssh-|ecdsa-|sk-)' "${KEY_SSH[@]}"; then
   PESAN_SSH="SSH hanya dengan key, root ditolak."
 else
   printf 'PermitRootLogin no\n' > "$SSHD.baru"
-  PESAN_SSH="PERINGATAN: belum ada key SSH, jadi login sandi tetap boleh. Pasang key (ssh-copy-id), lalu jalankan installer lagi."
+  PESAN_SSH="PERINGATAN: belum ada key SSH, jadi login sandi tetap boleh. Jalankan installer lewat sudo (key tim dari ssh-tim.pub)."
 fi
 mv "$SSHD.baru" "$SSHD"
 chmod 0644 "$SSHD"
