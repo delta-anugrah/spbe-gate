@@ -121,6 +121,14 @@ class LaneVoice(_Payload):
 AudioOutput = Literal["tablet", "gate", "both"]
 
 
+class LaneStep(_Payload):
+    """A row of the visit checklist (orchestrator/checklist.py)."""
+
+    key: str  # identity, document, face, checklist, facility, visit, bast, verify, count, gi, ...
+    mark: Literal["ok", "manual", "wait", "fail", "override"]
+    by: str | None = None  # "CODE Nama": who typed it, recorded it or allowed it
+
+
 class LaneSnapshot(_Payload):
     """A lane as the tablet shows it (SPEC-EDGE §4.4); GET /api/lanes/{lane} answers the same."""
 
@@ -150,6 +158,10 @@ class LaneSnapshot(_Payload):
     voice: list[LaneVoice] = []  # the last VOICE_KEPT clips, oldest first
     voice_epoch: str  # uuid4 hex per edge process, all lanes; changed: the tablet resets its seq
     audio_output: AudioOutput = "tablet"  # where they play (Setelan Gate)
+    sop: bool = False  # an SOP-OPS-002 switch is on: the tablet shows the checklist
+    manager_hold: bool = False  # only the Manager SPBE answers a HOLD, with its PIN
+    facility_ready: bool = True  # the Manager's facility switch
+    checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
 
 
 RFID = Topic("rfid", RfidRead)

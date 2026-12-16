@@ -232,12 +232,18 @@ async def rfid(lane_id: str, body: RfidIn, svc: Svc) -> LaneSnapshot:
 
 
 @router.post("/{lane_id}/plate")
-async def plate(lane_id: str, body: PlateIn, svc: Svc) -> LaneSnapshot:
-    """A plate typed by the gate keeper (the ANPR's own reads come over the bus)."""
+async def plate(
+    lane_id: str,
+    body: PlateIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> LaneSnapshot:
+    """A plate typed by the gate keeper (the ANPR's own reads come over the bus): a manual
+    identity, by whom the web proxy says."""
     lane = _lane(svc, lane_id)
     if (p := normalize(body.plate)) is None:
         raise HTTPException(422, {"reason": "BAD_PLATE"})
-    return await _answer(lane, lane.plate(p, typed=True))
+    return await _answer(lane, lane.plate(p, typed=True, staff_id=x_staff_id))
 
 
 @router.post("/{lane_id}/plate-photo")
@@ -341,11 +347,25 @@ async def reset(lane_id: str, svc: Svc) -> LaneSnapshot:
 
 
 @router.post("/{lane_id}/exit-qty")
-async def exit_qty(lane_id: str, body: ExitQtyIn, svc: Svc) -> LaneSnapshot:
+async def exit_qty(
+    lane_id: str,
+    body: ExitQtyIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> LaneSnapshot:
     """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg
-    received (OQ #14), for the Good Issue / Good Received."""
+    received (OQ #14), for the Good Issue / Good Received. With sop_exit the count is kept on
+    the visit, with who counted."""
     lane = _lane(svc, lane_id)
-    return await _answer(lane, lane.exit_qty(body.qty))
+    return await _answer(lane, lane.exit_qty(body.qty, x_staff_id))
+
+
+@router.post("/{lane_id}/refresh")
+async def refresh(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """Look again at what the lane waits for (a BAST, a verification, a GI, the facility), right
+    after the tablet recorded it; the lane also looks by itself every few seconds."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.refresh())
 
 
 @router.post("/{lane_id}/recheck")

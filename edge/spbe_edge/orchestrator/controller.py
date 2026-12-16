@@ -33,6 +33,7 @@ from spbe_edge.db.models import (
     Crew,
     Document,
     GateEvent,
+    Nonconformity,
     Override,
     QcSampling,
     Transaction,
@@ -42,9 +43,10 @@ from spbe_edge.db.models import (
     Visit,
 )
 from spbe_edge.devices.base import Speaker
-from spbe_edge.orchestrator import lane_out
+from spbe_edge.orchestrator import checklist, lane_out
 from spbe_edge.orchestrator.lane_in import (
     FACE_HOLDS,
+    FACILITY_WAIT,
     CheckFace,
     CloseVisit,
     CrewRef,
@@ -61,6 +63,7 @@ from spbe_edge.orchestrator.lane_in import (
     Transition,
     VehicleRef,
     VisitRef,
+    VisitSop,
     doc_amount,
 )
 from spbe_edge.topics import (
@@ -86,6 +89,7 @@ from spbe_edge.topics import (
     LaneFace,
     LaneInside,
     LaneSnapshot,
+    LaneStep,
     LaneVehicle,
     LaneVoice,
     LoopState,
@@ -96,6 +100,9 @@ TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
 INSIDE_SHOWN = timedelta(seconds=30)  # how long the tablet shows a tag of a vehicle still inside
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
+REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
+MANAGER = "SITE_SUPERVISOR"  # shown as Manager SPBE (migration 0016)
+DEVELOPER = "DEVELOPER"
 VOICE_KEPT = 20  # the snapshot's last voice clips
 VOICE_EPOCH = uuid.uuid4().hex  # this edge process: the tablet sees a restart when it changes
 # the failure clips an explicit retry by the gate keeper may say again (successes stay once)
@@ -160,6 +167,8 @@ class LaneController:
         self._seq = 0
         self._voicing: list[tuple[uuid.UUID | None, str]] = []  # this event's clips, until commit
         self._said: tuple[uuid.UUID | None, set[str]] = (None, set())  # the attempt's clips
+        self._refreshed_at: datetime | None = None  # last look at a waiting visit or facility
+        self._visit_id: uuid.UUID | None = None  # the visit this pass opened or closed
 
     @property
     def busy(self) -> bool:
@@ -181,7 +190,12 @@ class LaneController:
                 self._send(BARRIER_CMD, BarrierCmd(action="close", reason="LEFT"))
             return m.leave(now)
 
-        await self.act(event)
+        async def save(s: AsyncSession) -> None:
+            if self.machine.state is State.PASSING:
+                _, lane_id = await self._db_ids(s)
+                s.add(self._barrier_step(lane_id, self._visit_id, self.clock.now(), "close"))
+
+        await self.act(event, save=save)
 
     async def reset(self) -> None:
         """The gate keeper ends a pass started by mistake (a tag or the loop by accident): the lane
@@ -207,30 +221,47 @@ class LaneController:
         vehicle = self._ref(found)
         await self.act(lambda m, now: m.rfid(now, epc, vehicle))
 
-    async def plate(self, plate: Plate, *, arriving: bool = False, typed: bool = False) -> None:
+    async def plate(
+        self,
+        plate: Plate,
+        *,
+        arriving: bool = False,
+        typed: bool = False,
+        staff_id: uuid.UUID | None = None,
+    ) -> None:
         """A plate the ANPR read or the gate keeper typed. `arriving` (a truck photo): it brings
         the vehicle to an idle lane, and is refused once the lane is past identifying. `typed`
         or `arriving` is the gate keeper's own retry: a failed identity may be said again."""
         async with self.sessions() as s:
             vehicle = self._ref(await repo.vehicle_by_plate_key(s, plate.key, blocked=True))
+            user = await s.get(User, staff_id) if staff_id and (typed or arriving) else None
 
         def check(m: LaneIn) -> None:
             if arriving and m.state is not State.IDLE and not m._identifying():
                 raise Refused(409, "NOT_IDENTIFYING")
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
-            return [*(m.arrive(now) if arriving else []), *m.plate(now, plate.display, vehicle)]
+            out = [*(m.arrive(now) if arriving else []), *m.plate(now, plate.display, vehicle)]
+            if user is not None and m.plate_text == plate.display:
+                m.typed_by = user.label  # a manual identity, by this gate keeper
+            return out
 
         await self.act(event, check, again=RETRY_IDENTITY if typed or arriving else frozenset())
 
     async def face(self, r: FaceResult) -> None:
         """The face service's answer, for the pass it was asked for."""
         crew = await self._crew(r.crew_id) if r.crew_id else None
+        vehicle = self.machine.vehicle
+        substitute = False
+        if crew is not None and vehicle is not None and self.machine.rules.crew_check:
+            async with self.sessions() as s:
+                linked = await repo.linked_crews(s, vehicle.id)
+            substitute = bool(linked) and crew.id not in linked  # 1 truck = 1 crew
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if self.attempt_id != r.attempt_id:
                 return []
-            return m.face(now, r.reason, crew, r.score, r.live_score)
+            return m.face(now, r.reason, crew, r.score, r.live_score, substitute)
 
         await self.act(event)
 
@@ -301,6 +332,11 @@ class LaneController:
             _, lane_id = await self._db_ids(s)
             code = self.machine.hold
             user = await s.get(User, user_id) if user_id else None  # an unknown id stays empty
+            if self.machine.rules.manager_hold and not _decides(user):
+                raise Refused(403, "MANAGER_ONLY")  # the gate keeper reports, never decides
+            if user is not None and code is not None:
+                self.machine.approvers[code] = user.label
+            await self._decided(s, code, action, reason, user)
             row = Override(
                 attempt_id=self.attempt_id,
                 user_id=user.id if user else None,
@@ -360,17 +396,47 @@ class LaneController:
 
         await self.act(lambda m, now: m.retry_face(now), check, again=RETRY_FACE)
 
-    async def exit_qty(self, qty: float | None) -> None:
+    async def exit_qty(self, qty: float | None, staff_id: uuid.UUID | None = None) -> None:
         """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg
         received (None: the SPA's, OQ #14), for the Good Issue / Good Received."""
 
         def check(m: LaneIn) -> None:
-            _exit(m)
+            out = _exit(m)
             _in(State.EXIT_CHECK, "NOT_AT_EXIT_CHECK")(m)
             if m.flow == "DISPATCH" and qty is None:
                 raise Refused(422, "QTY_REQUIRED")
+            if m.rules.sop_exit and m.flow != "DISPATCH":
+                raise Refused(409, "NOT_COUNTED")  # SOP: a skid tank leaves on its BAST
+            if m.rules.sop_exit and "VERIFY" in out.sop_missing():
+                raise Refused(409, "VERIFY_FIRST")  # the Kepala Regu verifies, then the count
 
-        await self.act(lambda m, now: _exit(m).exit(now, qty), check)
+        async def save(s: AsyncSession) -> None:
+            m = _exit(self.machine)
+            if not m.rules.sop_exit or m.visit is None or qty is None:
+                return
+            visit = await s.get(Visit, m.visit.id, with_for_update=True)
+            if visit is not None:
+                user = await s.get(User, staff_id) if staff_id else None
+                visit.cylinders_out = int(qty)
+                visit.counted_by_name = user.label if user else None
+                visit.counted_at = self.clock.now()
+
+        await self.act(lambda m, now: _exit(m).exit(now, qty), check, save)
+
+    async def refresh(self) -> None:
+        """Look again at what the lane waits for: the visit's SOP records (BAST, verification,
+        GI) at lane OUT, the facility switch for a skid tank at lane IN."""
+        m = self.machine
+        if m.state is State.HOLD and m.hold == FACILITY_WAIT:
+            async with self.sessions() as s:
+                ready = await repo.facility_ready(s)
+            await self.act(lambda m, now: m.facility(now, ready))
+        elif isinstance(m, lane_out.LaneOut) and m.state is State.EXIT_CHECK and m.visit:
+            visit_id = m.visit.id
+            async with self.sessions() as s:
+                row = await s.get(Visit, visit_id, populate_existing=True)
+                ref = await visit_ref(s, row) if row is not None else None
+            await self.act(lambda m, now: _exit(m).refresh(now, ref))
 
     async def recheck(self) -> None:
         """Lane OUT: look at the visit again (the readings or the QC were recorded meanwhile), or
@@ -386,7 +452,11 @@ class LaneController:
         """Timeouts that came due; BARRIER_STUCK once if the vehicle stays on the loop too long."""
         await self.act(lambda m, now: [])
         await self._idle_switches()
-        m, now = self.machine, self.clock.now()
+        now = self.clock.now()
+        if self._refreshed_at is None or now - self._refreshed_at >= REFRESH_EVERY:
+            self._refreshed_at = now
+            await self.refresh()
+        m = self.machine
         late = timedelta(seconds=self.cfg.timeouts.passing_s)
         if m.state is State.PASSING and m.since and now - m.since >= late and not self._stuck_told:
             self._stuck_told = True
@@ -564,6 +634,8 @@ class LaneController:
         if t.after is State.HOLD and t.reason is not None:
             alert = Alert(ts=now, code=t.reason, message=f"held: {t.reason}", severity="warning")
             self._send(ALERT, alert)
+            if t.reason != FACILITY_WAIT:  # a wait, not a failed check
+                s.add(self._nonconformity(lane_id, t.reason))
 
     async def _take_switches(self, s: AsyncSession) -> None:
         """Setelan Gate's switches into the lane's rules."""
@@ -576,7 +648,12 @@ class LaneController:
             exit_check=on["exit_check"],
             kir_check=on["kir_check"],
             tag_check=on["tag_check"],
+            manager_hold=on["manager_hold"],
+            facility_check=on["facility_check"],
+            crew_check=on["crew_check"],
+            sop_exit=on["sop_exit"],
         )
+        m.facility_ready = await repo.facility_ready(s)
         self._voice_on = {k: v for k, v in on.items() if k.startswith("voice_")}
         self.audio_output = cast(AudioOutput, await repo.audio_output(s))
         self._switches_at = self.clock.now()
@@ -642,6 +719,7 @@ class LaneController:
         await s.flush()
         step = self._barrier_step(lane_id, visit.id, now)
         s.add(step)
+        self._visit_id = visit.id
         self._open_barrier("IN", await self._which(s, e.vehicle.type))
         return visit.id
 
@@ -666,6 +744,7 @@ class LaneController:
                 )
         step = self._barrier_step(lane_id, v.id if v else None, now)
         s.add(step)
+        self._visit_id = v.id if v else None
         vehicle = self.machine.vehicle
         self._open_barrier("OUT", await self._which(s, vehicle.type if vehicle else None))
         return v.id if v else None
@@ -682,16 +761,64 @@ class LaneController:
         self.barrier = "closed"  # it closes by itself once the loop is clear (§3.4, OQ #4)
 
     def _barrier_step(
-        self, lane_id: uuid.UUID, visit: uuid.UUID | None, now: datetime
+        self, lane_id: uuid.UUID, visit: uuid.UUID | None, now: datetime, action: str = "open"
     ) -> GateEvent:
+        """The barrier's move for the logbook, with its basis (SOP VIII.7): AUTO, OVERRIDE (a
+        HOLD allowed) or MANUAL (a step typed or recorded by hand)."""
         return GateEvent(
             attempt_id=self.attempt_id,
             visit_id=visit,
             lane_id=lane_id,
             type="BARRIER",
-            payload={"action": "open"},
+            payload={"action": action, "basis": self._basis()},
             ts=now,
         )
+
+    def _basis(self) -> str:
+        m = self.machine
+        if "OVERRIDE" in m.flags:
+            return "OVERRIDE"
+        if any(r.mark == "manual" for r in checklist.rows(m)):
+            return "MANUAL"
+        return "AUTO"
+
+    def _nonconformity(self, lane_id: uuid.UUID, code: str) -> Nonconformity:
+        """A Ketidaksesuaian for this HOLD; its decision comes with the override (_decided)."""
+        m = self.machine
+        assert self.attempt_id is not None
+        visit = m.visit if isinstance(m, lane_out.LaneOut) else None
+        return Nonconformity(
+            attempt_id=self.attempt_id,
+            visit_id=visit.id if visit else None,
+            lane_id=lane_id,
+            gate=self.lane.direction,
+            vehicle_id=m.vehicle.id if m.vehicle else None,
+            check_code=code,
+            reported_to="Manager SPBE" if m.rules.manager_hold else "Gate Keeper",
+        )
+
+    async def _decided(
+        self, s: AsyncSession, code: str | None, action: str, reason: str, user: User | None
+    ) -> None:
+        """The decision on this attempt's open Ketidaksesuaian for the hold."""
+        await s.flush()  # the HOLD's row, if made in this transaction
+        q = (
+            update(Nonconformity)
+            .where(
+                Nonconformity.attempt_id == self.attempt_id,
+                Nonconformity.check_code == code,
+                Nonconformity.decision.is_(None),
+            )
+            .values(
+                decision=action.upper(),
+                decided_by=user.id if user else None,
+                decided_by_code=user.code if user else None,
+                decided_by_name=user.name if user else None,
+                decided_at=self.clock.now(),
+                reason=reason,
+            )
+        )
+        await s.execute(q)
 
     def _open_barrier(self, why: str, which: Barriers) -> None:
         self.barrier = "open"
@@ -748,6 +875,10 @@ class LaneController:
             voice=list(self._voice),
             voice_epoch=VOICE_EPOCH,
             audio_output=self.audio_output,
+            sop=_sop_on(m),
+            manager_hold=m.rules.manager_hold,
+            facility_ready=m.facility_ready,
+            checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
         )
 
     def _shown_inside(self) -> LaneInside | None:
@@ -803,12 +934,20 @@ async def visit_ref(s: AsyncSession, visit: Visit) -> VisitRef:
         await s.scalars(select(UnloadingParam.phase).where(UnloadingParam.visit_id == visit.id))
     )
     qc = await s.scalar(select(exists().where(QcSampling.visit_id == visit.id)))
+    sop = VisitSop(
+        bast_by=visit.bast_by_name if visit.bast_recorded_at else None,
+        bast_manual=bool(visit.bast_manual),
+        verified_by=visit.verified_by_name if visit.verified_at else None,
+        gi_number=visit.gi_number,
+        gi_queued_by=visit.gi_by_name if visit.gi_state == "QUEUED" else None,
+    )
     return VisitRef(
         visit.id,
         visit.flow,
         _doc(d) if d else None,
         unloading_done={"START", "END"} <= phases,
         qc_done=bool(qc),
+        sop=sop,
     )
 
 
@@ -844,6 +983,18 @@ def _transaction(v: VisitRef, qty: float) -> Transaction:
         qty_document=expected,
         variance=amount - expected if expected is not None else None,
     )
+
+
+def _decides(user: User | None) -> bool:
+    """Who may answer a HOLD while manager_hold is on: the Manager SPBE (also as an extra role)
+    and the Developer."""
+    return user is not None and (user.holds(MANAGER) or user.role == DEVELOPER)
+
+
+def _sop_on(m: LaneIn) -> bool:
+    """Any SOP-OPS-002 switch on: the tablet shows the visit checklist."""
+    r = m.rules
+    return r.manager_hold or r.facility_check or r.crew_check or r.sop_exit
 
 
 def _in(state: State, reason: str) -> Check:

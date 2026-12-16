@@ -35,6 +35,8 @@ SOFT = {
 INFO_FLAGS = {"OVERRIDE"}  # note something, no check failed (web: failedChecks)
 IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a new read decides
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
+FACILITY_WAIT = "FACILITY_WAIT"  # a skid tank waits for the facility (a wait, not a failure)
+CREW_SUBSTITUTE = "CREW_SUBSTITUTE"  # the face matched a crew not linked to this truck
 FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be checked
     "NO_MATCH": "FACE_MISMATCH",
     "NOT_LIVE": "LIVENESS_FAIL",
@@ -48,7 +50,7 @@ FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be c
 class VehicleRef:
     id: uuid.UUID
     plate: str
-    type: str  # SKID_TANK | AGENT_TRUCK
+    type: str  # SKID_TANK | AGENT_TRUCK | OWNER (the SPBE's own: RFID only)
     blocked: bool = False  # status BLOCKED in the register: never let in
     kir_expired: bool = False  # roadworthiness (KIR) past its date
     company_id: uuid.UUID | None = None  # its transporter (skid tank) or agent (agent truck)
@@ -154,6 +156,18 @@ class VisitRef:
     document: DocRef | None
     unloading_done: bool  # START and END readings recorded (RECEIVING)
     qc_done: bool  # QC sampling recorded (DISPATCH)
+    sop: "VisitSop | None" = None  # what SOP-OPS-002's gate out needs (migration 0016)
+
+
+@dataclass(frozen=True)
+class VisitSop:
+    """A visit's SOP gate-out records; a *_by is "CODE Nama"."""
+
+    bast_by: str | None = None  # the BAST recorded (photo or manual form)
+    bast_manual: bool = False
+    verified_by: str | None = None  # the Kepala Regu verified the loading
+    gi_number: str | None = None  # from the cloud
+    gi_queued_by: str | None = None  # manual mode: the GI waits to be sent
 
 
 @dataclass(frozen=True)
@@ -193,6 +207,14 @@ class Rules:
     exit_check: bool = True  # lane OUT: unloading / QC recorded and the amount entered
     kir_check: bool = True  # a vehicle whose KIR is past its date is held (allowed with a reason)
     tag_check: bool = False  # a tag of another vehicle holds it even in warn mode (a swapped tag)
+    # SOP-OPS-002 (migration 0016), off by default
+    manager_hold: bool = False  # only the Manager SPBE answers a HOLD (the controller checks who)
+    facility_check: bool = False  # a skid tank waits until the Manager says the facility is ready
+    crew_check: bool = False  # 1 truck = 1 crew: another linked crew is a substitute, held
+    sop_exit: bool = False  # lane OUT: BAST (skid tank); Kepala Regu, count, GI (agent truck)
+
+
+FLOWS = {"SKID_TANK": "RECEIVING", "AGENT_TRUCK": "DISPATCH", "OWNER": "OWNER"}
 
 
 @dataclass(frozen=True)
@@ -219,12 +241,15 @@ class LaneIn:
     resume: State | None = None  # where an allowed HOLD goes on; None: cannot be allowed
     flags: list[str] = field(default_factory=list)
     outcome: str | None = None  # how the attempt ends once the vehicle has left
+    facility_ready: bool = True  # the Manager's switch, as the controller last read it
+    typed_by: str | None = None  # who typed the plate (a manual identity), "GK-001 Nama"
+    approvers: dict[str, str] = field(default_factory=dict)  # hold code -> who allowed it
 
     @property
     def flow(self) -> str | None:
         if self.vehicle is None:
             return None
-        return "RECEIVING" if self.vehicle.type == "SKID_TANK" else "DISPATCH"
+        return FLOWS.get(self.vehicle.type, "DISPATCH")
 
     # --- events -------------------------------------------------------------------------------
 
@@ -303,6 +328,7 @@ class LaneIn:
         crew: CrewRef | None,
         score: float = 0.0,
         live: float = 0.0,
+        substitute: bool = False,  # the crew is not the one linked to this truck
     ) -> list[Effect]:
         if self.state is not State.FACE_CHECK:
             return []
@@ -312,6 +338,8 @@ class LaneIn:
             said = [Say("wajah_valid")] if crew is not None else []  # no crew row: nobody to name
             if crew is not None and crew.license_expired:
                 return [*said, *self._stop(now, "LICENSE_EXPIRED", State.CHECKLIST)]
+            if substitute and self.rules.crew_check:
+                return [*said, *self._stop(now, CREW_SUBSTITUTE, State.CHECKLIST)]
             return [*said, *self._go(now, State.CHECKLIST)]
         code = FACE_CODES.get(reason, "FACE_MISMATCH")
         return [Say("wajah_tidak_terdaftar"), *self._stop(now, code, State.CHECKLIST)]
@@ -332,7 +360,21 @@ class LaneIn:
         if not self.checklist_opens(apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok):
             self.outcome = "REJECTED"
             return self._go(now, State.REJECTED, "CHECKLIST_FAIL")
+        if self.waits_for_facility():
+            return self._stop(now, FACILITY_WAIT, State.OPENING)
         return self._go(now, State.OPENING)
+
+    def waits_for_facility(self) -> bool:
+        """A skid tank, with the facility check on, while the facility is not ready (6.1.5)."""
+        return self.flow == "RECEIVING" and self.rules.facility_check and not self.facility_ready
+
+    def facility(self, now: datetime, ready: bool) -> list[Effect]:
+        """The Manager's switch as read now: a skid tank waiting for it goes on once ready."""
+        self.facility_ready = ready
+        if ready and self.state is State.HOLD and self.hold == FACILITY_WAIT:
+            self.hold = self.resume = None
+            return self._go(now, State.OPENING, "FACILITY_READY")
+        return []
 
     def checklist_opens(self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None) -> bool:
         """Whether this checklist lets the vehicle through rather than rejecting it."""
@@ -441,6 +483,8 @@ class LaneIn:
         return [*voice, *self._go(now, after)]
 
     def _after_identity(self) -> State:
+        if self.vehicle is not None and self.vehicle.type == "OWNER":
+            return State.OPENING  # the SPBE's own vehicle: its RFID sticker is enough
         return State.DOC_CHECK
 
     def _refused(self, vehicle: VehicleRef) -> str | None:
@@ -481,3 +525,5 @@ class LaneIn:
         self.document, self.crew, self.face_result = None, None, None
         self.hold = self.resume = self.outcome = None
         self.flags = []
+        self.typed_by = None
+        self.approvers = {}
