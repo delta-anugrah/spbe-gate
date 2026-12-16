@@ -289,6 +289,7 @@ EXIT_CHECK
   RECEIVING: parameter bongkar start & end sudah diisi → else HOLD(UNLOADING_INCOMPLETE)
   DISPATCH : QC sampling tercatat → else HOLD(QC_MISSING)
              tablet input jumlah tabung → beda dari LO.qty → HOLD(QTY_MISMATCH)
+             (LO.qty 0 = tanpa jumlah: tidak dibandingkan, variance null)
 OPENING → PASSING → tutup Visit (state=COMPLETED), buat Transaction GR/GI, dokumen status=CONSUMED → IDLE
 ```
 

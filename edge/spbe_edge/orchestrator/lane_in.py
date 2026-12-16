@@ -70,6 +70,11 @@ class DocRef:
     conflict: bool = False  # the cloud and this gate each made one with this number
 
 
+def doc_amount(d: DocRef | None) -> float | None:
+    """The document's quantity; None without a document or with qty 0, "tanpa jumlah"."""
+    return d.qty if d is not None and d.qty > 0 else None
+
+
 def _doc_problem(d: DocRef | None, v: VehicleRef, now: datetime) -> str | None:
     """Why this document does not let the vehicle in, in the order the gate keeper is told."""
     if d is None:

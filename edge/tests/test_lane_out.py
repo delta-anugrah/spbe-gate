@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from spbe_edge.orchestrator.controller import _transaction
 from spbe_edge.orchestrator.lane_in import (
     CloseVisit,
     DocRef,
@@ -125,6 +126,37 @@ def test_a_skid_tank_without_a_measured_amount_is_received_as_its_spa_says() -> 
     g.visit_found(at(1), UNLOADED)
 
     assert CloseVisit(UNLOADED, 15000, ()) in g.exit(at(5), None)
+
+
+LO_NO_QTY = DocRef(uuid.uuid4(), "LO", "LO-2026-000789", 0, "CYL")  # "tanpa jumlah"
+SPA_NO_QTY = DocRef(uuid.uuid4(), "SPA", "SPA-2026-000789", 0, "KG")
+
+
+def test_an_lo_without_a_quantity_takes_any_count_without_a_mismatch() -> None:
+    g = lane()
+    identified(g, TRUCK)
+    filled = VisitRef(FILLED.id, "DISPATCH", LO_NO_QTY, unloading_done=False, qc_done=True)
+    g.visit_found(at(1), filled)
+
+    assert CloseVisit(filled, 550, ()) in g.exit(at(5), 550)
+    assert g.hold is None
+
+
+def test_a_skid_tank_on_an_spa_without_a_quantity_records_no_amount_of_its_own() -> None:
+    g = lane()
+    identified(g)
+    unloaded = VisitRef(UNLOADED.id, "RECEIVING", SPA_NO_QTY, unloading_done=True, qc_done=False)
+    g.visit_found(at(1), unloaded)
+
+    assert CloseVisit(unloaded, None, ()) in g.exit(at(5), None)  # never a GR of 0 kg
+
+
+def test_a_transaction_against_a_document_without_a_quantity_has_no_variance() -> None:
+    no_qty = VisitRef(FILLED.id, "DISPATCH", LO_NO_QTY, unloading_done=False, qc_done=True)
+
+    tx = _transaction(no_qty, 550)
+    assert tx.qty == 550 and tx.qty_document is None and tx.variance is None
+    assert _transaction(FILLED, 550).variance == -10
 
 
 def test_a_miscount_can_be_counted_again() -> None:

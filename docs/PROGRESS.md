@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · edge, web · Dokumen SPA/LO tanpa jumlah (branch feat/dokumen-tanpa-jumlah)
+
+**1. Result**
+
+- qty 0 pada dokumen = "tanpa jumlah": tarikan cloud tetap diterima, lajur OUT tidak memberi `QTY_MISMATCH`, GR/GI tanpa `qty_document`/`variance`, skid tank tanpa angka tidak membuat GR 0 kg.
+- Web: tampil "Tanpa jumlah" (detail gate, daftar dokumen), label checklist/keluar tanpa angka LO/SPA; form buat/ubah dokumen boleh kosong (disimpan 0).
+- Docs: SPEC-DATA, SPEC-EDGE §4.2, SPEC-SYNC-BPT.
+
+**2. Tests**
+
+| Check                  | Result                                           |
+| ---------------------- | ------------------------------------------------ |
+| `make test-edge`       | pass: 574 passed, 11 skipped                     |
+| `make test-web-db`     | pass: 128                                        |
+| `make test`            | fail: 1, tes ssrf rebind (tidak disentuh, lokal) |
+| `make web-build`, lint | pass                                             |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Cloud bpt menerima qty 0 di spbe.kirim sebelum dokumen tanpa jumlah dibuat di gate.
+
 ## 2026-12-16 · edge · Driver relay USB HID dan ESP32 WiFi untuk palang (branch feat/io-usb-hid)
 
 **1. Result**

@@ -20,7 +20,7 @@ import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 
 import { ReasonField } from "./add-document";
-import { clearReason, useSiteDays } from "./document-form";
+import { clearReason, qtyOk, useSiteDays } from "./document-form";
 
 type Days = ReturnType<typeof useSiteDays>;
 
@@ -54,11 +54,11 @@ interface EditProps {
 function useEditForm(d: Document) {
   const [company, setCompany] = useState(d.company_code);
   const [plate, setPlate] = useState(d.vehicle_plate ?? "");
-  const [qty, setQty] = useState(String(d.qty));
+  const [qty, setQty] = useState(d.qty === 0 ? "" : String(d.qty)); // 0: "tanpa jumlah"
   const days = useSiteDays(d.valid_from, d.valid_to); // as stored until typed
   const [reason, setReason] = useState("");
   const changes = days.valid ? changesOf(d, { company, plate, qty }, days) : {};
-  const ready = Object.keys(changes).length > 0 && Number(qty) > 0 && clearReason(reason);
+  const ready = Object.keys(changes).length > 0 && qtyOk(qty) && clearReason(reason);
   return {
     company,
     setCompany,
@@ -135,12 +135,11 @@ function EditTerms({ f }: { f: EditForm }) {
       <input
         type="number"
         name="qty"
-        min="1"
+        min="0"
         step="any"
         aria-label={t("col.amount")}
         value={f.qty}
         onChange={(e) => f.setQty(e.target.value)}
-        required
       />
       <div className="row">
         <label className="field">

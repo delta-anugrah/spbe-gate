@@ -8,7 +8,7 @@ import { useModal } from "@/components/modal";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
 import { type Document, edge } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
-import { DAY, INT } from "@/lib/format";
+import { amountText, DAY } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
 
@@ -97,8 +97,7 @@ function DocumentRow(props: RowProps) {
   const units = useTranslations("unit");
   const items = useRowItems(props);
   const amount = {
-    qty: INT.format(d.qty),
-    unit: units(d.uom),
+    amount: amountText(d.qty, units(d.uom), units("none")),
     product: products.has(d.product) ? products(d.product) : "-",
   };
   const validity = {
