@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · deploy · Kunci PC SPBE: firewall, SSH, tombol, GRUB (branch feat/kunci-pc-spbe, T-69)
+
+**1. Result**
+
+- `deploy/pc-spbe/kunci.sh`, run at the end of `install.sh`: ufw (gate ports on the hotspot only, SSH limited), SSH root off and passwords off once a key exists, power key and Ctrl+Alt+Del ignored, GRUB password with unrestricted normal entries and no recovery entries.
+- `spbe-web` listens on 127.0.0.1:8010 only (the tablet uses the https proxy); `cek.sh` checks firewall, SSH and GRUB.
+- Docs: deploy/pc-spbe/README.md ("Locked down", port 8010), skill setup-pc-spbe, TODO T-69.
+
+**2. Tests**
+
+| Check                                                                       | Result                                                                    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `shellcheck deploy/pc-spbe/kunci.sh cek.sh install.sh`                      | pass                                                                      |
+| `kunci.sh` on VM pc-spbe-paket (LAN, then a dummy 10.42.0.1 hotspot, rerun) | pass: rules as designed, LAN 8443 closed with a hotspot, rerun idempotent |
+| VM reboot with the GRUB password                                            | pass: boots by itself, services up                                        |
+| `cek.sh` on the VM                                                          | pass: "Semua cek lulus."                                                  |
+| curl from the Mac to 8010 / 8443                                            | pass: 8010 closed, 8443 307 (no hotspot)                                  |
+| Tablet internet through the hotspot with ufw on                             | not tested: no real hotspot in the VM                                     |
+
+**3. Needed from you**
+
+- [ ] Run the new installer on pc-spbe-01 and check the tablet still opens the gate and the internet.
+
+**4. Next**
+
+- BIOS password + USB boot off, LUKS with TPM: per-PC steps in the install template.
+
 ## 2026-12-16 · web · Baris kamera Gate, kartu driver cocok, dropdown kosong (PR #63, #64, T-67)
 
 **1. Result**

@@ -10,7 +10,7 @@ Group=spbegate
 # DATABASE_URL, SESSION_SECRET, AGEN_TOKEN_FILE, ...: 0600 root, read by systemd before it drops to spbegate
 EnvironmentFile=/etc/spbe-gate/web.env
 WorkingDirectory=/opt/spbe-gate/app/apps/web
-ExecStart=/opt/spbe-gate/node/bin/node node_modules/next/dist/bin/next start -H 0.0.0.0 -p 8010
+ExecStart=/opt/spbe-gate/node/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8010
 Restart=always
 RestartSec=5
 TimeoutStopSec=20

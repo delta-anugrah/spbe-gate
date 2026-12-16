@@ -80,6 +80,16 @@ if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ]; then
 else
   baris GAGAL "jam" "belum tersinkron (sudo systemctl restart systemd-timesyncd)"
 fi
+# output kept first: grep -q quits early and pipefail would count the writer's SIGPIPE as a failure
+UFW="$(ufw status 2>/dev/null)"
+SSHD_T="$(sshd -T 2>/dev/null)"
+if grep -q '^Status: active' <<< "$UFW"; then baris OK "firewall" "aktif"; else baris GAGAL "firewall" "mati (jalankan installer lagi)"; fi
+if grep -qx 'passwordauthentication no' <<< "$SSHD_T"; then
+  baris OK "ssh" "hanya key"
+else
+  baris GAGAL "ssh" "login sandi masih boleh (pasang key dengan ssh-copy-id, lalu installer lagi)"
+fi
+if [ -f /etc/grub.d/01_spbe-gate ]; then baris OK "menu boot" "bersandi"; else baris GAGAL "menu boot" "tanpa sandi (jalankan installer lagi di terminal)"; fi
 PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 if [ "${PAKAI:-100}" -lt 90 ]; then baris OK "disk" "terpakai $PAKAI%"; else baris GAGAL "disk" "terpakai $PAKAI%, hampir penuh"; fi
 

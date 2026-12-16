@@ -91,7 +91,7 @@ gate closed): update outside operating hours.
    a code the server refuses (at most 5 times, then it stops with the server's message) and, on Enter, after the
    server could not be reached; any other refusal stops the installer. Without a terminal it stops before asking.
 
-The tablet opens `https://<PC address>:8443/` (or `http://<PC address>:8010/`, without the tablet camera).
+The tablet opens `https://<PC address>:8443/`. The web app itself (8010) listens on the PC only, behind that proxy.
 
 ## Tablet camera and HTTPS
 
@@ -103,7 +103,7 @@ Chrome on Android opens the camera only on a secure page, so the installer also 
   runs needs `sudo systemctl restart spbe-tls`: give the PC a fixed address or a DHCP reservation.
 - `apps/web/tools/tls-proxy.ts` (Node, standard library only) serves `https://<PC>:8443/` in front of the web app on
   8010, telling it `x-forwarded-proto: https` and the client address (the session cookie is then marked Secure), and a
-  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 stays open over http.
+  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 listens on 127.0.0.1 only.
 
 Once per tablet (Samsung Galaxy Tab A11, Chrome):
 
@@ -111,8 +111,7 @@ Once per tablet (Samsung Galaxy Tab A11, Chrome):
 2. Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat > Sertifikat CA
    (other Android: Setelan > Keamanan > Enkripsi & kredensial > Pasang sertifikat > Sertifikat CA), "Tetap pasang",
    the screen PIN, then `spbe-gate-ca.crt` from Downloads.
-3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
-   on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
+3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks.
 4. Install it as an app: Chrome menu > "Tambahkan ke layar utama" > Instal. The gate then opens full screen from its
    own icon, upright (portrait), after a 3 s PERTA PAS splash (only when it opens) (the web app's manifest, `apps/web/src/app/manifest.ts`, and
    `components/splash.tsx`, shown only in the installed app). It needs step 3's https; over http Chrome only
@@ -127,7 +126,7 @@ face terminal).
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
 check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
 the edge's database, face cameras, IO modules, real RFID readers (sim ones are not listed) and plate cameras (`/api/health`; a plate camera not opened yet counts as up), the HTTPS certificate covering each IPv4 address,
-`https://<PC>:8443/` and the CA page, the NTP clock, and the root disk under 90 %. Each GAGAL line says what to do. It
+`https://<PC>:8443/` and the CA page, the NTP clock, the lock-down (firewall on, SSH by key only, GRUB password; below), and the root disk under 90 %. Each GAGAL line says what to do. It
 exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
 open), so the tablet's own camera is checked by walking the flow on the tablet. The
 installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
@@ -165,7 +164,7 @@ IO module keeps `driver: sim`: the lane is then driven by hand only.
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                                            |
 | `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                                      |
-| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (0.0.0.0:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                                                    |
+| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (127.0.0.1:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                                                  |
 | `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                                          |
 | PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere                                                                                                                                             |
 | `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG`, `SPBE_EVIDENCE__DIR` |
@@ -178,6 +177,30 @@ soft-deletes a lane taken out of the config and restores one put back; a DB hold
 a PC already installed for another SPBE. An unfilled config (still the template), the activation and the SPBE are
 checked before the running services are stopped, so such a refusal leaves the gate as it was; an invalid config, a
 failed build or a failed migration leaves it stopped.
+
+## Locked down
+
+The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunci.sh` (safe to rerun; also on its own:
+`sudo bash /opt/spbe-gate/app/deploy/pc-spbe/kunci.sh`):
+
+- **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`) and the gate's 8443 and 8009. When
+  the PC holds the hotspot address 10.42.0.1, those two are open on the hotspot only (plus its DHCP, and forwarding
+  from it for the tablet's internet), so nobody on the SPBE's LAN reaches the gate; without a hotspot they are open to
+  every network. Outgoing stays open: cameras, RFID readers and IO modules are all called by the PC. Rules others
+  added stay.
+- **SSH**: `/etc/ssh/sshd_config.d/10-spbe-gate.conf` refuses root, and refuses passwords once some user has a key in
+  `~/.ssh/authorized_keys`. Without a key passwords stay allowed (else the team is locked out) and `cek.sh` fails on
+  it: `ssh-copy-id` from the office, then run the installer again.
+- **Power button and Ctrl+Alt+Del** do nothing (logind and system.conf drop-ins, `ctrl-alt-del.target` masked). A
+  long press on the power button still cuts the power.
+- **GRUB**: a password (typed at the install, at least 12 characters, kept at the office, never on the PC) for editing
+  a boot entry or opening GRUB's console, so `init=/bin/bash` no longer gives a root shell; the normal entries boot
+  without it (`--unrestricted` in `/etc/grub.d/10_linux`) and the recovery entries are gone. Without a terminal it
+  is skipped and `cek.sh` fails on it. If a Linux entry would still ask for the password, it puts everything back.
+
+Not done by the installer (by hand, per PC): a BIOS password with USB boot off (else a USB stick bypasses all of the
+above), disk encryption (LUKS with TPM, needs a reinstall; until then a removed disk exposes the faces and
+`FACE_TEMPLATE_KEY`), and the locked panel box.
 
 ## Back up
 
