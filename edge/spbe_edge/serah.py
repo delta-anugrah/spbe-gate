@@ -129,8 +129,7 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
         except LookupError:
             raise _refuse(503, "INBOX_NO_SITE") from None
         except (IntegrityError, OperationalError):
-            # a race with a gate write (unique number, serialization, deadlock, connection):
-            # rolled back, agen retries. Any other database error stays a 500.
+            # a race with a gate write: rolled back, agen retries; other database errors stay 500
             raise _refuse(503, "INBOX_RETRY") from None
         return {"diterima": len(page.dokumen)}  # received, skipped bad items included
 

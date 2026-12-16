@@ -245,8 +245,7 @@ class LaneIn:
         v = self.vehicle
         if not self.awaiting_number() or v is None:
             return []
-        # a retype from a DOC_* hold goes on where that hold would have (the face, or the gate
-        # itself after a lost race), not back through the checks already passed
+        # a retype from a DOC_* hold resumes where that hold stopped, not from the passed checks
         target = self.resume if self.state is State.HOLD and self.resume else self._after_doc()
         self.hold = self.resume = None
         if (code := _doc_problem(doc, v, now)) is not None:

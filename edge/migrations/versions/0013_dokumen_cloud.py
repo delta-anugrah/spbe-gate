@@ -66,9 +66,7 @@ def _outbox_data(v4: ModuleType, *, new: bool) -> str:
     return str(v4._outbox_data(branches))
 
 
-# Pulled documents (inbox_dokumen.py) set the transaction-local `spbe.dari_awan` = 'on': the cloud
-# already has those rows, so neither the clock stamp (it keeps the cloud's updated_at) nor the
-# outbox row happens. 0003's bodies otherwise.
+# inbox_dokumen.py sets spbe.dari_awan = 'on': the cloud has those rows, so no stamp, no outbox row
 SKIP = "IF current_setting('spbe.dari_awan', true) = 'on' THEN RETURN {ret}; END IF;\n  "
 
 
@@ -88,6 +86,45 @@ def _tulis(*, skip: bool) -> str:
         "  VALUES (outbox_uuid7(), TG_TABLE_NAME, outbox_data(TG_TABLE_NAME, NEW.id));\n"
         "  RETURN NULL;\nEND $$"
     )
+
+
+# the gate keeper makes a manual document; the supervisor also edits and cancels (controller ruling)
+DEFAULTS = (("GATE_KEEPER", ("buat_manual",)), ("SITE_SUPERVISOR", ACTIONS))
+GRANTED = "grants_0013"  # sync_state: the roles whose dokumen VIEW this migration gave
+# names go up as created_by_name/edited_by_name; the cloud refuses these (teks-tidak-aman)
+BAD = "[<>\"'&`[:cntrl:]]"
+CLEAN_NAMES = f"""
+UPDATE users SET name = CASE
+  WHEN char_length(btrim(regexp_replace(name, '{BAD.replace("'", "''")}', '', 'g'))) >= 3
+  THEN btrim(regexp_replace(name, '{BAD.replace("'", "''")}', '', 'g')) ELSE code END
+WHERE name ~ '{BAD.replace("'", "''")}'"""
+
+
+def _default_grants() -> None:
+    """Dokumen VIEW where a role has no level (a set level stays), then the default actions."""
+    conn = op.get_bind()
+    roles = [r for r, _ in DEFAULTS]
+    given = conn.execute(
+        sa.text(
+            "INSERT INTO role_permissions (role, feature, level) "
+            "SELECT code, 'dokumen', 'VIEW' FROM roles WHERE code = ANY(:roles) "
+            "ON CONFLICT DO NOTHING RETURNING role"
+        ),
+        {"roles": roles},
+    ).scalars()
+    conn.execute(
+        sa.text("INSERT INTO sync_state (key, value) VALUES (:k, :v)"),
+        {"k": GRANTED, "v": ",".join(sorted(given))},
+    )
+    for role, actions in DEFAULTS:
+        for action in actions:
+            conn.execute(
+                sa.text(
+                    "INSERT INTO role_actions (role, feature, action) "
+                    "SELECT code, 'dokumen', :a FROM roles WHERE code = :r ON CONFLICT DO NOTHING"
+                ),
+                {"r": role, "a": action},
+            )
 
 
 def upgrade() -> None:
@@ -119,8 +156,7 @@ BEGIN NEW.number_key := documents_number_key(NEW.type, NEW.number); RETURN NEW; 
         f"UPDATE documents SET reason = '{OLD_REASON}', "
         "number_key = documents_number_key(type, number)"
     )
-    # Old data may hold 'LO/1' and ' lo/1' as live rows: the oldest stays, the newer ones become
-    # conflicts (the cloud's direction), or the unique index below could not be built.
+    # 'LO/1' and ' lo/1' both live: the oldest stays, the newer become conflicts (unique index)
     op.execute("""
 UPDATE documents d SET conflict = true FROM (
   SELECT id, row_number() OVER (PARTITION BY number_key ORDER BY created_at, id) AS rn
@@ -148,8 +184,7 @@ WHERE d.id = r.id AND r.rn > 1""")
     op.execute(_outbox_data(_v4(), new=True))
     op.execute(_jam(skip=True))
     op.execute(_tulis(skip=True))
-    # a stub company made for a pulled document (created_at = STUB_AT) never goes up;
-    # the quotes are doubled because the text sits inside a quoted string
+    # a pulled document's stub company (created_at = STUB_AT) stays down; quotes doubled in SQL
     skip_stub = "FROM %I WHERE created_at <> ''2000-01-01T00:00:00Z'' ORDER BY"
     op.execute(_v4()._isi_awal(_v4().KIRIM).replace("FROM %I ORDER BY", skip_stub))
 
@@ -169,6 +204,8 @@ WHERE d.id = r.id AND r.rn > 1""")
             f"SELECT role, feature, '{action}' FROM role_permissions "
             "WHERE feature = 'dokumen' AND level = 'EDIT'"
         )
+    _default_grants()
+    op.execute(CLEAN_NAMES)
 
     op.create_table(
         "document_edits",
@@ -202,7 +239,14 @@ WHERE d.id = r.id AND r.rn > 1""")
 
 def downgrade() -> None:
     op.execute("DELETE FROM gate_settings WHERE key = 'doc_check' AND updated_by IS NULL")
-    op.execute("DELETE FROM sync_state WHERE key IN ('docs_cursor', 'docs_pulled_at')")
+    # only a VIEW this migration gave, still VIEW; staff names stay cleaned (nothing to restore)
+    op.execute(
+        "DELETE FROM role_permissions WHERE feature = 'dokumen' AND level = 'VIEW' AND role = ANY("
+        f"string_to_array((SELECT value FROM sync_state WHERE key = '{GRANTED}'), ','))"
+    )
+    op.execute(
+        f"DELETE FROM sync_state WHERE key IN ('docs_cursor', 'docs_pulled_at', '{GRANTED}')"
+    )
     op.drop_table("document_edits")
     op.drop_table("role_actions")
     op.execute(_outbox_data(_v4(), new=False))

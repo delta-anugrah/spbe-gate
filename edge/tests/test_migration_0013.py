@@ -132,24 +132,73 @@ def test_0013_doc_check_on_unless_saved() -> None:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
 
 
+ACTIONS_Q = "SELECT role, action FROM role_actions WHERE feature = 'dokumen'"
+LEVEL_Q = "SELECT role, level FROM role_permissions WHERE feature = 'dokumen'"
+ALL3 = ("batal", "buat_manual", "ubah")
+
+
 def test_0013_role_actions_and_sync_state() -> None:
     server, name, url, cfg = _db()
     try:
         command.upgrade(cfg, "0012")
+        asyncio.run(_sql(url, "DELETE FROM role_permissions WHERE feature = 'dokumen'"))
         command.upgrade(cfg, "0013")
-        q = "SELECT role, action FROM role_actions WHERE feature = 'dokumen' ORDER BY role, action"
-        got = {(r.role, r.action) for r in asyncio.run(_sql(url, q))}
-        edit = asyncio.run(
+        got = {(r.role, r.action) for r in asyncio.run(_sql(url, ACTIONS_Q))}
+        assert got == {("GATE_KEEPER", "buat_manual")} | {("SITE_SUPERVISOR", a) for a in ALL3}
+        levels = {(r.role, r.level) for r in asyncio.run(_sql(url, LEVEL_Q))}
+        assert levels == {("GATE_KEEPER", "VIEW"), ("SITE_SUPERVISOR", "VIEW")}
+        keys = asyncio.run(_sql(url, "SELECT key FROM sync_state ORDER BY key"))
+        assert [r.key for r in keys] == ["docs_cursor", "docs_pulled_at", "grants_0013"]
+        command.downgrade(cfg, "0012")
+        assert asyncio.run(_sql(url, LEVEL_Q)) == []  # the VIEWs 0013 gave go again
+        assert asyncio.run(_sql(url, "SELECT key FROM sync_state")) == []
+    finally:
+        asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+def test_0013_keeps_a_developers_grants() -> None:
+    """A level a Developer set stays (EDIT gives all three actions), and outlives a downgrade."""
+    server, name, url, cfg = _db()
+    try:
+        command.upgrade(cfg, "0012")
+        asyncio.run(
+            _sql(url, "UPDATE role_permissions SET level = 'EDIT' WHERE feature = 'dokumen'")
+        )
+        asyncio.run(
             _sql(
                 url,
-                "SELECT role FROM role_permissions WHERE feature = 'dokumen' AND level = 'EDIT'",
+                "INSERT INTO role_permissions (role, feature, level) "
+                "VALUES ('GATE_KEEPER', 'dokumen', 'EDIT') ON CONFLICT DO NOTHING",
             )
         )
-        want = {(r.role, a) for r in edit for a in ("buat_manual", "ubah", "batal")}
-        assert got == want and want  # SITE_SUPERVISOR, not GATE_KEEPER
-        keys = asyncio.run(_sql(url, "SELECT key FROM sync_state ORDER BY key"))
-        assert [r.key for r in keys] == ["docs_cursor", "docs_pulled_at"]
+        command.upgrade(cfg, "0013")
+        got = {(r.role, r.action) for r in asyncio.run(_sql(url, ACTIONS_Q))}
+        assert got == {(r, a) for r in ("GATE_KEEPER", "SITE_SUPERVISOR") for a in ALL3}
         command.downgrade(cfg, "0012")
+        levels = {(r.role, r.level) for r in asyncio.run(_sql(url, LEVEL_Q))}
+        assert levels == {("GATE_KEEPER", "EDIT"), ("SITE_SUPERVISOR", "EDIT")}
+    finally:
+        asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+def test_0013_cleans_staff_names() -> None:
+    """Names reach the cloud (created_by_name, edited_by_name): the characters it refuses go."""
+    server, name, url, cfg = _db()
+    try:
+        command.upgrade(cfg, "0012")
+        add = (
+            "INSERT INTO users (id, code, name, role, pin_hash) "
+            "VALUES (gen_random_uuid(), :c, :n, 'GATE_KEEPER', 'x')"
+        )
+        for code, raw in (("GK-901", "Budi <Santoso>"), ("GK-902", "<>\t"), ("GK-903", "Ani")):
+            asyncio.run(_sql(url, add, {"c": code, "n": raw}))
+        command.upgrade(cfg, "0013")
+        rows = asyncio.run(_sql(url, "SELECT code, name FROM users WHERE code LIKE 'GK-90%'"))
+        assert {r.code: r.name for r in rows} == {
+            "GK-901": "Budi Santoso",
+            "GK-902": "GK-902",  # nothing left: its code
+            "GK-903": "Ani",
+        }
     finally:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
 

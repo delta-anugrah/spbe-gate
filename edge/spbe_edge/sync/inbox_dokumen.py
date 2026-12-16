@@ -27,8 +27,7 @@ KEEP = ("IN_USE", "CONSUMED")
 STUB_AT = datetime(2000, 1, 1, tzinfo=UTC)  # keep equal to migration 0013's outbox_isi_awal
 
 
-# Bounded like the columns: documents.qty is numeric(14, 3), and a time far from today would
-# overflow the driver's UTC conversion (a database error here would stall the whole pull).
+# bounded: a time far from today overflows the driver's UTC conversion and stalls the pull
 Moment = Annotated[
     AwareDatetime, Field(ge=datetime(2000, 1, 1, tzinfo=UTC), le=datetime(2200, 1, 1, tzinfo=UTC))
 ]
@@ -176,8 +175,7 @@ async def _apply(s: AsyncSession, it: Item, site_id: uuid.UUID) -> None:
     if stored and it.updated_at <= stored.updated_at:
         return
     if stored and stored.status in KEEP:
-        # The barrier decision stands: only the conflict flag follows the cloud (and stays set
-        # while a live row still holds the number, or the unique index would refuse it).
+        # the barrier decision stands; conflict follows the cloud, kept while a live row clashes
         keep = it.conflict or bool(
             await _clash(s, stored.id, stored.type, stored.number, stored.status, False)
         )
@@ -196,8 +194,7 @@ async def _apply(s: AsyncSession, it: Item, site_id: uuid.UUID) -> None:
         else await _clash(s, it.id, it.type, it.number, status, it.deleted_at is not None)
     )
     if other and other.source == "GATE":
-        # queued, but the documents payload has no `conflict`: the cloud only sees a newer row
-        # and flags clashes itself (spbe.tandai_bentrok)
+        # queued without `conflict`: the cloud flags the clash itself (spbe.tandai_bentrok)
         await _dari_awan(s, False)
         await s.execute(update(m.Document).where(m.Document.id == other.id).values(conflict=True))
         await _dari_awan(s, True)
