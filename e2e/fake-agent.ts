@@ -1,4 +1,5 @@
-// Test only: stands in for the location agent (agen-lokasi) that /api/pc talks to; started by playwright.config.ts.
+// Test only: stands in for the location agent (agen-lokasi) that /api/pc talks to, and for the edge process
+// (EDGE_PROCESS_URL), so the run never reaches a dev edge left on :8011; started by playwright.config.ts.
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:http";
@@ -9,6 +10,7 @@ import {
   AGEN_PORT,
   AGEN_TOKEN,
   AGEN_TOKEN_FILE,
+  AGEN_URL,
   GOOD_CODE,
 } from "./fake-agent-config.ts";
 
@@ -18,6 +20,7 @@ const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
 const SERVER_ERROR = 500;
+const BAD_GATEWAY = 502;
 const TOKEN_FILE_MODE = 0o600;
 const AGENT = "/v1/agent";
 
@@ -74,8 +77,18 @@ async function agentCall(req: IncomingMessage): Promise<Answer> {
   return [NOT_FOUND, {}];
 }
 
+/** The edge: its typed-plate rules (the web app checked the pattern first), and down for everything else, as when absent. */
+function edgeCall(req: IncomingMessage): Answer {
+  const url = new URL(req.url ?? "/", AGEN_URL);
+  if (url.pathname !== "/api/anpr/plate")
+    return [BAD_GATEWAY, { detail: { reason: "PROCESS_DOWN" } }];
+  const display = (url.searchParams.get("text") ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  return [OK, { display, key: display.replaceAll(" ", "") }];
+}
+
 async function answer(req: IncomingMessage): Promise<Answer> {
   if (req.url === "/ready") return [OK, {}];
+  if (req.url?.startsWith("/api/")) return edgeCall(req);
   if (req.url === "/test/mode" && req.method === "POST") {
     state.down = (await readJson(req)).mode === "down";
     state.active = false;

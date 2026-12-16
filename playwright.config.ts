@@ -44,6 +44,7 @@ function webServer(port: number, appEnv: string, log: string) {
       APP_ENV: appEnv,
       AGEN_URL,
       AGEN_TOKEN_FILE,
+      EDGE_PROCESS_URL: AGEN_URL, // the fake edge: a vehicle's plate rules; never the dev edge on :8011
     },
     reuseExistingServer: false,
     timeout: SERVER_START_MS,
