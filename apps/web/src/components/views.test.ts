@@ -48,7 +48,16 @@ describe("the sidebar's entries", () => {
     const grants = { dokumen: "EDIT", proses: "EDIT" } as const;
     expect(ids({ role: "CUSTOM", grants, disabled: ["proses"] })).toEqual(["documents"]);
     expect(ids({ role: "CUSTOM", grants, disabled: ["dokumen", "proses"] })).toEqual([]);
-    expect(ids({ role: "DEVELOPER", grants: {}, disabled: ["dokumen"] })).toContain("documents");
+    expect(ids({ role: "DEVELOPER", grants: {}, disabled: ["logbook"] })).toContain("logbook");
+  });
+
+  it("hide a page whose gate switch is off from every role, a Developer too", () => {
+    const disabled = ["dokumen", "proses", "gate-langsung"];
+    const shown = ids({ role: "DEVELOPER", grants: {}, disabled });
+    expect(shown).not.toContain("documents");
+    expect(shown).not.toContain("process");
+    expect(shown).not.toContain("gateLive");
+    expect(shown).toContain("gate");
   });
 
   it("ignore a developer feature a role holds a row for, as the proxy does", () => {

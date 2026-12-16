@@ -37,8 +37,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Gate (/gate/): lajur dikerjakan dari halaman Gate, perangkatnya disimulasikan di panel di bawah lajur sampai alat asli
   terpasang (M7).
 - Gate langsung (/gate-langsung/): lajur yang sama tanpa panel simulasi, seperti nanti dengan alat asli; gate
-  keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, kecuali Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
-- Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar kuning tua (tema terang dan gelap).
+  keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, untuk semua role termasuk Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
+- Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar merah (tema terang dan gelap).
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
   konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
   wajib (Abel 2026-12-14): "Buka palang" mati sampai catatan diisi, petunjuk di bawah kolom (merah setelah
@@ -259,7 +259,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per fitur non-Developer (halaman gabungan: satu per tab); halaman yang dimatikan ditolak untuk
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
   Dokumen, Proses dan Gate langsung terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate`, yang
-  kini juga menutup URL dan API-nya. Uji Face ID tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
+  kini juga menutup URL dan API-nya, untuk Developer juga (sejak 2026-12-16: menu hilang, URL dialihkan ke halaman pertama yang boleh).
+  Uji Face ID tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
+  terlihat oleh Developer di menu dengan tanda "Nonaktif".
 - **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
   `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;
