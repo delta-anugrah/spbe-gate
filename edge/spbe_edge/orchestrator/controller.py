@@ -142,6 +142,11 @@ class LaneController:
         """The loop is clear again: the vehicle passed, or backed out."""
         await self.act(lambda m, now: m.leave(now))
 
+    async def reset(self) -> None:
+        """The gate keeper ends a pass started by mistake (a tag or the loop by accident): the lane
+        goes back to IDLE as on a loop clear, the reason RESET in the logbook."""
+        await self.act(lambda m, now: m.leave(now, "RESET"))
+
     async def rfid(self, epc: str) -> None:
         async with self.sessions() as s:
             found = await repo.vehicle_by_epc(s, epc, blocked=True)

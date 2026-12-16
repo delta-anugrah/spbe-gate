@@ -677,6 +677,7 @@
     "tagHint": "Hold the tag up to the desk reader and choose Use, or scan it with a USB reader into the code field.",
     "tagReads": "Tags in front of the reader",
     "useTag": "Use",
+    "tagPicked": "In use",
     "tagReplaced": "The old tag is revoked and the gate no longer knows it.",
     "saveTag": "Save tag",
     "tagSaved": "{plate}'s RFID tag saved",
@@ -969,6 +970,16 @@
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
     "platePreview": "Plate camera",
+    "idChecks": "Identification",
+    "idCheck": {
+      "rfid": "RFID",
+      "plate": "Plate camera"
+    },
+    "idWaiting": "Waiting…",
+    "idMissing": "Not read",
+    "reset": "Reset",
+    "resetTitle": "Reset lane {lane}?",
+    "resetMessage": "The vehicle being processed is dropped and the lane is empty again. Use it when the gate was set off by mistake.",
     "laneGeneric": "Gate lane",
     "lanes": "Lanes",
     "laneChoice": "{lane} · {direction}",
@@ -1223,6 +1234,7 @@
     "count": "Count",
     "last": "Last",
     "ago": "{s} s ago",
+    "line": "Antenna {antenna} · {rssi} dBm · {s} s ago",
     "empty": "No tag read in the last 30 seconds."
   },
   "anprCameras": {

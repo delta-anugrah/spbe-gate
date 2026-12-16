@@ -57,6 +57,17 @@ Newest first. Every entry follows this format:
 
 - Merge bersama PR bpt T-54 (pintu `dokumen` dan `cek`).
 
+## 2026-12-16 · web+edge · Gate: ceklis RFID dan plat, tombol Reset; error jadi popup; login tidak bergeser; daftar tag ringkas (branch feat/gate-steps-reset-popup)
+
+**1. Result**
+
+- Halaman Gate: di bawah langkah, RFID dan Kamera plat masing-masing dicentang begitu terbaca, jadi kelihatan mana yang belum.
+- Tombol Reset (konfirmasi dulu) mengosongkan lajur yang terpicu tidak sengaja: POST /api/lanes/{lane}/reset di edge, selesai seperti loop kosong dengan alasan RESET.
+- Semua pesan gagal (`Notice` teks) muncul sebagai popup merah di atas layar sampai ditutup, di halaman mana pun dan di dalam dialog (`apps/web/src/components/notice.tsx`).
+- Halaman login tidak bisa di-scroll atau digeser lagi di tablet.
+- Pasang tag RFID: tag di depan reader tampil sebagai daftar ringkas (EPC, antena, RSSI, kapan), tombol Pakai jadi "Dipakai" hijau pada tag yang dipilih.
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, PROGRESS.md.
+
 ## 2026-12-16 · web+edge · Login di tengah, preview kamera plat, Gate (demo) dan Gate (branch feat/gate-preview-login-center)
 
 **1. Result**

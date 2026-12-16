@@ -101,9 +101,7 @@ class Gate:
         await self.until("DOC_CHECK")
         return await self.type_number(kind, number or printed)
 
-    async def type_number(
-        self, kind: str, number: str, staff: uuid.UUID = STAFF
-    ) -> dict[str, Any]:
+    async def type_number(self, kind: str, number: str, staff: uuid.UUID = STAFF) -> dict[str, Any]:
         r = await self.http.post(
             "/api/lanes/IN-1/document",
             json={"type": kind, "number": number},
@@ -194,6 +192,25 @@ async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate:
         "PASSING",
         "IDLE",
     ]
+
+
+async def test_reset_ends_a_pass_started_by_mistake(gate: Gate) -> None:
+    started = await gate.post("rfid", {"epc": SKID_TAG})
+    idle = await gate.post("reset")
+    again = await gate.post("reset")  # an idle lane: nothing to end
+
+    assert started["state"] == "IDENTIFYING"
+    assert (idle["state"], idle["rfid_epc"], again["state"]) == ("IDLE", None, "IDLE")
+    async with gate.db() as s:
+        attempt = await s.scalar(select(m.Attempt))
+        steps = await s.scalars(
+            select(m.GateEvent.payload)
+            .where(m.GateEvent.type == "STATE_CHANGE")
+            .order_by(m.GateEvent.ts)
+        )
+        logbook = [(p["to"], p.get("reason")) for p in steps]
+    assert attempt is not None and attempt.outcome == "ABANDONED"
+    assert logbook[-1] == ("IDLE", "RESET")
 
 
 async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mode(
