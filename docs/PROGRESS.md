@@ -35,17 +35,17 @@ Newest first. Every entry follows this format:
 
 - Halaman Dokumen: tombol "Tarik sekarang" di samping "Data dokumen terakhir diperbarui": agen-lokasi menarik SPA/LO dari cloud saat itu juga (dulu tunggu putaran berikutnya, sampai 60 detik).
 - Daftar Dokumen dan jam tarik terakhir dibaca ulang sendiri tiap 5 detik (baca lokal saja, cloud tidak ditanya); dulu cuma saat halaman dibuka.
-- Route `POST /api/documents/pull`, cukup fitur `dokumen` VIEW (field baru `refresh` di `lib/features.ts`). Butuh agen-lokasi dengan `POST /v1/agent/dokumen/tarik`; agen lama menjawab 404, tampil sebagai `AGEN_DOWN`.
+- Route `POST /api/documents/pull`, cukup fitur `dokumen` VIEW (field baru `refresh` di `apps/web/src/lib/features.ts`). Butuh agen-lokasi dengan `POST /v1/agent/dokumen/tarik`; agen lama menjawab 404, tampil sebagai `AGEN_DOWN`.
 - Docs: ARCHITECTURE.md (downlink dokumen), SPEC-EDGE.md (route), PROGRESS.md.
 
 **2. Tests**
 
-| Check                  | Result                                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------------------- |
-| `pnpm lint`            | pass                                                                                                 |
-| `pnpm typecheck`       | pass                                                                                                 |
-| `pnpm exec vitest run` | 439 pass, 1 fail: `ssrf.test.ts` rebind ke loopback, gagal juga tanpa perubahan ini (lingkungan Mac) |
-| Tablet di PC SPBE      | belum dites                                                                                          |
+| Check                  | Result                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`            | pass                                                                                                                        |
+| `pnpm typecheck`       | pass                                                                                                                        |
+| `pnpm exec vitest run` | 439 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind ke loopback, gagal juga tanpa perubahan ini (lingkungan Mac) |
+| Tablet di PC SPBE      | belum dites                                                                                                                 |
 
 **3. Needed from you**
 
