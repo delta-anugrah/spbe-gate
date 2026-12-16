@@ -27,7 +27,9 @@ describe("device faults", () => {
 
   it("no text puts an exception or a raw error on screen", () => {
     for (const [locale, messages] of Object.entries(MESSAGES) as [string, Tree][]) {
-      const raw = leaves(messages).filter((m) => /\{error\}|errno|Exception|https?:\/\//i.test(m));
+      const raw = leaves(messages).filter((m) =>
+        /\{error\}|errno|Exception|https?:[/]{2}/i.test(m),
+      );
       expect({ locale, raw }).toEqual({ locale, raw: [] });
     }
   });
