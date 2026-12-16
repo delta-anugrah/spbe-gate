@@ -269,8 +269,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
 - **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
-  (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol Buka
-  palang (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
+  (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol
+  Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
   POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
   Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
   dengan cara yang sama (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); GET menambah `close_coils`.
