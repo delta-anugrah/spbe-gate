@@ -1,5 +1,6 @@
 """The IO module a config entry names, shared by the edge (api/lanes.py) and io_check."""
 
+import logging
 import os
 
 from spbe_edge.config import IoModuleConfig
@@ -8,6 +9,7 @@ from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
 
 Module = ModbusTcpIoModule | UsbHidRelay | Esp32HttpRelay
+log = logging.getLogger(__name__)
 
 
 def build(mod: IoModuleConfig) -> Module | None:
@@ -18,6 +20,8 @@ def build(mod: IoModuleConfig) -> Module | None:
         return UsbHidRelay()
     if mod.driver == "esp32_http":
         key = os.environ.get(mod.key_env) if mod.key_env else None
+        if not key:  # the firmware may not check one yet (2026-12-16); never silently
+            log.warning("io module %s: esp32_http with no key, anyone on its WiFi opens it", mod.id)
         return Esp32HttpRelay(mod.host, mod.port, key)
     return None
 
