@@ -40,7 +40,7 @@ On site: modem -> one LAN cable -> switch; the PC and every device on that switc
    the tablet's hotspot `SPBE-GATE-<kode>`. On a first install it prints the hotspot's Wi-Fi password once: note it.
    Type the GRUB password when asked (at least 12 characters; keep it at the office, never on the PC). The installer
    then locks the PC down: firewall, SSH, power keys, GRUB (README, "Locked down").
-7. Check: `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh`. Every line must say OK. Each GAGAL line says what
+7. Check: `spbe-gate cek` (or `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` on an older install; every short command: `spbe-gate`). Every line must say OK. Each GAGAL line says what
    to do.
 8. Nothing to set in the client's modem: the tablet uses the hotspot's fixed 10.42.0.1, and the devices 10.43.0.x.
 9. On the Bengkel page the PC shows **Aktif** and a fresh "lapor" within 2 minutes.
@@ -61,8 +61,11 @@ On site: modem -> one LAN cable -> switch; the PC and every device on that switc
 ## Update an installed PC
 
 1. Build a new setup-pc-spbe.run from `dev` (above).
-2. Run it on the PC. It shows the installed lanes and offers to keep them; an activated PC is not activated again.
-3. Run the check.
+2. Copy it to the PC (`scp`) and run `spbe-gate update <file.run>` there (older install: `sudo bash <file.run>`). It
+   shows both versions, asks, and over SSH runs inside tmux (`tmux attach -t spbe-gate-update` after a drop). It
+   shows the installed lanes and offers to keep them; an activated PC is not activated again. The PC needs internet
+   while it builds, and the gate is closed about 5 minutes: outside operating hours.
+3. Run the check (`spbe-gate update` ends with it).
 
 ## Test the tablet before a mini PC is there
 
@@ -82,6 +85,18 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 ## Common problems
 
+- After a reboot or power cut: every service starts by itself and restarts after a crash (spbe-edge, spbe-web,
+  spbe-tls, agen-lokasi `Restart=always`; PostgreSQL by the installer's drop-in; hostapd `on-failure`). Check with
+  `spbe-gate status`, then `spbe-gate cek`. No internet does not stop the gate: only the sync waits in the queue.
+- The hotspot is hostapd plus systemd-networkd (`deploy/pc-spbe/jaringan.sh`), not NetworkManager: `nmcli` is not installed. Down:
+  `sudo systemctl enable --now hostapd spbe-hotspot-fw && sudo systemctl restart systemd-networkd`.
+- GAGAL "sertifikat tidak mencakup <LAN address>" after a boot without the LAN cable: `spbe-gate sertifikat`. The
+  tablet on 10.42.0.1 is not affected.
+- Plate camera "tidak ada gambar": `spbe-gate cari-kamera` lists every host with RTSP 554 open on the LAN port (the modem's network and 10.43.0.x); none means power
+  or cable (a Hikvision camera's factory address is 192.168.1.64). Another address: fix it on Perangkat, tab Kamera
+  ANPR.
+- The ESP32 relay is "tidak tersambung": `spbe-gate ip` lists what joined the hotspot; it must be at the config's
+  address (10.42.0.37 on pc-spbe-01).
 - The tablet reaches nothing after the install: with a hotspot the gate opens only on the hotspot, so the tablet
   must be on SPBE-GATE-<KODE>, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again to get the hotspot.
 - `deploy/pc-spbe/cek.sh` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was added; run it again with `sudo`.
