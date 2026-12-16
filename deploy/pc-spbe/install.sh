@@ -55,7 +55,7 @@ dengan_env() {  # dengan_env <env file> <command...>: as spbegate with that file
 # ---------- packages, Node, uv ----------
 langkah "Paket sistem"
 export DEBIAN_FRONTEND=noninteractive
-PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl"
+PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl alsa-utils"  # alsa-utils: aplay, the gate speaker
 # shellcheck disable=SC2086
 if ! dpkg -s $PAKET >/dev/null 2>&1; then
   apt-get update -qq

@@ -17,6 +17,7 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     Numeric,
+    SmallInteger,
     Text,
     UniqueConstraint,
     func,
@@ -213,7 +214,17 @@ class AuditAkses(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
 
 
-GATE_SWITCHES = ("doc_check", "cargo_check", "exit_check", "kir_check", "live_gate", "tag_check")
+VOICE_SWITCHES = ("voice_rfid", "voice_plate", "voice_doc", "voice_face", "voice_gate")
+GATE_SWITCHES = (
+    "doc_check",
+    "cargo_check",
+    "exit_check",
+    "kir_check",
+    "live_gate",
+    "tag_check",
+    *VOICE_SWITCHES,
+)
+AUDIO_OUTPUTS = ("tablet", "gate", "both")
 
 
 class GateSetting(Base):
@@ -240,6 +251,22 @@ class BarrierRule(Base):
 
     vehicle_type: Mapped[str] = mapped_column(primary_key=True)
     barriers: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
+class AudioOutput(Base):
+    """Where the gate's voice clips play, one row (id 1); no row reads as 'tablet'
+    (migration 0015)."""
+
+    __tablename__ = "audio_output"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="one_row"),
+        one_of("output", *AUDIO_OUTPUTS),
+    )
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default=text("1"))
+    output: Mapped[str] = mapped_column(server_default=text("'tablet'"))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_by: Mapped[uuid.UUID | None]
 

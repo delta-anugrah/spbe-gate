@@ -37,6 +37,17 @@ Perubahan saklar berlaku untuk kendaraan berikutnya yang tiba di gate; lajur yan
 
 Halaman yang ditutup saklar (Dokumen, Proses, Gate (alat asli)) hilang dari menu dan tertutup lewat URL dan API-nya untuk semua role (sejak 2026-12-15), Developer juga (sejak 2026-12-16): Proses dengan form bongkar dan QC tidak dipakai selama cek keluar mati, kodenya tetap ada. Halaman lain bisa dimatikan sendiri di tab Halaman pada Developer > Peran & Akses; yang itu tetap terlihat oleh Developer dengan tanda "Nonaktif".
 
+## Suara gate
+
+Gate keeper mendengar hasil tiap langkah tanpa melihat layar: RFID dan plat (valid / tidak valid / tidak
+terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar), palang terbuka dan tertutup. Edge yang
+menentukan klipnya (SPEC-EDGE §4.5), satu kali per lintasan; tidak ada yang terulang sendiri, hanya klip gagal
+yang boleh terdengar lagi setelah gate keeper sendiri mencoba ulang (ketik ulang nomor, ulang wajah, ketik plat).
+Edge restart terdeteksi tablet lewat `voice_epoch` (id per proses edge), jadi suara tetap jalan sesudahnya. Langkah yang lolos hanya dengan flag (mode warn)
+tidak pernah disuarakan "valid", dan izinkan dari HOLD tidak bersuara. Tiap langkah punya saklar suara sendiri
+di Setelan Gate (nyala bawaan). Keluaran suara: tablet (bawaan), speaker di mini PC (gate), atau keduanya. Lajur
+keluar hanya menyuarakan RFID, plat dan palang.
+
 ## Alur aktif (fokus gate)
 
 ### Masuk

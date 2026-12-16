@@ -9,6 +9,11 @@ const off = {
   kir_check: false,
   tag_check: false,
   live_gate: false,
+  voice_rfid: false,
+  voice_plate: false,
+  voice_doc: false,
+  voice_face: false,
+  voice_gate: false,
 };
 
 describe("visitColumns", () => {

@@ -7,8 +7,10 @@ from sqlalchemy import ColumnElement, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
+    AUDIO_OUTPUTS,
     GATE_SWITCHES,
     AnprCamera,
+    AudioOutput,
     BarrierRule,
     Crew,
     CrewVehicleLink,
@@ -172,3 +174,9 @@ async def barrier_rules(s: AsyncSession) -> dict[str, str]:
     """Which barriers open per vehicle type, as the Developer set them; a missing type is both."""
     rows = await s.execute(select(BarrierRule.vehicle_type, BarrierRule.barriers))
     return {vehicle_type: barriers for vehicle_type, barriers in rows}
+
+
+async def audio_output(s: AsyncSession) -> str:
+    """Where the voice clips play: 'tablet', 'gate' or 'both'; no row or a bad value: tablet."""
+    output = await s.scalar(select(AudioOutput.output))
+    return output if output in AUDIO_OUTPUTS else "tablet"

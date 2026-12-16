@@ -126,6 +126,8 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/barrier-rules")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/barriers/IN-1/open")).toBe(false);
     expect(allowed("DEVELOPER", {}, "PUT", "/api/barrier-rules")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/audio-output")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "PUT", "/api/audio-output")).toBe(true);
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/open")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/barriers/IN-1/close")).toBe(false);
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/close")).toBe(true);

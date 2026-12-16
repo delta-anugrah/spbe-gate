@@ -24,6 +24,7 @@ from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
+from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import aman
@@ -53,14 +54,18 @@ def start_lanes(svc: Services) -> None:
     process."""
     if svc.lanes:
         return
+    speaker = GateSpeaker(svc.cfg.speaker)  # one for every lane: its clips never overlap
     for lane in svc.cfg.lanes:
-        svc.lanes[lane.id] = LaneController(lane, svc.cfg, svc.sessions, svc.bus, svc.clock)
+        svc.lanes[lane.id] = LaneController(
+            lane, svc.cfg, svc.sessions, svc.bus, svc.clock, speaker
+        )
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )
     jobs = [
         *(c.run() for c in svc.lanes.values()),
         face.run(),
+        speaker.run(),
         svc.rfid.run(),
         svc.anpr_cameras.run(),
         EvidenceService(svc.cfg, svc.cameras, svc.bus, svc.anpr_cameras.for_lane).run(),
@@ -232,7 +237,7 @@ async def plate(lane_id: str, body: PlateIn, svc: Svc) -> LaneSnapshot:
     lane = _lane(svc, lane_id)
     if (p := normalize(body.plate)) is None:
         raise HTTPException(422, {"reason": "BAD_PLATE"})
-    return await _answer(lane, lane.plate(p))
+    return await _answer(lane, lane.plate(p, typed=True))
 
 
 @router.post("/{lane_id}/plate-photo")

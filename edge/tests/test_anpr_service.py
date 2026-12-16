@@ -41,6 +41,7 @@ def lane(state: str, attempt: uuid.UUID | None) -> LaneSnapshot:
         flags=[],
         barrier="closed",
         visit_id=None,
+        voice_epoch="0" * 32,
     )
 
 

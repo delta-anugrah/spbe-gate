@@ -74,6 +74,8 @@ face:
   max_yaw_deg: 30
   min_blur_laplacian: 60.0
 
+speaker: { driver: aplay, device: "" } # suara gate di mini PC (§4.5); aplay | sim | off (bawaan off)
+
 evidence: # foto bukti per lintasan (T-66)
   dir: null # installer: /var/lib/spbe-gate/data/frames; null = tidak disimpan
   retention_days: 90
@@ -352,6 +354,44 @@ Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya di
 ```
 
 `inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`.
+
+`voice`: `[{seq, clip, attempt_id}]`, 20 klip suara terakhir lajur itu (lama dulu); `audio_output`: `tablet` | `gate` | `both`
+(Setelan Gate, selalu ada, bawaan `tablet`); `voice_epoch`: uuid4 hex (32 karakter), dibuat sekali tiap proses edge
+mulai, sama untuk semua lajur. Lihat §4.5.
+
+### 4.5 Suara gate (spec `docs/superpowers/specs/2026-12-16-suara-gate-design.md`)
+
+State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller menyimpannya setelah commit:
+
+| Keputusan                                                     | Klip                                                                  |
+| ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Tag dan plat cocok                                            | `rfid_valid`, `plat_valid`                                            |
+| Tag saja (`ANPR_MISS`)                                        | `rfid_valid`, `plat_tidak_terbaca`                                    |
+| Plat saja (`RFID_MISSING`, HOLD atau flag)                    | `rfid_tidak_valid`, `plat_valid`                                      |
+| Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)           | `rfid_tidak_valid`, `plat_tidak_terbaca`                              |
+| Tidak dikenal (`VEHICLE_UNKNOWN`)                             | `rfid_tidak_valid`, `plat_tidak_terbaca`                              |
+| Kendaraan diblokir (`VEHICLE_BLOCKED`)                        | tidak ada                                                             |
+| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)   | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati: tidak ada) |
+| Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn) | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada  |
+| OPENING → PASSING (IN dan OUT)                                | `gerbang_terbuka`                                                     |
+| PASSING → IDLE                                                | `gerbang_tertutup`                                                    |
+
+Lane OUT: klip identitas dan gerbang saja. Izinkan (override) tidak bersuara. Satu klip sekali per attempt; tidak
+ada yang terulang sendiri (poll, event yang sama datang lagi, bacaan ANPR berulang). Hanya coba ulang eksplisit gate
+keeper boleh menyuarakan lagi klip gagal langkah itu: ketik ulang nomor dokumen (`dokumen_tidak_valid`), ulang wajah
+(`wajah_tidak_terdaftar`), plat diketik atau foto truk (`rfid_tidak_valid`, `plat_tidak_terbaca`). Klip lolos tetap
+paling banyak sekali per attempt. Saklar `voice_rfid`, `voice_plate`, `voice_doc`, `voice_face`, `voice_gate` dibaca
+bersama saklar lain; yang mati tidak masuk `voice`. `seq` naik terus per lajur, minimal Unix ms saat itu. Tablet
+memutar seq di atas yang terakhir per lajur; bila `voice_epoch` berubah (edge restart), tablet mengosongkan seq
+terakhirnya per lajur dan memutar event di daftar baru.
+
+Speaker gate (`edge/spbe_edge/devices/speaker.py`, config `speaker: {driver: aplay|sim|off, device}`, bawaan off):
+bila `audio_output` `gate` atau `both`, tiap klip baru diantre ke satu task latar (antrean 8, yang tertua dibuang;
+klip lebih dari 15 s di antrean dilewati), `aplay -q [-D device] <wav>` dengan timeout 10 s; aplay yang dibunuh
+(timeout atau edge berhenti) ditunggu paling lama 2 s. Gagal dicatat log sekali per menit, tidak pernah menahan
+lajur. Driver `off` padahal `audio_output` `gate`/`both`: WARNING sekali per menit. Driver `sim` mencatat tiap klip
+sebagai WARNING di stderr (edge tidak mengatur logging, jadi INFO tidak tampil). PC SPBE: paket `alsa-utils`,
+service `SupplementaryGroups=audio` (installer).
 
 ---
 

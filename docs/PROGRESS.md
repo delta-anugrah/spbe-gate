@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Lajur IN: tag kendaraan dengan kunjungan IN_SITE tetap tidak memulai lintasan, tapi snapshot membawa `inside {visit_id, plate, gate_in_at}` 30 detik dan tablet menampilkannya (`inside-box.tsx`).
+- Lajur IN: tag kendaraan dengan kunjungan IN_SITE tetap tidak memulai lintasan, tapi snapshot membawa `inside {visit_id, plate, gate_in_at}` 30 detik dan tablet menampilkannya (`apps/web/src/app/gate/_parts/inside-box.tsx`).
 - `POST /api/lanes/{lane}/cancel-visit {visit_id, reason}`: kunjungan CANCELLED + flag CANCELLED_AT_GATE, `gate_events` OVERRIDE `cancel_visit`; visit_id harus yang sedang tampil (409 bila tag lain terbaca di antaranya). Dokumen tidak diturunkan (kontrak 4.8).
 - Docs: SPEC-EDGE.md, SPEC-DATA.md, STATUS.md, FLOW-GATE.md, PROGRESS.md.
 

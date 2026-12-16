@@ -207,6 +207,15 @@ async def test_open_visit_returns_only_in_site_visit(db: Sessions) -> None:
         assert await repo.open_visit(s, tank.id) is None
 
 
+async def test_audio_output_is_tablet_until_set_and_voice_switches_are_listed(db: Sessions) -> None:
+    async with db() as s, s.begin():
+        assert await repo.audio_output(s) == "tablet"
+        s.add(m.AudioOutput(output="both"))
+        await s.flush()
+        assert await repo.audio_output(s) == "both"
+        assert set(m.VOICE_SWITCHES) <= set(await repo.gate_switches(s))
+
+
 async def test_seed_reload_is_idempotent_and_templates_decrypt(
     db: Sessions, face_key: bytes
 ) -> None:

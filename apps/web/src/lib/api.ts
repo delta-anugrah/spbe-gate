@@ -12,6 +12,7 @@ import type {
 import type { Level } from "./features";
 import type { Logbook, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
+import type { LaneVoice } from "./voice-player";
 
 export { ApiError } from "./call";
 export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentType };
@@ -131,7 +132,7 @@ export type LaneState =
 
 export type LaneInfo = { id: string; direction: string; purpose: string; face_required: boolean };
 
-export type Lane = {
+export type Lane = LaneVoice & {
   lane: string;
   direction: "IN" | "OUT";
   state: LaneState;
