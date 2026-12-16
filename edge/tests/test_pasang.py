@@ -48,7 +48,8 @@ def test_answers_make_a_valid_config(tmp_path: Path) -> None:
     assert out.returncode == 0, out.stdout + out.stderr
     assert "Jalur IN-1 (masuk)" in out.stdout
     assert "rtsp://admin:***@127.0.0.1:9/stream1" in out.stdout
-    assert "RFID          : diatur di web, menu Developer > Perangkat > tab Reader RFID" in out.stdout
+    rfid = "RFID          : diatur di web, menu Developer > Perangkat > tab Reader RFID"
+    assert rfid in out.stdout
     assert "tidak ada (tanpa cek wajah)" in out.stdout
     assert "Kamera wajah  : kamera tablet (kamera depan tablet)" in out.stdout
 
