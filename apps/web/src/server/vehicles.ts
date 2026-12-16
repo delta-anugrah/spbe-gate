@@ -15,17 +15,20 @@ const COMPANY_KIND = { SKID_TANK: "TRANSPORTER", AGENT_TRUCK: "AGENT" } as const
 const EPC = /^[0-9A-F]{8,64}$/;
 const CAPACITY_MAX = 100_000; // kg or cylinders, far above any skid tank or truck
 
+const CAPACITY = z.number().positive().max(CAPACITY_MAX); // kg (skid tank) or cylinders (truck)
+
 export const vehicleIn = z.object({
   plate: z.string(),
   type: z.enum(["SKID_TANK", "AGENT_TRUCK"]),
   company_code: z.string(),
   epc: z.string().nullish(), // its RFID tag; can also be set later
+  capacity: CAPACITY.nullish(),
 });
 export const tagIn = z.object({ epc: z.string() });
 export const detailsIn = z.object({
   status: z.enum(["ACTIVE", "BLOCKED"]),
   kir_valid_until: z.iso.date().nullable(), // the KIR's last valid day, WIB
-  capacity: z.number().positive().max(CAPACITY_MAX).nullable(), // kg (skid tank) or cylinders (truck)
+  capacity: CAPACITY.nullable(),
 });
 type VehicleIn = z.infer<typeof vehicleIn>;
 type DetailsIn = z.infer<typeof detailsIn>;
@@ -98,6 +101,17 @@ async function attach(tx: PoolClient, vehicleId: string, epc: string): Promise<v
   }
 }
 
+/** [capacity_kg, capacity_cylinders]: a skid tank's in kg, a truck's in whole cylinders (else 422 INVALID_INPUT). */
+function capacityColumns(
+  type: VehicleIn["type"],
+  capacity: number | null,
+): [number | null, number | null] {
+  if (type === "SKID_TANK") return [capacity, null];
+  if (capacity !== null && !Number.isInteger(capacity))
+    throw new Problem(HTTP.UNPROCESSABLE, "INVALID_INPUT");
+  return [null, capacity];
+}
+
 type Registration = { display: string; key: string; type: VehicleIn["type"]; companyId: string };
 
 /** The vehicle with this plate: a new one, or one deleted before and registered again (the same plate is the same vehicle); 409 PLATE_TAKEN while it is in use. */
@@ -131,6 +145,11 @@ export async function createVehicle(
     if (company === null || company.kind !== COMPANY_KIND[input.type])
       throw new Problem(HTTP.UNPROCESSABLE, "COMPANY_TYPE_MISMATCH");
     const vehicleId = await register(tx, { ...plate, type: input.type, companyId: company.id });
+    if (input.capacity != null) {
+      const [kg, cylinders] = capacityColumns(input.type, input.capacity);
+      const sql = "UPDATE vehicles SET capacity_kg = $2, capacity_cylinders = $3 WHERE id = $1";
+      await tx.query(sql, [vehicleId, kg, cylinders]);
+    }
     if (epc !== null) await attach(tx, vehicleId, epc);
     return vehicleId;
   });
@@ -150,10 +169,7 @@ export async function setTag(pool: Pool, id: string, raw: string): Promise<Vehic
 /** What the gate checks besides the plate and the tag: BLOCKED is held, so is a KIR past its day. */
 export async function setDetails(pool: Pool, id: string, input: DetailsIn): Promise<Vehicle> {
   await inTx(pool, async (tx) => {
-    const truck = (await lock(tx, id)) === "AGENT_TRUCK";
-    if (truck && input.capacity !== null && !Number.isInteger(input.capacity))
-      throw new Problem(HTTP.UNPROCESSABLE, "INVALID_INPUT");
-    const [kg, cylinders] = truck ? [null, input.capacity] : [input.capacity, null];
+    const [kg, cylinders] = capacityColumns(await lock(tx, id), input.capacity);
     const sql = `UPDATE vehicles SET status = $2, kir_valid_until = $3, capacity_kg = $4,
       capacity_cylinders = $5, updated_at = now() WHERE id = $1`;
     await tx.query(sql, [id, input.status, input.kir_valid_until, kg, cylinders]);

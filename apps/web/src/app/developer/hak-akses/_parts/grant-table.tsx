@@ -3,16 +3,15 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { VIEWS } from "@/components/views";
 import { edge, type GrantChange, type Matrix } from "@/lib/api";
-import type { Level } from "@/lib/features";
+import { FEATURES, type Level } from "@/lib/features";
 import { useSubmit } from "@/lib/use-submit";
+import { Select } from "@/components/inputs";
 
 type Role = Matrix["roles"][number];
 type Feature = Matrix["features"][number];
 
-// a feature's name is its sidebar entry's (shell.nav.<view id>)
-const VIEW_OF: Record<string, string> = Object.fromEntries(VIEWS.map((v) => [v.feature, v.id]));
+const KNOWN = new Set(FEATURES.map((f) => f.code)); // named by messages features.<code>
 
 const keyOf = (role: string, feature: string): string => `${role}/${feature}`;
 
@@ -64,17 +63,16 @@ function GrantCell({ label, level, locked, onPick }: CellProps) {
       </span>
     );
   return (
-    <select
+    <Select
       name={label}
-      autoComplete="off"
       aria-label={label}
       value={level ?? ""}
-      onChange={(e) => onPick(e.target.value === "" ? null : (e.target.value as Level))}
+      onValue={(v) => onPick(v === "" ? null : (v as Level))}
     >
       <option value="">{t("none")}</option>
       <option value="VIEW">{t("VIEW")}</option>
       <option value="EDIT">{t("EDIT")}</option>
-    </select>
+    </Select>
   );
 }
 
@@ -89,9 +87,8 @@ type Draft = ReturnType<typeof useDraft>;
 /** One feature's row: its name, then its level for each role. */
 function GrantRow({ feature, roles, draft }: { feature: Feature; roles: Role[]; draft: Draft }) {
   const t = useTranslations("grantsPage");
-  const nav = useTranslations("shell.nav");
-  const view = VIEW_OF[feature.code];
-  const name = view === undefined ? feature.code : nav(view);
+  const names = useTranslations("features");
+  const name = KNOWN.has(feature.code) ? names(feature.code) : feature.code;
   return (
     <tr>
       <td>

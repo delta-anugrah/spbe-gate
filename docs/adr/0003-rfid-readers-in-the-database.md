@@ -10,7 +10,7 @@ The gate's RFID readers and which lane each antenna serves sat in the edge's YAM
 
 ## Decision
 
-The readers and their antennas live in `rfid_readers` and `rfid_antennas` (edge migration 0010), edited on the Developer-only page Reader RFID. The edge reads them every 5 s (`edge/spbe_edge/devices/rfid_readers.py`): it connects, drops or reconnects the readers that changed and rebinds antennas to lanes without a restart. An antenna with no lane is a registration desk, whose reads only reach the Tag RFID page. The config no longer holds RFID; an old config's RFID part is ignored with a warning.
+The readers and their antennas live in `rfid_readers` and `rfid_antennas` (edge migration 0010), edited on the Reader RFID tab of the Developer-only Perangkat page. The edge reads them every 5 s (`edge/spbe_edge/devices/rfid_readers.py`): it connects, drops or reconnects the readers that changed and rebinds antennas to lanes without a restart. An antenna with no lane is a registration desk, whose reads only reach the Tag RFID tab of Kendaraan and its Pasang tag dialog. The config no longer holds RFID; an old config's RFID part is ignored with a warning.
 
 ## Alternatives
 

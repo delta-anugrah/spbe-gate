@@ -4,19 +4,18 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
-import { Shell } from "@/components/shell";
 import { type AnprCamera, anprCameras, type AnprSetup } from "@/lib/anpr-cameras";
 import { useReasonText } from "@/lib/reasons";
 import { usePoll } from "@/lib/use-poll";
 
-import { CameraFormDialog } from "./_parts/camera-form";
-import { CameraList } from "./_parts/camera-list";
-import { CameraPreview } from "./_parts/camera-preview";
+import { CameraFormDialog } from "./camera-form";
+import { CameraList } from "./camera-list";
+import { CameraPreview } from "./camera-preview";
 
 const LIVE_MS = 3000;
 
-/** Kamera ANPR (Developer only): each lane's plate CCTV, used by the edge within seconds of a save. */
-export default function AnprCamerasPage() {
+/** Perangkat's tab Kamera ANPR (Developer only): each lane's plate CCTV, used by the edge within seconds of a save. */
+export function CamerasPanel() {
   const t = useTranslations("anprCameras");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
@@ -37,8 +36,9 @@ export default function AnprCamerasPage() {
   }
 
   return (
-    <Shell view="devAnpr" title={t("title")} subtitle={t("subtitle")}>
+    <>
       <Notice text={notice} />
+      <p className="muted">{t("subtitle")}</p>
       <CameraList
         cameras={setup.cameras}
         live={live ?? []}
@@ -58,6 +58,6 @@ export default function AnprCamerasPage() {
           onClose={() => setEditing(null)}
         />
       )}
-    </Shell>
+    </>
   );
 }

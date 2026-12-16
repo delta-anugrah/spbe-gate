@@ -178,7 +178,7 @@ dengan Postgres), Playwright; Alembic/SQLAlchemy (edge); Python 3.11 stdlib `htt
 
 **Files:**
 
-- Create: `apps/web/src/app/developer/hak-akses/page.tsx` (+ _parts/), `apps/web/src/app/developer/peran/page.tsx` (+ _parts/)
+- Create: apps/web/src/app/developer/hak-akses/page.tsx (+ _parts/), apps/web/src/app/developer/peran/page.tsx (+ _parts/)
 - Modify: `apps/web/src/app/petugas/_parts/add-staff.tsx`, staff-list.tsx, staff-actions.ts, `apps/web/src/lib/api.ts`, `apps/web/messages/id.json`, en.json
 - Test: `e2e/hak-akses.spec.ts`
 

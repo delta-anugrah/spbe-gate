@@ -27,15 +27,27 @@ Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
 system = APIRouter()
 
+# What agen-lokasi has yet to send, via ix_outbox_unsent; no site row: not activated, no light
+_OUTBOX = text(
+    "SELECT EXISTS (SELECT 1 FROM sites WHERE deleted_at IS NULL) AS active,"
+    " (SELECT count(*) FROM outbox WHERE sent_at IS NULL) AS pending,"
+    " (SELECT extract(epoch FROM now() - created_at)::float FROM outbox"
+    "  WHERE sent_at IS NULL ORDER BY seq LIMIT 1) AS oldest_age_s"
+)
+
 
 @system.get("/health")
 async def health(svc: Svc) -> dict[str, object]:
+    db_ok, outbox = False, None
     try:
         async with svc.sessions() as s:
             await s.execute(text("SELECT 1"))
-        db_ok = True
+            db_ok = True
+            row = (await s.execute(_OUTBOX)).one()
+        if row.active:
+            outbox = {"pending": row.pending, "oldest_age_s": row.oldest_age_s}
     except Exception:  # the answer to "is the DB up?" is the point here
-        db_ok = False
+        pass
     cameras = {
         lane.id: _camera_ok(svc.cameras.get(lane.face_camera))
         for lane in svc.cfg.lanes
@@ -46,7 +58,15 @@ async def health(svc: Svc) -> dict[str, object]:
     anpr = svc.anpr_cameras.health()  # the Kamera ANPR page's cameras
     up = db_ok and all(io.values()) and all(rfid.values()) and all(anpr.values())
     status = "ok" if up else "degraded"
-    return {"status": status, "db": db_ok, "cameras": cameras, "io": io, "rfid": rfid, "anpr": anpr}
+    return {
+        "status": status,
+        "db": db_ok,
+        "cameras": cameras,
+        "io": io,
+        "rfid": rfid,
+        "anpr": anpr,
+        "outbox": outbox,
+    }
 
 
 def _camera_ok(source: FrameSource) -> bool:

@@ -80,7 +80,7 @@ function Say({ progress, ready }: Omit<FaceGuideProps, "camera">) {
   const { reason } = useReasonText();
   let say = t("guide.idle");
   if (progress) say = t(`guide.${progress.step}`);
-  else if (ready !== null) say = t("faceReadyChip", { count: ready });
+  else if (ready !== null) say = t("faceReadyChip");
   return (
     <p className="face-say" aria-live="polite">
       <strong>{say}</strong>

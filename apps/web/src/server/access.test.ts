@@ -29,7 +29,7 @@ const SUPERVISORS_ONLY = [
   ["GET", "/api/face/cameras/IN-1/capture"],
   ["GET", "/api/staff"],
   ["GET", "/perusahaan"],
-  ["GET", "/daftar"],
+  ["GET", "/kendaraan"],
 ] as const;
 
 describe("who may do what", () => {
@@ -57,13 +57,25 @@ describe("who may do what", () => {
     }
   });
 
+  it("opens a merged page for either of its features, and each tab's APIs for its own", () => {
+    const tagOnly: Grants = { "tag-rfid": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", tagOnly, "GET", "/kendaraan")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", tagOnly, "POST", "/api/vehicles")).toBe(false);
+    const vehicles: Grants = { kendaraan: "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", vehicles, "GET", "/api/rfid/readers")).toBe(true); // Pasang tag
+    expect(allowed("SITE_SUPERVISOR", vehicles, "PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
+    const register: Grants = { "daftar-wajah": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", register, "GET", "/")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", register, "POST", "/api/face/verify")).toBe(false);
+  });
+
   it("keeps the RFID readers for a Developer, the tag desk for whoever holds Tag RFID", () => {
     const desk: Grants = { "tag-rfid": "EDIT" };
     expect(allowed("SITE_SUPERVISOR", desk, "GET", "/api/rfid/readers")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", desk, "PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
     expect(allowed("SITE_SUPERVISOR", desk, "POST", "/api/rfid-readers")).toBe(false);
     const greedy: Grants = { "reader-rfid": "EDIT" };
-    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/reader-rfid")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/perangkat")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/rfid/readers/RFID-001/sim")).toBe(
       false,
     );
@@ -84,7 +96,7 @@ describe("who may do what", () => {
 
   it("gives a Developer everything, whatever its grants", () => {
     expect(allowed("DEVELOPER", {}, "POST", "/api/roles")).toBe(true);
-    expect(allowed("DEVELOPER", {}, "GET", "/developer/hak-akses")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "GET", "/developer/peran-akses")).toBe(true);
   });
 
   it("opens a feature's page and reads on VIEW, its writes only on EDIT", () => {
@@ -102,7 +114,7 @@ describe("who may do what", () => {
   it("refuses an API no feature owns, and a Developer-only feature to anyone else", () => {
     expect(allowed("SITE_SUPERVISOR", SUPERVISOR, "GET", "/api/rahasia")).toBe(false);
     const greedy: Grants = { "hak-akses": "EDIT", peran: "EDIT", "aktivasi-pc": "EDIT" };
-    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/hak-akses")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/peran-akses")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/permissions")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/roles")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "PATCH", "/api/roles/ADMIN_SPBE")).toBe(false);

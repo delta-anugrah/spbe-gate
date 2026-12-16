@@ -3,15 +3,14 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { VIEWS } from "@/components/views";
-import { FEATURES, SWITCHED } from "@/lib/features";
+import { FEATURES, SWITCHABLE, SWITCHED } from "@/lib/features";
 import type { GateSwitches } from "@/lib/gate-settings";
 import { pageSettings, type PagesOff } from "@/lib/page-settings";
 import { useSubmit } from "@/lib/use-submit";
 
-// every page another role may hold, named as in the sidebar (shell.nav.<view id>)
-const PAGES = VIEWS.filter(
-  (v) => FEATURES.find((f) => f.code === v.feature)?.developerOnly !== true,
+// each feature a Developer may switch off, and those that follow a gate switch (shown locked); a merged page's tabs each have a row
+const PAGES = FEATURES.map((f) => f.code).filter(
+  (code) => SWITCHABLE.includes(code) || SWITCHED[code] !== undefined,
 );
 
 type GateSwitchKey = (typeof SWITCHED)[string];
@@ -24,27 +23,27 @@ interface PageFormProps {
 }
 
 interface PageRowProps {
-  page: (typeof PAGES)[number];
+  feature: string;
   on: boolean;
   gate: GateSwitchKey | undefined; // set: locked, it follows that switch
   onToggle: (on: boolean) => void;
 }
 
-function PageRow({ page, on, gate, onToggle }: PageRowProps) {
+function PageRow({ feature, on, gate, onToggle }: PageRowProps) {
   const t = useTranslations("gateSettingsPage");
-  const nav = useTranslations("shell.nav");
+  const names = useTranslations("features");
   // the note stays out of the label: the checkbox is named by its page alone
   return (
     <>
       <label className="check">
         <input
           type="checkbox"
-          name={page.feature}
+          name={feature}
           checked={on}
           disabled={gate !== undefined}
           onChange={(e) => onToggle(e.target.checked)}
         />
-        <strong>{nav(page.id)}</strong>
+        <strong>{names(feature)}</strong>
       </label>
       {gate !== undefined && (
         <p className="muted">{t("pages.locked", { setting: t(`${gate}.label`) })}</p>
@@ -74,15 +73,15 @@ export function PageForm({ saved, switches, onSaved, onError }: PageFormProps) {
           void submit(async () => onSaved(await pageSettings.save({ disabled: [...off] })));
         }}
       >
-        {PAGES.map((v) => {
-          const gate = SWITCHED[v.feature];
+        {PAGES.map((feature) => {
+          const gate = SWITCHED[feature];
           return (
             <PageRow
-              key={v.id}
-              page={v}
-              on={gate === undefined ? !off.has(v.feature) : switches[gate]}
+              key={feature}
+              feature={feature}
+              on={gate === undefined ? !off.has(feature) : switches[gate]}
               gate={gate}
-              onToggle={(on) => toggle(v.feature, on)}
+              onToggle={(on) => toggle(feature, on)}
             />
           );
         })}

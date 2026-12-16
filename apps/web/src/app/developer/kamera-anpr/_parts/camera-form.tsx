@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DeviceFormDialog, EnabledCheck, HostPort } from "@/components/device-form";
-import { TextInput } from "@/components/inputs";
+import { Select, TextInput } from "@/components/inputs";
 import {
   ANPR_CHANNELS,
   type AnprCamera,
@@ -40,18 +40,18 @@ const formOf = (c: AnprCamera | null, lanes: Lanes): CameraForm =>
 function ChannelSelect({ form, set }: { form: CameraForm; set: Set }) {
   const t = useTranslations("anprCameras");
   return (
-    <select
+    <Select
       name="channel"
       aria-label={t("channel")}
       value={form.channel}
-      onChange={(e) => set({ channel: Number(e.target.value) as AnprChannel })}
+      onValue={(v) => set({ channel: Number(v) as AnprChannel })}
     >
       {ANPR_CHANNELS.map((c) => (
         <option key={c} value={c}>
           {t(`channels.${c}`)}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -68,18 +68,18 @@ function WhereFields({ form, set, lanes }: { form: CameraForm; set: Set; lanes: 
         onValue={(name) => set({ name })}
         required
       />
-      <select
+      <Select
         name="lane"
         aria-label={t("lane")}
         value={form.lane_id}
-        onChange={(e) => set({ lane_id: e.target.value })}
+        onValue={(v) => set({ lane_id: v })}
       >
         {lanes.map((l) => (
           <option key={l.id} value={l.id}>
             {l.code}
           </option>
         ))}
-      </select>
+      </Select>
       <HostPort labels={{ host: t("host"), port: t("port") }} value={form} set={set} />
       <ChannelSelect form={form} set={set} />
     </>

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DeviceFormDialog, EnabledCheck, HostPort } from "@/components/device-form";
-import { NumberInput, TextInput } from "@/components/inputs";
+import { NumberInput, Select, TextInput } from "@/components/inputs";
 import {
   type ReaderForm,
   readerInput,
@@ -62,18 +62,14 @@ function AntennaRow({ row, lanes, onChange, onRemove }: AntennaRowProps) {
         value={row.antenna}
         onValue={(antenna) => onChange({ antenna })}
       />
-      <select
-        aria-label={t("lane")}
-        value={row.lane_id}
-        onChange={(e) => onChange({ lane_id: e.target.value })}
-      >
+      <Select aria-label={t("lane")} value={row.lane_id} onValue={(v) => onChange({ lane_id: v })}>
         <option value="">{t("desk")}</option>
         {lanes.map((l) => (
           <option key={l.id} value={l.id}>
             {l.code}
           </option>
         ))}
-      </select>
+      </Select>
       <NumberInput
         aria-label={t("minRssi")}
         value={row.min_rssi}
@@ -133,15 +129,15 @@ function ReaderFields({ form, set }: { form: ReaderForm; set: Set }) {
         onValue={(name) => set({ name })}
         required
       />
-      <select
+      <Select
         name="driver"
         aria-label={t("driver")}
         value={form.driver}
-        onChange={(e) => set({ driver: e.target.value as RfidDriver })}
+        onValue={(v) => set({ driver: v as RfidDriver })}
       >
         <option value="uhf_tcp">{t("drivers.uhf_tcp")}</option>
         <option value="sim">{t("drivers.sim")}</option>
-      </select>
+      </Select>
       <HostPort labels={{ host: t("host"), port: t("port") }} value={form} set={set} />
       <EnabledCheck
         label={t("enabled")}

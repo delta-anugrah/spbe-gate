@@ -36,6 +36,8 @@
     "ioModule": "Barrier & loop",
     "plateCamera": "Plate camera",
     "rfidReader": "RFID",
+    "cloud": "Cloud",
+    "unsent": "{count, plural, one {# event} other {# events}} not sent",
     "wib": "WIB",
     "noSite": "Not activated",
     "app": "SPBE Gate",
@@ -45,6 +47,9 @@
     "closeMenu": "Close menu",
     "down": "offline",
     "downWhich": "offline: {codes}",
+    "someDown": "A device is offline, see the menu",
+    "version": "Version {version}",
+    "toTop": "Back to top",
     "groups": {
       "operations": "Operations",
       "identify": "Identify",
@@ -57,8 +62,7 @@
       "gate": "Gate",
       "process": "Process",
       "logbook": "Logbook",
-      "check": "Face ID test",
-      "register": "Driver Face ID",
+      "faceId": "Face ID",
       "plate": "Plate",
       "companies": "Companies",
       "vehicles": "Vehicles",
@@ -67,19 +71,63 @@
       "tank": "Skid tank",
       "truck": "Agent truck",
       "gateLive": "Live gate",
-      "devGrants": "Permissions",
-      "devRoles": "Roles",
+      "devAccess": "Roles & Access",
+      "devDevices": "Devices",
       "devPcs": "PC activation",
-      "devGateSettings": "Gate Settings",
-      "devRfid": "RFID readers",
-      "devAnpr": "ANPR cameras",
-      "rfidTags": "RFID tags"
+      "devGateSettings": "Gate Settings"
     },
     "account": "Account",
     "toDark": "Dark mode",
     "toLight": "Light mode",
     "maker": "PERTA PAS",
     "off": "Off"
+  },
+  "features": {
+    "gate": "Gate",
+    "gate-langsung": "Live gate",
+    "proses": "Process",
+    "logbook": "Logbook",
+    "skid-tank": "Skid tank",
+    "truk-agen": "Agent truck",
+    "uji-wajah": "Face ID test",
+    "daftar-wajah": "Driver Face ID",
+    "plat": "Plate",
+    "perusahaan": "Companies",
+    "kendaraan": "Vehicles",
+    "dokumen": "Documents",
+    "petugas": "Staff",
+    "hak-akses": "Permissions",
+    "peran": "Roles",
+    "tag-rfid": "RFID tags",
+    "reader-rfid": "RFID readers",
+    "kamera-anpr": "ANPR cameras",
+    "setelan-gate": "Gate Settings",
+    "aktivasi-pc": "PC activation"
+  },
+  "faceIdPage": {
+    "title": "Face ID",
+    "subtitle": "Test drivers' face recognition, and register a new driver's face",
+    "tabs": {
+      "uji": "Test",
+      "daftar": "Register"
+    }
+  },
+  "accessPage": {
+    "title": "Roles & Access",
+    "subtitle": "Account roles, what each role may do, and the pages switched off",
+    "tabs": {
+      "peran": "Roles",
+      "hakAkses": "Permissions",
+      "halaman": "Pages"
+    }
+  },
+  "devicesPage": {
+    "title": "Devices",
+    "subtitle": "The RFID readers and ANPR cameras the edge uses",
+    "tabs": {
+      "rfid": "RFID readers",
+      "anpr": "ANPR cameras"
+    }
   },
   "camera": {
     "camera": "Camera",
@@ -437,7 +485,7 @@
     "look": "Follow the guide in the face circle, photos are taken automatically…",
     "faceReady": "Face ready. Go on with the crew's data.",
     "faceStep": "1. Take the face",
-    "faceReadyChip": "Face ready · {count} photos",
+    "faceReadyChip": "Face capture done",
     "consent": "The crew consents to the capture and processing of facial biometric data (UU 27/2022 PDP).",
     "retake": "Take the face again",
     "capturing": "Taking the face…",
@@ -563,10 +611,15 @@
   "vehicles": {
     "title": "Vehicles",
     "subtitle": "Number plates and RFID tags",
-    "savedWithTag": "{plate} registered with RFID tag {epc}",
-    "savedNoTag": "{plate} registered, no RFID tag yet",
+    "tabs": {
+      "list": "Vehicles",
+      "tag": "RFID tags"
+    },
+    "savedNoTag": "{plate} registered. Put its RFID tag on with the row menu, Put on tag.",
+    "savedTagNext": "{plate} registered. Put its RFID tag on now, or choose Later.",
+    "tagLater": "Later",
     "addTitle": "Add a vehicle",
-    "addHint": "Type the plate any way (e.g. b9123kxa); it is saved in the Indonesian plate format. The RFID tag code can be left empty and filled in later.",
+    "addHint": "Type the plate any way (e.g. b9123kxa); it is saved in the Indonesian plate format. The capacity may stay empty. Once saved, the RFID tag comes next (it can be skipped).",
     "platePlaceholder": "Number plate, e.g. B 9123 KXA",
     "plate": "Number plate",
     "type": "Vehicle type",
@@ -582,10 +635,13 @@
     "noTag": "No RFID tag yet",
     "blocked": "Blocked",
     "changeTag": "Change tag",
-    "setTag": "Set tag",
+    "setTag": "Put on tag",
     "remove": "Delete",
     "tagTitleChange": "Change {plate}'s RFID tag",
-    "tagTitleSet": "Set {plate}'s RFID tag",
+    "tagTitleSet": "Put an RFID tag on {plate}",
+    "tagHint": "Hold the tag up to the desk reader and choose Use, or scan it with a USB reader into the code field.",
+    "tagReads": "Tags in front of the reader",
+    "useTag": "Use",
     "tagReplaced": "The old tag is revoked and the gate no longer knows it.",
     "saveTag": "Save tag",
     "tagSaved": "{plate}'s RFID tag saved",
@@ -607,9 +663,9 @@
     "kirUntil": "Until {day}",
     "kirExpired": "Expired {day}",
     "loseTag": "Tag lost",
-    "tagLostBadge": "Tag lost, set a new one",
+    "tagLostBadge": "Tag lost, put on a new one",
     "confirmLoseTag": "Is {plate}'s RFID tag lost?",
-    "loseTagHint": "The gate no longer knows this tag. Set a new tag afterwards.",
+    "loseTagHint": "The gate no longer knows this tag. Put on a new tag afterwards.",
     "tagLost": "{plate}'s RFID tag marked lost",
     "col": {
       "plate": "Plate",
@@ -947,6 +1003,13 @@
     "next": "Next page",
     "noMatch": "Nothing matches “{query}”."
   },
+  "calendar": {
+    "pick": "Pick a date",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today",
+    "clear": "Clear"
+  },
   "load": {
     "tank": {
       "title": "Skid tank",
@@ -1054,7 +1117,7 @@
     "title": "RFID tags",
     "subtitle": "Hold a tag up to a reader, then register it to a vehicle",
     "reader": "Reader",
-    "noReader": "No reader is on yet. A Developer adds one under RFID readers.",
+    "noReader": "No reader is on yet. A Developer adds one under Devices, RFID readers.",
     "pick": "Pick a vehicle",
     "register": "Register",
     "registered": "Tag {epc} registered to {plate}",

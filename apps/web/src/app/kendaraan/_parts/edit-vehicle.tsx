@@ -4,13 +4,34 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
-import { DateInput, NumberInput } from "@/components/inputs";
+import { DateInput, NumberInput, Select } from "@/components/inputs";
 import { edge, type Vehicle } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 import type { NoticeText } from "@/components/notice";
 
 /** A vehicle's capacity unit: kg for a skid tank, cylinders for an agent truck. */
-export const unitOf = (v: Vehicle) => (v.type === "SKID_TANK" ? "KG" : "CYL");
+export const unitOf = (v: Pick<Vehicle, "type">) => (v.type === "SKID_TANK" ? "KG" : "CYL");
+
+interface CapacityFieldProps {
+  type: Vehicle["type"];
+  value: string;
+  onValue: (value: string) => void;
+}
+
+/** The capacity in the vehicle type's unit; empty for none. */
+export function CapacityField({ type, value, onValue }: CapacityFieldProps) {
+  const t = useTranslations("vehicles");
+  const units = useTranslations("unit");
+  return (
+    <label className="field">
+      <span className="label">{t("capacity", { unit: units(unitOf({ type })) })}</span>
+      <NumberInput name="capacity" min="0" value={value} onValue={onValue} />
+    </label>
+  );
+}
+
+/** The field's text as the API takes it: a number, or null when empty. */
+export const capacityOf = (text: string): number | null => (text.trim() ? Number(text) : null);
 
 interface EditVehicleProps {
   vehicle: Vehicle;
@@ -32,7 +53,7 @@ function useDetailsForm({ vehicle, onSaved, onError }: EditVehicleProps) {
       const details = {
         status,
         kir_valid_until: kir || null,
-        capacity: capacity.trim() ? Number(capacity) : null,
+        capacity: capacityOf(capacity),
       };
       await onSaved(await edge.setVehicleDetails(vehicle.id, details));
     });
@@ -43,20 +64,14 @@ type DetailsForm = ReturnType<typeof useDetailsForm>;
 
 function DetailFields({ f, vehicle, kir }: { f: DetailsForm; vehicle: Vehicle; kir: boolean }) {
   const t = useTranslations("vehicles");
-  const units = useTranslations("unit");
   return (
     <>
       <label className="field">
         <span className="label">{t("status")}</span>
-        <select
-          name="status"
-          autoComplete="off"
-          value={f.status}
-          onChange={(e) => f.setStatus(e.target.value as Vehicle["status"])}
-        >
+        <Select name="status" value={f.status} onValue={(v) => f.setStatus(v as Vehicle["status"])}>
           <option value="ACTIVE">{t("statusActive")}</option>
           <option value="BLOCKED">{t("blocked")}</option>
-        </select>
+        </Select>
       </label>
       {kir && (
         <label className="field">
@@ -64,10 +79,7 @@ function DetailFields({ f, vehicle, kir }: { f: DetailsForm; vehicle: Vehicle; k
           <DateInput name="kir_valid_until" value={f.kir} onValue={f.setKir} />
         </label>
       )}
-      <label className="field">
-        <span className="label">{t("capacity", { unit: units(unitOf(vehicle)) })}</span>
-        <NumberInput name="capacity" min="0" value={f.capacity} onValue={f.setCapacity} />
-      </label>
+      <CapacityField type={vehicle.type} value={f.capacity} onValue={f.setCapacity} />
     </>
   );
 }

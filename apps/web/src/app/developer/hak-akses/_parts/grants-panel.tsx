@@ -4,14 +4,13 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
-import { Shell } from "@/components/shell";
 import { edge, type Matrix } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
-import { GrantTable } from "./_parts/grant-table";
+import { GrantTable } from "./grant-table";
 
-/** Hak Akses (Developer only): what each role may open, feature by feature, saved all at once. */
-export default function GrantsPage() {
+/** Peran & Akses's tab Hak Akses (Developer only): what each role may open, feature by feature, saved all at once. */
+export function GrantsPanel() {
   const t = useTranslations("grantsPage");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
@@ -25,8 +24,9 @@ export default function GrantsPage() {
   }, [errorText]);
 
   return (
-    <Shell view="devGrants" title={t("title")} subtitle={t("subtitle")}>
+    <>
       <Notice text={notice} />
+      <p className="muted">{t("subtitle")}</p>
       {matrix && (
         <GrantTable
           matrix={matrix}
@@ -37,6 +37,6 @@ export default function GrantsPage() {
           onError={(e) => setNotice(errorText(e))}
         />
       )}
-    </Shell>
+    </>
   );
 }
