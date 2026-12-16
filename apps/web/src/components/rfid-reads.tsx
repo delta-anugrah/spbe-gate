@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { browserClock } from "@/lib/clock";
+import { useReasonText } from "@/lib/reasons";
 import { type ReaderLive, rfid, type SeenTag, secondsAgo } from "@/lib/rfid";
 import { usePoll } from "@/lib/use-poll";
 import { useTable } from "@/lib/use-table";
@@ -30,10 +31,10 @@ export function useRfidLive(): { readers: ReaderLive[]; at: number } | null {
 /** How a reader is doing: off (disabled), connecting (not running yet), connected, or why not. */
 export function ReaderState({ enabled, live }: { enabled: boolean; live?: ReaderLive }) {
   const t = useTranslations("rfidReaders");
+  const { fault } = useReasonText();
   if (!enabled) return <span className="tag">{t("status.off")}</span>;
   if (live?.connected) return <span className="tag ok">{t("status.connected")}</span>;
-  if (live?.error)
-    return <span className="tag bad">{t("status.error", { error: live.error })}</span>;
+  if (live?.error) return <span className="tag bad">{fault("rfid", live.error)}</span>;
   return <span className="tag warn">{t("status.starting")}</span>;
 }
 

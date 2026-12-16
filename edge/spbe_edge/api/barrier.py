@@ -11,6 +11,7 @@ from fastapi import APIRouter, Header, HTTPException, status
 from pydantic import BaseModel
 
 from spbe_edge.api.deps import Svc
+from spbe_edge.devices.fault import fault_code
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.topics import Barriers, chosen_coils
 
@@ -93,6 +94,6 @@ async def _press(
     ms = svc.cfg.timeouts.barrier_pulse_ms
     try:
         await asyncio.gather(*(module.pulse(c, ms) for c in chosen_coils(coils, which)))
-    except Exception as e:  # the technician needs the reason, the log keeps the traceback
+    except Exception as e:  # the page gets a code only, the log keeps the exception and traceback
         log.exception("lane %s: manual barrier pulse failed", lane.id)
-        raise HTTPException(502, {"reason": "RELAY_FAILED", "error": str(e)[:200]}) from e
+        raise HTTPException(502, {"reason": "RELAY_FAILED", "fault": fault_code(e)}) from e

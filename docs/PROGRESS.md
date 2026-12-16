@@ -58,6 +58,90 @@ Newest first. Every entry follows this format:
 
 - Config PC: kedua lajur `barrier_coils: [1, 3]`, `close_coils: [2, 4]`.
 
+## 2026-12-16 · deploy · PC SPBE: jaringan tahan ganti modem, kunci dari orang iseng, pencari alat (branch feat/kunci-pc-spbe, T-69)
+
+**1. Result**
+
+- `deploy/pc-spbe/jaringan.sh` (installer): 10.43.0.1 for the devices on the LAN port beside the modem's DHCP (networkd drop-in), the tablet hotspot `SPBE-GATE-<kode>` 10.42.0.1 (hostapd, `ap_isolate`, DHCP + NAT, `spbe-hotspot-fw` keeps the tablet off the client's and the devices' networks). Topology: modem -> one cable -> switch with the PC and all devices; nothing to set in the modem.
+- `deploy/pc-spbe/kunci.sh` (installer): ufw by address (gate 8443/8009 from the hotspot only, SSH `limit`), strict `rp_filter`, SSH root off and passwords off once a key exists, power key and Ctrl+Alt+Del ignored, GRUB password with unrestricted normal entries and no recovery entries.
+- `deploy/pc-spbe/tls.sh` always names 10.42.0.1; `spbe-web` listens on 127.0.0.1 only; `deploy/pc-spbe/cek.sh` checks device network, hotspot, firewall, SSH, GRUB, and with a hotspot only 10.42.0.1 in the certificate.
+- Edge device finder (`edge/spbe_edge/devices/finder.py`): learns each RFID reader's, plate camera's and Modbus module's MAC; one unreachable for 30 s is looked for by MAC on the PC's networks (UDP sweep, one a minute) and followed (DB host, or an override for config.yaml's modules). Two real-Linux bugs fixed after the VM test: `ip -j -4` drops `link_type`, one socket's buffer filled after a few hundred silent addresses.
+- Docs: deploy/pc-spbe/README.md ("Network", "Locked down"), docs/SPEC-EDGE.md (pencari perangkat), skill setup-pc-spbe, TODO T-69.
+
+**2. Tests**
+
+| Check                                                                              | Result                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shellcheck deploy/pc-spbe/*.sh`                                                   | pass                                                                                                                                                               |
+| `make test-edge`                                                                   | pass: 566 passed, 11 skipped                                                                                                                                       |
+| VM pc-spbe-paket with a virtual Wi-Fi (`mac80211_hwsim`), a fake tablet in a netns | pass: DHCP 10.42.0.195, gate https 307, CA page 200, internet and DNS, 8010 / client LAN / devices refused, no tablet packet out of the LAN port, LAN refused 8443 |
+| VM reboot                                                                          | pass: firewall, rp_filter, device address, hotspot, GRUB boot unattended                                                                                           |
+| Finder on the VM's real network                                                    | pass: learnt the tablet's MAC, found it after it moved .195 -> .90                                                                                                 |
+| Spoofed 10.42.x from the client LAN                                                | not tested: no second host on the VM's LAN; `rp_filter` 1 checked on every card                                                                                    |
+| Real mini PC (pc-spbe-01)                                                          | not tested                                                                                                                                                         |
+
+**3. Needed from you**
+
+- [ ] Before installing on pc-spbe-01: add the office Windows laptop's SSH key, and wait for PR #66 (esp32_http, two barriers): this branch alone does not know `esp32_http`.
+- [ ] At the office: set cameras and readers to 10.43.0.x without gateway and change their admin passwords.
+
+**4. Next**
+
+- BIOS password + USB boot off, LUKS with TPM: per-PC steps in the install template.
+- esp32_http relay into the finder once PR #66 is merged.
+
+## 2026-12-16 · web · Gestur geser: kembali dan maju di riwayat (branch feat/gestur-geser)
+
+**1. Result**
+
+- Geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju (hanya kalau sebelumnya kembali); panah kecil menunjukkan arah.
+- Tidak jalan dari field, canvas (tanda tangan), video, kamera (`Viewer`, `data-no-swipe`), tabel yang bisa digeser, saat dialog/popover/drawer terbuka, atau dari 24 px tepi layar (gestur back Android).
+- Tidak pernah keluar dari app (Navigation API canGoBack/canGoForward).
+- Docs: DEVELOPMENT.md (Web), STATUS.md.
+
+**2. Tests**
+
+| Check                                                    | Result                                                                                       |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm exec vitest run apps/web/src/lib/swipe.test.ts`    | pass: 6 tests                                                                                |
+| `make check`                                             | fail: hanya `packages/core/src/http/ssrf.test.ts` "rebinds to loopback" (sudah gagal di dev) |
+| `E2E_WEB_PORT=3141 pnpm exec playwright test` (tanpa DB) | pass: 26 tests, termasuk `e2e/swipe.spec.ts`                                                 |
+| Geser di tablet Tab A11 asli                             | belum dites                                                                                  |
+
+**3. Needs from you**
+
+- [ ] Coba geser di tablet (PWA terpasang), termasuk di halaman Gate dan form tanda tangan.
+
+**4. Next**
+
+- Kalau nanti ada form panjang, tambah penjaga "perubahan belum disimpan" dan hormati di gestur.
+
+## 2026-12-16 · edge+web · Pesan gangguan perangkat tanpa teks teknis (branch feat/pesan-galat-perangkat)
+
+**1. Result**
+
+- Edge: `edge/spbe_edge/devices/fault.py` memetakan exception perangkat ke kode `DISCONNECTED|UNREACHABLE|TIMEOUT|FAILED`; reader RFID (GET /rfid/readers, field `error`) dan `RELAY_FAILED` (`fault`) mengirim kode itu, bukan teks exception; teks asli hanya di log edge.
+- Web: `apps/web/src/lib/device-fault.ts` + useReasonText().fault jadi satu peta kode ke teks (`faults` di messages): "RFID terputus", "Palang tidak merespons. Coba lagi."; kode tak dikenal jadi "... terganggu".
+- Teks teknis diganti: `PROCESS_DOWN`/`unreachable` "Server tidak terhubung. Coba lagi.", `unknown` "Terjadi gangguan. Coba lagi.", `CAMERA_NEEDS_HTTPS`, `NO_ANPR_MODELS`, `TEMPLATE_KEY_MISMATCH`, `NO_LANE` tanpa URL, nama env atau perintah.
+- Docs: SPEC-EDGE (GET /rfid/readers, POST /io/barriers/{lane}/open), OPEN_QUESTIONS #19.
+
+**2. Tests**
+
+| Check                                                                                | Result                                                                                 |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `make test-edge`                                                                     | pass: 600 passed, 11 skipped                                                           |
+| `make check`                                                                         | fail: 416/417, hanya `packages/core/src/http/ssrf.test.ts` rebind (sudah gagal di dev) |
+| `make dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                                   |
+| Cabut reader RFID / relay palang sungguhan                                           | belum dites: tidak ada perangkat di mesin ini                                          |
+
+**3. Needed from you**
+
+- [ ] Cabut kabel reader RFID dan relay palang di PC SPBE, pastikan tablet menampilkan teks baru.
+
+**4. Next**
+
+- Putuskan OPEN_QUESTIONS #19 (`giveId`, `AGEN_DOWN` masih "tim nexio").
+
 ## 2026-12-16 · web, edge · Detail dokumen dalam modal, modal seragam (branch feat/detail-dokumen-modal)
 
 **1. Result**

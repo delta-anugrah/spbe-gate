@@ -91,7 +91,7 @@ gate closed): update outside operating hours.
    a code the server refuses (at most 5 times, then it stops with the server's message) and, on Enter, after the
    server could not be reached; any other refusal stops the installer. Without a terminal it stops before asking.
 
-The tablet opens `https://<PC address>:8443/` (or `http://<PC address>:8010/`, without the tablet camera).
+The tablet opens `https://<PC address>:8443/`. The web app itself (8010) listens on the PC only, behind that proxy.
 
 ## Tablet camera and HTTPS
 
@@ -103,7 +103,7 @@ Chrome on Android opens the camera only on a secure page, so the installer also 
   runs needs `sudo systemctl restart spbe-tls`: give the PC a fixed address or a DHCP reservation.
 - `apps/web/tools/tls-proxy.ts` (Node, standard library only) serves `https://<PC>:8443/` in front of the web app on
   8010, telling it `x-forwarded-proto: https` and the client address (the session cookie is then marked Secure), and a
-  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 stays open over http.
+  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 listens on 127.0.0.1 only.
 
 Once per tablet (Samsung Galaxy Tab A11, Chrome):
 
@@ -111,8 +111,7 @@ Once per tablet (Samsung Galaxy Tab A11, Chrome):
 2. Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat > Sertifikat CA
    (other Android: Setelan > Keamanan > Enkripsi & kredensial > Pasang sertifikat > Sertifikat CA), "Tetap pasang",
    the screen PIN, then `spbe-gate-ca.crt` from Downloads.
-3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
-   on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
+3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks.
 4. Install it as an app: Chrome menu > "Tambahkan ke layar utama" > Instal. The gate then opens full screen from its
    own icon, upright (portrait), after a 3 s PERTA PAS splash (only when it opens) (the web app's manifest, `apps/web/src/app/manifest.ts`, and
    `components/splash.tsx`, shown only in the installed app). It needs step 3's https; over http Chrome only
@@ -127,7 +126,7 @@ face terminal).
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
 check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
 the edge's database, face cameras, IO modules, real RFID readers (sim ones are not listed) and plate cameras (`/api/health`; a plate camera not opened yet counts as up), the HTTPS certificate covering each IPv4 address,
-`https://<PC>:8443/` and the CA page, the NTP clock, and the root disk under 90 %. Each GAGAL line says what to do. It
+`https://<PC>:8443/` and the CA page, the NTP clock, the lock-down (firewall on, SSH by key only, GRUB password; below), and the root disk under 90 %. Each GAGAL line says what to do. It
 exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
 open), so the tablet's own camera is checked by walking the flow on the tablet. The
 installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
@@ -224,7 +223,7 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                                                                                             |
 | `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                                                                                       |
-| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (0.0.0.0:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                                                                                                     |
+| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (127.0.0.1:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                                                                                                   |
 | `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                                                                                           |
 | PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere; restarted 5 s after a crash (drop-in `postgresql@.service.d/spbe-restart.conf`)                                                                                                             |
 | `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG`, `SPBE_EVIDENCE__DIR`; by hand `SPBE_RELAY_KEY` (optional, esp32_http) |
@@ -237,6 +236,73 @@ soft-deletes a lane taken out of the config and restores one put back; a DB hold
 a PC already installed for another SPBE. An unfilled config (still the template), the activation and the SPBE are
 checked before the running services are stopped, so such a refusal leaves the gate as it was; an invalid config, a
 failed build or a failed migration leaves it stopped.
+
+## Network
+
+The PC works on any client modem with no setting there. One LAN cable goes from the modem to a switch; the PC, the
+plate cameras, the RFID readers and the IO modules all sit on that switch. `install.sh` runs
+`deploy/pc-spbe/jaringan.sh` (safe to rerun) before the services start:
+
+- **Internet**: the LAN port takes its address from the modem by DHCP, as Ubuntu set it up. A client network that
+  needs a static address or a proxy is the one case set by hand (netplan).
+- **Devices**: the LAN port also holds the fixed address 10.43.0.1/24 (a systemd-networkd drop-in
+  `spbe-alat.conf` beside the port's own network file, whatever netplan named it), and every device gets a fixed
+  address in 10.43.0.0/24 with no gateway, set once at the office. They are then found the same way at every SPBE and
+  cannot reach the internet. A modem that itself uses 10.43.0.x is refused with a warning.
+- **Tablet**: its own Wi-Fi hotspot on the PC, 10.42.0.1/24, SSID `SPBE-GATE-<kode SPBE>` (hostapd, WPA2,
+  `ap_isolate=1` so Wi-Fi clients cannot reach each other; DHCP and NAT by systemd-networkd's
+  `/etc/systemd/network/20-hotspot.network`). The first install makes a random Wi-Fi password and prints it once
+  (later: `sudo grep wpa_passphrase /etc/hostapd/hostapd.conf`); a rerun keeps an existing hostapd.conf. The tablet
+  reaches the gate and the internet only: `spbe-hotspot-fw` (`/etc/spbe-hotspot.nft`) drops its traffic to the
+  client's network and the devices'. The HTTPS certificate always names 10.42.0.1 (`tls.sh`), so a new modem never
+  breaks the tablet. A PC without Wi-Fi, or with NetworkManager, gets no hotspot: the tablet then joins the client's
+  LAN.
+- **A device that moved**: the edge learns each network device's MAC and, when one stays unreachable, looks for that
+  MAC on the PC's networks and follows it to its new address (`docs/SPEC-EDGE.md`, device finder).
+
+Device addresses (the same at every SPBE; the installer's examples use them):
+
+| Device                 | Address          |
+| ---------------------- | ---------------- |
+| PC SPBE                | 10.43.0.1        |
+| Plate (ANPR) cameras   | 10.43.0.11-19    |
+| RFID readers           | 10.43.0.21-29    |
+| IO modules             | 10.43.0.31-39    |
+| Barrier relay on Wi-Fi | hotspot, by DHCP |
+
+Risk: the devices share the switch with the modem, so someone on the client's network who sets a 10.43.0.x address
+by hand reaches them. Change every camera's and reader's admin password from the factory one. A USB-LAN adapter later
+moves the switch off the modem with the same addresses.
+
+## Locked down
+
+The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunci.sh` (safe to rerun; also on its own:
+`sudo bash /opt/spbe-gate/app/deploy/pc-spbe/kunci.sh`):
+
+- **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
+  from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009.
+  With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP and
+  forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
+  are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict
+  reverse-path filtering (`/etc/sysctl.d/60-spbe-gate.conf`, `rp_filter` 1 on every card) drops a packet that claims a
+  hotspot address but comes in on the LAN cable. Outgoing stays open: cameras, RFID readers and IO modules are all
+  called by the PC. Rules others added stay.
+- **SSH**: `/etc/ssh/sshd_config.d/10-spbe-gate.conf` refuses root, and refuses passwords once some user has a key in
+  `~/.ssh/authorized_keys`. Without a key passwords stay allowed (else the team is locked out) and `cek.sh` fails on
+  it: `ssh-copy-id` from the office, then run the installer again.
+- **Power button and Ctrl+Alt+Del** do nothing (logind and system.conf drop-ins, `ctrl-alt-del.target` masked). A
+  long press on the power button still cuts the power.
+- **GRUB**: a password (typed at the install, at least 12 characters, kept at the office, never on the PC) for editing
+  a boot entry or opening GRUB's console, so `init=/bin/bash` no longer gives a root shell; the normal entries boot
+  without it (`--unrestricted` in `/etc/grub.d/10_linux`) and the recovery entries are gone. Without a terminal it
+  is skipped and `cek.sh` fails on it. If a Linux entry would still ask for the password, it puts everything back.
+  A grub-common upgrade that restores `10_linux` leaves the PC bootable without the password (`01_spbe-gate` emits
+  nothing then) until the next apt run, whose hook `/usr/local/sbin/spbe-grub-pulih` (`/etc/apt/apt.conf.d/99spbe-grub`)
+  puts `--unrestricted` back and runs `update-grub`.
+
+Not done by the installer (by hand, per PC): a BIOS password with USB boot off (else a USB stick bypasses all of the
+above), disk encryption (LUKS with TPM, needs a reinstall; until then a removed disk exposes the faces and
+`FACE_TEMPLATE_KEY`), and the locked panel box.
 
 ## Back up
 

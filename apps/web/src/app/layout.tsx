@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { ErrorReporter } from "@/components/error-reporter";
 import { Splash } from "@/components/splash";
+import { SwipeNav } from "@/components/swipe-nav";
 import { FOLDED, SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { THEME_COOKIE, themeOf } from "@/lib/theme";
 import { failLayoutOnTestSwitch } from "@/platform/test-only";
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body className="antialiased">
         <Splash title={t("title")} />
         <ErrorReporter />
+        <SwipeNav />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>
