@@ -14,6 +14,7 @@ from spbe_edge.config import Settings, load_config
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
+STAFF = uuid.uuid4()
 
 
 class Relay:
@@ -113,3 +114,47 @@ async def test_an_esp32_row_shows_its_relays(monkeypatch: pytest.MonkeyPatch) ->
     async for http in client({"io-1": relay}):  # type: ignore[dict-item]
         row = (await http.get("/api/io/barriers")).json()[0]
         assert row["ok"] is True and row["relays"] == "0100"
+
+
+PORTAL = CFG.model_copy(  # IN-1 raises on 1 and 3, lowers on 2 and 4 (Vicki's ESP32 board)
+    update={
+        "lanes": [
+            IN.model_copy(
+                update={
+                    "io": IN.io.model_copy(update={"barrier_coils": [1, 3], "close_coils": [2, 4]})
+                }
+            ),
+            *CFG.lanes[1:],
+        ]
+    }
+)
+
+
+@pytest.mark.parametrize(("which", "coils"), [("both", [2, 4]), ("left", [2]), ("right", [4])])
+async def test_close_pulses_the_chosen_lowering_relays(
+    relay: Relay, which: str, coils: list[int], caplog: pytest.LogCaptureFixture
+) -> None:
+    async for http in client({"io-1": relay}, PORTAL):
+        assert (await http.get("/api/io/barriers")).json()[0]["close_coils"] == [2, 4]
+        headers = {"x-staff-id": str(STAFF)}
+        r = await http.post(f"/api/io/barriers/IN-1/close?which={which}", headers=headers)
+        assert r.status_code == 204
+        ms = CFG.timeouts.barrier_pulse_ms
+        assert sorted(relay.pulses) == [(c, ms) for c in coils]
+        assert "closed by hand" in caplog.text and str(STAFF) in caplog.text
+
+
+async def test_close_refusals(relay: Relay) -> None:
+    async for http in client({"io-1": relay}):
+        assert (await http.post("/api/io/barriers/NOPE/close")).status_code == 404
+        r = await http.post("/api/io/barriers/IN-1/close")
+        assert r.status_code == 409 and r.json()["detail"]["reason"] == "NO_CLOSE_RELAY"
+        r = await http.post("/api/io/barriers/IN-1/close?which=right")
+        assert r.status_code == 409 and r.json()["detail"]["reason"] == "NO_SUCH_BARRIER"
+    async for http in client({}, PORTAL):
+        r = await http.post("/api/io/barriers/IN-1/close")
+        assert r.status_code == 409 and r.json()["detail"]["reason"] == "NO_RELAY"
+    async for http in client({"io-1": Relay(fail=True)}, PORTAL):
+        r = await http.post("/api/io/barriers/IN-1/close")
+        assert r.status_code == 502 and r.json()["detail"]["reason"] == "RELAY_FAILED"
+    assert relay.pulses == []

@@ -136,7 +136,7 @@
     }
   },
   "barriers": {
-    "subtitle": "Relay palang tiap lajur dari config edge. Tombol Buka palang menyalakan relay sebentar (seperti menekan tombol) tanpa cek truk, jadi pastikan jalur kosong.",
+    "subtitle": "Relay palang tiap lajur dari config edge. Tombol Naik dan Turun menyalakan relay sebentar (seperti menekan tombol) tanpa cek truk, jadi pastikan jalur kosong.",
     "listTitle": "Relay palang",
     "count": "{count} lajur",
     "empty": "Belum ada lajur di config edge.",
@@ -151,18 +151,24 @@
       "esp32_http": "Relay WiFi ESP32",
       "sim": "Simulasi"
     },
-    "channel": "relay {n}",
-    "coils": "Kiri relay {left} · Kanan relay {right}",
+    "left": "Kiri",
+    "right": "Kanan",
+    "relay_up": "naik {up}",
+    "relay_up_down": "naik {up}, turun {down}",
     "relays": "Relay 1-4: {states} (1 = nyala)",
     "ok": "Tersambung",
     "down": "Tidak tersambung",
     "sim": "Simulasi",
-    "open": "Buka palang",
-    "open_left": "Buka kiri",
-    "open_right": "Buka kanan",
-    "open_both": "Buka keduanya",
-    "opening": "Membuka...",
-    "opened": "Palang {lane} dibuka."
+    "raise": "Naik",
+    "lower": "Turun",
+    "left_up": "Kiri naik",
+    "left_down": "Kiri turun",
+    "right_up": "Kanan naik",
+    "right_down": "Kanan turun",
+    "opening": "Menaikkan...",
+    "closing": "Menurunkan...",
+    "opened": "Palang {lane} dinaikkan.",
+    "closed": "Palang {lane} diturunkan."
   },
   "camera": {
     "camera": "Kamera",
@@ -557,6 +563,7 @@
     "DETECTING": "Mendeteksi...",
     "NO_LANE": "Lajur gate tidak dikenal",
     "NO_RELAY": "Lajur ini memakai IO simulasi, tidak ada relay",
+    "NO_CLOSE_RELAY": "Jalur ini belum punya relay turun",
     "RELAY_FAILED": "Palang tidak merespons. Coba lagi."
   },
   "check": {

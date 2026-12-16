@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { Notice, type NoticeText, ok } from "@/components/notice";
-import { barrier, type BarrierRelay } from "@/lib/barrier";
+import { barrier, type BarrierMove, type BarrierRelay } from "@/lib/barrier";
 import type { BarrierChoice } from "@/lib/barrier-rules";
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
@@ -13,60 +13,82 @@ import { useTable } from "@/lib/use-table";
 const COLUMNS = ["lane", "relay", "status"] as const;
 const VALUE: Record<(typeof COLUMNS)[number], (r: BarrierRelay) => string | number> = {
   lane: (r) => r.lane,
-  relay: (r) => `${r.module} ${r.coils.join(" ")}`,
+  relay: (r) => `${r.module} ${[...r.coils, ...r.close_coils].join(" ")}`,
   status: (r) => state(r),
 };
-// a two-barrier lane's buttons; a one-barrier lane has one, which opens its only barrier
-const TWO: readonly BarrierChoice[] = ["left", "right", "both"];
-const ONE: readonly BarrierChoice[] = ["both"];
+
+interface Action {
+  which: BarrierChoice;
+  move: BarrierMove;
+  label: "left_up" | "left_down" | "right_up" | "right_down" | "raise" | "lower";
+}
+// a two-barrier lane raises or lowers each side; a one-barrier lane its only barrier ("both")
+const TWO: readonly Action[] = [
+  { which: "left", move: "open", label: "left_up" },
+  { which: "left", move: "close", label: "left_down" },
+  { which: "right", move: "open", label: "right_up" },
+  { which: "right", move: "close", label: "right_down" },
+];
+const ONE: readonly Action[] = [
+  { which: "both", move: "open", label: "raise" },
+  { which: "both", move: "close", label: "lower" },
+];
 
 function state(r: BarrierRelay): "sim" | "ok" | "down" {
   if (r.ok === null) return "sim";
   return r.ok ? "ok" : "down";
 }
 
-const key = (lane: string, which: BarrierChoice) => `${lane}/${which}`;
+const key = (lane: string, a: Action) => `${lane}/${a.move}/${a.which}`;
 
-/** "relay 1" on a one-barrier lane, "Kiri relay 1 · Kanan relay 3" on a two-barrier one. */
-function CoilText({ coils }: { coils: number[] }) {
+/** "naik 1, turun 2" on a one-barrier lane, "Kiri: naik 1, turun 2 · Kanan: naik 3, turun 4" on a two-barrier one. */
+function RelayText({ r }: { r: BarrierRelay }) {
   const t = useTranslations("barriers");
-  const [left, right] = coils;
-  if (right === undefined) return <>{t("channel", { n: left ?? "-" })}</>;
-  return <>{t("coils", { left: left ?? "-", right })}</>;
+  const side = (i: number) => {
+    const up = r.coils[i] ?? "-";
+    const down = r.close_coils[i];
+    return down === undefined ? t("relay_up", { up }) : t("relay_up_down", { up, down });
+  };
+  if (r.coils[1] === undefined) return <>{side(0)}</>;
+  return (
+    <>
+      {t("left")}: {side(0)} · {t("right")}: {side(1)}
+    </>
+  );
 }
 
 interface RowProps {
   r: BarrierRelay;
   busy: string | null;
-  onOpen: (which: BarrierChoice) => void;
+  onMove: (a: Action) => void;
 }
 
 /** A lane's relays, whether its module answers, and its buttons (none to click on a sim module). */
-function BarrierRow({ r, busy, onOpen }: RowProps) {
+function BarrierRow({ r, busy, onMove }: RowProps) {
   const t = useTranslations("barriers");
-  const choices = r.coils[1] === undefined ? ONE : TWO;
+  const actions = (r.coils[1] === undefined ? ONE : TWO).filter(
+    (a) => a.move === "open" || r.close_coils.length > 0,
+  );
   return (
     <tr>
       <td>
         <strong>{r.lane}</strong>
       </td>
       <td>
-        {t(`drivers.${r.driver}`)} · {r.module} · <CoilText coils={r.coils} />
+        {t(`drivers.${r.driver}`)} · {r.module} · <RelayText r={r} />
       </td>
       <td>
         {t(state(r))}
         {r.relays !== null && <div className="muted">{t("relays", { states: r.relays })}</div>}
       </td>
       <td className="actions">
-        {choices.map((which) => (
+        {actions.map((a) => (
           <button
-            key={which}
+            key={key(r.lane, a)}
             disabled={r.driver === "sim" || busy !== null}
-            onClick={() => onOpen(which)}
+            onClick={() => onMove(a)}
           >
-            {busy === key(r.lane, which)
-              ? t("opening")
-              : t(choices === ONE ? "open" : `open_${which}`)}
+            {busy === key(r.lane, a) ? t(a.move === "open" ? "opening" : "closing") : t(a.label)}
           </button>
         ))}
       </td>
@@ -74,7 +96,7 @@ function BarrierRow({ r, busy, onOpen }: RowProps) {
   );
 }
 
-/** Each lane's barrier relays from the edge config, and buttons that click them once (barrier_pulse_ms) to try them. */
+/** Each lane's barrier relays from the edge config, and buttons that click a raise or lower relay once (barrier_pulse_ms) to try it. */
 export function BarriersPanel() {
   const t = useTranslations("barriers");
   const { errorText } = useReasonText();
@@ -94,11 +116,11 @@ export function BarriersPanel() {
     void reload();
   }, [reload]);
 
-  async function open(lane: string, which: BarrierChoice) {
-    setBusy(key(lane, which));
+  async function move(lane: string, a: Action) {
+    setBusy(key(lane, a));
     try {
-      await barrier.open(lane, which);
-      setNotice(ok(t("opened", { lane })));
+      await barrier.move(lane, a.move, a.which);
+      setNotice(ok(t(a.move === "open" ? "opened" : "closed", { lane })));
     } catch (e) {
       onError(e);
     } finally {
@@ -118,7 +140,7 @@ export function BarriersPanel() {
         empty={relays.length === 0 ? t("empty") : null}
       >
         {table.rows.map((r) => (
-          <BarrierRow key={r.lane} r={r} busy={busy} onOpen={(which) => void open(r.lane, which)} />
+          <BarrierRow key={r.lane} r={r} busy={busy} onMove={(a) => void move(r.lane, a)} />
         ))}
       </DataTable>
     </>

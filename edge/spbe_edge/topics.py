@@ -57,7 +57,7 @@ class BarrierCmd(_Payload):
     event_id: uuid.UUID = Field(default_factory=uuid7)
     action: Literal["open", "close"]
     reason: str
-    which: Barriers = "both"  # open only; a one-barrier lane opens its only one
+    which: Barriers = "both"  # open and close; a one-barrier lane moves its only one
 
 
 def chosen_coils(coils: list[int], which: Barriers) -> list[int]:

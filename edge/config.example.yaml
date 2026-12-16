@@ -26,6 +26,9 @@ lanes:
     # detector (nyala = ada kendaraan). Nomor alamat Modbus mulai 0 (relay "DO0"/"Relay 1" = 0).
     # Dua palang berdampingan: ganti barrier_coil dengan
     # barrier_coils: [1, 3]  # kiri, kanan
+    # Palang dengan relay turun sendiri (relay ESP32: 1 naik kiri, 2 turun kiri, 3 naik kanan,
+    # 4 turun kanan), dipakai bersama lajur IN dan OUT (keduanya isi persis sama):
+    # barrier_coils: [1, 3], close_coils: [2, 4]
     io: { module: io-1, barrier_coil: 0, loop_input: 0 }
     face_required: true
   - id: OUT-1

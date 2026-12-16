@@ -160,12 +160,12 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
-    // tab Palang: each lane's barrier relay, and one click of it to try it (no truck check)
+    // tab Palang: each lane's barrier relays, and one click of a raise or lower relay to try it (no truck check)
     code: "palang",
     menu: PERANGKAT,
     pages: [PERANGKAT],
     read: [/^\/api\/io\/barriers$/],
-    write: [/^\/api\/io\/barriers\/[^/]+\/open$/],
+    write: [/^\/api\/io\/barriers\/[^/]+\/(?:open|close)$/],
     developerOnly: true,
   },
   {

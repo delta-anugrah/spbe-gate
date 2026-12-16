@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · edge · Palang turun: relay naik dan turun, dua portal bersama IN dan OUT (branch feat/palang-turun)
+
+**1. Result**
+
+- Config `io.close_coils` ([kiri, kanan], relay turun): sepanjang `barrier_coils`, beda semua. IN dan OUT boleh berbagi portal hanya bila `(module, barrier_coils, close_coils)` persis sama; relay lain yang dipakai dua lajur tetap ditolak.
+- `LaneIo.close(which)` mem-pulse relay turun pilihan; lajur tanpa loop (relay USB/ESP32) tidak lagi menolak `close` dengan `IO_UNREACHABLE` (bug). Tanpa `close_coils`: tetap `set_coil` off.
+- Kendaraan yang dibukakan palang lalu lewat (state PASSING) menurunkan palang (barrier/cmd `close`, reason `LEFT`); mundur sebelum palang dibuka tidak menurunkan apa pun.
+- `POST /io/barriers/{lane}/close?which=` (409 `NO_CLOSE_RELAY` bila lajur tanpa relay turun); `io_check --close LAJUR`; ringkasan `deploy/pc-spbe/pasang.sh` menulis `relay naik 1+3, turun 2+4`.
+- Docs: SPEC-EDGE.md, FLOW-GATE.md, STATUS.md, DEVELOPMENT.md, deploy/pc-spbe/README.md, edge/config.example.yaml.
+
+**2. Tests**
+
+| Check                               | Result                         |
+| ----------------------------------- | ------------------------------ |
+| `cd edge && uv run pytest -q`       | pass: 623                      |
+| `uv run mypy`                       | pass                           |
+| `uv run ruff check`, `ruff format`  | pass                           |
+| `make check-docs`, `check-comments` | pass                           |
+| Relay ESP32 asli di gate            | belum dites: butuh papan Vicki |
+
+**3. Needed from you**
+
+- [ ] Web: regex fitur `palang` di `apps/web/src/lib/features.ts` ikut `close`, lalu tombol turun di tab Palang.
+- [ ] Tes di PC SPBE dengan papan ESP32 Vicki: `io_check --open IN-1` lalu `--close IN-1`.
+
+**4. Next**
+
+- Config PC: kedua lajur `barrier_coils: [1, 3]`, `close_coils: [2, 4]`.
+
 ## 2026-12-16 · deploy · PC SPBE: jaringan tahan ganti modem, kunci dari orang iseng, pencari alat (branch feat/kunci-pc-spbe, T-69)
 
 **1. Result**
