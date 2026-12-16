@@ -23,3 +23,24 @@ export const barrier = {
       method: "POST",
     }),
 };
+
+/** A row of the Palang tab: one lane, or a portal several lanes share (IN-1 and OUT-1 on the same relays). */
+export type BarrierPortal = BarrierRelay & { lanes: string[] };
+
+/** One row per physical portal: lanes on the same module, raise and lower relays become one, in first-seen order. */
+export function portals(relays: BarrierRelay[]): BarrierPortal[] {
+  const out = new Map<string, BarrierPortal>();
+  for (const r of relays) {
+    const k = `${r.module}|${r.coils.join(",")}|${r.close_coils.join(",")}`;
+    const seen = out.get(k);
+    if (seen) seen.lanes.push(r.lane);
+    else out.set(k, { ...r, lanes: [r.lane] });
+  }
+  return [...out.values()];
+}
+
+/** "1" for lanes IN-1 and OUT-1, null when their numbers differ (the row then lists the lanes). */
+export function portalNumber(lanes: string[]): string | null {
+  const nums = new Set(lanes.map((l) => l.split("-").pop()));
+  return nums.size === 1 ? [...nums][0]! : null;
+}

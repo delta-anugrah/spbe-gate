@@ -269,19 +269,19 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
 - **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
-  (modul, driver, relay; lajur dua palang "Kiri relay 1 · Kanan relay 3"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol Buka
-  palang (lajur dua palang: Buka kiri, Buka kanan, Buka keduanya): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
+  (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol Buka
+  palang (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
   POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
   Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
   dengan cara yang sama (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); GET menambah `close_coils`.
-- **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (kiri,
-  kanan) untuk lajur IN dan OUT; relay 1 naik kiri, 2 turun kiri, 3 naik kanan, 4 turun kanan (`barrier_coils: [1, 3]`,
+- **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (Palang 1,
+  Palang 2; bukan kiri/kanan, karena kiri truk masuk = kanan truk keluar) untuk lajur IN dan OUT; relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2 (`barrier_coils: [1, 3]`,
   `close_coils: [2, 4]`, sama persis di kedua lajur; relay lain yang dipakai dua lajur tetap ditolak config). Kendaraan
   yang dibukakan palang lalu lewat (tablet) menurunkan palang (barrier/cmd `close`, reason `LEFT`); lajur tanpa loop
-  tidak lagi menolak `close` dengan `IO_UNREACHABLE`. `io_check --close LAJUR [--which kiri|kanan|keduanya]`.
+  tidak lagi menolak `close` dengan `IO_UNREACHABLE`. `io_check --close LAJUR [--which 1|2|keduanya]` (`kiri`/`kanan` tetap diterima).
 - **Palang per jenis kendaraan** (Developer > Setelan Gate, Abel 2026-12-16): lajur boleh punya dua palang
-  berdampingan (`io.barrier_coils: [kiri, kanan]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
-  Keduanya / Kiri saja / Kanan saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
+  berdampingan (`io.barrier_coils: [palang 1, palang 2]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
+  Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
   `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
   selalu membuka palangnya.
 - **Setelan Gate** (/developer/setelan-gate, hanya Developer): enam saklar "Cek dokumen SPA / LO" (`doc_check`),
