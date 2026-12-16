@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { fixedClock, newId } from "@spbe-gate/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Staff } from "../lib/api";
 import { db } from "./db";
@@ -191,5 +191,50 @@ describe("an agent truck's exit", () => {
       409,
       "ALREADY_RECORDED",
     ]);
+  });
+
+  it("asks the cloud once on a double tap, and takes over a claim left by a crash", async () => {
+    const { visit } = await passIn("DISPATCH", nowIso());
+    await lo(visit);
+    await verifyLoad(db(), visit, dev);
+    await count(visit, 560);
+    let calls = 0;
+    let answer: (a: { gi_number: string }) => void = () => undefined;
+    const slow = {
+      cloud: true,
+      post: () => {
+        calls += 1;
+        return new Promise<{ gi_number: string }>((resolve) => (answer = resolve));
+      },
+    };
+    const ok = { cloud: true, post: () => Promise.resolve({ gi_number: "GI-2026-000777" }) };
+
+    const first = postGi(db(), visit, keeper, slow);
+    await vi.waitFor(() => expect(calls).toBe(1)); // the first tap holds the claim, the cloud not answered yet
+    expect(await refusal(postGi(db(), visit, keeper, slow))).toEqual([409, "GI_IN_PROGRESS"]);
+    answer({ gi_number: "GI-2026-000777" });
+
+    expect(await first).toEqual({ gi_number: "GI-2026-000777", state: "POSTED" });
+    expect(calls).toBe(1);
+    expect(await visitRow(visit)).toMatchObject({
+      gi_state: "POSTED",
+      gi_number: "GI-2026-000777",
+    });
+
+    const stale = await passIn("DISPATCH", nowIso());
+    await lo(stale.visit);
+    await verifyLoad(db(), stale.visit, dev);
+    await count(stale.visit, 560);
+    await db().query("UPDATE visits SET gi_state = 'PENDING', gi_at = now() WHERE id = $1", [
+      stale.visit,
+    ]);
+    expect(await refusal(postGi(db(), stale.visit, keeper, ok))).toEqual([409, "GI_IN_PROGRESS"]);
+    await db().query("UPDATE visits SET gi_at = now() - interval '2 minutes' WHERE id = $1", [
+      stale.visit,
+    ]);
+    expect(await postGi(db(), stale.visit, keeper, ok)).toEqual({
+      gi_number: "GI-2026-000777",
+      state: "POSTED",
+    });
   });
 });

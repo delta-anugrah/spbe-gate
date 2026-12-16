@@ -599,6 +599,7 @@
     "NOT_DISPATCH": "QC sampling hanya untuk truk agen",
     "START_FIRST": "Isi parameter awal bongkar dulu",
     "ALREADY_RECORDED": "Sudah dicatat sebelumnya",
+    "GI_IN_PROGRESS": "Good Issue sedang diproses, tunggu sebentar",
     "BAD_SIGNATURE": "Tanda tangan tidak terbaca, ulangi",
     "NO_PLATE_IN_PHOTO": "Tidak ada plat yang terbaca di foto ini",
     "NOT_IDENTIFYING": "Lajur sedang tidak mengenali kendaraan (tekan Kendaraan lewat dulu)",

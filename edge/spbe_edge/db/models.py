@@ -430,7 +430,9 @@ class Visit(Entity):
     __table_args__ = (
         one_of("flow", "RECEIVING", "DISPATCH", "OWNER"),
         one_of("state", "IN_SITE", "COMPLETED", "CANCELLED"),
-        CheckConstraint("gi_state IS NULL OR gi_state IN ('POSTED', 'QUEUED')", name="gi_state"),
+        CheckConstraint(
+            "gi_state IS NULL OR gi_state IN ('PENDING', 'POSTED', 'QUEUED')", name="gi_state"
+        ),
         Index("ix_visits_site_state", "site_id", "state"),
         Index("ix_visits_vehicle_state", "vehicle_id", "state"),
     )
@@ -464,7 +466,7 @@ class Visit(Entity):
     counted_by_name: Mapped[str | None]
     counted_at: Mapped[datetime | None]
     gi_number: Mapped[str | None]
-    gi_state: Mapped[str | None]  # POSTED | QUEUED (manual mode, sent later)
+    gi_state: Mapped[str | None]  # PENDING (cloud asked) | POSTED | QUEUED (manual)
     gi_by_name: Mapped[str | None]
     gi_at: Mapped[datetime | None]
 

@@ -599,6 +599,7 @@
     "NOT_DISPATCH": "QC sampling is for agent trucks only",
     "START_FIRST": "Enter the unloading start first",
     "ALREADY_RECORDED": "Already recorded",
+    "GI_IN_PROGRESS": "Good Issue is being posted, wait a moment",
     "BAD_SIGNATURE": "Unreadable signature, sign again",
     "NO_PLATE_IN_PHOTO": "No plate could be read in this photo",
     "NOT_IDENTIFYING": "The lane is not identifying a vehicle (press Vehicle passed first)",

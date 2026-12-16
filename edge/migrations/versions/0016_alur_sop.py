@@ -71,7 +71,7 @@ VISIT_COLUMNS = (
     ("counted_by_name", NAME),
     ("counted_at", WHEN),
     ("gi_number", NAME),  # from the cloud; null while queued
-    ("gi_state", NAME),  # POSTED | QUEUED (manual mode: sent later)
+    ("gi_state", NAME),  # PENDING (asking the cloud) | POSTED | QUEUED (manual mode: sent later)
     ("gi_by_name", NAME),
     ("gi_at", WHEN),
 )
@@ -122,7 +122,9 @@ def upgrade() -> None:
     for name, type_ in VISIT_COLUMNS:
         op.add_column("visits", sa.Column(name, type_, nullable=True))
     op.create_check_constraint(
-        op.f("ck_visits_gi_state"), "visits", "gi_state IS NULL OR gi_state IN ('POSTED', 'QUEUED')"
+        op.f("ck_visits_gi_state"),
+        "visits",
+        "gi_state IS NULL OR gi_state IN ('PENDING', 'POSTED', 'QUEUED')",
     )
     op.create_table(
         "nonconformities",

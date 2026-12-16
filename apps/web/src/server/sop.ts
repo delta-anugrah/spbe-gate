@@ -44,6 +44,7 @@ const BASE64_BLOCK = 4;
 const ISO_DATE = 10;
 const KG = /^\d{1,6}(\.\d{1,3})?$/; // the cloud's bast_kg: a decimal string, at most 3 decimals
 export const GI_TIMEOUT_MS = 10_000; // past this the gate goes on in manual mode (SOP-OPS-002 step 4)
+const GI_CLAIM_S = 60; // a PENDING GI older than this is a crashed attempt and may be taken over
 const GI_PRODUCTS = new Set(["LPG_3KG", "LPG_5_5KG", "LPG_12KG", "LPG_50KG"]);
 
 const reason = cloudText(z.string().trim().min(LIMIT.reasonMin).max(LIMIT.reasonMax));
@@ -228,12 +229,19 @@ export async function postGi(
     if (visit.verified_at === null) throw new Problem(HTTP.CONFLICT, "VERIFY_FIRST");
     if (visit.cylinders_out === null) throw new Problem(HTTP.CONFLICT, "COUNT_FIRST");
     if (visit.gi_state === "POSTED") throw new Problem(HTTP.CONFLICT, "ALREADY_RECORDED");
+    // The claim: a second tap waits on the lock, then finds PENDING; a claim older than a cloud call (a crash) is taken over.
+    const claim = `UPDATE visits SET gi_state = 'PENDING', gi_at = now(), updated_at = now()
+      WHERE id = $1 AND (gi_state IS DISTINCT FROM 'PENDING' OR gi_at < now() - make_interval(secs => $2))`;
+    const taken = await tx.query(claim, [id, GI_CLAIM_S]);
+    if (taken.rowCount !== 1) throw new Problem(HTTP.CONFLICT, "GI_IN_PROGRESS");
   });
-  const number = await askCloud(deps, id, await giFacts(pool, id)); // outside the lock: up to 10 s
+  // Outside the lock (up to 10 s); visit_id is the cloud's idempotency key, so a taken-over claim gets the same number.
+  const number = await askCloud(deps, id, await giFacts(pool, id));
   const state = number === null ? "QUEUED" : "POSTED";
   const sql = `UPDATE visits SET gi_number = $2, gi_state = $3, gi_by_name = $4, gi_at = now(),
-    updated_at = now() WHERE id = $1 AND gi_state IS DISTINCT FROM 'POSTED'`;
-  await pool.query(sql, [id, number, state, label(by)]);
+    updated_at = now() WHERE id = $1 AND gi_state = 'PENDING'`;
+  const done = await pool.query(sql, [id, number, state, label(by)]);
+  if (done.rowCount !== 1) throw new Problem(HTTP.CONFLICT, "GI_IN_PROGRESS"); // a takeover finished first
   return { gi_number: number, state };
 }
 
