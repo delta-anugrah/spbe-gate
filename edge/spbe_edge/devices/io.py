@@ -6,9 +6,9 @@ the orchestrator."""
 
 import asyncio
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Coroutine
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
@@ -20,13 +20,20 @@ from spbe_edge.topics import (
     BARRIER_STATE,
     LOOP,
     Alert,
+    Barriers,
     BarrierState,
     LoopState,
+    chosen_coils,
 )
 
 POLL_S = 0.1
 DEBOUNCE = timedelta(milliseconds=200)
 log = logging.getLogger(__name__)
+
+
+async def _all(actions: list[Coroutine[Any, Any, None]]) -> None:
+    """Drive the barriers together: two side by side open in the same pulse."""
+    await asyncio.gather(*actions)
 
 
 class LaneIo:
@@ -54,12 +61,14 @@ class LaneIo:
                     tasks.create_task(self._watch())
                 async for cmd in commands:
                     if cmd.action == "open":
-                        await self.open()
+                        await self.open(cmd.which)
                     else:
                         await self.close()
 
-    async def open(self) -> None:
-        await self._drive(self._module.pulse(self._lane.io.barrier_coil, self._pulse_ms), "open")
+    async def open(self, which: Barriers = "both") -> None:
+        coils = chosen_coils(self._lane.io.barrier_coils, which)
+        pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
+        await self._drive(_all(pulses), "open")
 
     async def close(self) -> bool:
         """Close a barrier held open, never onto a vehicle."""
@@ -74,7 +83,8 @@ class LaneIo:
             )
             self._bus.publish(self._lane.id, ALERT, alert)
             return False
-        return await self._drive(self._module.set_coil(self._lane.io.barrier_coil, False), "closed")
+        offs = [self._module.set_coil(c, False) for c in self._lane.io.barrier_coils]
+        return await self._drive(_all(offs), "closed")
 
     async def _drive(self, action: Awaitable[None], after: Literal["open", "closed"]) -> bool:
         try:

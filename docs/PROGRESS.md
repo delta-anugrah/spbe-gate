@@ -81,6 +81,34 @@ Newest first. Every entry follows this format:
 
 - Cloud bpt menerima qty 0 di spbe.kirim sebelum dokumen tanpa jumlah dibuat di gate.
 
+## 2026-12-16 · edge+web · Palang ganda: dua palang per lajur, dibuka per jenis kendaraan (branch feat/palang-ganda)
+
+**1. Result**
+
+- Config lajur `io.barrier_coils: [kiri, kanan]` (1 atau 2 relay; `barrier_coil` lama tetap diterima); satu relay tidak boleh dipakai dua lajur.
+- Tabel `barrier_rules` (migrasi 0014): per jenis kendaraan Keduanya / Kiri saja / Kanan saja, diatur di Developer > Setelan Gate (API GET/PUT /api/barrier-rules, audit `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya.
+- Edge: field `which` di BarrierCmd, controller memilih dari aturan saat palang dibuka (IN dan OUT), `LaneIo` memulse relay terpilih bersamaan.
+- Tab Palang: Buka kiri / Buka kanan / Buka keduanya (`?which=`), 409 `NO_SUCH_BARRIER`; `io_check --open LAJUR --which kiri|kanan|keduanya`.
+- Docs: STATUS.md, SPEC-EDGE.md, SPEC-DATA.md, FLOW-GATE.md, deploy/pc-spbe/README.md.
+
+**2. Tests**
+
+| Check                                        | Result           |
+| -------------------------------------------- | ---------------- |
+| `uv run pytest -q` (edge)                    | pass: 599 passed |
+| `uv run mypy`, `uv run ruff check`           | pass             |
+| `pnpm run lint`, typecheck, prettier         | pass             |
+| `make test-web-db`                           | pass: 128 tests  |
+| Dua palang asli di PC SPBE, layar di browser | belum dites      |
+
+**3. Needs from you**
+
+- [ ] Pasang di pc-spbe-01, isi `barrier_coils`, tes per jenis kendaraan.
+
+**4. Next**
+
+- Tes lintasan OUT dengan dua palang (controller teruji di lajur IN).
+
 ## 2026-12-16 · edge · Driver relay USB HID dan ESP32 WiFi untuk palang (branch feat/io-usb-hid)
 
 **1. Result**

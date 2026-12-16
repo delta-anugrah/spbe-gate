@@ -53,6 +53,24 @@ def test_env_overrides_single_yaml_key(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cfg.site.code == "SPBE-DEMO"  # sibling key still comes from the YAML
 
 
+def _coils(c: dict[str, Any], lane: int, coils: list[int]) -> None:
+    """Give a lane the two-barrier form in place of its old barrier_coil."""
+    io = c["lanes"][lane]["io"]
+    del io["barrier_coil"]
+    io["barrier_coils"] = coils
+
+
+def test_old_and_new_barrier_forms_load() -> None:
+    old = Settings(**example())
+    data = example()
+    _coils(data, 0, [2, 3])
+    new = Settings(**data)
+
+    assert [ln.io.barrier_coils for ln in old.lanes] == [[0], [1]]
+    assert new.lanes[0].io.barrier_coils == [2, 3]
+    assert not hasattr(new.lanes[0].io, "barrier_coil")
+
+
 @pytest.mark.parametrize("content", ["", "- just\n- a list\n"], ids=["empty-file", "list"])
 def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
     path = tmp_path / "config.yaml"
@@ -89,6 +107,13 @@ def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
             "barrier_coil",
             id="two-lanes-one-coil",
         ),
+        pytest.param(lambda c: _coils(c, 1, [2, 0]), "barrier_coil", id="two-barriers-one-taken"),
+        pytest.param(
+            lambda c: c["lanes"][1]["io"].update(barrier_coils=[2]), "not both", id="both-forms"
+        ),
+        pytest.param(lambda c: _coils(c, 1, [2, 2]), "must differ", id="one-coil-twice"),
+        pytest.param(lambda c: _coils(c, 1, [2, 3, 4]), "barrier_coils", id="three-barriers"),
+        pytest.param(lambda c: _coils(c, 1, []), "barrier_coils", id="no-barrier"),
         pytest.param(
             lambda c: c["lanes"][1]["io"].update(loop_input=0),
             "loop_input",

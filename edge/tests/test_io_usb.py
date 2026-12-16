@@ -80,7 +80,7 @@ async def test_a_missing_board_fails(monkeypatch: pytest.MonkeyPatch) -> None:
 
 async def test_a_lane_on_the_board_opens_without_reading_a_loop() -> None:
     clock, bus, relay = FakeClock(T0), Bus(), Recorded()
-    lane = LANE.model_copy(update={"io": LANE.io.model_copy(update={"barrier_coil": 1})})
+    lane = LANE.model_copy(update={"io": LANE.io.model_copy(update={"barrier_coils": [1]})})
     io = LaneIo(lane, relay, PULSE_MS, bus, clock, watch_loop=False)
     with bus.subscribe(LANE.id, BARRIER_STATE) as barrier:
         running = asyncio.create_task(io.run())
