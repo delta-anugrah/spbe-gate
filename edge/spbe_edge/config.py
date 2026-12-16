@@ -76,8 +76,27 @@ class CameraConfig(_Section):
 
 class IoBinding(_Section):
     module: str
-    barrier_coil: NonNegativeInt
+    barrier_coils: list[NonNegativeInt] = Field(min_length=1, max_length=2)  # [left, right]
     loop_input: NonNegativeInt
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_coil_form(cls, data: Any) -> Any:
+        """A config written before the double barrier still loads: `barrier_coil: 0`."""
+        if isinstance(data, dict) and "barrier_coil" in data:
+            if "barrier_coils" in data:
+                raise ValueError("give barrier_coil or barrier_coils, not both")
+            data = {k: v for k, v in data.items() if k != "barrier_coil"} | {
+                "barrier_coils": [data["barrier_coil"]]
+            }
+        return data
+
+    @field_validator("barrier_coils")
+    @classmethod
+    def _distinct_coils(cls, v: list[int]) -> list[int]:
+        if len(set(v)) != len(v):
+            raise ValueError(f"barrier_coils must differ, got {v}")
+        return v
 
 
 def _drop_moved(data: Any, key: str) -> Any:
@@ -111,10 +130,11 @@ class LaneConfig(_Section):
 
 class IoModuleConfig(_Section):
     id: str
-    driver: Literal["modbus_tcp", "sim"]
+    driver: Literal["modbus_tcp", "usb_hid", "esp32_http", "sim"]  # usb_hid: host/port/unit unused
     host: str
     port: Port
-    unit: NonNegativeInt
+    unit: NonNegativeInt  # modbus_tcp only
+    key_env: str | None = None  # esp32_http: the env var holding its key, never the key itself
 
 
 class DevicesConfig(_Section):
@@ -217,7 +237,8 @@ class Settings(BaseSettings):
         _unique("lane id", [lane.id for lane in self.lanes])
         # one lane per antenna/coil/loop: a shared coil would let one lane open another's barrier
         _unique(
-            "lane (module, barrier_coil)", [(ln.io.module, ln.io.barrier_coil) for ln in self.lanes]
+            "lane (module, barrier_coil)",
+            [(ln.io.module, c) for ln in self.lanes for c in ln.io.barrier_coils],
         )
         _unique(
             "lane (module, loop_input)", [(ln.io.module, ln.io.loop_input) for ln in self.lanes]

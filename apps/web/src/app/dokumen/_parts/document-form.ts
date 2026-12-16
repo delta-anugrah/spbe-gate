@@ -69,9 +69,14 @@ export function useSiteDays(start?: string, end?: string) {
   return { from, to, setFrom, setTo, stored, valid, span };
 }
 
+/** A typed quantity the server takes: empty (0, "tanpa jumlah") or a number of 0 or more. */
+export function qtyOk(qty: string): boolean {
+  return Number(qty) >= 0;
+}
+
 /** Every other field filled as the server will take it. */
 function filled(f: { number: string; qty: string; reason: string }) {
-  return f.number.trim() !== "" && Number(f.qty) > 0 && clearReason(f.reason);
+  return f.number.trim() !== "" && qtyOk(f.qty) && clearReason(f.reason);
 }
 
 /** The form's state; the dates start at today on the site's clock; `initial` prefills it (the gate's truck and typed number). */
@@ -98,7 +103,7 @@ export function useDocumentForm(
     number,
     ...(c.spa ? {} : { company_code: c.company }),
     ...(c.vehicle ? { vehicle_plate: c.vehicle.plate } : {}),
-    qty: Number(qty),
+    qty: Number(qty), // empty: 0
     product: c.product,
     valid_from: validFrom, // whole days on the site's clock
     valid_to: validTo,

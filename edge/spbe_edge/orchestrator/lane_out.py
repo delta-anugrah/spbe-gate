@@ -14,6 +14,7 @@ from spbe_edge.orchestrator.lane_in import (
     State,
     VehicleRef,
     VisitRef,
+    doc_amount,
 )
 
 __all__ = ["RECHECKS", "LaneOut", "VisitRef"]
@@ -48,12 +49,12 @@ class LaneOut(LaneIn):
 
     def exit(self, now: datetime, qty: float | None) -> list[Effect]:
         """kg received (skid tank; None: the SPA's, OQ #14) or cylinders filled (agent truck),
-        for the GR / GI."""
+        for the GR / GI. A document with qty 0 ("tanpa jumlah") is not compared."""
         if self.state is not State.EXIT_CHECK:
             return []
-        doc = self.document
-        self.exit_qty = qty if qty is not None or doc is None else doc.qty
-        if self.flow == "DISPATCH" and doc is not None and self.exit_qty != doc.qty:
+        doc_qty = doc_amount(self.document)
+        self.exit_qty = qty if qty is not None else doc_qty
+        if self.flow == "DISPATCH" and doc_qty is not None and self.exit_qty != doc_qty:
             return self._stop(now, "QTY_MISMATCH", State.OPENING)
         return self._go(now, State.OPENING)
 

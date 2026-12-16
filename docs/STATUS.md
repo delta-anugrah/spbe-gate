@@ -8,11 +8,11 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
   Dokumen, Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Kamera ANPR, Palang), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
-- **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP), sinkron ke pusat,
+- **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP, dan relay USB HID atau ESP32 WiFi untuk palang saja), sinkron ke pusat,
   dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
   Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
@@ -103,7 +103,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
-- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP): diganti tombol simulasi di halaman
+- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, atau relay USB HID / ESP32 WiFi untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
 - Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya
@@ -262,10 +262,19 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   untuk Developer; Ganti PIN dan Nonaktifkan tidak ditawarkan pada akun Developer bila yang melihat bukan Developer.
 - Menu Developer (hanya Developer): **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
-  Ubah; kolom Developer dan baris Hak Akses, Peran, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  Ubah; kolom Developer dan baris Hak Akses, Peran, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
+- **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
+  (modul, driver, relay; lajur dua palang "Kiri relay 1 · Kanan relay 3"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol Buka
+  palang (lajur dua palang: Buka kiri, Buka kanan, Buka keduanya): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
+  POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
+- **Palang per jenis kendaraan** (Developer > Setelan Gate, Abel 2026-12-16): lajur boleh punya dua palang
+  berdampingan (`io.barrier_coils: [kiri, kanan]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
+  Keduanya / Kiri saja / Kanan saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
+  `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
+  selalu membuka palangnya.
 - **Setelan Gate** (/developer/setelan-gate, hanya Developer): enam saklar "Cek dokumen SPA / LO" (`doc_check`),
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Alat gate
@@ -320,15 +329,15 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   di-bundle sehingga jalan tanpa internet.
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci:
-  Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul modbus_tcp, tanpa lampu kamera wajah (Cloud merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox` di /api/health). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati (Cloud ikut) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
+  Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul selain sim (modbus_tcp, usb_hid, esp32_http), tanpa lampu kamera wajah (Cloud merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox` di /api/health). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati (Cloud ikut) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.
-- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID dan perusahaan membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya)
+- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID, perusahaan dan dokumen membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya; daftar dokumen cuma Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status, klik membuka detail semua kolom dengan Riwayat, Batalkan, Ubah; baris yang ditekan berwarna sesaat, tanpa sorotan yang tertinggal di layar sentuh)
   dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
   di ponsel tabel bergulir di dalam panelnya. Form tambah dan
   ubah (data master, Proses) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
-  form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian. Tombol modal satu baris
+  form tertutup lewat Batal, tombol X atau Esc saja, klik di luar tidak membuang isian. Semua modal punya kepala yang sama (judul, baris kecil, tombol X; `DialogHead`/`InfoDialog` di `apps/web/src/components/dialog.tsx`), isi panjang bergulir di dalam modal, daftar kosong tampil sebagai kotak ikon + teks redup (`DialogEmpty`), satu tombol sendirian tidak melebar penuh. Tombol modal satu baris
   dibagi rata: Batal merah di kiri, Simpan di kanan (`FormDialog` memegang keduanya); di modal konfirmasi
   yang aksinya merah (hapus, tolak), Batal tetap polos. Semua dropdown memakai panah sendiri yang berjarak
   dari tepi kanan.

@@ -1,7 +1,8 @@
 """The gate lanes for the tablet (SPEC-EDGE §7): each lane's LaneController
 (orchestrator/controller.py) behind HTTP, its snapshot as the answer. A lane on a modbus_tcp IO
-module reads its loop and opens its barrier there; the tablet's arrive/leave stay as the manual
-way (and the only one on a sim module). Tags come from the readers set on the Reader RFID page
+module reads its loop and opens its barrier there; on a usb_hid or esp32_http relay board it only
+opens its barrier there. The tablet's arrive/leave stay as the manual way (and the only one on a
+sim module or a relay board). Tags come from the readers set on the Reader RFID page
 (devices/rfid_readers.py); the tablet can still report one, and the plate if the ANPR misses."""
 
 import asyncio
@@ -20,6 +21,8 @@ from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.devices.finder import follow
 from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io_build import build, has_loop
+from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
@@ -45,8 +48,9 @@ def _epc(raw: str) -> str:
 
 def start_lanes(svc: Services) -> None:
     """A controller per configured lane on the bus, with the face check and the plate read that
-    answer it, and the loop and barrier of a lane on a modbus_tcp IO module (a sim module stays
-    the tablet's arrive/leave); once per process."""
+    answer it, and the loop and barrier of a lane on a modbus_tcp IO module (the barrier only on
+    a usb_hid or esp32_http relay board; a sim module stays the tablet's arrive/leave); once per
+    process."""
     if svc.lanes:
         return
     for lane in svc.cfg.lanes:
@@ -68,15 +72,23 @@ def start_lanes(svc: Services) -> None:
         )
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
-        if mod.driver == "modbus_tcp":  # where the finder last found it, config.yaml is read-only
-            host = svc.finder.host_for(f"{IO_KEY}:{mod.id}", mod.host)
-            svc.io[mod.id] = ModbusTcpIoModule(host, mod.port, mod.unit)
-    if svc.io:
-        jobs.append(follow(svc.finder, svc.io, IO_KEY))
+        if (built := build(mod)) is not None:
+            if isinstance(
+                built, ModbusTcpIoModule
+            ):  # where the finder last found it; config.yaml is read-only
+                built.host = svc.finder.host_for(f"{IO_KEY}:{mod.id}", mod.host)
+            svc.io[mod.id] = built
+            if isinstance(built, Esp32HttpRelay):
+                jobs.append(built.watch())
+    # shortcut: only Modbus modules are followed by MAC; esp32_http keeps its configured host
+    modbus = {k: v for k, v in svc.io.items() if isinstance(v, ModbusTcpIoModule)}
+    if modbus:
+        jobs.append(follow(svc.finder, modbus, IO_KEY))
     pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
-            jobs.append(LaneIo(lane, module, pulse_ms, svc.bus, svc.clock).run())
+            loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
+            jobs.append(LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop).run())
     svc.tasks.extend(asyncio.create_task(job) for job in jobs)
 
 

@@ -24,6 +24,8 @@ lanes:
     face_camera: { url: tablet, driver: tablet }
     # barrier_coil: relay (coil) yang di-pulse untuk buka palang; loop_input: discrete input loop
     # detector (nyala = ada kendaraan). Nomor alamat Modbus mulai 0 (relay "DO0"/"Relay 1" = 0).
+    # Dua palang berdampingan: ganti barrier_coil dengan
+    # barrier_coils: [1, 3]  # kiri, kanan
     io: { module: io-1, barrier_coil: 0, loop_input: 0 }
     face_required: true
   - id: OUT-1
@@ -38,7 +40,7 @@ devices:
   # modbus_tcp: edge baca loop dan pulse palang sendiri (cek dulu: python -m spbe_edge.devices.io_check).
   # sim: tanpa modul IO, loop dilapor manual dari halaman Gate (tombol Kendaraan datang/lewat). unit = Modbus unit/slave id.
   io_modules:
-    - { id: io-1, driver: modbus_tcp, host: 10.10.1.6, port: 502, unit: 1 } # driver: sim untuk dev
+    - { id: io-1, driver: modbus_tcp, host: 10.10.1.6, port: 502, unit: 1 } # driver: sim untuk dev; usb_hid = relay USB; esp32_http = relay WiFi ESP32 (README deploy/pc-spbe)
 
 timeouts:
   identify_s: 6

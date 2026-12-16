@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { Dialog } from "@/components/dialog";
+import { DialogEmpty, InfoDialog } from "@/components/dialog";
 import type { NoticeText } from "@/components/notice";
 import { type Company, type CompanyDetail as Detail, edge } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -42,7 +42,7 @@ function Vehicles({ list }: { list: Detail["vehicle_list"] }) {
     <section>
       <h3>{t("detailVehicles", { count: list.length })}</h3>
       {list.length === 0 ? (
-        <p className="muted">{t("detailNoVehicles")}</p>
+        <DialogEmpty text={t("detailNoVehicles")} />
       ) : (
         <ul className="detail-list">
           {list.map((v) => (
@@ -67,7 +67,7 @@ function Crews({ list }: { list: Detail["crew_list"] }) {
     <section>
       <h3>{t("detailCrews", { count: list.length })}</h3>
       {list.length === 0 ? (
-        <p className="muted">{t("detailNoCrews")}</p>
+        <DialogEmpty text={t("detailNoCrews")} />
       ) : (
         <ul className="detail-list">
           {list.map((c) => (
@@ -87,24 +87,17 @@ export function CompanyDetail(props: DetailProps) {
   const { company, onClose } = props;
   const t = useTranslations("companies");
   const kinds = useTranslations("companyKind");
-  const titleId = useId();
   const detail = useDetail(props);
+  const sub = (
+    <>
+      <span className="epc">{company.code}</span> · {kinds(company.kind)} ·{" "}
+      {t("detailDocuments", { count: company.documents })}
+    </>
+  );
   return (
-    <Dialog titleId={titleId} onClose={onClose}>
-      <div className="modal-body">
-        <h2 id={titleId}>{company.name}</h2>
-        <p className="muted">
-          <span className="epc">{company.code}</span> · {kinds(company.kind)} ·{" "}
-          {t("detailDocuments", { count: company.documents })}
-        </p>
-        {detail && <Vehicles list={detail.vehicle_list} />}
-        {detail && <Crews list={detail.crew_list} />}
-        <div className="modal-actions">
-          <button type="button" onClick={onClose}>
-            {t("close")}
-          </button>
-        </div>
-      </div>
-    </Dialog>
+    <InfoDialog title={company.name} sub={sub} onClose={onClose}>
+      {detail && <Vehicles list={detail.vehicle_list} />}
+      {detail && <Crews list={detail.crew_list} />}
+    </InfoDialog>
   );
 }

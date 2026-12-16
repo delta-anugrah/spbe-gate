@@ -39,11 +39,11 @@ Status lengkap per fitur: [docs/STATUS.md](docs/STATUS.md).
 
 ## Arsitektur singkat
 
-| Lapis     | Isi                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------- |
-| Lapangan  | Kamera plat (RTSP), reader RFID UHF, loop detector dan palang (modul IO Modbus TCP), tablet gate keeper |
-| PC SPBE   | `edge/` (Python, proses gate), `apps/web` (Next.js, tampilan tablet), PostgreSQL lokal, agen-lokasi     |
-| Cloud BPT | bptauto menerima data dari agen-lokasi; `central/` di repo ini baru kerangka                            |
+| Lapis     | Isi                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lapangan  | Kamera plat (RTSP), reader RFID UHF, loop detector dan palang (modul IO Modbus TCP, atau relay USB HID / ESP32 WiFi untuk palang saja), tablet gate keeper |
+| PC SPBE   | `edge/` (Python, proses gate), `apps/web` (Next.js, tampilan tablet), PostgreSQL lokal, agen-lokasi                                                        |
+| Cloud BPT | bptauto menerima data dari agen-lokasi; `central/` di repo ini baru kerangka                                                                               |
 
 Tech stack: Next.js 16 + TypeScript (web), Python 3.11 + FastAPI + SQLAlchemy 2 + Alembic (edge), PostgreSQL,
 model ONNX (YuNet, SFace, MiniFASNet) untuk wajah. Penjelasan lengkap dan alasan desainnya:

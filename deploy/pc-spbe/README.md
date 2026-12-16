@@ -38,7 +38,7 @@ with the default in square brackets.
      default (Abel 2026-12-14): the gate keeper's tablet sends its front camera's frames to the edge (`driver:
 tablet`, see "Tablet camera and HTTPS" below). An RTSP URL must start with `rtsp://` and gets the same TCP check
      (port 554 unless the URL names one).
-3. Check: the server and a plain summary per lane (barrier and loop, plate camera, face camera; camera
+3. Check: the server and a plain summary per lane (barrier and loop, both relays of a lane with two barriers as `relay 1+3`, plate camera, face camera; camera
    passwords hidden), then "Ya, pasang sekarang" / "Batal".
 4. Install: agen-lokasi, then spbe-gate.
 
@@ -142,7 +142,9 @@ the barrier and reads one discrete input (function 02) for the loop detector.
 2. In `/etc/spbe-gate/config.yaml`: the module under `devices.io_modules` with `driver: modbus_tcp`, its `host`,
    `port` (502) and `unit`; per lane `io: { module: <id>, barrier_coil: <relay>, loop_input: <input> }`. Numbers are
    Modbus addresses from 0: a module whose labels start at 1 ("Relay 1", "DI1") means 0. The relay is pulsed for
-   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself.
+   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself. Two
+   barriers side by side: `barrier_coils: [<left>, <right>]` instead, which ones open per vehicle type is set in
+   Developer > Setelan Gate.
 3. Check it before trucks come (`spbe-edge` may keep running; stand on or drive over the loop while `--watch` runs):
 
    ```bash
@@ -158,19 +160,59 @@ While the module is unreachable the tablet's header shows a red dot and its menu
 the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
 IO module keeps `driver: sim`: the lane is then driven by hand only.
 
+## Barrier on a USB relay board (no loop)
+
+A USB HID relay board (VID 16c0, PID 05df, "USBRelay1/2/4/8", Linux `hidraw`) plugged into the PC SPBE can open the
+barrier instead. It has no inputs, so the lane has no loop: the gate keeper taps Kendaraan datang / lewat on the
+tablet, as with `driver: sim`.
+
+1. Wire the barrier controller's "open" contact to a relay channel (NO/COM) and plug the board into the PC SPBE.
+   The installer's udev rule (`/etc/udev/rules.d/70-spbe-relay-usb.rules`) lets `spbegate` use it; a board plugged
+   in before that rule existed needs unplugging once.
+2. In `/etc/spbe-gate/config.yaml`: `- { id: relay-usb, driver: usb_hid, host: usb, port: 1, unit: 1 }` under
+   `devices.io_modules` (`host`, `port` and `unit` are unused) and per lane `io: { module: relay-usb,
+barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts from 1, as printed on the board.
+   Only the first board found is used.
+3. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
+   (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Buka palang. Two barriers
+   (`barrier_coils`) and `io_check --which`: see the ESP32 section below.
+
+## Barrier on an ESP32 WiFi relay board (no loop)
+
+An ESP32 relay board (4 relays) on the PC SPBE's hotspot can open the barrier instead. The edge calls
+`POST http://<host>:<port>/cmd` with the form field `c=pulse <relay> <barrier_pulse_ms>`; the ESP32 turns the relay off itself, so a WiFi
+drop halfway never leaves the barrier open. Like the USB board it has no inputs: the gate keeper taps Kendaraan
+datang / lewat on the tablet.
+
+1. Give the ESP32 a fixed address on the hotspot (set in its firmware, or reserved on the hotspot): the config
+   names it.
+2. If its firmware checks a key, put it in `/etc/spbe-gate/edge.env` as `SPBE_RELAY_KEY=<key>` (0600 root; the installer keeps it when run again); the edge
+   sends it in the `X-Key` header. Without a key the edge logs a warning on start. The key travels in plain HTTP, so anyone who
+   knows the WiFi password can capture it: keep that password to the PC SPBE and the tablets (an HMAC of each command
+   instead of a fixed key needs a firmware change). Without a key, anyone on the gate WiFi, a tablet included, can open the barrier.
+3. In `/etc/spbe-gate/config.yaml`: `- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0,
+key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `key_env` out for no key) and per
+   lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }`. A lane with two
+   barriers side by side lists both relays, left first: `barrier_coils: [1, 3]`; which of them opens for each vehicle
+   type is set in Developer > Setelan Gate (both by default).
+   Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
+4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
+   (two barriers: add `--which kiri`, `kanan` or `keduanya`, the default), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
+   (`1000` = relay 1 on) and has the Buka palang button.
+
 ## What it sets up
 
-| Where                                     | What                                                                                                                                                                                                                               |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                                            |
-| `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                                      |
-| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (127.0.0.1:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                                                  |
-| `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                                          |
-| PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere                                                                                                                                             |
-| `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG`, `SPBE_EVIDENCE__DIR` |
-| `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                                                 |
-| `/etc/spbe-gate/serah-token`              | 0600 `spbegate`, a copy of agen-lokasi's `/etc/perta-pas/serah-token` for the hand-off and the Aktivasi PC screen; run the installer again after rotating it                                                                       |
-| `/var/lib/spbe-gate/data`                 | QC signatures; `frames/`: the evidence photos (plate and face per pass, deleted after 90 days; face photos need a DPIA before the pilot)                                                                                           |
+| Where                                     | What                                                                                                                                                                                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                                                                                             |
+| `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                                                                                       |
+| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (127.0.0.1:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                                                                                                   |
+| `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                                                                                           |
+| PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere; restarted 5 s after a crash (drop-in `postgresql@.service.d/spbe-restart.conf`)                                                                                                             |
+| `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG`, `SPBE_EVIDENCE__DIR`; by hand `SPBE_RELAY_KEY` (optional, esp32_http) |
+| `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                                                                                                  |
+| `/etc/spbe-gate/serah-token`              | 0600 `spbegate`, a copy of agen-lokasi's `/etc/perta-pas/serah-token` for the hand-off and the Aktivasi PC screen; run the installer again after rotating it                                                                                                                        |
+| `/var/lib/spbe-gate/data`                 | QC signatures; `frames/`: the evidence photos (plate and face per pass, deleted after 90 days; face photos need a DPIA before the pilot)                                                                                                                                            |
 
 The Site and lanes come from `python -m spbe_edge.provision` (edge/spbe_edge/provision.py): a rerun updates the Site,
 soft-deletes a lane taken out of the config and restores one put back; a DB holding another SPBE is refused, and so is

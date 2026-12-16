@@ -160,12 +160,21 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
+    // tab Palang: each lane's barrier relay, and one click of it to try it (no truck check)
+    code: "palang",
+    menu: PERANGKAT,
+    pages: [PERANGKAT],
+    read: [/^\/api\/io\/barriers$/],
+    write: [/^\/api\/io\/barriers\/[^/]+\/open$/],
+    developerOnly: true,
+  },
+  {
     code: "setelan-gate",
     menu: "/developer/setelan-gate",
     pages: ["/developer/setelan-gate"],
-    // the gate switches and the pages switched off (Halaman)
-    read: [/^\/api\/(gate|page)-settings$/],
-    write: [/^\/api\/(gate|page)-settings$/],
+    // the gate switches, the pages switched off (Halaman) and which barrier opens per vehicle type
+    read: [/^\/api\/(gate|page)-settings$/, /^\/api\/barrier-rules$/],
+    write: [/^\/api\/(gate|page)-settings$/, /^\/api\/barrier-rules$/],
     developerOnly: true,
   },
   {

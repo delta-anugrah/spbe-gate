@@ -61,6 +61,116 @@ Newest first. Every entry follows this format:
 - BIOS password + USB boot off, LUKS with TPM: per-PC steps in the install template.
 - esp32_http relay into the finder once PR #66 is merged.
 
+## 2026-12-16 · web, edge · Detail dokumen dalam modal, modal seragam (branch feat/detail-dokumen-modal)
+
+**1. Result**
+
+- Daftar dokumen ringkas (Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status); klik baris membuka detail semua kolom dengan Riwayat, Batalkan, Ubah. Menu ⋯ tetap (ditambah "Lihat detail").
+- Sorotan biru terbelah saat baris disentuh hilang: hover hanya untuk mouse, baris yang ditekan berwarna sesaat (kartu utuh di layar sempit).
+- Semua modal: kepala judul + X (`DialogHead`), `InfoDialog` untuk detail/riwayat, kosong = `DialogEmpty`, satu tombol tidak melebar penuh, isi panjang bergulir.
+- Riwayat: "Jumlah: 0" tampil "Tanpa jumlah"; checklist truk agen tidak menanyakan jumlah tabung untuk LO tanpa jumlah (edge `cargo_asked`).
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-DATA.md.
+
+**2. Tests**
+
+| Check              | Result                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `make check`       | fail: 1, tes ssrf rebind (sudah gagal di dev), sisanya pass |
+| `make test-web-db` | pass: 128                                                   |
+| `make test-edge`   | pass: 587                                                   |
+| `make e2e`         | pass: 53                                                    |
+
+**3. Needed from you**
+
+- Coba di tablet: sentuh baris dokumen, modal detail, Riwayat.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-16 · edge, web · Dokumen SPA/LO tanpa jumlah (branch feat/dokumen-tanpa-jumlah)
+
+**1. Result**
+
+- qty 0 pada dokumen = "tanpa jumlah": tarikan cloud tetap diterima, lajur OUT tidak memberi `QTY_MISMATCH`, GR/GI tanpa `qty_document`/`variance`, skid tank tanpa angka tidak membuat GR 0 kg.
+- Web: tampil "Tanpa jumlah" (detail gate, daftar dokumen), label checklist/keluar tanpa angka LO/SPA; form buat/ubah dokumen boleh kosong (disimpan 0).
+- Docs: SPEC-DATA, SPEC-EDGE §4.2, SPEC-SYNC-BPT.
+
+**2. Tests**
+
+| Check                  | Result                                           |
+| ---------------------- | ------------------------------------------------ |
+| `make test-edge`       | pass: 574 passed, 11 skipped                     |
+| `make test-web-db`     | pass: 128                                        |
+| `make test`            | fail: 1, tes ssrf rebind (tidak disentuh, lokal) |
+| `make web-build`, lint | pass                                             |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Cloud bpt menerima qty 0 di spbe.kirim sebelum dokumen tanpa jumlah dibuat di gate.
+
+## 2026-12-16 · edge+web · Palang ganda: dua palang per lajur, dibuka per jenis kendaraan (branch feat/palang-ganda)
+
+**1. Result**
+
+- Config lajur `io.barrier_coils: [kiri, kanan]` (1 atau 2 relay; `barrier_coil` lama tetap diterima); satu relay tidak boleh dipakai dua lajur.
+- Tabel `barrier_rules` (migrasi 0014): per jenis kendaraan Keduanya / Kiri saja / Kanan saja, diatur di Developer > Setelan Gate (API GET/PUT /api/barrier-rules, audit `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya.
+- Edge: field `which` di BarrierCmd, controller memilih dari aturan saat palang dibuka (IN dan OUT), `LaneIo` memulse relay terpilih bersamaan.
+- Tab Palang: Buka kiri / Buka kanan / Buka keduanya (`?which=`), 409 `NO_SUCH_BARRIER`; `io_check --open LAJUR --which kiri|kanan|keduanya`.
+- Docs: STATUS.md, SPEC-EDGE.md, SPEC-DATA.md, FLOW-GATE.md, deploy/pc-spbe/README.md.
+
+**2. Tests**
+
+| Check                                        | Result           |
+| -------------------------------------------- | ---------------- |
+| `uv run pytest -q` (edge)                    | pass: 599 passed |
+| `uv run mypy`, `uv run ruff check`           | pass             |
+| `pnpm run lint`, typecheck, prettier         | pass             |
+| `make test-web-db`                           | pass: 128 tests  |
+| Dua palang asli di PC SPBE, layar di browser | belum dites      |
+
+**3. Needs from you**
+
+- [ ] Pasang di pc-spbe-01, isi `barrier_coils`, tes per jenis kendaraan.
+
+**4. Next**
+
+- Tes lintasan OUT dengan dua palang (controller teruji di lajur IN).
+
+## 2026-12-16 · edge · Driver relay USB HID dan ESP32 WiFi untuk palang (branch feat/io-usb-hid)
+
+**1. Result**
+
+- `driver: usb_hid` (`edge/spbe_edge/devices/io_usb.py`): papan relay USB HID 16c0:05df (Vicki) membuka palang dengan pulse `barrier_pulse_ms` (500 ms) lewat Linux hidraw; channel dari 1; tanpa input, jadi loop tetap datang/lewat dari tablet.
+- `driver: esp32_http` (`edge/spbe_edge/devices/io_esp32.py`): papan relay ESP32 Vicki lewat WiFi, `POST /cmd` form `c=pulse <relay> <ms>` (ESP32 sendiri yang mematikan relay), kunci opsional di header `X-Key` dari env var `key_env`, status ditanya tiap 5 s; tab Palang menampilkan relay 1-4.
+- `LaneIo(watch_loop=False)` untuk lajur di usb_hid dan esp32_http; GET /api/health dan `io_check --open` ikut usb_hid dan esp32_http.
+- `deploy/pc-spbe/install.sh` menulis udev rule 70-spbe-relay-usb.rules supaya `spbegate` boleh memakai relay.
+- Developer > Perangkat, tab Palang (fitur `palang`, Developer saja): relay tiap lajur, statusnya, dan tombol Buka palang (pulse 500 ms tanpa cek truk; `GET /api/io/barriers`, `POST /api/io/barriers/{lane}/open`, dicatat di log edge dengan id petugas).
+- Docs: deploy/pc-spbe/README.md, SPEC-EDGE.md, STATUS.md, DEVELOPMENT.md, TASKS.md, TODO.md, config.example.yaml.
+
+**2. Tests**
+
+| Check                                                | Result                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| `uv run pytest -q` (edge)                            | pass: 472 passed, 11 skipped                                                |
+| `uv run mypy`, `uv run ruff check`                   | pass                                                                        |
+| `pnpm run lint`, `pnpm --dir apps/web run typecheck` | pass                                                                        |
+| `pnpm exec vitest run`                               | 396 pass, 1 gagal: ssrf.test.ts (DNS lokal, gagal juga tanpa perubahan ini) |
+| Tab Palang di browser, papan relay asli di PC SPBE   | belum dites                                                                 |
+
+**3. Needs from you**
+
+- [ ] Colok relay ke PC SPBE, isi config, jalankan `io_check --open IN-1`.
+- [ ] Vicki: upload perintah pulse, tambah API key (header `X-Key`), kunci IP ESP32.
+
+**4. Next**
+
+- Pilihan "Relay USB" di menu `deploy/pc-spbe/pasang.sh` kalau relay ini dipakai di lapangan.
+
 ## 2026-12-16 · web · Baris kamera Gate, kartu driver cocok, dropdown kosong (PR #63, #64, T-67)
 
 **1. Result**

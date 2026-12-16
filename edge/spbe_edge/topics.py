@@ -50,10 +50,21 @@ class FaceResult(_Event):
     live_score: float
 
 
+Barriers = Literal["both", "left", "right"]  # which of a lane's barriers; barrier_rules' values
+
+
 class BarrierCmd(_Payload):
     event_id: uuid.UUID = Field(default_factory=uuid7)
     action: Literal["open", "close"]
     reason: str
+    which: Barriers = "both"  # open only; a one-barrier lane opens its only one
+
+
+def chosen_coils(coils: list[int], which: Barriers) -> list[int]:
+    """The coils to pulse: a one-barrier lane always its only coil; else left, right or both."""
+    if len(coils) == 1 or which == "both":
+        return coils
+    return [coils[0] if which == "left" else coils[1]]
 
 
 class BarrierState(_Payload):
@@ -113,7 +124,7 @@ class LaneSnapshot(_Payload):
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
     # the optional checks this attempt runs (gate_settings): the tablet hides the steps left out
     doc_check: bool = True
-    cargo_check: bool = True  # the checklist asks for the seal / cylinder count too
+    cargo_check: bool = True  # the checklist asks the seal / cylinders too (LO qty 0: no)
     exit_check: bool = True
     kir_check: bool = True  # an expired KIR holds the vehicle
 

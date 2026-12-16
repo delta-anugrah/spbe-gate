@@ -15,7 +15,7 @@ import cv2
 import httpx
 import pytest
 from helpers import ListSource, Scripted, textured
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_outbox import sent
 
@@ -26,9 +26,11 @@ from spbe_edge.api.deps import Services
 from spbe_edge.clock import SystemClock
 from spbe_edge.config import EvidenceConfig, load_config
 from spbe_edge.db import models as m
+from spbe_edge.db import repo
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.orchestrator import controller
+from spbe_edge.topics import Barriers
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 
@@ -794,3 +796,43 @@ async def test_an_idle_lane_shows_the_switches_as_they_are_now(
     off = (await gate.http.get("/api/lanes/OUT-1")).json()
 
     assert (on["state"], on["exit_check"], off["exit_check"]) == ("IDLE", True, False)
+
+
+@pytest.mark.parametrize(
+    ("rule", "which"),
+    [("left", "left"), (None, "both"), ("unreadable", "both")],
+    ids=["rule-left", "no-row-both", "read-failure-both"],
+)
+async def test_the_barrier_opens_by_the_vehicle_types_rule(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch, rule: str | None, which: str
+) -> None:
+    """A two-barrier lane opens what the Developer set for the vehicle type; no rule, or rules
+    that cannot be read, open both, and the pass is recorded all the same."""
+    if rule == "unreadable":  # a real DB error inside the pass's transaction
+
+        async def broken(s: AsyncSession) -> dict[str, str]:
+            await s.execute(text("SELECT * FROM no_such_table"))
+            return {}
+
+        monkeypatch.setattr(repo, "barrier_rules", broken)
+    elif rule is not None:
+        async with gate.db() as s, s.begin():
+            s.add(m.BarrierRule(vehicle_type="AGENT_TRUCK", barriers=rule))
+    opened: list[str] = []
+    real = controller.LaneController._open_barrier
+
+    def spy(self: controller.LaneController, why: str, w: Barriers) -> None:
+        opened.append(w)
+        real(self, why, w)
+
+    monkeypatch.setattr(controller.LaneController, "_open_barrier", spy)
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
+    await gate.until("CHECKLIST")
+    passing = await gate.post("checklist", {"apd_ok": True, "qty_ok": True, "notes": NOTE})
+
+    assert (passing["state"], opened) == ("PASSING", [which])
+    async with gate.db() as s:
+        assert await s.scalar(select(m.Visit)) is not None

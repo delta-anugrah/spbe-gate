@@ -2,6 +2,7 @@ import { ERROR_CODES } from "@spbe-gate/core";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { FEATURES } from "../lib/features";
 import { MESSAGES } from "./messages";
 
 type Tree = { [key: string]: string | Tree };
@@ -46,6 +47,14 @@ describe("messages", () => {
         expect(messages.errors, `${locale}: ${code}`).toHaveProperty([code]);
       }
       expect(messages.errors, locale).toHaveProperty(["generic"]);
+    }
+  });
+
+  it("every feature has a name (Hak Akses lists them all)", () => {
+    for (const [locale, messages] of locales) {
+      for (const { code } of FEATURES) {
+        expect(messages.features, `${locale}: ${code}`).toHaveProperty([code]);
+      }
     }
   });
 

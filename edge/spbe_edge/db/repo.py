@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from spbe_edge.db.models import (
     GATE_SWITCHES,
     AnprCamera,
+    BarrierRule,
     Crew,
     CrewVehicleLink,
     Document,
@@ -165,3 +166,9 @@ async def gate_switches(s: AsyncSession) -> dict[str, bool]:
     """The optional gate checks the Developer switched on; a missing row is off."""
     on = set(await s.scalars(select(GateSetting.key).where(GateSetting.enabled)))
     return {key: key in on for key in GATE_SWITCHES}
+
+
+async def barrier_rules(s: AsyncSession) -> dict[str, str]:
+    """Which barriers open per vehicle type, as the Developer set them; a missing type is both."""
+    rows = await s.execute(select(BarrierRule.vehicle_type, BarrierRule.barriers))
+    return {vehicle_type: barriers for vehicle_type, barriers in rows}
