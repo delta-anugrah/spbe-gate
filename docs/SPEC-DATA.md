@@ -92,7 +92,7 @@ terkirim ditandai terkirim, jadi tidak pernah keluar dari PC. `visits` membawa `
 
 ## Retensi
 
-- frames/ JPEG: 90 hari (config). `gate_events`: 2 tahun di pusat, 90 hari di edge.
+- Foto bukti lintasan (plat, wajah) di folder `SPBE_EVIDENCE__DIR` (installer: data/frames): 90 hari (`SPBE_EVIDENCE__RETENTION_DAYS`); tanpa folder tidak disimpan. `gate_events`: 2 tahun di pusat, 90 hari di edge.
 - `face_templates`: hapus saat crew `status=INACTIVE` > 30 hari atau consent dicabut.
 
 ## Seed dev (`edge/tests/fixtures/seed_basic.yaml`)

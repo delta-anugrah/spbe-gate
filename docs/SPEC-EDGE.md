@@ -70,6 +70,12 @@ face:
   min_face_px: 80
   max_yaw_deg: 30
   min_blur_laplacian: 60.0
+
+evidence: # foto bukti per lintasan (T-66)
+  dir: null # installer: /var/lib/spbe-gate/data/frames; null = tidak disimpan
+  retention_days: 90
+  max_width: 640
+  quality: 70 # 30-95
   match_threshold: 0.363 # cosine, tuning di lapangan
   live_threshold: 0.80
   window_frames: 7
@@ -95,7 +101,7 @@ Prefix: `lane/{lane}/`
 | `state`       | orchestrator | snapshot lane (lihat §4.4), sama dengan jawaban GET /lanes/{lane}; nilai terakhir disimpan untuk subscriber baru                                                                             |
 | `alert`       | orchestrator | `{event_id, ts, code, message, severity}`                                                                                                                                                    |
 
-`frame_ref` = path relatif file JPEG di data/frames/YYYY/MM/DD/ (retensi default 90 hari).
+`frame_ref` belum diisi: foto bukti dicari dari attempt lewat GET `/lanes/{lane}/photo/{attempt}/{plate,face}.jpg` (§4).
 
 ---
 
@@ -307,8 +313,7 @@ Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya di
   "document": { "type": "SPA", "number": "SPA-2026-000123", "qty": 15000, "uom": "KG" },
   "face": { "crew": null, "score": null },
   "hold": null,
-  "flags": ["ANPR_MISS"],
-  "frames": { "anpr": "frames/…jpg", "face": "frames/…jpg" }
+  "flags": ["ANPR_MISS"]
 }
 ```
 
@@ -395,7 +400,7 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
   skor cosine max per kandidat.
 - Keputusan saat `window_frames` frame valid terkumpul (sliding):
   `MATCH` jika kandidat sama menang ≥ `min_votes` dengan skor ≥ threshold DAN median live ≥ `live_threshold`.
-- Simpan 1 frame terbaik (JPEG, blur wajah TIDAK perlu karena ini bukti akses) ke frames/.
+- Simpan satu foto bukti wajah (JPEG terkompres, lebar 640, kualitas 70, tanpa blur karena ini bukti akses), sekali per attempt (§4 route photo).
 
 ### 6.4 Enrollment (enroll.py, guide.py)
 

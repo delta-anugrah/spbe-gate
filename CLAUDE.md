@@ -54,7 +54,7 @@ Baca dulu: `docs/ARCHITECTURE.md` (sistem), `docs/TASKS.md` (kerjakan HANYA mile
 1. **Lisensi**: dependency produksi hanya yang aman komersial:
    - ✅ OpenCV (YuNet, SFace), onnxruntime, MiniFASNet (Silent-Face, Apache-2.0), PaddleOCR, YOLOX
    - ❌ JANGAN masukkan `ultralytics` (AGPL) atau model pretrained `insightface` ke dependency produksi. Boleh hanya di `tools/benchmark/` sebagai optional extra `[benchmark]`.
-2. **Data wajah** = data biometrik (UU 27/2022 PDP). Simpan **embedding terenkripsi** (AES-256-GCM, key dari env `FACE_TEMPLATE_KEY`), bukan foto mentah. Foto enrollment dihapus setelah embedding dibuat kecuali `face.keep_enrollment_photos: true`. Jangan log embedding atau foto wajah.
+2. **Data wajah** = data biometrik (UU 27/2022 PDP). Simpan **embedding terenkripsi** (AES-256-GCM, key dari env `FACE_TEMPLATE_KEY`), bukan foto mentah. Foto enrollment dihapus setelah embedding dibuat kecuali `face.keep_enrollment_photos: true`. Jangan log embedding atau foto wajah. Pengecualian: satu foto bukti wajah per lintasan saat cocok (T-66, 90 hari, wajib DPIA sebelum pilot).
 3. **Safety palang**: palang tidak boleh menutup saat loop detector `occupied`. Logic ini ada di orchestrator DAN dicek ulang di driver IO.
 4. Edge harus **tetap jalan offline** dari pusat (cache master data + outbox).
 5. Jangan ubah spec di `docs/` diam-diam. Kalau spec ambigu atau salah, tulis pertanyaan di `docs/OPEN_QUESTIONS.md` dan pilih asumsi paling aman, sebutkan di ringkasan.
