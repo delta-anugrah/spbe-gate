@@ -290,16 +290,18 @@ class LaneController:
 
         await self.act(lambda m, now: m.override(now, action, reason), check, save)
 
-    async def cancel_visit(self, reason: str, user_id: uuid.UUID | None = None) -> None:
+    async def cancel_visit(
+        self, visit_id: uuid.UUID, reason: str, user_id: uuid.UUID | None = None
+    ) -> None:
         """Lane IN: the gate keeper closes the visit of the vehicle shown inside (it left without
         lane OUT, or a test pass), so its tag starts a pass again. Its document stays as it is:
         a status is never lowered (contract 4.8)."""
-        shown = self._shown_inside()
-        if shown is None:
-            raise Refused(409, "NO_VEHICLE_INSIDE")
 
         async def save(s: AsyncSession) -> None:
-            visit = await s.get(Visit, shown.visit_id, with_for_update=True)
+            shown = self._shown_inside()  # read under the lane's lock, as the tablet confirmed it
+            if shown is None or shown.visit_id != visit_id:  # another tag read since: not that one
+                raise Refused(409, "NO_VEHICLE_INSIDE")
+            visit = await s.get(Visit, visit_id, with_for_update=True)
             if visit is None or visit.state != "IN_SITE" or visit.deleted_at is not None:
                 raise Refused(409, "VISIT_NOT_OPEN")
             _, lane_id = await self._db_ids(s)

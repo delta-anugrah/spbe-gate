@@ -552,13 +552,17 @@ async def test_a_tag_of_a_truck_still_inside_shows_it_and_a_cancel_lets_it_in_ag
 ) -> None:
     user = await _gate_keeper(gate)
     visit_id = await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})
-    refused = await gate.http.post("/api/lanes/IN-1/cancel-visit", json={"reason": "uji ulang tag"})
+    url, vid = "/api/lanes/IN-1/cancel-visit", str(visit_id)
+    refused = await gate.http.post(url, json={"visit_id": vid, "reason": "uji ulang tag"})
 
     shown = await gate.post("rfid", {"epc": TRUCK_TAG})  # its visit is open: no pass starts
-    short = await gate.http.post("/api/lanes/IN-1/cancel-visit", json={"reason": "uji"})
+    short = await gate.http.post(url, json={"visit_id": vid, "reason": "uji"})
+    other = await gate.http.post(
+        url, json={"visit_id": str(uuid.uuid4()), "reason": "uji ulang tag"}
+    )
     r = await gate.http.post(
-        "/api/lanes/IN-1/cancel-visit",
-        json={"reason": "uji ulang tag di gate"},
+        url,
+        json={"visit_id": vid, "reason": "uji ulang tag di gate"},
         headers={"x-staff-id": str(user.id)},
     )
     again = await gate.post("rfid", {"epc": TRUCK_TAG})
@@ -567,6 +571,7 @@ async def test_a_tag_of_a_truck_still_inside_shows_it_and_a_cancel_lets_it_in_ag
     assert (shown["state"], shown["inside"]["plate"]) == ("IDLE", "D 8123 ABC")
     assert shown["inside"]["visit_id"] == str(visit_id)
     assert short.status_code == 422
+    assert other.status_code == 409  # not the visit shown: nothing cancelled
     assert r.status_code == 200, r.text
     assert r.json()["inside"] is None
     assert (again["state"], again["inside"]) == ("IDENTIFYING", None)

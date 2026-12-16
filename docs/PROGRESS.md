@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · edge+web · Tag truk yang masih di dalam: tampil dan bisa dibatalkan (PR #83, #84)
+
+**1. Result**
+
+- Lajur IN: tag kendaraan dengan kunjungan IN_SITE tetap tidak memulai lintasan, tapi snapshot membawa `inside {visit_id, plate, gate_in_at}` 30 detik dan tablet menampilkannya (`inside-box.tsx`).
+- `POST /api/lanes/{lane}/cancel-visit {visit_id, reason}`: kunjungan CANCELLED + flag CANCELLED_AT_GATE, `gate_events` OVERRIDE `cancel_visit`; visit_id harus yang sedang tampil (409 bila tag lain terbaca di antaranya). Dokumen tidak diturunkan (kontrak 4.8).
+- Docs: SPEC-EDGE.md, SPEC-DATA.md, STATUS.md, FLOW-GATE.md, PROGRESS.md.
+
+**2. Tests**
+
+| Check                                      | Result                                                        |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`              | pass: 650 passed, 11 skipped (PR #83)                         |
+| `uv run pytest -q tests/test_api_lanes.py` | pass: 32 passed (PR #84)                                      |
+| `pnpm run typecheck`, `make web-build`     | pass                                                          |
+| `pnpm exec vitest run`                     | 1 fail: `packages/core` ssrf.test.ts, sama di dev (DNS lokal) |
+
+**3. Needed from you**
+
+- [ ] Tes di tablet: tag truk yang masih di dalam, Batalkan kunjungan, tag lagi.
+
+**4. Next**
+
+- Tampilkan kunjungan yang masih di dalam di halaman Proses dengan tombol yang sama.
+
 ## 2026-12-16 · web · Tombol "Tarik sekarang" dan daftar Dokumen refresh sendiri (branch feat/tarik-sekarang)
 
 **1. Result**

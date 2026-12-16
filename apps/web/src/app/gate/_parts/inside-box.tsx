@@ -11,8 +11,11 @@ import type { Run } from "./run";
 
 const REASON_MIN = 10;
 
-const cancelVisit = (laneId: string, reason: string) =>
-  call<Lane>(`/lanes/${encodeURIComponent(laneId)}/cancel-visit`, send("POST", { reason }));
+const cancelVisit = (laneId: string, visitId: string, reason: string) =>
+  call<Lane>(
+    `/lanes/${encodeURIComponent(laneId)}/cancel-visit`,
+    send("POST", { visit_id: visitId, reason }),
+  );
 
 /** Lane IN, idle: a tag of a vehicle still recorded inside starts no pass; the gate keeper may cancel that visit, with a reason, so it can come in again. */
 export function InsideBox({
@@ -37,7 +40,7 @@ export function InsideBox({
       confirmLabel: t("cancelVisit"),
       danger: true,
     });
-    if (reason) await run(() => cancelVisit(laneId, reason));
+    if (reason) await run(() => cancelVisit(laneId, inside.visit_id, reason));
   }
 
   return (
