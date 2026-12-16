@@ -235,7 +235,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses (dua ini tertutup selama saklarnya mati), Logbook (lihat),
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
-- Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 5 menit; PIN benar menghapus hitungan kodenya.
+- Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 1 menit; PIN benar menghapus hitungan kodenya.
 - API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
   Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
@@ -279,7 +279,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 ### Akun dan tampilan
 
 - Akun (/akun/, dibuka dari nama petugas di header): profil (kode, nama, peran), tampilan, dan ganti PIN
-  sendiri (PIN lama dicek, PIN baru dua kali; 5 percobaan per 5 menit).
+  sendiri (PIN lama dicek, PIN baru dua kali; 5 percobaan per 1 menit).
+- Isian PIN (masuk, Akun, Tambah petugas dengan Ulangi PIN, Ganti PIN petugas) punya tombol mata Lihat/Sembunyikan
+  PIN (`apps/web/src/components/pin-input.tsx`, Abel 2026-12-16).
 - Dipasang sebagai aplikasi (PWA) di tablet: layar penuh, splash PERTA PAS sekitar 3 detik saat dibuka (tidak muncul lagi tiap pindah halaman), latar
   tidak ikut tergulir (`apps/web/src/app/manifest.ts`, `apps/web/src/components/splash.tsx`).
 - Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
@@ -302,7 +304,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   di-bundle sehingga jalan tanpa internet.
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci:
-  database, kamera wajah, Palang & loop, Kamera plat dan RFID (tiga terakhir hanya bila ada yang diset), lalu Cloud setelah aktivasi (merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox` di /api/health). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati (Cloud ikut) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
+  Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul modbus_tcp, tanpa lampu kamera wajah (Cloud merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox` di /api/health). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati (Cloud ikut) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.

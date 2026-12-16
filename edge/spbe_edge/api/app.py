@@ -54,7 +54,8 @@ async def health(svc: Svc) -> dict[str, object]:
         if lane.face_camera is not None
     }
     io = {mod_id: module.ok for mod_id, module in svc.io.items()}  # modbus_tcp modules only
-    rfid = {r.code: r.connected for r in svc.rfid.status()}  # the running readers; sim: True
+    # the running real readers; a sim reader is left out, so the light shows "simulasi"
+    rfid = {r.code: r.connected for r in svc.rfid.status() if svc.rfid.sim(r.code) is None}
     anpr = svc.anpr_cameras.health()  # the Kamera ANPR page's cameras
     up = db_ok and all(io.values()) and all(rfid.values()) and all(anpr.values())
     status = "ok" if up else "degraded"

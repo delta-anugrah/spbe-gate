@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { FormPanel } from "@/components/form-panel";
 import { Notice, type NoticeText } from "@/components/notice";
+import { PinInput } from "@/components/pin-input";
 import { edge } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
@@ -37,10 +38,8 @@ function LoginFields({ busy }: { busy: boolean }) {
         aria-label={t("code")}
         required
       />
-      <input
-        type="password"
+      <PinInput
         name="pin"
-        inputMode="numeric"
         autoComplete="off"
         placeholder={t("pin")}
         aria-label={t("pin")}

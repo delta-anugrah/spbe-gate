@@ -56,11 +56,11 @@ async def test_a_tag_put_on_a_sim_reader_shows_in_its_reads(
     assert [(r["epc"], r["antenna"], r["count"]) for r in reader["reads"]] == [(DESK_EPC, 4, 1)]
 
 
-async def test_health_lists_each_reader_and_one_not_connected_degrades_it(
+async def test_health_lists_each_real_reader_and_one_not_connected_degrades_it(
     edge: tuple[httpx.AsyncClient, Services], db: Sessions
 ) -> None:
     http, svc = edge
-    await _reader(db)  # sim: always connected
+    await _reader(db)  # sim: left out, so the web shows its light red, "simulasi"
     async with db() as s:  # a UHF reader nobody answers for (port 1 refuses)
         s.add(m.RfidReader(code="RFID-002", name="Off", driver="uhf_tcp", host="127.0.0.1", port=1))
         await s.commit()
@@ -68,7 +68,7 @@ async def test_health_lists_each_reader_and_one_not_connected_degrades_it(
 
     health = (await http.get("/api/health")).json()
 
-    assert health["rfid"] == {"RFID-001": True, "RFID-002": False}
+    assert health["rfid"] == {"RFID-002": False}
     assert health["status"] == "degraded"
 
 

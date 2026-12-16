@@ -107,33 +107,36 @@ export function useHealth(): Health | null | undefined {
 }
 
 type Light = {
-  key: "database" | "faceCamera" | "ioModule" | "plateCamera" | "rfidReader" | "cloud";
+  key: "database" | "ioModule" | "plateCamera" | "rfidReader" | "cloud";
   ok: boolean;
+  simulated?: boolean; // no real device set up: red, "simulasi"
+  inactive?: boolean; // cloud before activation: red, "Belum aktivasi"
   down?: string[]; // the codes of the devices that are down
   unsent?: number; // cloud: the events still waiting
 };
 
 const CLOUD_LATE_S = 300; // an event waiting longer: agen-lokasi or the link to the cloud is stuck
 
-// What waits for the BPT Auto cloud; none before activation, when nothing is sent yet.
-function cloud(health: Health | null | undefined): Light | null {
+// What waits for the BPT Auto cloud; red before activation, when nothing is sent yet.
+function cloud(health: Health | null | undefined): Light {
   const outbox = health?.outbox;
-  if (!outbox) return null;
+  if (!outbox) return { key: "cloud", ok: false, inactive: !!health };
   const ok = outbox.pending === 0 || (outbox.oldest_age_s ?? 0) < CLOUD_LATE_S;
   return { key: "cloud", ok, unsent: outbox.pending };
 }
 
-// One light per device kind; one with nothing configured is left out.
+// Database, RFID, plate camera, cloud always (no face light: the tablet camera is live only on a face view)
 function lights(health: Health | null | undefined): Light[] {
-  const io = Object.values(health?.io ?? {}); // empty: no modbus_tcp module, nothing to show
-  const plates = devices(health?.anpr);
-  const readers = devices(health?.rfid);
-  const all: (Light | false | null)[] = [
+  const io = Object.values(health?.io ?? {});
+  const device = (key: "plateCamera" | "rfidReader", byCode?: Record<string, boolean>): Light => {
+    const set = devices(byCode);
+    return set ? { key, ...set } : { key, ok: false, simulated: !!health };
+  };
+  const all: (Light | false)[] = [
     { key: "database", ok: health?.db === true },
-    { key: "faceCamera", ok: !!health && Object.values(health.cameras).every(Boolean) },
+    device("rfidReader", health?.rfid),
+    device("plateCamera", health?.anpr),
     io.length > 0 && { key: "ioModule", ok: io.every(Boolean) },
-    plates && { key: "plateCamera", ...plates },
-    readers && { key: "rfidReader", ...readers },
     cloud(health),
   ];
   return all.filter((l): l is Light => !!l);
@@ -143,6 +146,8 @@ function lights(health: Health | null | undefined): Light[] {
 export function DeviceStatuses({ health }: { health: Health | null | undefined }) {
   const t = useTranslations("shell");
   const state = (l: Light) => {
+    if (l.simulated) return t("simulated");
+    if (l.inactive) return t("noSite");
     if (l.unsent !== undefined) return t("unsent", { count: l.unsent });
     if (l.down?.length) return t("downWhich", { codes: l.down.join(", ") });
     return t("down");

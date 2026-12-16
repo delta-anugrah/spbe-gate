@@ -30,7 +30,7 @@ describe("signing in", () => {
     ]);
   });
 
-  it("stops a code after 5 wrong PINs in 5 minutes, the right PIN too", async () => {
+  it("stops a code after 5 wrong PINs in 1 minute, the right PIN too", async () => {
     const staff = await newStaff("GATE_KEEPER", PIN);
     for (let i = 0; i < CODE_FAILS; i += 1)
       await refusal(signIn(db(), { code: staff.code, pin: WRONG }));
