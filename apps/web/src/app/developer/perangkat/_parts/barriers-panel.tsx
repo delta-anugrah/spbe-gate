@@ -5,14 +5,21 @@ import { useCallback, useEffect, useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { Notice, type NoticeText, ok } from "@/components/notice";
-import { barrier, type BarrierMove, type BarrierRelay } from "@/lib/barrier";
+import {
+  barrier,
+  type BarrierMove,
+  type BarrierPortal,
+  type BarrierRelay,
+  portalNumber,
+  portals,
+} from "@/lib/barrier";
 import type { BarrierChoice } from "@/lib/barrier-rules";
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
 
 const COLUMNS = ["lane", "relay", "status"] as const;
-const VALUE: Record<(typeof COLUMNS)[number], (r: BarrierRelay) => string | number> = {
-  lane: (r) => r.lane,
+const VALUE: Record<(typeof COLUMNS)[number], (r: BarrierPortal) => string | number> = {
+  lane: (r) => r.lanes.join(" "),
   relay: (r) => `${r.module} ${[...r.coils, ...r.close_coils].join(" ")}`,
   status: (r) => state(r),
 };
@@ -41,7 +48,7 @@ function state(r: BarrierRelay): "sim" | "ok" | "down" {
 
 const key = (lane: string, a: Action) => `${lane}/${a.move}/${a.which}`;
 
-/** "naik 1, turun 2" on a one-barrier lane, "Kiri: naik 1, turun 2 · Kanan: naik 3, turun 4" on a two-barrier one. */
+/** "naik 1, turun 2" on a one-barrier lane, "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4" on a two-barrier one. */
 function RelayText({ r }: { r: BarrierRelay }) {
   const t = useTranslations("barriers");
   const side = (i: number) => {
@@ -57,13 +64,26 @@ function RelayText({ r }: { r: BarrierRelay }) {
   );
 }
 
+/** "IN-1", or "Gate 1 (masuk & keluar)" for a portal IN-1 and OUT-1 share. */
+function PortalName({ lanes }: { lanes: string[] }) {
+  const t = useTranslations("barriers");
+  const n = portalNumber(lanes);
+  if (lanes.length === 1 || n === null) return <strong>{lanes.join(" & ")}</strong>;
+  return (
+    <>
+      <strong>{t("shared", { n })}</strong>
+      <div className="muted">{lanes.join(", ")}</div>
+    </>
+  );
+}
+
 interface RowProps {
-  r: BarrierRelay;
+  r: BarrierPortal;
   busy: string | null;
   onMove: (a: Action) => void;
 }
 
-/** A lane's relays, whether its module answers, and its buttons (none to click on a sim module). */
+/** A lane's (or a shared portal's) relays, whether its module answers, and its buttons (none to click on a sim module). */
 function BarrierRow({ r, busy, onMove }: RowProps) {
   const t = useTranslations("barriers");
   const actions = (r.coils[1] === undefined ? ONE : TWO).filter(
@@ -72,7 +92,7 @@ function BarrierRow({ r, busy, onMove }: RowProps) {
   return (
     <tr>
       <td>
-        <strong>{r.lane}</strong>
+        <PortalName lanes={r.lanes} />
       </td>
       <td>
         {t(`drivers.${r.driver}`)} · {r.module} · <RelayText r={r} />
@@ -100,27 +120,31 @@ function BarrierRow({ r, busy, onMove }: RowProps) {
 export function BarriersPanel() {
   const t = useTranslations("barriers");
   const { errorText } = useReasonText();
-  const [relays, setRelays] = useState<BarrierRelay[]>([]);
+  const [relays, setRelays] = useState<BarrierPortal[]>([]);
   const [notice, setNotice] = useState<NoticeText>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
-  const reload = useCallback(() => barrier.list().then(setRelays).catch(onError), [onError]);
+  const reload = useCallback(
+    () => barrier.list().then(portals).then(setRelays).catch(onError),
+    [onError],
+  );
   const table = useTable(relays, {
     columns: COLUMNS,
     label: (c) => t(`col.${c}`),
     value: VALUE,
-    text: (r) => [r.lane, r.module].join(" "),
+    text: (r) => [...r.lanes, r.module].join(" "),
   });
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  async function move(lane: string, a: Action) {
-    setBusy(key(lane, a));
+  // a shared portal is driven through its first lane: the relays are the same
+  async function move(r: BarrierPortal, a: Action) {
+    setBusy(key(r.lane, a));
     try {
-      await barrier.move(lane, a.move, a.which);
-      setNotice(ok(t(a.move === "open" ? "opened" : "closed", { lane })));
+      await barrier.move(r.lane, a.move, a.which);
+      setNotice(ok(t(a.move === "open" ? "opened" : "closed", { lane: r.lanes.join(" & ") })));
     } catch (e) {
       onError(e);
     } finally {
@@ -140,7 +164,7 @@ export function BarriersPanel() {
         empty={relays.length === 0 ? t("empty") : null}
       >
         {table.rows.map((r) => (
-          <BarrierRow key={r.lane} r={r} busy={busy} onMove={(a) => void move(r.lane, a)} />
+          <BarrierRow key={r.lane} r={r} busy={busy} onMove={(a) => void move(r, a)} />
         ))}
       </DataTable>
     </>

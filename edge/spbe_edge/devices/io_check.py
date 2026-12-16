@@ -4,7 +4,7 @@ before trucks come, on the PC SPBE (a relay board has no loop: --open and --clos
     python -m spbe_edge.devices.io_check                 # each lane's loop, once
     python -m spbe_edge.devices.io_check --watch         # the loops every 0.5 s, until Ctrl+C
     python -m spbe_edge.devices.io_check --open IN-1     # pulse IN-1's barrier relays once
-    python -m spbe_edge.devices.io_check --open IN-1 --which kiri   # only its left barrier
+    python -m spbe_edge.devices.io_check --open IN-1 --which 1   # only barrier 1 (relay left)
     python -m spbe_edge.devices.io_check --close IN-1    # pulse its lowering relays (close_coils)
 
 The config is SPBE_CONFIG's file (the edge's own), else config.yaml; --config names another."""
@@ -20,7 +20,14 @@ from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
 from spbe_edge.topics import Barriers, chosen_coils
 
-WHICH: dict[str, Barriers] = {"kiri": "left", "kanan": "right", "keduanya": "both"}
+# Palang 1 / Palang 2 as the screens name them; kiri/kanan stay as old aliases
+WHICH: dict[str, Barriers] = {
+    "1": "left",
+    "2": "right",
+    "keduanya": "both",
+    "kiri": "left",
+    "kanan": "right",
+}
 
 
 async def check(
@@ -93,7 +100,7 @@ async def _press(
         print(f"Lajur {lane_id} tidak ada, atau IO module-nya sim.")
         return None
     if which == "right" and len(lane.io.barrier_coils) == 1:
-        print(f"{lane.id}: lajur ini hanya punya satu palang, tidak ada palang kanan.")
+        print(f"{lane.id}: lajur ini hanya punya satu palang, tidak ada palang 2.")
         return None
     if close and not lane.io.close_coils:
         print(f"{lane.id}: lajur ini tidak punya relay turun (close_coils), palang turun sendiri.")
@@ -128,7 +135,7 @@ def main() -> None:
         "--which",
         choices=list(WHICH),
         default="keduanya",
-        help="palang mana yang di-pulse dengan --open atau --close (bawaan: keduanya)",
+        help="palang mana yang di-pulse dengan --open atau --close: 1, 2 atau keduanya (bawaan)",
     )
     p.add_argument("--watch", action="store_true", help="baca loop terus tiap 0,5 detik")
     args = p.parse_args()
