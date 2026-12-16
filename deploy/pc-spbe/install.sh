@@ -211,6 +211,8 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
   printf '%s\n' "${@:2}" > "$isi"
   install -m 0600 -o root -g root "$isi" "$1"
 }
+# set by hand for an esp32_http relay (deploy/pc-spbe/README.md): kept across reruns
+RELAY_KEY="$(nilai "$ETC/edge.env" SPBE_RELAY_KEY)"
 tulis_edge_env() {
   tulis_env "$ETC/edge.env" \
     "SPBE_CONFIG=$ETC/config.yaml" \
@@ -218,7 +220,8 @@ tulis_edge_env() {
     "SPBE_DB__URL=postgresql+asyncpg://$USER_SVC@/$DB?host=/var/run/postgresql" \
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
     "SPBE_EVIDENCE__DIR=$DATA/data/frames" \
-    "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}"
+    "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}" \
+    ${RELAY_KEY:+"SPBE_RELAY_KEY=$RELAY_KEY"}
 }
 tulis_edge_env
 # .versi: written by bundle.sh, whose copy has no .git
@@ -254,6 +257,10 @@ langkah "Site dan lajur"
 
 # ---------- services ----------
 langkah "Layanan"
+# a usb_hid barrier relay (16c0:05df) is root-only by default; the edge runs as $USER_SVC
+printf 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="05df", GROUP="%s", MODE="0660"\n' \
+  "$USER_SVC" > /etc/udev/rules.d/70-spbe-relay-usb.rules
+udevadm control --reload && udevadm trigger --subsystem-match=hidraw || true
 install -m 0644 "$SUMBER/deploy/pc-spbe/spbe-edge.service" "$SUMBER/deploy/pc-spbe/spbe-web.service" \
   "$SUMBER/deploy/pc-spbe/spbe-tls.service" /etc/systemd/system/
 systemctl daemon-reload

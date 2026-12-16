@@ -160,6 +160,15 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
+    // tab Palang: each lane's barrier relay, and one click of it to try it (no truck check)
+    code: "palang",
+    menu: PERANGKAT,
+    pages: [PERANGKAT],
+    read: [/^\/api\/io\/barriers$/],
+    write: [/^\/api\/io\/barriers\/[^/]+\/open$/],
+    developerOnly: true,
+  },
+  {
     code: "setelan-gate",
     menu: "/developer/setelan-gate",
     pages: ["/developer/setelan-gate"],

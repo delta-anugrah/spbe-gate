@@ -105,6 +105,7 @@
     "tag-rfid": "Tag RFID",
     "reader-rfid": "Reader RFID",
     "kamera-anpr": "Kamera ANPR",
+    "palang": "Palang",
     "setelan-gate": "Setelan Gate",
     "aktivasi-pc": "Aktivasi PC"
   },
@@ -127,11 +128,37 @@
   },
   "devicesPage": {
     "title": "Perangkat",
-    "subtitle": "Reader RFID dan kamera ANPR yang dipakai edge",
+    "subtitle": "Reader RFID, kamera ANPR dan relay palang yang dipakai edge",
     "tabs": {
       "rfid": "Reader RFID",
-      "anpr": "Kamera ANPR"
+      "anpr": "Kamera ANPR",
+      "barrier": "Palang"
     }
+  },
+  "barriers": {
+    "subtitle": "Relay palang tiap lajur dari config edge. Tombol Buka palang menyalakan relay sebentar (seperti menekan tombol) tanpa cek truk, jadi pastikan jalur kosong.",
+    "listTitle": "Relay palang",
+    "count": "{count} lajur",
+    "empty": "Belum ada lajur di config edge.",
+    "col": {
+      "lane": "Lajur",
+      "relay": "Relay",
+      "status": "Status"
+    },
+    "drivers": {
+      "modbus_tcp": "Modbus TCP",
+      "usb_hid": "Relay USB",
+      "esp32_http": "Relay WiFi ESP32",
+      "sim": "Simulasi"
+    },
+    "channel": "channel {n}",
+    "relays": "Relay 1-4: {states} (1 = nyala)",
+    "ok": "Tersambung",
+    "down": "Tidak tersambung",
+    "sim": "Simulasi",
+    "open": "Buka palang",
+    "opening": "Membuka...",
+    "opened": "Palang {lane} dibuka."
   },
   "camera": {
     "camera": "Kamera",
@@ -501,7 +528,10 @@
     "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik",
     "ANPR_CAMERA_NOT_FOUND": "Kamera ANPR tidak ditemukan",
     "LANE_HAS_CAMERA": "Lajur ini sudah punya kamera ANPR",
-    "DETECTING": "Mendeteksi..."
+    "DETECTING": "Mendeteksi...",
+    "NO_LANE": "Lajur tidak ada di config edge",
+    "NO_RELAY": "Lajur ini memakai IO simulasi, tidak ada relay",
+    "RELAY_FAILED": "Relay gagal: {error}"
   },
   "check": {
     "title": "Uji Face ID Driver",

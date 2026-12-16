@@ -199,7 +199,7 @@ export const VIEWS = [
     href: "/developer/perangkat",
     group: "developer",
     feature: "reader-rfid",
-    also: ["kamera-anpr"],
+    also: ["kamera-anpr", "palang"],
     icon: (
       <>
         <rect x="3" y="8" width="18" height="10" rx="2" />

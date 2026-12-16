@@ -29,6 +29,36 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · edge · Driver relay USB HID dan ESP32 WiFi untuk palang (branch feat/io-usb-hid)
+
+**1. Result**
+
+- `driver: usb_hid` (`edge/spbe_edge/devices/io_usb.py`): papan relay USB HID 16c0:05df (Vicki) membuka palang dengan pulse `barrier_pulse_ms` (500 ms) lewat Linux hidraw; channel dari 1; tanpa input, jadi loop tetap datang/lewat dari tablet.
+- `driver: esp32_http` (`edge/spbe_edge/devices/io_esp32.py`): papan relay ESP32 Vicki lewat WiFi, `POST /cmd` form `c=pulse <relay> <ms>` (ESP32 sendiri yang mematikan relay), kunci opsional di header `X-Key` dari env var `key_env`, status ditanya tiap 5 s; tab Palang menampilkan relay 1-4.
+- `LaneIo(watch_loop=False)` untuk lajur di usb_hid dan esp32_http; GET /api/health dan `io_check --open` ikut usb_hid dan esp32_http.
+- `deploy/pc-spbe/install.sh` menulis udev rule 70-spbe-relay-usb.rules supaya `spbegate` boleh memakai relay.
+- Developer > Perangkat, tab Palang (fitur `palang`, Developer saja): relay tiap lajur, statusnya, dan tombol Buka palang (pulse 500 ms tanpa cek truk; `GET /api/io/barriers`, `POST /api/io/barriers/{lane}/open`, dicatat di log edge dengan id petugas).
+- Docs: deploy/pc-spbe/README.md, SPEC-EDGE.md, STATUS.md, DEVELOPMENT.md, TASKS.md, TODO.md, config.example.yaml.
+
+**2. Tests**
+
+| Check                                                | Result                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| `uv run pytest -q` (edge)                            | pass: 472 passed, 11 skipped                                                |
+| `uv run mypy`, `uv run ruff check`                   | pass                                                                        |
+| `pnpm run lint`, `pnpm --dir apps/web run typecheck` | pass                                                                        |
+| `pnpm exec vitest run`                               | 396 pass, 1 gagal: ssrf.test.ts (DNS lokal, gagal juga tanpa perubahan ini) |
+| Tab Palang di browser, papan relay asli di PC SPBE   | belum dites                                                                 |
+
+**3. Needs from you**
+
+- [ ] Colok relay ke PC SPBE, isi config, jalankan `io_check --open IN-1`.
+- [ ] Vicki: upload perintah pulse, tambah API key (header `X-Key`), kunci IP ESP32.
+
+**4. Next**
+
+- Pilihan "Relay USB" di menu `deploy/pc-spbe/pasang.sh` kalau relay ini dipakai di lapangan.
+
 ## 2026-12-16 · web · Baris kamera Gate, kartu driver cocok, dropdown kosong (PR #63, #64, T-67)
 
 **1. Result**

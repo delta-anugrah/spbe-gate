@@ -111,10 +111,11 @@ class LaneConfig(_Section):
 
 class IoModuleConfig(_Section):
     id: str
-    driver: Literal["modbus_tcp", "sim"]
+    driver: Literal["modbus_tcp", "usb_hid", "esp32_http", "sim"]  # usb_hid: host/port/unit unused
     host: str
     port: Port
-    unit: NonNegativeInt
+    unit: NonNegativeInt  # modbus_tcp only
+    key_env: str | None = None  # esp32_http: the env var holding its key, never the key itself
 
 
 class DevicesConfig(_Section):
