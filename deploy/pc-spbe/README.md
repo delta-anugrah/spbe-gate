@@ -309,9 +309,11 @@ The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunc
   reverse-path filtering (`/etc/sysctl.d/60-spbe-gate.conf`, `rp_filter` 1 on every card) drops a packet that claims a
   hotspot address but comes in on the LAN cable. Outgoing stays open: cameras, RFID readers and IO modules are all
   called by the PC. Rules others added stay.
-- **SSH**: `/etc/ssh/sshd_config.d/10-spbe-gate.conf` refuses root, and refuses passwords once some user has a key in
-  `~/.ssh/authorized_keys`. Without a key passwords stay allowed (else the team is locked out) and `cek.sh` fails on
-  it: `ssh-copy-id` from the office, then run the installer again.
+- **SSH**: the team's public keys in `deploy/pc-spbe/ssh-tim.pub` (one per line; today the office Windows laptop) are
+  added to the installing user's `~/.ssh/authorized_keys`. `/etc/ssh/sshd_config.d/10-spbe-gate.conf` then refuses
+  root and passwords: only a laptop with a listed key gets in over SSH. Lose that laptop and the PC is reachable only
+  at its keyboard, so add a second key (another team laptop) to `ssh-tim.pub`. A key leaves the PCs only when it is
+  removed from the file and the installer runs again on each PC (by hand from `authorized_keys` until then).
 - **Power button and Ctrl+Alt+Del** do nothing (logind and system.conf drop-ins, `ctrl-alt-del.target` masked). A
   long press on the power button still cuts the power.
 - **GRUB**: a password (typed at the install, at least 12 characters, kept at the office, never on the PC) for editing

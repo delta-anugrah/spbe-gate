@@ -28,8 +28,8 @@ On site: modem -> one LAN cable -> switch; the PC and every device on that switc
 
 1. Get an activation code just before installing: the cloud's Bengkel page, section PC SPBE, **Tambah PC SPBE**, pick
    the SPBE, **Buat kode**. It works once, for 30 minutes.
-2. Copy setup-pc-spbe.run to the PC (USB or scp). The PC needs internet during the install. Put the team's SSH key on
-   it first (`ssh-copy-id`): the installer turns SSH passwords off only when a key is there.
+2. Copy setup-pc-spbe.run to the PC (USB or scp). The PC needs internet during the install. The installer adds the
+   team's SSH keys (`deploy/pc-spbe/ssh-tim.pub`) and turns SSH passwords off: afterwards log in from the office laptop.
 3. Run `sudo bash setup-pc-spbe.run` and answer the menus: server (default), lanes, then per lane the
    IO module ("Belum ada alat (simulasi)" when absent), the plate camera, and the face camera ("Kamera tablet" is the
    default). Confirm with "Ya, pasang sekarang".
@@ -99,7 +99,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   address (10.42.0.37 on pc-spbe-01).
 - The tablet reaches nothing after the install: with a hotspot the gate opens only on the hotspot, so the tablet
   must be on SPBE-GATE-<KODE>, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again to get the hotspot.
-- `deploy/pc-spbe/cek.sh` says "ssh login sandi masih boleh": no SSH key yet; `ssh-copy-id` it, then run the installer again.
+- `deploy/pc-spbe/cek.sh` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was added; run it again with `sudo`.
 
 - The tablet reaches nothing through the Mac: the Mac's Wi-Fi address changed (check `ipconfig getifaddr en0`); put
   the new one in the drop-in and restart `spbe-tls`.
