@@ -237,6 +237,9 @@ The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunc
   a boot entry or opening GRUB's console, so `init=/bin/bash` no longer gives a root shell; the normal entries boot
   without it (`--unrestricted` in `/etc/grub.d/10_linux`) and the recovery entries are gone. Without a terminal it
   is skipped and `cek.sh` fails on it. If a Linux entry would still ask for the password, it puts everything back.
+  A grub-common upgrade that restores `10_linux` leaves the PC bootable without the password (`01_spbe-gate` emits
+  nothing then) until the next apt run, whose hook `/usr/local/sbin/spbe-grub-pulih` (`/etc/apt/apt.conf.d/99spbe-grub`)
+  puts `--unrestricted` back and runs `update-grub`.
 
 Not done by the installer (by hand, per PC): a BIOS password with USB boot off (else a USB stick bypasses all of the
 above), disk encryption (LUKS with TPM, needs a reinstall; until then a removed disk exposes the faces and

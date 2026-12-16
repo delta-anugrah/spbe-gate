@@ -79,6 +79,8 @@ def test_networks_to_sweep() -> None:
              "addr_info": [{"family": "inet", "local": "192.168.4.9", "prefixlen": 22}]},
             {"ifname": "enp3s0", "link_type": "ether",
              "addr_info": [{"family": "inet", "local": "172.16.9.30", "prefixlen": 16}]},
+            {"ifname": "wlp4s0", "link_type": "ether",
+             "addr_info": [{"family": "inet", "local": "10.42.0.1", "prefixlen": 24}]},
             {"ifname": "wg0", "link_type": "none",
              "addr_info": [{"family": "inet", "local": "100.64.0.5", "prefixlen": 10}]},
         ]
@@ -155,6 +157,17 @@ async def test_relocate_waits_30_s_then_finds_only_the_learned_mac() -> None:
     net.table[NEW] = MAC_A
     assert await finder.relocate("rfid:R1", OLD) == NEW  # found without a new sweep (rate limit)
     assert net.sweeps == 1
+
+
+async def test_a_device_is_never_followed_onto_the_tablet_hotspot() -> None:
+    net, clock = FakeNet({OLD: MAC_A}), FakeClock(T0)
+    finder = _finder(net, clock)
+    finder.learn("rfid:R1", OLD)
+    await finder.relocate("rfid:R1", OLD)
+    await clock.advance(31)
+
+    net.table = {"10.42.0.150": MAC_A}  # a tablet spoofing the reader's MAC
+    assert await finder.relocate("rfid:R1", OLD) is None
 
 
 async def test_an_unknown_mac_never_sweeps() -> None:

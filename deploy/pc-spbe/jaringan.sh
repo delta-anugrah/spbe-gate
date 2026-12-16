@@ -60,6 +60,7 @@ BARU=""
 if [ ! -f "$HOSTAPD" ]; then
   SANDI="$(python3 -c 'import secrets; print(secrets.token_urlsafe(9))')"
   BARU="SPBE-GATE-$KODE"
+  install -m 0600 /dev/null "$HOSTAPD"  # 0600 before the password is in it
   printf '%s\n' "interface=$WIFI" driver=nl80211 "ssid=$BARU" country_code=ID hw_mode=g channel=6 ieee80211n=1 \
     wpa=2 wpa_key_mgmt=WPA-PSK rsn_pairwise=CCMP "wpa_passphrase=$SANDI" > "$HOSTAPD"
 fi

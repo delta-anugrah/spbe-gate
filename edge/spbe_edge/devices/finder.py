@@ -14,7 +14,7 @@ import tempfile
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from ipaddress import IPv4Interface, IPv4Network
+from ipaddress import IPv4Address, IPv4Interface, IPv4Network
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -35,6 +35,9 @@ DISCARD_PORT = 9
 FOLLOW_S = 5.0  # how often follow() checks the IO modules
 MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 NO_MAC = "00:00:00:00:00:00"
+# the tablet hotspot (deploy/pc-spbe/jaringan.sh): anyone with its Wi-Fi password is there, so a
+# device is never followed onto it (a spoofed MAC would pull a camera's RTSP login to a tablet)
+HOTSPOT = IPv4Network("10.42.0.0/24")
 
 
 def parse_arp(text: str) -> dict[str, str]:
@@ -91,7 +94,7 @@ def sweep_networks(addrs: Iterable[IPv4Interface]) -> list[IPv4Network]:
         if a.ip.is_loopback:
             continue
         net = a.network if a.network.prefixlen >= WIDEST else IPv4Interface(f"{a.ip}/24").network
-        if net not in out:
+        if net not in out and not net.overlaps(HOTSPOT):
             out.append(net)
     return out
 
@@ -168,10 +171,10 @@ class Finder:
             if self._swept_at is None or now - self._swept_at >= SWEEP_EVERY:
                 self._swept_at = now  # first: a sweep that fails is not tried again at once
                 await self._sweep(await self._addresses())
-        found = sorted(ip for ip, m in self._arp().items() if m == mac and ip != host)
+        found = self._at(mac, host)
         if len(found) > 1:  # one is where it is now, the rest addresses it had moments ago
             await asyncio.sleep(RECHECK_S)
-            found = sorted(ip for ip, m in self._arp().items() if m == mac and ip != host)
+            found = self._at(mac, host)
         if len(found) != 1:  # none, or still more than one: guessing could open the wrong barrier
             return None
         new = found[0]
@@ -182,6 +185,13 @@ class Finder:
         self._down.pop(key, None)
         self._save()
         return new
+
+    def _at(self, mac: str, host: str) -> list[str]:
+        return sorted(
+            ip
+            for ip, m in self._arp().items()
+            if m == mac and ip != host and IPv4Address(ip) not in HOTSPOT
+        )
 
     def host_for(self, key: str, configured: str) -> str:
         """Where a device set in a read-only file was last found: its configured host unless it

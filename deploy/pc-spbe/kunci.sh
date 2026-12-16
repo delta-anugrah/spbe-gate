@@ -118,3 +118,18 @@ else
     echo "Sandi GRUB terpasang; menu recovery dihapus."
   fi
 fi
+if [ -f "$GRUB_SANDI" ]; then
+  # after every apt run: a grub-common upgrade that put back 10_linux gets --unrestricted again,
+  # so the password returns instead of staying off (01_spbe-gate fails open in between)
+  cat > /usr/local/sbin/spbe-grub-pulih <<'PULIH'
+#!/bin/sh
+L=/etc/grub.d/10_linux
+[ -f /etc/grub.d/01_spbe-gate ] || exit 0
+grep -q -- --unrestricted "$L" && exit 0
+sed -i 's/^\(CLASS="--class gnu-linux --class gnu --class os\)"$/\1 --unrestricted"/' "$L"
+grep -q -- --unrestricted "$L" && update-grub >/dev/null 2>&1
+exit 0
+PULIH
+  chmod 0755 /usr/local/sbin/spbe-grub-pulih
+  printf 'DPkg::Post-Invoke { "/usr/local/sbin/spbe-grub-pulih || true"; };\n' > /etc/apt/apt.conf.d/99spbe-grub
+fi

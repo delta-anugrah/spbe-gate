@@ -191,7 +191,8 @@ modul IO `modbus_tcp`; driver sim, kamera file/tablet/webcam tidak.
   permintaan Modbus terakhir dijawab) dicatat MAC-nya dari tabel tetangga kernel (`/proc/net/arp`).
 - **Mencari**: perangkat yang MAC-nya sudah dikenal dan tidak menjawab ≥ 30 s memicu sapuan: satu datagram
   UDP kecil ke port 9 setiap alamat di jaringan PC sendiri (antarmuka Ethernet/Wi-Fi dari `ip -j addr`,
-  tanpa lo dan VPN; prefix /22 atau lebih sempit disapu utuh, lebih lebar hanya /24 di sekitar alamat PC),
+  tanpa lo, VPN dan hotspot tablet 10.42.0.0/24; prefix /22 atau lebih sempit disapu utuh, lebih lebar hanya /24
+  di sekitar alamat PC; alat tidak pernah diikuti ke alamat hotspot, karena siapa pun yang tahu sandi Wi-Fi ada di sana),
   64 per 0,1 s, lalu tunggu 1,5 s dan baca `/proc/net/arp`. Tanpa hak root. Maksimal satu sapuan per 60 s
   untuk semua perangkat; selama semua perangkat menjawab tidak ada sapuan.
 - **Pindah**: hanya ke IP lain yang MAC-nya sama persis dengan yang dipelajari; tiap pindah dicatat WARNING
