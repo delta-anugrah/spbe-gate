@@ -126,6 +126,6 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   ).toBeVisible();
   await expect(dialog).toContainText(L.barrierOpen);
   await expect(dialog).toContainText(L.barrierClose);
-  await dialog.getByRole("button", { name: L.close }).click();
+  await dialog.getByRole("button", { name: TEXT.modal.close }).click();
   await expect(dialog).toHaveCount(0);
 });

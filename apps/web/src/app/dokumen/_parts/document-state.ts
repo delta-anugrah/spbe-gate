@@ -21,3 +21,18 @@ export function docState(
   if (nowMs > Date.parse(d.valid_to)) return "EXPIRED";
   return "ACTIVE";
 }
+
+/** A history value as shown: a "Jumlah" of 0 is a document without a quantity (`none`), from the gate or the cloud. */
+export function historyValue(field: string, value: string | number | null, none: string): string {
+  const text = value === null ? "-" : String(value);
+  return field === "Jumlah" && text.trim() !== "" && Number(text) === 0 ? none : text;
+}
+
+/** What a document offers a role holding `can`: Ubah on an open one, Batalkan on an open one made here (the cloud cancels its own); Riwayat always. */
+export function docOffers(
+  d: Pick<Document, "status" | "source">,
+  can: { ubah: boolean; batal: boolean },
+): { edit: boolean; cancel: boolean } {
+  const open = d.status === "OPEN";
+  return { edit: open && can.ubah, cancel: open && can.batal && d.source === "GATE" };
+}

@@ -5,30 +5,29 @@ import { useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { useModal } from "@/components/modal";
+import { type NoticeText, ok } from "@/components/notice";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
-import { type Document, edge } from "@/lib/api";
+import type { Document } from "@/lib/api";
+import { edge } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
-import { DAY, INT } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
+import { rowOpen } from "@/lib/row-open";
 import { useTable } from "@/lib/use-table";
 
 import { REASON_MIN } from "./document-form";
-import { DOC_TONE, docState } from "./document-state";
-import { type NoticeText, ok } from "@/components/notice";
+import {
+  type DocActions,
+  DocumentDetail,
+  StatusTags,
+  TypeTag,
+  useAmountLine,
+} from "./document-detail";
+import { docOffers } from "./document-state";
 
-const COLUMNS = [
-  "type",
-  "number",
-  "company",
-  "vehicle",
-  "amount",
-  "validity",
-  "status",
-  "source",
-  "createdBy",
-  "reason",
-  "check",
-] as const;
+export type { DocActions } from "./document-detail";
+
+// enough to tell the documents apart; the rest is in the detail a tap opens
+const COLUMNS = ["type", "number", "company", "vehicle", "amount", "status"] as const;
 
 const VALUE: Record<(typeof COLUMNS)[number], (d: Document) => string | number> = {
   type: (d) => d.type,
@@ -36,12 +35,7 @@ const VALUE: Record<(typeof COLUMNS)[number], (d: Document) => string | number> 
   company: (d) => d.company_name,
   vehicle: (d) => d.vehicle_plate ?? "",
   amount: (d) => d.qty,
-  validity: (d) => d.valid_from,
   status: (d) => d.status,
-  source: (d) => d.source,
-  createdBy: (d) => d.created_by_name ?? "",
-  reason: (d) => d.reason ?? "",
-  check: (d) => `${d.source}-${String(d.cloud_checked)}`, // CLOUD rows apart, then GATE unchecked first
 };
 
 const TEXT = (d: Document) =>
@@ -54,77 +48,49 @@ const TEXT = (d: Document) =>
     d.created_by_name ?? "",
   ].join(" ");
 
-/** What a row may offer, each by the role's actions (role_actions). */
-export type DocActions = { ubah: boolean; batal: boolean };
-
 interface RowProps {
   d: Document;
   nowMs: number;
   busy: boolean;
   can: DocActions;
+  onOpen: (d: Document) => void;
   onCancel: (d: Document) => void;
   onEdit: (d: Document) => void;
   onHistory: (d: Document) => void;
 }
 
-function StatusCell({ d, nowMs }: { d: Document; nowMs: number }) {
+/** The row's menu, the keyboard's way in: the detail, Ubah and Batalkan where offered, Riwayat always. */
+function useRowItems({ d, can, onOpen, onCancel, onEdit, onHistory }: RowProps): MenuItem[] {
   const t = useTranslations("documents");
-  const state = docState(d, nowMs);
-  return (
-    <td className="tags">
-      <span className={`tag ${DOC_TONE[state]}`}>{t(`state.${state}`)}</span>
-      {d.conflict && <span className="tag bad">{t("conflict")}</span>}
-      {d.gate_edited && <span className="tag warn">{t("gateEdited")}</span>}
-    </td>
-  );
-}
-
-/** The row's menu: Riwayat always; Ubah on an open document, Batalkan on an open one made here (the cloud cancels its own). */
-function useRowItems({ d, can, onCancel, onEdit, onHistory }: RowProps): MenuItem[] {
-  const t = useTranslations("documents");
-  const open = d.status === "OPEN";
-  const items: MenuItem[] = [{ label: t("history"), onSelect: () => onHistory(d) }];
-  if (open && can.ubah) items.unshift({ label: t("edit"), onSelect: () => onEdit(d) });
-  if (open && can.batal && d.source === "GATE")
-    items.push({ label: t("cancel"), danger: true, onSelect: () => onCancel(d) });
+  const offers = docOffers(d, can);
+  const items: MenuItem[] = [{ label: t("detail"), onSelect: () => onOpen(d) }];
+  if (offers.edit) items.push({ label: t("edit"), onSelect: () => onEdit(d) });
+  items.push({ label: t("history"), onSelect: () => onHistory(d) });
+  if (offers.cancel) items.push({ label: t("cancel"), danger: true, onSelect: () => onCancel(d) });
   return items;
 }
 
 function DocumentRow(props: RowProps) {
   const { d, nowMs, busy } = props;
   const t = useTranslations("documents");
-  const products = useTranslations("product");
-  const units = useTranslations("unit");
+  const amount = useAmountLine();
   const items = useRowItems(props);
-  const amount = {
-    qty: INT.format(d.qty),
-    unit: units(d.uom),
-    product: products.has(d.product) ? products(d.product) : "-",
-  };
-  const validity = {
-    from: DAY.format(new Date(d.valid_from)),
-    to: DAY.format(new Date(d.valid_to)),
-  };
-  const check = d.source === "CLOUD" ? "-" : t(d.cloud_checked ? "checked" : "notChecked");
   return (
-    <tr>
+    <tr {...rowOpen(() => props.onOpen(d))}>
       <td>
-        <span className={`tag ${d.type === "SPA" ? "info" : "alt"}`}>
-          {t(`typeShort.${d.type}`)}
-        </span>
+        <TypeTag d={d} />
       </td>
       <td className="nowrap">
         <strong>{d.number}</strong>
       </td>
       <td>{d.company_name}</td>
       <td className="nowrap">{d.vehicle_plate ?? t("allTrucks")}</td>
-      <td>{t("amountLine", amount)}</td>
-      <td className="nowrap">{t("validityLine", validity)}</td>
-      <StatusCell d={d} nowMs={nowMs} />
-      <td>{t(`source.${d.source}`)}</td>
-      <td>{d.created_by_name ?? "-"}</td>
-      <td>{d.reason ?? "-"}</td>
-      <td>{check}</td>
+      <td>{amount(d)}</td>
+      <td>
+        <div className="tags">
+          <StatusTags d={d} nowMs={nowMs} />
+        </div>
+      </td>
       <td className="actions">
         <RowMenu name={`${d.type} ${d.number}`} disabled={busy} items={items} />
       </td>
@@ -142,8 +108,12 @@ interface DocumentListProps {
   onHistory: (d: Document) => void;
 }
 
-/** Cancel an open document after the app's confirmation; `busy` while it goes. */
-function useCancel(reload: () => Promise<void>, onNotice: (text: NoticeText) => void) {
+/** Cancel an open document after the app's confirmation; `busy` while it goes, `onDone` once cancelled. */
+function useCancel(
+  reload: () => Promise<void>,
+  onNotice: (text: NoticeText) => void,
+  onDone: () => void,
+) {
   const t = useTranslations("documents");
   const { errorText } = useReasonText();
   const [busy, setBusy] = useState<string | null>(null);
@@ -167,6 +137,7 @@ function useCancel(reload: () => Promise<void>, onNotice: (text: NoticeText) => 
     onNotice(null);
     try {
       await edge.cancelDocument(d.id, reason.trim());
+      onDone();
       onNotice(ok(t("cancelled", what)));
       await reload();
     } catch (e) {
@@ -179,10 +150,11 @@ function useCancel(reload: () => Promise<void>, onNotice: (text: NoticeText) => 
   return { busy, cancel, modal };
 }
 
-/** Every document with where it stands and where it came from; an open one can be changed or cancelled by a role holding that action. */
+/** Every document, one compact row each; a tap opens its detail, where an open one can be changed or cancelled by a role holding that action. */
 export function DocumentList({ documents, can, reload, onNotice, ...props }: DocumentListProps) {
   const t = useTranslations("documents");
-  const { busy, cancel, modal } = useCancel(reload, onNotice);
+  const [opened, setOpened] = useState<Document | null>(null);
+  const { busy, cancel, modal } = useCancel(reload, onNotice, () => setOpened(null));
   const nowMs = browserClock.now().getTime();
   const table = useTable(documents, {
     columns: COLUMNS,
@@ -190,6 +162,18 @@ export function DocumentList({ documents, can, reload, onNotice, ...props }: Doc
     value: VALUE,
     text: TEXT,
   });
+  // what a row and the detail share
+  const shared = {
+    nowMs,
+    can,
+    busy: busy !== null,
+    onCancel: (d: Document) => void cancel(d),
+    onEdit: (d: Document) => {
+      setOpened(null); // the form takes its place
+      props.onEdit(d);
+    },
+    onHistory: props.onHistory,
+  };
 
   return (
     <>
@@ -197,23 +181,14 @@ export function DocumentList({ documents, can, reload, onNotice, ...props }: Doc
         title={t("listTitle")}
         count={t("count", { count: documents.length })}
         table={table}
-        wide
         empty={documents.length === 0 ? t("empty") : null}
         add={can.buat ? { label: t("addTitle"), onClick: props.onAdd } : undefined}
       >
         {table.rows.map((d) => (
-          <DocumentRow
-            key={d.id}
-            d={d}
-            nowMs={nowMs}
-            busy={busy !== null}
-            can={can}
-            onCancel={(x) => void cancel(x)}
-            onEdit={props.onEdit}
-            onHistory={props.onHistory}
-          />
+          <DocumentRow key={d.id} d={d} onOpen={setOpened} {...shared} />
         ))}
       </DataTable>
+      {opened && <DocumentDetail d={opened} onClose={() => setOpened(null)} {...shared} />}
       {modal}
     </>
   );

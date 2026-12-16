@@ -134,11 +134,26 @@ test("an unknown number makes a manual LO with a reason, the barrier opens, and 
 
   await page.goto("/dokumen");
   await hydrated(page);
-  const row = page.getByRole("row", { name: new RegExp(number) });
-  await expect(row).toContainText(D.source.GATE);
-  await expect(row).toContainText("Developer Uji");
-  await expect(row).toContainText(REASON);
-  await expect(row).toContainText(D.checked);
+  // the row is compact; a tap on it opens the detail with who and why, and the actions
+  await page
+    .getByRole("row", { name: new RegExp(number) })
+    .getByText(number)
+    .click();
+  const detail = page.getByRole("dialog", { name: `LO ${number}` });
+  await expect(detail).toContainText(D.source.GATE);
+  await expect(detail).toContainText("Developer Uji");
+  await expect(detail).toContainText(REASON);
+  await expect(detail).toContainText(D.checked);
+  await detail.getByRole("button", { name: D.history }).click();
+  const history = page.getByRole("dialog", { name: fill(D.historyTitle, { type: "LO", number }) });
+  await expect(history.getByText(D.historyEmpty)).toBeVisible();
+  await page.keyboard.press("Escape"); // back to the detail under it
+  await expect(history).toBeHidden();
+  await detail.getByRole("button", { name: D.edit, exact: true }).click();
+  const edit = page.getByRole("dialog", { name: fill(D.editTitle, { type: "LO", number }) });
+  await expect(edit.getByRole("button", { name: D.saveEdit })).toBeDisabled(); // nothing changed yet
+  await edit.getByRole("button", { name: TEXT.modal.cancel }).click();
+  await expect(edit).toBeHidden();
 
   await page.goto("/developer/setelan-gate");
   await hydrated(page);

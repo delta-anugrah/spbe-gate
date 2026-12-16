@@ -29,6 +29,58 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web, edge · Detail dokumen dalam modal, modal seragam (branch feat/detail-dokumen-modal)
+
+**1. Result**
+
+- Daftar dokumen ringkas (Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status); klik baris membuka detail semua kolom dengan Riwayat, Batalkan, Ubah. Menu ⋯ tetap (ditambah "Lihat detail").
+- Sorotan biru terbelah saat baris disentuh hilang: hover hanya untuk mouse, baris yang ditekan berwarna sesaat (kartu utuh di layar sempit).
+- Semua modal: kepala judul + X (`DialogHead`), `InfoDialog` untuk detail/riwayat, kosong = `DialogEmpty`, satu tombol tidak melebar penuh, isi panjang bergulir.
+- Riwayat: "Jumlah: 0" tampil "Tanpa jumlah"; checklist truk agen tidak menanyakan jumlah tabung untuk LO tanpa jumlah (edge `cargo_asked`).
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-DATA.md.
+
+**2. Tests**
+
+| Check              | Result                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `make check`       | fail: 1, tes ssrf rebind (sudah gagal di dev), sisanya pass |
+| `make test-web-db` | pass: 128                                                   |
+| `make test-edge`   | pass: 587                                                   |
+| `make e2e`         | pass: 53                                                    |
+
+**3. Needed from you**
+
+- Coba di tablet: sentuh baris dokumen, modal detail, Riwayat.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-16 · edge, web · Dokumen SPA/LO tanpa jumlah (branch feat/dokumen-tanpa-jumlah)
+
+**1. Result**
+
+- qty 0 pada dokumen = "tanpa jumlah": tarikan cloud tetap diterima, lajur OUT tidak memberi `QTY_MISMATCH`, GR/GI tanpa `qty_document`/`variance`, skid tank tanpa angka tidak membuat GR 0 kg.
+- Web: tampil "Tanpa jumlah" (detail gate, daftar dokumen), label checklist/keluar tanpa angka LO/SPA; form buat/ubah dokumen boleh kosong (disimpan 0).
+- Docs: SPEC-DATA, SPEC-EDGE §4.2, SPEC-SYNC-BPT.
+
+**2. Tests**
+
+| Check                  | Result                                           |
+| ---------------------- | ------------------------------------------------ |
+| `make test-edge`       | pass: 574 passed, 11 skipped                     |
+| `make test-web-db`     | pass: 128                                        |
+| `make test`            | fail: 1, tes ssrf rebind (tidak disentuh, lokal) |
+| `make web-build`, lint | pass                                             |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Cloud bpt menerima qty 0 di spbe.kirim sebelum dokumen tanpa jumlah dibuat di gate.
+
 ## 2026-12-16 · edge+web · Palang ganda: dua palang per lajur, dibuka per jenis kendaraan (branch feat/palang-ganda)
 
 **1. Result**

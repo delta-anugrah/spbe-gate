@@ -57,6 +57,7 @@ from spbe_edge.orchestrator.lane_in import (
     Transition,
     VehicleRef,
     VisitRef,
+    doc_amount,
 )
 from spbe_edge.topics import (
     ALERT,
@@ -624,7 +625,7 @@ class LaneController:
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
             doc_check=m.rules.doc_check,
-            cargo_check=m.rules.cargo_check,
+            cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
             kir_check=m.rules.kir_check,
         )
@@ -700,10 +701,12 @@ def _doc(d: Document) -> DocRef:
 
 
 def _transaction(v: VisitRef, qty: float) -> Transaction:
-    """The Good Received (kg, skid tank) or Good Issue (cylinders, agent truck) of a visit."""
+    """The Good Received (kg, skid tank) or Good Issue (cylinders, agent truck) of a visit; no
+    variance against a document without a quantity."""
     d = v.document
     amount = Decimal(str(qty))
-    expected = Decimal(str(d.qty)) if d else None
+    doc_qty = doc_amount(d)
+    expected = Decimal(str(doc_qty)) if doc_qty is not None else None
     return Transaction(
         visit_id=v.id,
         kind="GR" if v.flow == "RECEIVING" else "GI",
