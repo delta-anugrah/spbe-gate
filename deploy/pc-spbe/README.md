@@ -1,5 +1,83 @@
 # Installing a PC SPBE (production)
 
+## From zero: the checklist
+
+One pass, top to bottom, for a new mini PC or a reinstall. Every step below links to its detail further down. The
+`setup-pc-spbe` skill walks the same list.
+
+**A. At the office, before the PC**
+
+1. Activation code later (step D3), but an SPBE must exist on the cloud's Bengkel page (SPBE Baru or Daftar SPBE).
+2. Every plate camera, RFID reader and IO module: a fixed address with no gateway, and its factory admin password
+   changed ("Network": cameras 10.43.0.11-19, readers .21-29, IO modules .31-39). A device still on the old network
+   is set from its own web page before it moves.
+3. Build `setup-pc-spbe.run` from `dev` ("One command (bundle)") and note its SHA-256. Copy it to a USB stick.
+4. A second USB stick with Ubuntu Server 24.04 LTS (amd64), its ISO checked against Ubuntu's `SHA256SUMS`, written
+   with balenaEtcher.
+
+**B. BIOS** (BMax B3 Pro; other mini PCs have the same items under other names)
+
+1. Enter the BIOS: from Windows, an admin `cmd` and `shutdown /r /fw /t 0` (BMax's Smart Recovery takes Shift+Restart
+   and the Del/F11 keys do nothing); from Ubuntu, `sudo systemctl reboot --firmware-setup`.
+2. Chipset > Auto Power On = **Power On**: the PC starts by itself after a power cut.
+3. Boot order: the Ubuntu stick first, save, boot it.
+
+**C. Ubuntu Server 24.04**
+
+1. The PC on the modem by LAN cable (internet by DHCP). Do not join a Wi-Fi network: the Wi-Fi card becomes the
+   tablet's hotspot.
+2. Installer: no proxy, the whole disk **without LVM**, host name `pc-spbe-NN`, user `spbe-NN`, **Install OpenSSH
+   server** ticked (no key import), no snaps.
+3. After the first boot: `sudo timedatectl set-timezone Asia/Jakarta` (WITA/WIT sites: `Asia/Makassar`,
+   `Asia/Jayapura`).
+
+**D. The installer**
+
+1. Copy `setup-pc-spbe.run` from the stick (or `scp` while SSH still takes a password) and check
+   `sha256sum setup-pc-spbe.run` against step A3.
+2. `sudo bash setup-pc-spbe.run` (through `sudo`, never as root: the team's SSH keys go to the user who ran sudo).
+   Answer the menus ("One command (bundle)"): server (default), lanes, per lane the IO module, plate camera and face
+   camera ("Kamera tablet").
+3. When it asks the activation code: Bengkel page, section PC SPBE, **Tambah PC SPBE**, the SPBE, **Buat kode** (one
+   use, 30 minutes).
+4. The first Developer's name and PIN. Hand the PIN over in person, never in chat.
+5. Note the hotspot's Wi-Fi password, printed once ("Network").
+6. The GRUB password (at least 12 characters), kept at the office, never on the PC ("Locked down"). From here SSH
+   takes only the keys in `ssh-tim.pub`.
+7. By hand, when the site has one: an ESP32 Wi-Fi barrier relay ("Barrier on an ESP32 WiFi relay board"), then
+   `sudo systemctl restart spbe-edge`.
+
+**E. Check**
+
+1. `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` prints "Semua cek lulus." ("Check an installed PC").
+2. The Bengkel page shows the PC **Aktif** with a "lapor" from the last 2 minutes.
+3. On the tablet (below), Developer > Perangkat: add the RFID readers (tab Reader RFID); every device answers.
+
+**F. Tablet** (Samsung Galaxy Tab A11, once per tablet; "Tablet camera and HTTPS")
+
+1. Join Wi-Fi `SPBE-GATE-<kode SPBE>` with the password from D5.
+2. `http://10.42.0.1:8009/`, **Unduh sertifikat**, install it as a CA certificate.
+3. `https://10.42.0.1:8443/`, sign in as the Developer, allow the camera; install the app (Tambahkan ke layar utama)
+   and pin it.
+4. Walk the flow once: Face ID (tab Daftar: consent, capture), one truck through Gate to the barrier, Logbook.
+
+**G. Lock-down left by hand** ("Locked down")
+
+1. BIOS: a password, USB boot off, the internal disk first.
+2. The PC in the locked panel box; the GRUB and BIOS passwords in the office's password store.
+
+**Reinstalling a PC that already runs** (same SPBE, fresh Ubuntu)
+
+- Before wiping: copy off `/etc/hostapd/hostapd.conf` (the hotspot password the ESP32 relay and tablets know),
+  `/etc/spbe-gate/config.yaml` (the ESP32 relay lines) and, if set, `SPBE_RELAY_KEY` from `/etc/spbe-gate/edge.env`.
+  The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`cek.sh`, "antrian 0").
+- After C3, before D2: `sudo install -d /etc/hostapd` and
+  `sudo install -m 0600 hostapd.conf /etc/hostapd/hostapd.conf`. The installer keeps an existing file, so the SSID and
+  password stay and nothing on the hotspot has to be set again.
+- A new activation code (D3): an activated identity never moves to a new install. Then **Cabut** the old PC's row on
+  the Bengkel page (agen-lokasi's runbook-aktivasi.md, section 6).
+- Every tablet: the PC's CA is new, so redo F2 (remove the old "spbe-gate" CA first).
+
 ## One command (bundle)
 
 On a build machine with both repos and `edge/models/minifasnet_fused.onnx` (`make models`):
