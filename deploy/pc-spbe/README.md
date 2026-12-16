@@ -70,7 +70,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 
 - Before wiping: copy off `/etc/hostapd/hostapd.conf` (the hotspot password the ESP32 relay and tablets know),
   `/etc/spbe-gate/config.yaml` (the ESP32 relay lines) and, if set, `SPBE_RELAY_KEY` from `/etc/spbe-gate/edge.env`.
-  The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`cek.sh`, "antrian 0").
+  The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`deploy/pc-spbe/cek.sh`, "antrian 0").
 - After C3, before D2: `sudo install -d /etc/hostapd` and
   `sudo install -m 0600 hostapd.conf /etc/hostapd/hostapd.conf`. The installer keeps an existing file, so the SSID and
   password stay and nothing on the hotspot has to be set again.

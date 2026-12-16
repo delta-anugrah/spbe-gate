@@ -14,15 +14,15 @@ agen-lokasi's docs/runbook-aktivasi.md.
 
 ## What Claude does, what the person does
 
-- Claude: build the bundle (A3), prepare the reinstall backup commands, read the installer's and `cek.sh`'s output and
+- Claude: build the bundle (A3), prepare the reinstall backup commands, read the installer's and `deploy/pc-spbe/cek.sh`'s output and
   explain each GAGAL line.
 - The person at the PC: BIOS, the Ubuntu installer, every password and PIN (activation code, Developer PIN, Wi-Fi,
   GRUB, BIOS). Never ask them to paste a password or PIN into chat.
 
 ## Build the bundle (checklist A3)
 
-1. This repo at `origin/dev` (a clean worktree), agen-lokasi with a fresh `git fetch` (the bundle takes its
-   `origin/main`).
+1. This repo at the dev branch (a clean worktree), agen-lokasi with a fresh `git fetch` (the bundle takes its main
+   branch from origin).
 2. From this repo's root, once `edge/models/minifasnet_fused.onnx` exists (`make models`):
    `deploy/pc-spbe/bundle.sh <agen-lokasi checkout> setup-pc-spbe.run`.
 3. Give the person the version line (`setup-pc-spbe-<sha>`), the SHA-256 and the file's absolute path.
@@ -38,7 +38,7 @@ and build the bundle again before the install, or work at the PC's keyboard.
 1. Build a new bundle from `dev`.
 2. Run it on the PC: it shows the installed lanes and offers to keep them; an activated PC is not activated again;
    the hotspot password and the CA stay.
-3. `cek.sh`.
+3. `deploy/pc-spbe/cek.sh`.
 
 ## Test the tablet before a mini PC is there
 
@@ -61,7 +61,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   `SPBE-GATE-<kode>`, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again.
 - No hotspot after the install ("NetworkManager aktif" or "tidak ada Wi-Fi"): Ubuntu Desktop or a Wi-Fi joined in
   the Ubuntu installer. Use Ubuntu Server without Wi-Fi (checklist C1).
-- `cek.sh` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was added; run
+- `deploy/pc-spbe/cek.sh` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was added; run
   it again with `sudo`.
 - The ESP32 relay does not answer after a reinstall: the hotspot password changed (the old hostapd.conf was not put
   back) or its address moved; check Developer > Perangkat, tab Palang.
@@ -75,5 +75,5 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 ## Done means
 
-`cek.sh` prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, the tablet flow (checklist F4) worked once,
-and the person confirmed the BIOS lock (G1) or noted it as left open. Quote `cek.sh`'s output in the report.
+`deploy/pc-spbe/cek.sh` prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, the tablet flow (checklist F4) worked once,
+and the person confirmed the BIOS lock (G1) or noted it as left open. Quote `deploy/pc-spbe/cek.sh`'s output in the report.
