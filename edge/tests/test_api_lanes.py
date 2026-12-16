@@ -24,7 +24,7 @@ from spbe_edge.api import lanes as lanes_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
 from spbe_edge.clock import SystemClock
-from spbe_edge.config import load_config
+from spbe_edge.config import EvidenceConfig, load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
@@ -114,14 +114,14 @@ class Gate:
 
 @pytest.fixture
 async def gate(
-    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> AsyncIterator[Gate]:
     monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
     async with db() as s, s.begin():  # these tests walk the full flow: every optional check on
         s.add_all(m.GateSetting(key=k, enabled=True) for k in m.GATE_SWITCHES)
     camera = ListSource([])
     svc = Services(
-        cfg=CFG,
+        cfg=CFG.model_copy(update={"evidence": EvidenceConfig(dir=str(tmp_path))}),
         sessions=db,
         face=Scripted(SCRIPT).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
@@ -192,6 +192,13 @@ async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate:
         "PASSING",
         "IDLE",
     ]
+    # the pass's evidence: the plate camera's frame and the matched face, small JPEGs
+    for kind in ("plate", "face"):
+        r = await gate.http.get(f"/api/lanes/IN-1/photo/{attempt.id}/{kind}.jpg")
+        assert (r.status_code, r.headers["content-type"]) == (200, "image/jpeg")
+        assert r.content[:2] == b"\xff\xd8"
+    gone = await gate.http.get(f"/api/lanes/IN-1/photo/{uuid.uuid4()}/plate.jpg")
+    assert gone.status_code == 404
 
 
 async def test_reset_ends_a_pass_started_by_mistake(gate: Gate) -> None:

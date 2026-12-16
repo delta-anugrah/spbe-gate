@@ -41,6 +41,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Gate (/gate-langsung/): lajur yang sama tanpa panel simulasi, untuk alat asli; gate
   keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, untuk semua role termasuk Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
 - Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/lanes/{lane}/plate.mjpg, 5 fps, tanpa analisis).
+- Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate dan Logbook (GET /api/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
   Gambar kamera (`Picture`) menyambung ulang sendiri setelah error dan saat layar tablet kembali aktif.
 - Langkah Identifikasi menulis jumlah bacaan yang masuk, "Identifikasi 1/2" sampai "2/2". Begitu SPA/LO diminta,
   kolom nomornya langsung aktif (kursor di sana); jenis SPA/LO seperempat lebar, nomornya tiga perempat.

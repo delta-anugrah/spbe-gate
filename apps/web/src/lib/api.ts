@@ -136,6 +136,7 @@ export type Lane = {
   direction: "IN" | "OUT";
   state: LaneState;
   since: string | null;
+  attempt_id: string | null;
   flow: "RECEIVING" | "DISPATCH" | null;
   vehicle: { id: string; plate: string; type: string } | null;
   rfid_epc: string | null;

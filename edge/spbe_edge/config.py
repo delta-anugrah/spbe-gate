@@ -153,6 +153,15 @@ class AnprConfig(_Section):
     vote_frames: PositiveInt
 
 
+class EvidenceConfig(_Section):
+    """The pass's evidence photos (edge/spbe_edge/evidence.py); no dir: none kept."""
+
+    dir: str | None = None
+    retention_days: PositiveInt = 90
+    max_width: PositiveInt = 640
+    quality: int = Field(default=70, ge=30, le=95)
+
+
 class FaceConfig(_Section):
     detector: Literal["yunet"]
     embedder: Literal["sface", "arcface_onnx"]
@@ -185,6 +194,7 @@ class Settings(BaseSettings):
     timeouts: TimeoutsConfig
     anpr: AnprConfig
     face: FaceConfig
+    evidence: EvidenceConfig = EvidenceConfig()
 
     @classmethod
     def settings_customise_sources(
