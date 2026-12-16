@@ -203,17 +203,62 @@ function PlatePreview({ laneId }: { laneId: string }) {
 function PassPhotos({ lane, laneId }: { lane: Lane; laneId: string }) {
   const t = useTranslations("gate");
   const attempt = lane.attempt_id;
-  if (attempt === null || (lane.plate === null && lane.crew === null)) return null;
+  if (attempt === null) return null;
   return (
-    <div className="evidence-photos">
+    <>
       {lane.plate !== null && (
         <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "plate")} caption={t("photoPlate")} />
       )}
       {lane.crew !== null && (
         <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "face")} caption={t("photoFace")} />
       )}
+    </>
+  );
+}
+
+/** The plate camera and this pass's photos side by side, one row (Abel 2026-12-16). */
+function CameraRow({ lane, laneId }: { lane: Lane; laneId: string }) {
+  return (
+    <div className="camera-row">
+      <PlatePreview laneId={laneId} />
+      <PassPhotos lane={lane} laneId={laneId} />
     </div>
   );
+}
+
+/** Face ID done: the matched driver in place of the camera, once its 3 s up front are over (Abel 2026-12-16). */
+function FaceDone({ crew }: { crew: { code: string; name: string } }) {
+  const t = useTranslations("gate");
+  return (
+    <div className="face-done" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        {MARK.done}
+      </svg>
+      <span>
+        <small>{t("faceDone")}</small>
+        <b>{t("crewLine", { name: crew.name, code: crew.code })}</b>
+      </span>
+    </div>
+  );
+}
+
+/** Where the face camera sits: the camera until the crew is matched (and 3 s after), then the matched driver. */
+function FaceSlot({
+  lane,
+  face,
+  upFront,
+  matched,
+}: {
+  lane: Lane;
+  face: LanePanelProps["face"];
+  upFront: boolean;
+  matched: boolean;
+}) {
+  if (lane.crew !== null && !upFront && lane.direction === "IN")
+    return <FaceDone crew={lane.crew} />;
+  if (upFront || faceShown(lane)) return <GateFace lane={lane} face={face} matched={matched} />;
+  return null;
 }
 
 const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "");
@@ -253,7 +298,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
   const hold = lane.state === "HOLD" ? lane.hold : null;
   const bad = lane.state === "HOLD" || lane.state === "REJECTED";
   const { upFront, matched } = useFaceUpFront(lane);
-  const shown = faceShown(lane) || matched; // past the checklist straight to the barrier: still 3 s
+  const shown = faceShown(lane) || matched || lane.crew !== null; // past the checklist straight to the barrier: still 3 s
   return (
     <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
       <LaneHead lane={lane} laneId={laneId} run={run} />
@@ -265,12 +310,11 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
       <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
-          <PlatePreview laneId={laneId} />
-          <PassPhotos lane={lane} laneId={laneId} />
+          <CameraRow lane={lane} laneId={laneId} />
           {lane.state !== "IDLE" && <Details lane={lane} />}
           <LaneForm lane={lane} laneId={laneId} run={run} />
         </div>
-        {shown && <GateFace lane={lane} face={face} matched={matched} />}
+        <FaceSlot lane={lane} face={face} upFront={upFront} matched={matched} />
       </div>
     </section>
   );
