@@ -226,6 +226,7 @@ tulis_edge_env() {
 tulis_edge_env
 # .versi: written by bundle.sh, whose copy has no .git
 VERSI="$(git -C "$SUMBER" describe --tags --always 2>/dev/null || cat "$SUMBER/.versi" 2>/dev/null || echo 0.0.0)"
+printf '%s\n' "$VERSI" > "$APP/.versi"  # spbe-gate versi
 tulis_env "$ETC/web.env" \
   "APP_ENV=prod" \
   "APP_VERSION=${VERSI#v}" \
@@ -267,6 +268,7 @@ printf 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="05df", 
 udevadm control --reload && udevadm trigger --subsystem-match=hidraw || true
 install -m 0644 "$SUMBER/deploy/pc-spbe/spbe-edge.service" "$SUMBER/deploy/pc-spbe/spbe-web.service" \
   "$SUMBER/deploy/pc-spbe/spbe-tls.service" /etc/systemd/system/
+install -m 0755 "$SUMBER/deploy/pc-spbe/spbe-gate" /usr/local/bin/spbe-gate  # short commands, `spbe-gate`
 systemctl daemon-reload
 systemctl enable spbe-edge spbe-web spbe-tls >/dev/null 2>&1
 systemctl restart spbe-edge spbe-web spbe-tls
@@ -283,4 +285,4 @@ IP="$(hostname -I | awk '{print $1}')"
 case " $(hostname -I) " in *" 10.42.0.1 "*) IP=10.42.0.1 ;; esac  # the tablet joins the PC's hotspot (NetworkManager's address)
 echo "Pemasangan selesai: SPBE $KODE, web https://$IP:8443/ (juga http://$IP:8010/)"
 echo "  Tablet, sekali: unduh sertifikat dari http://$IP:8009/, pasang lewat Setelan > Sertifikat CA (kamera tablet butuh https)."
-echo "  Status: systemctl status spbe-edge spbe-web spbe-tls agen-lokasi"
+echo "  Status: spbe-gate status (semua perintah: spbe-gate)"
