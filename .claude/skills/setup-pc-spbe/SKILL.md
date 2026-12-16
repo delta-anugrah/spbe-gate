@@ -84,7 +84,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 - The tablet reaches nothing after the install: with a hotspot the gate opens only on the hotspot, so the tablet
   must be on SPBE-GATE-<KODE>, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again to get the hotspot.
-- `cek.sh` says "ssh login sandi masih boleh": no SSH key yet; `ssh-copy-id` it, then run the installer again.
+- `deploy/pc-spbe/cek.sh` says "ssh login sandi masih boleh": no SSH key yet; `ssh-copy-id` it, then run the installer again.
 
 - The tablet reaches nothing through the Mac: the Mac's Wi-Fi address changed (check `ipconfig getifaddr en0`); put
   the new one in the drop-in and restart `spbe-tls`.

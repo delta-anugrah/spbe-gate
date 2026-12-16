@@ -35,7 +35,7 @@ Newest first. Every entry follows this format:
 
 - `deploy/pc-spbe/jaringan.sh` (installer): 10.43.0.1 for the devices on the LAN port beside the modem's DHCP (networkd drop-in), the tablet hotspot `SPBE-GATE-<kode>` 10.42.0.1 (hostapd, `ap_isolate`, DHCP + NAT, `spbe-hotspot-fw` keeps the tablet off the client's and the devices' networks). Topology: modem -> one cable -> switch with the PC and all devices; nothing to set in the modem.
 - `deploy/pc-spbe/kunci.sh` (installer): ufw by address (gate 8443/8009 from the hotspot only, SSH `limit`), strict `rp_filter`, SSH root off and passwords off once a key exists, power key and Ctrl+Alt+Del ignored, GRUB password with unrestricted normal entries and no recovery entries.
-- `tls.sh` always names 10.42.0.1; `spbe-web` listens on 127.0.0.1 only; `cek.sh` checks device network, hotspot, firewall, SSH, GRUB, and with a hotspot only 10.42.0.1 in the certificate.
+- `deploy/pc-spbe/tls.sh` always names 10.42.0.1; `spbe-web` listens on 127.0.0.1 only; `deploy/pc-spbe/cek.sh` checks device network, hotspot, firewall, SSH, GRUB, and with a hotspot only 10.42.0.1 in the certificate.
 - Edge device finder (`edge/spbe_edge/devices/finder.py`): learns each RFID reader's, plate camera's and Modbus module's MAC; one unreachable for 30 s is looked for by MAC on the PC's networks (UDP sweep, one a minute) and followed (DB host, or an override for config.yaml's modules). Two real-Linux bugs fixed after the VM test: `ip -j -4` drops `link_type`, one socket's buffer filled after a few hundred silent addresses.
 - Docs: deploy/pc-spbe/README.md ("Network", "Locked down"), docs/SPEC-EDGE.md (pencari perangkat), skill setup-pc-spbe, TODO T-69.
 
