@@ -29,11 +29,11 @@ type Owned = { companyId: string; vehicleId: string | null; company: string; pla
 
 const VEHICLE = "SELECT id, type, company_id FROM vehicles WHERE id = $1";
 const UPDATE = `UPDATE documents SET company_id = $2, vehicle_id = $3, qty = $4, valid_from = $5,
-    valid_to = $6, edited_by = $7, edited_by_name = $8, edit_reason = $9, edited_at = now(),
-    updated_at = now()
+    valid_to = $6, edited_by = $7, edited_by_name = $8, edit_reason = $9, edited_id = $10,
+    edited_at = now(), updated_at = now()
   WHERE id = $1`;
 const CANCEL = `UPDATE documents SET status = 'CANCELLED', edited_by = $2, edited_by_name = $3,
-    edit_reason = $4, edited_at = now(), updated_at = now()
+    edit_reason = $4, edited_id = $5, edited_at = now(), updated_at = now()
   WHERE id = $1`;
 const HISTORY = `INSERT INTO document_edits (id, document_id, by_staff, by_name, origin, reason, changes)
   VALUES ($1, $2, $3, $4, 'GATE', $5, $6)`;
@@ -123,8 +123,9 @@ export async function editDocument(
     const owned = await ownedAfter(tx, doc, input, hand);
     const changes = changesOf(doc, owned, next, tz);
     const row = [id, owned.companyId, owned.vehicleId, next.qty, next.valid_from, next.valid_to];
-    await tx.query(UPDATE, [...row, hand.staff, name, why]);
-    await tx.query(HISTORY, [newId(), id, hand.staff, name, why, JSON.stringify(changes)]);
+    const editId = newId(); // goes up as edit_id: the cloud names its history row by it
+    await tx.query(UPDATE, [...row, hand.staff, name, why, editId]);
+    await tx.query(HISTORY, [editId, id, hand.staff, name, why, JSON.stringify(changes)]);
     await audit(tx, hand.staff, "DOCUMENT_EDIT", { id, fields: changes.map((c) => c.field) });
   });
   return oneDocument(pool, id);
@@ -143,9 +144,10 @@ export async function cancelDocument(
     const doc = await stored(tx, id);
     if (doc.source !== "GATE") throw new Problem(HTTP.CONFLICT, "DOCUMENT_CLOUD_CANCEL");
     await refuseNotOpen(tx, doc);
-    await tx.query(CANCEL, [id, staff, name, why]);
+    const editId = newId();
+    await tx.query(CANCEL, [id, staff, name, why, editId]);
     const changes = [{ field: "Status", lama: "Terbuka", baru: "Dibatalkan" }];
-    await tx.query(HISTORY, [newId(), id, staff, name, why, JSON.stringify(changes)]);
+    await tx.query(HISTORY, [editId, id, staff, name, why, JSON.stringify(changes)]);
     await audit(tx, staff, "DOCUMENT_CANCEL", { id });
   });
   return oneDocument(pool, id);

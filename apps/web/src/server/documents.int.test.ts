@@ -218,6 +218,7 @@ describe("cancel", () => {
     const sql = "SELECT payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq DESC LIMIT 1";
     const [last] = (await db().query<{ payload: Record<string, unknown> }>(sql, [doc.id])).rows;
     expect(last?.payload).toMatchObject({ status: "CANCELLED", edit_reason: CANCEL_REASON });
+    expect(last?.payload.edit_id).toBe(entry?.id);
   });
 
   it("refuses a document from the cloud: it is cancelled in BPT Auto", async () => {
@@ -312,14 +313,18 @@ describe("edit at the gate", () => {
     ]);
   });
 
-  it("queues one outbox row per edit, each with its own payload", async () => {
+  it("queues one outbox row per edit, each with its own payload and edit_id", async () => {
     const doc = await make(lo());
     await edit(doc.id, { qty: 600, reason: "Salah ketik jumlah tabung" });
     await edit(doc.id, { qty: 610, reason: "Ditambah sepuluh tabung" });
+    await db().query("UPDATE documents SET status = 'IN_USE' WHERE id = $1", [doc.id]); // the barrier
     const sql = "SELECT payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq";
     const rows = (await db().query<{ payload: Record<string, unknown> }>(sql, [doc.id])).rows;
+    const ids = (await documentHistory(db(), doc.id)).map((e) => e.id).reverse(); // oldest first
 
-    expect(rows.map((r) => r.payload.qty)).toEqual(["560.000", "600.000", "610.000"]);
+    expect(rows.map((r) => r.payload.qty)).toEqual(["560.000", "600.000", "610.000", "610.000"]);
+    expect(rows.map((r) => r.payload.edit_id)).toEqual([undefined, ...ids, undefined]);
+    expect(ids.every((id) => /^[0-9a-f-]{36}$/.test(id))).toBe(true); // the cloud wants lowercase
     expect(rows[2]?.payload).toMatchObject({
       source: "GATE",
       edited_by_name: staff.name,

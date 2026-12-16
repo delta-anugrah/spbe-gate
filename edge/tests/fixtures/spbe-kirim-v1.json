@@ -312,7 +312,8 @@
         "edit_reason": {
           "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 10, "maxLength": 500 }]
         },
-        "edited_at": { "$ref": "#/$defs/waktu" }
+        "edited_at": { "$ref": "#/$defs/waktu" },
+        "edit_id": { "$ref": "#/$defs/uuid" }
       }
     },
     "awak": {

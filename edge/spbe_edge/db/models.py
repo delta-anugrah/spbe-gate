@@ -331,6 +331,8 @@ class Document(Entity):
     edited_by_name: Mapped[str | None]
     edit_reason: Mapped[str | None]
     edited_at: Mapped[datetime | None]
+    # the outbox's edit_id; documents_key_trigger clears it on any update that does not set it
+    edited_id: Mapped[uuid.UUID | None]
 
 
 class DocumentEdit(Base):

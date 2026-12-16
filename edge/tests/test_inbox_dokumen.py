@@ -124,6 +124,33 @@ def hist() -> dict[str, Any]:
     }
 
 
+async def test_a_gate_edit_pulled_back_keeps_one_history_row(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    """The cloud names a gate edit's history row by the outbox's edit_id, so the pull matches it."""
+    it = item(await company_id(db), source="GATE", reason="Dokumen fisik dari agen")
+    assert (await kirim(http, [it])).status_code == 200
+    edit = hist() | {"origin": "GATE", "by_name": "Budi"}
+    async with db() as s, s.begin():
+        s.add(
+            m.DocumentEdit(
+                id=uuid.UUID(edit["id"]),
+                document_id=uuid.UUID(it["id"]),
+                at=T0,
+                by_name="Budi",
+                origin="GATE",
+                reason=edit["reason"],
+                changes=edit["changes"],
+            )
+        )
+
+    assert (await kirim(http, [it | {"riwayat": [edit]}])).status_code == 200
+
+    async with db() as s:
+        q = select(func.count()).where(m.DocumentEdit.document_id == uuid.UUID(it["id"]))
+        assert await s.scalar(q) == 1
+
+
 async def test_newer_updates_older_and_equal_are_ignored(
     db: Sessions, http: httpx.AsyncClient
 ) -> None:

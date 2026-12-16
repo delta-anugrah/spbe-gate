@@ -21,6 +21,8 @@ DOC = (
 NEW = DOC.format(cols=", source, reason", vals=", :src, :why")
 OLD = DOC.format(cols="", vals="")
 SETTING = "SELECT enabled, updated_by FROM gate_settings WHERE key = 'doc_check'"
+EDIT_1 = "0193f000-0000-7000-8000-000000000001"  # document_edits ids: canonical lowercase
+EDIT_2 = "0193f000-0000-7000-8000-000000000002"
 
 
 def _db() -> tuple[str, str, str, Config]:
@@ -230,14 +232,19 @@ def test_outbox_snapshot_per_update() -> None:
             _sql(
                 url,
                 "UPDATE documents SET qty = 11, edited_by_name = 'Budi', "
-                "edit_reason = 'Salah ketik jumlah', edited_at = '2026-12-16T03:04:05Z' "
-                "WHERE number = 'LO/1'",
+                "edit_reason = 'Salah ketik jumlah', edited_at = '2026-12-16T03:04:05Z', "
+                f"edited_id = '{EDIT_1}' WHERE number = 'LO/1'",
             )
         )
-        asyncio.run(_sql(url, "UPDATE documents SET qty = 12 WHERE number = 'LO/1'"))
+        edit_2 = f"UPDATE documents SET qty = 12, edited_id = '{EDIT_2}' WHERE number = 'LO/1'"
+        asyncio.run(_sql(url, edit_2))
+        # the barrier's status change is no new edit: its payload must not resend EDIT_2
+        asyncio.run(_sql(url, "UPDATE documents SET status = 'IN_USE' WHERE number = 'LO/1'"))
         q = "SELECT payload FROM outbox WHERE kind = 'documents' ORDER BY seq"
         p = [r.payload for r in asyncio.run(_sql(url, q))]
-        assert [x["qty"] for x in p] == ["10.000", "11.000", "12.000"]
+        assert [x["qty"] for x in p] == ["10.000", "11.000", "12.000", "12.000"]
+        assert [x.get("edit_id") for x in p] == [None, EDIT_1, EDIT_2, None]
+        assert p[3]["status"] == "IN_USE"
         assert p[0]["source"] == "GATE" and p[0]["cloud_checked"] is False
         assert "edited_by_name" not in p[0] and "created_by_name" not in p[1]  # null is left out
         assert p[1]["edited_by_name"] == "Budi" and p[1]["edit_reason"] == "Salah ketik jumlah"

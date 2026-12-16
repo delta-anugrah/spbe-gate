@@ -42,7 +42,7 @@ EXTRA = (
     ") || jsonb_strip_nulls(jsonb_build_object('source', x.source, "
     "'created_by_name', x.created_by_name, 'reason', x.reason, 'cloud_checked', x.cloud_checked, "
     "'edited_by_name', x.edited_by_name, 'edit_reason', x.edit_reason, "
-    "'edited_at', outbox_waktu(x.edited_at)))"
+    "'edited_at', outbox_waktu(x.edited_at), 'edit_id', x.edited_id))"
 )
 TAIL = "'plate', v.plate_display)\n      INTO res FROM documents x"
 
@@ -133,9 +133,16 @@ def upgrade() -> None:
         f"CREATE FUNCTION documents_number_key(type text, number text) RETURNS text "
         f"LANGUAGE sql IMMUTABLE AS $$ SELECT {KEY} $$"
     )
+    # edited_id = the gate edit's document_edits id (edit_id); a write not setting it clears it
     op.execute("""
 CREATE FUNCTION documents_key_trigger() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN NEW.number_key := documents_number_key(NEW.type, NEW.number); RETURN NEW; END $$""")
+BEGIN
+  NEW.number_key := documents_number_key(NEW.type, NEW.number);
+  IF TG_OP = 'UPDATE' AND NEW.edited_id IS NOT DISTINCT FROM OLD.edited_id THEN
+    NEW.edited_id := NULL;
+  END IF;
+  RETURN NEW;
+END $$""")
 
     for col in (
         "source text NOT NULL DEFAULT 'GATE'",
@@ -149,6 +156,7 @@ BEGIN NEW.number_key := documents_number_key(NEW.type, NEW.number); RETURN NEW; 
         "edited_by_name text",
         "edit_reason text",
         "edited_at timestamptz",
+        "edited_id uuid",
     ):
         op.execute(f"ALTER TABLE documents ADD COLUMN {col}")
     # Backfill without queueing every old row again (the cloud has them) or bumping updated_at.
@@ -259,6 +267,7 @@ def downgrade() -> None:
     op.drop_constraint(op.f("ck_documents_gate_reason"), "documents", type_="check")
     op.drop_constraint(op.f("ck_documents_source"), "documents", type_="check")
     for col in (
+        "edited_id",
         "edited_at",
         "edit_reason",
         "edited_by_name",
