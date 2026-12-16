@@ -18,12 +18,13 @@ interface AddCompanyProps {
   onError: (e: unknown) => void;
   notice: NoticeText;
   onClose: () => void;
+  kind?: Kind; // the kind to start on, from a form that needs one of that kind
 }
 
 /** The form's state and its save. */
-function useCompanyForm({ onSaved, onError }: AddCompanyProps) {
+function useCompanyForm({ onSaved, onError, kind: start }: AddCompanyProps) {
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<Kind>("TRANSPORTER");
+  const [kind, setKind] = useState<Kind>(start ?? "TRANSPORTER");
   const { saving, submit } = useSubmit(onError);
   const save = () =>
     submit(async () => {
