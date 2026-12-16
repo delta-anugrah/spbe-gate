@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { CameraSwitch, FaceView } from "@/components/face-camera";
+import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
 import { FaceMark } from "@/components/face-mark";
 import { useModal } from "@/components/modal";
 import { Picture } from "@/components/viewer";
@@ -198,6 +199,23 @@ function PlatePreview({ laneId }: { laneId: string }) {
   );
 }
 
+/** This pass's evidence photos as they are taken: the plate once read, the face once matched (Abel 2026-12-16). */
+function PassPhotos({ lane, laneId }: { lane: Lane; laneId: string }) {
+  const t = useTranslations("gate");
+  const attempt = lane.attempt_id;
+  if (attempt === null || (lane.plate === null && lane.crew === null)) return null;
+  return (
+    <div className="evidence-photos">
+      {lane.plate !== null && (
+        <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "plate")} caption={t("photoPlate")} />
+      )}
+      {lane.crew !== null && (
+        <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "face")} caption={t("photoFace")} />
+      )}
+    </div>
+  );
+}
+
 const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "");
 
 /** The body's class: the face beside the details, and on a narrow screen (the portrait tablet) above them while the face step is lit and just after a match. */
@@ -248,6 +266,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
       <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
           <PlatePreview laneId={laneId} />
+          <PassPhotos lane={lane} laneId={laneId} />
           {lane.state !== "IDLE" && <Details lane={lane} />}
           <LaneForm lane={lane} laneId={laneId} run={run} />
         </div>

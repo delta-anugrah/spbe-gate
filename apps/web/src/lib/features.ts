@@ -50,7 +50,7 @@ export const FEATURES: readonly Feature[] = [
     code: "logbook",
     menu: "/logbook",
     pages: ["/logbook"],
-    read: [/^\/api\/logbook(\/[^/]+)?$/],
+    read: [/^\/api\/logbook(\/[^/]+)?$/, /^\/api\/lanes\/[^/]+\/photo\/[^/]+\/(plate|face)\.jpg$/],
     write: [],
   },
   { code: "skid-tank", menu: "/skid-tank", pages: ["/skid-tank"], read: [], write: [] },

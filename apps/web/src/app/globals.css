@@ -3080,3 +3080,29 @@ th[aria-sort="descending"] .sort-icon .down {
     box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 45%, transparent);
   }
 }
+
+/* ---- a pass's evidence photos, plate and face (components/evidence-photo.tsx) ---- */
+.evidence-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.evidence-photo {
+  display: grid;
+  gap: 4px;
+  width: min(160px, 45%);
+  margin: 0;
+}
+.evidence-photo img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.evidence-photo figcaption {
+  color: var(--muted);
+  font-size: 0.8rem;
+}

@@ -65,7 +65,8 @@ Newest first. Every entry follows this format:
 - SPA/LO: jenis 1/4 lebar, nomor 3/4, Periksa di bawahnya; kursor langsung di kolom nomor begitu identifikasi selesai.
 - Wajah cocok: kamera wajah tetap di atas 3 detik, centang hijau dan bingkai berdenyut, lalu turun (juga bila langsung ke palang).
 - Preview kamera plat suka blank di tablet: stream di PC jalan (39 gambar dalam 8 detik, 5 fps), jadi `Picture` kini menyambung ulang setelah error dan saat layar kembali aktif.
-- TODO: T-66 foto bukti plat (wajah menunggu keputusan PDP), T-67 pintasan dropdown kosong, T-68 Reset mencatat petugas.
+- Foto bukti plat dan wajah per lintasan (T-66): JPEG terkompres di folder frames PC, 90 hari, tampil di Gate dan Logbook; wajah perlu DPIA sebelum pilot.
+- TODO: T-67 pintasan dropdown kosong, T-68 Reset mencatat petugas.
 - Docs: STATUS.md, TODO.md, PROGRESS.md.
 
 ## 2026-12-16 · web+edge · Gate: ceklis RFID dan plat, tombol Reset; error jadi popup; login tidak bergeser; daftar tag ringkas (branch feat/gate-steps-reset-popup)

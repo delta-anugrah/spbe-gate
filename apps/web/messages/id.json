@@ -837,6 +837,8 @@
     "hours": "{h} j {m} mnt",
     "stepsOf": "Riwayat {plate}",
     "noSteps": "Belum ada langkah tercatat.",
+    "photoPlate": "Foto plat",
+    "photoFace": "Foto wajah",
     "unknownVehicle": "Kendaraan tidak dikenal",
     "laneIn": "Masuk {lane}",
     "laneOut": "Keluar {lane}",
@@ -970,6 +972,8 @@
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "platePreview": "Kamera plat",
+    "photoPlate": "Foto plat",
+    "photoFace": "Foto wajah",
     "idChecks": "Hasil identifikasi",
     "idCount": "{n}/2",
     "idCheck": {

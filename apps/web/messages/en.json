@@ -837,6 +837,8 @@
     "hours": "{h} h {m} min",
     "stepsOf": "History of {plate}",
     "noSteps": "No steps recorded.",
+    "photoPlate": "Plate photo",
+    "photoFace": "Face photo",
     "unknownVehicle": "Unknown vehicle",
     "laneIn": "In {lane}",
     "laneOut": "Out {lane}",
@@ -970,6 +972,8 @@
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
     "platePreview": "Plate camera",
+    "photoPlate": "Plate photo",
+    "photoFace": "Face photo",
     "idChecks": "Identification",
     "idCount": "{n}/2",
     "idCheck": {

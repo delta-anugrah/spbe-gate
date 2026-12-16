@@ -80,7 +80,11 @@ export function AttemptTable({
     onSteps({
       title: t("stepsOf", { plate: a.plate ?? t("unknownVehicle") }),
       passes: [
-        { label: t(a.direction === "IN" ? "laneIn" : "laneOut", { lane: a.lane }), attempt: a.id },
+        {
+          label: t(a.direction === "IN" ? "laneIn" : "laneOut", { lane: a.lane }),
+          attempt: a.id,
+          lane: a.lane,
+        },
       ],
     });
   return (
