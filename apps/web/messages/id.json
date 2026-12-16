@@ -1173,6 +1173,7 @@
     "addAntenna": "Tambah antena",
     "removeAntenna": "Hapus antena {n}",
     "repeated": "Antena {list} diisi lebih dari sekali",
+    "noAntenna": "Tambahkan minimal 1 antena, lalu pilih lajurnya.",
     "save": "Simpan",
     "saving": "Menyimpan…",
     "saved": "{code} disimpan",

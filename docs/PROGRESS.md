@@ -64,7 +64,8 @@ Newest first. Every entry follows this format:
 - Form login di tengah layar (tegak dan miring).
 - Preview kecil kamera plat lajur di halaman Gate, di atas data kendaraan: GET /api/lanes/{lane}/plate.mjpg (edge, 5 fps, tanpa deteksi plat, jadi ringan); stream ditutup saat halaman ditinggal (`Picture`).
 - Nama menu: "Gate langsung" jadi "Gate", Gate simulasi tetap "Gate" dengan badge "demo"; subjudul lajur demo "Lajur IN-1 · demo (simulasi)". Rute tidak berubah.
-- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, PROGRESS.md.
+- Reader RFID wajib punya minimal 1 antena (form dan server); reader baru langsung terisi Antena 1 di lajur pertama. Tes di mini PC: reader tanpa antena membaca tag tapi gate diam (Abel 2026-12-16).
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, DEVELOPMENT.md, PROGRESS.md.
 
 ## 2026-12-16 · web+edge · PIN 1 menit, lampu status tetap, Ulangi PIN, tombol mata PIN (branch fix/pin-tunggu-1-menit)
 

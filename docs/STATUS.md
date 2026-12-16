@@ -78,7 +78,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   dan logbook (`gate_events` per tahap).
 - **Reader RFID** (menu Developer > Perangkat, tab Reader RFID): reader UHF gate (`driver: uhf_tcp`, mode TCP Server + Active) dan
   antenanya diatur di halaman web, bukan di config. Antena diikat ke lajur, atau tanpa lajur = meja
-  pendaftaran. Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
+  pendaftaran. Reader wajib punya minimal 1 antena; reader baru langsung terisi Antena 1 di lajur pertama
+  (tanpa antena berlajur, tag tidak memicu gate). Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
   dan tag yang terbaca 30 detik terakhir tampil langsung. Reader `sim` menerima tag ketikan untuk uji.
 - **Tag RFID** (Kendaraan, tab Tag RFID, fitur `tag-rfid`; dulu menu sendiri): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
