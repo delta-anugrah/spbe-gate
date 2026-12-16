@@ -87,7 +87,7 @@ e2e-db: ## Prepare the e2e Postgres in e2e/.pgtest (needs make edge-install)
 	$(EDGE_PY) tools/dev.py url --data e2e/.pgtest
 
 e2e-no-db:
-	@echo "e2e: the specs that sign in (e2e/hak-akses.spec.ts, e2e/aktivasi-pc.spec.ts) are not run: no edge tooling for their database (make edge-install)"
+	@echo "e2e: the specs that sign in (DB_SPECS in playwright.config.ts) are not run: no edge tooling for their database (make edge-install)"
 
 models: ## Download the ONNX models (YuNet, SFace, MiniFASNet) into edge/models
 	uv run --project edge python tools/models.py

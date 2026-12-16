@@ -42,11 +42,11 @@ function VehicleRow({ lane }: { lane: Lane }) {
     <>
       <div className="kv-item wide">
         <dt>{t("vehicle")}</dt>
-        <dd>
+        <dd className={v ? "vehicle-line" : undefined}>
           {v ? (
             <>
-              <span className="plate small">{v.plate}</span>{" "}
-              {types.has(v.type) ? types(v.type) : v.type}
+              <span className="plate small">{v.plate}</span>
+              <span>{types.has(v.type) ? types(v.type) : v.type}</span>
             </>
           ) : (
             t("notIdentified")
@@ -72,13 +72,13 @@ function DocumentRow({ lane }: { lane: Lane }) {
   );
 }
 
-/** No matched crew: a shortcut to Daftar Face ID Driver, for a role that may open it. */
+/** No matched crew: a shortcut to Face ID's tab Daftar, for a role that may open it. */
 function AddFace() {
   const t = useTranslations("gate");
   const me = useMe();
   if (!me || !mayOpen(me, { feature: "daftar-wajah" })) return null;
   return (
-    <Link className="button small add-face" href="/daftar">
+    <Link className="button small add-face" href="/?tab=daftar">
       {t("addFace")}
     </Link>
   );

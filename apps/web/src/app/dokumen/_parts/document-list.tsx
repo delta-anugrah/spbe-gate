@@ -14,6 +14,7 @@ import { useTable } from "@/lib/use-table";
 
 import { REASON_MIN } from "./document-form";
 import { DOC_TONE, docState } from "./document-state";
+import { type NoticeText, ok } from "@/components/notice";
 
 const COLUMNS = [
   "type",
@@ -108,7 +109,9 @@ function DocumentRow(props: RowProps) {
   return (
     <tr>
       <td>
-        <span className="tag">{t(`typeShort.${d.type}`)}</span>
+        <span className={`tag ${d.type === "SPA" ? "info" : "alt"}`}>
+          {t(`typeShort.${d.type}`)}
+        </span>
       </td>
       <td className="nowrap">
         <strong>{d.number}</strong>
@@ -133,14 +136,14 @@ interface DocumentListProps {
   documents: Document[];
   can: DocActions & { buat: boolean };
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onAdd: () => void;
   onEdit: (d: Document) => void;
   onHistory: (d: Document) => void;
 }
 
 /** Cancel an open document after the app's confirmation; `busy` while it goes. */
-function useCancel(reload: () => Promise<void>, onNotice: (text: string | null) => void) {
+function useCancel(reload: () => Promise<void>, onNotice: (text: NoticeText) => void) {
   const t = useTranslations("documents");
   const { errorText } = useReasonText();
   const [busy, setBusy] = useState<string | null>(null);
@@ -164,7 +167,7 @@ function useCancel(reload: () => Promise<void>, onNotice: (text: string | null) 
     onNotice(null);
     try {
       await edge.cancelDocument(d.id, reason.trim());
-      onNotice(t("cancelled", what));
+      onNotice(ok(t("cancelled", what)));
       await reload();
     } catch (e) {
       onNotice(errorText(e));

@@ -4,11 +4,12 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
-import { TextInput } from "@/components/inputs";
+import { Select, TextInput } from "@/components/inputs";
 import { edge, type RoleRow, type Staff, type StaffRole } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { PIN_MIN } from "./staff-actions";
+import type { NoticeText } from "@/components/notice";
 
 const NAME_MIN = 3; // the edge's rules too (server/staff-admin.ts)
 
@@ -16,12 +17,12 @@ interface AddStaffProps {
   roles: RoleRow[]; // what the signed-in staff may hand out; the server still refuses a role above it
   onSaved: (s: Staff) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 
-/** A role choice per role, by its name. */
-export function RoleOptions({ roles }: { roles: RoleRow[] }) {
+/** A role choice per role, by its name: plain <option>s, which Select reads. */
+export function roleOptions(roles: RoleRow[]) {
   return roles.map((r) => (
     <option key={r.code} value={r.code}>
       {r.name}
@@ -67,15 +68,9 @@ export function AddStaff(props: AddStaffProps) {
         onValue={f.setName}
         required
       />
-      <select
-        name="role"
-        autoComplete="off"
-        aria-label={t("role")}
-        value={f.role}
-        onChange={(e) => f.setRole(e.target.value)}
-      >
-        <RoleOptions roles={props.roles} />
-      </select>
+      <Select name="role" aria-label={t("role")} value={f.role} onValue={(v) => f.setRole(v)}>
+        {roleOptions(props.roles)}
+      </Select>
       <input
         type="password"
         name="pin"

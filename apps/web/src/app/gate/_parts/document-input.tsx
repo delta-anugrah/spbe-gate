@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Select } from "@/components/inputs";
+import { info, Notice, type NoticeText } from "@/components/notice";
 import { mayDo } from "@/components/views";
 import { type Company, type Document, edge, type Lane, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -67,18 +68,18 @@ function NumberFields(props: {
   const docs = useTranslations("documents");
   return (
     <div className="row">
-      <select
+      <Select
         name="doc_type"
         aria-label={t("docType")}
         value={props.type}
-        onChange={(e) => props.onType(e.target.value as DocType)}
+        onValue={(v) => props.onType(v as DocType)}
       >
         {DOC_TYPES.map((d) => (
           <option key={d} value={d}>
             {docs(`typeShort.${d}`)}
           </option>
         ))}
-      </select>
+      </Select>
       <input
         type="text"
         name="doc_number"
@@ -104,7 +105,7 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
   const [type, setType] = useState<DocType>(lane.vehicle?.type === "SKID_TANK" ? "SPA" : "LO");
   const [number, setNumber] = useState("");
   const [manual, setManual] = useState(false);
-  const [info, setInfo] = useState<string | null>(null);
+  const [hint, setHint] = useState<NoticeText>(null);
   const typed = number.trim();
   const offerManual =
     lane.state === "HOLD" &&
@@ -114,13 +115,13 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setInfo(null);
+    setHint(null);
     await run(() => edge.laneDocument(laneId, type, typed));
   }
 
   async function made(d: Document) {
     setManual(false);
-    setInfo(d.cloud_checked ? null : t("manualOffline"));
+    setHint(d.cloud_checked ? null : info(t("manualOffline")));
     await run(() => edge.laneDocument(laneId, d.type === "SPA" ? "SPA" : "LO", d.number)); // checked again: the barrier goes on
   }
 
@@ -134,7 +135,7 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
           </button>
         )}
       </form>
-      <Notice text={info} />
+      <Notice text={hint} />
       {manual && (
         <ManualDocument
           lane={lane}

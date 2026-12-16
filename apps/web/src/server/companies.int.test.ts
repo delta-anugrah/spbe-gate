@@ -1,6 +1,12 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-import { createCompany, deleteCompany, listCompanies, renameCompany } from "./companies";
+import {
+  companyDetail,
+  createCompany,
+  deleteCompany,
+  listCompanies,
+  renameCompany,
+} from "./companies";
 import { db } from "./db";
 import { refusal, testPlates, unique } from "./testing";
 import { createVehicle } from "./vehicles";
@@ -65,5 +71,18 @@ describe("companies", () => {
       404,
       "COMPANY_NOT_FOUND",
     ]);
+  });
+
+  it("gives one company's detail with its vehicles, and 404 for one not in use", async () => {
+    const owner = await createCompany(db(), { name: named("PT Detail"), kind: "TRANSPORTER" });
+    const plate = `T ${unique()}`;
+    await createVehicle(db(), { plate, type: "SKID_TANK", company_code: owner.code }, testPlates);
+
+    const detail = await companyDetail(db(), owner.id);
+    expect(detail).toMatchObject({ id: owner.id, vehicles: 1, crews: 0, crew_list: [] });
+    expect(detail.vehicle_list).toEqual([
+      expect.objectContaining({ type: "SKID_TANK", status: "ACTIVE" }),
+    ]);
+    expect(await refusal(companyDetail(db(), NOBODY))).toEqual([404, "COMPANY_NOT_FOUND"]);
   });
 });

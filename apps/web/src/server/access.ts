@@ -1,4 +1,11 @@
-import { ALWAYS_API, ALWAYS_PAGES, type Feature, FEATURES, type Level } from "../lib/features";
+import {
+  ALWAYS_API,
+  ALWAYS_PAGES,
+  type Feature,
+  FEATURES,
+  type Level,
+  SWITCHED,
+} from "../lib/features";
 import { type Actions, DEVELOPER, type Grants } from "./permissions";
 
 // Open without signing in: the login, its icons, the app manifest (installed before sign-in) and the framework's files.
@@ -26,16 +33,25 @@ function covers(
   return level === "EDIT" && feature.write.some((rule) => rule.test(path));
 }
 
+/** A Developer may make anything (every action held) but what only features off by their gate switch cover (missing from its grants). */
+function developerAllowed(grants: Grants, method: string, path: string): boolean {
+  const covering = FEATURES.filter((feature) =>
+    covers(feature, "EDIT", Object.keys(feature.actions ?? {}), { method, path }),
+  );
+  const gatedOff = (code: string) => SWITCHED[code] !== undefined && grants[code] === undefined;
+  return covering.length === 0 || covering.some((feature) => !gatedOff(feature.code));
+}
+
 /** A role, or a role with the actions it holds (role_actions); a bare role holds none. */
 export type Holder = string | { role: string; actions: Actions };
 
-/** Whether the role may make this request (SEC-2): a Developer anything, others what their grants and actions cover, deny by default. */
+/** Whether the role may make this request (SEC-2): a Developer anything but a gate-switched-off page, others what their grants and actions cover, deny by default. */
 export function allowed(holder: Holder, grants: Grants, method: string, path: string): boolean {
   const { role, actions } = typeof holder === "string" ? { role: holder, actions: {} } : holder;
-  if (role === DEVELOPER) return true;
   if (path.startsWith("/api/")) {
     if (ALWAYS_API.some((rule) => rule.test(path))) return true;
   } else if (ALWAYS_PAGES.includes(path)) return true;
+  if (role === DEVELOPER) return developerAllowed(grants, method, path);
   return FEATURES.some((feature) => {
     const level = feature.developerOnly ? undefined : grants[feature.code];
     const held: readonly string[] = actions[feature.code] ?? [];

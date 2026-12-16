@@ -12,6 +12,7 @@ import { type FaceSeen, faceSeen, mirrored } from "@/lib/face-seen";
 import { PERCENT } from "@/lib/load";
 import { useReasonText } from "@/lib/reasons";
 import { usePoll } from "@/lib/use-poll";
+import type { NoticeText } from "@/components/notice";
 
 /** A lane camera as this device has it: the tablet's own camera (driver tablet) is on while this device sends it, on the side it last used. */
 function onThisDevice(camera: FaceCamera, facing: Facing | null): FaceCamera {
@@ -20,7 +21,7 @@ function onThisDevice(camera: FaceCamera, facing: Facing | null): FaceCamera {
 }
 
 /** The lane's face camera and its switches. The edge's own camera (webcam, gate camera) is switched on the edge: it closes at once, whatever else reads it. The tablet's own camera is switched on this device, and the choice is kept across reloads. onNotice must be stable (a state setter). */
-export function useFaceCamera(onNotice: (text: string | null) => void) {
+export function useFaceCamera(onNotice: (text: NoticeText) => void) {
   const [camera, setCamera] = useState<FaceCamera | null>(null);
   const { errorText } = useReasonText();
 
@@ -125,6 +126,13 @@ interface Checked {
   result?: "ok" | "bad" | null; // flashes once: unmounted while checking, so each new one flashes again
 }
 
+/** The check's result to flash: none while it is the one already there when the camera came on (an old one), only one from a new check. */
+function useFreshResult(result: "ok" | "bad" | null, checking: boolean) {
+  const [stale, setStale] = useState(result);
+  if (stale !== null && (checking || !result)) setStale(null);
+  return stale === null ? result : null;
+}
+
 /** Over the picture: the face the edge sees, the scan while checking, the outcome, and why the camera does not work. */
 function FaceMarks({
   seen,
@@ -133,11 +141,12 @@ function FaceMarks({
   checking,
   result,
 }: Checked & { seen: FaceSeen | null; mirror?: boolean; problem?: string | null }) {
+  const fresh = useFreshResult(result ?? null, checking === true);
   return (
     <>
       {seen && <FaceBox seen={seen} mirror={mirror} />}
       {checking && <span className="face-scan" aria-hidden="true" />}
-      {result && <FaceMark result={result} flash />}
+      {fresh && <FaceMark result={fresh} flash />}
       {problem && (
         <span className="glass bad face-problem" role="status">
           {problem}

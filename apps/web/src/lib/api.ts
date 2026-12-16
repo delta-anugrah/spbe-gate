@@ -80,6 +80,12 @@ export type Company = {
   documents: number;
 };
 
+/** A company with what belongs to it, for its detail (Perusahaan). */
+export type CompanyDetail = Company & {
+  vehicle_list: { plate: string; type: string; status: string }[];
+  crew_list: { code: string; name: string; role: string }[];
+};
+
 export type VerifyResult = {
   reason: string;
   crew: Crew | null;
@@ -190,12 +196,10 @@ export type PlateCapture = {
 };
 
 // The status row's /api/health: io modbus_tcp modules by id, rfid readers and anpr cameras by code.
-export type Health = {
+export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boolean>>> & {
   db: boolean;
   cameras: Record<string, boolean>;
-  io?: Health["cameras"];
-  rfid?: Health["cameras"];
-  anpr?: Health["cameras"];
+  outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
 };
 
 export const edge = {
@@ -230,6 +234,7 @@ export const edge = {
     call<Company>("/companies", send("POST", body)),
   renameCompany: (id: string, name: string) =>
     call<Company>(`/companies/${id}`, send("PATCH", { name })),
+  company: (id: string) => call<CompanyDetail>(`/companies/${id}`),
   deleteCompany: (id: string) => call<void>(`/companies/${id}`, { method: "DELETE" }),
   faceCameras: () => call<FaceCamera[]>("/face/cameras"),
   setFaceCamera: (lane: string, on: boolean) =>
@@ -254,7 +259,7 @@ export const edge = {
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
   health: () => call<Health>("/health"),
   vehicles: () => call<Vehicle[]>("/vehicles"),
-  createVehicle: (body: { plate: string; type: VehicleType; company_code: string; epc?: string }) =>
+  createVehicle: (body: Pick<Vehicle, "plate" | "type" | "company_code" | "capacity">) =>
     call<Vehicle>("/vehicles", send("POST", body)),
   setVehicleTag: (id: string, epc: string) =>
     call<Vehicle>(`/vehicles/${id}/tag`, send("PUT", { epc })),

@@ -27,7 +27,7 @@ with the default in square brackets.
 2. Lanes: how many IN and OUT lanes (1 and 1), then per lane:
    - IO module (barrier and loop): a menu "Belum ada alat (simulasi)" / "Isi alamat IP", plus "Sama
      dengan jalur sebelumnya (IP:port)" first once an earlier lane named a real one (it shares that module
-     on the next relay). RFID readers are not asked: a Developer sets them on the web page Reader RFID after the
+     on the next relay). RFID readers are not asked: a Developer sets them on the web page Perangkat (tab Reader RFID) after the
      install (ADR 0003). A typed IP asks the port (502 for the IO module) and gets a
      3-second TCP check; when it fails, a menu asks to type it again or keep it (the device is switched on later). A
      new IO module asks its Modbus unit id (default 1). A real module
@@ -81,7 +81,7 @@ gate closed): update outside operating hours.
 1. `sudo deploy/pc-spbe/install.sh`. The first run installs the system packages, Node, pnpm and uv, copies `edge/config.example.yaml`
    to `/etc/spbe-gate/config.yaml` and stops (exit 3).
 2. Fill in `lanes` and `devices` there: each gate lane with its ANPR and face cameras and IO module (RFID readers
-   and plate CCTV are set later on the web pages Reader RFID and Kamera ANPR). Nothing else: the SPBE comes from the activation.
+   and plate CCTV are set later on the web page Perangkat, tabs Reader RFID and Kamera ANPR). Nothing else: the SPBE comes from the activation.
 3. `sudo deploy/pc-spbe/install.sh` again. It asks for the activation code when the PC is not activated yet, takes the
    SPBE's kode and nama from the cloud's activation answer (agen-lokasi's loket, `spbe` in `/v1/agent/status`), makes
    the Site and the config's lanes in the empty DB, starts `spbe-edge` and `spbe-web`, and asks for the first
@@ -114,7 +114,7 @@ Once per tablet (Samsung Galaxy Tab A11, Chrome):
 3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
    on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
 4. Install it as an app: Chrome menu > "Tambahkan ke layar utama" > Instal. The gate then opens full screen from its
-   own icon, upright (portrait), after a 2 s PERTA PAS splash (the web app's manifest, `apps/web/src/app/manifest.ts`, and
+   own icon, upright (portrait), after a 3 s PERTA PAS splash (only when it opens) (the web app's manifest, `apps/web/src/app/manifest.ts`, and
    `components/splash.tsx`, shown only in the installed app). It needs step 3's https; over http Chrome only
    makes a bookmark. Pin it (Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Sematkan aplikasi) so the operator stays on the gate.
 
@@ -155,7 +155,7 @@ the barrier and reads one discrete input (function 02) for the loop detector.
    A wrong relay or input number shows as the wrong barrier opening or a loop that never changes; fix the config and
    check again. Then `sudo systemctl restart spbe-edge`.
 
-While the module is unreachable the tablet's status row shows "Palang & loop" down, `/api/health` lists it under `io`,
+While the module is unreachable the tablet's header shows a red dot and its menu shows "Palang & loop" down, `/api/health` lists it under `io`,
 the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
 IO module keeps `driver: sim`: the lane is then driven by hand only.
 

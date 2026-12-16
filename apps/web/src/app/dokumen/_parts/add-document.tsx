@@ -7,26 +7,28 @@ import { type Company, type Document, type DocumentType, edge, type Vehicle } fr
 import { useSubmit } from "@/lib/use-submit";
 
 import { type DocumentForm, type FormInitial, REASON_MIN, useDocumentForm } from "./document-form";
+import type { NoticeText } from "@/components/notice";
+import { DateInput, Select } from "@/components/inputs";
 
-const TYPES: DocumentType[] = ["SPA", "LO", "DO", "SPP", "BPPK"];
+// only SPA and LO are entered here; older DO/SPP/BPPK rows still list (the API keeps all five)
+const TYPES: DocumentType[] = ["SPA", "LO"];
 
 function TypeNumber({ f, types }: { f: DocumentForm; types: DocumentType[] }) {
   const t = useTranslations("documents");
   return (
     <div className="row">
-      <select
+      <Select
         name="type"
-        autoComplete="off"
         aria-label={t("type")}
         value={f.type}
-        onChange={(e) => f.setType(e.target.value as DocumentType)}
+        onValue={(v) => f.setType(v as DocumentType)}
       >
         {types.map((id) => (
           <option key={id} value={id}>
             {t(`typeLabel.${id}`)}
           </option>
         ))}
-      </select>
+      </Select>
       <input
         type="text"
         name="number"
@@ -44,12 +46,11 @@ function TypeNumber({ f, types }: { f: DocumentForm; types: DocumentType[] }) {
 function SkidTank({ f }: { f: DocumentForm }) {
   const t = useTranslations("documents");
   return (
-    <select
+    <Select
       name="vehicle"
-      autoComplete="off"
       aria-label={t("skidTank")}
       value={f.vehicle?.plate ?? ""}
-      onChange={(e) => f.setPlate(e.target.value)}
+      onValue={(v) => f.setPlate(v)}
     >
       {f.fittingVehicles.length === 0 && <option value="">{t("noSkidTank")}</option>}
       {f.fittingVehicles.map((v) => (
@@ -57,7 +58,7 @@ function SkidTank({ f }: { f: DocumentForm }) {
           {t("skidOption", { plate: v.plate, company: v.company_name })}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -65,25 +66,23 @@ function CompanyVehicle({ f }: { f: DocumentForm }) {
   const t = useTranslations("documents");
   return (
     <div className="row">
-      <select
+      <Select
         name="company"
-        autoComplete="off"
         aria-label={t("company")}
         value={f.company}
-        onChange={(e) => f.setCompanyCode(e.target.value)}
+        onValue={(v) => f.setCompanyCode(v)}
       >
         {f.fittingCompanies.map((c) => (
           <option key={c.code} value={c.code}>
             {c.name}
           </option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         name="vehicle"
-        autoComplete="off"
         aria-label={t("vehicle")}
         value={f.vehicle?.plate ?? ""}
-        onChange={(e) => f.setPlate(e.target.value)}
+        onValue={(v) => f.setPlate(v)}
       >
         <option value="">{t("allVehicles")}</option>
         {f.fittingVehicles.map((v) => (
@@ -91,7 +90,7 @@ function CompanyVehicle({ f }: { f: DocumentForm }) {
             {v.plate}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
@@ -103,20 +102,19 @@ function ProductQty({ f }: { f: DocumentForm }) {
   const unit = units(f.product === "LPG_BULK" ? "KG" : "CYL");
   return (
     <div className="row">
-      <select
+      <Select
         name="product"
-        autoComplete="off"
         aria-label={t("product")}
         value={f.product}
         disabled={f.productList.length === 1}
-        onChange={(e) => f.setProduct(e.target.value)}
+        onValue={(v) => f.setProduct(v)}
       >
         {f.productList.map((p) => (
           <option key={p} value={p}>
             {products(p)}
           </option>
         ))}
-      </select>
+      </Select>
       <input
         type="number"
         name="qty"
@@ -140,26 +138,11 @@ function Validity({ f }: { f: DocumentForm }) {
     <div className="row">
       <label className="field">
         <span className="label">{t("validFrom")}</span>
-        <input
-          type="date"
-          name="valid_from"
-          autoComplete="off"
-          value={f.from}
-          onChange={(e) => f.setFrom(e.target.value)}
-          required
-        />
+        <DateInput name="valid_from" value={f.from} onValue={f.setFrom} required />
       </label>
       <label className="field">
         <span className="label">{t("validTo")}</span>
-        <input
-          type="date"
-          name="valid_to"
-          autoComplete="off"
-          value={f.to}
-          min={f.from}
-          onChange={(e) => f.setTo(e.target.value)}
-          required
-        />
+        <DateInput name="valid_to" value={f.to} min={f.from} onValue={f.setTo} required />
       </label>
     </div>
   );
@@ -197,7 +180,7 @@ export function ReasonField({
 interface AddDocumentProps {
   companies: Company[];
   vehicles: Vehicle[];
-  notice: string | null;
+  notice: NoticeText;
   types?: DocumentType[]; // the gate offers SPA and LO only
   initial?: FormInitial;
   title?: string;
@@ -206,7 +189,7 @@ interface AddDocumentProps {
   onClose: () => void;
 }
 
-/** A new document made by hand (the cloud issues SPA/LO; this is for one it does not have), with a reason; valid for whole days in WIB. */
+/** A new SPA or LO made by hand (the cloud issues them; this is for one it does not have), with a reason; valid for whole days in WIB. */
 export function AddDocument(props: AddDocumentProps) {
   const t = useTranslations("documents");
   const f = useDocumentForm(props.companies, props.vehicles, props.initial);

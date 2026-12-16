@@ -144,7 +144,14 @@ class LaneController:
 
     async def rfid(self, epc: str) -> None:
         async with self.sessions() as s:
-            vehicle = self._ref(await repo.vehicle_by_epc(s, epc, blocked=True))
+            found = await repo.vehicle_by_epc(s, epc, blocked=True)
+            inside = found is not None and await repo.open_visit(s, found.id) is not None
+        wrong_side = found is not None and inside == (self.lane.direction == "IN")
+        if wrong_side and self.machine.state is State.IDLE:
+            # IN and OUT antennas sit side by side: the other lane's truck starts no pass here
+            log.debug("lane %s: tag %s on the wrong side, not counted", self.lane.id, epc)
+            return
+        vehicle = self._ref(found)
         await self.act(lambda m, now: m.rfid(now, epc, vehicle))
 
     async def plate(self, plate: Plate, *, arriving: bool = False) -> None:

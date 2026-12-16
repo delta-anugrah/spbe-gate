@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { info, Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { mayDo } from "@/components/views";
 import { type Company, type Document, edge, type Vehicle } from "@/lib/api";
@@ -54,7 +54,7 @@ export default function DocumentsPage() {
   const t = useTranslations("documents");
   const { errorText } = useReasonText();
   const me = useMe();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [open, setOpen] = useState<Open>(null);
   const { documents, companies, vehicles, reload } = useDocuments(setNotice);
   const may = (action: string) => me !== null && mayDo(me, "dokumen", action);
@@ -64,8 +64,8 @@ export default function DocumentsPage() {
   const done = (key: "edited" | "made") => async (d: Document) => {
     setOpen(null);
     const what = { type: d.type, number: d.number };
-    if (key === "edited") setNotice(t("edited", what));
-    else setNotice(d.cloud_checked ? t("saved", what) : t("savedOffline", what));
+    if (key === "edited") setNotice(ok(t("edited", what)));
+    else setNotice(d.cloud_checked ? ok(t("saved", what)) : info(t("savedOffline", what)));
     await reload();
   };
 

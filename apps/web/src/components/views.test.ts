@@ -8,11 +8,23 @@ const ids = ({ disabled = [], ...me }: Who): string[] =>
   VIEWS.filter((view) => mayOpen({ ...me, disabled }, view)).map((view) => view.id);
 
 describe("the sidebar's entries", () => {
-  it("each name a feature, and each feature with a menu has an entry", () => {
+  it("each name a feature, and each feature with a menu has an entry (a merged page holds several)", () => {
     const codes = FEATURES.map((feature) => feature.code);
-    expect(VIEWS.every((view) => codes.includes(view.feature))).toBe(true);
+    const held = (view: (typeof VIEWS)[number]): readonly string[] => [
+      view.feature,
+      ...("also" in view ? view.also : []),
+    ];
+    expect(VIEWS.every((view) => held(view).every((code) => codes.includes(code)))).toBe(true);
     for (const feature of FEATURES.filter((f) => f.menu !== null))
-      expect(VIEWS.find((view) => view.feature === feature.code)?.href).toBe(feature.menu);
+      expect(VIEWS.find((view) => held(view).includes(feature.code))?.href).toBe(feature.menu);
+  });
+
+  it("open a merged page for any feature it holds", () => {
+    expect(ids({ role: "CUSTOM", grants: { "tag-rfid": "EDIT" } })).toEqual(["vehicles"]);
+    expect(ids({ role: "CUSTOM", grants: { "daftar-wajah": "VIEW" } })).toEqual(["faceId"]);
+    const both = { kendaraan: "EDIT", "tag-rfid": "EDIT" } as const;
+    expect(ids({ role: "CUSTOM", grants: both, disabled: ["kendaraan"] })).toEqual(["vehicles"]);
+    expect(ids({ role: "CUSTOM", grants: both, disabled: ["kendaraan", "tag-rfid"] })).toEqual([]);
   });
 
   it("show a role only what its grants hold", () => {
@@ -24,10 +36,8 @@ describe("the sidebar's entries", () => {
     expect(ids({ role: "DEVELOPER", grants: {} })).toHaveLength(VIEWS.length);
     const group = VIEWS.filter((view) => view.group === "developer").map((view) => view.href);
     expect(group).toEqual([
-      "/developer/hak-akses",
-      "/developer/peran",
-      "/developer/reader-rfid",
-      "/developer/kamera-anpr",
+      "/developer/peran-akses",
+      "/developer/perangkat",
       "/developer/setelan-gate",
       "/developer/aktivasi-pc",
     ]);
@@ -38,7 +48,16 @@ describe("the sidebar's entries", () => {
     const grants = { dokumen: "EDIT", proses: "EDIT" } as const;
     expect(ids({ role: "CUSTOM", grants, disabled: ["proses"] })).toEqual(["documents"]);
     expect(ids({ role: "CUSTOM", grants, disabled: ["dokumen", "proses"] })).toEqual([]);
-    expect(ids({ role: "DEVELOPER", grants: {}, disabled: ["dokumen"] })).toContain("documents");
+    expect(ids({ role: "DEVELOPER", grants: {}, disabled: ["logbook"] })).toContain("logbook");
+  });
+
+  it("hide a page whose gate switch is off from every role, a Developer too", () => {
+    const disabled = ["dokumen", "proses", "gate-langsung"];
+    const shown = ids({ role: "DEVELOPER", grants: {}, disabled });
+    expect(shown).not.toContain("documents");
+    expect(shown).not.toContain("process");
+    expect(shown).not.toContain("gateLive");
+    expect(shown).toContain("gate");
   });
 
   it("ignore a developer feature a role holds a row for, as the proxy does", () => {

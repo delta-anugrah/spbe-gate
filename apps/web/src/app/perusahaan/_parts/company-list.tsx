@@ -1,14 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useCallback, useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { RowMenu } from "@/components/row-menu";
 import type { Company } from "@/lib/api";
 import { useSwitches } from "@/lib/use-switches";
+import { rowOpen } from "@/lib/row-open";
 import { useTable } from "@/lib/use-table";
 
 import { type CompanyActions, useCompanyActions } from "./company-actions";
+import { CompanyDetail } from "./company-detail";
+import type { NoticeText } from "@/components/notice";
 
 const COLUMNS = ["code", "name", "kind", "vehicles", "crews", "documents"] as const;
 const NO_DOCS = COLUMNS.filter((c) => c !== "documents"); // the document check is off (Setelan Gate)
@@ -22,12 +26,19 @@ const VALUE: Record<(typeof COLUMNS)[number], (c: Company) => string | number> =
   documents: (c) => c.documents,
 };
 
-function CompanyRow({ c, docs, actions }: { c: Company; docs: boolean; actions: CompanyActions }) {
+interface RowProps {
+  c: Company;
+  docs: boolean;
+  actions: CompanyActions;
+  onOpen: () => void;
+}
+
+function CompanyRow({ c, docs, actions, onOpen }: RowProps) {
   const t = useTranslations("companies");
   const kinds = useTranslations("companyKind");
   const idle = actions.busy === null;
   return (
-    <tr>
+    <tr {...rowOpen(onOpen)}>
       <td>
         <span className="epc">{c.code}</span>
       </td>
@@ -55,7 +66,7 @@ function CompanyRow({ c, docs, actions }: { c: Company; docs: boolean; actions: 
 interface CompanyListProps {
   companies: Company[];
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onAdd: () => void;
 }
 
@@ -65,6 +76,8 @@ export function CompanyList({ companies, reload, onNotice, onAdd }: CompanyListP
   const docs = useSwitches()?.doc_check === true;
   const kinds = useTranslations("companyKind");
   const actions = useCompanyActions(reload, onNotice);
+  const [opened, setOpened] = useState<Company | null>(null);
+  const close = useCallback(() => setOpened(null), []);
   const table = useTable(companies, {
     columns: docs ? COLUMNS : NO_DOCS,
     label: (c) => t(`col.${c}`),
@@ -81,10 +94,11 @@ export function CompanyList({ companies, reload, onNotice, onAdd }: CompanyListP
         add={{ label: t("addTitle"), onClick: onAdd }}
       >
         {table.rows.map((c) => (
-          <CompanyRow key={c.id} c={c} docs={docs} actions={actions} />
+          <CompanyRow key={c.id} c={c} docs={docs} actions={actions} onOpen={() => setOpened(c)} />
         ))}
       </DataTable>
       {actions.modal}
+      {opened && <CompanyDetail company={opened} onNotice={onNotice} onClose={close} />}
     </>
   );
 }

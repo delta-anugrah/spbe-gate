@@ -33,6 +33,8 @@ REQUIRED = {  # SPEC-EDGE §9 but offline_then_sync, which comes with the sync (
     "doc_typed_number",  # the SPA number typed with stray spaces and case (2026-12-16)
     "focus_in_no_document",  # the gate alone (gate_settings off), 2026-12-07
     "focus_exit_no_unloading",
+    "rfid_in_vehicle_inside_ignored",  # a tag on the wrong side of the gate, 2026-12-15
+    "rfid_out_vehicle_outside_ignored",
 }
 
 

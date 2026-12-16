@@ -4,18 +4,19 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
-import { TextInput } from "@/components/inputs";
+import { Select, TextInput } from "@/components/inputs";
 import { type Company, edge } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { NAME_MIN } from "./company-actions";
+import type { NoticeText } from "@/components/notice";
 
 type Kind = Company["kind"];
 
 interface AddCompanyProps {
   onSaved: (c: Company) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 
@@ -56,16 +57,15 @@ export function AddCompany(props: AddCompanyProps) {
         onValue={f.setName}
         required
       />
-      <select
+      <Select
         name="kind"
-        autoComplete="off"
         aria-label={t("kind")}
         value={f.kind}
-        onChange={(e) => f.setKind(e.target.value as Kind)}
+        onValue={(v) => f.setKind(v as Kind)}
       >
         <option value="TRANSPORTER">{kinds("TRANSPORTER")}</option>
         <option value="AGENT">{kinds("AGENT")}</option>
-      </select>
+      </Select>
     </FormDialog>
   );
 }

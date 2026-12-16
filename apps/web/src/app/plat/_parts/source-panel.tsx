@@ -6,19 +6,20 @@ import { useEffect, useState } from "react";
 import { Viewer } from "@/components/viewer";
 import { type AnprSource, edge, platePreviewUrl } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
+import type { NoticeText } from "@/components/notice";
 
 interface SourcePanelProps {
   sources: AnprSource[];
   source: string | null;
   onChoose: (id: string) => void;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
 }
 
 /** Play and pause a recorded gate video; a live camera has no controls (null). */
 function usePlayback(
   source: string | null,
   isVideo: boolean,
-  onNotice: (text: string | null) => void,
+  onNotice: (text: NoticeText) => void,
 ) {
   const { errorText } = useReasonText();
   const [playing, setPlaying] = useState<boolean | null>(null);

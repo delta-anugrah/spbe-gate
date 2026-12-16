@@ -9,6 +9,7 @@ import { SignaturePad } from "@/components/signature-pad";
 import { edge, type QcSample, type Visit } from "@/lib/api";
 import { NUM, timeOf } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
+import type { NoticeText } from "@/components/notice";
 
 const WEIGHT_MAX = 100;
 const AGENT_MIN = 2;
@@ -18,7 +19,7 @@ type Row = { weight: string; leak_ok: boolean };
 interface QcProps {
   visit: Visit;
   onSaved: (v: Visit, what: string) => Promise<void>;
-  onNotice: (text: string) => void;
+  onNotice: (text: NoticeText) => void;
 }
 
 function QcSummary({ qc }: { qc: NonNullable<Visit["qc"]> }) {

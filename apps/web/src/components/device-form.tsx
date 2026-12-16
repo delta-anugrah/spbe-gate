@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
 import { NumberInput, TextInput } from "@/components/inputs";
+import type { NoticeText } from "@/components/notice";
 
 // the parts the Developer's device forms share (Reader RFID, Kamera ANPR); each page gives its own labels
 
@@ -55,7 +56,7 @@ export function EnabledCheck({ label, checked, onChange }: EnabledProps) {
 interface DeviceDialogProps {
   labels: { add: string; edit: string; hint: string; save: string; saving: string };
   isNew: boolean;
-  notice: string | null;
+  notice: NoticeText;
   saving: boolean;
   canSubmit: boolean;
   onSubmit: () => void;

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useModal } from "@/components/modal";
 import { type Crew, edge } from "@/lib/api";
 import { useBusy } from "@/lib/use-busy";
+import type { NoticeText } from "@/components/notice";
 
 export interface CrewActions {
   busy: string | null;
@@ -21,7 +22,7 @@ const named = (crew: Crew) => ({ name: crew.name, code: crew.code });
 /** What can be done to a registered crew, each confirmed in the app's modal when it deletes something. */
 export function useCrewActions(
   reload: () => Promise<void>,
-  onNotice: (text: string | null) => void,
+  onNotice: (text: NoticeText) => void,
 ): CrewActions {
   const t = useTranslations("register");
   const { confirm, modal } = useModal();

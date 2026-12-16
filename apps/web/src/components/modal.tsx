@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useId, useState } from "react";
 
 import { Dialog } from "./dialog";
+import { IconAlert, IconCheck, IconClose, IconInfo, IconLock } from "./modal-icons";
 
 type Ask = {
   title: string;
@@ -52,8 +53,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
   return (
     <Dialog titleId={titleId} onClose={() => onClose(null)}>
       <form onSubmit={submit}>
-        <h2 id={titleId}>{ask.title}</h2>
-        {ask.message && <p>{ask.message}</p>}
+        <ModalHead ask={ask} titleId={titleId} />
         {ask.items && (
           <ul className="modal-list">
             {ask.items.map((item) => (
@@ -83,6 +83,19 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
   );
 }
 
+function ModalHead({ ask, titleId }: { ask: Ask; titleId: string }) {
+  const icon = ask.danger ? <IconAlert /> : ask.input?.secret ? <IconLock /> : <IconInfo />;
+  return (
+    <div className="modal-head">
+      <span className={ask.danger ? "modal-icon bad" : "modal-icon"}>{icon}</span>
+      <div>
+        <h2 id={titleId}>{ask.title}</h2>
+        {ask.message && <p>{ask.message}</p>}
+      </div>
+    </div>
+  );
+}
+
 function ModalActions({
   ask,
   ready,
@@ -97,9 +110,11 @@ function ModalActions({
     <div className="modal-actions">
       {/* red Batal beside a plain action; beside a red (destructive) one it stays plain */}
       <button type="button" className={ask.danger ? undefined : "danger"} onClick={onCancel}>
+        <IconClose />
         {t("cancel")}
       </button>
       <button type="submit" className={ask.danger ? "danger" : "primary"} disabled={!ready}>
+        <IconCheck />
         {ask.confirmLabel}
       </button>
     </div>

@@ -36,13 +36,20 @@
     "ioModule": "Barrier & loop",
     "plateCamera": "Plate camera",
     "rfidReader": "RFID",
+    "cloud": "Cloud",
+    "unsent": "{count, plural, one {# event} other {# events}} not sent",
     "wib": "WIB",
     "noSite": "Not activated",
     "app": "SPBE Gate",
     "fold": "Collapse menu",
     "unfold": "Expand menu",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
     "down": "offline",
     "downWhich": "offline: {codes}",
+    "someDown": "A device is offline, see the menu",
+    "version": "Version {version}",
+    "toTop": "Back to top",
     "groups": {
       "operations": "Operations",
       "identify": "Identify",
@@ -55,8 +62,7 @@
       "gate": "Gate",
       "process": "Process",
       "logbook": "Logbook",
-      "check": "Face ID test",
-      "register": "Driver Face ID",
+      "faceId": "Face ID",
       "plate": "Plate",
       "companies": "Companies",
       "vehicles": "Vehicles",
@@ -65,19 +71,63 @@
       "tank": "Skid tank",
       "truck": "Agent truck",
       "gateLive": "Live gate",
-      "devGrants": "Permissions",
-      "devRoles": "Roles",
+      "devAccess": "Roles & Access",
+      "devDevices": "Devices",
       "devPcs": "PC activation",
-      "devGateSettings": "Gate Settings",
-      "devRfid": "RFID readers",
-      "devAnpr": "ANPR cameras",
-      "rfidTags": "RFID tags"
+      "devGateSettings": "Gate Settings"
     },
     "account": "Account",
     "toDark": "Dark mode",
     "toLight": "Light mode",
     "maker": "PERTA PAS",
     "off": "Off"
+  },
+  "features": {
+    "gate": "Gate",
+    "gate-langsung": "Live gate",
+    "proses": "Process",
+    "logbook": "Logbook",
+    "skid-tank": "Skid tank",
+    "truk-agen": "Agent truck",
+    "uji-wajah": "Face ID test",
+    "daftar-wajah": "Driver Face ID",
+    "plat": "Plate",
+    "perusahaan": "Companies",
+    "kendaraan": "Vehicles",
+    "dokumen": "Documents",
+    "petugas": "Staff",
+    "hak-akses": "Permissions",
+    "peran": "Roles",
+    "tag-rfid": "RFID tags",
+    "reader-rfid": "RFID readers",
+    "kamera-anpr": "ANPR cameras",
+    "setelan-gate": "Gate Settings",
+    "aktivasi-pc": "PC activation"
+  },
+  "faceIdPage": {
+    "title": "Face ID",
+    "subtitle": "Test drivers' face recognition, and register a new driver's face",
+    "tabs": {
+      "uji": "Test",
+      "daftar": "Register"
+    }
+  },
+  "accessPage": {
+    "title": "Roles & Access",
+    "subtitle": "Account roles, what each role may do, and the pages switched off",
+    "tabs": {
+      "peran": "Roles",
+      "hakAkses": "Permissions",
+      "halaman": "Pages"
+    }
+  },
+  "devicesPage": {
+    "title": "Devices",
+    "subtitle": "The RFID readers and ANPR cameras the edge uses",
+    "tabs": {
+      "rfid": "RFID readers",
+      "anpr": "ANPR cameras"
+    }
   },
   "camera": {
     "camera": "Camera",
@@ -236,7 +286,7 @@
     "subtitle": "Checks beyond the gate itself. Off: the gate only records who passes and when",
     "doc_check": {
       "label": "Check SPA / LO documents",
-      "hint": "A vehicle needs an active document to come in. Off: the Documents page is closed to every role but the Developer, by address and API too."
+      "hint": "A vehicle needs an active document to come in. Off: the Documents page is hidden from every role, the Developer too, by address and API too."
     },
     "cargo_check": {
       "label": "Check the cargo on the checklist",
@@ -244,7 +294,7 @@
     },
     "exit_check": {
       "label": "Exit check (unloading, QC, amount)",
-      "hint": "The exit gate waits for the unloading or QC readings and the GR/GI amount. Off: the Process page is closed to every role but the Developer, by address and API too."
+      "hint": "The exit gate waits for the unloading or QC readings and the GR/GI amount. Off: the Process page is hidden from every role, the Developer too, by address and API too."
     },
     "kir_check": {
       "label": "KIR validity check",
@@ -256,7 +306,7 @@
     },
     "live_gate": {
       "label": "Gate devices installed",
-      "hint": "Opens the Live gate page (the gate without simulation buttons); off: closed to every role but the Developer, by address and API too. Leave it off for a demo; the Gate menu keeps its simulation."
+      "hint": "Opens the Live gate page (the gate without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu keeps its simulation."
     },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
@@ -464,7 +514,7 @@
     "look": "Follow the guide in the face circle, photos are taken automatically…",
     "faceReady": "Face ready. Go on with the crew's data.",
     "faceStep": "1. Take the face",
-    "faceReadyChip": "Face ready · {count} photos",
+    "faceReadyChip": "Face capture done",
     "consent": "The crew consents to the capture and processing of facial biometric data (UU 27/2022 PDP).",
     "retake": "Take the face again",
     "capturing": "Taking the face…",
@@ -511,24 +561,13 @@
     "crewRemoved": "Crew {name} deleted",
     "enrolled": "{name}'s face registered",
     "enrollLook": "{name}: follow the guide in the face circle, photos are taken automatically…",
-    "editLicense": "Edit licence",
-    "licenseTitle": "{name}'s driving licence",
-    "licenseHint": "The gate holds a crew whose driving licence (SIM) is past its date (it can be allowed with a reason). Leave empty if there is none yet.",
-    "licenseNo": "Licence number",
-    "licenseUntil": "Licence valid until",
-    "saveLicense": "Save licence",
-    "licenseSaved": "{name}'s licence saved",
-    "noLicense": "Not set",
-    "licenseValid": "Until {day}",
-    "licenseExpired": "Expired {day}",
     "col": {
       "code": "Code",
       "name": "Name",
       "role": "Role",
       "company": "Company",
       "consent": "Biometric consent",
-      "face": "Face",
-      "license": "SIM"
+      "face": "Face"
     }
   },
   "plate": {
@@ -582,6 +621,13 @@
     "confirmRemove": "Delete company {name}?",
     "removeHint": "Only possible while it has no vehicles, crews or active documents.",
     "removed": "Company {name} deleted",
+    "detailVehicles": "Vehicles ({count})",
+    "detailCrews": "Crews ({count})",
+    "detailNoVehicles": "No vehicles yet.",
+    "detailNoCrews": "No crews yet.",
+    "detailDocuments": "{count} active documents",
+    "close": "Close",
+    "blocked": "Blocked",
     "col": {
       "code": "Code",
       "name": "Name",
@@ -594,10 +640,15 @@
   "vehicles": {
     "title": "Vehicles",
     "subtitle": "Number plates and RFID tags",
-    "savedWithTag": "{plate} registered with RFID tag {epc}",
-    "savedNoTag": "{plate} registered, no RFID tag yet",
+    "tabs": {
+      "list": "Vehicles",
+      "tag": "RFID tags"
+    },
+    "savedNoTag": "{plate} registered. Put its RFID tag on with the row menu, Put on tag.",
+    "savedTagNext": "{plate} registered. Put its RFID tag on now, or choose Later.",
+    "tagLater": "Later",
     "addTitle": "Add a vehicle",
-    "addHint": "Type the plate any way (e.g. b9123kxa); it is saved in the Indonesian plate format. The RFID tag code can be left empty and filled in later.",
+    "addHint": "Type the plate any way (e.g. b9123kxa); it is saved in the Indonesian plate format. The capacity may stay empty. Once saved, the RFID tag comes next (it can be skipped).",
     "platePlaceholder": "Number plate, e.g. B 9123 KXA",
     "plate": "Number plate",
     "type": "Vehicle type",
@@ -613,10 +664,13 @@
     "noTag": "No RFID tag yet",
     "blocked": "Blocked",
     "changeTag": "Change tag",
-    "setTag": "Set tag",
+    "setTag": "Put on tag",
     "remove": "Delete",
     "tagTitleChange": "Change {plate}'s RFID tag",
-    "tagTitleSet": "Set {plate}'s RFID tag",
+    "tagTitleSet": "Put an RFID tag on {plate}",
+    "tagHint": "Hold the tag up to the desk reader and choose Use, or scan it with a USB reader into the code field.",
+    "tagReads": "Tags in front of the reader",
+    "useTag": "Use",
     "tagReplaced": "The old tag is revoked and the gate no longer knows it.",
     "saveTag": "Save tag",
     "tagSaved": "{plate}'s RFID tag saved",
@@ -638,9 +692,9 @@
     "kirUntil": "Until {day}",
     "kirExpired": "Expired {day}",
     "loseTag": "Tag lost",
-    "tagLostBadge": "Tag lost, set a new one",
+    "tagLostBadge": "Tag lost, put on a new one",
     "confirmLoseTag": "Is {plate}'s RFID tag lost?",
-    "loseTagHint": "The gate no longer knows this tag. Set a new tag afterwards.",
+    "loseTagHint": "The gate no longer knows this tag. Put on a new tag afterwards.",
     "tagLost": "{plate}'s RFID tag marked lost",
     "col": {
       "plate": "Plate",
@@ -774,7 +828,7 @@
     "manual": "Manual allow",
     "minutes": "{m} min",
     "hours": "{h} h {m} min",
-    "stepsOf": "Steps of {plate}",
+    "stepsOf": "History of {plate}",
     "noSteps": "No steps recorded.",
     "unknownVehicle": "Unknown vehicle",
     "laneIn": "In {lane}",
@@ -793,7 +847,7 @@
       "ABANDONED": "Backed out",
       "AT_GATE": "Still at the gate"
     },
-    "steps": "Steps",
+    "steps": "History",
     "close": "Close",
     "state": {
       "IDLE": "Done",
@@ -1030,6 +1084,13 @@
     "next": "Next page",
     "noMatch": "Nothing matches “{query}”."
   },
+  "calendar": {
+    "pick": "Pick a date",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "today": "Today",
+    "clear": "Clear"
+  },
   "load": {
     "tank": {
       "title": "Skid tank",
@@ -1137,11 +1198,14 @@
     "title": "RFID tags",
     "subtitle": "Hold a tag up to a reader, then register it to a vehicle",
     "reader": "Reader",
-    "noReader": "No reader is on yet. A Developer adds one under RFID readers.",
+    "noReader": "No reader is on yet. A Developer adds one under Devices, RFID readers.",
     "pick": "Pick a vehicle",
     "register": "Register",
     "registered": "Tag {epc} registered to {plate}",
-    "owner": "Registered: {plate}",
+    "lookupTitle": "Check a tag",
+    "lookupHint": "Hold the tag to the desk reader (keyboard mode) or type its code to see its vehicle.",
+    "lookupLabel": "Tag code (EPC)",
+    "notRegistered": "This tag is not registered to any vehicle.",
     "readsTitle": "Tags at the reader"
   },
   "rfidReads": {

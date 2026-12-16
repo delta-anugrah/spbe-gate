@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 import { type Account, hydrated, nav, signIn } from "./session.ts";
@@ -34,6 +34,13 @@ async function open(page: Page, path: string): Promise<void> {
   await hydrated(page);
 }
 
+/** Chooses an option of the app's Select: open its list, then press the option. */
+async function pick(page: Page, field: Locator, option: string): Promise<void> {
+  await field.click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(field).toHaveText(option);
+}
+
 async function openRowMenu(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: fill(TEXT.table.actions, { name }), exact: true }).click();
 }
@@ -47,14 +54,14 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
   expect(made.ok()).toBe(true);
   developer = (await made.json()) as Account;
 
-  await signIn(page, developer, "/developer/peran");
+  await signIn(page, developer, "/developer/peran-akses");
   await page.getByRole("button", { name: TEXT.rolesPage.addTitle }).click();
   await page.getByLabel(TEXT.rolesPage.name).fill(r.name);
   await page.getByLabel(TEXT.rolesPage.prefix).fill(r.prefix);
   await page.getByRole("button", { name: TEXT.rolesPage.save }).click();
   await expect(page.getByText(fill(TEXT.rolesPage.saved, { name: r.name }))).toBeVisible();
 
-  await open(page, "/developer/hak-akses");
+  await page.getByRole("button", { name: TEXT.accessPage.tabs.hakAkses, exact: true }).click();
   const cell = (feature: string, roleName: string) =>
     page.getByRole("combobox", {
       name: fill(TEXT.grantsPage.cell, { feature, role: roleName }),
@@ -62,16 +69,16 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
     });
   // locked: the Developer's own column and a Developer-only feature
   await expect(page.getByRole("img", { name: TEXT.grantsPage.locked }).first()).toBeVisible();
-  await expect(cell(TEXT.shell.nav.logbook, "Developer")).toHaveCount(0);
-  await expect(cell(TEXT.shell.nav.devGrants, r.name)).toHaveCount(0);
-  await cell(TEXT.shell.nav.logbook, r.name).selectOption({ label: TEXT.grantsPage.VIEW });
+  await expect(cell(TEXT.features.logbook, "Developer")).toHaveCount(0);
+  await expect(cell(TEXT.features["hak-akses"], r.name)).toHaveCount(0);
+  await pick(page, cell(TEXT.features.logbook, r.name), TEXT.grantsPage.VIEW);
   await page.getByRole("button", { name: fill(TEXT.grantsPage.save, { count: 1 }) }).click();
   await expect(page.getByText(TEXT.grantsPage.saved)).toBeVisible();
 
   await open(page, "/petugas");
   await page.getByRole("button", { name: TEXT.staffPage.formTitle }).click();
   await page.getByLabel(TEXT.staffPage.name).fill(STAFF_NAME);
-  await page.getByLabel(TEXT.staffPage.role).selectOption({ label: r.name });
+  await pick(page, page.getByRole("combobox", { name: TEXT.staffPage.role }), r.name);
   await page.getByLabel(TEXT.staffPage.pin).fill(PIN);
   await page.getByRole("button", { name: TEXT.staffPage.save }).click();
   account = { code: `${r.prefix}-001`, pin: PIN };
@@ -88,7 +95,9 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
 
 test("the role's account sees only Logbook, and Petugas sends it back", async ({ page }) => {
   await signIn(page, account, "/logbook");
-  await expect(nav(page).getByRole("link")).toHaveText([TEXT.shell.nav.logbook]);
+  await expect(nav(page).getByRole("link", { includeHidden: true })).toHaveText([
+    TEXT.shell.nav.logbook,
+  ]);
   await page.goto("/petugas");
   await expect(page).toHaveURL(/\/logbook$/);
 });
@@ -97,18 +106,21 @@ test("a Developer ticks a Dokumen action for the role, and it stays after a relo
   page,
 }) => {
   const r = role();
-  await signIn(page, developer, "/developer/hak-akses");
+  await signIn(page, developer, "/developer/peran-akses");
+  await page.getByRole("button", { name: TEXT.accessPage.tabs.hakAkses, exact: true }).click();
   const name = (feature: string) => fill(TEXT.grantsPage.cell, { feature, role: r.name });
   const edit = page.getByRole("checkbox", { name: name(TEXT.actions.dokumen.ubah), exact: true });
   await expect(edit).toBeDisabled(); // no Dokumen level yet
-  await page
-    .getByRole("combobox", { name: name(TEXT.shell.nav.documents), exact: true })
-    .selectOption({ label: TEXT.grantsPage.VIEW });
+  await pick(
+    page,
+    page.getByRole("combobox", { name: name(TEXT.shell.nav.documents), exact: true }),
+    TEXT.grantsPage.VIEW,
+  );
   await edit.check();
   await page.getByRole("button", { name: fill(TEXT.grantsPage.save, { count: 2 }) }).click();
   await expect(page.getByText(TEXT.grantsPage.saved)).toBeVisible();
 
-  await open(page, "/developer/hak-akses");
+  await open(page, "/developer/peran-akses?tab=hak-akses");
   await expect(edit).toBeChecked();
   const cancel = page.getByRole("checkbox", {
     name: name(TEXT.actions.dokumen.batal),
@@ -122,7 +134,9 @@ test.describe("with the refusal's console error", () => {
 
   test("a role still in use is not deleted", async ({ page }) => {
     const r = role();
-    await signIn(page, developer, "/developer/peran");
+    await signIn(page, developer, "/petugas");
+    await open(page, "/developer/peran"); // the old address opens its tab
+    await expect(page).toHaveURL(/\/developer\/peran-akses\?tab=peran$/);
     await openRowMenu(page, r.name);
     await page.getByRole("button", { name: TEXT.rolesPage.remove }).click();
     await page.getByRole("dialog").getByRole("button", { name: TEXT.rolesPage.remove }).click();
@@ -133,8 +147,12 @@ test.describe("with the refusal's console error", () => {
 
 test("a Supervisor sees no Developer menu and cannot change a role", async ({ page }) => {
   await signIn(page, SUPERVISOR, "/petugas");
-  await expect(nav(page).getByRole("link", { name: TEXT.shell.nav.staff })).toBeVisible();
-  await expect(nav(page).getByRole("group", { name: TEXT.shell.groups.developer })).toHaveCount(0);
+  await expect(
+    nav(page).getByRole("link", { includeHidden: true, name: TEXT.shell.nav.staff }),
+  ).toBeAttached();
+  await expect(
+    nav(page).getByRole("group", { includeHidden: true, name: TEXT.shell.groups.developer }),
+  ).toHaveCount(0);
   await page.getByLabel(TEXT.table.search).fill(SUPERVISOR.code);
   await openRowMenu(page, "Supervisor");
   await expect(page.getByRole("button", { name: TEXT.staffPage.changePin })).toBeVisible();

@@ -80,13 +80,22 @@ async function fakeLane(page: Page, start: Lane, made: () => string | null): Pro
   );
 }
 
+/** Switches the document check on Setelan Gate, the page already open. */
+async function docCheck(page: Page, on: boolean): Promise<void> {
+  const S = TEXT.gateSettingsPage;
+  await page.getByRole("checkbox", { name: S.doc_check.label }).setChecked(on);
+  await page.getByRole("button", { name: S.save, exact: true }).click();
+  await expect(page.getByText(S.saved)).toBeVisible();
+}
+
 test("an unknown number makes a manual LO with a reason, the barrier opens, and Dokumen shows who and why", async ({
   page,
   request,
 }) => {
   const made = await request.post("/test-only/developer", { data: { clearRole: "DOKUMEN_UJI" } });
   expect(made.ok()).toBe(true);
-  await signIn(page, (await made.json()) as Account, "/dokumen");
+  await signIn(page, (await made.json()) as Account, "/developer/setelan-gate");
+  await docCheck(page, true); // Dokumen is gone, a Developer's too, while the check is off
 
   const company = await page.request.post("/api/companies", {
     data: { name: `PT Agen Uji ${letters(6)}`, kind: "AGENT" },
@@ -130,4 +139,8 @@ test("an unknown number makes a manual LO with a reason, the barrier opens, and 
   await expect(row).toContainText("Developer Uji");
   await expect(row).toContainText(REASON);
   await expect(row).toContainText(D.checked);
+
+  await page.goto("/developer/setelan-gate");
+  await hydrated(page);
+  await docCheck(page, false);
 });

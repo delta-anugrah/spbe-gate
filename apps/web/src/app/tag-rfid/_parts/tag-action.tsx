@@ -6,6 +6,7 @@ import { useState } from "react";
 import { edge, type Vehicle } from "@/lib/api";
 import { ownerOf, type SeenTag } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
+import { Select } from "@/components/inputs";
 
 interface TagActionProps {
   read: SeenTag;
@@ -14,25 +15,38 @@ interface TagActionProps {
   onError: (e: unknown) => void;
 }
 
+/** The vehicle a tag is on: its plate, its type and its company. */
+export function TagOwner({ vehicle }: { vehicle: Vehicle }) {
+  const types = useTranslations("vehicleType");
+  return (
+    <span className="tag-owner">
+      <span className="plate small">{vehicle.plate}</span>
+      <span>
+        {types(vehicle.type)} · {vehicle.company_name}
+      </span>
+    </span>
+  );
+}
+
 /** The vehicle a tag is on, or a pick of one to register it to (its earlier tag is revoked). */
 export function TagAction({ read, vehicles, onRegistered, onError }: TagActionProps) {
   const t = useTranslations("rfidTags");
   const [pick, setPick] = useState("");
   const { saving, submit } = useSubmit(onError);
   const owner = ownerOf(vehicles, read.epc);
-  if (owner) return <span className="tag ok">{t("owner", { plate: owner.plate })}</span>;
+  if (owner) return <TagOwner vehicle={owner} />;
   const register = () =>
     submit(async () => onRegistered(await edge.setVehicleTag(pick, read.epc), read.epc));
   return (
     <span className="row-tools">
-      <select aria-label={t("pick")} value={pick} onChange={(e) => setPick(e.target.value)}>
+      <Select aria-label={t("pick")} value={pick} onValue={(v) => setPick(v)}>
         <option value="">{t("pick")}</option>
         {vehicles.map((v) => (
           <option key={v.id} value={v.id}>
             {v.plate}
           </option>
         ))}
-      </select>
+      </Select>
       <button className="primary" disabled={!pick || saving} onClick={() => void register()}>
         {t("register")}
       </button>

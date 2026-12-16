@@ -17,6 +17,7 @@ test("the status row lights the plate cameras and RFID readers and names the one
         cameras: {},
         anpr: { "ANPR-001": true },
         rfid: { "RFID-001": true, "RFID-002": false },
+        outbox: { pending: 12, oldest_age_s: 301 }, // past 5 minutes: the cloud is behind
       },
     }),
   );
@@ -25,8 +26,13 @@ test("the status row lights the plate cameras and RFID readers and names the one
   const row = page.locator(".statuses");
   const plate = row.locator(".status", { hasText: TEXT.shell.plateCamera });
   const rfid = row.locator(".status", { hasText: TEXT.shell.rfidReader });
+  const cloud = row.locator(".status", { hasText: TEXT.shell.cloud });
   await expect(plate).toHaveClass(/\bok\b/);
   await expect(rfid).toHaveClass(/\bdown\b/);
   await expect(rfid).toContainText(TEXT.shell.downWhich.replace("{codes}", "RFID-002"));
   await expect(rfid).not.toContainText("RFID-001");
+  await expect(cloud).toHaveClass(/\bdown\b/);
+  await expect(cloud).toContainText(TEXT.shell.unsent.replace("{count}", "12"));
+  // the header keeps only one red dot, named for screen readers
+  await expect(page.getByRole("img", { name: TEXT.shell.someDown })).toBeVisible();
 });

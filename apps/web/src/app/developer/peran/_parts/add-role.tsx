@@ -4,11 +4,12 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
-import { TextInput } from "@/components/inputs";
+import { Select, TextInput } from "@/components/inputs";
 import { edge, type RoleInfo, type RoleRow } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
 import { NAME_MIN } from "./role-actions";
+import type { NoticeText } from "@/components/notice";
 
 const PREFIX = /^[A-Za-z]{2,4}$/; // the server's rule too (server/roles.ts)
 const PREFIX_MAX = 4;
@@ -18,7 +19,7 @@ interface AddRoleProps {
   roles: RoleRow[];
   onSaved: (r: RoleInfo) => Promise<void>;
   onError: (e: unknown) => void;
-  notice: string | null;
+  notice: NoticeText;
   onClose: () => void;
 }
 
@@ -50,13 +51,7 @@ interface CopyFromProps {
 function CopyFrom({ roles, value, onValue }: CopyFromProps) {
   const t = useTranslations("rolesPage");
   return (
-    <select
-      name="copyFrom"
-      autoComplete="off"
-      aria-label={t("copyFrom")}
-      value={value}
-      onChange={(e) => onValue(e.target.value)}
-    >
+    <Select name="copyFrom" aria-label={t("copyFrom")} value={value} onValue={(v) => onValue(v)}>
       <option value="">{t("noCopy")}</option>
       {roles
         .filter((r) => r.code !== DEVELOPER)
@@ -65,7 +60,7 @@ function CopyFrom({ roles, value, onValue }: CopyFromProps) {
             {t("copyFromRole", { name: r.name })}
           </option>
         ))}
-    </select>
+    </Select>
   );
 }
 

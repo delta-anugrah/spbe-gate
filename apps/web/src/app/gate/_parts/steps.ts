@@ -106,5 +106,5 @@ export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
 export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: string): boolean =>
   opens && failedChecks(lane).length > 0 && notes.trim() === "";
 
-/** The lane's colour class: IN green, OUT amber (its tab and its panel). */
+/** The lane's colour class: IN green, OUT red (its tab and its panel). */
 export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");

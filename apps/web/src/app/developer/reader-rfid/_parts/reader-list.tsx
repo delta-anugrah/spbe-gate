@@ -9,6 +9,8 @@ import { RowMenu } from "@/components/row-menu";
 import { type ReaderLive, type RfidReader, rfid } from "@/lib/rfid";
 import { useBusy } from "@/lib/use-busy";
 import { useTable } from "@/lib/use-table";
+import type { NoticeText } from "@/components/notice";
+import { rowOpen } from "@/lib/row-open";
 
 const COLUMNS = ["code", "name", "address", "status", "antennas"] as const;
 const address = (r: RfidReader) => `${r.host}:${r.port}`;
@@ -35,7 +37,7 @@ function ReaderRow({ r, live, busy, onEdit, onRemove }: ReaderRowProps) {
     .map((a) => t("antennaTo", { n: a.antenna, to: a.lane_code ?? t("desk") }))
     .join(" · ");
   return (
-    <tr>
+    <tr {...rowOpen(onEdit)}>
       <td>
         <span className="epc">{r.code}</span>
       </td>
@@ -67,7 +69,7 @@ interface ReaderListProps {
   readers: RfidReader[];
   live: ReaderLive[];
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onAdd: () => void;
   onEdit: (reader: RfidReader) => void;
 }

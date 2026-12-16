@@ -3,7 +3,7 @@ export type Level = "VIEW" | "EDIT";
 
 export type Feature = {
   code: string;
-  menu: string | null; // the sidebar's link
+  menu: string | null; // the sidebar's link; several features may share one page, each its own tab there
   pages: string[];
   read: RegExp[];
   write: RegExp[];
@@ -12,7 +12,7 @@ export type Feature = {
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
-/** Features off while their gate switch is off (Setelan Gate), like a page switched off; no row of their own. */
+/** Features off while their gate switch is off (Setelan Gate), for every role, the Developer too; no row of their own. */
 export const SWITCHED: Readonly<Record<string, "doc_check" | "exit_check" | "live_gate">> = {
   dokumen: "doc_check",
   proses: "exit_check",
@@ -32,6 +32,8 @@ const RFID_LIVE = /^\/api\/rfid\/readers$/; // what they read lately (the edge)
 const FACE_CAMERAS = [/^\/api\/face\/cameras$/, /^\/api\/cameras\/[^/]+\/face(\.mjpg)?$/];
 const FACE_SWITCH = /^\/api\/face\/cameras\/[^/]+$/;
 const FACE_FRAME = /^\/api\/cameras\/[^/]+\/frame$/; // the tablet's own camera sends its frames
+const PERAN_AKSES = "/developer/peran-akses";
+const PERANGKAT = "/developer/perangkat";
 const GATE = { read: [LANES, VEHICLES, ...FACE_CAMERAS], write: [LANES, FACE_SWITCH, FACE_FRAME] };
 
 export const FEATURES: readonly Feature[] = [
@@ -53,6 +55,7 @@ export const FEATURES: readonly Feature[] = [
   },
   { code: "skid-tank", menu: "/skid-tank", pages: ["/skid-tank"], read: [], write: [] },
   { code: "truk-agen", menu: "/truk-agen", pages: ["/truk-agen"], read: [], write: [] },
+  // Face ID (/): tab Uji and tab Daftar; "/" is always open, each tab shows for its feature
   {
     code: "uji-wajah",
     menu: "/",
@@ -62,8 +65,8 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     code: "daftar-wajah",
-    menu: "/daftar",
-    pages: ["/daftar"],
+    menu: "/",
+    pages: ["/"],
     read: [
       /^\/api\/crews(\/licenses)?$/,
       COMPANIES,
@@ -83,14 +86,15 @@ export const FEATURES: readonly Feature[] = [
     code: "perusahaan",
     menu: "/perusahaan",
     pages: ["/perusahaan"],
-    read: [COMPANIES],
+    read: [COMPANIES, /^\/api\/companies\/[^/]+$/], // one company's detail: its vehicles and crews
     write: [/^\/api\/companies(\/[^/]+)?$/],
   },
   {
     code: "kendaraan",
     menu: "/kendaraan",
     pages: ["/kendaraan"],
-    read: [VEHICLES, COMPANIES],
+    // the readers: the Pasang tag dialog shows what the desk reader reads
+    read: [VEHICLES, COMPANIES, RFID_LIVE, RFID_READERS],
     write: [/^\/api\/vehicles(\/|$)/],
   },
   {
@@ -112,42 +116,44 @@ export const FEATURES: readonly Feature[] = [
     read: [/^\/api\/staff$/, /^\/api\/roles$/], // the roles list: the form's role choices
     write: [/^\/api\/staff(\/|$)/],
   },
+  // Peran & Akses: tab Peran, tab Hak Akses and tab Halaman (setelan-gate's page switches)
   {
     code: "hak-akses",
-    menu: "/developer/hak-akses",
-    pages: ["/developer/hak-akses"],
+    menu: PERAN_AKSES,
+    pages: [PERAN_AKSES],
     read: [/^\/api\/permissions$/],
     write: [/^\/api\/permissions$/],
     developerOnly: true,
   },
   {
     code: "peran",
-    menu: "/developer/peran",
-    pages: ["/developer/peran"],
+    menu: PERAN_AKSES,
+    pages: [PERAN_AKSES],
     read: [/^\/api\/roles(\/|$)/],
     write: [/^\/api\/roles(\/|$)/],
     developerOnly: true,
   },
   {
-    // a tag held up to a reader, then given to a vehicle (the desk antenna never reaches a lane)
+    // Kendaraan's tab Tag RFID: a tag held up to a reader, then given to a vehicle (the desk antenna never reaches a lane)
     code: "tag-rfid",
-    menu: "/tag-rfid",
-    pages: ["/tag-rfid"],
+    menu: "/kendaraan",
+    pages: ["/kendaraan"],
     read: [RFID_LIVE, RFID_READERS, VEHICLES],
     write: [/^\/api\/vehicles\/[^/]+\/tag$/],
   },
+  // Perangkat: tab Reader RFID and tab Kamera ANPR
   {
     code: "reader-rfid",
-    menu: "/developer/reader-rfid",
-    pages: ["/developer/reader-rfid"],
+    menu: PERANGKAT,
+    pages: [PERANGKAT],
     read: [RFID_READERS, RFID_LIVE],
     write: [/^\/api\/rfid-readers(\/[^/]+)?$/, /^\/api\/rfid\/readers\/[^/]+\/sim$/],
     developerOnly: true,
   },
   {
     code: "kamera-anpr",
-    menu: "/developer/kamera-anpr",
-    pages: ["/developer/kamera-anpr"],
+    menu: PERANGKAT,
+    pages: [PERANGKAT],
     // the live view and the edge's status; a password goes through the web app, which audits it
     read: [/^\/api\/anpr-cameras$/, /^\/api\/anpr\/cameras$/, /^\/api\/anpr\/preview\.mjpg$/],
     write: [/^\/api\/anpr-cameras(\/[^/]+(\/password)?)?$/],

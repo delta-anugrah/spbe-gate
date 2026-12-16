@@ -8,6 +8,7 @@ import type { RoleRow as Role } from "@/lib/api";
 import { useTable } from "@/lib/use-table";
 
 import { type RoleActions, useRoleActions } from "./role-actions";
+import type { NoticeText } from "@/components/notice";
 
 const COLUMNS = ["name", "prefix", "kind", "staff"] as const;
 
@@ -45,7 +46,7 @@ function RoleRow({ r, actions }: { r: Role; actions: RoleActions }) {
 interface RoleListProps {
   roles: Role[];
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onAdd: () => void;
 }
 

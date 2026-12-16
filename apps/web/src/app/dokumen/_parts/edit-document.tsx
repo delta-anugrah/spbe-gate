@@ -5,6 +5,8 @@ import { useEffect, useId, useState } from "react";
 
 import { Dialog } from "@/components/dialog";
 import { FormDialog } from "@/components/form-dialog";
+import { DateInput, Select } from "@/components/inputs";
+import type { NoticeText } from "@/components/notice";
 import {
   type Company,
   type Document,
@@ -42,7 +44,7 @@ interface EditProps {
   d: Document;
   companies: Company[];
   vehicles: Vehicle[];
-  notice: string | null;
+  notice: NoticeText;
   onSaved: (d: Document) => Promise<void>;
   onError: (e: unknown) => void;
   onClose: () => void;
@@ -89,12 +91,12 @@ function EditOwner(props: { d: Document; f: EditForm; companies: Company[]; vehi
   return (
     <div className="row">
       {!spa && (
-        <select
+        <Select
           name="company"
           aria-label={t("company")}
           value={f.company}
-          onChange={(e) => {
-            f.setCompany(e.target.value);
+          onValue={(v) => {
+            f.setCompany(v);
             f.setPlate("");
           }}
         >
@@ -105,13 +107,13 @@ function EditOwner(props: { d: Document; f: EditForm; companies: Company[]; vehi
                 {c.name}
               </option>
             ))}
-        </select>
+        </Select>
       )}
-      <select
+      <Select
         name="vehicle"
         aria-label={spa ? t("skidTank") : t("vehicle")}
         value={f.plate}
-        onChange={(e) => f.setPlate(e.target.value)}
+        onValue={f.setPlate}
       >
         {!spa && <option value="">{t("allVehicles")}</option>}
         {kept && <option value={f.plate}>{f.plate}</option>}
@@ -120,7 +122,7 @@ function EditOwner(props: { d: Document; f: EditForm; companies: Company[]; vehi
             {v.plate}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }
@@ -143,22 +145,11 @@ function EditTerms({ f }: { f: EditForm }) {
       <div className="row">
         <label className="field">
           <span className="label">{t("validFrom")}</span>
-          <input
-            type="date"
-            name="valid_from"
-            value={f.from}
-            onChange={(e) => f.setFrom(e.target.value)}
-          />
+          <DateInput name="valid_from" value={f.from} onValue={f.setFrom} />
         </label>
         <label className="field">
           <span className="label">{t("validTo")}</span>
-          <input
-            type="date"
-            name="valid_to"
-            value={f.to}
-            min={f.from}
-            onChange={(e) => f.setTo(e.target.value)}
-          />
+          <DateInput name="valid_to" value={f.to} min={f.from} onValue={f.setTo} />
         </label>
       </div>
     </>

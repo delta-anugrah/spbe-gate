@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type Me } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -15,7 +15,7 @@ import { ThemeChoice } from "./_parts/theme-choice";
 export default function AccountPage() {
   const t = useTranslations("account");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [staff, setStaff] = useState<Me | null>(null);
 
   useEffect(() => {

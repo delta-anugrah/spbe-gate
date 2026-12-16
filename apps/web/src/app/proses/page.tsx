@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { Dialog } from "@/components/dialog";
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type Visit } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -15,9 +15,9 @@ import { VisitList } from "./_parts/visit-list";
 
 interface VisitDialogProps {
   visit: Visit;
-  notice: string | null;
+  notice: NoticeText;
   onSaved: (v: Visit, what: string) => Promise<void>;
-  onNotice: (t: string) => void;
+  onNotice: (t: NoticeText) => void;
   onClose: () => void;
 }
 
@@ -52,7 +52,7 @@ function VisitDialog({ visit, notice, onSaved, onNotice, onClose }: VisitDialogP
 export default function ProcessPage() {
   const t = useTranslations("process");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [chosen, setChosen] = useState<string | null>(null);
 
@@ -67,7 +67,7 @@ export default function ProcessPage() {
 
   async function saved(v: Visit, what: string) {
     setChosen(null);
-    setNotice(t("saved", { what, plate: v.plate }));
+    setNotice(ok(t("saved", { what, plate: v.plate })));
     await reload();
   }
 

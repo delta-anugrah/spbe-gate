@@ -25,7 +25,7 @@ export async function pagesOff(q: Queryable): Promise<PagesOff> {
   return { disabled: rows.map((row) => row.feature).filter((code) => SWITCHABLE.includes(code)) };
 }
 
-/** Every feature off for a role other than DEVELOPER: the pages switched off, and those whose gate switch is off. */
+/** Every feature off: the pages switched off (open to a DEVELOPER still), and those whose gate switch is off (off for every role). */
 export function disabledFeatures(q: Queryable): Promise<ReadonlySet<string>> {
   return cachedOff(async () => {
     const switches = await gateSwitches(q);

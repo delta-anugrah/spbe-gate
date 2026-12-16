@@ -10,6 +10,7 @@ import { useReasonText } from "@/lib/reasons";
 import { usePoll } from "@/lib/use-poll";
 
 import { FaceGuide } from "./face-guide";
+import { type NoticeText, info, ok } from "@/components/notice";
 
 const IDLE_POLL_MS = 1000; // a capture started from the crew list shows here too
 const CAPTURE_POLL_MS = 250;
@@ -23,7 +24,7 @@ interface FaceStepProps {
   setConsent: (consent: boolean) => void;
   draft: FaceDraft | null;
   setDraft: (draft: FaceDraft | null) => void;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
 }
 
 /** The face taken by the edge (frontal photos, then the head turns), kept only as an embedding until the crew is saved. */
@@ -38,10 +39,10 @@ function useCapture({
 
   async function capture(lane: string) {
     setCapturing(true);
-    onNotice(t("look"));
+    onNotice(info(t("look")));
     try {
       setDraft(await edge.captureFace(lane, consent));
-      onNotice(t("faceReady"));
+      onNotice(ok(t("faceReady")));
     } catch (e) {
       onNotice(errorText(e));
     } finally {

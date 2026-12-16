@@ -57,6 +57,115 @@ Newest first. Every entry follows this format:
 
 - Merge bersama PR bpt T-54 (pintu `dokumen` dan `cek`).
 
+## 2026-12-16 · web · Halaman bersaklar hilang juga untuk Developer, lajur OUT merah (branch fix/proses-off-out-red)
+
+**1. Result**
+
+- Dokumen, Proses dan Gate langsung (`SWITCHED`) kini hilang juga untuk Developer selama saklar gate-nya (`doc_check` / `exit_check` / `live_gate`) mati: tidak ada di menu, URL dialihkan ke halaman pertama yang boleh, API yang hanya dicakup fitur itu 403 (`allowed()` di `apps/web/src/server/access.ts`, `holds()` di `apps/web/src/components/views.tsx`). Form bongkar dan QC di Proses tidak dipakai selama cek keluar mati; kodenya tetap ada.
+- Halaman yang dimatikan di tab Halaman tetap terlihat oleh Developer dengan tanda "Nonaktif" (tidak berubah). Saklar dan pemeriksaan nomor SPA/LO di gate tidak berubah.
+- Dicek: dengan `exit_check` mati lajur OUT langsung OPENING (`edge/spbe_edge/orchestrator/lane_out.py`), langkah "Cek keluar" tidak tampil, tidak ada yang meminta data bongkar.
+- Gate: tombol dan panel lajur OUT merah (`--bad` / `--bad-bg`, terang dan gelap), menggantikan kuning tua; lajur di Logbook hanya teks, tidak berwarna.
+- Petunjuk saklar di Setelan Gate (id, en) ikut diubah.
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md (Auth, `live_gate`), DEVELOPMENT.md, PROGRESS.md.
+
+**2. Tests**
+
+| Check                                      | Result                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`              | pass                                                              |
+| `pnpm exec vitest run`                     | 396 pass, 1 fail (`packages/core` ssrf.test.ts, known, unrelated) |
+| `make fmt-check check-docs check-comments` | pass (571 files)                                                  |
+| `make e2e`                                 | pass: 48 (desktop + mobile)                                       |
+
+**3. Needed from you**
+
+- [ ] Lihat sekilas warna merah lajur OUT di tablet (tema terang dan gelap).
+
+**4. Next**
+
+- Nyalakan `exit_check` lagi bila bongkar / QC dipakai: halaman Proses muncul kembali tanpa perubahan kode.
+
+## 2026-12-16 · web · Kerangka, Select, kalender, kartu (branch fix/ui-uji-2)
+
+**1. Result**
+
+- Kerangka: data akun (me) dan status alat disimpan selama aplikasi terbuka (`useMe`, `forgetMe` saat Keluar), jadi menu dan kode SPBE tidak kosong saat pindah halaman. Lampu status pindah ke puncak laci; header hanya titik merah bila ada alat mati, menempel saat scroll; kelompok menu bisa dilipat (`nav-groups-closed`); versi aplikasi di bawah Keluar; tombol kembali ke atas.
+- `Select` dan `DateInput` milik app (`apps/web/src/components/select.tsx`, `apps/web/src/components/date-input.tsx`): daftar pilihan dan kalender di popover top layer (di atas modal, naik ke atas bila ruang di bawah sempit), keyboard lengkap; menggantikan semua select dan isian tanggal bawaan.
+- Kartu baris (layar sempit): tombol ⋯ di pojok kanan atas.
+- Daftar Face ID: label "Pengambilan wajah selesai" setelah 5 foto.
+- Lampu Cloud: GET /api/health memberi `outbox {pending, oldest_age_s}` (null sebelum aktivasi, satu query lewat `ix_outbox_unsent`); merah "N data belum terkirim" bila data tertua sudah 5 menit, ikut titik merah header.
+- Jam header: tanggal kecil WIB di atas jam ("Rab, 16 Des 2026"), juga di tablet.
+- Tambah kendaraan: setelah Simpan kendaraan langsung lanjut ke dialog Pasang tag kendaraan baru, tombol Nanti saja melewatinya.
+- Docs: STATUS, SPEC-EDGE (/health), DEVELOPMENT, TODO (T-60, T-61, T-62), PROGRESS.
+
+**2. Tests**
+
+| Check                                                                                                                             | Result                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `make fmt-check lint typecheck dup-check check-docs check-comments check-workflows check-env-example ai-lint`, `make web-build`   | pass                                                                         |
+| `make test`                                                                                                                       | 394 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (gagal juga di `dev`) |
+| Lampu Cloud, tanggal, Tambah kendaraan: `pnpm lint`, `pnpm typecheck`, `make check-docs check-comments fmt-check`                 | pass                                                                         |
+| `pytest tests/test_api_face.py tests/test_api_rfid.py tests/test_api_anpr_cameras.py tests/test_io_modbus.py tests/test_serah.py` | 72 pass                                                                      |
+| `make e2e` (baru: `e2e/kendaraan.spec.ts`; `status-alat` cek lampu Cloud)                                                         | 48 pass                                                                      |
+
+## 2026-12-16 · web · Menu digabung, Pasang tag, dokumen SPA/LO (branch fix/ui-uji-2-b)
+
+**1. Result**
+
+- Menu digabung jadi halaman bertab (`apps/web/src/components/tabs.tsx`, `?tab=`): Face ID `/` (Uji, Daftar), Kendaraan (Kendaraan, Tag RFID), Developer > Peran & Akses (Peran, Hak Akses, Halaman dari Setelan Gate), Developer > Perangkat (Reader RFID, Kamera ANPR). Alamat lama dialihkan di `apps/web/next.config.ts`.
+- Kode fitur tidak berubah (tanpa migrasi): halaman gabungan terbuka bila role memegang salah satu fiturnya, tab hanya untuk fitur yang dipegang. Fitur `kendaraan` kini juga membaca reader RFID (dialog Pasang tag).
+- Halaman (saklar per fitur) kini dari `features.<code>`, termasuk Uji Face ID yang dulu tampil padahal tidak bisa dimatikan.
+- Tambah kendaraan: kolom kapasitas (`POST /api/vehicles` menerima `capacity`), tanpa kolom EPC. Aksi baris Pasang tag membuka dialog bacaan reader meja + kolom untuk reader USB (keyboard).
+- Dokumen: form hanya SPA dan LO; DO/SPP/BPPK lama tetap tampil, API tetap menerima.
+- Docs: SPEC-EDGE (Auth, RFID, ANPR, tabel API), STATUS, DEVELOPMENT, skill setup-pc-spbe, deploy/pc-spbe/README, CLAUDE.md.
+
+**2. Tests**
+
+| Check                                                                   | Result                                                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`, `make web-build`                         | pass                                                       |
+| `pnpm exec vitest run --exclude "**/*.int.test.ts"`                     | 380 pass, 1 fail (`packages/core` ssrf DNS, tidak terkait) |
+| `apps/web/src/server/vehicles.int.test.ts` (kapasitas saat tambah), e2e | not run: butuh DB / `make e2e`                             |
+
+**Decisions**
+
+- Face ID tetap di `/` (bukan /face-id): `/` selalu terbuka dan jadi cadangan `firstPage`; pindah ke /face-id bisa membuat redirect berputar bagi role tanpa fitur.
+
+## 2026-12-16 · web+edge · Perbaikan UI dari uji lokal Abel (branch fix/ui-uji-2026-12-15)
+
+**1. Result**
+
+- Menu samping di layar 1100 px ke bawah jadi laci (tombol hamburger di header), menggantikan rel ikon dan baris atas; menu akun (petugas, Keluar merah) di kaki laci; header tablet satu baris ringkas.
+- Link menu pakai navigasi klien Next: pindah halaman tanpa muat ulang penuh, jadi splash PWA tidak muncul lagi tiap pindah (±0,3 s, sebelumnya ±1,5 s + splash). Splash 3 detik saat aplikasi dibuka.
+- Notice: error teks merah tanpa bar biru, sukses hijau, info netral (`apps/web/src/components/notice.tsx`).
+- Skor wajah (skor, live, frame) hanya untuk peran Developer (`showFaceScores`), menggantikan aturan saklar `live_gate`.
+- SIM disembunyikan di web (kolom crew dan dialog ubah SIM dihapus); edge tetap menahan `LICENSE_EXPIRED` untuk tanggal yang sudah tersimpan.
+- Logbook: tombol "Langkah" jadi "Riwayat". Baris logbook, kendaraan, kamera ANPR, reader RFID dan perusahaan bisa diklik langsung untuk detail.
+- Perusahaan: modal detail berisi kendaraan dan crew (`GET /api/companies/{id}`).
+- Tag RFID: panel Cek tag (ketik/scan EPC, tampil kendaraan pemiliknya), jalan tanpa reader.
+- `DateInput` bersama (ikon kalender, "16 Des 2026") untuk tanggal KIR, hari logbook, berlaku dokumen.
+- Badge status/dokumen berwarna dan selebar sama, hover tabel terbaca di mode terang, latar di tengah, jenis kendaraan rata kanan, tanda X wajah tidak muncul lagi setelah kamera mati/nyala, ikon wajah di tengah.
+- Modal: ikon di samping judul (merah untuk aksi berbahaya), ikon di tombol Batal dan aksi, aksi berbahaya merah penuh, halaman di belakang di-blur.
+- Edge: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur IN yang IDLE, kendaraan di luar tidak di lajur OUT yang IDLE (antena bersebelahan); skenario `rfid_in_vehicle_inside_ignored`, `rfid_out_vehicle_outside_ignored`.
+- Docs: STATUS, TODO (T-47), README, deploy/pc-spbe/README, SPEC-EDGE, FLOW-GATE.
+
+**2. Tests**
+
+| Check              | Result                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `make e2e`         | lulus: 46                                                                              |
+| `make test-web-db` | lulus: 95                                                                              |
+| edge `pytest`      | 453 lulus, 1 gagal `test_pasang` (sudah gagal di `dev`)                                |
+| `make test`        | 378 lulus, 1 gagal `packages/core/src/http/ssrf.test.ts` rebind (sudah gagal di `dev`) |
+
+**3. Needed from you**
+
+- [ ] Uji di A11 asli: laci menu, pindah halaman tanpa splash (TODO T-47).
+
+**4. Next**
+
+- Lintasan dimulai dari loop detector, RFID hanya mengenali (saat modul IO terpasang).
+
 ## 2026-12-15 · web · Tablet potret jadi orientasi utama (branch feat/tablet-portrait)
 
 **1. Result**

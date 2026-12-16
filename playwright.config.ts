@@ -15,6 +15,7 @@ const DB_SPECS = [
   "**/logbook.spec.ts",
   "**/tablet.spec.ts",
   "**/status-alat.spec.ts",
+  "**/kendaraan.spec.ts",
   "**/dokumen-gate.spec.ts",
 ];
 // Desktop only: the fake agent holds one PC state; the tablet spec sets its own viewports; the gate's manual document is one flow.

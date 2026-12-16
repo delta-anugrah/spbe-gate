@@ -8,6 +8,7 @@ import { useModal } from "@/components/modal";
 import { edge, type Reading, type Visit } from "@/lib/api";
 import { NUM, timeOf } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
+import type { NoticeText } from "@/components/notice";
 
 // the edge's limits (server/visits.ts LIMIT, which refuses anything else); keep the two in step
 const RANGE = [
@@ -23,7 +24,7 @@ type Values = [string, string, string]; // level %, pressure kg/cm², temperatur
 interface UnloadingProps {
   visit: Visit;
   onSaved: (v: Visit, what: string) => Promise<void>;
-  onNotice: (text: string) => void;
+  onNotice: (text: NoticeText) => void;
 }
 
 function Readings({ visit }: { visit: Visit }) {

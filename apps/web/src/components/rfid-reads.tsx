@@ -8,6 +8,7 @@ import { browserClock } from "@/lib/clock";
 import { type ReaderLive, rfid, type SeenTag, secondsAgo } from "@/lib/rfid";
 import { usePoll } from "@/lib/use-poll";
 import { useTable } from "@/lib/use-table";
+import { Select } from "./inputs";
 
 const LIVE_POLL_MS = 1000;
 const COLUMNS = ["epc", "antenna", "rssi", "count", "last"] as const;
@@ -49,13 +50,13 @@ export function ReaderPick({ readers, code, onCode, live }: ReaderPickProps) {
   const picked = readers.find((r) => r.code === code);
   return (
     <span className="row-tools">
-      <select aria-label={t("reader")} value={code ?? ""} onChange={(e) => onCode(e.target.value)}>
+      <Select aria-label={t("reader")} value={code ?? ""} onValue={(v) => onCode(v)}>
         {readers.map((r) => (
           <option key={r.code} value={r.code}>
             {r.code} · {r.name}
           </option>
         ))}
-      </select>
+      </Select>
       {picked && <ReaderState enabled={picked.enabled} live={live} />}
     </span>
   );
