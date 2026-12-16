@@ -3,9 +3,10 @@
 
 Rules per item: an unknown id is inserted; a known one changes only when the item's `updated_at`
 is strictly newer; a stored IN_USE or CONSUMED row keeps every field (the gate's barrier decision
-stands). A live number that is already live on another row is a clash: a local GATE row is flagged
-`conflict` (the update is queued; the cloud flags clashes itself), a local CLOUD row makes the
-item the conflict.
+stands). Status rank OPEN < CANCELLED < IN_USE < CONSUMED, as the cloud's: a status is never
+lowered (a stored CANCELLED stays), and a higher one wins even on an older item. A live number
+that is already live on another row is a clash: a local GATE row is flagged `conflict` (the
+update is queued; the cloud flags clashes itself), a local CLOUD row makes the item the conflict.
 The cloud already has what it sent, so the writes set `spbe.dari_awan` and queue no outbox row."""
 
 import logging
@@ -24,6 +25,8 @@ from spbe_edge.db import models as m
 GATE_REASON_MIN = 10  # same as the table's gate_reason check
 log = logging.getLogger(__name__)
 KEEP = ("IN_USE", "CONSUMED")
+# the cloud's status rank (contract 4.8): never lowered, a higher one wins even on an older item
+RANK = {"OPEN": 0, "CANCELLED": 1, "IN_USE": 2, "CONSUMED": 3}
 STUB_AT = datetime(2000, 1, 1, tzinfo=UTC)  # keep equal to migration 0013's outbox_isi_awal
 
 
@@ -173,6 +176,12 @@ async def _clash(
 async def _apply(s: AsyncSession, it: Item, site_id: uuid.UUID) -> None:
     stored = await s.get(m.Document, it.id)
     if stored and it.updated_at <= stored.updated_at:
+        if stored.status not in KEEP and RANK[it.status] > RANK[stored.status]:
+            # an older item still raises the status; nothing else moves
+            await s.execute(
+                update(m.Document).where(m.Document.id == it.id).values(status=it.status)
+            )
+            await s.refresh(stored)
         return
     if stored and stored.status in KEEP:
         # the barrier decision stands; conflict follows the cloud, kept while a live row clashes
@@ -186,7 +195,9 @@ async def _apply(s: AsyncSession, it: Item, site_id: uuid.UUID) -> None:
         )
         await s.refresh(stored)
         return
-    status = it.status
+    status: str = it.status
+    if stored and RANK[status] < RANK[stored.status]:
+        status = stored.status  # a stored CANCELLED is never reopened
     conflict = it.conflict
     other = (
         None

@@ -193,6 +193,34 @@ async def test_in_use_is_never_reverted(db: Sessions, http: httpx.AsyncClient, k
         assert await s.scalar(select(func.count()).select_from(m.DocumentEdit)) == 1
 
 
+async def test_cancelled_is_never_reopened_by_a_newer_open(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    """Status rank OPEN < CANCELLED < IN_USE < CONSUMED (cloud contract 4.8): never lowered."""
+    it = item(await company_id(db), status="CANCELLED")
+    await kirim(http, [it])
+
+    later = (T0 + timedelta(hours=1)).isoformat()
+    reopen = it | {"status": "OPEN", "qty": "20000", "updated_at": later}
+    assert (await kirim(http, [reopen])).status_code == 200
+
+    d = await row(db, it["id"])  # other fields still follow the newer item
+    assert (d.status, float(d.qty)) == ("CANCELLED", 20000)
+
+
+async def test_a_higher_status_wins_even_when_older(db: Sessions, http: httpx.AsyncClient) -> None:
+    it = item(await company_id(db), updated_at=(T0 + timedelta(hours=2)).isoformat())
+    await kirim(http, [it])
+
+    cancel = it | {"status": "CANCELLED", "qty": "1", "updated_at": T0.isoformat()}
+    before = await outbox_count(db)
+    assert (await kirim(http, [cancel])).status_code == 200
+
+    d = await row(db, it["id"])  # only the status moves, and nothing is queued back to the cloud
+    assert (d.status, float(d.qty)) == ("CANCELLED", 15000)
+    assert await outbox_count(db) == before
+
+
 async def test_locked_row_follows_only_the_conflict_flag(
     db: Sessions, http: httpx.AsyncClient
 ) -> None:

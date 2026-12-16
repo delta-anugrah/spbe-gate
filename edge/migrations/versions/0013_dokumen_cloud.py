@@ -14,7 +14,11 @@ gains the new fields; it is built when the row is written (AFTER trigger), so ev
 own version.
 
 Edited in place after its first commit (outbox_jam/outbox_tulis skip on `spbe.dari_awan`, the
-stub-company skip in outbox_isi_awal): 0013 was never released, only applied on dev databases.
+stub-company skip in outbox_isi_awal, `documents.edited_id`): 0013 was never released and
+not merged to dev before the 2026-12-17 field test, only applied on dev databases. Alembic never
+re-runs an applied revision, so every database that already ran an earlier 0013 (dev databases,
+the test VM pc-spbe-paket, test clusters) must be reset and migrated again; it would otherwise keep
+the old triggers and columns.
 """
 
 import importlib.util
