@@ -175,9 +175,9 @@ export const FEATURES: readonly Feature[] = [
     code: "setelan-gate",
     menu: "/developer/setelan-gate",
     pages: ["/developer/setelan-gate"],
-    // the gate switches, the pages switched off (Halaman) and which barrier opens per vehicle type
-    read: [/^\/api\/(gate|page)-settings$/, /^\/api\/barrier-rules$/],
-    write: [/^\/api\/(gate|page)-settings$/, /^\/api\/barrier-rules$/],
+    // gate switches, pages switched off, barrier per vehicle type, where voice plays (tablet reads it from the lane)
+    read: [/^\/api\/(gate|page)-settings$/, /^\/api\/(barrier-rules|audio-output)$/],
+    write: [/^\/api\/(gate|page)-settings$/, /^\/api\/(barrier-rules|audio-output)$/],
     developerOnly: true,
   },
   {

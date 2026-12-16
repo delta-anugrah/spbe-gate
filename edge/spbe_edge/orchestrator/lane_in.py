@@ -70,6 +70,13 @@ class DocRef:
     conflict: bool = False  # the cloud and this gate each made one with this number
 
 
+def _said_identity(tag_ok: bool, plate_ok: bool) -> list["Effect"]:
+    return [
+        Say("rfid_valid" if tag_ok else "rfid_tidak_valid"),
+        Say("plat_valid" if plate_ok else "plat_tidak_terbaca"),
+    ]
+
+
 def doc_amount(d: DocRef | None) -> float | None:
     """The document's quantity; None without a document or with qty 0, "tanpa jumlah"."""
     return d.qty if d is not None and d.qty > 0 else None
@@ -161,7 +168,16 @@ class CloseVisit:
     flags: tuple[str, ...]
 
 
-Effect = Transition | LoadDocuments | CheckFace | OpenGate | EndAttempt | LoadVisit | CloseVisit
+@dataclass(frozen=True)
+class Say:
+    """A voice clip for what the lane just decided (spec 2026-12-16-suara-gate-design.md)."""
+
+    clip: str  # a file name in spbe_edge/assets/suara/, without .wav
+
+
+Effect = (
+    Transition | LoadDocuments | CheckFace | OpenGate | EndAttempt | LoadVisit | CloseVisit | Say
+)
 
 
 @dataclass(frozen=True)
@@ -254,9 +270,9 @@ class LaneIn:
         target = self.resume if self.state is State.HOLD and self.resume else self._after_doc()
         self.hold = self.resume = None
         if (code := _doc_problem(doc, v, now)) is not None:
-            return self._stop(now, code, target)
+            return [Say("dokumen_tidak_valid"), *self._stop(now, code, target)]
         self.document = doc
-        return self._go(now, target)
+        return [Say("dokumen_valid"), *self._go(now, target)]
 
     def awaiting_number(self) -> bool:
         """DOC_CHECK, or held on a DOC_* code: a number may be typed (again)."""
@@ -275,7 +291,7 @@ class LaneIn:
         if (code := _doc_problem(fresh, v, now)) is None:
             return []
         self.document = None
-        return self._stop(now, code, State.OPENING)
+        return [Say("dokumen_tidak_valid"), *self._stop(now, code, State.OPENING)]
 
     def _after_doc(self) -> State:
         return State.FACE_CHECK if self.rules.face_required else State.CHECKLIST
@@ -293,10 +309,12 @@ class LaneIn:
         self.face_result = FaceResult(reason, score, live)
         if reason == "MATCH":
             self.crew = crew
+            said = [Say("wajah_valid")] if crew is not None else []  # no crew row: nobody to name
             if crew is not None and crew.license_expired:
-                return self._stop(now, "LICENSE_EXPIRED", State.CHECKLIST)
-            return self._go(now, State.CHECKLIST)
-        return self._stop(now, FACE_CODES.get(reason, "FACE_MISMATCH"), State.CHECKLIST)
+                return [*said, *self._stop(now, "LICENSE_EXPIRED", State.CHECKLIST)]
+            return [*said, *self._go(now, State.CHECKLIST)]
+        code = FACE_CODES.get(reason, "FACE_MISMATCH")
+        return [Say("wajah_tidak_terdaftar"), *self._stop(now, code, State.CHECKLIST)]
 
     def retry_face(self, now: datetime) -> list[Effect]:
         if self.state is not State.HOLD or self.hold not in FACE_HOLDS:
@@ -337,7 +355,7 @@ class LaneIn:
         if self.state is not State.OPENING:
             return []
         self.outcome = "PASSED"
-        return self._go(now, State.PASSING)
+        return [*self._go(now, State.PASSING), Say("gerbang_terbuka")]
 
     def override(self, now: datetime, action: str, reason: str) -> list[Effect]:
         """The gate keeper's answer to a HOLD: allow (go on, flagged) or reject."""
@@ -361,7 +379,8 @@ class LaneIn:
         if self.state is State.IDLE:
             return []
         end = EndAttempt(self.outcome or "ABANDONED", tuple(self.flags))
-        out = [*self._go(now, State.IDLE, reason), end]
+        closed = [Say("gerbang_tertutup")] if self.state is State.PASSING else []
+        out = [*self._go(now, State.IDLE, reason), *closed, end]
         self._reset()
         return out
 
@@ -389,31 +408,37 @@ class LaneIn:
         decide on the new read)."""
         tag, plate = self.rfid_vehicle, self.plate_vehicle
         if tag and plate and tag.id == plate.id:
-            return self._identified(now, tag)
+            return self._identified(now, tag, said=(True, True))
         if not final:
             return []
-        if tag and plate:
-            return self._identified(now, tag, doubt="PLATE_RFID_MISMATCH")  # the tag wins
+        if tag and plate:  # the tag wins
+            return self._identified(now, tag, "PLATE_RFID_MISMATCH", said=(False, False))
         if tag:
             self._flag("ANPR_MISS")
-            return self._identified(now, tag)
+            return self._identified(now, tag, said=(True, False))
         if plate:
-            return self._identified(now, plate, doubt="RFID_MISSING")
+            return self._identified(now, plate, "RFID_MISSING", said=(False, True))
         if self.state is State.HOLD:
             return []  # still nobody known: stay in the same HOLD
-        return self._stop(now, "VEHICLE_UNKNOWN", None)
+        return [*_said_identity(False, False), *self._stop(now, "VEHICLE_UNKNOWN", None)]
 
     def _identified(
-        self, now: datetime, vehicle: VehicleRef, doubt: str | None = None
+        self,
+        now: datetime,
+        vehicle: VehicleRef,
+        doubt: str | None = None,
+        *,
+        said: tuple[bool, bool],  # the tag's and the plate's result, for the voice clips
     ) -> list[Effect]:
         self.vehicle = vehicle
         self.hold = self.resume = None
         if (refused := self._refused(vehicle)) is not None:
-            return self._stop(now, refused, None)
+            return self._stop(now, refused, None)  # no "valid" clip for a vehicle never let in
         after = self._after_identity()
+        voice = _said_identity(*said)
         if doubt is not None:
-            return self._stop(now, doubt, after)
-        return self._go(now, after)
+            return [*voice, *self._stop(now, doubt, after)]
+        return [*voice, *self._go(now, after)]
 
     def _after_identity(self) -> State:
         return State.DOC_CHECK

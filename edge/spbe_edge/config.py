@@ -195,6 +195,14 @@ class EvidenceConfig(_Section):
     quality: int = Field(default=70, ge=30, le=95)
 
 
+class SpeakerConfig(_Section):
+    """The gate speaker on the mini PC (devices/speaker.py), used when Setelan Gate's audio output
+    is gate or both: aplay on a PC SPBE, sim logs the clips, off plays nothing."""
+
+    driver: Literal["aplay", "sim", "off"] = "off"
+    device: str = ""  # ALSA device, e.g. plughw:CARD=Device (`aplay -L`); empty: the default
+
+
 class FaceConfig(_Section):
     detector: Literal["yunet"]
     embedder: Literal["sface", "arcface_onnx"]
@@ -228,6 +236,7 @@ class Settings(BaseSettings):
     anpr: AnprConfig
     face: FaceConfig
     evidence: EvidenceConfig = EvidenceConfig()
+    speaker: SpeakerConfig = SpeakerConfig()
 
     @classmethod
     def settings_customise_sources(

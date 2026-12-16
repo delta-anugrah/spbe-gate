@@ -29,11 +29,36 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · edge+web · Suara gate (PR #85, branch feat/suara-gate)
+
+**1. Result**
+
+- Klip Indonesia saat RFID, plat, dokumen, Face ID lolos atau gagal, dan palang terbuka/tertutup: edge mengisi snapshot `voice` (plus `voice_epoch`, `audio_output`); tablet memutar lewat `apps/web/src/lib/voice-player.ts` (tombol "Aktifkan suara" bila browser menolak), mini PC lewat `edge/spbe_edge/devices/speaker.py` (`speaker` di config edge, bawaan mati).
+- Migrasi 0015: saklar `voice_*` (nyala bawaan) dan tabel `audio_output`; /api/audio-output; Setelan Gate grup Suara dan Keluaran suara. Installer: `alsa-utils`, grup audio.
+- Docs: SPEC-EDGE.md, SPEC-DATA.md, FLOW-GATE.md, STATUS.md, DEVELOPMENT.md, README.md, TODO.md, deploy/pc-spbe/README.md, setup-pc-spbe skill, .claude/README.md.
+
+**2. Tests**
+
+| Check                          | Result                                          |
+| ------------------------------ | ----------------------------------------------- |
+| `make check` (Node 26.12.1)    | pass                                            |
+| `make test-edge`               | pass: 678 passed, 11 skipped                    |
+| `make test-web-db`, `make e2e` | pass: 134; 56 (swipe flaky, lulus saat diulang) |
+| Simulasi browser, 11 skenario  | pass                                            |
+
+**3. Needed from you**
+
+- [ ] T-73: tes suara di tablet asli dan speaker USB di pc-spbe-01.
+
+**4. Next**
+
+- Klip lewat Azure Speech resmi sebelum rollout (lisensi edge-tts belum jelas).
+
 ## 2026-12-16 · edge+web · Tag truk yang masih di dalam: tampil dan bisa dibatalkan (PR #83, #84)
 
 **1. Result**
 
-- Lajur IN: tag kendaraan dengan kunjungan IN_SITE tetap tidak memulai lintasan, tapi snapshot membawa `inside {visit_id, plate, gate_in_at}` 30 detik dan tablet menampilkannya (`inside-box.tsx`).
+- Lajur IN: tag kendaraan dengan kunjungan IN_SITE tetap tidak memulai lintasan, tapi snapshot membawa `inside {visit_id, plate, gate_in_at}` 30 detik dan tablet menampilkannya (`apps/web/src/app/gate/_parts/inside-box.tsx`).
 - `POST /api/lanes/{lane}/cancel-visit {visit_id, reason}`: kunjungan CANCELLED + flag CANCELLED_AT_GATE, `gate_events` OVERRIDE `cancel_visit`; visit_id harus yang sedang tampil (409 bila tag lain terbaca di antaranya). Dokumen tidak diturunkan (kontrak 4.8).
 - Docs: SPEC-EDGE.md, SPEC-DATA.md, STATUS.md, FLOW-GATE.md, PROGRESS.md.
 

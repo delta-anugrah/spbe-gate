@@ -13,6 +13,11 @@ const ALL = (on: boolean) => ({
   kir_check: on,
   tag_check: on,
   live_gate: on,
+  voice_rfid: on,
+  voice_plate: on,
+  voice_doc: on,
+  voice_face: on,
+  voice_gate: on,
 });
 const audits = async (by: string): Promise<object[]> => {
   const sql =

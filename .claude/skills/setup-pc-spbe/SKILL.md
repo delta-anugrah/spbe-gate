@@ -74,6 +74,8 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 - The ESP32 relay is "tidak tersambung": `spbe-gate ip` lists what joined the hotspot; it must be at the config's
   address (10.42.0.37 on pc-spbe-01). After a reinstall also check the hotspot password was kept (the old
   hostapd.conf put back, README "Reinstalling a PC that already runs").
+- No voice from the gate speaker with Setelan Gate's output on gate or both: config.yaml needs
+  `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge; README "Gate speaker".
 - The tablet reaches nothing: with a hotspot the gate opens only there, so the tablet must be on
   `SPBE-GATE-<kode>`, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again.
 - `spbe-gate cek` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was

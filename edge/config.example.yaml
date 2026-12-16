@@ -45,6 +45,11 @@ devices:
   io_modules:
     - { id: io-1, driver: modbus_tcp, host: 10.10.1.6, port: 502, unit: 1 } # driver: sim untuk dev; usb_hid = relay USB; esp32_http = relay WiFi ESP32 (README deploy/pc-spbe)
 
+# Speaker di mini PC (USB audio) untuk suara gate, dipakai bila Setelan Gate "Keluaran suara" = gate
+# atau keduanya. driver: aplay (PC SPBE) | sim (dev, cuma log) | off (bawaan bila tidak diisi).
+# device: kosong = bawaan ALSA; atau nama dari `aplay -L`, mis. plughw:CARD=Device.
+speaker: { driver: aplay, device: "" }
+
 timeouts:
   identify_s: 6
   face_s: 15

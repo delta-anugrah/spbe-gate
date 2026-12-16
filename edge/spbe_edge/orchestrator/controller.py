@@ -9,12 +9,14 @@ came of it once committed: the lane's snapshot, alerts, the face request, the ba
 import asyncio
 import copy
 import logging
+import time
 import uuid
+from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
@@ -39,6 +41,7 @@ from spbe_edge.db.models import (
     Vehicle,
     Visit,
 )
+from spbe_edge.devices.base import Speaker
 from spbe_edge.orchestrator import lane_out
 from spbe_edge.orchestrator.lane_in import (
     FACE_HOLDS,
@@ -53,6 +56,7 @@ from spbe_edge.orchestrator.lane_in import (
     LoadVisit,
     OpenGate,
     Rules,
+    Say,
     State,
     Transition,
     VehicleRef,
@@ -71,6 +75,7 @@ from spbe_edge.topics import (
     STATE,
     Alert,
     AnprRead,
+    AudioOutput,
     BarrierCmd,
     Barriers,
     BarrierState,
@@ -82,6 +87,7 @@ from spbe_edge.topics import (
     LaneInside,
     LaneSnapshot,
     LaneVehicle,
+    LaneVoice,
     LoopState,
 )
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
@@ -90,6 +96,20 @@ TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
 INSIDE_SHOWN = timedelta(seconds=30)  # how long the tablet shows a tag of a vehicle still inside
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
+VOICE_KEPT = 20  # the snapshot's last voice clips
+VOICE_EPOCH = uuid.uuid4().hex  # this edge process: the tablet sees a restart when it changes
+# the failure clips an explicit retry by the gate keeper may say again (successes stay once)
+RETRY_IDENTITY = frozenset({"rfid_tidak_valid", "plat_tidak_terbaca"})
+RETRY_DOC = frozenset({"dokumen_tidak_valid"})
+RETRY_FACE = frozenset({"wajah_tidak_terdaftar"})
+# a clip's first word: the Setelan Gate switch that lets it play
+VOICE_SWITCH = {
+    "rfid": "voice_rfid",
+    "plat": "voice_plate",
+    "dokumen": "voice_doc",
+    "wajah": "voice_face",
+    "gerbang": "voice_gate",
+}
 log = logging.getLogger(__name__)
 Event = Callable[[LaneIn, datetime], list[Effect]]
 Check = Callable[[LaneIn], None]
@@ -113,6 +133,7 @@ class LaneController:
         sessions: async_sessionmaker[AsyncSession],
         bus: Bus,
         clock: Clock,
+        speaker: Speaker | None = None,
     ) -> None:
         t = cfg.timeouts
         rules = Rules(
@@ -132,6 +153,13 @@ class LaneController:
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
         self._typed: dict[str, str | None] | None = None  # the number being checked, and by whom
         self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
+        self.speaker = speaker
+        self.audio_output: AudioOutput = "tablet"
+        self._voice_on: dict[str, bool] = {}  # Setelan Gate's voice switches; none read yet: on
+        self._voice: deque[LaneVoice] = deque(maxlen=VOICE_KEPT)
+        self._seq = 0
+        self._voicing: list[tuple[uuid.UUID | None, str]] = []  # this event's clips, until commit
+        self._said: tuple[uuid.UUID | None, set[str]] = (None, set())  # the attempt's clips
 
     @property
     def busy(self) -> bool:
@@ -179,9 +207,10 @@ class LaneController:
         vehicle = self._ref(found)
         await self.act(lambda m, now: m.rfid(now, epc, vehicle))
 
-    async def plate(self, plate: Plate, *, arriving: bool = False) -> None:
+    async def plate(self, plate: Plate, *, arriving: bool = False, typed: bool = False) -> None:
         """A plate the ANPR read or the gate keeper typed. `arriving` (a truck photo): it brings
-        the vehicle to an idle lane, and is refused once the lane is past identifying."""
+        the vehicle to an idle lane, and is refused once the lane is past identifying. `typed`
+        or `arriving` is the gate keeper's own retry: a failed identity may be said again."""
         async with self.sessions() as s:
             vehicle = self._ref(await repo.vehicle_by_plate_key(s, plate.key, blocked=True))
 
@@ -192,7 +221,7 @@ class LaneController:
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             return [*(m.arrive(now) if arriving else []), *m.plate(now, plate.display, vehicle)]
 
-        await self.act(event, check)
+        await self.act(event, check, again=RETRY_IDENTITY if typed or arriving else frozenset())
 
     async def face(self, r: FaceResult) -> None:
         """The face service's answer, for the pass it was asked for."""
@@ -229,7 +258,7 @@ class LaneController:
             }
 
         try:
-            await self.act(lambda m, now: m.number(now, found[0]), check, save)
+            await self.act(lambda m, now: m.number(now, found[0]), check, save, again=RETRY_DOC)
         finally:
             self._typed = None
 
@@ -329,7 +358,7 @@ class LaneController:
             if m.state is not State.HOLD or m.hold not in FACE_HOLDS:
                 raise Refused(409, "NOT_A_FACE_HOLD")
 
-        await self.act(lambda m, now: m.retry_face(now), check)
+        await self.act(lambda m, now: m.retry_face(now), check, again=RETRY_FACE)
 
     async def exit_qty(self, qty: float | None) -> None:
         """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg
@@ -425,19 +454,30 @@ class LaneController:
 
     # --- one event, one transaction ------------------------------------------------------------
 
-    async def act(self, event: Event, check: Check | None = None, save: Save | None = None) -> None:
+    async def act(
+        self,
+        event: Event,
+        check: Check | None = None,
+        save: Save | None = None,
+        again: frozenset[str] = frozenset(),
+    ) -> None:
         """Any timeout that came due, then `event`: `check` may refuse it, `save` records what the
-        tablet sent in the same transaction as the event's effects."""
+        tablet sent in the same transaction as the event's effects. `again`: the failure clips
+        this explicit retry may say again, once it is committed."""
         async with self._lock:
             await self._run(lambda m, now: m.tick(now))
-            await self._run(event, check, save)
+            await self._run(event, check, save, again)
             self._show()
 
     async def _run(
-        self, event: Event, check: Check | None = None, save: Save | None = None
+        self,
+        event: Event,
+        check: Check | None = None,
+        save: Save | None = None,
+        again: frozenset[str] = frozenset(),
     ) -> None:
         kept = copy.deepcopy(self.machine), self.attempt_id, self._attempt_vehicle, self.barrier
-        self._outgoing = []
+        self._outgoing, self._voicing = [], []
         try:
             async with self.sessions() as s, s.begin():
                 if check is not None:
@@ -450,6 +490,26 @@ class LaneController:
             raise
         for topic, payload in self._outgoing:
             self.bus.publish(self.lane.id, topic, payload)
+        self._said[1].difference_update(again)
+        for attempt, clip in self._voicing:
+            self._speak(attempt, clip)
+
+    def _speak(self, attempt: uuid.UUID | None, clip: str) -> None:
+        """A committed clip, once per attempt, if its switch is on: into the snapshot for the
+        tablet, and to the gate speaker. Only an explicit retry (`act`'s `again`) lets a failure
+        clip be said again; a poll or a re-applied event never does."""
+        if not self._voice_on.get(VOICE_SWITCH[clip.split("_", 1)[0]], True):
+            return
+        if self._said[0] != attempt:
+            self._said = (attempt, set())
+        if clip in self._said[1]:
+            return
+        self._said[1].add(clip)
+        # Unix ms: still increasing after an edge restart, which the tablet relies on
+        self._seq = max(self._seq + 1, int(time.time() * 1000))
+        self._voice.append(LaneVoice(seq=self._seq, clip=clip, attempt_id=attempt))
+        if self.speaker is not None and self.audio_output != "tablet":
+            self.speaker.say(clip)
 
     def _send(self, topic: Topic[M], payload: M) -> None:
         self._outgoing.append((topic, payload))
@@ -475,6 +535,8 @@ class LaneController:
                     await self._apply(s, m.opened(now, await self._close(s, e)))
                 case EndAttempt():
                     await self._end(s, e)
+                case Say():
+                    self._voicing.append((self.attempt_id, e.clip))
 
     async def _log(self, s: AsyncSession, t: Transition) -> None:
         _, lane_id = await self._db_ids(s)
@@ -515,6 +577,8 @@ class LaneController:
             kir_check=on["kir_check"],
             tag_check=on["tag_check"],
         )
+        self._voice_on = {k: v for k, v in on.items() if k.startswith("voice_")}
+        self.audio_output = cast(AudioOutput, await repo.audio_output(s))
         self._switches_at = self.clock.now()
 
     async def _idle_switches(self) -> None:
@@ -681,6 +745,9 @@ class LaneController:
             cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
             kir_check=m.rules.kir_check,
+            voice=list(self._voice),
+            voice_epoch=VOICE_EPOCH,
+            audio_output=self.audio_output,
         )
 
     def _shown_inside(self) -> LaneInside | None:

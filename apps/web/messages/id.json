@@ -352,6 +352,30 @@
       "label": "Alat gate sudah terpasang",
       "hint": "Membuka halaman Gate (tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate dengan tanda demo tetap memakai simulasi."
     },
+    "voice": {
+      "title": "Suara",
+      "hint": "Suara singkat untuk gate keeper di tiap langkah pemeriksaan, diputar di tempat yang dipilih di Keluaran suara."
+    },
+    "voice_rfid": {
+      "label": "Suara RFID",
+      "hint": "Putar \"RFID valid\" / \"RFID tidak valid\" di gate."
+    },
+    "voice_plate": {
+      "label": "Suara plat nomor",
+      "hint": "Putar \"Plat valid\" / \"Plat tidak terbaca\" di gate."
+    },
+    "voice_doc": {
+      "label": "Suara dokumen",
+      "hint": "Putar \"Dokumen valid\" / \"Dokumen tidak valid\" di gate (hanya kalau pemeriksaan dokumen di atas hidup)."
+    },
+    "voice_face": {
+      "label": "Suara Face ID",
+      "hint": "Putar \"Wajah valid\" / \"Wajah tidak terdaftar\" di gate."
+    },
+    "voice_gate": {
+      "label": "Suara palang",
+      "hint": "Putar \"Gerbang terbuka\" / \"Gerbang tertutup\" saat palang membuka dan menutup."
+    },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
     "saving": "Menyimpan…",
@@ -371,6 +395,15 @@
       "right": "Palang 2 saja",
       "save": "Simpan palang",
       "saved": "Setelan palang disimpan"
+    },
+    "audio": {
+      "title": "Keluaran suara",
+      "hint": "Tablet tidak bisa memilih speakernya sendiri: speaker Bluetooth yang tersambung ke tablet otomatis dipakai.",
+      "tablet": "Tablet",
+      "gate": "Speaker gate (mini PC)",
+      "both": "Keduanya",
+      "save": "Simpan keluaran suara",
+      "saved": "Keluaran suara disimpan"
     }
   },
   "companyKind": {
@@ -1175,6 +1208,9 @@
     "plateLabel": "Plat manual",
     "usePlate": "Pakai plat",
     "liveSubtitle": "Lajur {lane}"
+  },
+  "gateVoice": {
+    "unlock": "Aktifkan suara"
   },
   "table": {
     "actions": "Aksi untuk {name}",

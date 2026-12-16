@@ -316,6 +316,20 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
    (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)".
 
+## Gate speaker (voice clips on the mini PC)
+
+When Developer > Setelan Gate sends the voice clips to the gate (or both), the edge plays them on the PC's own
+speaker with `aplay` (docs/SPEC-EDGE.md §4.5). The installer installs `alsa-utils`, and the edge service runs with
+`SupplementaryGroups=audio`, so it can open `/dev/snd`.
+
+1. Plug in the USB speaker / sound card and list it: `aplay -L` (e.g. `plughw:CARD=Device`).
+2. In `/etc/spbe-gate/config.yaml`: `speaker: { driver: aplay, device: "plughw:CARD=Device" }` (empty `device`:
+   ALSA's default). A config written before this has no `speaker` line, which is `driver: off`: nothing plays at
+   the gate until it is added.
+3. Test it: `sudo -u spbegate aplay -q -D plughw:CARD=Device /opt/spbe-gate/app/edge/spbe_edge/assets/suara/gerbang_terbuka.wav`,
+   then `sudo systemctl restart spbe-edge`. A failing aplay shows in `journalctl -u spbe-edge` (`speaker: ... not
+played`, at most once a minute); the gate itself never waits for it.
+
 ## What it sets up
 
 | Where                                     | What                                                                                                                                                                                                                                                                                |

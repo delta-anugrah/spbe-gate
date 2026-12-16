@@ -15,6 +15,7 @@ import { DevicePanel } from "./device-panel";
 import { LanePanel } from "./lane-panel";
 import type { Run } from "./run";
 import { dirClass } from "./steps";
+import { VoiceUnlock } from "./voice-unlock";
 
 const POLL_MS = 1000;
 const LANE_KEY = "gate-lane"; // the lane last worked on: back on it after a trip to Proses
@@ -96,17 +97,17 @@ export function GateView({ view, simulate }: { view: "gate" | "gateLive"; simula
     localStorage.setItem(LANE_KEY, id);
   }
 
-  const info = lanes.find((l) => l.id === laneId);
   return (
     <Shell
       view={view}
-      title={t(`title.${info?.direction ?? "none"}`)}
+      title={t(`title.${lanes.find((l) => l.id === laneId)?.direction ?? "none"}`)}
       subtitle={
         laneId ? t(simulate ? "laneSubtitle" : "liveSubtitle", { lane: laneId }) : t("laneGeneric")
       }
     >
       <LaneChoices lanes={lanes} laneId={laneId} onChoose={choose} />
       <Notice text={notice} />
+      <VoiceUnlock lane={lane} />
       {laneId && lane && lane.lane === laneId ? (
         simulate ? (
           <div className="stack">

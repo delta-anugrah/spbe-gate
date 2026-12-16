@@ -14,6 +14,7 @@ const KEYS = [
   "tag_check",
   "live_gate",
 ] as const;
+const VOICE_KEYS = ["voice_rfid", "voice_plate", "voice_doc", "voice_face", "voice_gate"] as const;
 
 interface SwitchFormProps {
   saved: GateSwitches;
@@ -26,6 +27,21 @@ export function SwitchForm({ saved, onSaved, onError }: SwitchFormProps) {
   const t = useTranslations("gateSettingsPage");
   const [draft, setDraft] = useState(saved);
   const { saving, submit } = useSubmit(onError);
+  const check = (key: keyof GateSwitches) => (
+    <label key={key} className="check">
+      <input
+        type="checkbox"
+        name={key}
+        checked={draft[key]}
+        onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
+      />
+      <span>
+        <strong>{t(`${key}.label`)}</strong>
+        <br />
+        <span className="muted">{t(`${key}.hint`)}</span>
+      </span>
+    </label>
+  );
   return (
     <section className="panel">
       <form
@@ -34,21 +50,10 @@ export function SwitchForm({ saved, onSaved, onError }: SwitchFormProps) {
           void submit(async () => onSaved(await gateSettings.save(draft)));
         }}
       >
-        {KEYS.map((key) => (
-          <label key={key} className="check">
-            <input
-              type="checkbox"
-              name={key}
-              checked={draft[key]}
-              onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
-            />
-            <span>
-              <strong>{t(`${key}.label`)}</strong>
-              <br />
-              <span className="muted">{t(`${key}.hint`)}</span>
-            </span>
-          </label>
-        ))}
+        {KEYS.map(check)}
+        <h3>{t("voice.title")}</h3>
+        <p className="muted">{t("voice.hint")}</p>
+        {VOICE_KEYS.map(check)}
         <p className="muted">{t("note")}</p>
         <button type="submit" className="primary" disabled={saving}>
           {saving ? t("saving") : t("save")}

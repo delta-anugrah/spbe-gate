@@ -110,6 +110,17 @@ class LaneFace(_Payload):
     live: float
 
 
+class LaneVoice(_Payload):
+    """A voice clip the lane emitted; the tablet plays each `attempt_id:seq` once."""
+
+    seq: int  # increasing per lane, across edge restarts too (at least Unix ms), never reused
+    clip: str  # rfid_valid, plat_tidak_terbaca, ... (spbe_edge/assets/suara/<clip>.wav)
+    attempt_id: uuid.UUID | None  # the pass it is about
+
+
+AudioOutput = Literal["tablet", "gate", "both"]
+
+
 class LaneSnapshot(_Payload):
     """A lane as the tablet shows it (SPEC-EDGE §4.4); GET /api/lanes/{lane} answers the same."""
 
@@ -136,6 +147,9 @@ class LaneSnapshot(_Payload):
     cargo_check: bool = True  # the checklist asks the seal / cylinders too (LO qty 0: no)
     exit_check: bool = True
     kir_check: bool = True  # an expired KIR holds the vehicle
+    voice: list[LaneVoice] = []  # the last VOICE_KEPT clips, oldest first
+    voice_epoch: str  # uuid4 hex per edge process, all lanes; changed: the tablet resets its seq
+    audio_output: AudioOutput = "tablet"  # where they play (Setelan Gate)
 
 
 RFID = Topic("rfid", RfidRead)

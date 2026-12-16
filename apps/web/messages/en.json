@@ -352,6 +352,30 @@
       "label": "Gate devices installed",
       "hint": "Opens the Gate page (without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu marked demo keeps its simulation."
     },
+    "voice": {
+      "title": "Voice",
+      "hint": "Short clips for the gate keeper at each check, played where Audio output says."
+    },
+    "voice_rfid": {
+      "label": "RFID voice",
+      "hint": "Plays \"RFID valid\" / \"RFID not valid\" at the gate."
+    },
+    "voice_plate": {
+      "label": "Plate voice",
+      "hint": "Plays \"Plate valid\" / \"Plate not read\" at the gate."
+    },
+    "voice_doc": {
+      "label": "Document voice",
+      "hint": "Plays \"Document valid\" / \"Document not valid\" at the gate (only while the SPA / LO document check is on)."
+    },
+    "voice_face": {
+      "label": "Face ID voice",
+      "hint": "Plays \"Face valid\" / \"Face not registered\" at the gate."
+    },
+    "voice_gate": {
+      "label": "Barrier voice",
+      "hint": "Plays \"Gate open\" / \"Gate closed\" when the barrier opens and closes."
+    },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
     "saving": "Saving…",
@@ -371,6 +395,15 @@
       "right": "Barrier 2 only",
       "save": "Save barriers",
       "saved": "Barrier settings saved"
+    },
+    "audio": {
+      "title": "Audio output",
+      "hint": "The tablet can't choose its own speaker: a Bluetooth speaker paired to the tablet is used automatically.",
+      "tablet": "Tablet",
+      "gate": "Gate speaker (mini PC)",
+      "both": "Both",
+      "save": "Save audio output",
+      "saved": "Audio output saved"
     }
   },
   "companyKind": {
@@ -1175,6 +1208,9 @@
     "plateLabel": "Manual plate",
     "usePlate": "Use plate",
     "liveSubtitle": "Lane {lane}"
+  },
+  "gateVoice": {
+    "unlock": "Turn on sound"
   },
   "table": {
     "actions": "Actions for {name}",

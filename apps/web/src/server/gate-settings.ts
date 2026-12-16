@@ -8,7 +8,7 @@ import { inTx, type Queryable } from "./db";
 import { clearGrantsCache } from "./permissions";
 import { audit } from "./roles";
 
-// gate_settings' keys (migrations 0006, 0007); the edge reads them at each vehicle's arrival
+// gate_settings' keys (migrations 0006, 0007, 0015); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",
@@ -16,6 +16,11 @@ export const SWITCHES = [
   "kir_check",
   "tag_check",
   "live_gate",
+  "voice_rfid",
+  "voice_plate",
+  "voice_doc",
+  "voice_face",
+  "voice_gate",
 ] as const;
 
 export const switchesIn = z.object({
@@ -25,20 +30,18 @@ export const switchesIn = z.object({
   kir_check: z.boolean(),
   tag_check: z.boolean(),
   live_gate: z.boolean(),
+  voice_rfid: z.boolean(),
+  voice_plate: z.boolean(),
+  voice_doc: z.boolean(),
+  voice_face: z.boolean(),
+  voice_gate: z.boolean(),
 });
 
 /** The Developer's switches; a key with no row is off (the gate alone). */
 export async function gateSwitches(q: Queryable): Promise<GateSwitches> {
   const sql = "SELECT key FROM gate_settings WHERE enabled";
   const on = new Set((await q.query<{ key: string }>(sql)).rows.map((row) => row.key));
-  return {
-    doc_check: on.has("doc_check"),
-    cargo_check: on.has("cargo_check"),
-    exit_check: on.has("exit_check"),
-    kir_check: on.has("kir_check"),
-    tag_check: on.has("tag_check"),
-    live_gate: on.has("live_gate"),
-  };
+  return Object.fromEntries(SWITCHES.map((key) => [key, on.has(key)])) as GateSwitches;
 }
 
 /** Saves every switch at once and audits what changed; the next vehicle at the gate follows it. */
