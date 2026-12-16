@@ -159,6 +159,41 @@ While the module is unreachable the tablet's header shows a red dot and its menu
 the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
 IO module keeps `driver: sim`: the lane is then driven by hand only.
 
+## Barrier on a USB relay board (no loop)
+
+A USB HID relay board (VID 16c0, PID 05df, "USBRelay1/2/4/8", Linux `hidraw`) plugged into the PC SPBE can open the
+barrier instead. It has no inputs, so the lane has no loop: the gate keeper taps Kendaraan datang / lewat on the
+tablet, as with `driver: sim`.
+
+1. Wire the barrier controller's "open" contact to a relay channel (NO/COM) and plug the board into the PC SPBE.
+   The installer's udev rule (`/etc/udev/rules.d/70-spbe-relay-usb.rules`) lets `spbegate` use it; a board plugged
+   in before that rule existed needs unplugging once.
+2. In `/etc/spbe-gate/config.yaml`: `- { id: relay-usb, driver: usb_hid, host: usb, port: 1, unit: 1 }` under
+   `devices.io_modules` (`host`, `port` and `unit` are unused) and per lane `io: { module: relay-usb,
+barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts from 1, as printed on the board.
+   Only the first board found is used.
+3. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
+   (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Buka palang.
+
+## Barrier on an ESP32 WiFi relay board (no loop)
+
+An ESP32 relay board (4 relays) on the PC SPBE's hotspot can open the barrier instead. The edge calls
+`GET http://<host>:<port>/cmd?c=pulse <relay> <barrier_pulse_ms>`; the ESP32 turns the relay off itself, so a WiFi
+drop halfway never leaves the barrier open. Like the USB board it has no inputs: the gate keeper taps Kendaraan
+datang / lewat on the tablet.
+
+1. Give the ESP32 a fixed address on the hotspot (set in its firmware, or reserved on the hotspot): the config
+   names it.
+2. If its firmware checks a key, put it in `/etc/spbe-gate/edge.env` as `SPBE_RELAY_KEY=<key>` (0600 root); the edge
+   sends it in the `X-Key` header. Without a key, anyone on the gate WiFi, a tablet included, can open the barrier.
+3. In `/etc/spbe-gate/config.yaml`: `- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0,
+key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `key_env` out for no key) and per
+   lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }`.
+   `timeouts.barrier_pulse_ms` must be 50 to 10000.
+4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`,
+   then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
+   (`1000` = relay 1 on) and has the Buka palang button.
+
 ## What it sets up
 
 | Where                                     | What                                                                                                                                                                                                         |

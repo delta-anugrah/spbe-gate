@@ -31,9 +31,16 @@ log = logging.getLogger(__name__)
 
 class LaneIo:
     def __init__(
-        self, lane: LaneConfig, module: IoModule, pulse_ms: int, bus: Bus, clock: Clock
+        self,
+        lane: LaneConfig,
+        module: IoModule,
+        pulse_ms: int,
+        bus: Bus,
+        clock: Clock,
+        watch_loop: bool = True,  # False: a relay board, no inputs; the tablet is the loop
     ) -> None:
         self._lane, self._module, self._pulse_ms = lane, module, pulse_ms
+        self._watch_loop = watch_loop
         self._bus, self._clock = bus, clock
         self._occupied: bool | None = None  # the loop as last published; None before a read
         self._barrier = "closed"
@@ -43,7 +50,8 @@ class LaneIo:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""
         with self._bus.subscribe(self._lane.id, BARRIER_CMD) as commands:
             async with asyncio.TaskGroup() as tasks:
-                tasks.create_task(self._watch())
+                if self._watch_loop:
+                    tasks.create_task(self._watch())
                 async for cmd in commands:
                     if cmd.action == "open":
                         await self.open()

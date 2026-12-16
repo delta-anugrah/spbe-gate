@@ -197,7 +197,7 @@ export type PlateCapture = {
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
-// The status row's /api/health: io modbus_tcp modules by id, rfid readers and anpr cameras by code.
+// The status row's /api/health: io modules (all but sim) by id, rfid readers and anpr cameras by code.
 export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boolean>>> & {
   db: boolean;
   cameras: Record<string, boolean>;

@@ -126,11 +126,37 @@
   },
   "devicesPage": {
     "title": "Devices",
-    "subtitle": "The RFID readers and ANPR cameras the edge uses",
+    "subtitle": "The RFID readers, ANPR cameras and barrier relays the edge uses",
     "tabs": {
       "rfid": "RFID readers",
-      "anpr": "ANPR cameras"
+      "anpr": "ANPR cameras",
+      "barrier": "Barrier"
     }
+  },
+  "barriers": {
+    "subtitle": "Each lane's barrier relay from the edge config. Open barrier clicks the relay once (like pressing its button) with no truck check, so make sure the lane is clear.",
+    "listTitle": "Barrier relays",
+    "count": "{count} lanes",
+    "empty": "No lanes in the edge config yet.",
+    "col": {
+      "lane": "Lane",
+      "relay": "Relay",
+      "status": "Status"
+    },
+    "drivers": {
+      "modbus_tcp": "Modbus TCP",
+      "usb_hid": "USB relay",
+      "esp32_http": "ESP32 WiFi relay",
+      "sim": "Simulated"
+    },
+    "channel": "channel {n}",
+    "relays": "Relays 1-4: {states} (1 = on)",
+    "ok": "Connected",
+    "down": "Not connected",
+    "sim": "Simulated",
+    "open": "Open barrier",
+    "opening": "Opening...",
+    "opened": "Barrier {lane} opened."
   },
   "camera": {
     "camera": "Camera",
@@ -471,7 +497,10 @@
     "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds",
     "ANPR_CAMERA_NOT_FOUND": "ANPR camera not found",
     "LANE_HAS_CAMERA": "This lane already has an ANPR camera",
-    "DETECTING": "Detecting..."
+    "DETECTING": "Detecting...",
+    "NO_LANE": "The lane is not in the edge config",
+    "NO_RELAY": "This lane uses a simulated IO module: no relay",
+    "RELAY_FAILED": "Relay failed: {error}"
   },
   "check": {
     "title": "Driver Face ID test",
