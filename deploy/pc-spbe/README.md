@@ -223,7 +223,7 @@ The installer puts `deploy/pc-spbe/spbe-gate` at `/usr/local/bin/spbe-gate`. Typ
 | `spbe-gate sertifikat`                                  | `systemctl restart spbe-tls`: a new certificate after the PC's address changed                                                                                                                                                                               |
 | `spbe-gate ip`                                          | the LAN and hotspot addresses, and what is joined to the hotspot (tablet, ESP32)                                                                                                                                                                             |
 | `spbe-gate cari-kamera`                                 | pings each /24 on the LAN port (the modem's network and the devices' 10.43.0.x) and lists every host with RTSP port 554 open                                                                                                                                 |
-| `spbe-gate palang <lane> [kiri\|kanan\|keduanya]`       | `io_check --open` with `edge.env` loaded (the ESP32 key)                                                                                                                                                                                                     |
+| `spbe-gate palang <lane> [1\|2\|keduanya]`              | `io_check --open` with `edge.env` loaded (the ESP32 key)                                                                                                                                                                                                     |
 | `spbe-gate versi`                                       | the installed spbe-gate (`/opt/spbe-gate/app/.versi`, written by the installer) and agen-lokasi                                                                                                                                                              |
 | `spbe-gate update <setup-pc-spbe-*.run>`                | shows both versions, warns the gate closes about 5 minutes, asks, runs the bundle, then `cek.sh`; over SSH it runs inside tmux session `spbe-gate-update`, so a dropped connection does not stop the install (`tmux attach -t spbe-gate-update` to get back) |
 
@@ -273,7 +273,7 @@ tablet, as with `driver: sim`.
 barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts from 1, as printed on the board.
    Only the first board found is used.
 3. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
-   (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Buka palang. Two barriers
+   (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Palang 1 naik (or Naik on a one-barrier lane). Two barriers
    (`barrier_coils`) and `io_check --which`: see the ESP32 section below.
 
 ## Barrier on an ESP32 WiFi relay board (no loop)
