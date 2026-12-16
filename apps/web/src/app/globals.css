@@ -3281,3 +3281,14 @@ th[aria-sort="descending"] .sort-icon .down {
   gap: 8px;
   color: var(--muted);
 }
+
+/* Dokumen: when the documents last came down, and "Tarik sekarang" beside it */
+.pulled-at {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.pulled-at p {
+  margin: 0;
+}

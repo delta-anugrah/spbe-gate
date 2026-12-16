@@ -6,7 +6,14 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AGEN_TIMEOUT_MS, agenAktivasi, agenStatus, CEK_TIMEOUT_MS, cekDokumen } from "./agen";
+import {
+  AGEN_TIMEOUT_MS,
+  agenAktivasi,
+  agenStatus,
+  agenTarikDokumen,
+  CEK_TIMEOUT_MS,
+  cekDokumen,
+} from "./agen";
 import { HTTP, Problem } from "./http";
 
 const warn = vi.hoisted(() => vi.fn());
@@ -254,5 +261,36 @@ describe("cekDokumen", () => {
     handler = () => undefined;
     expect(await cekDokumen("LO", "LO/1", 50)).toEqual({ online: false });
     expect(CEK_TIMEOUT_MS).toBe(3_500);
+  });
+});
+
+describe("agenTarikDokumen", () => {
+  it("asks the agent to pull now and returns whether that round finished", async () => {
+    handler = (_req, res) => send(res, HTTP.OK, { done: true });
+    expect(await agenTarikDokumen()).toEqual({ done: true });
+    expect([seen.method, seen.url, seen.auth]).toEqual([
+      "POST",
+      "/v1/agent/dokumen/tarik",
+      "Bearer tok-123",
+    ]);
+  });
+
+  it.each([HTTP.CONFLICT, HTTP.TOO_MANY])("passes the agent's %s text on", async (status) => {
+    handler = (_req, res) => send(res, status, { message: "Baru saja ditarik." });
+    const problem = await failure(agenTarikDokumen());
+    expect([problem.status, problem.reason, problem.extra]).toEqual([
+      status,
+      "PULL_REFUSED",
+      { message: "Baru saja ditarik." },
+    ]);
+  });
+
+  it.each([
+    ["a 500", 500, {}],
+    ["an answer outside the contract", HTTP.OK, { done: "ya" }],
+    ["a 429 without its text", HTTP.TOO_MANY, {}],
+  ])("is AGEN_DOWN on %s", async (_name, status, json) => {
+    handler = (_req, res) => send(res, status, json);
+    expect((await failure(agenTarikDokumen())).reason).toBe("AGEN_DOWN");
   });
 });

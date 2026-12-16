@@ -74,6 +74,9 @@ describe("who may do what", () => {
     expect(may({}, buatSaja, "POST", "/api/documents")).toBe(false); // an action without the feature
     expect(may({ dokumen: "VIEW" }, {}, "GET", `/api/documents/${ID}/history`)).toBe(true);
     expect(may({ dokumen: "VIEW" }, {}, "GET", "/api/documents/pulled-at")).toBe(true);
+    expect(may({ dokumen: "VIEW" }, {}, "POST", "/api/documents/pull")).toBe(true); // a refresh: VIEW is enough
+    expect(may({}, {}, "POST", "/api/documents/pull")).toBe(false);
+    expect(may({ dokumen: "VIEW" }, {}, "GET", "/api/documents/pull")).toBe(false);
     expect(allowed("DEVELOPER", { dokumen: "EDIT" }, "POST", `/api/documents/${ID}/edit`)).toBe(
       true,
     ); // every action, while Dokumen is not switched off
@@ -201,6 +204,7 @@ describe("who may do what", () => {
     expect(developer("POST", `/api/visits/${ID}/unloading`)).toBe(false);
     expect(developer("GET", "/dokumen")).toBe(false);
     expect(developer("POST", "/api/documents")).toBe(false);
+    expect(developer("POST", "/api/documents/pull")).toBe(false);
     expect(developer("GET", "/gate-langsung")).toBe(false);
     expect(developer("GET", "/api/lanes")).toBe(true); // the gate reads them too
     expect(developer("GET", "/api/companies")).toBe(true);
