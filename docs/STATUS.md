@@ -84,7 +84,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Alur lengkap sesuai SPEC-EDGE §4.1 dan slide usulan klien: kenali kendaraan dari tag RFID + plat →
   cari SPA (skid tank) atau LO (truk agen) yang aktif → cek wajah awak (kandidat: AMT
   transportir / driver agen) → checklist gate keeper (APD; segel untuk skid tank, jumlah tabung
-  sesuai LO untuk truk agen) → palang terbuka → kendaraan lewat.
+  sesuai LO untuk truk agen; LO tanpa jumlah: tidak ditanya) → palang terbuka → kendaraan lewat.
 - Masalah (kendaraan tidak dikenal, plat ≠ tag, dokumen tidak ada, wajah tidak cocok, …) jadi
   HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 10 huruf, lewat modal), atau
   _Ulangi cek wajah_. Mode `enforcement: warn` mengubah masalah ringan jadi catatan dan lanjut.
@@ -124,7 +124,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
 - Truk agen: QC sampling harus sudah dicatat; jumlah tabung isi wajib diisi dan harus sama dengan
   LO → **Good Issue**. Beda jumlah jadi HOLD (juga di mode warn): _Hitung ulang_, _Izinkan_ dengan
-  alasan, atau _Tolak_.
+  alasan, atau _Tolak_. LO tanpa jumlah (qty 0): jumlah tidak diminta dan tidak dibandingkan, selisih kosong (SPEC-EDGE §4.2).
 - Belum lengkap / tidak ada catatan masuk → HOLD dengan tombol _Cek ulang_ dan _Buka Proses_.
 - Lewat: visit `COMPLETED`, dokumen jadi `CONSUMED` (selesai), palang terbuka (simulasi).
 
@@ -244,6 +244,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Ubah hanya untuk
   dokumen yang belum dipakai; Batalkan hanya untuk dokumen buatan gate yang belum dipakai, dengan
   alasan (dokumen dari cloud dibatalkan di BPT Auto). Aturannya sama dengan yang dipakai gate.
+- Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
+- Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
 
 ### Login petugas
 
