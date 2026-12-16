@@ -33,12 +33,13 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Gate: gate keeper mengetik jenis dan nomor SPA/LO lalu Periksa; DOC_MULTIPLE dihapus; setiap HOLD DOC\_\* punya teks id/en, tidak pernah kode mentah (`raw-codes.test.ts` menjaga ini).
+- Gate: gate keeper mengetik jenis dan nomor SPA/LO lalu Periksa; DOC_MULTIPLE dihapus; setiap HOLD DOC\_\* punya teks id/en, tidak pernah kode mentah (`apps/web/src/i18n/raw-codes.test.ts` menjaga ini).
 - DOC_NOT_FOUND menawarkan "Buat dokumen manual": nomor terisi, alasan minimal 10 karakter; dicek ke cloud (agen `cekDokumen`, 3,5 detik); nomor yang hidup di SPBE lain ditolak (DOCUMENT_TAKEN_CLOUD), saat offline disimpan dengan catatan belum dicek.
-- Dokumen: kolom Sumber, Dibuat oleh, Alasan, Status cek, pill Bentrok, baris "Data dokumen terakhir diperbarui HH:MM", aksi Ubah/Batalkan dan panel Riwayat (`document_edits`).
-- Hak Akses: centang per aksi (Buat manual, Ubah, Batalkan) di dalam fitur Dokumen (`role_actions`); path aksi ditolak tanpa centang.
-- Outbox membawa `edited_by_name`, `edit_reason`, `edited_at` (kontrak-spbe-v1 bagian 4).
-- Docs: SPEC-DATA, GLOSSARY (Manual gate, Bentrok), OPEN_QUESTIONS #2 dijawab, TODO (T-54 ditutup; plan di bpt `docs/superpowers/plans/2026-12-15-spa-lo-dari-cloud.md`).
+- Dokumen: kolom Sumber, Dibuat oleh, Alasan, Status cek, pill Bentrok, baris "Data dokumen terakhir diperbarui HH:MM", aksi Ubah/Batalkan dan panel Riwayat (`document_edits`). Tanggal dihitung dalam zona waktu SPBE (kolom timezone di tabel sites), bukan WIB tetap.
+- Ubah boleh untuk dokumen Terbuka dari cloud maupun gate. Batalkan hanya dokumen buatan gate (dokumen cloud: DOCUMENT_CLOUD_CANCEL) dan wajib alasan yang jelas; alasannya ikut ke cloud seperti ubah (`edit_reason`, riwayat Status: Terbuka menjadi Dibatalkan).
+- Hak Akses: centang per aksi (Buat manual, Ubah, Batalkan) di dalam fitur Dokumen (`role_actions`); path aksi ditolak tanpa centang. Bawaan: Petugas Gate dapat Dokumen VIEW + Buat manual, Supervisor ketiganya; level yang sudah diatur Developer tidak diubah.
+- Outbox membawa `edited_by_name`, `edit_reason`, `edited_at` (kontrak-spbe-v1 bagian 4). Nama petugas ikut naik, jadi nama tidak boleh berisi tanda kurung sudut, kutip, ampersand, backtick atau karakter kontrol; migrasi 0013 membersihkan nama lama.
+- Docs: SPEC-DATA, GLOSSARY (Manual gate, Bentrok), OPEN_QUESTIONS #2 dijawab, TODO (T-54 ditutup; plan di repo bpt, docs/superpowers/plans/2026-12-15-spa-lo-dari-cloud.md).
 
 **2. Tests**
 

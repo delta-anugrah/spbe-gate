@@ -77,7 +77,7 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
 
 - 2026-12-15 (SPA/LO from the cloud, bpt §4.8/§4.8a wins on any difference): `dokumen` also carries the optional
   `source` (CLOUD|GATE), `created_by_name`, `reason`, `cloud_checked`. The downlink is the PC's local serah
-  `POST /v1/inbox/documents` (same bearer as `/v1/outbox`, body cap 2 MB), body
+  `POST /v1/inbox/documents` (same bearer as `/v1/outbox/*`, body cap 2 MB), body
   `{"dokumen": [item...], "waktu_server": iso}`; an item is the `dokumen` data plus `conflict` and up to 20
   `riwayat` rows `{id, at, by_name, origin, reason, changes: [{field, lama, baru}]}`. Answer `200 {"diterima": N}`
   with N the items received (a re-applied page answers the same N); `400` only for a bad envelope (not an object, `dokumen` not a list or over 500, `waktu_server` missing or bad;
