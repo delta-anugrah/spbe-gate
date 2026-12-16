@@ -79,6 +79,7 @@ from spbe_edge.topics import (
     LaneCrew,
     LaneDocument,
     LaneFace,
+    LaneInside,
     LaneSnapshot,
     LaneVehicle,
     LoopState,
@@ -87,6 +88,8 @@ from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
+INSIDE_SHOWN = timedelta(seconds=30)  # how long the tablet shows a tag of a vehicle still inside
+CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 log = logging.getLogger(__name__)
 Event = Callable[[LaneIn, datetime], list[Effect]]
 Check = Callable[[LaneIn], None]
@@ -128,6 +131,7 @@ class LaneController:
         self._handling = 0  # bus events and ticks in hand
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
         self._typed: dict[str, str | None] | None = None  # the number being checked, and by whom
+        self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
 
     @property
     def busy(self) -> bool:
@@ -159,11 +163,18 @@ class LaneController:
     async def rfid(self, epc: str) -> None:
         async with self.sessions() as s:
             found = await repo.vehicle_by_epc(s, epc, blocked=True)
-            inside = found is not None and await repo.open_visit(s, found.id) is not None
-        wrong_side = found is not None and inside == (self.lane.direction == "IN")
+            visit = await repo.open_visit(s, found.id) if found is not None else None
+        wrong_side = found is not None and (visit is not None) == (self.lane.direction == "IN")
         if wrong_side and self.machine.state is State.IDLE:
             # IN and OUT antennas sit side by side: the other lane's truck starts no pass here
             log.debug("lane %s: tag %s on the wrong side, not counted", self.lane.id, epc)
+            if found is not None and visit is not None:  # lane IN: say so, it may be a stale visit
+                seen = LaneInside(
+                    visit_id=visit.id, plate=found.plate_display, gate_in_at=visit.gate_in_at
+                )
+                async with self._lock:
+                    self._inside = seen, self.clock.now()
+                    self._show()
             return
         vehicle = self._ref(found)
         await self.act(lambda m, now: m.rfid(now, epc, vehicle))
@@ -278,6 +289,38 @@ class LaneController:
             s.add_all([row, step])
 
         await self.act(lambda m, now: m.override(now, action, reason), check, save)
+
+    async def cancel_visit(self, reason: str, user_id: uuid.UUID | None = None) -> None:
+        """Lane IN: the gate keeper closes the visit of the vehicle shown inside (it left without
+        lane OUT, or a test pass), so its tag starts a pass again. Its document stays as it is:
+        a status is never lowered (contract 4.8)."""
+        shown = self._shown_inside()
+        if shown is None:
+            raise Refused(409, "NO_VEHICLE_INSIDE")
+
+        async def save(s: AsyncSession) -> None:
+            visit = await s.get(Visit, shown.visit_id, with_for_update=True)
+            if visit is None or visit.state != "IN_SITE" or visit.deleted_at is not None:
+                raise Refused(409, "VISIT_NOT_OPEN")
+            _, lane_id = await self._db_ids(s)
+            user = await s.get(User, user_id) if user_id else None  # an unknown id stays empty
+            visit.state, visit.flags = "CANCELLED", [*visit.flags, CANCELLED_AT_GATE]
+            step = GateEvent(
+                attempt_id=visit.in_attempt_id,
+                lane_id=lane_id,
+                type="OVERRIDE",
+                payload={
+                    "action": "cancel_visit",
+                    "visit": str(visit.id),
+                    "reason": reason,
+                    "user": str(user.id) if user else None,
+                },
+                ts=self.clock.now(),
+            )
+            s.add(step)
+            self._inside = None
+
+        await self.act(lambda m, now: [], _in(State.IDLE, "LANE_BUSY"), save)
 
     async def retry_face(self) -> None:
         def check(m: LaneIn) -> None:
@@ -631,11 +674,20 @@ class LaneController:
             flags=list(m.flags),
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
+            inside=self._shown_inside(),
             doc_check=m.rules.doc_check,
             cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
             kir_check=m.rules.kir_check,
         )
+
+    def _shown_inside(self) -> LaneInside | None:
+        if self.machine.state is not State.IDLE:
+            self._inside = None  # a pass started: the notice was about before it
+        if self._inside is None:
+            return None
+        seen, at = self._inside
+        return seen if self.clock.now() - at <= INSIDE_SHOWN else None
 
     def _show(self) -> None:
         snap = self.snapshot()

@@ -8,7 +8,7 @@ import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
 import { FaceMark } from "@/components/face-mark";
 import { useModal } from "@/components/modal";
 import { Picture } from "@/components/viewer";
-import { edge, type FaceCamera, type Lane, lanePlatePreviewUrl } from "@/lib/api";
+import { edge, type FaceCamera, type Lane } from "@/lib/api";
 
 import { ChecklistForm } from "./checklist-form";
 import { Details } from "./details";
@@ -16,6 +16,7 @@ import { DocumentInput } from "./document-input";
 import { ExitForm } from "./exit-form";
 import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
+import { InsideBox } from "./inside-box";
 import type { Run } from "./run";
 import {
   awaitingNumber,
@@ -188,6 +189,9 @@ function GateFace({
   );
 }
 
+// the lane's plate camera, not analysed: the Gate page's small preview
+const lanePlatePreviewUrl = (lane: string) => `/api/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
+
 /** The lane's plate camera, small, so the gate keeper sees the truck the plate is read from (Abel 2026-12-16). */
 function PlatePreview({ laneId }: { laneId: string }) {
   const t = useTranslations("gate");
@@ -308,6 +312,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
         {t(`state.${lane.state}`)}
       </p>
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
+      {lane.inside && <InsideBox inside={lane.inside} laneId={laneId} run={run} />}
       <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
           <CameraRow lane={lane} laneId={laneId} />

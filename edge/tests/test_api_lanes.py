@@ -547,6 +547,51 @@ async def test_a_truck_typed_in_and_out_leaves_its_lo_consumed(gate: Gate) -> No
     assert (lo.status, visit.state) == ("CONSUMED", "COMPLETED")
 
 
+async def test_a_tag_of_a_truck_still_inside_shows_it_and_a_cancel_lets_it_in_again(
+    gate: Gate,
+) -> None:
+    user = await _gate_keeper(gate)
+    visit_id = await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})
+    refused = await gate.http.post("/api/lanes/IN-1/cancel-visit", json={"reason": "uji ulang tag"})
+
+    shown = await gate.post("rfid", {"epc": TRUCK_TAG})  # its visit is open: no pass starts
+    short = await gate.http.post("/api/lanes/IN-1/cancel-visit", json={"reason": "uji"})
+    r = await gate.http.post(
+        "/api/lanes/IN-1/cancel-visit",
+        json={"reason": "uji ulang tag di gate"},
+        headers={"x-staff-id": str(user.id)},
+    )
+    again = await gate.post("rfid", {"epc": TRUCK_TAG})
+
+    assert refused.status_code == 409  # nothing shown inside yet
+    assert (shown["state"], shown["inside"]["plate"]) == ("IDLE", "D 8123 ABC")
+    assert shown["inside"]["visit_id"] == str(visit_id)
+    assert short.status_code == 422
+    assert r.status_code == 200, r.text
+    assert r.json()["inside"] is None
+    assert (again["state"], again["inside"]) == ("IDENTIFYING", None)
+    async with gate.db() as s:
+        visit = await s.get(m.Visit, visit_id)
+        lo = await s.scalar(select(m.Document).where(m.Document.number == "LO-2026-000456"))
+        step = (
+            await s.scalar(
+                select(m.GateEvent.payload).where(
+                    m.GateEvent.type == "OVERRIDE", m.GateEvent.attempt_id == visit.in_attempt_id
+                )
+            )
+            if visit
+            else None
+        )
+    assert visit is not None and lo is not None and step is not None
+    assert (visit.state, "CANCELLED_AT_GATE" in visit.flags) == ("CANCELLED", True)
+    assert lo.status == "IN_USE"  # never lowered (contract 4.8)
+    assert (step["action"], step["reason"], step["user"]) == (
+        "cancel_visit",
+        "uji ulang tag di gate",
+        str(user.id),
+    )
+
+
 async def test_who_typed_the_number_is_in_the_logbook_step_it_caused(gate: Gate) -> None:
     user = await _gate_keeper(gate)
     await gate.post("arrive")

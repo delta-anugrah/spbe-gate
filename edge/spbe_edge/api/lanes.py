@@ -296,6 +296,24 @@ async def override(
     return await _answer(lane, lane.override(body.action, body.reason, x_staff_id))
 
 
+class CancelVisitIn(BaseModel):
+    reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
+
+
+@router.post("/{lane_id}/cancel-visit")
+async def cancel_visit(
+    lane_id: str,
+    body: CancelVisitIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> LaneSnapshot:
+    """Lane IN: close the open visit of the vehicle the lane shows inside, with the reason."""
+    if not aman(body.reason):
+        raise HTTPException(422, {"reason": "UNSAFE_TEXT"})
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.cancel_visit(body.reason, x_staff_id))
+
+
 @router.post("/{lane_id}/retry-face")
 async def retry_face(lane_id: str, svc: Svc) -> LaneSnapshot:
     lane = _lane(svc, lane_id)
