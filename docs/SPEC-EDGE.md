@@ -182,6 +182,31 @@ owner 2026-12-01, ADR 0002; kamera IR gate menyusul terpisah). Halaman web di ta
   ponsel), jadi arah toleh (§6.4) tetap dihitung dari gambar asli.
 - Browser hanya membuka kamera di HTTPS atau localhost; header `Permissions-Policy` mengizinkan `camera=(self)`.
 
+### 3.6 Pencari perangkat (MAC)
+
+Perangkat jaringan yang IP-nya berubah (reset pabrik, diubah ke DHCP, dipindah) ditemukan lagi lewat
+alamat MAC-nya (`edge/spbe_edge/devices/finder.py`), untuk reader RFID `uhf_tcp`, kamera ANPR (RTSP) dan
+modul IO `modbus_tcp`; driver sim, kamera file/tablet/webcam tidak.
+
+- **Belajar**: tiap 5 s, perangkat yang menjawab (reader tersambung, stream ANPR memberi frame < 5 s,
+  permintaan Modbus terakhir dijawab) dicatat MAC-nya dari tabel tetangga kernel (/proc/net/arp).
+- **Mencari**: perangkat yang MAC-nya sudah dikenal dan tidak menjawab ≥ 30 s memicu sapuan: satu datagram
+  UDP kecil ke port 9 setiap alamat di jaringan PC sendiri (antarmuka Ethernet/Wi-Fi dari `ip -j addr`,
+  tanpa lo, VPN dan hotspot tablet 10.42.0.0/24; prefix /22 atau lebih sempit disapu utuh, lebih lebar hanya /24
+  di sekitar alamat PC; alat tidak pernah diikuti ke alamat hotspot, karena siapa pun yang tahu sandi Wi-Fi ada di sana),
+  64 per 0,1 s, lalu tunggu 1,5 s dan baca /proc/net/arp. Tanpa hak root. Maksimal satu sapuan per 60 s
+  untuk semua perangkat; selama semua perangkat menjawab tidak ada sapuan.
+- **Pindah**: hanya ke IP lain yang MAC-nya sama persis dengan yang dipelajari; tiap pindah dicatat WARNING
+  (kunci, IP lama, IP baru, MAC). Reader RFID dan kamera ANPR: `host` barisnya diganti (`updated_by` kosong,
+  hanya bila baris masih berisi IP lama), jadi reload berikutnya menyambung ulang dan halaman Perangkat
+  menampilkan IP baru. Modul IO: config.yaml milik root dan read-only, jadi IP baru disimpan sebagai
+  pengganti di file state dan dipakai saat start selama `host` di config masih sama dan MAC-nya masih sama;
+  modul yang sedang jalan langsung pindah di memori.
+- State (MAC per perangkat dan pengganti IO) di device-finder.json di folder induk `SPBE_EVIDENCE__DIR`
+  (installer: /var/lib/spbe-gate/data), ditulis atomik; tanpa folder bukti, hanya di memori.
+- Batas: MAC bisa dipalsukan, jadi ini kemudahan, bukan kontrol keamanan; perangkat di subnet lain (lewat
+  router) tidak ditemukan; di luar Linux (Mac dev) tidak menemukan apa-apa.
+
 ---
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)

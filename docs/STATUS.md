@@ -114,7 +114,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   "Belum ada awak terdaftar".
 - Kamera wajah bawaan = kamera depan tablet gate keeper (driver `tablet`): web mengirim frame JPEG
   640 px ke edge selama layar tampil, untuk Gate dan tab Daftar di Face ID. Butuh HTTPS di LAN
-  (`https://<IP PC>:8443`, sertifikat CA dari `http://<IP PC>:8009`). Hanya RGB tanpa IR, jadi
+  (`https://10.42.0.1:8443` lewat hotspot PC, sertifikat CA dari `http://10.42.0.1:8009`). Hanya RGB tanpa IR, jadi
   anti-spoofing bergantung pada MiniFASNet saja (T-56).
 
 ### Gate keluar (lane OUT-1)
@@ -181,7 +181,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   kamera); pilihannya disimpan per perangkat. Tablet menampilkan videonya sendiri (kamera depan dicerminkan),
   mengirim sekitar 6 frame/detik ke edge, dan menggambar kotak wajah yang dilihat edge. Satu perangkat per lajur:
   perangkat lain mendapat "Kamera lajur ini sedang dipakai perangkat lain". PC SPBE menyajikan HTTPS untuk tablet
-  (`https://<PC>:8443/`); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (docs/DEVELOPMENT.md).
+  (`https://10.42.0.1:8443/` lewat hotspot PC); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (docs/DEVELOPMENT.md).
 - Kamera edge (webcam, `driver: webcam`) hanya menyala selama ada yang membaca frame dan mati 5 detik
   sesudahnya; tombolnya mematikannya langsung di edge, untuk semua halaman.
 - **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,

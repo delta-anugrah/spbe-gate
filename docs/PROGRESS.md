@@ -29,6 +29,38 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · deploy · PC SPBE: jaringan tahan ganti modem, kunci dari orang iseng, pencari alat (branch feat/kunci-pc-spbe, T-69)
+
+**1. Result**
+
+- `deploy/pc-spbe/jaringan.sh` (installer): 10.43.0.1 for the devices on the LAN port beside the modem's DHCP (networkd drop-in), the tablet hotspot `SPBE-GATE-<kode>` 10.42.0.1 (hostapd, `ap_isolate`, DHCP + NAT, `spbe-hotspot-fw` keeps the tablet off the client's and the devices' networks). Topology: modem -> one cable -> switch with the PC and all devices; nothing to set in the modem.
+- `deploy/pc-spbe/kunci.sh` (installer): ufw by address (gate 8443/8009 from the hotspot only, SSH `limit`), strict `rp_filter`, SSH root off and passwords off once a key exists, power key and Ctrl+Alt+Del ignored, GRUB password with unrestricted normal entries and no recovery entries.
+- `deploy/pc-spbe/tls.sh` always names 10.42.0.1; `spbe-web` listens on 127.0.0.1 only; `deploy/pc-spbe/cek.sh` checks device network, hotspot, firewall, SSH, GRUB, and with a hotspot only 10.42.0.1 in the certificate.
+- Edge device finder (`edge/spbe_edge/devices/finder.py`): learns each RFID reader's, plate camera's and Modbus module's MAC; one unreachable for 30 s is looked for by MAC on the PC's networks (UDP sweep, one a minute) and followed (DB host, or an override for config.yaml's modules). Two real-Linux bugs fixed after the VM test: `ip -j -4` drops `link_type`, one socket's buffer filled after a few hundred silent addresses.
+- Docs: deploy/pc-spbe/README.md ("Network", "Locked down"), docs/SPEC-EDGE.md (pencari perangkat), skill setup-pc-spbe, TODO T-69.
+
+**2. Tests**
+
+| Check                                                                              | Result                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shellcheck deploy/pc-spbe/*.sh`                                                   | pass                                                                                                                                                               |
+| `make test-edge`                                                                   | pass: 566 passed, 11 skipped                                                                                                                                       |
+| VM pc-spbe-paket with a virtual Wi-Fi (`mac80211_hwsim`), a fake tablet in a netns | pass: DHCP 10.42.0.195, gate https 307, CA page 200, internet and DNS, 8010 / client LAN / devices refused, no tablet packet out of the LAN port, LAN refused 8443 |
+| VM reboot                                                                          | pass: firewall, rp_filter, device address, hotspot, GRUB boot unattended                                                                                           |
+| Finder on the VM's real network                                                    | pass: learnt the tablet's MAC, found it after it moved .195 -> .90                                                                                                 |
+| Spoofed 10.42.x from the client LAN                                                | not tested: no second host on the VM's LAN; `rp_filter` 1 checked on every card                                                                                    |
+| Real mini PC (pc-spbe-01)                                                          | not tested                                                                                                                                                         |
+
+**3. Needed from you**
+
+- [ ] Before installing on pc-spbe-01: add the office Windows laptop's SSH key, and wait for PR #66 (esp32_http, two barriers): this branch alone does not know `esp32_http`.
+- [ ] At the office: set cameras and readers to 10.43.0.x without gateway and change their admin passwords.
+
+**4. Next**
+
+- BIOS password + USB boot off, LUKS with TPM: per-PC steps in the install template.
+- esp32_http relay into the finder once PR #66 is merged.
+
 ## 2026-12-16 · web · Gestur geser: kembali dan maju di riwayat (branch feat/gestur-geser)
 
 **1. Result**

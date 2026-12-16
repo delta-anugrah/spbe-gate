@@ -13,9 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
-from spbe_edge.db.repo import ReaderSetup, rfid_setup
+from spbe_edge.db.models import RfidReader as RfidReaderRow
+from spbe_edge.db.repo import ReaderSetup, move_device, rfid_setup
 from spbe_edge.devices.base import RfidReader, TagRead
 from spbe_edge.devices.fault import Fault
+from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.rfid import Binding, TagRules, hand_out, take
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.devices.rfid_uhf import UhfTcpReader
@@ -65,8 +67,10 @@ class RfidReaders:
         bus: Bus,
         clock: Clock,
         opener: Callable[[ReaderSetup, Clock], RfidReader] = open_reader,
+        finder: Finder | None = None,
     ) -> None:
         self._sessions, self._bus, self._clock, self._open = sessions, bus, clock, opener
+        self._finder = finder
         self.rules = TagRules({})
         self._running: dict[str, _Running] = {}
 
@@ -103,6 +107,23 @@ class RfidReaders:
                 if a.lane is not None
             }
         )
+        await self._find()
+
+    async def _find(self) -> None:
+        """A uhf_tcp reader away at its host: its new IP onto its row, which the next reload
+        restarts it on (and the Reader RFID page shows)."""
+        if self._finder is None:
+            return
+        for code, running in list(self._running.items()):
+            if not isinstance(running.reader, UhfTcpReader):
+                continue
+            key, host = f"rfid:{code}", running.setup.host
+            if running.reader.connected:
+                self._finder.learn(key, host)
+            elif (new := await self._finder.relocate(key, host)) is not None:
+                async with self._sessions() as s:
+                    await move_device(s, RfidReaderRow, code, host, new)
+                    await s.commit()
 
     async def stop(self) -> None:
         for code in list(self._running):
