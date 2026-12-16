@@ -9,6 +9,7 @@ import { plateOk } from "@/lib/plate";
 
 import type { Run } from "./run";
 import { identifying } from "./steps";
+import { Select } from "@/components/inputs";
 
 const PERCENT = 100;
 
@@ -34,12 +35,11 @@ function TagForm({ lane, laneId, run, vehicles }: DeviceProps & { vehicles: Vehi
 
   return (
     <form onSubmit={(e) => void submit(e)}>
-      <select
+      <Select
         name="simulate"
-        autoComplete="off"
         aria-label={t("pickTag")}
         value={tagged.some((x) => x.epc === epc) ? epc : ""}
-        onChange={(e) => setEpc(e.target.value)}
+        onValue={(v) => setEpc(v)}
       >
         <option value="">{t("pickTagOption")}</option>
         {tagged.map((x) => (
@@ -47,7 +47,7 @@ function TagForm({ lane, laneId, run, vehicles }: DeviceProps & { vehicles: Vehi
             {t("tagOption", { plate: x.plate, epc: x.epc })}
           </option>
         ))}
-      </select>
+      </Select>
       <input
         type="text"
         name="epc"

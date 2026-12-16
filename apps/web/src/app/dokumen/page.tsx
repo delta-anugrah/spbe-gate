@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { type Company, type Document, edge, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
@@ -15,7 +15,7 @@ import { DocumentList } from "./_parts/document-list";
 export default function DocumentsPage() {
   const t = useTranslations("documents");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [adding, setAdding] = useState(false);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -35,7 +35,7 @@ export default function DocumentsPage() {
 
   async function saved(d: Document) {
     setAdding(false);
-    setNotice(t("saved", { type: d.type, number: d.number }));
+    setNotice(ok(t("saved", { type: d.type, number: d.number })));
     await reload();
   }
 

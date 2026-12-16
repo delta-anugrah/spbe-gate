@@ -1,5 +1,6 @@
 /** Typed calls to /api: the data routes are this app's (src/app/api), the rest go on to the edge processing service. */
 
+import type { Facing } from "./browser-camera";
 import { call, LOGIN, send } from "./call";
 import type { Level } from "./features";
 import type { Logbook, LogStep } from "./logbook";
@@ -16,8 +17,8 @@ export type Staff = { id: string; code: string; name: string; role: StaffRole };
 /** A staff as the Petugas list shows it, with its role's name. */
 export type StaffListed = Staff & { roleName: string };
 
-/** The signed-in staff with its role's name and grants (feature code to level), and this PC's switches and site. */
-export type Me = StaffListed & PcContext & { grants: Record<string, Level> };
+/** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
+export type Me = StaffListed & PcContext & { grants: Record<string, Level>; disabled: string[] };
 
 export type RoleInfo = {
   code: string;
@@ -64,6 +65,12 @@ export type Company = {
   documents: number;
 };
 
+/** A company with what belongs to it, for its detail (Perusahaan). */
+export type CompanyDetail = Company & {
+  vehicle_list: { plate: string; type: string; status: string }[];
+  crew_list: { code: string; name: string; role: string }[];
+};
+
 export type VerifyResult = {
   reason: string;
   crew: Crew | null;
@@ -72,8 +79,8 @@ export type VerifyResult = {
   frames_used: number;
 };
 
-// on false: switched off, stays closed; tablet: the face camera is this tablet, which sends its frames
-export type FaceCamera = { lane: string; on: boolean; tablet: boolean };
+// on false: switched off (closed), or for the tablet's own camera not sent from this device; facing: that camera's side
+export type FaceCamera = { lane: string; on: boolean; tablet: boolean; facing?: Facing };
 
 export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
 
@@ -190,8 +197,12 @@ export type PlateCapture = {
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
-// What the status row reads of /api/health; io: the modbus_tcp IO modules by id, empty without one.
-export type Health = { db: boolean; cameras: Record<string, boolean>; io?: Health["cameras"] };
+// The status row's /api/health: io modbus_tcp modules by id, rfid readers and anpr cameras by code.
+export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boolean>>> & {
+  db: boolean;
+  cameras: Record<string, boolean>;
+  outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
+};
 
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
@@ -224,16 +235,11 @@ export const edge = {
     call<Company>("/companies", send("POST", body)),
   renameCompany: (id: string, name: string) =>
     call<Company>(`/companies/${id}`, send("PATCH", { name })),
+  company: (id: string) => call<CompanyDetail>(`/companies/${id}`),
   deleteCompany: (id: string) => call<void>(`/companies/${id}`, { method: "DELETE" }),
   faceCameras: () => call<FaceCamera[]>("/face/cameras"),
   setFaceCamera: (lane: string, on: boolean) =>
     call<FaceCamera>(`/face/cameras/${encodeURIComponent(lane)}`, send("PUT", { on })),
-  faceFrame: (lane: string, jpeg: Blob) =>
-    call<void>(`/cameras/${encodeURIComponent(lane)}/face-frame`, {
-      method: "POST",
-      headers: { "Content-Type": "image/jpeg" },
-      body: jpeg,
-    }),
   createCrew: (body: {
     name: string;
     role: Role;
@@ -254,7 +260,7 @@ export const edge = {
   verify: (lane: string) => call<VerifyResult>("/face/verify", send("POST", { lane })),
   health: () => call<Health>("/health"),
   vehicles: () => call<Vehicle[]>("/vehicles"),
-  createVehicle: (body: { plate: string; type: VehicleType; company_code: string; epc?: string }) =>
+  createVehicle: (body: Pick<Vehicle, "plate" | "type" | "company_code" | "capacity">) =>
     call<Vehicle>("/vehicles", send("POST", body)),
   setVehicleTag: (id: string, epc: string) =>
     call<Vehicle>(`/vehicles/${id}/tag`, send("PUT", { epc })),
@@ -325,8 +331,9 @@ export const edge = {
     call<PlateCapture | null>(`/anpr/capture?source=${encodeURIComponent(source)}`),
 };
 
-export const facePreviewUrl = (lane: string) =>
-  `/api/cameras/${encodeURIComponent(lane)}/face.mjpg`;
+// plain: nothing drawn over the camera, the crew's own view while their face is taken
+export const facePreviewUrl = (lane: string, plain = false) =>
+  `/api/cameras/${encodeURIComponent(lane)}/face.mjpg${plain ? "?plain=true" : ""}`;
 export const platePreviewUrl = (source: string) =>
   `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
 // `at` in the URL: the picture is fetched again only when a different plate was read

@@ -14,7 +14,7 @@ export const PIN = /^\d{4,8}$/;
 const CODE_MAX = 20;
 const CODE_FAILS = 5;
 const IP_FAILS = 20;
-const FAIL_WINDOW_MS = 300_000; // 5 minutes
+const FAIL_WINDOW_MS = 60_000; // 1 minute
 const IP_MAX = 64;
 const NO_IP = "";
 const FIRST_SUPERVISOR = "SPV-001";
@@ -52,7 +52,7 @@ export function clientIp(req: Request): string | undefined {
   );
 }
 
-/** The staff with this code and PIN, else 401 WRONG_PIN; 429 TOO_MANY_TRIES after 5 wrong per code or 20 per IP in 5 minutes. */
+/** The staff with this code and PIN, else 401 WRONG_PIN; 429 TOO_MANY_TRIES after 5 wrong per code or 20 per IP in 1 minute. */
 export async function signIn(pool: Pool, input: LoginIn, ip?: string): Promise<Staff> {
   const ipKey = ip ?? NO_IP;
   if (codeFails.blocked(input.code) || (ip !== undefined && ipFails.blocked(ipKey)))

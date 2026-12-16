@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FEATURES } from "../lib/features";
-import { allowed, firstPage, isPublic } from "./access";
+import { allowed, firstPage, heldGrants, isPublic } from "./access";
 import type { Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
@@ -26,9 +26,10 @@ const SUPERVISORS_ONLY = [
   ["POST", "/api/crews"],
   ["PUT", `/api/crews/${ID}/license`],
   ["POST", "/api/face/drafts"],
+  ["GET", "/api/face/cameras/IN-1/capture"],
   ["GET", "/api/staff"],
   ["GET", "/perusahaan"],
-  ["GET", "/daftar"],
+  ["GET", "/kendaraan"],
 ] as const;
 
 describe("who may do what", () => {
@@ -36,11 +37,12 @@ describe("who may do what", () => {
     expect(gateKeeper("POST", "/api/lanes/IN-1/checklist")).toBe(true);
     expect(gateKeeper("POST", `/api/visits/${ID}/qc`)).toBe(true);
     expect(gateKeeper("POST", "/api/face/verify")).toBe(true);
-    expect(gateKeeper("POST", "/api/cameras/IN-1/face-frame")).toBe(true);
-    expect(
-      allowed("GATE_KEEPER", { logbook: "VIEW" }, "POST", "/api/cameras/IN-1/face-frame"),
-    ).toBe(false);
+    expect(allowed("GATE_KEEPER", { logbook: "VIEW" }, "POST", "/api/cameras/IN-1/frame")).toBe(
+      false,
+    );
     expect(gateKeeper("GET", "/api/vehicles")).toBe(true);
+    expect(gateKeeper("GET", "/api/cameras/IN-1/face")).toBe(true);
+    expect(gateKeeper("POST", "/api/cameras/IN-1/frame")).toBe(true); // the tablet's own camera
     expect(gateKeeper("GET", "/gate")).toBe(true);
     expect(gateKeeper("GET", "/gate-langsung")).toBe(true);
     expect(gateKeeper("GET", "/akun")).toBe(true);
@@ -55,9 +57,46 @@ describe("who may do what", () => {
     }
   });
 
+  it("opens a merged page for either of its features, and each tab's APIs for its own", () => {
+    const tagOnly: Grants = { "tag-rfid": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", tagOnly, "GET", "/kendaraan")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", tagOnly, "POST", "/api/vehicles")).toBe(false);
+    const vehicles: Grants = { kendaraan: "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", vehicles, "GET", "/api/rfid/readers")).toBe(true); // Pasang tag
+    expect(allowed("SITE_SUPERVISOR", vehicles, "PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
+    const register: Grants = { "daftar-wajah": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", register, "GET", "/")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", register, "POST", "/api/face/verify")).toBe(false);
+  });
+
+  it("keeps the RFID readers for a Developer, the tag desk for whoever holds Tag RFID", () => {
+    const desk: Grants = { "tag-rfid": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", desk, "GET", "/api/rfid/readers")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", desk, "PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", desk, "POST", "/api/rfid-readers")).toBe(false);
+    const greedy: Grants = { "reader-rfid": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/perangkat")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/rfid/readers/RFID-001/sim")).toBe(
+      false,
+    );
+    expect(allowed("DEVELOPER", {}, "PUT", `/api/rfid-readers/${ID}`)).toBe(true);
+  });
+
+  it("keeps the plate cameras and their passwords for a Developer", () => {
+    const plate: Grants = { plat: "EDIT", "kamera-anpr": "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", plate, "GET", "/api/anpr/cameras")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", plate, "PUT", "/api/anpr-secrets/ANPR-001")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", plate, "POST", "/api/anpr-cameras")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", plate, "PUT", `/api/anpr-cameras/${ID}/password`)).toBe(
+      false,
+    );
+    expect(allowed("DEVELOPER", {}, "PUT", `/api/anpr-cameras/${ID}/password`)).toBe(true);
+    expect(allowed("DEVELOPER", {}, "DELETE", `/api/anpr-cameras/${ID}`)).toBe(true);
+  });
+
   it("gives a Developer everything, whatever its grants", () => {
     expect(allowed("DEVELOPER", {}, "POST", "/api/roles")).toBe(true);
-    expect(allowed("DEVELOPER", {}, "GET", "/developer/hak-akses")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "GET", "/developer/peran-akses")).toBe(true);
   });
 
   it("opens a feature's page and reads on VIEW, its writes only on EDIT", () => {
@@ -67,12 +106,15 @@ describe("who may do what", () => {
     expect(allowed("AUDITOR", viewer, "GET", "/api/visits")).toBe(true);
     expect(allowed("AUDITOR", viewer, "POST", `/api/visits/${ID}/qc`)).toBe(false);
     expect(allowed("AUDITOR", viewer, "GET", "/gate")).toBe(false);
+    const face = (level: "VIEW" | "EDIT") =>
+      allowed("AUDITOR", { "uji-wajah": level }, "POST", "/api/cameras/IN-1/frame");
+    expect([face("VIEW"), face("EDIT")]).toEqual([false, true]);
   });
 
   it("refuses an API no feature owns, and a Developer-only feature to anyone else", () => {
     expect(allowed("SITE_SUPERVISOR", SUPERVISOR, "GET", "/api/rahasia")).toBe(false);
     const greedy: Grants = { "hak-akses": "EDIT", peran: "EDIT", "aktivasi-pc": "EDIT" };
-    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/hak-akses")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/peran-akses")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/permissions")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/roles")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "PATCH", "/api/roles/ADMIN_SPBE")).toBe(false);
@@ -94,8 +136,54 @@ describe("who may do what", () => {
     expect(firstPage("NOBODY", {})).toBe("/");
   });
 
+  it("refuses a page switched off and the APIs only it covers, keeps shared ones and the Developer", () => {
+    const off = new Set(["logbook", "perusahaan"]);
+    const held = heldGrants(SUPERVISOR, off);
+    const supervisor = (method: string, path: string) =>
+      allowed("SITE_SUPERVISOR", held, method, path);
+    expect(supervisor("GET", "/logbook")).toBe(false);
+    expect(supervisor("GET", "/api/logbook")).toBe(false);
+    expect(supervisor("POST", "/api/companies")).toBe(false); // only Perusahaan writes companies
+    expect(supervisor("GET", "/api/companies")).toBe(true); // Kendaraan reads them too
+    expect(supervisor("GET", "/kendaraan")).toBe(true);
+    expect(supervisor("GET", "/akun")).toBe(true);
+    expect(allowed("DEVELOPER", heldGrants({}, off), "GET", "/logbook")).toBe(true);
+  });
+
+  it("refuses a Developer a page off by its gate switch and the APIs only it covers", () => {
+    const all: Grants = Object.fromEntries(FEATURES.map((f) => [f.code, "EDIT"]));
+    const dev = heldGrants(all, new Set(["proses", "dokumen", "gate-langsung", "logbook"]));
+    const developer = (method: string, path: string) => allowed("DEVELOPER", dev, method, path);
+    expect(developer("GET", "/proses")).toBe(false);
+    expect(developer("GET", "/api/visits")).toBe(false);
+    expect(developer("POST", `/api/visits/${ID}/unloading`)).toBe(false);
+    expect(developer("GET", "/dokumen")).toBe(false);
+    expect(developer("POST", "/api/documents")).toBe(false);
+    expect(developer("GET", "/gate-langsung")).toBe(false);
+    expect(developer("GET", "/api/lanes")).toBe(true); // the gate reads them too
+    expect(developer("GET", "/api/companies")).toBe(true);
+    expect(developer("GET", "/logbook")).toBe(true); // a page switched off stays open to it
+    expect(developer("GET", "/api/rahasia")).toBe(true);
+    expect(firstPage("DEVELOPER", dev)).toBe("/gate");
+  });
+
+  it("sends a refused page past the pages switched off", () => {
+    expect(firstPage("GATE_KEEPER", heldGrants(GATE_KEEPER, new Set(["gate"])))).toBe(
+      "/gate-langsung",
+    );
+    expect(firstPage("AUDITOR", heldGrants({ logbook: "VIEW" }, new Set(["logbook"])))).toBe("/");
+  });
+
   it("opens only the login and the framework's own files without a session", () => {
-    expect(["/login", "/api/auth/login", "/_next/static/chunk.js"].every(isPublic)).toBe(true);
+    expect(
+      [
+        "/login",
+        "/api/auth/login",
+        "/_next/static/chunk.js",
+        "/manifest.webmanifest",
+        "/icons/icon-192.png",
+      ].every(isPublic),
+    ).toBe(true);
     expect(["/gate", "/api/vehicles", "/api/auth/me"].some(isPublic)).toBe(false);
   });
 });

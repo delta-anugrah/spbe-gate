@@ -1,0 +1,104 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+import { DataTable } from "@/components/data-table";
+import { browserClock } from "@/lib/clock";
+import { type ReaderLive, rfid, type SeenTag, secondsAgo } from "@/lib/rfid";
+import { usePoll } from "@/lib/use-poll";
+import { useTable } from "@/lib/use-table";
+import { Select } from "./inputs";
+
+const LIVE_POLL_MS = 1000;
+const COLUMNS = ["epc", "antenna", "rssi", "count", "last"] as const;
+const VALUE: Record<(typeof COLUMNS)[number], (r: SeenTag) => string | number> = {
+  epc: (r) => r.epc,
+  antenna: (r) => r.antenna,
+  rssi: (r) => r.rssi,
+  count: (r) => r.count,
+  last: (r) => r.last,
+};
+
+const loadLive = async () => ({ readers: await rfid.live(), at: browserClock.now().getTime() });
+
+/** The running readers as the edge sees them, every second, and when that was asked. */
+export function useRfidLive(): { readers: ReaderLive[]; at: number } | null {
+  return usePoll(loadLive, LIVE_POLL_MS)[0];
+}
+
+/** How a reader is doing: off (disabled), connecting (not running yet), connected, or why not. */
+export function ReaderState({ enabled, live }: { enabled: boolean; live?: ReaderLive }) {
+  const t = useTranslations("rfidReaders");
+  if (!enabled) return <span className="tag">{t("status.off")}</span>;
+  if (live?.connected) return <span className="tag ok">{t("status.connected")}</span>;
+  if (live?.error)
+    return <span className="tag bad">{t("status.error", { error: live.error })}</span>;
+  return <span className="tag warn">{t("status.starting")}</span>;
+}
+
+interface ReaderPickProps {
+  readers: { code: string; name: string; enabled: boolean }[];
+  code: string | null;
+  onCode: (code: string) => void;
+  live?: ReaderLive;
+}
+
+/** Which reader's tags to show, and how it is doing. */
+export function ReaderPick({ readers, code, onCode, live }: ReaderPickProps) {
+  const t = useTranslations("rfidReaders");
+  const picked = readers.find((r) => r.code === code);
+  return (
+    <span className="row-tools">
+      <Select aria-label={t("reader")} value={code ?? ""} onValue={(v) => onCode(v)}>
+        {readers.map((r) => (
+          <option key={r.code} value={r.code}>
+            {r.code} · {r.name}
+          </option>
+        ))}
+      </Select>
+      {picked && <ReaderState enabled={picked.enabled} live={live} />}
+    </span>
+  );
+}
+
+interface RfidReadsProps {
+  title: string;
+  reads: SeenTag[];
+  now: number; // when the reads were asked, for "n s ago"
+  tools?: ReactNode;
+  action?: (read: SeenTag) => ReactNode; // a last column per tag
+}
+
+/** The tags a reader read in the last 30 s, the latest first. */
+export function RfidReads({ title, reads, now, tools, action }: RfidReadsProps) {
+  const t = useTranslations("rfidReads");
+  const table = useTable(reads, {
+    columns: COLUMNS,
+    label: (c) => t(c),
+    value: VALUE,
+    text: (r) => r.epc,
+  });
+  return (
+    <DataTable
+      title={title}
+      table={table}
+      tools={tools}
+      buttons={action !== undefined}
+      empty={reads.length === 0 ? t("empty") : null}
+    >
+      {table.rows.map((r) => (
+        <tr key={r.epc}>
+          <td>
+            <span className="epc">{r.epc}</span>
+          </td>
+          <td>{r.antenna}</td>
+          <td>{r.rssi}</td>
+          <td>{r.count}</td>
+          <td>{t("ago", { s: secondsAgo(r.last, now) })}</td>
+          {action && <td className="actions">{action(r)}</td>}
+        </tr>
+      ))}
+    </DataTable>
+  );
+}

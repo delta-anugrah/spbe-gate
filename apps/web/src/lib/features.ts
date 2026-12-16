@@ -3,14 +3,14 @@ export type Level = "VIEW" | "EDIT";
 
 export type Feature = {
   code: string;
-  menu: string | null; // the sidebar's link
+  menu: string | null; // the sidebar's link; several features may share one page, each its own tab there
   pages: string[];
   read: RegExp[];
   write: RegExp[];
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
-/** Features hidden while their gate switch is off (Setelan Gate): the pages stay, the menu leaves them out. */
+/** Features off while their gate switch is off (Setelan Gate), for every role, the Developer too; no row of their own. */
 export const SWITCHED: Readonly<Record<string, "doc_check" | "exit_check" | "live_gate">> = {
   dokumen: "doc_check",
   proses: "exit_check",
@@ -24,10 +24,15 @@ export const ALWAYS_API: readonly RegExp[] = [/^\/api\/auth\/(me|logout|pin)$/, 
 const LANES = /^\/api\/lanes(\/|$)/;
 const VEHICLES = /^\/api\/vehicles$/;
 const COMPANIES = /^\/api\/companies$/;
-const FACE_CAMERAS = [/^\/api\/face\/cameras$/, /^\/api\/cameras\/[^/]+\/face\.mjpg$/];
-// the switch, and the frames of a lane whose face camera is the tablet itself
-const FACE_SWITCH = [/^\/api\/face\/cameras\/[^/]+$/, /^\/api\/cameras\/[^/]+\/face-frame$/];
-const GATE = { read: [LANES, VEHICLES, ...FACE_CAMERAS], write: [LANES, ...FACE_SWITCH] };
+const RFID_READERS = /^\/api\/rfid-readers$/; // the readers set on the Reader RFID page
+const RFID_LIVE = /^\/api\/rfid\/readers$/; // what they read lately (the edge)
+// the cameras, a lane's preview and the face in it (drawn over the preview by the tablet)
+const FACE_CAMERAS = [/^\/api\/face\/cameras$/, /^\/api\/cameras\/[^/]+\/face(\.mjpg)?$/];
+const FACE_SWITCH = /^\/api\/face\/cameras\/[^/]+$/;
+const FACE_FRAME = /^\/api\/cameras\/[^/]+\/frame$/; // the tablet's own camera sends its frames
+const PERAN_AKSES = "/developer/peran-akses";
+const PERANGKAT = "/developer/perangkat";
+const GATE = { read: [LANES, VEHICLES, ...FACE_CAMERAS], write: [LANES, FACE_SWITCH, FACE_FRAME] };
 
 export const FEATURES: readonly Feature[] = [
   { code: "gate", menu: "/gate", pages: ["/gate"], ...GATE },
@@ -48,19 +53,25 @@ export const FEATURES: readonly Feature[] = [
   },
   { code: "skid-tank", menu: "/skid-tank", pages: ["/skid-tank"], read: [], write: [] },
   { code: "truk-agen", menu: "/truk-agen", pages: ["/truk-agen"], read: [], write: [] },
+  // Face ID (/): tab Uji and tab Daftar; "/" is always open, each tab shows for its feature
   {
     code: "uji-wajah",
     menu: "/",
     pages: ["/"],
     read: FACE_CAMERAS,
-    write: [/^\/api\/face\/verify$/, ...FACE_SWITCH],
+    write: [/^\/api\/face\/verify$/, FACE_SWITCH, FACE_FRAME],
   },
   {
     code: "daftar-wajah",
-    menu: "/daftar",
-    pages: ["/daftar"],
-    read: [/^\/api\/crews(\/licenses)?$/, COMPANIES, ...FACE_CAMERAS],
-    write: [/^\/api\/crews(\/|$)/, /^\/api\/face\/drafts$/, ...FACE_SWITCH],
+    menu: "/",
+    pages: ["/"],
+    read: [
+      /^\/api\/crews(\/licenses)?$/,
+      COMPANIES,
+      ...FACE_CAMERAS,
+      /^\/api\/face\/cameras\/[^/]+\/capture$/,
+    ],
+    write: [/^\/api\/crews(\/|$)/, /^\/api\/face\/drafts$/, FACE_SWITCH, FACE_FRAME],
   },
   {
     code: "plat",
@@ -73,14 +84,15 @@ export const FEATURES: readonly Feature[] = [
     code: "perusahaan",
     menu: "/perusahaan",
     pages: ["/perusahaan"],
-    read: [COMPANIES],
+    read: [COMPANIES, /^\/api\/companies\/[^/]+$/], // one company's detail: its vehicles and crews
     write: [/^\/api\/companies(\/[^/]+)?$/],
   },
   {
     code: "kendaraan",
     menu: "/kendaraan",
     pages: ["/kendaraan"],
-    read: [VEHICLES, COMPANIES],
+    // the readers: the Pasang tag dialog shows what the desk reader reads
+    read: [VEHICLES, COMPANIES, RFID_LIVE, RFID_READERS],
     write: [/^\/api\/vehicles(\/|$)/],
   },
   {
@@ -97,28 +109,56 @@ export const FEATURES: readonly Feature[] = [
     read: [/^\/api\/staff$/, /^\/api\/roles$/], // the roles list: the form's role choices
     write: [/^\/api\/staff(\/|$)/],
   },
+  // Peran & Akses: tab Peran, tab Hak Akses and tab Halaman (setelan-gate's page switches)
   {
     code: "hak-akses",
-    menu: "/developer/hak-akses",
-    pages: ["/developer/hak-akses"],
+    menu: PERAN_AKSES,
+    pages: [PERAN_AKSES],
     read: [/^\/api\/permissions$/],
     write: [/^\/api\/permissions$/],
     developerOnly: true,
   },
   {
     code: "peran",
-    menu: "/developer/peran",
-    pages: ["/developer/peran"],
+    menu: PERAN_AKSES,
+    pages: [PERAN_AKSES],
     read: [/^\/api\/roles(\/|$)/],
     write: [/^\/api\/roles(\/|$)/],
+    developerOnly: true,
+  },
+  {
+    // Kendaraan's tab Tag RFID: a tag held up to a reader, then given to a vehicle (the desk antenna never reaches a lane)
+    code: "tag-rfid",
+    menu: "/kendaraan",
+    pages: ["/kendaraan"],
+    read: [RFID_LIVE, RFID_READERS, VEHICLES],
+    write: [/^\/api\/vehicles\/[^/]+\/tag$/],
+  },
+  // Perangkat: tab Reader RFID and tab Kamera ANPR
+  {
+    code: "reader-rfid",
+    menu: PERANGKAT,
+    pages: [PERANGKAT],
+    read: [RFID_READERS, RFID_LIVE],
+    write: [/^\/api\/rfid-readers(\/[^/]+)?$/, /^\/api\/rfid\/readers\/[^/]+\/sim$/],
+    developerOnly: true,
+  },
+  {
+    code: "kamera-anpr",
+    menu: PERANGKAT,
+    pages: [PERANGKAT],
+    // the live view and the edge's status; a password goes through the web app, which audits it
+    read: [/^\/api\/anpr-cameras$/, /^\/api\/anpr\/cameras$/, /^\/api\/anpr\/preview\.mjpg$/],
+    write: [/^\/api\/anpr-cameras(\/[^/]+(\/password)?)?$/],
     developerOnly: true,
   },
   {
     code: "setelan-gate",
     menu: "/developer/setelan-gate",
     pages: ["/developer/setelan-gate"],
-    read: [/^\/api\/gate-settings$/],
-    write: [/^\/api\/gate-settings$/],
+    // the gate switches and the pages switched off (Halaman)
+    read: [/^\/api\/(gate|page)-settings$/],
+    write: [/^\/api\/(gate|page)-settings$/],
     developerOnly: true,
   },
   {
@@ -130,3 +170,8 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
 ];
+
+/** What a Developer may switch off (Setelan Gate, Halaman): not Developer-only, SWITCHED, or uji-wajah ("/" stays open). */
+export const SWITCHABLE: readonly string[] = FEATURES.filter(
+  (f) => !f.developerOnly && SWITCHED[f.code] === undefined && f.code !== "uji-wajah",
+).map((f) => f.code);

@@ -5,7 +5,7 @@ Skema inti sama di edge dan pusat (keduanya SQLAlchemy 2 + Alembic). Pusat = sum
 
 Konvensi: PK `id uuid` (UUIDv7), `created_at`, `updated_at` (timestamptz, UTC), soft delete `deleted_at`.
 Enum disimpan sebagai `text` + CHECK constraint (kecuali kolom `role` di `users`, FK ke `roles`).
-Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan) dan `audit_akses` tidak punya
+Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` dan `rfid_antennas` (PK gabungan) `disabled_features` (PK `feature` teks) dan `audit_akses` tidak punya
 `updated_at` atau `deleted_at`.
 
 ## Master data (pusat → edge)
@@ -45,14 +45,18 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` (PK gabungan
 
 ## Edge-only
 
-| Tabel              | Kolom                                                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outbox`           | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error                                                                                  |
-| `sync_state`       | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                                                                                                            |
-| `roles`            | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at                                                                                      |
-| `role_permissions` | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`                                                                                             |
-| `audit_akses`      | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                                                                                                 |
-| `gate_settings`    | key PK (`doc_check\|cargo_check\|exit_check\|kir_check\|live_gate\|tag_check`), enabled, updated_at, updated_by uuid?; tidak ada baris = mati; migrasi 0009 mengisi `tag_check` hidup |
+| Tabel               | Kolom                                                                                                                                                                                                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outbox`            | event_id PK, seq bigserial (unique), kind, payload jsonb, created_at, sent_at?, attempts, last_error                                                                                                                                                                       |
+| `sync_state`        | key PK (`master_cursor`, `docs_cursor`), value, updated_at                                                                                                                                                                                                                 |
+| `roles`             | code PK (huruf besar + `_`), name, built_in, code_prefix (unik, awalan kode petugas), created_at                                                                                                                                                                           |
+| `role_permissions`  | PK (role, feature), role FK kolom `code` di `roles` ON DELETE CASCADE, level `VIEW\|EDIT`                                                                                                                                                                                  |
+| `audit_akses`       | id uuid PK, at, by uuid?, action, detail jsonb (perubahan izin, role, akun Developer)                                                                                                                                                                                      |
+| `gate_settings`     | key PK (`doc_check\|cargo_check\|exit_check\|kir_check\|live_gate\|tag_check`), enabled, updated_at, updated_by uuid?; tidak ada baris = mati; migrasi 0009 mengisi `tag_check` hidup                                                                                      |
+| `disabled_features` | feature PK (kode fitur), updated_at, updated_by uuid?; ada baris = halaman mati untuk semua role kecuali Developer (menu, URL, API); migrasi 0012, Developer > Setelan Gate > Halaman                                                                                      |
+| `rfid_readers`      | id, code (RFID-NNN, unik selama hidup), name, driver `uhf_tcp\|sim`, host, port, enabled, updated_by uuid?, timestamps, deleted_at; migrasi 0010, diatur di Developer > Perangkat, tab Reader RFID (ADR 0003)                                                              |
+| `rfid_antennas`     | PK (reader_id FK `rfid_readers` ON DELETE CASCADE, antenna 1–16), lane_id FK `lanes`? (null = meja pendaftaran), min_rssi dBm (default -65)                                                                                                                                |
+| `anpr_cameras`      | id, code (ANPR-NNN), name, lane_id FK `lanes` (satu kamera hidup per lajur), host, port (554), username, password_enc bytea? (AES-256-GCM oleh edge, id baris sebagai AAD), channel `101\|102`, enabled, updated_by uuid?, timestamps, deleted_at; migrasi 0011 (ADR 0004) |
 
 Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor"
 `SPV`, `GATE_KEEPER` "Petugas Gate" `GK`. Tidak ada baris `role_permissions` = tidak ada akses; `DEVELOPER` tidak

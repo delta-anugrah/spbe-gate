@@ -79,7 +79,7 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 - [ ] rtsp.py grabber + reconnect + test dengan stream lokal (mediamtx di docker)
 - [x] io_modbus.py (klien Modbus TCP asyncio, tanpa pymodbus) + test terhadap server Modbus palsu di 127.0.0.1; dipasang saat runtime untuk lajur dengan IO module `modbus_tcp`
 - [ ] chainway_ur4.py: adapter + TODO protokol; fake socket test. **Berhenti dan tanya** jika SDK/protokol belum ada di vendor/chainway/.
-- [ ] /api/health menampilkan status per device (IO module `modbus_tcp` dan kamera wajah sudah; RFID belum)
+- [x] /api/health menampilkan status per device (IO module `modbus_tcp`, kamera wajah, reader RFID `rfid` dan kamera plat `anpr`)
       **DoD**: edge bisa start dengan campuran driver real (kamera RTSP lokal) + sim.
 
 ## M8 — Sync edge

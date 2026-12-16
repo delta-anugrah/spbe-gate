@@ -4,12 +4,14 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from spbe_edge.config import CameraConfig
+from spbe_edge.devices import camera
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import WEBCAM_IDLE_S, CaptureSource, open_camera
 from spbe_edge.devices.file_source import FileSource
-from spbe_edge.devices.tablet import TabletSource
+from spbe_edge.devices.pushed_source import PUSH_STALE_S, PushedSource
 
 
 def test_file_source_cycles_images_with_increasing_timestamps(tmp_path: Path) -> None:
@@ -189,31 +191,55 @@ def test_open_camera_maps_drivers_to_sources(tmp_path: Path) -> None:
     assert isinstance(rtsp, CaptureSource) and rtsp.src == "rtsp://cam/stream1"
     assert rtsp.idle_s is None  # a gate camera stays open: no reconnect delay per vehicle
     assert isinstance(folder, FileSource)
-    assert isinstance(open_camera(CameraConfig(url="tablet", driver="tablet")), TabletSource)
+    assert isinstance(open_camera(CameraConfig(url="tablet", driver="tablet")), PushedSource)
 
 
-def test_tablet_source_hands_out_the_newest_frame_only_while_fresh() -> None:
+FRAME = np.full((4, 4, 3), 7, np.uint8)
+
+
+def test_a_pushed_camera_is_on_while_its_device_keeps_sending() -> None:
     now = [100.0]
-    source = TabletSource(stale_s=2.0, clock=lambda: now[0])
-    assert source.latest() is None  # nothing sent yet
+    source = PushedSource(clock=lambda: now[0])
+    before = (source.on, source.latest())
 
-    source.push(np.full((4, 4, 3), 1, np.uint8))
-    source.push(np.full((4, 4, 3), 2, np.uint8))
+    pushed = source.push(FRAME, "tablet-1")
+    fresh = source.latest()
+    now[0] += PUSH_STALE_S  # the tablet stopped sending
+    stale = (source.on, source.latest())
+
+    assert before == (False, None) and pushed
+    assert fresh is not None and int(fresh[0][0, 0, 0]) == 7
+    assert stale == (False, None)
+
+
+def test_a_second_device_waits_until_the_first_stops_sending() -> None:
+    now = [100.0]
+    source = PushedSource(clock=lambda: now[0])
+    source.push(FRAME, "tablet-1")
+
+    taken = source.push(FRAME, "laptop-1")
+    kept = source.push(FRAME, "tablet-1")
+    now[0] += PUSH_STALE_S
+    handed_over = source.push(FRAME, "laptop-1")
+
+    assert (taken, kept, handed_over) == (False, True, True)
+
+
+def test_each_pushed_frame_is_newer_than_the_last() -> None:
+    source = PushedSource()
+    source.push(FRAME, "tablet-1")
     first = source.latest()
-    source.push(np.full((4, 4, 3), 3, np.uint8))
+    source.push(FRAME, "tablet-1")  # within the clock's resolution, as on Windows
     second = source.latest()
 
-    assert first is not None and second is not None
-    assert int(first[0][0, 0, 0]) == 2 and int(second[0][0, 0, 0]) == 3
-    assert second[1] > first[1]  # readers tell frames apart by timestamp
-    now[0] += 2.5
-    assert source.latest() is None  # the tablet closed its face view: no old face matched later
+    assert first is not None and second is not None and second[1] > first[1]
 
 
-def test_a_switched_off_tablet_source_drops_its_frame() -> None:
-    source = TabletSource()
-    source.push(np.zeros((4, 4, 3), np.uint8))
+def test_an_rtsp_camera_opens_with_ffmpeg_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Another backend's failure message would print the URL, its password included."""
+    opened: list[tuple[object, ...]] = []
+    monkeypatch.setattr(cv2, "VideoCapture", lambda *a: opened.append(a))
 
-    source.switch(False)
+    camera._open("rtsp://admin:pw@10.0.0.5:554/Streaming/Channels/101")
 
-    assert not source.on and source.latest() is None
+    assert opened == [("rtsp://admin:pw@10.0.0.5:554/Streaming/Channels/101", cv2.CAP_FFMPEG)]

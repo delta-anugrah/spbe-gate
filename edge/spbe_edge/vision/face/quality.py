@@ -18,7 +18,7 @@ BLUR_PX = 112
 @dataclass(frozen=True)
 class Quality:
     reason: str | None  # TOO_SMALL | YAW | DARK | BRIGHT | BLUR; None = good
-    yaw_deg: float
+    yaw_deg: float  # signed, see estimate_yaw
     blur: float
     brightness: float
 
@@ -28,11 +28,12 @@ class Quality:
 
 
 def estimate_yaw(landmarks: npt.NDArray[np.float32]) -> float:
+    """Degrees, > 0 when the face turned to its own left (in the camera's picture, not mirrored)."""
     right_eye_x, left_eye_x, nose_x = landmarks[0][0], landmarks[1][0], landmarks[2][0]
-    eye_dist = abs(left_eye_x - right_eye_x)
-    if eye_dist < 1e-6:
-        return 90.0
-    offset = abs(nose_x - (right_eye_x + left_eye_x) / 2) / eye_dist
+    eye_dist = left_eye_x - right_eye_x
+    if abs(eye_dist) < 1e-6:
+        return math.copysign(90.0, nose_x - right_eye_x)
+    offset = (nose_x - (right_eye_x + left_eye_x) / 2) / eye_dist
     return math.degrees(math.atan(offset / NOSE_DEPTH))
 
 
@@ -46,7 +47,7 @@ def check_quality(img: Image, face: FaceBox, cfg: FaceConfig) -> Quality:
     reason = None
     if w < cfg.min_face_px:
         reason = "TOO_SMALL"
-    elif yaw > cfg.max_yaw_deg:
+    elif abs(yaw) > cfg.max_yaw_deg:
         reason = "YAW"
     elif brightness < 40:
         reason = "DARK"

@@ -12,32 +12,36 @@ export function CameraIcon({ off = false }: { off?: boolean }) {
   );
 }
 
-/** A camera or video view: the live MJPEG stream with chips over its top and bottom edge. */
+/** A camera or video view: the live picture with chips over its top and bottom edge. */
 export function Viewer({
   src,
+  media,
   label,
   empty,
   live = true,
   big = false,
+  marks,
   action,
-  media,
   children,
 }: {
   src: string | null;
+  media?: ReactNode; // this device's own camera, shown instead of src
   label: string | null;
   empty: string;
   live?: boolean; // false: a still picture, no LIVE badge
   big?: boolean; // as tall as the screen allows
+  marks?: ReactNode; // drawn over the picture, under the chips
   action?: ReactNode; // a button in the top right corner (the camera's on/off)
-  media?: ReactNode; // shown instead of src: the tablet's own camera
   children?: ReactNode;
 }) {
   const t = useTranslations("camera");
+  const showing = Boolean(media) || src !== null;
   return (
     <div className={big ? "viewer tall" : "viewer"}>
-      {media ?? <Screen src={src} alt={label} empty={empty} />}
+      {media || <Screen src={src} alt={label} empty={empty} />}
+      {marks}
       <div className="overlay-top">
-        {(src ?? media) && live && <span className="glass live">{t("live")}</span>}
+        {showing && live && <span className="glass live">{t("live")}</span>}
         {label && <span className="glass">{label}</span>}
       </div>
       <div className="overlay-action">{action}</div>
@@ -59,7 +63,7 @@ function Screen({ src, alt, empty }: { src: string | null; alt: string | null; e
 }
 
 /** A plain <img> (a live MJPEG stream: nothing for next/image to optimize). Once React removes it, an MJPEG <img> streams on until garbage collected, so its src is dropped on removal. Set in an effect, so the src comes back after a dev-mode remount. */
-function Picture({ src, alt }: { src: string; alt: string }) {
+export function Picture({ src, alt }: { src: string; alt: string }) {
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.src = src;

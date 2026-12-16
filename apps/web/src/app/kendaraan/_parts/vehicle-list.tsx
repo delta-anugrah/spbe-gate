@@ -11,6 +11,8 @@ import { useTable } from "@/lib/use-table";
 
 import { unitOf } from "./edit-vehicle";
 import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
+import type { NoticeText } from "@/components/notice";
+import { rowOpen } from "@/lib/row-open";
 
 const COLUMNS = ["plate", "type", "company", "tag", "kir", "capacity", "status"] as const;
 const NO_KIR = COLUMNS.filter((c) => c !== "kir"); // the KIR switch is off (Setelan Gate)
@@ -40,14 +42,15 @@ interface RowProps {
   kir: boolean;
   actions: VehicleActions;
   onEdit: (v: Vehicle) => void;
+  onTag: (v: Vehicle) => void;
 }
 
-function RowActions({ v, actions, onEdit }: RowProps) {
+function RowActions({ v, actions, onEdit, onTag }: RowProps) {
   const t = useTranslations("vehicles");
   const tag = v.tags.some((x) => x.status === "ACTIVE");
   const items: MenuItem[] = [
     { label: t("edit"), onSelect: () => onEdit(v) },
-    { label: tag ? t("changeTag") : t("setTag"), onSelect: () => void actions.changeTag(v, tag) },
+    { label: tag ? t("changeTag") : t("setTag"), onSelect: () => onTag(v) },
   ];
   if (tag) items.push({ label: t("loseTag"), onSelect: () => void actions.loseTag(v) });
   items.push({ label: t("remove"), danger: true, onSelect: () => void actions.remove(v) });
@@ -61,7 +64,7 @@ function VehicleRow(props: RowProps) {
   const units = useTranslations("unit");
   const blocked = v.status !== "ACTIVE";
   return (
-    <tr>
+    <tr {...rowOpen(() => props.onEdit(v))}>
       <td>
         <span className="plate small">{v.plate}</span>
       </td>
@@ -100,13 +103,15 @@ interface VehicleListProps {
   vehicles: Vehicle[];
   kir: boolean;
   reload: () => Promise<void>;
-  onNotice: (text: string | null) => void;
+  onNotice: (text: NoticeText) => void;
   onEdit: (v: Vehicle) => void;
+  onTag: (v: Vehicle) => void;
   onAdd: () => void;
 }
 
 /** The registered vehicles with their active RFID tag, KIR and status. */
-export function VehicleList({ vehicles, kir, reload, onNotice, onEdit, onAdd }: VehicleListProps) {
+export function VehicleList(props: VehicleListProps) {
+  const { vehicles, kir, reload, onNotice, onEdit, onTag, onAdd } = props;
   const t = useTranslations("vehicles");
   const types = useTranslations("vehicleType");
   const actions = useVehicleActions(reload, onNotice);
@@ -126,7 +131,7 @@ export function VehicleList({ vehicles, kir, reload, onNotice, onEdit, onAdd }: 
         add={{ label: t("addTitle"), onClick: onAdd }}
       >
         {table.rows.map((v) => (
-          <VehicleRow key={v.id} v={v} kir={kir} actions={actions} onEdit={onEdit} />
+          <VehicleRow key={v.id} v={v} kir={kir} actions={actions} onEdit={onEdit} onTag={onTag} />
         ))}
       </DataTable>
       {actions.modal}

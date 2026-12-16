@@ -25,11 +25,12 @@ with the default in square brackets.
 
 1. Server: the device server (default `https://device-bptauto.smagri.id`, or the one agen-lokasi already has).
 2. Lanes: how many IN and OUT lanes (1 and 1), then per lane:
-   - RFID reader and IO module (barrier and loop): a menu "Belum ada alat (simulasi)" / "Isi alamat IP", plus "Sama
-     dengan jalur sebelumnya (IP:port)" first once an earlier lane named a real one (it shares that reader or module
-     on the next antenna or relay). A typed IP asks the port (8888 for RFID, 502 for the IO module) and gets a
+   - IO module (barrier and loop): a menu "Belum ada alat (simulasi)" / "Isi alamat IP", plus "Sama
+     dengan jalur sebelumnya (IP:port)" first once an earlier lane named a real one (it shares that module
+     on the next relay). RFID readers are not asked: a Developer sets them on the web page Perangkat (tab Reader RFID) after the
+     install (ADR 0003). A typed IP asks the port (502 for the IO module) and gets a
      3-second TCP check; when it fails, a menu asks to type it again or keep it (the device is switched on later). A
-     new IO module asks its Modbus unit id (default 1). A real reader asks its antenna plug (ANT1 = 1); a real module
+     new IO module asks its Modbus unit id (default 1). A real module
      asks the barrier relay and loop input numbers, counted from 0 ("Relay 1" and "DI1" on the module = 0). A
      simulated device asks no numbers.
    - The plate (ANPR) camera and, on IN lanes, the driver's face camera: a menu "Belum ada" / "Kamera RTSP (isi
@@ -37,7 +38,7 @@ with the default in square brackets.
      default (Abel 2026-12-14): the gate keeper's tablet sends its front camera's frames to the edge (`driver:
 tablet`, see "Tablet camera and HTTPS" below). An RTSP URL must start with `rtsp://` and gets the same TCP check
      (port 554 unless the URL names one).
-3. Check: the server and a plain summary per lane (RFID, barrier and loop, plate camera, face camera; camera
+3. Check: the server and a plain summary per lane (barrier and loop, plate camera, face camera; camera
    passwords hidden), then "Ya, pasang sekarang" / "Batal".
 4. Install: agen-lokasi, then spbe-gate.
 
@@ -79,8 +80,8 @@ gate closed): update outside operating hours.
 
 1. `sudo deploy/pc-spbe/install.sh`. The first run installs the system packages, Node, pnpm and uv, copies `edge/config.example.yaml`
    to `/etc/spbe-gate/config.yaml` and stops (exit 3).
-2. Fill in `lanes` and `devices` there: each gate lane with its RFID reader antenna, ANPR and face cameras and IO
-   module. Nothing else: the SPBE comes from the activation.
+2. Fill in `lanes` and `devices` there: each gate lane with its ANPR and face cameras and IO module (RFID readers
+   and plate CCTV are set later on the web page Perangkat, tabs Reader RFID and Kamera ANPR). Nothing else: the SPBE comes from the activation.
 3. `sudo deploy/pc-spbe/install.sh` again. It asks for the activation code when the PC is not activated yet, takes the
    SPBE's kode and nama from the cloud's activation answer (agen-lokasi's loket, `spbe` in `/v1/agent/status`), makes
    the Site and the config's lanes in the empty DB, starts `spbe-edge` and `spbe-web`, and asks for the first
@@ -112,6 +113,10 @@ Once per tablet (Samsung Galaxy Tab A11, Chrome):
    the screen PIN, then `spbe-gate-ca.crt` from Downloads.
 3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
    on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
+4. Install it as an app: Chrome menu > "Tambahkan ke layar utama" > Instal. The gate then opens full screen from its
+   own icon, upright (portrait), after a 3 s PERTA PAS splash (only when it opens) (the web app's manifest, `apps/web/src/app/manifest.ts`, and
+   `components/splash.tsx`, shown only in the installed app). It needs step 3's https; over http Chrome only
+   makes a bookmark. Pin it (Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Sematkan aplikasi) so the operator stays on the gate.
 
 Risk: the tablet camera is RGB only, with no infrared, so anti-spoofing rests on MiniFASNet alone; a good photo or
 screen held up to it is a real risk. The Kajian recommends an RGB+IR camera for production (`rtsp` or a dedicated
@@ -121,7 +126,7 @@ face terminal).
 
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
 check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
-the edge's database, face cameras and IO modules (`/api/health`), the HTTPS certificate covering each IPv4 address,
+the edge's database, face cameras, IO modules, real RFID readers (sim ones are not listed) and plate cameras (`/api/health`; a plate camera not opened yet counts as up), the HTTPS certificate covering each IPv4 address,
 `https://<PC>:8443/` and the CA page, the NTP clock, and the root disk under 90 %. Each GAGAL line says what to do. It
 exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
 open), so the tablet's own camera is checked by walking the flow on the tablet. The
@@ -150,7 +155,7 @@ the barrier and reads one discrete input (function 02) for the loop detector.
    A wrong relay or input number shows as the wrong barrier opening or a loop that never changes; fix the config and
    check again. Then `sudo systemctl restart spbe-edge`.
 
-While the module is unreachable the tablet's status row shows "Palang & loop" down, `/api/health` lists it under `io`,
+While the module is unreachable the tablet's header shows a red dot and its menu shows "Palang & loop" down, `/api/health` lists it under `io`,
 the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
 IO module keeps `driver: sim`: the lane is then driven by hand only.
 

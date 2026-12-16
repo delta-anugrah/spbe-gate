@@ -29,6 +29,317 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web+edge · PIN 1 menit, lampu status tetap, Ulangi PIN, tombol mata PIN (branch fix/pin-tunggu-1-menit)
+
+**1. Result**
+
+- Tunggu setelah 5 PIN salah (masuk dan ganti PIN sendiri) 1 menit, bukan 5 (Abel 2026-12-16, tes di tablet; batas harian per kode tidak dipakai dulu).
+- Lampu status: Database, RFID, Kamera plat dan Cloud selalu tampil; RFID dan Kamera plat merah "simulasi" tanpa alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi; lampu kamera wajah dihapus. GET /api/health `rfid` tidak lagi memuat reader sim.
+- Tambah petugas: isian Ulangi PIN; semua isian PIN punya tombol mata (`apps/web/src/components/pin-input.tsx`).
+- Docs: STATUS.md, SPEC-EDGE.md, DEVELOPMENT.md, PROGRESS.md.
+
+**2. Tests**
+
+| Check                                                                               | Result      |
+| ----------------------------------------------------------------------------------- | ----------- |
+| `pnpm --dir apps/web run typecheck`, eslint file yang diubah                        | pass        |
+| `vitest run --project web`                                                          | pass: 215   |
+| `uv run pytest` test_api_rfid, test_api_anpr_cameras, test_api_face, test_io_modbus | pass: 53    |
+| int test sign-in, e2e, tablet                                                       | belum dites |
+
+## 2026-12-16 · web · Halaman bersaklar hilang juga untuk Developer, lajur OUT merah (branch fix/proses-off-out-red)
+
+**1. Result**
+
+- Dokumen, Proses dan Gate langsung (`SWITCHED`) kini hilang juga untuk Developer selama saklar gate-nya (`doc_check` / `exit_check` / `live_gate`) mati: tidak ada di menu, URL dialihkan ke halaman pertama yang boleh, API yang hanya dicakup fitur itu 403 (`allowed()` di `apps/web/src/server/access.ts`, `holds()` di `apps/web/src/components/views.tsx`). Form bongkar dan QC di Proses tidak dipakai selama cek keluar mati; kodenya tetap ada.
+- Halaman yang dimatikan di tab Halaman tetap terlihat oleh Developer dengan tanda "Nonaktif" (tidak berubah). Saklar dan pemeriksaan nomor SPA/LO di gate tidak berubah.
+- Dicek: dengan `exit_check` mati lajur OUT langsung OPENING (`edge/spbe_edge/orchestrator/lane_out.py`), langkah "Cek keluar" tidak tampil, tidak ada yang meminta data bongkar.
+- Gate: tombol dan panel lajur OUT merah (`--bad` / `--bad-bg`, terang dan gelap), menggantikan kuning tua; lajur di Logbook hanya teks, tidak berwarna.
+- Petunjuk saklar di Setelan Gate (id, en) ikut diubah.
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md (Auth, `live_gate`), DEVELOPMENT.md, PROGRESS.md.
+
+**2. Tests**
+
+| Check                                      | Result                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`              | pass                                                              |
+| `pnpm exec vitest run`                     | 396 pass, 1 fail (`packages/core` ssrf.test.ts, known, unrelated) |
+| `make fmt-check check-docs check-comments` | pass (571 files)                                                  |
+| `make e2e`                                 | pass: 48 (desktop + mobile)                                       |
+
+**3. Needed from you**
+
+- [ ] Lihat sekilas warna merah lajur OUT di tablet (tema terang dan gelap).
+
+**4. Next**
+
+- Nyalakan `exit_check` lagi bila bongkar / QC dipakai: halaman Proses muncul kembali tanpa perubahan kode.
+
+## 2026-12-16 · web · Kerangka, Select, kalender, kartu (branch fix/ui-uji-2)
+
+**1. Result**
+
+- Kerangka: data akun (me) dan status alat disimpan selama aplikasi terbuka (`useMe`, `forgetMe` saat Keluar), jadi menu dan kode SPBE tidak kosong saat pindah halaman. Lampu status pindah ke puncak laci; header hanya titik merah bila ada alat mati, menempel saat scroll; kelompok menu bisa dilipat (`nav-groups-closed`); versi aplikasi di bawah Keluar; tombol kembali ke atas.
+- `Select` dan `DateInput` milik app (`apps/web/src/components/select.tsx`, `apps/web/src/components/date-input.tsx`): daftar pilihan dan kalender di popover top layer (di atas modal, naik ke atas bila ruang di bawah sempit), keyboard lengkap; menggantikan semua select dan isian tanggal bawaan.
+- Kartu baris (layar sempit): tombol ⋯ di pojok kanan atas.
+- Daftar Face ID: label "Pengambilan wajah selesai" setelah 5 foto.
+- Lampu Cloud: GET /api/health memberi `outbox {pending, oldest_age_s}` (null sebelum aktivasi, satu query lewat `ix_outbox_unsent`); merah "N data belum terkirim" bila data tertua sudah 5 menit, ikut titik merah header.
+- Jam header: tanggal kecil WIB di atas jam ("Rab, 16 Des 2026"), juga di tablet.
+- Tambah kendaraan: setelah Simpan kendaraan langsung lanjut ke dialog Pasang tag kendaraan baru, tombol Nanti saja melewatinya.
+- Docs: STATUS, SPEC-EDGE (/health), DEVELOPMENT, TODO (T-60, T-61, T-62), PROGRESS.
+
+**2. Tests**
+
+| Check                                                                                                                             | Result                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `make fmt-check lint typecheck dup-check check-docs check-comments check-workflows check-env-example ai-lint`, `make web-build`   | pass                                                                         |
+| `make test`                                                                                                                       | 394 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (gagal juga di `dev`) |
+| Lampu Cloud, tanggal, Tambah kendaraan: `pnpm lint`, `pnpm typecheck`, `make check-docs check-comments fmt-check`                 | pass                                                                         |
+| `pytest tests/test_api_face.py tests/test_api_rfid.py tests/test_api_anpr_cameras.py tests/test_io_modbus.py tests/test_serah.py` | 72 pass                                                                      |
+| `make e2e` (baru: `e2e/kendaraan.spec.ts`; `status-alat` cek lampu Cloud)                                                         | 48 pass                                                                      |
+
+## 2026-12-16 · web · Menu digabung, Pasang tag, dokumen SPA/LO (branch fix/ui-uji-2-b)
+
+**1. Result**
+
+- Menu digabung jadi halaman bertab (`apps/web/src/components/tabs.tsx`, `?tab=`): Face ID `/` (Uji, Daftar), Kendaraan (Kendaraan, Tag RFID), Developer > Peran & Akses (Peran, Hak Akses, Halaman dari Setelan Gate), Developer > Perangkat (Reader RFID, Kamera ANPR). Alamat lama dialihkan di `apps/web/next.config.ts`.
+- Kode fitur tidak berubah (tanpa migrasi): halaman gabungan terbuka bila role memegang salah satu fiturnya, tab hanya untuk fitur yang dipegang. Fitur `kendaraan` kini juga membaca reader RFID (dialog Pasang tag).
+- Halaman (saklar per fitur) kini dari `features.<code>`, termasuk Uji Face ID yang dulu tampil padahal tidak bisa dimatikan.
+- Tambah kendaraan: kolom kapasitas (`POST /api/vehicles` menerima `capacity`), tanpa kolom EPC. Aksi baris Pasang tag membuka dialog bacaan reader meja + kolom untuk reader USB (keyboard).
+- Dokumen: form hanya SPA dan LO; DO/SPP/BPPK lama tetap tampil, API tetap menerima.
+- Docs: SPEC-EDGE (Auth, RFID, ANPR, tabel API), STATUS, DEVELOPMENT, skill setup-pc-spbe, deploy/pc-spbe/README, CLAUDE.md.
+
+**2. Tests**
+
+| Check                                                                   | Result                                                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`, `make web-build`                         | pass                                                       |
+| `pnpm exec vitest run --exclude "**/*.int.test.ts"`                     | 380 pass, 1 fail (`packages/core` ssrf DNS, tidak terkait) |
+| `apps/web/src/server/vehicles.int.test.ts` (kapasitas saat tambah), e2e | not run: butuh DB / `make e2e`                             |
+
+**Decisions**
+
+- Face ID tetap di `/` (bukan /face-id): `/` selalu terbuka dan jadi cadangan `firstPage`; pindah ke /face-id bisa membuat redirect berputar bagi role tanpa fitur.
+
+## 2026-12-16 · web+edge · Perbaikan UI dari uji lokal Abel (branch fix/ui-uji-2026-12-15)
+
+**1. Result**
+
+- Menu samping di layar 1100 px ke bawah jadi laci (tombol hamburger di header), menggantikan rel ikon dan baris atas; menu akun (petugas, Keluar merah) di kaki laci; header tablet satu baris ringkas.
+- Link menu pakai navigasi klien Next: pindah halaman tanpa muat ulang penuh, jadi splash PWA tidak muncul lagi tiap pindah (±0,3 s, sebelumnya ±1,5 s + splash). Splash 3 detik saat aplikasi dibuka.
+- Notice: error teks merah tanpa bar biru, sukses hijau, info netral (`apps/web/src/components/notice.tsx`).
+- Skor wajah (skor, live, frame) hanya untuk peran Developer (`showFaceScores`), menggantikan aturan saklar `live_gate`.
+- SIM disembunyikan di web (kolom crew dan dialog ubah SIM dihapus); edge tetap menahan `LICENSE_EXPIRED` untuk tanggal yang sudah tersimpan.
+- Logbook: tombol "Langkah" jadi "Riwayat". Baris logbook, kendaraan, kamera ANPR, reader RFID dan perusahaan bisa diklik langsung untuk detail.
+- Perusahaan: modal detail berisi kendaraan dan crew (`GET /api/companies/{id}`).
+- Tag RFID: panel Cek tag (ketik/scan EPC, tampil kendaraan pemiliknya), jalan tanpa reader.
+- `DateInput` bersama (ikon kalender, "16 Des 2026") untuk tanggal KIR, hari logbook, berlaku dokumen.
+- Badge status/dokumen berwarna dan selebar sama, hover tabel terbaca di mode terang, latar di tengah, jenis kendaraan rata kanan, tanda X wajah tidak muncul lagi setelah kamera mati/nyala, ikon wajah di tengah.
+- Modal: ikon di samping judul (merah untuk aksi berbahaya), ikon di tombol Batal dan aksi, aksi berbahaya merah penuh, halaman di belakang di-blur.
+- Edge: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur IN yang IDLE, kendaraan di luar tidak di lajur OUT yang IDLE (antena bersebelahan); skenario `rfid_in_vehicle_inside_ignored`, `rfid_out_vehicle_outside_ignored`.
+- Docs: STATUS, TODO (T-47), README, deploy/pc-spbe/README, SPEC-EDGE, FLOW-GATE.
+
+**2. Tests**
+
+| Check              | Result                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| `make e2e`         | lulus: 46                                                                              |
+| `make test-web-db` | lulus: 95                                                                              |
+| edge `pytest`      | 453 lulus, 1 gagal `test_pasang` (sudah gagal di `dev`)                                |
+| `make test`        | 378 lulus, 1 gagal `packages/core/src/http/ssrf.test.ts` rebind (sudah gagal di `dev`) |
+
+**3. Needed from you**
+
+- [ ] Uji di A11 asli: laci menu, pindah halaman tanpa splash (TODO T-47).
+
+**4. Next**
+
+- Lintasan dimulai dari loop detector, RFID hanya mengenali (saat modul IO terpasang).
+
+## 2026-12-15 · web · Tablet potret jadi orientasi utama (branch feat/tablet-portrait)
+
+**1. Result**
+
+- Galaxy Tab A11 dipakai tegak (potret, 533×837 CSS px); landscape tetap jalan. Semua halaman difoto di kedua orientasi (headless Chrome, edge uji dengan kamera foto) dan dicek.
+- Gate potret: saat langkah Face ID (cek wajah atau HOLD wajah) kamera naik ke atas detail; saat checklist/jumlah keluar, form dan tombolnya di atas detail, jadi tombol "Simpan checklist" kelihatan tanpa scroll (sebelumnya ±240 px di bawah layar).
+- Uji Face ID potret: kamera dibuat lebih pendek supaya tombol "Cek wajah" kelihatan tanpa scroll.
+- Skor wajah (skor, live, jumlah frame) di Uji Face ID hanya tampil saat saklar "Alat gate terpasang" (`live_gate`) mati (demo); saat nyala hanya nama/crew atau alasan gagal (`showFaceScores`, `apps/web/src/lib/gate-settings.ts`). Gate, Logbook dan Daftar memang tidak pernah menampilkan skor.
+- Menu baris atas (potret): grup menu tidak lagi menyusut sehingga link Plat dan Perusahaan saling tumpuk, dan halaman yang dibuka digeser masuk ke baris itu.
+- Header potret: nama SPBE dan grup satu baris dengan judul; tombol kamera di gambar dan "Daftarkan wajah driver" minimal 44 px di layar sentuh.
+- `e2e/tablet.spec.ts` sekarang mencakup semua halaman (21 + /login) di kedua orientasi.
+- Docs: PROGRESS, TODO (T-47, T-56: uji potret di A11).
+
+**2. Tests**
+
+| Check              | Result                                    |
+| ------------------ | ----------------------------------------- |
+| lihat laporan sesi | `make check`, `make e2e`, tangkapan layar |
+
+**3. Needed from you**
+
+- [ ] Uji di A11 asli dalam posisi tegak (TODO T-47).
+
+**4. Next**
+
+- PWA (branch lain): manifest `orientation: portrait` supaya terpasang tegak.
+
+## 2026-12-15 · edge+web · Halaman nonaktif di Setelan Gate (branch feat/halaman-nonaktif)
+
+**1. Result**
+
+- Developer > Setelan Gate punya bagian **Halaman**: satu saklar per halaman non-Developer, disimpan di `disabled_features` (migrasi 0012, ada baris = mati), API GET/PUT /api/page-settings, audit `PAGE_SETTINGS`.
+- Halaman yang dimatikan ditolak untuk semua role kecuali Developer: lewat URL dialihkan ke halaman pertama yang boleh, API yang hanya dicakup fitur itu dijawab 403 `NOT_ALLOWED`; API yang dipakai fitur lain yang masih aktif tetap jalan (`heldGrants` di `apps/web/src/server/access.ts`).
+- Saklar `doc_check` / `exit_check` / `live_gate` kini juga menutup URL dan API Dokumen / Proses / Gate langsung (dulu hanya menyembunyikan menu). Ketiganya terkunci di bagian Halaman.
+- Fitur Developer tidak bisa dimatikan. Developer tetap melihat halaman nonaktif di menu dengan tanda "Nonaktif".
+- Daftar halaman nonaktif ikut cache hak akses (`clearGrantsCache()`, dihapus tiap simpan Halaman dan Setelan Gate), jadi proxy tidak menambah query per request.
+- Docs: SPEC-EDGE (Auth), STATUS, FLOW-GATE, PROGRESS.
+
+**2. Tests**
+
+| Check              | Result                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| `make check`       | fail: 1 bawaan (`packages/core` ssrf.test.ts, DNS di Mac ini); 370 lulus; langkah lain lulus |
+| `make test-web-db` | pass: 93 (18 file, termasuk page-settings.int.test.ts)                                       |
+| `make test-edge`   | pass: ruff, mypy, pytest 424 (11 dilewati), termasuk test_migration_0012.py                  |
+| `make e2e`         | 43 lulus, 1 gagal: tablet.spec.ts timeout 30 s saat jalan paralel; sendirian lulus (16,4 s)  |
+
+**3. Needed from you**
+
+- [ ] Coba di tablet: matikan satu halaman, buka URL-nya sebagai Gate keeper, harus dialihkan.
+
+**4. Next**
+
+- Review dan PR ke branch feat/rfid-anpr-camera, atau ke dev setelah branch itu masuk.
+
+**Decisions**
+
+- Halaman nonaktif dikurangi dari grants sebelum `allowed()` (bukan parameter ke-5): `allowed()` dan `firstPage()` tidak berubah, batas `max-params` 4 tetap.
+- Uji Face ID (`/`) bisa dimatikan, tetapi `/` tetap terbuka sebagai halaman dasar (`ALWAYS_PAGES`); yang tertutup menunya dan API verifikasi wajahnya.
+
+## 2026-12-15 · edge+web · Lampu Kamera plat dan RFID di baris status (branch feat/status-alat)
+
+**1. Result**
+
+- `GET /api/health` menambah `rfid` (reader yang berjalan per kode: `connected`; sim selalu true) dan `anpr` (kamera Kamera ANPR per kode); salah satu mati membuat `status` `degraded`, seperti modul IO.
+- Kamera plat dianggap hidup bila stream-nya memberi frame dalam 5 s terakhir (`health()` di `edge/spbe_edge/devices/anpr_cameras.py`). Health tidak membuka stream: kamera yang belum dibuka (sebelum baca plat pertama atau halaman Kamera ANPR) dianggap hidup. `live` di GET /anpr/cameras tidak dipakai: ia membuka stream dan tetap true setelah stream putus (frame terakhir tertinggal).
+- Baris status di shell: lampu **Kamera plat** dan **RFID**, hanya bila ada satu yang diset; yang mati disebut kodenya ("terputus: RFID-002").
+- Docs: SPEC-EDGE §7 (baris GET /health).
+
+**2. Tests**
+
+| Check                                                                                | Result                                                                    |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `make test-edge`                                                                     | pass: 425, 11 dilewati                                                    |
+| `make check`                                                                         | fail: 1, `packages/core` ssrf.test.ts (DNS di Mac ini, bawaan)            |
+| `make dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                      |
+| `make e2e E2E_WEB_PORT=3411` (baru: `e2e/status-alat.spec.ts`)                       | pass: 44 (run sebelumnya `e2e/tablet.spec.ts` sekali timeout, lalu lulus) |
+
+**3. Needed from you**
+
+- [ ] Cek di gate: cabut kabel CCTV plat atau reader, lampu merah dengan kodenya dalam ±15 s.
+
+**4. Next**
+
+- Pertimbangkan membuka stream kamera plat sejak start (seperti kamera wajah RTSP), supaya lampu jujur sebelum truk pertama dan baca plat pertama tidak menunggu stream dibuka.
+
+## 2026-12-15 · web · PWA tablet: manifest, ikon, splash, latar tidak ikut ter-scroll
+
+**1. Result**
+
+- Tablet bisa memasang gate sebagai aplikasi (layar penuh, ikon sendiri): `apps/web/src/app/manifest.ts` (teks dari `meta` di messages), ikon `apps/web/public/icons/`; manifest dan ikonnya terbuka tanpa sesi (`apps/web/src/server/access.ts`).
+- Splash PERTA PAS ±2 detik, CSS saja, hanya di aplikasi terpasang (`apps/web/src/components/splash.tsx`, kelas splash di `apps/web/src/app/globals.css`).
+- Latar truk jadi lapisan `body::before` tetap, bukan `background-attachment: fixed` (Chrome Android ikut men-scroll-nya, glitch di Tab A11); `overscroll-behavior: none`; `--muted-foreground` digelapkan ke 4,5:1.
+
+**2. Tests**
+
+- `make fmt-check lint typecheck check-comments check-docs`, vitest web 177, `make e2e` 22 lulus; Chrome CDP: 0 installability error; splash hilang di ~2,05 detik.
+- Belum: di Tab A11 sungguhan (butuh installer baru).
+
+## 2026-12-15 · edge+web · Face ID terpandu masuk ke dev (branch feat/guided-face-enroll)
+
+**1. Result**
+
+- Daftar wajah terpandu (toleh kiri/kanan dengan panah dan ceklis), animasi cek Face ID, kotak wajah digambar tablet, dan ganti kamera depan/belakang sekarang ada di `dev`.
+- Kamera tablet sempat dibuat dua kali (PR #36 dan branch ini). Versi branch ini dipakai, dengan nama driver dari `dev` (`driver: tablet`), jadi installer dan PC SPBE yang sudah terpasang tetap jalan. Dari versi PR #36 tetap ada: HTTPS LAN untuk tablet, tombol kamera di pojok gambar, aturan health (kamera tablet selalu OK), cap waktu frame yang selalu naik.
+- Gagal liveness tampil "Mendeteksi..." di layar, bukan "Bukan wajah asli" (Abel 2026-12-08).
+- Docs: README, ARCHITECTURE, SPEC-EDGE §3.2/§3.5/§7, STATUS, ADR 0002, OPEN_QUESTIONS #22 dan #23 (dulu #19/#20 di branch ini; #23 dijawab HTTPS PR #36).
+
+**2. Tests**
+
+| Check                                  | Result                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| edge: ruff, mypy, pytest               | pass: 456; 3 dilewati (bawaan Windows: `test_pasang`, `test_serah[mode]`) |
+| `make -k check`                        | pass kecuali bawaan Windows: `packages/core` (6) dan `ai-lint`            |
+| `vitest --project web`                 | pass: 193                                                                 |
+| `vitest --config vitest.int.config.ts` | pass: 89; `apps/web/tools/tls-proxy.int.test.ts` gagal di Windows (bash)  |
+
+**3. Needed from you**
+
+- [ ] Coba di tablet lewat `https://<PC>:8443/`: Daftar Face ID (toleh kiri/kanan), Uji Face ID, dan Gate saat cek wajah.
+
+**4. Next**
+
+- Hapus stash lama `guided-face-enroll WIP` setelah dicek (isinya sudah ada di branch ini).
+
+## 2026-12-15 · edge+web · Kamera ANPR (CCTV) dari halaman web (branch feat/rfid-anpr-camera)
+
+**1. Result**
+
+- Kamera plat per lajur di database (migrasi 0011, ADR 0004): CCTV Hikvision lewat RTSP, stream 101 atau 102, satu per lajur; edge membaca tiap 5 s dan menutup stream yang alamatnya berubah (`edge/spbe_edge/devices/anpr_cameras.py`). Lajur tanpa kamera tetap memakai `anpr_camera` di config.
+- Password diteruskan server web ke edge (`PUT /api/anpr-cameras/{id}/password`, audit `ANPR_CAMERA_PASSWORD_SET` tanpa password) dan disegel AES-256-GCM dengan kunci turunan HKDF dari `FACE_TEMPLATE_KEY` (`edge/spbe_edge/devices/secrets.py`); web tidak pernah memegang kunci atau membaca password.
+- Pembaca plat gate (AnprService) dan halaman Plat memakai kamera dari tabel.
+- Halaman **Kamera ANPR** (Developer, fitur `kamera-anpr`): tambah, ubah, hapus, status (tersambung, belum ada password, tidak ada gambar), tampilan langsung. Form Reader RFID dan Kamera ANPR berbagi `apps/web/src/components/device-form.tsx`.
+- Docs: SPEC-EDGE §5 dan §7, ADR 0004, STATUS.
+
+**2. Tests**
+
+| Check                                                          | Result                                                                         |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| edge: ruff, mypy --strict                                      | pass                                                                           |
+| edge: pytest                                                   | pass: 431; 3 dilewati (bawaan Windows: `test_pasang`, `test_serah[mode]`)      |
+| `make fmt-check lint typecheck dup-check check-docs web-build` | pass                                                                           |
+| `vitest --project web`                                         | pass: 187                                                                      |
+| `vitest --config vitest.int.config.ts` (anpr-cameras, rfid)    | pass: 4                                                                        |
+| `make test`                                                    | fail: 6 bawaan Windows di `packages/core` (logger, ssrf)                       |
+| CCTV 192.168.1.64 di stack lokal                               | ANPR-001 tersimpan dan dipakai edge; gambar belum dicek (password diisi owner) |
+
+**3. Needed from you**
+
+- [ ] Isi password CCTV di Developer → Kamera ANPR → ANPR-001 → Ubah, lalu cek status "Tersambung" dan tampilan langsung.
+
+**4. Next**
+
+- Uji baca plat dari CCTV asli di halaman Plat; pilih stream 101 atau 102 menurut beban mini PC.
+
+## 2026-12-15 · edge+web · Reader RFID dan Tag RFID dari halaman web (branch feat/rfid-anpr-camera)
+
+**1. Result**
+
+- Driver reader UHF gate `uhf_tcp` (`edge/spbe_edge/devices/rfid_uhf.py`, dari kode riset read_tags.py di luar repo): mode TCP Server + Active, edge hanya mendengar, sambung ulang tiap 2 s.
+- Reader dan antena di database (migrasi 0010, ADR 0003), bukan di config: edge membaca tiap 5 s dan menyambung, memutus, atau mengikat ulang antena ke lajur tanpa restart (`edge/spbe_edge/devices/rfid_readers.py`). Config lama dengan `rfid` tetap dimuat (diabaikan, ada peringatan); `deploy/pc-spbe/pasang.sh` tidak lagi menanyakan reader.
+- Halaman **Reader RFID** (Developer): tambah, ubah, hapus reader, antena ke lajur atau meja pendaftaran, status dan tag 30 s terakhir langsung, uji tag untuk reader `sim`.
+- Halaman **Tag RFID** (Data Master, fitur `tag-rfid`): tag dari reader didaftarkan ke kendaraan.
+- Docs: SPEC-EDGE §3.2, §3.3, §7 dan contoh config, ADR 0003, OPEN_QUESTIONS #21, STATUS, TODO T-8, skill `setup-pc-spbe`.
+
+**2. Tests**
+
+| Check                                         | Result                                                                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| edge: ruff, ruff format --check, mypy         | pass                                                                                                                  |
+| edge: pytest                                  | pass: 424; fail: 2 bawaan Windows (`test_pasang` input `\r\n`, `test_serah[mode]`)                                    |
+| `pnpm run lint`, web `tsc --noEmit`, prettier | pass                                                                                                                  |
+| `vitest --project web`                        | pass: 183                                                                                                             |
+| `make test-web-db`                            | pass: 86 (reader 2); fail: `apps/web/tools/tls-proxy.int.test.ts` (bash `deploy/pc-spbe/tls.sh` di Windows, dari dev) |
+| local-app-qa (reader `sim` di halaman)        | not run                                                                                                               |
+
+**3. Needed from you**
+
+- [ ] Uji dengan reader asli: tambah reader `uhf_tcp` di Reader RFID, cek nomor antena dan RSSI (OQ #21), lalu daftar tag di Tag RFID.
+
+**4. Next**
+
+- ANPR dari kamera CCTV (bagian kedua permintaan ini).
+
 ## 2026-12-15 · deploy, claude · skill setup-pc-spbe dan skrip cek PC SPBE
 
 **1. Result**
@@ -85,8 +396,8 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Edge: sumber kamera wajah `driver: tablet` (`edge/spbe_edge/devices/tablet.py`): tablet mengirim frame JPEG ke `POST /api/cameras/{lane}/face-frame`, edge menyimpan frame terbaru saja di memori (basi setelah 2 s), dibaca verifikasi dan pendaftaran wajah seperti kamera lain. `GET /api/face/cameras` menambah `tablet`.
-- Web: `FaceView` membuka kamera depan (`getUserMedia`, `facingMode: user`) untuk lane bertablet, menampilkan video lokal (dicerminkan) dan mengirim 4 frame 640 px per detik selama tampilan wajah terbuka (`apps/web/src/components/tablet-camera.tsx`); pesan Indonesia untuk izin ditolak, kamera tidak ada, dan halaman bukan https. `Permissions-Policy` jadi `camera=(self)`; cookie sesi Secure juga di balik proxy TLS (`x-forwarded-proto`).
+- Edge: sumber kamera wajah `driver: tablet` (tablet.py, diganti versi Face ID saat merge 2026-12-15): tablet mengirim frame JPEG ke `POST /api/cameras/{lane}/face-frame`, edge menyimpan frame terbaru saja di memori (basi setelah 2 s), dibaca verifikasi dan pendaftaran wajah seperti kamera lain. `GET /api/face/cameras` menambah `tablet`.
+- Web: `FaceView` membuka kamera depan (`getUserMedia`, `facingMode: user`) untuk lane bertablet, menampilkan video lokal (dicerminkan) dan mengirim 4 frame 640 px per detik selama tampilan wajah terbuka (tablet-camera.tsx (diganti versi Face ID saat merge 2026-12-15)); pesan Indonesia untuk izin ditolak, kamera tidak ada, dan halaman bukan https. `Permissions-Policy` jadi `camera=(self)`; cookie sesi Secure juga di balik proxy TLS (`x-forwarded-proto`).
 - Deploy: `spbe-tls` (deploy/pc-spbe/spbe-tls.service): CA milik PC + sertifikat untuk alamat LAN-nya (`deploy/pc-spbe/tls.sh`), HTTPS di 8443 lewat `apps/web/tools/tls-proxy.ts`, halaman unduh CA dan langkah Android di http 8009; http 8010 tetap jalan. Installer menu: kamera wajah "Kamera tablet (kamera depan tablet)" pertama dan bawaan (Abel 2026-12-14); templat config IN-1 juga tablet.
 - Docs: README.md, deploy/pc-spbe/README.md, docs/SPEC-EDGE.md, docs/TODO.md (T-56, T-41).
 
@@ -482,6 +793,47 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Uji agen + edge + cloud sekaligus setelah PR #19 dan agen-lokasi PR #7 merge.
+
+## 2026-11-06 · edge+web · Daftar wajah terpandu ala Face ID (branch feat/guided-face-enroll)
+
+**1. Result**
+
+- Daftar wajah dari kamera gate terpandu: wajah awak di lingkaran (dicerminkan seperti kamera depan ponsel), cincin 60 garis yang terisi tiap foto dan tiap toleh, panah toleh, teks langkah dan petunjuk dari i18n.
+- Edge (`edge/spbe_edge/vision/face/guide.py`): 5 foto lurus, lalu toleh kiri dan kanan urutan acak, oleh wajah yang sama; salah arah langsung gagal, tidak menoleh atau wajah lain gagal saat waktu habis.
+- API: progres di GET /face/cameras/{lane}/capture, satu capture per lajur (409 CAPTURE_BUSY), preview polos face.mjpg?plain=true; yaw kini bertanda (lebih dari 0 = toleh ke kiri awak).
+- Tiap toleh yang terhitung: ceklis dan cahaya hijau besar di lingkaran sekitar 1 detik (hanya cahaya, tanpa gerak, jadi tetap tampil saat reduced motion); ceklis tetap tampil setelah toleh terakhir.
+- Kamera wajah (Uji Face ID, Gate, Gate langsung): kotak dan confidence tidak lagi digambar ke video (buram setelah JPEG diperkecil); edge mengirim posisi wajah di GET /cameras/{lane}/face (`edge/spbe_edge/vision/face/preview.py`), tablet menggambar sudut kotak dan petunjuk i18n yang tajam; garis scan saat cek, lalu kilatan ✓ hijau / ✗ merah (`apps/web/src/components/face-mark.tsx`, dipakai juga di Daftar).
+- Kamera wajah = kamera tablet (ADR 0002): driver baru `browser`, kini `tablet` (`edge/spbe_edge/devices/pushed_source.py`), halaman web membuka kamera perangkat (depan/belakang, `apps/web/src/components/use-browser-camera.ts`) dan mengirim frame ke POST /cameras/{lane}/frame; satu perangkat per lajur (409 CAMERA_IN_USE); `Permissions-Policy: camera=(self)` di `apps/web/src/proxy.ts` (T-45); config dev IN-1 memakai kamera tablet.
+- Hak akses (setelah gabung dengan hak akses dev): GET progres capture masuk bacaan fitur `daftar-wajah`; tanpa itu non-Developer tidak melihat panah tapi edge tetap minta toleh (WRONG_TURN).
+- Docs: SPEC-EDGE §6.4 dan §7, STATUS (Daftar), OPEN_QUESTIONS #19 (kini #22).
+
+**2. Tests**
+
+| Check                                                                | Result                                                                                                   |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| edge: ruff check, ruff format --check, mypy (venv; uv tidak di PATH) | pass                                                                                                     |
+| edge: pytest                                                         | pass: 333                                                                                                |
+| `pnpm run format:check`, `pnpm run lint`, `pnpm run typecheck`       | pass                                                                                                     |
+| `pnpm run test`                                                      | fail: 6 di packages/core (path logger dengan backslash di Windows, SSRF rebind); paket itu tidak diubah  |
+| jscpd, check-doc-links, check-comments, check-workflows, env-example | pass                                                                                                     |
+| `node scripts/ai-lint.mjs`                                           | fail: hook test butuh python3; dengan python 8 error symlink dan os.killpg Windows; .claude tidak diubah |
+| `pnpm --dir apps/web run build`                                      | pass                                                                                                     |
+| local-app-qa (Chrome headless, edge dengan kamera foto)              | pass: daftar penuh, toleh kiri dan kanan tampil, daftar ulang dari tabel menggulir ke panduan            |
+
+**3. Needed from you**
+
+- [ ] Coba di tablet dengan kamera gate asli: daftar satu awak, lalu coba salah arah dan foto di HP.
+
+**4. Next**
+
+- Ukur `match_threshold` dengan wajah awak asli di kamera gate (OQ #22).
+- PR ke `dev`.
+
+**Decisions**
+
+- Template hanya dari foto lurus: template samping menaikkan FAR 3,5–4,5 kali (uji Pointing'04) tanpa menambah akurasi di gate.
+- `liveness: none` (dev) juga melewati toleh, supaya alur daftar bisa diuji ujung ke ujung dengan kamera foto: folder foto yang berulang hanya kadang lolos toleh acak.
+- Tanpa kedip: butuh model baru (MediaPipe Face Mesh, Apache-2.0) dan hanya sedikit menambah keamanan di atas toleh.
 
 ## 2026-11-18 · dev · make up tidak lagi menyalakan web tanpa database (PR #16)
 

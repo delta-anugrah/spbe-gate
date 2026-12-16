@@ -7,6 +7,8 @@ import { PIN_MIN } from "@/app/petugas/_parts/staff-actions";
 import { edge } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
+import { type NoticeText, ok } from "@/components/notice";
+import { PinInput } from "@/components/pin-input";
 
 const PIN_MAX = 8;
 
@@ -22,9 +24,7 @@ function PinField({ name, label, value, onValue, auto }: PinFieldProps) {
   return (
     <label className="field">
       <span className="label">{label}</span>
-      <input
-        type="password"
-        inputMode="numeric"
+      <PinInput
         name={name}
         autoComplete={auto}
         maxLength={PIN_MAX}
@@ -37,7 +37,7 @@ function PinField({ name, label, value, onValue, auto }: PinFieldProps) {
 }
 
 /** The form's state and its save: the current PIN, then the new one twice. */
-function usePinForm(onNotice: (text: string | null) => void) {
+function usePinForm(onNotice: (text: NoticeText) => void) {
   const t = useTranslations("account");
   const { errorText } = useReasonText();
   const [current, setCurrent] = useState("");
@@ -51,14 +51,14 @@ function usePinForm(onNotice: (text: string | null) => void) {
       setCurrent("");
       setNext("");
       setAgain("");
-      onNotice(t("saved"));
+      onNotice(ok(t("saved")));
     });
   const ready = current.length >= PIN_MIN && next.length >= PIN_MIN && next === again;
   return { current, setCurrent, next, setNext, again, setAgain, saving, save, ready };
 }
 
 /** The staff's own PIN; the current one is checked before the new one takes its place. */
-export function PinForm({ onNotice }: { onNotice: (text: string | null) => void }) {
+export function PinForm({ onNotice }: { onNotice: (text: NoticeText) => void }) {
   const t = useTranslations("account");
   const f = usePinForm(onNotice);
   return (

@@ -268,6 +268,7 @@ fi
 
 echo
 IP="$(hostname -I | awk '{print $1}')"
+case " $(hostname -I) " in *" 10.42.0.1 "*) IP=10.42.0.1 ;; esac  # the tablet joins the PC's hotspot (NetworkManager's address)
 echo "Pemasangan selesai: SPBE $KODE, web https://$IP:8443/ (juga http://$IP:8010/)"
-echo "  Tablet, sekali: buka http://$IP:8009/ lalu pasang sertifikatnya (kamera tablet butuh https)."
+echo "  Tablet, sekali: unduh sertifikat dari http://$IP:8009/, pasang lewat Setelan > Sertifikat CA (kamera tablet butuh https)."
 echo "  Status: systemctl status spbe-edge spbe-web spbe-tls agen-lokasi"

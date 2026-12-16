@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "PERTA PAS SPBE Gate",
+    "shortName": "SPBE Gate",
     "description": "Gate otomatis SPBE: plat, tag RFID, wajah awak, dokumen"
   },
   "notFound": {
@@ -33,12 +34,25 @@
     "database": "Database",
     "faceCamera": "Kamera wajah",
     "ioModule": "Palang & loop",
+    "plateCamera": "Kamera plat",
+    "rfidReader": "RFID",
+    "cloud": "Cloud",
+    "unsent": "{count} data belum terkirim",
     "wib": "WIB",
     "noSite": "Belum aktivasi",
     "app": "SPBE Gate",
     "fold": "Ciutkan menu",
     "unfold": "Lebarkan menu",
+    "menu": "Menu",
+    "closeMenu": "Tutup menu",
     "down": "terputus",
+    "downWhich": "terputus: {codes}",
+    "someDown": "Ada perangkat terputus, lihat menu",
+    "simulated": "simulasi",
+    "showPin": "Lihat PIN",
+    "hidePin": "Sembunyikan PIN",
+    "version": "Versi {version}",
+    "toTop": "Kembali ke atas",
     "groups": {
       "operations": "Operasional",
       "identify": "Identifikasi",
@@ -51,8 +65,7 @@
       "gate": "Gate",
       "process": "Proses",
       "logbook": "Logbook",
-      "check": "Uji Face ID",
-      "register": "Daftar Face ID Driver",
+      "faceId": "Face ID",
       "plate": "Plat",
       "companies": "Perusahaan",
       "vehicles": "Kendaraan",
@@ -61,15 +74,63 @@
       "tank": "Skid tank",
       "truck": "Truk agen",
       "gateLive": "Gate langsung",
-      "devGrants": "Hak Akses",
-      "devRoles": "Peran",
+      "devAccess": "Peran & Akses",
+      "devDevices": "Perangkat",
       "devPcs": "Aktivasi PC",
       "devGateSettings": "Setelan Gate"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
     "toLight": "Mode terang",
-    "maker": "PERTA PAS"
+    "maker": "PERTA PAS",
+    "off": "Nonaktif"
+  },
+  "features": {
+    "gate": "Gate",
+    "gate-langsung": "Gate langsung",
+    "proses": "Proses",
+    "logbook": "Logbook",
+    "skid-tank": "Skid tank",
+    "truk-agen": "Truk agen",
+    "uji-wajah": "Uji Face ID",
+    "daftar-wajah": "Daftar Face ID Driver",
+    "plat": "Plat",
+    "perusahaan": "Perusahaan",
+    "kendaraan": "Kendaraan",
+    "dokumen": "Dokumen",
+    "petugas": "Petugas",
+    "hak-akses": "Hak Akses",
+    "peran": "Peran",
+    "tag-rfid": "Tag RFID",
+    "reader-rfid": "Reader RFID",
+    "kamera-anpr": "Kamera ANPR",
+    "setelan-gate": "Setelan Gate",
+    "aktivasi-pc": "Aktivasi PC"
+  },
+  "faceIdPage": {
+    "title": "Face ID",
+    "subtitle": "Uji pengenalan wajah driver, dan daftarkan wajah driver baru",
+    "tabs": {
+      "uji": "Uji",
+      "daftar": "Daftar"
+    }
+  },
+  "accessPage": {
+    "title": "Peran & Akses",
+    "subtitle": "Role akun, hak tiap role, dan halaman yang dimatikan",
+    "tabs": {
+      "peran": "Peran",
+      "hakAkses": "Hak Akses",
+      "halaman": "Halaman"
+    }
+  },
+  "devicesPage": {
+    "title": "Perangkat",
+    "subtitle": "Reader RFID dan kamera ANPR yang dipakai edge",
+    "tabs": {
+      "rfid": "Reader RFID",
+      "anpr": "Kamera ANPR"
+    }
   },
   "camera": {
     "camera": "Kamera",
@@ -77,12 +138,11 @@
     "lane": "Lane {lane}",
     "off": "Kamera dimatikan",
     "missing": "Kamera wajah tidak ditemukan",
+    "deviceOff": "Kamera perangkat ini mati, tekan Nyalakan kamera",
+    "flip": "Ganti kamera",
+    "ready": "Siap",
     "turnOff": "Matikan kamera",
-    "turnOn": "Nyalakan kamera",
-    "tabletInsecure": "Kamera tablet butuh alamat https. Buka aplikasi lewat https://(alamat PC):8443/ setelah sertifikat dipasang (lihat http://(alamat PC):8009/).",
-    "tabletDenied": "Izin kamera ditolak. Izinkan kamera untuk situs ini di setelan Chrome, lalu muat ulang halaman.",
-    "tabletMissing": "Kamera depan tablet tidak ditemukan.",
-    "tabletFailed": "Kamera tablet tidak bisa dibuka. Tutup aplikasi lain yang memakai kamera, lalu muat ulang halaman."
+    "turnOn": "Nyalakan kamera"
   },
   "signature": {
     "clear": "Hapus tanda tangan"
@@ -119,6 +179,8 @@
     "name": "Nama petugas",
     "role": "Peran",
     "pin": "PIN (4–8 angka)",
+    "pinAgain": "Ulangi PIN",
+    "pinMismatch": "PIN tidak sama",
     "saving": "Menyimpan…",
     "save": "Simpan petugas",
     "saved": "{name} terdaftar dengan kode {code}",
@@ -221,7 +283,7 @@
     "subtitle": "Pemeriksaan tambahan di luar gate. Mati: gate hanya mencatat siapa lewat dan jam berapa",
     "doc_check": {
       "label": "Cek dokumen SPA / LO",
-      "hint": "Kendaraan harus punya dokumen aktif untuk masuk. Menampilkan menu Dokumen."
+      "hint": "Kendaraan harus punya dokumen aktif untuk masuk. Mati: halaman Dokumen disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API."
     },
     "cargo_check": {
       "label": "Cek muatan di checklist",
@@ -229,7 +291,7 @@
     },
     "exit_check": {
       "label": "Cek keluar (bongkar, QC, jumlah)",
-      "hint": "Gate keluar menunggu data bongkar atau QC dan jumlah GR/GI. Menampilkan menu Proses."
+      "hint": "Gate keluar menunggu data bongkar atau QC dan jumlah GR/GI. Mati: halaman Proses disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API."
     },
     "kir_check": {
       "label": "Cek masa berlaku KIR",
@@ -241,12 +303,19 @@
     },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
-      "hint": "Menampilkan menu Gate langsung (gate tanpa tombol simulasi). Biarkan mati selama demo; menu Gate tetap memakai simulasi."
+      "hint": "Membuka halaman Gate langsung (gate tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate tetap memakai simulasi."
     },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
     "saving": "Menyimpan…",
-    "saved": "Setelan gate disimpan"
+    "saved": "Setelan gate disimpan",
+    "pages": {
+      "title": "Halaman",
+      "hint": "Halaman yang dimatikan ditutup untuk semua role kecuali Developer, termasuk lewat alamatnya langsung dan API-nya. Developer tetap melihatnya dengan tanda Nonaktif.",
+      "locked": "Mengikuti setelan \"{setting}\" di atas.",
+      "save": "Simpan halaman",
+      "saved": "Setelan halaman disimpan"
+    }
   },
   "companyKind": {
     "TRANSPORTER": "Transportir",
@@ -309,7 +378,20 @@
     "NO_FACE_CAMERA": "Kamera wajah tidak ditemukan",
     "CAMERA_OFF": "Kamera wajah sedang dimatikan, nyalakan dulu",
     "CAMERA_NOT_SWITCHABLE": "Kamera ini tidak bisa dimatikan",
+    "CAMERA_NEEDS_HTTPS": "Kamera perangkat butuh HTTPS: buka aplikasi lewat https://(alamat PC):8443/ setelah sertifikat dipasang (lihat http://(alamat PC):8009/); laptop dev: izinkan alamat ini di chrome://flags (lihat README)",
+    "CAMERA_DENIED": "Izin kamera ditolak browser, izinkan kamera untuk situs ini",
+    "CAMERA_NOT_FOUND": "Kamera tidak ditemukan di perangkat ini",
+    "CAMERA_BUSY": "Kamera sedang dipakai aplikasi lain di perangkat ini",
+    "CAMERA_FAILED": "Kamera perangkat gagal dibuka",
+    "CAMERA_IN_USE": "Kamera lajur ini sedang dipakai perangkat lain",
+    "NOT_TABLET_CAMERA": "Lajur ini memakai kamera gate, bukan kamera perangkat",
+    "BAD_FRAME": "Gambar kamera tidak terbaca",
+    "FRAME_TOO_BIG": "Gambar kamera terlalu besar",
     "FACE_DRAFT_GONE": "Wajah yang diambil sudah tidak berlaku (lewat 10 menit), ambil wajah lagi",
+    "NO_TURN": "Kepala tidak menoleh seperti diminta, ulangi dan ikuti arah panah",
+    "WRONG_TURN": "Arah toleh salah, ulangi dan ikuti arah panah",
+    "NOT_SAME_FACE": "Wajah yang menoleh bukan wajah yang difoto",
+    "CAPTURE_BUSY": "Kamera ini sedang mengambil wajah, tunggu sampai selesai",
     "CREW_NOT_FOUND": "Crew tidak ditemukan",
     "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
     "TEMPLATE_KEY_MISMATCH": "Kunci template wajah tidak cocok (FACE_TEMPLATE_KEY)",
@@ -318,7 +400,7 @@
     "NOT_SIGNED_IN": "Silakan masuk dulu",
     "NOT_ALLOWED": "Peran Anda tidak boleh melakukan ini",
     "WRONG_PIN": "Kode petugas atau PIN salah",
-    "TOO_MANY_TRIES": "Terlalu banyak percobaan salah, tunggu 5 menit",
+    "TOO_MANY_TRIES": "Terlalu banyak percobaan salah, tunggu 1 menit",
     "STAFF_NOT_FOUND": "Petugas tidak ditemukan",
     "STAFF_IS_YOU": "Anda tidak bisa menonaktifkan akun sendiri",
     "UNKNOWN_SOURCE": "Sumber kamera/video tidak dikenal",
@@ -383,7 +465,13 @@
     "AGEN_DOWN": "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
-    "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi."
+    "ACTIVATION_BUSY_RETRY": "Aktivasi sedang berjalan atau terlalu sering dicoba. Tunggu sebentar, lalu coba lagi.",
+    "UNKNOWN_CAMERA": "Kamera ANPR tidak ditemukan; simpan kameranya dulu",
+    "RFID_READER_NOT_FOUND": "Reader tidak ditemukan",
+    "NO_SIM_READER": "Reader simulasi tidak berjalan; aktifkan dan tunggu beberapa detik",
+    "ANPR_CAMERA_NOT_FOUND": "Kamera ANPR tidak ditemukan",
+    "LANE_HAS_CAMERA": "Lajur ini sudah punya kamera ANPR",
+    "DETECTING": "Mendeteksi..."
   },
   "check": {
     "title": "Uji Face ID Driver",
@@ -399,13 +487,20 @@
     "title": "Daftar Face ID Driver",
     "subtitle": "Wajah dulu, lalu data crew",
     "saved": "{name} ({code}) terdaftar dengan {count} foto wajah",
-    "look": "Lihat lurus ke kamera, foto diambil otomatis…",
+    "look": "Ikuti petunjuk di lingkaran wajah, foto diambil otomatis…",
     "faceReady": "Wajah siap. Lanjut isi data crew.",
     "faceStep": "1. Ambil wajah",
-    "faceReadyChip": "Wajah siap · {count} foto",
+    "faceReadyChip": "Pengambilan wajah selesai",
     "consent": "Crew menyetujui pengambilan dan pemrosesan data biometrik wajah (UU 27/2022 PDP).",
     "retake": "Ulangi ambil wajah",
     "capturing": "Mengambil wajah…",
+    "guide": {
+      "idle": "Posisikan wajah di dalam lingkaran",
+      "FRONT": "Lihat lurus ke kamera",
+      "LEFT": "Toleh pelan ke kiri",
+      "RIGHT": "Toleh pelan ke kanan",
+      "progress": "Kemajuan ambil wajah"
+    },
     "capture": "Ambil wajah",
     "crewStep": "2. Data crew",
     "crewStepHint": "Ambil wajah dulu, lalu isi data crew di sini.",
@@ -441,25 +536,14 @@
     "removeCrewAlsoFace": "Data wajahnya ikut dihapus.",
     "crewRemoved": "Crew {name} dihapus",
     "enrolled": "Wajah {name} terdaftar",
-    "enrollLook": "{name}: lihat lurus ke kamera wajah, foto diambil otomatis…",
-    "editLicense": "Ubah SIM",
-    "licenseTitle": "SIM {name}",
-    "licenseHint": "Gate menahan awak yang SIM-nya lewat tanggal berlaku (bisa diizinkan dengan alasan). Kosongkan bila belum ada.",
-    "licenseNo": "Nomor SIM",
-    "licenseUntil": "SIM berlaku sampai",
-    "saveLicense": "Simpan SIM",
-    "licenseSaved": "SIM {name} disimpan",
-    "noLicense": "Belum diisi",
-    "licenseValid": "s.d. {day}",
-    "licenseExpired": "Habis {day}",
+    "enrollLook": "{name}: ikuti petunjuk di lingkaran wajah, foto diambil otomatis…",
     "col": {
       "code": "Kode",
       "name": "Nama",
       "role": "Peran",
       "company": "Perusahaan",
       "consent": "Izin biometrik",
-      "face": "Wajah",
-      "license": "SIM"
+      "face": "Wajah"
     }
   },
   "plate": {
@@ -513,6 +597,13 @@
     "confirmRemove": "Hapus perusahaan {name}?",
     "removeHint": "Hanya bisa dihapus bila tidak punya kendaraan, crew, atau dokumen aktif.",
     "removed": "Perusahaan {name} dihapus",
+    "detailVehicles": "Kendaraan ({count})",
+    "detailCrews": "Crew ({count})",
+    "detailNoVehicles": "Belum ada kendaraan.",
+    "detailNoCrews": "Belum ada crew.",
+    "detailDocuments": "{count} dokumen aktif",
+    "close": "Tutup",
+    "blocked": "Diblokir",
     "col": {
       "code": "Kode",
       "name": "Nama",
@@ -525,10 +616,15 @@
   "vehicles": {
     "title": "Kendaraan",
     "subtitle": "Plat nomor dan tag RFID",
-    "savedWithTag": "{plate} terdaftar dengan tag RFID {epc}",
-    "savedNoTag": "{plate} terdaftar, tag RFID belum diisi",
+    "tabs": {
+      "list": "Kendaraan",
+      "tag": "Tag RFID"
+    },
+    "savedNoTag": "{plate} terdaftar. Pasang tag RFID-nya lewat menu baris, Pasang tag.",
+    "savedTagNext": "{plate} terdaftar. Pasang tag RFID-nya sekarang, atau pilih Nanti saja.",
+    "tagLater": "Nanti saja",
     "addTitle": "Tambah kendaraan",
-    "addHint": "Plat boleh ditulis bebas (mis. b9123kxa), disimpan dalam format plat Indonesia. Kode tag RFID boleh dikosongkan dan diisi nanti.",
+    "addHint": "Plat boleh ditulis bebas (mis. b9123kxa), disimpan dalam format plat Indonesia. Kapasitas boleh kosong. Setelah disimpan, langsung lanjut pasang tag RFID (bisa dilewati).",
     "platePlaceholder": "Nomor plat, mis. B 9123 KXA",
     "plate": "Nomor plat",
     "type": "Jenis kendaraan",
@@ -544,10 +640,13 @@
     "noTag": "Belum ada tag RFID",
     "blocked": "Diblokir",
     "changeTag": "Ganti tag",
-    "setTag": "Isi tag",
+    "setTag": "Pasang tag",
     "remove": "Hapus",
     "tagTitleChange": "Ganti tag RFID {plate}",
-    "tagTitleSet": "Isi tag RFID {plate}",
+    "tagTitleSet": "Pasang tag RFID {plate}",
+    "tagHint": "Tempel tag di depan reader meja lalu pilih Pakai, atau scan dengan reader USB ke kolom kode.",
+    "tagReads": "Tag di depan reader",
+    "useTag": "Pakai",
     "tagReplaced": "Tag lama dicabut dan tidak dikenali gate lagi.",
     "saveTag": "Simpan tag",
     "tagSaved": "Tag RFID {plate} disimpan",
@@ -569,9 +668,9 @@
     "kirUntil": "s.d. {day}",
     "kirExpired": "Habis {day}",
     "loseTag": "Tag hilang",
-    "tagLostBadge": "Tag hilang, isi tag baru",
+    "tagLostBadge": "Tag hilang, pasang tag baru",
     "confirmLoseTag": "Tag RFID {plate} hilang?",
-    "loseTagHint": "Tag ini tidak dikenali gate lagi. Isi tag baru sesudahnya.",
+    "loseTagHint": "Tag ini tidak dikenali gate lagi. Pasang tag baru sesudahnya.",
     "tagLost": "Tag RFID {plate} ditandai hilang",
     "col": {
       "plate": "Plat",
@@ -659,7 +758,7 @@
     "manual": "Izin manual",
     "minutes": "{m} mnt",
     "hours": "{h} j {m} mnt",
-    "stepsOf": "Langkah {plate}",
+    "stepsOf": "Riwayat {plate}",
     "noSteps": "Belum ada langkah tercatat.",
     "unknownVehicle": "Kendaraan tidak dikenal",
     "laneIn": "Masuk {lane}",
@@ -678,7 +777,7 @@
       "ABANDONED": "Mundur",
       "AT_GATE": "Masih di gate"
     },
-    "steps": "Langkah",
+    "steps": "Riwayat",
     "close": "Tutup",
     "state": {
       "IDLE": "Selesai",
@@ -909,6 +1008,13 @@
     "next": "Halaman berikutnya",
     "noMatch": "Tidak ada yang cocok dengan “{query}”."
   },
+  "calendar": {
+    "pick": "Pilih tanggal",
+    "prevMonth": "Bulan sebelumnya",
+    "nextMonth": "Bulan berikutnya",
+    "today": "Hari ini",
+    "clear": "Kosongkan"
+  },
   "load": {
     "tank": {
       "title": "Skid tank",
@@ -956,5 +1062,132 @@
     "save": "Simpan PIN",
     "saving": "Menyimpan…",
     "saved": "PIN diganti. Pakai PIN baru saat masuk berikutnya."
+  },
+  "rfidReaders": {
+    "title": "Reader RFID",
+    "subtitle": "Reader UHF di gate dan meja pendaftaran; perubahan dipakai edge dalam beberapa detik",
+    "listTitle": "Reader",
+    "count": "{count} reader",
+    "empty": "Belum ada reader. Tambah reader pertama.",
+    "addTitle": "Tambah reader",
+    "editTitle": "Ubah {code}",
+    "formHint": "Reader dalam mode TCP Server + Active. Antena tanpa lajur menjadi meja pendaftaran: tag di sana tidak memicu gate.",
+    "name": "Nama",
+    "namePlaceholder": "mis. Reader gate masuk",
+    "driver": "Driver",
+    "drivers": {
+      "uhf_tcp": "UHF TCP (reader gate)",
+      "sim": "Simulasi (tanpa alat)"
+    },
+    "host": "Alamat IP",
+    "port": "Port",
+    "enabled": "Aktif (edge menyambungkan reader ini)",
+    "antennas": "Antena",
+    "antenna": "Antena",
+    "lane": "Lajur",
+    "desk": "Meja pendaftaran",
+    "minRssi": "RSSI minimal (dBm)",
+    "addAntenna": "Tambah antena",
+    "removeAntenna": "Hapus antena {n}",
+    "repeated": "Antena {list} diisi lebih dari sekali",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "{code} disimpan",
+    "edit": "Ubah",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus {code}?",
+    "removeHint": "Edge memutus reader ini dalam beberapa detik.",
+    "removed": "{code} dihapus",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "address": "Alamat",
+      "status": "Status",
+      "antennas": "Antena"
+    },
+    "status": {
+      "connected": "Tersambung",
+      "off": "Nonaktif",
+      "starting": "Menyambung…",
+      "error": "Terputus: {error}"
+    },
+    "antennaTo": "Ant {n} → {to}",
+    "liveTitle": "Tag terbaca langsung",
+    "reader": "Reader",
+    "simTitle": "Uji tag (reader simulasi)",
+    "simEpc": "EPC tag",
+    "simSend": "Tempel tag"
+  },
+  "rfidTags": {
+    "title": "Tag RFID",
+    "subtitle": "Tempel tag di depan reader, lalu daftarkan ke kendaraan",
+    "reader": "Reader",
+    "noReader": "Belum ada reader aktif. Developer menambahkannya di menu Perangkat, Reader RFID.",
+    "pick": "Pilih kendaraan",
+    "register": "Daftar",
+    "registered": "Tag {epc} didaftarkan ke {plate}",
+    "lookupTitle": "Cek tag",
+    "lookupHint": "Tempel tag di reader meja (mode keyboard) atau ketik kodenya untuk melihat kendaraannya.",
+    "lookupLabel": "Kode tag (EPC)",
+    "notRegistered": "Tag ini belum terdaftar ke kendaraan mana pun.",
+    "readsTitle": "Tag di depan reader"
+  },
+  "rfidReads": {
+    "epc": "EPC",
+    "antenna": "Antena",
+    "rssi": "RSSI",
+    "count": "Jumlah",
+    "last": "Terakhir",
+    "ago": "{s} dtk lalu",
+    "empty": "Belum ada tag terbaca dalam 30 detik terakhir."
+  },
+  "anprCameras": {
+    "title": "Kamera ANPR",
+    "subtitle": "CCTV pembaca plat, satu per lajur; perubahan dipakai edge dalam beberapa detik",
+    "listTitle": "Kamera",
+    "count": "{count} kamera",
+    "empty": "Belum ada kamera. Tambah kamera pertama.",
+    "addTitle": "Tambah kamera",
+    "editTitle": "Ubah {code}",
+    "formHint": "CCTV Hikvision lewat RTSP. Password disimpan terenkripsi oleh edge dan tidak pernah ditampilkan lagi.",
+    "name": "Nama",
+    "namePlaceholder": "mis. Kamera plat gate masuk",
+    "lane": "Lajur",
+    "host": "Alamat IP",
+    "port": "Port RTSP",
+    "channel": "Stream",
+    "channels": {
+      "101": "Stream utama (101)",
+      "102": "Sub stream (102)"
+    },
+    "username": "Username",
+    "password": "Password",
+    "passwordKeep": "Password (kosong = tetap; wajib diisi lagi bila alamat diubah)",
+    "enabled": "Aktif (edge membaca kamera ini)",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "{code} disimpan",
+    "edit": "Ubah",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus {code}?",
+    "removeHint": "Edge menutup stream ini dalam beberapa detik; lajurnya kembali ke kamera di config.",
+    "removed": "{code} dihapus",
+    "col": {
+      "code": "Kode",
+      "name": "Nama",
+      "lane": "Lajur",
+      "address": "Alamat",
+      "status": "Status"
+    },
+    "status": {
+      "off": "Nonaktif",
+      "noPassword": "Belum ada password",
+      "live": "Tersambung",
+      "down": "Tidak ada gambar"
+    },
+    "camera": "Kamera",
+    "previewTitle": "Tampilan langsung",
+    "previewEmpty": "Menunggu gambar dari kamera…",
+    "previewHint": "Plat yang terbaca tampil di halaman Plat."
   }
 }

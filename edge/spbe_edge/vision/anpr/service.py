@@ -5,11 +5,12 @@ the plate published on `anpr` for that pass."""
 import asyncio
 import logging
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
-from spbe_edge.config import LaneConfig, Settings
+from spbe_edge.config import CameraConfig, LaneConfig, Settings
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.topics import ANPR, STATE, AnprRead
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
@@ -26,6 +27,7 @@ class AnprService:
     cameras: CameraRegistry
     bus: Bus
     clock: Clock
+    camera_for: Callable[[LaneConfig], CameraConfig] = lambda lane: lane.anpr_camera
 
     async def run(self) -> None:
         """Read every lane's plate as its vehicles come, until cancelled."""
@@ -42,7 +44,7 @@ class AnprService:
                     await self._read(lane, snap.attempt_id)
 
     async def _read(self, lane: LaneConfig, attempt_id: uuid.UUID | None) -> None:
-        camera = self.cameras.get(lane.anpr_camera)
+        camera = self.cameras.get(self.camera_for(lane))
         try:
             r = await read_plate(camera, self.detector, self.ocr, self.cfg.anpr)
         except Exception:  # a camera away: the tag still decides, flagged ANPR_MISS

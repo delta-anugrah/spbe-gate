@@ -97,10 +97,11 @@ export const VIEWS = [
     ),
   },
   {
-    id: "check",
+    id: "faceId",
     href: "/",
     group: "identify",
     feature: "uji-wajah",
+    also: ["daftar-wajah"],
     icon: (
       <>
         <path d="M3 8V6a3 3 0 0 1 3-3h2" />
@@ -109,19 +110,6 @@ export const VIEWS = [
         <path d="M8 21H6a3 3 0 0 1-3-3v-2" />
         <path d="M9 9.5v1M15 9.5v1" />
         <path d="M9 15.5c1.7 1.3 4.3 1.3 6 0" />
-      </>
-    ),
-  },
-  {
-    id: "register",
-    href: "/daftar",
-    group: "identify",
-    feature: "daftar-wajah",
-    icon: (
-      <>
-        <circle cx="9" cy="8" r="4" />
-        <path d="M2 21v-1a7 7 0 0 1 14 0v1" />
-        <path d="M19 8v6M16 11h6" />
       </>
     ),
   },
@@ -156,6 +144,7 @@ export const VIEWS = [
     href: "/kendaraan",
     group: "master",
     feature: "kendaraan",
+    also: ["tag-rfid"],
     icon: (
       <>
         <path d="M2 6h12v10H2z" />
@@ -192,10 +181,11 @@ export const VIEWS = [
     ),
   },
   {
-    id: "devGrants",
-    href: "/developer/hak-akses",
+    id: "devAccess",
+    href: "/developer/peran-akses",
     group: "developer",
-    feature: "hak-akses",
+    feature: "peran",
+    also: ["hak-akses"],
     icon: (
       <>
         <rect x="4" y="10" width="16" height="11" rx="2" />
@@ -204,15 +194,15 @@ export const VIEWS = [
     ),
   },
   {
-    id: "devRoles",
-    href: "/developer/peran",
+    id: "devDevices",
+    href: "/developer/perangkat",
     group: "developer",
-    feature: "peran",
+    feature: "reader-rfid",
+    also: ["kamera-anpr"],
     icon: (
       <>
-        <circle cx="9" cy="8" r="3.5" />
-        <path d="M2 21v-1a7 7 0 0 1 14 0v1" />
-        <path d="M17 6.5l1.2 1.3 2.3-2.6" />
+        <rect x="3" y="8" width="18" height="10" rx="2" />
+        <path d="M8 8V5M16 8V5M7 13h3" />
       </>
     ),
   },
@@ -246,19 +236,32 @@ export const VIEWS = [
   href: string;
   group: Group;
   feature: string;
+  also?: readonly string[]; // the other features merged into this page, each a tab there
   icon: ReactNode;
 }[];
 
 export type View = (typeof VIEWS)[number]["id"];
 
-/** Whether the staff's role holds the page's feature, as access.ts's allowed() counts it: a Developer holds all, others never a developerOnly one. A feature whose gate switch is off is left out for everyone. */
-export function mayOpen(
-  me: Pick<Me, "role" | "grants"> & { switches?: Me["switches"] },
-  view: { feature: string },
+type Who = Pick<Me, "role" | "grants" | "disabled">;
+
+/** Whether the staff's role holds this feature, as access.ts's allowed() counts it: a Developer holds all but one off by its gate switch (a page switched off too), others never a developerOnly or switched-off one. */
+function holds(me: Who, code: string): boolean {
+  const off = me.disabled.includes(code);
+  if (me.role === "DEVELOPER") return !off || SWITCHED[code] === undefined;
+  if (off) return false;
+  const developerOnly = FEATURES.find((feature) => feature.code === code)?.developerOnly;
+  return !developerOnly && me.grants[code] !== undefined;
+}
+
+/** Whether the staff may open the page: it holds any of the page's features (a merged page shows a tab per feature held). */
+export function mayOpen(me: Who, view: { feature: string; also?: readonly string[] }): boolean {
+  return [view.feature, ...(view.also ?? [])].some((code) => holds(me, code));
+}
+
+/** A page is off (the sidebar's Nonaktif) when every feature it holds is switched off. */
+export function viewOff(
+  me: Pick<Me, "disabled">,
+  view: { feature: string; also?: readonly string[] },
 ): boolean {
-  const gate = SWITCHED[view.feature];
-  if (gate !== undefined && me.switches?.[gate] !== true) return false;
-  if (me.role === "DEVELOPER") return true;
-  const developerOnly = FEATURES.find((feature) => feature.code === view.feature)?.developerOnly;
-  return !developerOnly && me.grants[view.feature] !== undefined;
+  return [view.feature, ...(view.also ?? [])].every((code) => me.disabled.includes(code));
 }

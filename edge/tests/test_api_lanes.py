@@ -115,10 +115,14 @@ async def gate(
 
 
 async def enroll(gate: Gate, code: str) -> None:
+    """The crew's face from uploaded photos (lossless PNG: the scripted models read their tag)."""
     async with gate.db() as s:
         crew_id = await s.scalar(select(m.Crew.id).where(m.Crew.code == code))
-    gate.camera.play(faces(6))
-    assert (await gate.http.post(f"/api/crews/{crew_id}/enroll")).status_code == 200
+    files = [
+        ("photos", (f"{i}.png", cv2.imencode(".png", img)[1].tobytes(), "image/png"))
+        for i, img in enumerate(faces(3))
+    ]
+    assert (await gate.http.post(f"/api/crews/{crew_id}/enroll", files=files)).status_code == 200
 
 
 async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate: Gate) -> None:

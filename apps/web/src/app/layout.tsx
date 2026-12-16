@@ -1,3 +1,4 @@
+import { loadProcessLoggerConfigOrDefaults } from "@spbe-gate/core";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
@@ -6,6 +7,7 @@ import { connection } from "next/server";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { ErrorReporter } from "@/components/error-reporter";
+import { Splash } from "@/components/splash";
 import { FOLDED, SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { THEME_COOKIE, themeOf } from "@/lib/theme";
 import { failLayoutOnTestSwitch } from "@/platform/test-only";
@@ -20,6 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   await connection();
   await failLayoutOnTestSwitch();
   const locale = await getLocale();
+  const t = await getTranslations("meta");
   const jar = await cookies();
   const folded = jar.get(SIDEBAR_COOKIE)?.value === FOLDED;
   const theme = themeOf(jar.get(THEME_COOKIE)?.value);
@@ -28,8 +31,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       lang={locale}
       data-sidebar={folded ? FOLDED : undefined}
       data-theme={theme === "system" ? undefined : theme}
+      // APP_VERSION at run time: the PC's installer sets it after `next build` (deploy/pc-spbe/install.sh)
+      data-version={loadProcessLoggerConfigOrDefaults().config.release.split("+")[0]}
     >
       <body className="antialiased">
+        <Splash title={t("title")} />
         <ErrorReporter />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>

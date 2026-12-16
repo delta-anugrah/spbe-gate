@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useModal } from "@/components/modal";
 import { edge, type RoleRow } from "@/lib/api";
 import { useBusy } from "@/lib/use-busy";
+import type { NoticeText } from "@/components/notice";
 
 export const NAME_MIN = 3; // the server's rule too (server/roles.ts)
 
@@ -19,7 +20,7 @@ export interface RoleActions {
 /** Rename a role, or delete a made one no account holds (the server refuses it otherwise and says why). */
 export function useRoleActions(
   reload: () => Promise<void>,
-  onNotice: (text: string | null) => void,
+  onNotice: (text: NoticeText) => void,
 ): RoleActions {
   const t = useTranslations("rolesPage");
   const { confirm, prompt, modal } = useModal();

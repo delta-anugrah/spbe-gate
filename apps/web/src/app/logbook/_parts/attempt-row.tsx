@@ -11,6 +11,7 @@ import { useTable } from "@/lib/use-table";
 import { ATTEMPT_COLUMNS } from "./log-columns";
 import type { Shown } from "./steps-dialog";
 import { ATTEMPT_VALUE, attemptText } from "./visit";
+import { rowOpen } from "@/lib/row-open";
 
 const TONE: Record<string, string> = { PASSED: "ok", REJECTED: "bad", ABANDONED: "warn" };
 
@@ -34,7 +35,7 @@ function AttemptRow({ attempt, onSteps }: { attempt: LogAttempt; onSteps: () => 
   const t = useTranslations("logbook");
   const lane = { lane: attempt.lane };
   return (
-    <tr>
+    <tr {...rowOpen(onSteps)}>
       <td className="nowrap">
         <b>{timeOf(attempt.started_at)}</b>
       </td>

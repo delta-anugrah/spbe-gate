@@ -1,5 +1,8 @@
 import type { InputHTMLAttributes } from "react";
 
+export { DateInput } from "./date-input";
+export { Select } from "./select";
+
 type Base = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">;
 
 interface ValueProps extends Base {

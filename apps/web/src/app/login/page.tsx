@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { FormPanel } from "@/components/form-panel";
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText } from "@/components/notice";
+import { PinInput } from "@/components/pin-input";
 import { edge } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
@@ -37,10 +38,8 @@ function LoginFields({ busy }: { busy: boolean }) {
         aria-label={t("code")}
         required
       />
-      <input
-        type="password"
+      <PinInput
         name="pin"
-        inputMode="numeric"
         autoComplete="off"
         placeholder={t("pin")}
         aria-label={t("pin")}
@@ -60,7 +59,7 @@ export default function LoginPage() {
   const t = useTranslations("login");
   const shell = useTranslations("shell");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const { saving, submit } = useSubmit((e) => setNotice(errorText(e)));
   const [leaving, setLeaving] = useState(false); // signed in: the button stays off while the next page loads
   const signIn = (form: HTMLFormElement) =>

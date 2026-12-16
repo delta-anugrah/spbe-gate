@@ -12,6 +12,20 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pg"],
   // dev only: Next blocks its dev scripts on another host name, so 127.0.0.1 never hydrated (Abel 2026-12-08)
   allowedDevOrigins: ["127.0.0.1"],
+  // pages merged into tabbed ones (2026-12-16): old links and bookmarks open their tab; run before the proxy
+  redirects: () =>
+    Promise.resolve(
+      (
+        [
+          ["/daftar", "/?tab=daftar"],
+          ["/tag-rfid", "/kendaraan?tab=tag"],
+          ["/developer/peran", "/developer/peran-akses?tab=peran"],
+          ["/developer/hak-akses", "/developer/peran-akses?tab=hak-akses"],
+          ["/developer/reader-rfid", "/developer/perangkat?tab=rfid"],
+          ["/developer/kamera-anpr", "/developer/perangkat?tab=anpr"],
+        ] as const
+      ).map(([source, destination]) => ({ source, destination, permanent: false })),
+    ),
   experimental: {
     // dev only: a stale cache from an earlier run told every browser tab to reload, over and over (Abel 2026-12-08)
     turbopackFileSystemCacheForDev: false,

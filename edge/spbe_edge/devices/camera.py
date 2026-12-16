@@ -17,7 +17,7 @@ import numpy as np
 from spbe_edge.config import CameraConfig
 from spbe_edge.devices.base import FrameSource, Image, sample
 from spbe_edge.devices.file_source import FileSource
-from spbe_edge.devices.tablet import TabletSource
+from spbe_edge.devices.pushed_source import PushedSource
 
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv"}
 # unread this long, the webcam is closed: its light goes off and other apps can use it
@@ -38,6 +38,9 @@ def _open(src: int | str) -> Capture:
     if isinstance(src, int) and sys.platform == "win32":
         # the default MSMF backend takes seconds to open a webcam
         return cv2.VideoCapture(src, cv2.CAP_DSHOW)
+    if isinstance(src, str) and src.startswith("rtsp://"):
+        # FFmpeg only: another backend's failure message prints the URL, its password included
+        return cv2.VideoCapture(src, cv2.CAP_FFMPEG)
     return cv2.VideoCapture(src)
 
 
@@ -88,7 +91,7 @@ class CaptureSource:
 
     def start(self) -> None:
         self._stop.clear()
-        self._thread = threading.Thread(target=self._run, name=f"camera-{self.src}", daemon=True)
+        self._thread = threading.Thread(target=self._run, name="camera", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:
@@ -162,10 +165,10 @@ def open_camera(cfg: CameraConfig) -> FrameSource:
         if path.suffix.lower() in VIDEO_SUFFIXES:  # a test video: waits for the play button
             return CaptureSource(str(path), realtime=True, playing=False)
         return FileSource(path)
-    if cfg.driver == "tablet":
-        return TabletSource()
     if cfg.driver == "webcam":
         return CaptureSource(int(cfg.url), idle_s=WEBCAM_IDLE_S)
+    if cfg.driver == "tablet":  # the tablet pushes its own camera's frames
+        return PushedSource()
     return CaptureSource(cfg.url)
 
 
@@ -185,6 +188,16 @@ class CameraRegistry:
                 source.start()
             self._sources[key] = source
         return self._sources[key]
+
+    def peek(self, cfg: CameraConfig) -> FrameSource | None:
+        """The camera's source if something opened it already; never opens one (health)."""
+        return self._sources.get((cfg.driver, cfg.url))
+
+    def drop(self, cfg: CameraConfig) -> None:
+        """Close a camera no lane uses any more (its address changed on the Kamera ANPR page)."""
+        source = self._sources.pop((cfg.driver, cfg.url), None)
+        if isinstance(source, CaptureSource):
+            source.stop()
 
     def stop(self) -> None:
         for source in self._sources.values():

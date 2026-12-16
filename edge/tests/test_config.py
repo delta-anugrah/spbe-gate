@@ -25,6 +25,23 @@ def test_example_config_loads() -> None:
     assert cfg.timeouts.barrier_pulse_ms == 500
 
 
+def test_a_config_from_before_the_reader_rfid_page_still_loads(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    data = example()
+    data["lanes"][0]["rfid"] = {"reader": "ur4-1", "antenna": 1, "min_rssi": -65}
+    data["devices"]["rfid_readers"] = [
+        {"id": "ur4-1", "driver": "chainway_ur4", "host": "10.10.1.5", "port": 8888}
+    ]
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    cfg = load_config(path)
+
+    assert [lane.id for lane in cfg.lanes] == ["IN-1", "OUT-1"]  # the RFID part is ignored
+    assert "Reader RFID page" in caplog.text
+
+
 def test_env_overrides_single_yaml_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SPBE_DB__URL", "postgresql+asyncpg://u:p@db:5432/spbe_edge")
     monkeypatch.setenv("SPBE_SITE__ENFORCEMENT", "block")
@@ -62,24 +79,11 @@ def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
         ),
         pytest.param(lambda c: c.update(lanes=[]), "lanes", id="no-lanes"),
         pytest.param(
-            lambda c: c["lanes"][0]["rfid"].update(reader="ur4-9"),
-            "rfid reader 'ur4-9'",
-            id="unknown-reader",
-        ),
-        pytest.param(
             lambda c: c["lanes"][0]["io"].update(module="io-9"),
             "io module 'io-9'",
             id="unknown-io-module",
         ),
         pytest.param(lambda c: c["lanes"][1].update(id="IN-1"), "lane id", id="duplicate-lane-id"),
-        pytest.param(
-            lambda c: c["devices"]["rfid_readers"].append(dict(c["devices"]["rfid_readers"][0])),
-            "rfid reader id",
-            id="duplicate-reader-id",
-        ),
-        pytest.param(
-            lambda c: c["lanes"][1]["rfid"].update(antenna=1), "antenna", id="two-lanes-one-antenna"
-        ),
         pytest.param(
             lambda c: c["lanes"][1]["io"].update(barrier_coil=0),
             "barrier_coil",

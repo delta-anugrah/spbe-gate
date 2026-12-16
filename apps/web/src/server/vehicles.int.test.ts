@@ -51,6 +51,26 @@ describe("vehicle details", () => {
     expect(await refusal(setDetails(db(), NOBODY, noDetails))).toEqual([404, "VEHICLE_NOT_FOUND"]);
   });
 
+  it("takes the capacity when a vehicle is added, whole cylinders for a truck", async () => {
+    const tank = await createVehicle(
+      db(),
+      { ...skidTank(`T ${unique()}`), capacity: 15000.5 },
+      testPlates,
+    );
+    expect(tank).toMatchObject({ capacity: 15000.5 });
+    const truck = (capacity: number) => ({
+      plate: `T ${unique()}`,
+      type: "AGENT_TRUCK" as const,
+      company_code: "AGT-001",
+      capacity,
+    });
+    expect(await createVehicle(db(), truck(560), testPlates)).toMatchObject({ capacity: 560 });
+    expect(await refusal(createVehicle(db(), truck(5.5), testPlates))).toEqual([
+      422,
+      "INVALID_INPUT",
+    ]);
+  });
+
   it("marks a lost tag, which the gate no longer knows, then takes a new one", async () => {
     const old = epc();
     const fresh = epc();

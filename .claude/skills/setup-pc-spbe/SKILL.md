@@ -23,11 +23,12 @@ here; follow them when a step needs detail.
 1. Get an activation code just before installing: the cloud's Bengkel page, section PC SPBE, **Tambah PC SPBE**, pick
    the SPBE, **Buat kode**. It works once, for 30 minutes.
 2. Copy setup-pc-spbe.run to the PC (USB or scp). The PC needs internet during the install.
-3. Run `sudo bash setup-pc-spbe.run` and answer the menus: server (default), lanes, then per lane the RFID reader and
+3. Run `sudo bash setup-pc-spbe.run` and answer the menus: server (default), lanes, then per lane the
    IO module ("Belum ada alat (simulasi)" when absent), the plate camera, and the face camera ("Kamera tablet" is the
    default). Confirm with "Ya, pasang sekarang".
 4. Type the activation code when asked. A wrong or expired code is asked again; get a fresh one from the Bengkel page.
 5. Create the first Developer (name and PIN) when asked. Hand the PIN to the gate team by hand, never in chat.
+   The RFID readers are not asked here: sign in as that Developer and add them on Developer > Perangkat, tab Reader RFID.
 6. Check: `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh`. Every line must say OK. Each GAGAL line says what
    to do.
 7. In the router, give the PC a fixed address (DHCP reservation): the HTTPS certificate names the PC's address. After
@@ -40,7 +41,9 @@ here; follow them when a step needs detail.
 2. Install it: Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat >
    Sertifikat CA, then pick spbe-gate-ca.crt.
 3. Open `https://<PC address>:8443/`, sign in, tap **Izinkan** for the camera.
-4. Walk the flow: **Daftar Face ID Driver** (tick consent, capture), one truck through **Gate** to the barrier, then
+   Then Chrome menu > **Tambahkan ke layar utama** > **Instal**: the gate opens full screen from its icon. Pin it
+   (Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Sematkan aplikasi).
+4. Walk the flow: **Face ID**, tab Daftar (tick consent, capture), one truck through **Gate** to the barrier, then
    **Logbook**, in landscape and portrait.
 5. The check cannot see the tablet camera (it always reads OK for a tablet), so step 4 is the camera test: the
    capture in step 4 must save a face.

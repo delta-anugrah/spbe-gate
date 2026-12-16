@@ -1,0 +1,14 @@
+name: rfid_in_vehicle_inside_ignored
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+given:
+  inside: { plate: "B 9123 KXA", unloading: false }
+steps:
+  # the truck inside drives past the IN antenna on its way out: the IN lane does not count it
+  - { at: 0.0, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -50 } }
+  - { at: 3.0, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+expect:
+  final_state: IDLE
+  barrier_opened: false
+  holds: []

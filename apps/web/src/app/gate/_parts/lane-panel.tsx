@@ -12,7 +12,7 @@ import { ExitForm } from "./exit-form";
 import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
 import type { Run } from "./run";
-import { dirClass, faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
+import { dirClass, faceResult, faceShown, stepOf, stepsOf, type Tone, toneOf } from "./steps";
 
 // done: a tick on green, now: a dot on amber, stop: a cross on red, todo: an empty ring on grey
 const MARK: Record<Tone, ReactNode> = {
@@ -58,7 +58,7 @@ function LaneForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
 
 /** The crew's face camera, framed green once matched and red when not; no LIVE or lane chips (Abel 2026-12-08). */
 function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) {
-  const { camera, toggle } = face;
+  const { camera, toggle, flip } = face;
   let tone = "";
   if (lane.face) tone = lane.crew ? " ok" : " bad";
   return (
@@ -66,7 +66,9 @@ function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) 
       <FaceView
         camera={camera}
         bare
-        action={<CameraSwitch camera={camera} onClick={() => void toggle()} />}
+        checking={lane.state === "FACE_CHECK"}
+        result={faceResult(lane)}
+        action={<CameraSwitch camera={camera} onClick={() => void toggle()} onFlip={flip} />}
       >
         <FaceVerdict lane={lane} />
       </FaceView>
@@ -75,10 +77,17 @@ function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) 
 }
 
 const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "");
+
+/** The body's class: the face beside the details, and on a narrow screen (the portrait tablet) above them while the face step is lit. */
+function bodyClass(lane: Lane): string {
+  if (!faceShown(lane)) return "lane-body";
+  const atFace = stepsOf(lane)[stepOf(lane)] === "FACE_CHECK";
+  return atFace ? "lane-body with-face face-first" : "lane-body with-face";
+}
 interface LanePanelProps {
   lane: Lane;
   laneId: string;
-  face: { camera: FaceCamera | null; toggle: () => Promise<void> };
+  face: { camera: FaceCamera | null; toggle: () => Promise<void>; flip: () => void };
   run: Run;
 }
 
@@ -100,7 +109,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
         {t(`state.${lane.state}`)}
       </p>
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
-      <div className={faceShown(lane) ? "lane-body with-face" : "lane-body"}>
+      <div className={bodyClass(lane)}>
         <div className="lane-info">
           {lane.state !== "IDLE" && <Details lane={lane} />}
           <LaneForm lane={lane} laneId={laneId} run={run} />

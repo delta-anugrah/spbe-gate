@@ -65,6 +65,12 @@ export function toneOf(lane: ToneLane, k: number): Tone {
 
 export const canRetryFace = (hold: string): boolean => RETRY_FACE_HOLDS.includes(hold);
 
+/** The face check's outcome, flashed over the camera: none while it runs or before it ran. */
+export function faceResult(lane: Pick<Lane, "state" | "face" | "crew">): "ok" | "bad" | null {
+  if (lane.state === "FACE_CHECK" || !lane.face) return null;
+  return lane.crew ? "ok" : "bad";
+}
+
 export const faceShown = (lane: Pick<Lane, "direction" | "state">): boolean =>
   lane.direction === "IN" && FACE_SHOWN.includes(lane.state);
 
@@ -83,5 +89,5 @@ export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
 export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: string): boolean =>
   opens && failedChecks(lane).length > 0 && notes.trim() === "";
 
-/** The lane's colour class: IN green, OUT amber (its tab and its panel). */
+/** The lane's colour class: IN green, OUT red (its tab and its panel). */
 export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");

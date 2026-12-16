@@ -3,16 +3,20 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { Notice } from "@/components/notice";
+import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
+import { Tabs } from "@/components/tabs";
 import { type Company, edge, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
+import { TagPanel } from "@/app/tag-rfid/_parts/tag-panel";
 
 import { AddVehicle } from "./_parts/add-vehicle";
 import { EditVehicle } from "./_parts/edit-vehicle";
+import { TagDialog } from "./_parts/tag-dialog";
 import { VehicleList } from "./_parts/vehicle-list";
 
-type Form = "add" | Vehicle; // the open modal: a new vehicle, or this vehicle's details
+// the open modal: a new vehicle, this vehicle's details, or a tag for it (fresh: the one just added)
+type Form = "add" | Vehicle | { tag: Vehicle; fresh?: boolean };
 
 /** The vehicles and the companies they can belong to; `onError` must be stable (it runs the load). */
 function useVehiclesData(onError: (e: unknown) => void) {
@@ -38,49 +42,57 @@ interface VehicleFormProps {
   form: Form;
   companies: Company[];
   kir: boolean;
-  notice: string | null;
+  notice: NoticeText;
   onError: (e: unknown) => void;
   onDone: (text: string) => Promise<void>;
+  onAdded: (v: Vehicle) => Promise<void>;
   onClose: () => void;
 }
 
-/** The open modal; `onDone` gets what to tell the user once it saved. */
-function VehicleForm({ form, companies, kir, notice, onError, onDone, onClose }: VehicleFormProps) {
+/** The open modal; `onDone` gets what to tell the user once it saved; a new vehicle goes on to its tag (`onAdded`). */
+function VehicleForm(props: VehicleFormProps) {
+  const { form, companies, kir, notice, onError, onDone, onClose } = props;
   const t = useTranslations("vehicles");
-  if (form !== "add") {
+  if (form === "add")
     return (
-      <EditVehicle
-        vehicle={form}
-        kir={kir}
+      <AddVehicle
+        companies={companies}
         notice={notice}
-        onSaved={(v) => onDone(t("detailsSaved", { plate: v.plate }))}
-        onCancel={onClose}
+        onSaved={props.onAdded}
         onError={onError}
+        onClose={onClose}
+      />
+    );
+  if ("tag" in form) {
+    const { tag: v, fresh } = form;
+    return (
+      <TagDialog
+        vehicle={v}
+        notice={notice}
+        onSaved={(saved) => onDone(t("tagSaved", { plate: saved.plate }))}
+        onError={onError}
+        onClose={fresh ? () => void onDone(t("savedNoTag", { plate: v.plate })) : onClose}
+        cancelLabel={fresh ? t("tagLater") : undefined}
       />
     );
   }
-  const savedText = (v: Vehicle) => {
-    const tag = v.tags.find((x) => x.status === "ACTIVE");
-    return tag
-      ? t("savedWithTag", { plate: v.plate, epc: tag.epc })
-      : t("savedNoTag", { plate: v.plate });
-  };
   return (
-    <AddVehicle
-      companies={companies}
+    <EditVehicle
+      vehicle={form}
+      kir={kir}
       notice={notice}
-      onSaved={(v) => onDone(savedText(v))}
+      onSaved={(v) => onDone(t("detailsSaved", { plate: v.plate }))}
+      onCancel={onClose}
       onError={onError}
-      onClose={onClose}
     />
   );
 }
 
-/** Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
-export default function VehiclesPage() {
+/** Kendaraan's tab Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
+function VehiclesPanel() {
   const t = useTranslations("vehicles");
   const { errorText } = useReasonText();
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   const [form, setForm] = useState<Form | null>(null);
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
   const { vehicles, companies, kir, reload } = useVehiclesData(onError);
@@ -92,12 +104,19 @@ export default function VehiclesPage() {
 
   async function done(text: string) {
     setForm(null);
-    setNotice(text);
+    setNotice(ok(text));
+    await reload();
+  }
+
+  // saved: straight on to its tag (the kendaraan feature writes tags too), Nanti saja skips it
+  async function added(v: Vehicle) {
+    setForm({ tag: v, fresh: true });
+    setNotice(ok(t("savedTagNext", { plate: v.plate })));
     await reload();
   }
 
   return (
-    <Shell view="vehicles" title={t("title")} subtitle={t("subtitle")}>
+    <>
       <Notice text={notice} />
       <VehicleList
         vehicles={vehicles}
@@ -106,6 +125,7 @@ export default function VehiclesPage() {
         onNotice={setNotice}
         onAdd={() => open("add")}
         onEdit={open}
+        onTag={(v) => open({ tag: v })}
       />
       {form && (
         <VehicleForm
@@ -115,9 +135,31 @@ export default function VehiclesPage() {
           notice={notice}
           onError={onError}
           onDone={done}
+          onAdded={added}
           onClose={() => setForm(null)}
         />
       )}
+    </>
+  );
+}
+
+/** Kendaraan: tab Kendaraan (the list) and tab Tag RFID (check a tag, register one from the desk reader; /tag-rfid redirects here). */
+export default function VehiclesPage() {
+  const t = useTranslations("vehicles");
+  return (
+    <Shell view="vehicles" title={t("title")} subtitle={t("subtitle")}>
+      <Tabs
+        label={t("title")}
+        tabs={[
+          {
+            id: "kendaraan",
+            label: t("tabs.list"),
+            feature: "kendaraan",
+            content: <VehiclesPanel />,
+          },
+          { id: "tag", label: t("tabs.tag"), feature: "tag-rfid", content: <TagPanel /> },
+        ]}
+      />
     </Shell>
   );
 }
