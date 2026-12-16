@@ -88,5 +88,5 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 ## Done means
 
-`spbe-gate cek` (`deploy/pc-spbe/cek.sh`) prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, the tablet flow (checklist F4) worked once,
+`spbe-gate cek` (`deploy/pc-spbe/cek.sh`) prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, the tablet flow (checklist F5) worked once,
 and the person confirmed the BIOS lock (G1) or noted it as left open. Quote its output in the report.
