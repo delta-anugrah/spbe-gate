@@ -33,13 +33,13 @@ export function StatusTags({ d, nowMs }: { d: Document; nowMs: number }) {
   );
 }
 
-/** The quantity with its unit and product: "560 tabung LPG 3 kg", or "Tanpa jumlah LPG 3 kg". */
+/** The quantity with its unit and product: "560 tabung LPG 3 kg", or "Tanpa jumlah · LPG 3 kg". */
 export function useAmountLine(): (d: Document) => string {
   const t = useTranslations("documents");
   const products = useTranslations("product");
   const units = useTranslations("unit");
   return (d) =>
-    t("amountLine", {
+    t(d.qty === 0 ? "amountLineNone" : "amountLine", {
       amount: amountText(d.qty, units(d.uom), units("none")),
       product: products.has(d.product) ? products(d.product) : "-",
     });

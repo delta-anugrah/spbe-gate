@@ -778,6 +778,7 @@
     "empty": "No documents yet.",
     "allTrucks": "All trucks",
     "amountLine": "{amount} {product}",
+    "amountLineNone": "{amount} · {product}",
     "state": {
       "CANCELLED": "Cancelled",
       "CONSUMED": "Done",

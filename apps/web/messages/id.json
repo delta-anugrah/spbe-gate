@@ -778,6 +778,7 @@
     "empty": "Belum ada dokumen.",
     "allTrucks": "Semua truk",
     "amountLine": "{amount} {product}",
+    "amountLineNone": "{amount} · {product}",
     "state": {
       "CANCELLED": "Dibatalkan",
       "CONSUMED": "Selesai",
