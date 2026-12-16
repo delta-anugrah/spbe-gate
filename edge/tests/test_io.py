@@ -3,10 +3,11 @@ loop debounce, the open pulse, and the safety rule (hard rule 3): never close on
 
 import asyncio
 import logging
+from collections.abc import Coroutine
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 
@@ -294,3 +295,26 @@ async def test_a_lane_with_no_loop_closes_without_reading_it() -> None:
         assert during == {4}
         assert barrier.get_nowait().state == "closed"
         assert alerts.empty()  # no IO_UNREACHABLE, no BARRIER_CLOSE_BLOCKED
+
+
+async def test_a_shared_portal_stays_up_while_the_other_lane_still_uses_it() -> None:
+    """IN and OUT share the barriers: a pass ending on one lane must not lower them onto the
+    other lane's truck; the last lane to let go lowers them."""
+    clock, bus = FakeClock(T0), Bus()
+    module = NoInputs(clock)
+    out = PORTAL.model_copy(update={"id": "OUT-1"})
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+    b = LaneIo(out, module, PULSE_MS, bus, clock, watch_loop=False)
+    a.sharing, b.sharing = [b], [a]
+
+    async def done(step: Coroutine[Any, Any, Any]) -> Any:
+        task = asyncio.create_task(step)
+        await clock.advance(0.6)
+        return await task
+
+    with bus.subscribe(LANE.id, ALERT) as alerts:
+        await done(a.open())
+        await done(b.open())
+        assert await done(a.close()) is False
+        assert "OUT-1" in alerts.get_nowait().message
+        assert await done(b.close()) is True

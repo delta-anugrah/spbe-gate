@@ -74,10 +74,16 @@ def start_lanes(svc: Services) -> None:
             if isinstance(built, Esp32HttpRelay):
                 jobs.append(built.watch())
     pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
+    portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
             loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
-            jobs.append(LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop).run())
+            io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
+            portals.setdefault((lane.io.module, tuple(lane.io.barrier_coils)), []).append(io)
+            jobs.append(io.run())
+    for members in portals.values():  # config allows a shared portal only with the same relays
+        for io in members:
+            io.sharing = [o for o in members if o is not io]
     svc.tasks.extend(asyncio.create_task(job) for job in jobs)
 
 

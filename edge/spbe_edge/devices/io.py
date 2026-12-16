@@ -52,6 +52,8 @@ class LaneIo:
         self._occupied: bool | None = None  # the loop as last published; None before a read
         self._barrier = "closed"
         self._unreadable = False  # the last read of the loop failed
+        self._holds = False  # this lane raised the barriers and has not let them go yet
+        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (start_lanes)
 
     async def run(self) -> None:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""
@@ -68,12 +70,17 @@ class LaneIo:
     async def open(self, which: Barriers = "both") -> None:
         coils = chosen_coils(self._lane.io.barrier_coils, which)
         pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
-        await self._drive(_all(pulses), "open")
+        self._holds = await self._drive(_all(pulses), "open")
 
     async def close(self, which: Barriers = "both") -> bool:
         """Close the barriers, never onto a vehicle. A lane with no loop input (a relay board)
         has the tablet's leave as its loop: nothing here to read."""
         if self._watch_loop and not await self._loop_clear():
+            return False
+        self._holds = False
+        if busy := [o._lane.id for o in self.sharing if o._holds or o._occupied]:
+            # IN and OUT share the portal: the other lane's truck may still be under it
+            self._blocked(f"barrier close refused: lane {', '.join(busy)} still uses it")
             return False
         io = self._lane.io
         if io.close_coils:  # the lowering relays, pulsed like the raise
@@ -87,16 +94,16 @@ class LaneIo:
         """The loop read clear now and as last published; else BARRIER_CLOSE_BLOCKED."""
         raw = await self._loop()
         if raw is not False or self._occupied:
-            log.warning("lane %s: barrier close refused, the loop is not clear", self._lane.id)
-            alert = Alert(
-                ts=self._clock.now(),
-                code="BARRIER_CLOSE_BLOCKED",
-                message="barrier close refused: the loop is not clear",
-                severity="warning",
-            )
-            self._bus.publish(self._lane.id, ALERT, alert)
+            self._blocked("barrier close refused: the loop is not clear")
             return False
         return True
+
+    def _blocked(self, message: str) -> None:
+        log.warning("lane %s: %s", self._lane.id, message)
+        alert = Alert(
+            ts=self._clock.now(), code="BARRIER_CLOSE_BLOCKED", message=message, severity="warning"
+        )
+        self._bus.publish(self._lane.id, ALERT, alert)
 
     async def _drive(self, action: Awaitable[None], after: Literal["open", "closed"]) -> bool:
         try:
@@ -150,4 +157,5 @@ class LaneIo:
         state: Literal["occupied", "clear"] = "occupied" if occupied else "clear"
         self._bus.publish(self._lane.id, LOOP, LoopState(ts=now, state=state))
         if not occupied and self._barrier == "open":
+            self._holds = False
             self._state("closed")  # it closes by itself once the loop is clear (§3.4, OQ #4)

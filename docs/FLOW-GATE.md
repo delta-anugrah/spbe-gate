@@ -15,7 +15,9 @@ Di lapangan (relay ESP32 Vicki) gate punya dua portal palang, kiri dan kanan, ya
 OUT. Tiap palang punya relay naik dan relay turun: relay 1 naik kiri, 2 turun kiri, 3 naik kanan, 4 turun kanan
 (`barrier_coils: [1, 3]`, `close_coils: [2, 4]`, sama persis di kedua lajur). Setelah kendaraan yang dibukakan
 palang lewat (tombol lewat di tablet), palang diturunkan lagi. Kendaraan yang mundur sebelum palang dibuka tidak
-menurunkan palang, supaya truk di lajur sebelah tidak kejatuhan palang.
+menurunkan palang, supaya truk di lajur sebelah tidak kejatuhan palang. Selama lajur sebelah masih membuka palang itu (truknya
+belum lewat) atau loop-nya terisi, palang juga tidak diturunkan: lajur yang terakhir selesai yang menurunkannya
+(alert `BARRIER_CLOSE_BLOCKED`).
 
 ## Saklar (Developer > Setelan Gate)
 
