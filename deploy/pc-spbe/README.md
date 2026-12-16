@@ -184,7 +184,7 @@ datang / lewat on the tablet.
 
 1. Give the ESP32 a fixed address on the hotspot (set in its firmware, or reserved on the hotspot): the config
    names it.
-2. If its firmware checks a key, put it in `/etc/spbe-gate/edge.env` as `SPBE_RELAY_KEY=<key>` (0600 root); the edge
+2. If its firmware checks a key, put it in `/etc/spbe-gate/edge.env` as `SPBE_RELAY_KEY=<key>` (0600 root; the installer keeps it when run again); the edge
    sends it in the `X-Key` header. Without a key the edge logs a warning on start. The key travels in plain HTTP, so anyone who
    knows the WiFi password can capture it: keep that password to the PC SPBE and the tablets (an HMAC of each command
    instead of a fixed key needs a firmware change). Without a key, anyone on the gate WiFi, a tablet included, can open the barrier.
