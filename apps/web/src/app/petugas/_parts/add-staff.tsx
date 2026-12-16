@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
 import { Select, TextInput } from "@/components/inputs";
+import { PinInput } from "@/components/pin-input";
 import { edge, type RoleRow, type Staff, type StaffRole } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
@@ -35,20 +36,21 @@ function useStaffForm({ onSaved, onError }: AddStaffProps) {
   const [name, setName] = useState("");
   const [role, setRole] = useState<StaffRole>("GATE_KEEPER");
   const [pin, setPin] = useState("");
+  const [pinAgain, setPinAgain] = useState("");
   const { saving, submit } = useSubmit(onError);
   const save = () =>
     submit(async () => {
       const staff = await edge.createStaff({ name, role, pin });
       await onSaved(staff);
     });
-  return { name, setName, role, setRole, pin, setPin, saving, save };
+  return { name, setName, role, setRole, pin, setPin, pinAgain, setPinAgain, saving, save };
 }
 
 /** A new staff with one of the roles; the edge gives the code from the role's prefix, the PIN is told to the staff in person. */
 export function AddStaff(props: AddStaffProps) {
   const t = useTranslations("staffPage");
   const f = useStaffForm(props);
-  const ready = f.name.trim().length >= NAME_MIN && f.pin.length >= PIN_MIN;
+  const ready = f.name.trim().length >= NAME_MIN && f.pin.length >= PIN_MIN && f.pin === f.pinAgain;
   return (
     <FormDialog
       title={t("formTitle")}
@@ -71,10 +73,8 @@ export function AddStaff(props: AddStaffProps) {
       <Select name="role" aria-label={t("role")} value={f.role} onValue={(v) => f.setRole(v)}>
         {roleOptions(props.roles)}
       </Select>
-      <input
-        type="password"
+      <PinInput
         name="pin"
-        inputMode="numeric"
         autoComplete="off"
         aria-label={t("pin")}
         placeholder={t("pin")}
@@ -82,6 +82,16 @@ export function AddStaff(props: AddStaffProps) {
         onChange={(e) => f.setPin(e.target.value)}
         required
       />
+      <PinInput
+        name="pinAgain"
+        autoComplete="off"
+        aria-label={t("pinAgain")}
+        placeholder={t("pinAgain")}
+        value={f.pinAgain}
+        onChange={(e) => f.setPinAgain(e.target.value)}
+        required
+      />
+      {f.pinAgain !== "" && f.pinAgain !== f.pin && <p className="tag warn">{t("pinMismatch")}</p>}
     </FormDialog>
   );
 }

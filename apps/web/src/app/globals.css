@@ -2831,3 +2831,43 @@ th[aria-sort="descending"] .sort-icon .down {
     visibility: hidden;
   }
 }
+
+/* components/pin-input.tsx: the eye button inside the PIN field's right edge */
+.pin-input {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.pin-input > input {
+  width: 100%;
+  padding-right: 52px;
+}
+.pin-input > .pin-eye {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
+  right: 4px;
+  min-height: 0;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+.pin-input > .pin-eye svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pin-input > .pin-eye:is(:hover, :active):not(:disabled) {
+  box-shadow: none;
+  transform: none;
+  color: var(--fg);
+}

@@ -309,7 +309,7 @@ for ln in cfg.get("lanes") or []:
     m = alat.get(io.get("module"))
     masuk = ln.get("direction") == "IN"
     baris.append(f"  Jalur {ln.get('id')} ({'masuk' if masuk else 'keluar'})")
-    baris.append("    RFID          : diatur di web, menu Developer > Reader RFID")
+    baris.append("    RFID          : diatur di web, menu Developer > Perangkat > tab Reader RFID")
     palang = f" (unit {m.get('unit')}), relay {io.get('barrier_coil')}, input loop {io.get('loop_input')}"
     baris.append(f"    Palang & loop : {alamat(m)}" + (palang if nyata(m) else ""))
     baris.append(f"    Kamera plat   : {kamera(ln.get('anpr_camera'), 'tidak ada')}")
@@ -420,6 +420,7 @@ for s in agen-lokasi spbe-edge spbe-web spbe-tls; do
 done
 echo "  Aktivasi PC  $AKTIF"
 IP="$(hostname -I | awk '{print $1}')"
-echo "  Tablet       https://$IP:8443/ (sekali dulu: pasang sertifikat dari http://$IP:8009/)"
+case " $(hostname -I) " in *" 10.42.0.1 "*) IP=10.42.0.1 ;; esac  # the tablet joins the PC's hotspot (NetworkManager's address)
+echo "  Tablet       https://$IP:8443/ (sekali dulu: unduh sertifikat dari http://$IP:8009/, pasang lewat Setelan > Sertifikat CA)"
 echo "  Cek lengkap  sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh"
 echo "=============================================="

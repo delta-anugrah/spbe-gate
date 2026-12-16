@@ -5,6 +5,7 @@ import { type FormEvent, useId, useState } from "react";
 
 import { Dialog } from "./dialog";
 import { IconAlert, IconCheck, IconClose, IconInfo, IconLock } from "./modal-icons";
+import { PinInput } from "./pin-input";
 
 type Ask = {
   title: string;
@@ -61,10 +62,19 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
             ))}
           </ul>
         )}
-        {ask.input && (
+        {ask.input?.secret && (
+          <PinInput
+            name="answer"
+            autoComplete="off"
+            aria-label={ask.input.label}
+            placeholder={ask.input.placeholder}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        )}
+        {ask.input && !ask.input.secret && (
           <input
-            type={ask.input.secret ? "password" : "text"}
-            inputMode={ask.input.secret ? "numeric" : undefined}
+            type="text"
             name="answer"
             autoComplete="off"
             aria-label={ask.input.label}
