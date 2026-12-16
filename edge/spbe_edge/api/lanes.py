@@ -19,9 +19,11 @@ from pydantic import BaseModel, Field
 from spbe_edge.api import face as face_api
 from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
+from spbe_edge.devices.finder import follow
 from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
+from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import aman
@@ -33,6 +35,7 @@ from spbe_edge.vision.face.service import FaceService
 
 router = APIRouter(prefix="/lanes")
 EPC = re.compile(r"[0-9A-F]{8,64}")  # hex; a Gen2 tag's EPC is usually 96 bits, 24 characters
+IO_KEY = "io"  # the device finder's key prefix for an IO module
 
 
 def _epc(raw: str) -> str:
@@ -70,14 +73,28 @@ def start_lanes(svc: Services) -> None:
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
         if (built := build(mod)) is not None:
+            if isinstance(
+                built, ModbusTcpIoModule
+            ):  # where the finder last found it; config.yaml is read-only
+                built.host = svc.finder.host_for(f"{IO_KEY}:{mod.id}", mod.host)
             svc.io[mod.id] = built
             if isinstance(built, Esp32HttpRelay):
                 jobs.append(built.watch())
+    # shortcut: only Modbus modules are followed by MAC; esp32_http keeps its configured host
+    modbus = {k: v for k, v in svc.io.items() if isinstance(v, ModbusTcpIoModule)}
+    if modbus:
+        jobs.append(follow(svc.finder, modbus, IO_KEY))
     pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
+    portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
             loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
-            jobs.append(LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop).run())
+            io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
+            portals.setdefault((lane.io.module, tuple(lane.io.barrier_coils)), []).append(io)
+            jobs.append(io.run())
+    for members in portals.values():  # config allows a shared portal only with the same relays
+        for io in members:
+            io.sharing = [o for o in members if o is not io]
     svc.tasks.extend(asyncio.create_task(job) for job in jobs)
 
 

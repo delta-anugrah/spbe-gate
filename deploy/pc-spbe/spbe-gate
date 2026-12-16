@@ -59,11 +59,13 @@ cari_kamera() {
   local lan net i h ketemu=0
   lan="$(ip -4 route show default | awk '{print $5; exit}')"
   [ -n "$lan" ] || { echo "PC tidak tersambung ke LAN (tidak ada default route)." >&2; return 1; }
-  # shortcut: scans the LAN's /24 only, whatever its real mask; a wider LAN needs nmap
-  net="$(ip -o -4 addr show dev "$lan" | awk '{split($4, a, "."); print a[1] "." a[2] "." a[3]; exit}')"
-  echo "Memindai $net.1-254 di $lan ..."
-  for i in $(seq 1 254); do ping -c1 -W1 "$net.$i" >/dev/null 2>&1 & done
-  wait
+  # every address on the LAN port: the modem's network and the devices' 10.43.0.x (jaringan.sh)
+  # shortcut: scans each one's /24 only, whatever its real mask; a wider LAN needs nmap
+  for net in $(ip -o -4 addr show dev "$lan" | awk '{split($4, a, "."); print a[1] "." a[2] "." a[3]}' | sort -u); do
+    echo "Memindai $net.1-254 di $lan ..."
+    for i in $(seq 1 254); do ping -c1 -W1 "$net.$i" >/dev/null 2>&1 & done
+    wait
+  done
   for h in $(ip -4 neigh show dev "$lan" | awk '$NF != "FAILED" && $NF != "INCOMPLETE" {print $1}'); do
     if timeout 1 bash -c "echo > /dev/tcp/$h/554" 2>/dev/null; then
       echo "  Kamera (RTSP 554 terbuka): $h  $(ip -4 neigh show "$h" dev "$lan" | awk '{print $3}')"

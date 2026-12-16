@@ -3,10 +3,11 @@ loop debounce, the open pulse, and the safety rule (hard rule 3): never close on
 
 import asyncio
 import logging
+from collections.abc import Coroutine
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 
@@ -247,3 +248,73 @@ async def test_open_pulses_the_chosen_barriers(
     module.coils.update(dict.fromkeys(lane.io.barrier_coils, True))
     assert await lane_io.close()
     assert not any(module.coils.values())  # close sets every coil off
+
+
+PORTAL = LANE.model_copy(
+    update={"io": LANE.io.model_copy(update={"barrier_coils": [1, 3], "close_coils": [2, 4]})}
+)
+
+
+class NoInputs(SimIoModule):
+    """A relay board: no loop input to read."""
+
+    async def read_input(self, idx: int) -> bool:
+        raise NotImplementedError
+
+
+@pytest.mark.parametrize(("which", "coils"), [("both", {2, 4}), ("left", {2}), ("right", {4})])
+async def test_close_pulses_the_chosen_lowering_relays(which: Barriers, coils: set[int]) -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = SimIoModule(clock)
+    lane_io = LaneIo(PORTAL, module, PULSE_MS, bus, clock)
+    closing = asyncio.create_task(lane_io.close(which))
+    await clock.advance(0.25)
+    during = {c for c, on in module.coils.items() if on}
+    await clock.advance(0.25)
+    assert await closing
+    assert during == coils
+    assert not any(module.coils.values())
+
+
+async def test_a_lane_with_no_loop_closes_without_reading_it() -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = NoInputs(clock)
+    lane_io = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+    with (
+        bus.subscribe(LANE.id, ALERT) as alerts,
+        bus.subscribe(LANE.id, BARRIER_STATE) as barrier,
+    ):
+        running = asyncio.create_task(lane_io.run())
+        await clock.advance(0.05)
+        bus.publish(LANE.id, BARRIER_CMD, BarrierCmd(action="close", reason="LEFT", which="right"))
+        await clock.advance(0.25)
+        during = {c for c, on in module.coils.items() if on}
+        await clock.advance(0.5)
+        running.cancel()
+
+        assert during == {4}
+        assert barrier.get_nowait().state == "closed"
+        assert alerts.empty()  # no IO_UNREACHABLE, no BARRIER_CLOSE_BLOCKED
+
+
+async def test_a_shared_portal_stays_up_while_the_other_lane_still_uses_it() -> None:
+    """IN and OUT share the barriers: a pass ending on one lane must not lower them onto the
+    other lane's truck; the last lane to let go lowers them."""
+    clock, bus = FakeClock(T0), Bus()
+    module = NoInputs(clock)
+    out = PORTAL.model_copy(update={"id": "OUT-1"})
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+    b = LaneIo(out, module, PULSE_MS, bus, clock, watch_loop=False)
+    a.sharing, b.sharing = [b], [a]
+
+    async def done(step: Coroutine[Any, Any, Any]) -> Any:
+        task = asyncio.create_task(step)
+        await clock.advance(0.6)
+        return await task
+
+    with bus.subscribe(LANE.id, ALERT) as alerts:
+        await done(a.open())
+        await done(b.open())
+        assert await done(a.close()) is False
+        assert "OUT-1" in alerts.get_nowait().message
+        assert await done(b.close()) is True

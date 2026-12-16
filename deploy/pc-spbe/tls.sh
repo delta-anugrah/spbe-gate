@@ -6,6 +6,8 @@ DIR="${TLS_DIR:-/etc/spbe-gate/tls}"
 GRUP="${TLS_GROUP:-spbegate}"
 # the addresses the tablet may use; TLS_IPS overrides them (tests, a Mac has no hostname -I)
 IPS="${TLS_IPS:-$(hostname -I 2>/dev/null || true) 127.0.0.1}"
+# the hotspot's address always, even when the Wi-Fi comes up after this runs at boot: the tablet uses only it
+[ -n "${TLS_IPS:-}" ] || [ ! -f /etc/systemd/network/20-hotspot.network ] || IPS="10.42.0.1 $IPS"
 NAMA="$(hostname -s 2>/dev/null || hostname)"
 HARI_LEAF=825
 SISA_MIN=$(( 60 * 86400 ))  # renew a leaf with fewer than 60 days left
@@ -26,7 +28,7 @@ fi
 
 SAN="DNS:localhost,DNS:$NAMA,DNS:$NAMA.local"
 for ip in $IPS; do
-  [[ "$ip" =~ ^[0-9.]+$|^[0-9a-fA-F:]+$ ]] && SAN="$SAN,IP:$ip"
+  [[ "$ip" =~ ^[0-9.]+$|^[0-9a-fA-F:]+$ ]] && [[ ",$SAN," != *",IP:$ip,"* ]] && SAN="$SAN,IP:$ip"
 done
 if [ -f "$DIR/server.crt" ] && [ "$(cat "$DIR/san" 2>/dev/null)" = "$SAN" ] \
   && openssl x509 -checkend "$SISA_MIN" -noout -in "$DIR/server.crt" >/dev/null; then

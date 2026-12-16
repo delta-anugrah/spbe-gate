@@ -1,14 +1,18 @@
 """The ESP32 relay board on the gate WiFi (devices/io_esp32.py), its HTTP faked."""
 
+from pathlib import Path
 from urllib.parse import parse_qs
 
 import httpx
 import pytest
+import yaml
 
 from spbe_edge.config import IoModuleConfig
-from spbe_edge.devices import io_esp32
+from spbe_edge.devices import io_check, io_esp32
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
+
+EXAMPLE = Path(__file__).parents[1] / "config.example.yaml"
 
 
 def form(req: httpx.Request) -> str:
@@ -89,3 +93,47 @@ def test_build_reads_the_key_from_its_env_var(monkeypatch: pytest.MonkeyPatch) -
     )
     relay = build(mod)
     assert isinstance(relay, Esp32HttpRelay) and relay._key == "k1" and not has_loop(relay)
+
+
+def portal_config(tmp_path: Path) -> str:
+    """IN-1 and OUT-1 through one portal on the ESP32: raise 1 and 3, lower 2 and 4."""
+    data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    data["devices"]["io_modules"] = [
+        {"id": "relay-wifi", "driver": "esp32_http", "host": "10.42.0.37", "port": 80, "unit": 0}
+    ]
+    for lane, loop in zip(data["lanes"], (1, 2), strict=True):
+        lane["io"] = {
+            "module": "relay-wifi",
+            "barrier_coils": [1, 3],
+            "close_coils": [2, 4],
+            "loop_input": loop,
+        }
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return str(path)
+
+
+async def test_io_check_close_pulses_the_lowering_relays(
+    board: list[httpx.Request], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = portal_config(tmp_path)
+    both = await io_check.check(config, None, watch=False, close_lane="IN-1")
+    left = await io_check.check(config, None, watch=False, which="left", close_lane="OUT-1")
+    raised = await io_check.check(config, "IN-1", watch=False, which="right")
+
+    assert (both, left, raised) == (0, 0, 0)
+    assert sorted(form(r) for r in board[:2]) == ["pulse 2 500", "pulse 4 500"]
+    assert [form(r) for r in board[2:]] == ["pulse 2 500", "pulse 3 500"]
+    assert "IN-1: coil 2, 4 dipulse 500 ms" in capsys.readouterr().out
+
+
+async def test_io_check_close_refuses_a_lane_with_no_lowering_relay(
+    board: list[httpx.Request], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    data["devices"]["io_modules"][0]["driver"] = "esp32_http"
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    assert await io_check.check(str(path), None, watch=False, close_lane="IN-1") == 1
+    assert board == [] and "tidak punya relay turun" in capsys.readouterr().out
