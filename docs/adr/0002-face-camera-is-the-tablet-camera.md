@@ -25,7 +25,7 @@ A lane's face camera can be `driver: tablet` (the default since 2026-12-14): the
 - One device per lane: while one sends, another gets `CAMERA_IN_USE`; a device that stops for 2 s lets go.
 - Liveness (MiniFASNet) catches a photo or screen held up to a camera, not frames a signed-in staff session sends straight to the API (a recorded video of an enrolled crew); the head-turn challenge runs only at enrollment. Pushing frames is limited to the face features with EDIT; tying it to a registered tablet is TODO T-58.
 - The tablet's RGB camera sees less at night than an IR camera; the IR gate camera stays possible as another driver.
-- Frames cross the gate Wi-Fi: about 0.1 MB each, kept in memory only (never stored), like the RTSP frames.
+- Frames cross the gate Wi-Fi: about 0.1 MB each, kept in memory only, except one compressed evidence photo when the face matches (T-66, 90 days), like the RTSP frames.
 
 ## Enforced by
 
