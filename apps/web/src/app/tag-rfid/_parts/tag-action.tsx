@@ -6,6 +6,7 @@ import { useState } from "react";
 import { edge, type Vehicle } from "@/lib/api";
 import { ownerOf, type SeenTag } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
+import { EmptyHint } from "@/components/empty-hint";
 import { Select } from "@/components/inputs";
 
 interface TagActionProps {
@@ -35,6 +36,8 @@ export function TagAction({ read, vehicles, onRegistered, onError }: TagActionPr
   const { saving, submit } = useSubmit(onError);
   const owner = ownerOf(vehicles, read.epc);
   if (owner) return <TagOwner vehicle={owner} />;
+  if (vehicles.length === 0)
+    return <EmptyHint text={t("noVehicles")} href="/kendaraan" link={t("goVehicles")} />;
   const register = () =>
     submit(async () => onRegistered(await edge.setVehicleTag(pick, read.epc), read.epc));
   return (

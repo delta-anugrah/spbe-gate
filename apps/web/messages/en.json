@@ -684,7 +684,9 @@
       "vehicles": "Vehicles",
       "crews": "Crews",
       "documents": "Active documents"
-    }
+    },
+    "noneOfKind": "No {kind} company yet.",
+    "addNew": "Make one"
   },
   "vehicles": {
     "title": "Vehicles",
@@ -772,7 +774,7 @@
     },
     "number": "Document number",
     "skidTank": "Skid tank",
-    "noSkidTank": "No skid tank registered yet",
+    "noSkidTank": "No skid tank registered yet.",
     "skidOption": "{plate} · {company}",
     "company": "Company",
     "vehicle": "Vehicle",
@@ -857,7 +859,10 @@
       "createdBy": "Made by",
       "reason": "Reason",
       "check": "Check"
-    }
+    },
+    "noCompany": "No company yet.",
+    "goCompanies": "Make one on Companies",
+    "goVehicles": "Make one on Vehicles"
   },
   "logbook": {
     "title": "Logbook",
@@ -1274,7 +1279,9 @@
     "lookupHint": "Hold the tag to the desk reader (keyboard mode) or type its code to see its vehicle.",
     "lookupLabel": "Tag code (EPC)",
     "notRegistered": "This tag is not registered to any vehicle.",
-    "readsTitle": "Tags at the reader"
+    "readsTitle": "Tags at the reader",
+    "noVehicles": "No vehicle yet.",
+    "goVehicles": "Make one on Vehicles"
   },
   "rfidReads": {
     "epc": "EPC",

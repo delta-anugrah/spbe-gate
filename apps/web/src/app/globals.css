@@ -3146,3 +3146,12 @@ th[aria-sort="descending"] .sort-icon .down {
   color: var(--muted);
   font-size: 0.8rem;
 }
+
+/* ---- an empty dropdown's way out: what is missing and how to make it (components/empty-hint.tsx, company-select.tsx) ---- */
+.empty-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}

@@ -87,6 +87,29 @@ Newest first. Every entry follows this format:
 
 - Pilihan "Relay USB" di menu `deploy/pc-spbe/pasang.sh` kalau relay ini dipakai di lapangan.
 
+## 2026-12-16 · web · Baris kamera Gate, kartu driver cocok, dropdown kosong (PR #63, #64, T-67)
+
+**1. Result**
+
+- Gate: preview kamera plat, foto plat dan foto wajah dalam satu baris; setelah wajah cocok dan 3 detik, kamera wajah diganti kartu "Face ID driver cocok" dengan `Nama [KODE]` (pesan gate crewLine).
+- T-67 selesai: perusahaan kosong di form Kendaraan dan Daftar wajah menawarkan "Buat baru" (modal, jenis terisi, `CompanySelect`); Dokumen dan Tag RFID yang kosong memberi tautan ke halamannya (`EmptyHint`); `FormDialog` tidak lagi meneruskan submit ke form luar.
+- Docs: TODO T-67, STATUS, DEVELOPMENT, FLOW-GATE, PROGRESS.
+
+**2. Tests**
+
+| Cek                                                                                                      | Hasil          |
+| -------------------------------------------------------------------------------------------------------- | -------------- |
+| `pnpm lint`, `pnpm --filter web typecheck`, vitest web                                                   | pass: 228 test |
+| CI e2e (tes baru di `e2e/kendaraan.spec.ts`: perusahaan dibuat di modal, form kendaraan tidak tersubmit) | pass           |
+
+**3. Needed from you**
+
+- Tes di tablet: install bundel dev 6ea07ae di mini PC.
+
+**4. Next**
+
+- T-68 Reset mencatat petugas.
+
 ## 2026-12-16 · web · SPA/LO dari cloud: nomor diketik di gate, dokumen manual dengan alasan (branch feat/dokumen-cloud, T-54)
 
 **1. Result**
@@ -124,7 +147,7 @@ Newest first. Every entry follows this format:
 - Wajah cocok: kamera wajah tetap di atas 3 detik, centang hijau dan bingkai berdenyut, lalu turun (juga bila langsung ke palang).
 - Preview kamera plat suka blank di tablet: stream di PC jalan (39 gambar dalam 8 detik, 5 fps), jadi `Picture` kini menyambung ulang setelah error dan saat layar kembali aktif.
 - Foto bukti plat dan wajah per lintasan (T-66): JPEG terkompres di folder frames PC, 90 hari, tampil di Gate dan Logbook; wajah perlu DPIA sebelum pilot.
-- TODO: T-67 pintasan dropdown kosong, T-68 Reset mencatat petugas.
+- TODO: T-67 pintasan dropdown kosong (selesai, PR #64), T-68 Reset mencatat petugas.
 - Docs: STATUS.md, TODO.md, PROGRESS.md.
 
 ## 2026-12-16 · web+edge · Gate: ceklis RFID dan plat, tombol Reset; error jadi popup; login tidak bergeser; daftar tag ringkas (branch feat/gate-steps-reset-popup)

@@ -28,9 +28,11 @@ interface RoleCompanyProps {
   company: string;
   setCompany: (code: string) => void;
   fitting: Company[];
+  onCreated: (c: Company) => void;
 }
 
-function RoleCompany({ role, setRole, company, setCompany, fitting }: RoleCompanyProps) {
+function RoleCompany(props: RoleCompanyProps) {
+  const { role, setRole, company, setCompany, fitting } = props;
   const t = useTranslations("register");
   return (
     <div className="row">
@@ -43,6 +45,8 @@ function RoleCompany({ role, setRole, company, setCompany, fitting }: RoleCompan
         company={company}
         setCompany={setCompany}
         companies={fitting}
+        kind={role === "AMT" ? "TRANSPORTER" : "AGENT"}
+        onCreated={props.onCreated}
       />
     </div>
   );
@@ -53,8 +57,10 @@ function useCrewForm({ companies, onSaved, onError }: Omit<CrewStepProps, "draft
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("AMT");
   const [companyCode, setCompanyCode] = useState("");
+  const [made, setMade] = useState<Company[]>([]); // made here from the empty dropdown (T-67)
   const { saving, submit } = useSubmit(onError);
-  const fitting = fittingCompanies(companies, role);
+  const fitting = fittingCompanies([...companies, ...made], role);
+  const addMade = (c: Company) => setMade((m) => [...m, c]);
   const company = fitting.some((c) => c.code === companyCode)
     ? companyCode
     : (fitting[0]?.code ?? "");
@@ -70,7 +76,7 @@ function useCrewForm({ companies, onSaved, onError }: Omit<CrewStepProps, "draft
       setName("");
       await onSaved(crew);
     });
-  return { name, setName, role, setRole, company, setCompanyCode, fitting, saving, save };
+  return { name, setName, role, setRole, company, setCompanyCode, fitting, addMade, saving, save };
 }
 
 /** Step 2: the crew's data, saved with the face taken in step 1. */
@@ -106,6 +112,7 @@ export function CrewStep(props: CrewStepProps) {
             company={f.company}
             setCompany={f.setCompanyCode}
             fitting={f.fitting}
+            onCreated={f.addMade}
           />
           <button
             type="submit"
