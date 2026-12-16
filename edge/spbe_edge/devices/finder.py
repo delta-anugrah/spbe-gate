@@ -35,8 +35,7 @@ DISCARD_PORT = 9
 FOLLOW_S = 5.0  # how often follow() checks the IO modules
 MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
 NO_MAC = "00:00:00:00:00:00"
-# the tablet hotspot (deploy/pc-spbe/jaringan.sh): anyone with its Wi-Fi password is there, so a
-# device is never followed onto it (a spoofed MAC would pull a camera's RTSP login to a tablet)
+# tablet hotspot (jaringan.sh): never followed onto, a spoofed MAC would pull an RTSP login there
 HOTSPOT = IPv4Network("10.42.0.0/24")
 
 
@@ -106,8 +105,7 @@ async def sweep(addrs: list[IPv4Interface]) -> None:
     targets = [str(ip) for net in sweep_networks(addrs) for ip in net.hosts() if str(ip) not in own]
     if not targets:
         return
-    # a socket per batch: a datagram waiting for ARP stays charged to its socket, so one socket's
-    # buffer fills after a few hundred silent addresses and every later send fails (Ubuntu 24.04)
+    # a socket per batch: datagrams waiting for ARP fill one socket's buffer, later sends fail
     for start in range(0, len(targets), BATCH):
         if start:
             await asyncio.sleep(BATCH_GAP_S)

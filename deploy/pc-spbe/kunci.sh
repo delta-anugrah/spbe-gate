@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Locks a PC SPBE down against someone on site (firewall, SSH, GRUB, power keys); run by install.sh, safe to rerun.
-# What it does and why: deploy/pc-spbe/README.md, "Locked down".
+# Locks a PC SPBE down (firewall, SSH, GRUB, power keys); run by install.sh, rerun-safe (README "Locked down").
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "Jalankan sebagai root: sudo bash $0" >&2; exit 1; }
@@ -10,10 +9,7 @@ langkah() { echo "==> $*"; }
 # ---------- firewall: the tablet's two ports, SSH; nothing else comes in ----------
 langkah "Firewall"
 command -v ufw >/dev/null || apt-get install -y -qq ufw >/dev/null
-# rules by address, not by card name, so a new Wi-Fi card changes nothing; strict reverse-path filtering drops a
-# packet claiming a hotspot address that comes in on the LAN cable (someone on the client's network faking it)
-# (the kernel takes the looser of `all` and the card's own value, and Ubuntu sets each card to 2: hence `*`, which
-# systemd-sysctl also applies to a card plugged in later)
+# rules by address; strict rp_filter drops a faked hotspot address from the LAN (`*`: Ubuntu sets each card to 2)
 printf 'net.ipv4.conf.all.rp_filter = 1\nnet.ipv4.conf.default.rp_filter = 1\nnet.ipv4.conf.*.rp_filter = 1\n' \
   > /etc/sysctl.d/60-spbe-gate.conf
 systemctl restart systemd-sysctl
@@ -119,8 +115,7 @@ else
   fi
 fi
 if [ -f "$GRUB_SANDI" ]; then
-  # after every apt run: a grub-common upgrade that put back 10_linux gets --unrestricted again,
-  # so the password returns instead of staying off (01_spbe-gate fails open in between)
+  # after every apt run: an upgrade that restored 10_linux gets --unrestricted back, so the password returns
   cat > /usr/local/sbin/spbe-grub-pulih <<'PULIH'
 #!/bin/sh
 L=/etc/grub.d/10_linux

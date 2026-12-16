@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Sets up a PC SPBE's networks so it works on any client modem: the devices' fixed address 10.43.0.1 on the LAN cable
-# and the tablet's own Wi-Fi hotspot 10.42.0.1. Run by install.sh, safe to rerun; usage: jaringan.sh <kode SPBE>.
-# What and why: deploy/pc-spbe/README.md, "Network".
+# Device network 10.43.0.1 and tablet hotspot 10.42.0.1 on any modem; jaringan.sh <kode> (README "Network").
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "Jalankan sebagai root: sudo bash $0 <kode SPBE>" >&2; exit 1; }
@@ -17,8 +15,7 @@ RUTE="$(ip -o route show default)"
 LAN="$(awk '!d {for (i = 1; i < NF; i++) if ($i == "dev") d = $(i + 1)} END {print d}' <<< "$RUTE")"
 [ -n "$LAN" ] || LAN="$(ip -o link show | awk -F': ' '!d && $2 ~ /^en/ {d = $2} END {print d}')"
 ALAMAT="$(ip -o -4 addr show)"
-# the network file systemd-networkd uses for that port, whatever netplan named it (a port name, or "default" matched
-# by MAC as in a cloud image); a drop-in beside it adds the address and keeps the modem's DHCP
+# the port's networkd file, whatever netplan named it: a drop-in beside it adds the address, the modem's DHCP stays
 BERKAS="$(networkctl status "$LAN" 2>/dev/null | awk -F': ' '$1 ~ /Network File$/ {print $2}')"
 if [ -z "$LAN" ]; then
   echo "PERINGATAN: tidak ada port LAN, jaringan alat dilewati." >&2
