@@ -29,13 +29,17 @@ test("a Developer switches an optional check on and its menu shows, then off aga
   await signIn(page, developer, "/developer/setelan-gate");
   await save(true);
   await expect(box).toBeChecked();
-  await expect(nav(page).getByRole("link", { includeHidden: true, name: menu })).toBeAttached();
+  await expect(
+    nav(page).getByRole("link", { exact: true, includeHidden: true, name: menu }),
+  ).toBeAttached();
   expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(OK);
 
   await save(false);
   await expect(box).not.toBeChecked();
   // the page is gone for every role, a Developer too: no menu, its address sends it elsewhere
-  await expect(nav(page).getByRole("link", { includeHidden: true, name: menu })).toHaveCount(0);
+  await expect(
+    nav(page).getByRole("link", { exact: true, includeHidden: true, name: menu }),
+  ).toHaveCount(0);
   const refused = await page.request.get(path, { maxRedirects: 0 });
   expect(refused.status()).toBe(REDIRECT);
   expect(refused.headers().location).not.toContain(path);
