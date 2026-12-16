@@ -6,7 +6,7 @@ Create Date: 2026-12-17 02:00:00
 
 Spec: bpt docs/superpowers/specs/2026-12-17-alur-gate-sop-design.md, sections 2, 3 and 5.
 
-- roles KEPALA_REGU (KR) and PETUGAS_ADMINISTRASI (ADM), both with gate VIEW (they act on the gate
+- roles KEPALA_REGU (KR) and PETUGAS_ADMINISTRASI (PA), both with gate VIEW (they act on the gate
   keeper's tablet with their own code + PIN); SITE_SUPERVISOR is shown as "Manager SPBE" (code and
   SPV prefix kept: issued staff codes stay valid). A name a Developer changed is kept.
 - users.extra_roles: roles held besides users.role, for the PIN actions only (one person, several
@@ -47,8 +47,8 @@ SOP_KEYS = (
 NEW_KEYS = OLD_KEYS + "".join(f", '{k}'" for k in SOP_KEYS)
 SOP_ROLES = "'GATE_KEEPER', 'KEPALA_REGU', 'SITE_SUPERVISOR', 'PETUGAS_ADMINISTRASI'"
 ROLES = (
-    ("KEPALA_REGU", "Kepala Regu", "KR"),
-    ("PETUGAS_ADMINISTRASI", "Petugas Administrasi", "ADM"),
+    ("KEPALA_REGU", "Kepala Regu", ("KR", "KRG", "KR2")),
+    ("PETUGAS_ADMINISTRASI", "Petugas Administrasi", ("PA", "PADM", "PA2")),
 )
 NAME = sa.Text()
 WHO = sa.Uuid()
@@ -62,7 +62,7 @@ VISIT_COLUMNS = (
     ("bast_manual", sa.Boolean()),
     ("bast_reason", NAME),  # manual form: why there is no photo
     ("bast_by", WHO),
-    ("bast_by_name", NAME),  # "ADM-001 Nama", as every *_by_name
+    ("bast_by_name", NAME),  # "PA-001 Nama", as every *_by_name
     ("bast_recorded_at", WHEN),
     ("verified_by", WHO),
     ("verified_by_name", NAME),
@@ -83,12 +83,23 @@ def _swap_check(table: str, name: str, sql: str) -> None:
 
 
 def upgrade() -> None:
-    for code, name, prefix in ROLES:  # a prefix a custom role already took: that role is skipped
-        op.execute(
+    conn = op.get_bind()
+    for code, name, prefixes in ROLES:
+        if conn.execute(sa.text("SELECT 1 FROM roles WHERE code = :c"), {"c": code}).first():
+            continue
+        # a prefix or name a role made on the tablet already took: the next free one
+        taken = {r[0] for r in conn.execute(sa.text("SELECT code_prefix FROM roles"))}
+        prefix = next((p for p in prefixes if p not in taken), None)
+        if prefix is None:  # every fallback taken: the Developer acts for it (server/sop.ts)
+            continue
+        named = conn.execute(
+            sa.text("SELECT 1 FROM roles WHERE lower(name) = lower(:n)"), {"n": name}
+        ).first()
+        conn.execute(
             sa.text(
-                "INSERT INTO roles (code, name, built_in, code_prefix) VALUES (:c, :n, true, :p) "
-                "ON CONFLICT DO NOTHING"
-            ).bindparams(c=code, n=name, p=prefix)
+                "INSERT INTO roles (code, name, built_in, code_prefix) VALUES (:c, :n, true, :p)"
+            ),
+            {"c": code, "n": f"{name} (SOP)" if named else name, "p": prefix},
         )
     op.execute(
         "INSERT INTO role_permissions (role, feature, level) SELECT code, 'gate', 'VIEW' "
