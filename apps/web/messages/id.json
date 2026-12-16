@@ -663,7 +663,6 @@
     "detailNoVehicles": "Belum ada kendaraan.",
     "detailNoCrews": "Belum ada crew.",
     "detailDocuments": "{count} dokumen aktif",
-    "close": "Tutup",
     "blocked": "Diblokir",
     "col": {
       "code": "Kode",
@@ -824,6 +823,7 @@
     "savedOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "pulledAt": "Data dokumen terakhir diperbarui {time}",
     "neverPulled": "Belum pernah diperbarui",
+    "detail": "Lihat detail",
     "history": "Riwayat",
     "historyTitle": "Riwayat {type} {number}",
     "historyEmpty": "Belum pernah diubah.",
@@ -893,7 +893,6 @@
       "AT_GATE": "Masih di gate"
     },
     "steps": "Riwayat",
-    "close": "Tutup",
     "state": {
       "IDLE": "Selesai",
       "IDENTIFYING": "Identifikasi",

@@ -1,0 +1,127 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+
+import { InfoDialog } from "@/components/dialog";
+import type { Document } from "@/lib/api";
+import { amountText, DAY } from "@/lib/format";
+
+import { DOC_TONE, docOffers, docState } from "./document-state";
+
+/** What a row may offer, each by the role's actions (role_actions). */
+export type DocActions = { ubah: boolean; batal: boolean };
+
+/** The document's type as a pill: SPA blue, LO and the others violet. */
+export function TypeTag({ d }: { d: Document }) {
+  const t = useTranslations("documents");
+  return (
+    <span className={`tag ${d.type === "SPA" ? "info" : "alt"}`}>{t(`typeShort.${d.type}`)}</span>
+  );
+}
+
+/** Where the document stands, plus a number clash with the cloud and an edit at the gate. */
+export function StatusTags({ d, nowMs }: { d: Document; nowMs: number }) {
+  const t = useTranslations("documents");
+  const state = docState(d, nowMs);
+  return (
+    <>
+      <span className={`tag ${DOC_TONE[state]}`}>{t(`state.${state}`)}</span>
+      {d.conflict && <span className="tag bad">{t("conflict")}</span>}
+      {d.gate_edited && <span className="tag warn">{t("gateEdited")}</span>}
+    </>
+  );
+}
+
+/** The quantity with its unit and product: "560 tabung LPG 3 kg", or "Tanpa jumlah LPG 3 kg". */
+export function useAmountLine(): (d: Document) => string {
+  const t = useTranslations("documents");
+  const products = useTranslations("product");
+  const units = useTranslations("unit");
+  return (d) =>
+    t("amountLine", {
+      amount: amountText(d.qty, units(d.uom), units("none")),
+      product: products.has(d.product) ? products(d.product) : "-",
+    });
+}
+
+function Fact({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={wide ? "kv-item wide" : "kv-item"}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** Every field of the document, in tiles: whose, how much, when, where from, who made it and why. */
+function Facts({ d }: { d: Document }) {
+  const t = useTranslations("documents");
+  const amount = useAmountLine();
+  const validity = {
+    from: DAY.format(new Date(d.valid_from)),
+    to: DAY.format(new Date(d.valid_to)),
+  };
+  const check = d.source === "CLOUD" ? "-" : t(d.cloud_checked ? "checked" : "notChecked");
+  return (
+    <dl className="kv-tiles">
+      <Fact label={t("col.company")} wide>
+        {d.company_name}
+      </Fact>
+      <Fact label={t("col.vehicle")}>{d.vehicle_plate ?? t("allTrucks")}</Fact>
+      <Fact label={t("col.amount")}>{amount(d)}</Fact>
+      <Fact label={t("col.validity")} wide>
+        {t("validityLine", validity)}
+      </Fact>
+      <Fact label={t("col.source")}>{t(`source.${d.source}`)}</Fact>
+      <Fact label={t("col.check")}>{check}</Fact>
+      <Fact label={t("col.createdBy")}>{d.created_by_name ?? "-"}</Fact>
+      <Fact label={t("col.reason")} wide>
+        {d.reason ?? "-"}
+      </Fact>
+    </dl>
+  );
+}
+
+interface DetailProps {
+  d: Document;
+  nowMs: number;
+  can: DocActions;
+  busy: boolean;
+  onEdit: (d: Document) => void;
+  onHistory: (d: Document) => void;
+  onCancel: (d: Document) => void;
+  onClose: () => void;
+}
+
+/** One document opened from its row: every field, then Riwayat, and Batalkan and Ubah where the role and the document allow them. */
+export function DocumentDetail({ d, nowMs, can, busy, ...props }: DetailProps) {
+  const t = useTranslations("documents");
+  const offers = docOffers(d, can);
+  const actions = (
+    <>
+      <button type="button" onClick={() => props.onHistory(d)}>
+        {t("history")}
+      </button>
+      {offers.cancel && (
+        <button type="button" className="danger" disabled={busy} onClick={() => props.onCancel(d)}>
+          {t("cancel")}
+        </button>
+      )}
+      {offers.edit && (
+        <button type="button" className="primary" disabled={busy} onClick={() => props.onEdit(d)}>
+          {t("edit")}
+        </button>
+      )}
+    </>
+  );
+  return (
+    <InfoDialog title={`${d.type} ${d.number}`} onClose={props.onClose} actions={actions} wide>
+      <p className="tags detail-tags">
+        <TypeTag d={d} />
+        <StatusTags d={d} nowMs={nowMs} />
+      </p>
+      <Facts d={d} />
+    </InfoDialog>
+  );
+}

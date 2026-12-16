@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useId, useState } from "react";
 
-import { Dialog } from "@/components/dialog";
+import { Dialog, DialogHead } from "@/components/dialog";
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge, type Visit } from "@/lib/api";
@@ -25,24 +25,22 @@ interface VisitDialogProps {
 function VisitDialog({ visit, notice, onSaved, onNotice, onClose }: VisitDialogProps) {
   const t = useTranslations("process");
   const types = useTranslations("vehicleType");
-  const modal = useTranslations("modal");
   const titleId = useId();
   return (
     <Dialog titleId={titleId} onClose={onClose} form>
       <div className="modal-body">
-        <h2 id={titleId}>{`${types(visit.vehicle_type)} ${visit.plate}`}</h2>
-        <p>{visit.document ?? t("noDocument")}</p>
+        <DialogHead
+          titleId={titleId}
+          title={`${types(visit.vehicle_type)} ${visit.plate}`}
+          sub={visit.document ?? t("noDocument")}
+          onClose={onClose}
+        />
         <Notice text={notice} />
         {visit.flow === "RECEIVING" ? (
           <Unloading visit={visit} onSaved={onSaved} onNotice={onNotice} />
         ) : (
           <Qc visit={visit} onSaved={onSaved} onNotice={onNotice} />
         )}
-        <div className="modal-actions">
-          <button type="button" onClick={onClose}>
-            {modal("close")}
-          </button>
-        </div>
       </div>
     </Dialog>
   );

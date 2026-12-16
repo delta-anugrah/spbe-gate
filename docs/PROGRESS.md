@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web, edge · Detail dokumen dalam modal, modal seragam (branch feat/detail-dokumen-modal)
+
+**1. Result**
+
+- Daftar dokumen ringkas (Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status); klik baris membuka detail semua kolom dengan Riwayat, Batalkan, Ubah. Menu ⋯ tetap (ditambah "Lihat detail").
+- Sorotan biru terbelah saat baris disentuh hilang: hover hanya untuk mouse, baris yang ditekan berwarna sesaat (kartu utuh di layar sempit).
+- Semua modal: kepala judul + X (`DialogHead`), `InfoDialog` untuk detail/riwayat, kosong = `DialogEmpty`, satu tombol tidak melebar penuh, isi panjang bergulir.
+- Riwayat: "Jumlah: 0" tampil "Tanpa jumlah"; checklist truk agen tidak menanyakan jumlah tabung untuk LO tanpa jumlah (edge `cargo_asked`).
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-DATA.md.
+
+**2. Tests**
+
+| Check              | Result                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `make check`       | fail: 1, tes ssrf rebind (sudah gagal di dev), sisanya pass |
+| `make test-web-db` | pass: 128                                                   |
+| `make test-edge`   | pass: 587                                                   |
+| `make e2e`         | pass: 53                                                    |
+
+**3. Needed from you**
+
+- Coba di tablet: sentuh baris dokumen, modal detail, Riwayat.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-12-16 · edge, web · Dokumen SPA/LO tanpa jumlah (branch feat/dokumen-tanpa-jumlah)
 
 **1. Result**

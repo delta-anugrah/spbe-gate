@@ -27,3 +27,12 @@ export function historyValue(field: string, value: string | number | null, none:
   const text = value === null ? "-" : String(value);
   return field === "Jumlah" && text.trim() !== "" && Number(text) === 0 ? none : text;
 }
+
+/** What a document offers a role holding `can`: Ubah on an open one, Batalkan on an open one made here (the cloud cancels its own); Riwayat always. */
+export function docOffers(
+  d: Pick<Document, "status" | "source">,
+  can: { ubah: boolean; batal: boolean },
+): { edit: boolean; cancel: boolean } {
+  const open = d.status === "OPEN";
+  return { edit: open && can.ubah, cancel: open && can.batal && d.source === "GATE" };
+}

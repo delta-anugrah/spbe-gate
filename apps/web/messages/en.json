@@ -663,7 +663,6 @@
     "detailNoVehicles": "No vehicles yet.",
     "detailNoCrews": "No crews yet.",
     "detailDocuments": "{count} active documents",
-    "close": "Close",
     "blocked": "Blocked",
     "col": {
       "code": "Code",
@@ -824,6 +823,7 @@
     "savedOffline": "Saved. Not checked by the cloud: no internet connection.",
     "pulledAt": "Document data last updated {time}",
     "neverPulled": "Never updated",
+    "detail": "View details",
     "history": "History",
     "historyTitle": "History of {type} {number}",
     "historyEmpty": "Never changed.",
@@ -893,7 +893,6 @@
       "AT_GATE": "Still at the gate"
     },
     "steps": "History",
-    "close": "Close",
     "state": {
       "IDLE": "Done",
       "IDENTIFYING": "Identifying",
