@@ -1,5 +1,4 @@
-// Test only: stands in for the location agent (agen-lokasi) that /api/pc talks to, and for the edge process
-// (EDGE_PROCESS_URL), so the run never reaches a dev edge left on :8011; started by playwright.config.ts.
+// Test only: fake agen-lokasi and edge process, so e2e never reaches a dev edge on :8011.
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:http";
