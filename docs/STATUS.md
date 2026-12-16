@@ -206,7 +206,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   1-4 angka tanpa 0 di depan, 0-3 huruf, paling banyak 11 karakter, kalau tidak kolomnya merah dengan
   penjelasan, dan server menolak `BAD_PLATE`; disimpan dalam format plat Indonesia, sama seperti hasil
   ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kapasitas (kg skid tank / tabung truk agen); tag
-  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB).
+  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB). Setelah Simpan kendaraan, dialog Pasang
+  tag untuk kendaraan baru itu langsung terbuka; Nanti saja menutupnya dan kendaraan tetap tersimpan tanpa tag.
 - Ganti tag (dialog Pasang tag): tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
 - Ubah data: status (diblokir = ditahan di gate, `VEHICLE_BLOCKED`), KIR berlaku sampai (lewat
@@ -298,7 +299,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   di-bundle sehingga jalan tanpa internet.
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci:
-  database, kamera wajah, Palang & loop, Kamera plat dan RFID (tiga terakhir hanya bila ada yang diset). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati dan jam WIB. Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
+  database, kamera wajah, Palang & loop, Kamera plat dan RFID (tiga terakhir hanya bila ada yang diset), lalu Cloud setelah aktivasi (merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox` di /api/health). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati (Cloud ikut) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.

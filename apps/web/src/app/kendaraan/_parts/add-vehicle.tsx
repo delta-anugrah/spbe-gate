@@ -95,7 +95,7 @@ function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
   };
 }
 
-/** A new vehicle: its plate, its type with a company of the fitting kind, and its capacity; its RFID tag comes after (row action Pasang tag). */
+/** A new vehicle: its plate, its type with a company of the fitting kind, and its capacity; its RFID tag comes next (the page opens Pasang tag on save). */
 export function AddVehicle(props: AddVehicleProps) {
   const t = useTranslations("vehicles");
   const f = useVehicleForm(props);

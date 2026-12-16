@@ -15,8 +15,8 @@ import { EditVehicle } from "./_parts/edit-vehicle";
 import { TagDialog } from "./_parts/tag-dialog";
 import { VehicleList } from "./_parts/vehicle-list";
 
-// the open modal: a new vehicle, this vehicle's details, or a tag for it
-type Form = "add" | Vehicle | { tag: Vehicle };
+// the open modal: a new vehicle, this vehicle's details, or a tag for it (fresh: the one just added)
+type Form = "add" | Vehicle | { tag: Vehicle; fresh?: boolean };
 
 /** The vehicles and the companies they can belong to; `onError` must be stable (it runs the load). */
 function useVehiclesData(onError: (e: unknown) => void) {
@@ -45,32 +45,37 @@ interface VehicleFormProps {
   notice: NoticeText;
   onError: (e: unknown) => void;
   onDone: (text: string) => Promise<void>;
+  onAdded: (v: Vehicle) => Promise<void>;
   onClose: () => void;
 }
 
-/** The open modal; `onDone` gets what to tell the user once it saved. */
-function VehicleForm({ form, companies, kir, notice, onError, onDone, onClose }: VehicleFormProps) {
+/** The open modal; `onDone` gets what to tell the user once it saved; a new vehicle goes on to its tag (`onAdded`). */
+function VehicleForm(props: VehicleFormProps) {
+  const { form, companies, kir, notice, onError, onDone, onClose } = props;
   const t = useTranslations("vehicles");
   if (form === "add")
     return (
       <AddVehicle
         companies={companies}
         notice={notice}
-        onSaved={(v) => onDone(t("savedNoTag", { plate: v.plate }))}
+        onSaved={props.onAdded}
         onError={onError}
         onClose={onClose}
       />
     );
-  if ("tag" in form)
+  if ("tag" in form) {
+    const { tag: v, fresh } = form;
     return (
       <TagDialog
-        vehicle={form.tag}
+        vehicle={v}
         notice={notice}
-        onSaved={(v) => onDone(t("tagSaved", { plate: v.plate }))}
+        onSaved={(saved) => onDone(t("tagSaved", { plate: saved.plate }))}
         onError={onError}
-        onClose={onClose}
+        onClose={fresh ? () => void onDone(t("savedNoTag", { plate: v.plate })) : onClose}
+        cancelLabel={fresh ? t("tagLater") : undefined}
       />
     );
+  }
   return (
     <EditVehicle
       vehicle={form}
@@ -85,6 +90,7 @@ function VehicleForm({ form, companies, kir, notice, onError, onDone, onClose }:
 
 /** Kendaraan's tab Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
 function VehiclesPanel() {
+  const t = useTranslations("vehicles");
   const { errorText } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [form, setForm] = useState<Form | null>(null);
@@ -99,6 +105,13 @@ function VehiclesPanel() {
   async function done(text: string) {
     setForm(null);
     setNotice(ok(text));
+    await reload();
+  }
+
+  // saved: straight on to its tag (the kendaraan feature writes tags too), Nanti saja skips it
+  async function added(v: Vehicle) {
+    setForm({ tag: v, fresh: true });
+    setNotice(ok(t("savedTagNext", { plate: v.plate })));
     await reload();
   }
 
@@ -122,6 +135,7 @@ function VehiclesPanel() {
           notice={notice}
           onError={onError}
           onDone={done}
+          onAdded={added}
           onClose={() => setForm(null)}
         />
       )}

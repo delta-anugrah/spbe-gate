@@ -37,14 +37,20 @@ Newest first. Every entry follows this format:
 - `Select` dan `DateInput` milik app (`apps/web/src/components/select.tsx`, `apps/web/src/components/date-input.tsx`): daftar pilihan dan kalender di popover top layer (di atas modal, naik ke atas bila ruang di bawah sempit), keyboard lengkap; menggantikan semua select dan isian tanggal bawaan.
 - Kartu baris (layar sempit): tombol ⋯ di pojok kanan atas.
 - Daftar Face ID: label "Pengambilan wajah selesai" setelah 5 foto.
-- Docs: STATUS, TODO (T-60, T-61, T-62), PROGRESS.
+- Lampu Cloud: GET /api/health memberi `outbox {pending, oldest_age_s}` (null sebelum aktivasi, satu query lewat `ix_outbox_unsent`); merah "N data belum terkirim" bila data tertua sudah 5 menit, ikut titik merah header.
+- Jam header: tanggal kecil WIB di atas jam ("Rab, 16 Des 2026"), juga di tablet.
+- Tambah kendaraan: setelah Simpan kendaraan langsung lanjut ke dialog Pasang tag kendaraan baru, tombol Nanti saja melewatinya.
+- Docs: STATUS, SPEC-EDGE (/health), DEVELOPMENT, TODO (T-60, T-61, T-62), PROGRESS.
 
 **2. Tests**
 
-| Check                                                                                                                           | Result                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `make fmt-check lint typecheck dup-check check-docs check-comments check-workflows check-env-example ai-lint`, `make web-build` | pass                                                                         |
-| `make test`                                                                                                                     | 394 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (gagal juga di `dev`) |
+| Check                                                                                                                             | Result                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `make fmt-check lint typecheck dup-check check-docs check-comments check-workflows check-env-example ai-lint`, `make web-build`   | pass                                                                         |
+| `make test`                                                                                                                       | 394 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (gagal juga di `dev`) |
+| Lampu Cloud, tanggal, Tambah kendaraan: `pnpm lint`, `pnpm typecheck`, `make check-docs check-comments fmt-check`                 | pass                                                                         |
+| `pytest tests/test_api_face.py tests/test_api_rfid.py tests/test_api_anpr_cameras.py tests/test_io_modbus.py tests/test_serah.py` | 72 pass                                                                      |
+| `make e2e` (baru: `e2e/kendaraan.spec.ts`; `status-alat` cek lampu Cloud)                                                         | 48 pass                                                                      |
 
 ## 2026-12-16 · web · Menu digabung, Pasang tag, dokumen SPA/LO (branch fix/ui-uji-2-b)
 

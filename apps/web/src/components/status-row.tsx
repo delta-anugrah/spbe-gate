@@ -31,18 +31,13 @@ function useNow(): Date | null {
   return ms === null ? null : new Date(ms);
 }
 
-// down: the codes of the devices that are down, named in the state so every reader hears them
-function Status({ ok, label, down = [] }: { ok: boolean; label: string; down?: string[] }) {
-  const t = useTranslations("shell");
+// state: why it is down, in words, so every reader hears it
+function Status({ ok, label, state }: { ok: boolean; label: string; state: string }) {
   return (
     <span className={`status ${ok ? "ok" : "down"}`} title={label}>
       <i className="dot" aria-hidden="true" />
       <span className="status-name">{label}</span>
-      {!ok && (
-        <span className="state">
-          {down.length > 0 ? t("downWhich", { codes: down.join(", ") }) : t("down")}
-        </span>
-      )}
+      {!ok && <span className="state">{state}</span>}
     </span>
   );
 }
@@ -62,9 +57,11 @@ function Clock() {
     <span className="clock">
       {now && (
         <>
-          <b>{TIME.format(now)}</b>
-          <span className="clock-day">
+          <span className="clock-date">
             {WEEKDAY.format(now)}, {DAY.format(now)}
+          </span>
+          <span className="clock-time">
+            <b>{TIME.format(now)}</b>
             <span>{t("wib")}</span>
           </span>
         </>
@@ -110,10 +107,21 @@ export function useHealth(): Health | null | undefined {
 }
 
 type Light = {
-  key: "database" | "faceCamera" | "ioModule" | "plateCamera" | "rfidReader";
+  key: "database" | "faceCamera" | "ioModule" | "plateCamera" | "rfidReader" | "cloud";
   ok: boolean;
-  down?: string[];
+  down?: string[]; // the codes of the devices that are down
+  unsent?: number; // cloud: the events still waiting
 };
+
+const CLOUD_LATE_S = 300; // an event waiting longer: agen-lokasi or the link to the cloud is stuck
+
+// What waits for the BPT Auto cloud; none before activation, when nothing is sent yet.
+function cloud(health: Health | null | undefined): Light | null {
+  const outbox = health?.outbox;
+  if (!outbox) return null;
+  const ok = outbox.pending === 0 || (outbox.oldest_age_s ?? 0) < CLOUD_LATE_S;
+  return { key: "cloud", ok, unsent: outbox.pending };
+}
 
 // One light per device kind; one with nothing configured is left out.
 function lights(health: Health | null | undefined): Light[] {
@@ -126,6 +134,7 @@ function lights(health: Health | null | undefined): Light[] {
     io.length > 0 && { key: "ioModule", ok: io.every(Boolean) },
     plates && { key: "plateCamera", ...plates },
     readers && { key: "rfidReader", ...readers },
+    cloud(health),
   ];
   return all.filter((l): l is Light => !!l);
 }
@@ -133,10 +142,15 @@ function lights(health: Health | null | undefined): Light[] {
 /** Every device's light, in the menu above the pages. */
 export function DeviceStatuses({ health }: { health: Health | null | undefined }) {
   const t = useTranslations("shell");
+  const state = (l: Light) => {
+    if (l.unsent !== undefined) return t("unsent", { count: l.unsent });
+    if (l.down?.length) return t("downWhich", { codes: l.down.join(", ") });
+    return t("down");
+  };
   return (
     <span className="statuses">
       {lights(health).map((l) => (
-        <Status key={l.key} ok={l.ok} down={l.down} label={t(l.key)} />
+        <Status key={l.key} ok={l.ok} state={state(l)} label={t(l.key)} />
       ))}
     </span>
   );

@@ -198,12 +198,10 @@ export type PlateCapture = {
 };
 
 // The status row's /api/health: io modbus_tcp modules by id, rfid readers and anpr cameras by code.
-export type Health = {
+export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boolean>>> & {
   db: boolean;
   cameras: Record<string, boolean>;
-  io?: Health["cameras"];
-  rfid?: Health["cameras"];
-  anpr?: Health["cameras"];
+  outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
 };
 
 export const edge = {

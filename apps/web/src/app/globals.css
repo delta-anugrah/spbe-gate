@@ -623,29 +623,38 @@ html[data-sidebar="folded"] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* the date over the time, both WIB */
 .clock {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  min-width: 196px;
+  justify-content: center;
+  gap: 3px;
+  min-width: 150px;
   min-height: var(--header-h);
   padding: 0 16px;
   border-radius: 16px;
   background: var(--inset);
   color: var(--plate-fg);
 }
+.clock-date {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.clock-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
 .clock b {
   font: 600 1.6rem/1 var(--figures);
 }
-.clock-day {
-  display: flex;
-  flex-direction: column;
+.clock-time span {
+  color: #9fb0c6;
   font-size: 0.74rem;
   font-weight: 700;
-  line-height: 1.25;
-}
-.clock-day span {
-  color: #9fb0c6;
 }
 /* the staff's name (opens the account) and Keluar, in the header on a desktop, at the drawer's foot on a tablet */
 .staff-menu {
@@ -714,16 +723,21 @@ html[data-sidebar="folded"] {
     gap: 6px;
   }
   .clock {
+    flex: none;
+    gap: 2px;
     min-width: 0;
     min-height: 40px;
     padding: 0 10px;
     border-radius: 12px;
   }
-  .clock b {
-    font-size: 1.25rem;
+  .clock-date {
+    font-size: 0.62rem;
   }
-  .clock-day {
-    display: none;
+  .clock b {
+    font-size: 1.1rem;
+  }
+  .clock-time span {
+    font-size: 0.62rem;
   }
   .theme-toggle {
     flex: none;

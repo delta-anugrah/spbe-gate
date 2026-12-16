@@ -16,10 +16,18 @@ interface TagDialogProps {
   onSaved: (v: Vehicle) => Promise<void>;
   onError: (e: unknown) => void; // must be stable: it runs the readers' load
   onClose: () => void;
+  cancelLabel?: string; // right after Tambah kendaraan: Nanti saja, the vehicle stays without a tag
 }
 
 /** Pasang tag: a tag read by the desk reader (Pakai), or typed into the field by a USB reader in keyboard mode (its Enter saves). */
-export function TagDialog({ vehicle, notice, onSaved, onError, onClose }: TagDialogProps) {
+export function TagDialog({
+  vehicle,
+  notice,
+  onSaved,
+  onError,
+  onClose,
+  cancelLabel,
+}: TagDialogProps) {
   const t = useTranslations("vehicles");
   const [epc, setEpc] = useState("");
   const desk = useDeskReader(onError);
@@ -36,6 +44,7 @@ export function TagDialog({ vehicle, notice, onSaved, onError, onClose }: TagDia
       canSubmit={epc.trim() !== ""}
       onSubmit={() => void save()}
       onClose={onClose}
+      cancelLabel={cancelLabel}
     >
       <TextInput
         name="epc"

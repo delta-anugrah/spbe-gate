@@ -8,7 +8,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import cv2
@@ -16,7 +16,7 @@ import httpx
 import numpy as np
 import pytest
 from helpers import ListSource, Scripted, textured
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_outbox import sent
 
@@ -441,10 +441,33 @@ async def test_face_cameras_and_health(api: Api) -> None:
     assert cameras.json() == [
         {"lane": "IN-1", "on": True, "tablet": False}
     ]  # OUT-1 has no face camera
+    body = health.json()
+    outbox = body.pop("outbox")
     expected = {  # no lanes yet, no reader or plate camera set
         "status": "ok", "db": True, "cameras": {"IN-1": True}, "io": {}, "rfid": {}, "anpr": {},
     }  # fmt: skip
-    assert health.json() == expected
+    assert body == expected
+    assert outbox["pending"] > 0 and 0 <= outbox["oldest_age_s"] < 60  # the seed, just written
+
+
+async def test_health_tells_what_waits_for_the_cloud(api: Api) -> None:
+    async with api.db() as s, s.begin():
+        await s.execute(update(m.Outbox).values(created_at=func.now() - timedelta(minutes=7)))
+        await s.execute(update(m.Outbox).where(m.Outbox.seq % 2 == 0).values(sent_at=func.now()))
+        unsent = await s.scalar(select(func.count()).where(m.Outbox.sent_at.is_(None)))
+    aged = (await api.http.get("/api/health")).json()["outbox"]
+
+    async with api.db() as s, s.begin():
+        await s.execute(update(m.Outbox).values(sent_at=func.now()))
+    drained = (await api.http.get("/api/health")).json()["outbox"]
+
+    async with api.db() as s, s.begin():
+        await s.execute(update(m.Site).values(deleted_at=func.now()))
+    not_activated = (await api.http.get("/api/health")).json()["outbox"]
+
+    assert aged["pending"] == unsent and 420 <= aged["oldest_age_s"] < 480
+    assert drained == {"pending": 0, "oldest_age_s": None}
+    assert not_activated is None  # no site: nothing is sent, no Cloud light
 
 
 @dataclass

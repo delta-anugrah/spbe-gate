@@ -15,6 +15,7 @@ interface FormDialogProps {
   canSubmit?: boolean; // false: the fields are not complete yet
   onSubmit: () => void;
   onClose: () => void;
+  cancelLabel?: string; // in place of Batal, as a plain button: closing skips a step, loses nothing
   notice: NoticeText; // why the last save failed: the page's own notice sits behind the backdrop
   children: ReactNode;
 }
@@ -37,9 +38,13 @@ export function FormDialog(props: FormDialogProps) {
         <Notice text={notice} />
         <fieldset disabled={saving}>{props.children}</fieldset>
         <div className="modal-actions">
-          <button type="button" className="danger" onClick={props.onClose}>
+          <button
+            type="button"
+            className={props.cancelLabel ? undefined : "danger"}
+            onClick={props.onClose}
+          >
             <IconClose />
-            {t("cancel")}
+            {props.cancelLabel ?? t("cancel")}
           </button>
           <button type="submit" className="primary" disabled={saving || !canSubmit}>
             <IconCheck />
