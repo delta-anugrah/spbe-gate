@@ -88,6 +88,7 @@ function NavGroup({ group, view, folded, shut, onToggle, onClose, staff }: NavGr
             </svg>
             <span className="nav-name">
               {t(`nav.${v.id}`)}
+              {"demo" in v && <span className="tag nav-off">{t("demo")}</span>}
               {viewOff(staff, v) && <span className="tag warn nav-off">{t("off")}</span>}
             </span>
           </Link>

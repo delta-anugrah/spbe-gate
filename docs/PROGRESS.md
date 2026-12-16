@@ -57,6 +57,15 @@ Newest first. Every entry follows this format:
 
 - Merge bersama PR bpt T-54 (pintu `dokumen` dan `cek`).
 
+## 2026-12-16 · web+edge · Login di tengah, preview kamera plat, Gate (demo) dan Gate (branch feat/gate-preview-login-center)
+
+**1. Result**
+
+- Form login di tengah layar (tegak dan miring).
+- Preview kecil kamera plat lajur di halaman Gate, di atas data kendaraan: GET /api/lanes/{lane}/plate.mjpg (edge, 5 fps, tanpa deteksi plat, jadi ringan); stream ditutup saat halaman ditinggal (`Picture`).
+- Nama menu: "Gate langsung" jadi "Gate", Gate simulasi tetap "Gate" dengan badge "demo"; subjudul lajur demo "Lajur IN-1 · demo (simulasi)". Rute tidak berubah.
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, PROGRESS.md.
+
 ## 2026-12-16 · web+edge · PIN 1 menit, lampu status tetap, Ulangi PIN, tombol mata PIN (branch fix/pin-tunggu-1-menit)
 
 **1. Result**

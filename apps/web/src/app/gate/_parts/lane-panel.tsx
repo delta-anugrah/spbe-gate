@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { CameraSwitch, FaceView } from "@/components/face-camera";
-import type { FaceCamera, Lane } from "@/lib/api";
+import { Picture } from "@/components/viewer";
+import { type FaceCamera, type Lane, lanePlatePreviewUrl } from "@/lib/api";
 
 import { ChecklistForm } from "./checklist-form";
 import { Details } from "./details";
@@ -87,6 +88,17 @@ function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) 
   );
 }
 
+/** The lane's plate camera, small, so the gate keeper sees the truck the plate is read from (Abel 2026-12-16). */
+function PlatePreview({ laneId }: { laneId: string }) {
+  const t = useTranslations("gate");
+  return (
+    <figure className="plate-preview">
+      <Picture src={lanePlatePreviewUrl(laneId)} alt={t("platePreview")} />
+      <figcaption>{t("platePreview")}</figcaption>
+    </figure>
+  );
+}
+
 const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "");
 
 /** The body's class: the face beside the details, and on a narrow screen (the portrait tablet) above them while the face step is lit. */
@@ -122,6 +134,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
       <div className={bodyClass(lane)}>
         <div className="lane-info">
+          <PlatePreview laneId={laneId} />
           {lane.state !== "IDLE" && <Details lane={lane} />}
           <LaneForm lane={lane} laneId={laneId} run={run} />
         </div>
