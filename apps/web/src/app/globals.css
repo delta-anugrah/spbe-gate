@@ -3081,6 +3081,46 @@ th[aria-sort="descending"] .sort-icon .down {
   }
 }
 
+/* ---- the Gate page's camera row: plate camera, plate photo, face photo (gate/_parts/lane-panel.tsx) ---- */
+.camera-row {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.camera-row > figure {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
+  width: auto;
+  margin: 0;
+}
+.camera-row img {
+  aspect-ratio: 4 / 3;
+}
+.face-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ok);
+  border-radius: var(--r-md);
+  background: var(--ok-bg);
+}
+.face-done svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2.2;
+}
+.face-done span {
+  display: grid;
+}
+.face-done small {
+  color: var(--muted);
+}
+
 /* ---- a pass's evidence photos, plate and face (components/evidence-photo.tsx) ---- */
 .evidence-photos {
   display: flex;
