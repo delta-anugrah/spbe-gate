@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { CameraSwitch, FaceView } from "@/components/face-camera";
+import { FaceMark } from "@/components/face-mark";
 import { useModal } from "@/components/modal";
 import { Picture } from "@/components/viewer";
 import { edge, type FaceCamera, type Lane, lanePlatePreviewUrl } from "@/lib/api";
@@ -53,7 +54,12 @@ function StepBar({ lane }: { lane: Lane }) {
             {MARK[tone(k)]}
           </svg>
           <span className="step-text">
-            <b>{t(`step.${s}`)}</b>
+            <b>
+              {t(`step.${s}`)}
+              {s === "IDENTIFYING" &&
+                lane.state !== "IDLE" &&
+                ` ${t("idCount", { n: readsIn(lane) })}`}
+            </b>
             <small>{t(`stepHint.${hintKey(s, lane.direction)}`)}</small>
           </span>
         </li>
@@ -61,6 +67,10 @@ function StepBar({ lane }: { lane: Lane }) {
     </ol>
   );
 }
+
+/** How many of identification's two reads (RFID, plate) are in. */
+const readsIn = (lane: Lane): number =>
+  Number(lane.rfid_epc !== null) + Number(lane.plate !== null);
 
 /** How one read of the identification looks: in (green), still awaited (amber), missing once held or past (red). */
 function readTone(lane: Lane, got: boolean): Tone {
@@ -129,13 +139,40 @@ function LaneForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
   return null;
 }
 
+const FACE_HOLD_MS = 3000; // a matched face stays up front this long, its tick on (Abel 2026-12-16)
+
+/** True from the face step until 3 s after it passed with a matched crew: the gate keeper sees the match before the camera moves down. */
+function useFaceUpFront(lane: Lane): { upFront: boolean; matched: boolean } {
+  const atFace = faceShown(lane) && stepsOf(lane)[stepOf(lane)] === "FACE_CHECK";
+  const [matched, setMatched] = useState(false);
+  const was = useRef(atFace);
+  useEffect(() => {
+    if (was.current && !atFace && lane.crew !== null) setMatched(true);
+    was.current = atFace;
+  }, [atFace, lane.crew]);
+  useEffect(() => {
+    if (!matched) return;
+    const timer = setTimeout(() => setMatched(false), FACE_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [matched]);
+  return { upFront: atFace || matched, matched };
+}
+
 /** The crew's face camera, framed green once matched and red when not; no LIVE or lane chips (Abel 2026-12-08). */
-function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) {
+function GateFace({
+  lane,
+  face,
+  matched,
+}: {
+  lane: Lane;
+  face: LanePanelProps["face"];
+  matched: boolean;
+}) {
   const { camera, toggle, flip } = face;
   let tone = "";
   if (lane.face) tone = lane.crew ? " ok" : " bad";
   return (
-    <div className={`gate-face${tone}`}>
+    <div className={`gate-face${tone}${matched ? " matched" : ""}`}>
       <FaceView
         camera={camera}
         bare
@@ -144,6 +181,7 @@ function GateFace({ lane, face }: { lane: Lane; face: LanePanelProps["face"] }) 
         action={<CameraSwitch camera={camera} onClick={() => void toggle()} onFlip={flip} />}
       >
         <FaceVerdict lane={lane} />
+        {matched && <FaceMark result="ok" />}
       </FaceView>
     </div>
   );
@@ -162,11 +200,10 @@ function PlatePreview({ laneId }: { laneId: string }) {
 
 const idleClass = (lane: Lane): string => (lane.state === "IDLE" ? " idle" : "");
 
-/** The body's class: the face beside the details, and on a narrow screen (the portrait tablet) above them while the face step is lit. */
-function bodyClass(lane: Lane): string {
-  if (!faceShown(lane)) return "lane-body";
-  const atFace = stepsOf(lane)[stepOf(lane)] === "FACE_CHECK";
-  return atFace ? "lane-body with-face face-first" : "lane-body with-face";
+/** The body's class: the face beside the details, and on a narrow screen (the portrait tablet) above them while the face step is lit and just after a match. */
+function bodyClass(shown: boolean, upFront: boolean): string {
+  if (!shown) return "lane-body";
+  return upFront ? "lane-body with-face face-first" : "lane-body with-face";
 }
 interface LanePanelProps {
   lane: Lane;
@@ -175,35 +212,46 @@ interface LanePanelProps {
   run: Run;
 }
 
+/** The panel's title, the barrier and, while the lane is busy, Reset. */
+function LaneHead({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+  const t = useTranslations("gate");
+  const open = lane.barrier === "open";
+  return (
+    <div className="panel-head">
+      <h2>{t("atGate")}</h2>
+      <span className="row-tools">
+        <span className={`tag ${open ? "ok" : "warn"}`}>
+          {open ? t("barrierOpen") : t("barrierClosed")}
+        </span>
+        {lane.state !== "IDLE" && <ResetButton laneId={laneId} run={run} />}
+      </span>
+    </div>
+  );
+}
+
 /** The vehicle at the lane: the steps, where it stands, a HOLD to answer, its details, the crew's face (with its on/off switch) and the form due now. */
 export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
   const t = useTranslations("gate");
   const hold = lane.state === "HOLD" ? lane.hold : null;
   const bad = lane.state === "HOLD" || lane.state === "REJECTED";
+  const { upFront, matched } = useFaceUpFront(lane);
+  const shown = faceShown(lane) || matched; // past the checklist straight to the barrier: still 3 s
   return (
     <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
-      <div className="panel-head">
-        <h2>{t("atGate")}</h2>
-        <span className="row-tools">
-          <span className={`tag ${lane.barrier === "open" ? "ok" : "warn"}`}>
-            {lane.barrier === "open" ? t("barrierOpen") : t("barrierClosed")}
-          </span>
-          {lane.state !== "IDLE" && <ResetButton laneId={laneId} run={run} />}
-        </span>
-      </div>
+      <LaneHead lane={lane} laneId={laneId} run={run} />
       <StepBar lane={lane} />
       <IdChecks lane={lane} />
       <p className={`lane-state${bad ? " bad" : ""}`} role="status">
         {t(`state.${lane.state}`)}
       </p>
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
-      <div className={bodyClass(lane)}>
+      <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
           <PlatePreview laneId={laneId} />
           {lane.state !== "IDLE" && <Details lane={lane} />}
           <LaneForm lane={lane} laneId={laneId} run={run} />
         </div>
-        {faceShown(lane) && <GateFace lane={lane} face={face} />}
+        {shown && <GateFace lane={lane} face={face} matched={matched} />}
       </div>
     </section>
   );

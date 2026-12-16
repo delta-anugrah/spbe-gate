@@ -971,6 +971,7 @@
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "platePreview": "Kamera plat",
     "idChecks": "Hasil identifikasi",
+    "idCount": "{n}/2",
     "idCheck": {
       "rfid": "RFID",
       "plate": "Kamera plat"
