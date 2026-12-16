@@ -15,6 +15,7 @@ const KEYS = [
   "live_gate",
 ] as const;
 const VOICE_KEYS = ["voice_rfid", "voice_plate", "voice_doc", "voice_face", "voice_gate"] as const;
+const SOP_KEYS = ["manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud"] as const;
 
 interface SwitchFormProps {
   saved: GateSwitches;
@@ -54,6 +55,9 @@ export function SwitchForm({ saved, onSaved, onError }: SwitchFormProps) {
         <h3>{t("voice.title")}</h3>
         <p className="muted">{t("voice.hint")}</p>
         {VOICE_KEYS.map(check)}
+        <h3>{t("sop.title")}</h3>
+        <p className="muted">{t("sop.hint")}</p>
+        {SOP_KEYS.map(check)}
         <p className="muted">{t("note")}</p>
         <button type="submit" className="primary" disabled={saving}>
           {saving ? t("saving") : t("save")}

@@ -88,7 +88,11 @@ describe("staff", () => {
     expect(numberOf(second.code)).toBe(numberOf(first.code) + 1);
     expect(other.code).toMatch(/^SPV-\d{3,}$/);
     expect(await signIn(db(), { code: first.code, pin: PIN })).toEqual(first);
-    expect(await listStaff(db())).toContainEqual({ ...first, roleName: "Petugas Gate" });
+    expect(await listStaff(db())).toContainEqual({
+      ...first,
+      roleName: "Petugas Gate",
+      extraRoles: [],
+    });
   });
 
   it("changes a PIN, after which the old one no longer signs in", async () => {

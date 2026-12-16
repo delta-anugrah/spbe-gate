@@ -242,6 +242,13 @@
       "code": "Code",
       "name": "Name",
       "role": "Role"
+    },
+    "extraRoles": "Extra roles (gate SOP)",
+    "extraRole": {
+      "GATE_KEEPER": "Gate Keeper",
+      "KEPALA_REGU": "Kepala Regu",
+      "SITE_SUPERVISOR": "Manager SPBE",
+      "PETUGAS_ADMINISTRASI": "Petugas Administrasi"
     }
   },
   "rolesPage": {
@@ -404,6 +411,30 @@
       "both": "Both",
       "save": "Save audio output",
       "saved": "Audio output saved"
+    },
+    "sop": {
+      "title": "SOP-OPS-002",
+      "hint": "The SOP gate flow. All off: the gate as before."
+    },
+    "manager_hold": {
+      "label": "Only the Manager SPBE decides",
+      "hint": "A held vehicle is allowed or rejected by the Manager SPBE with their code and PIN. The gate keeper only reports. Each hold is recorded as a nonconformity."
+    },
+    "facility_check": {
+      "label": "Facility ready check (skid tank)",
+      "hint": "A skid tank waits until the Manager SPBE marks the unloading facility ready."
+    },
+    "crew_check": {
+      "label": "Substitute driver check",
+      "hint": "A face that matches a crew not registered to that truck holds the vehicle (1 truck, 1 crew)."
+    },
+    "sop_exit": {
+      "label": "SOP exit check (BAST, verification, count, GI)",
+      "hint": "A skid tank leaves once the Petugas Administrasi records its BAST. An agent truck leaves after the Kepala Regu's verification, the count and the Good Issue."
+    },
+    "gi_cloud": {
+      "label": "Send the Good Issue to the cloud",
+      "hint": "Switch on once agen-lokasi relays the GI. Off: the GI is recorded as manual and sent later."
     }
   },
   "companyKind": {
@@ -453,6 +484,8 @@
     "UNLOADING_INCOMPLETE": "Unloading readings (start and end) not entered on the Process page",
     "QC_MISSING": "QC sampling not recorded on the Process page",
     "QTY_MISMATCH": "The filled cylinder count differs from the LO",
+    "FACILITY_WAIT": "Waiting for the facility to be ready (Manager SPBE)",
+    "CREW_SUBSTITUTE": "Substitute driver: not this truck's registered crew",
     "other": "Held, check the visit's details"
   },
   "faults": {
@@ -599,7 +632,13 @@
     "NO_LANE": "Unknown gate lane",
     "NO_RELAY": "This lane uses a simulated IO module: no relay",
     "NO_CLOSE_RELAY": "This lane has no lower relay",
-    "RELAY_FAILED": "The barrier is not responding. Try again."
+    "RELAY_FAILED": "The barrier is not responding. Try again.",
+    "MANAGER_ONLY": "Only the Manager SPBE may decide.",
+    "VERIFY_FIRST": "The Kepala Regu must verify first.",
+    "COUNT_FIRST": "Count the cylinders first.",
+    "NOT_COUNTED": "A skid tank leaves on its BAST, not a count.",
+    "BAD_PHOTO": "The BAST photo could not be read. Take it again.",
+    "NO_PRINTER": "No bon printer is connected. The bon can still be viewed on screen."
   },
   "check": {
     "title": "Driver Face ID test",
@@ -1207,7 +1246,8 @@
     "platePlaceholder": "Plate, if the camera does not read it",
     "plateLabel": "Manual plate",
     "usePlate": "Use plate",
-    "liveSubtitle": "Lane {lane}"
+    "liveSubtitle": "Lane {lane}",
+    "managerMessage": "Only the Manager SPBE decides. Enter the Manager's code and PIN."
   },
   "gateVoice": {
     "unlock": "Turn on sound"
@@ -1407,5 +1447,57 @@
     "previewTitle": "Live view",
     "previewEmpty": "Waiting for a picture from the camera…",
     "previewHint": "Plates read show on the Plate page."
+  },
+  "sop": {
+    "checklist": "SOP checklist",
+    "stepName": {
+      "identity": "Identity (RFID and plate)",
+      "document": "SPA/LO document",
+      "face": "Driver Face ID",
+      "checklist": "PPE checklist",
+      "facility": "Facility ready",
+      "visit": "Visit",
+      "bast": "BAST",
+      "verify": "Kepala Regu verification",
+      "count": "Cylinder count",
+      "gi": "Good Issue",
+      "exit": "Exit check",
+      "barrier": "Barrier"
+    },
+    "mark": {
+      "ok": "Passed",
+      "manual": "Manual",
+      "wait": "Waiting",
+      "fail": "Failed",
+      "override": "Allowed"
+    },
+    "code": "Staff code",
+    "pin": "PIN",
+    "save": "Save",
+    "managerMessage": "Only the Manager SPBE decides. Enter the Manager's code and PIN.",
+    "facility": "Unloading facility",
+    "facilityReady": "Ready",
+    "facilityNotReady": "Not ready",
+    "facilityOpen": "Mark ready",
+    "facilityClose": "Mark not ready",
+    "bast": "Record BAST",
+    "bastTitle": "Skid tank BAST",
+    "bastMessage": "By the Petugas Administrasi: a photo of the BAST, or the manual form when it cannot be photographed. Then the Petugas Administrasi's code and PIN.",
+    "bastField": {
+      "number": "BAST number",
+      "finished": "Unloading finished",
+      "kg": "Amount (kg)",
+      "photo": "BAST photo",
+      "signers": "Signed by",
+      "reason": "Why no photo (at least 10 letters)"
+    },
+    "bastManualHint": "No photo: enter who signed and why. Recorded as manual.",
+    "verify": "Kepala Regu verification",
+    "verifyMessage": "The Kepala Regu checks the agent truck's load, then enters their code and PIN.",
+    "verifyConfirm": "Verify",
+    "gi": "Make Good Issue",
+    "bonPreview": "View bon",
+    "bonPrint": "Print bon",
+    "bonTitle": "Exit bon"
   }
 }

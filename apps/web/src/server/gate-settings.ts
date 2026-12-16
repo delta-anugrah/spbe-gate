@@ -8,7 +8,7 @@ import { inTx, type Queryable } from "./db";
 import { clearGrantsCache } from "./permissions";
 import { audit } from "./roles";
 
-// gate_settings' keys (migrations 0006, 0007, 0015); the edge reads them at each vehicle's arrival
+// gate_settings' keys (migrations 0006, 0007, 0015, 0016); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",
@@ -21,6 +21,12 @@ export const SWITCHES = [
   "voice_doc",
   "voice_face",
   "voice_gate",
+  // SOP-OPS-002 (migration 0016), each off until the Developer switches it on
+  "manager_hold",
+  "facility_check",
+  "crew_check",
+  "sop_exit",
+  "gi_cloud",
 ] as const;
 
 export const switchesIn = z.object({
@@ -35,6 +41,11 @@ export const switchesIn = z.object({
   voice_doc: z.boolean(),
   voice_face: z.boolean(),
   voice_gate: z.boolean(),
+  manager_hold: z.boolean(),
+  facility_check: z.boolean(),
+  crew_check: z.boolean(),
+  sop_exit: z.boolean(),
+  gi_cloud: z.boolean(),
 });
 
 /** The Developer's switches; a key with no row is off (the gate alone). */

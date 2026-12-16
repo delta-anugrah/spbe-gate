@@ -18,6 +18,11 @@ const ALL = (on: boolean) => ({
   voice_doc: on,
   voice_face: on,
   voice_gate: on,
+  manager_hold: on,
+  facility_check: on,
+  crew_check: on,
+  sop_exit: on,
+  gi_cloud: on,
 });
 const audits = async (by: string): Promise<object[]> => {
   const sql =

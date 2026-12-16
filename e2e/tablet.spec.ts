@@ -55,9 +55,32 @@ const LANE = {
   exit_check: false,
   kir_check: false,
   tag_check: true,
+  sop: false,
+  manager_hold: false,
+  facility_ready: true,
+  checklist: [],
 };
 
-async function fakeEdge(page: Page): Promise<void> {
+// the same vehicle under SOP-OPS-002: the checklist in place of the step bar, a held facility the Manager answers
+const SOP_LANE = {
+  ...LANE,
+  state: "HOLD",
+  hold: "FACILITY_WAIT",
+  can_allow: true,
+  sop: true,
+  manager_hold: true,
+  facility_ready: false,
+  checklist: [
+    { key: "identity", mark: "manual", by: "GK-001 Marco Abel" },
+    { key: "document", mark: "ok", by: null },
+    { key: "face", mark: "ok", by: null },
+    { key: "checklist", mark: "ok", by: null },
+    { key: "facility", mark: "fail", by: null },
+    { key: "barrier", mark: "wait", by: null },
+  ],
+};
+
+async function fakeEdge(page: Page, lane: object = LANE): Promise<void> {
   await page.route(
     (url) => url.pathname === "/api/lanes",
     (route) =>
@@ -70,7 +93,7 @@ async function fakeEdge(page: Page): Promise<void> {
   );
   await page.route(
     (url) => url.pathname.startsWith("/api/lanes/"),
-    (route) => route.fulfill({ json: LANE }),
+    (route) => route.fulfill({ json: lane }),
   );
   await page.route(
     (url) => url.pathname === "/api/face/cameras",
@@ -120,4 +143,29 @@ test("every page fits the gate tablet without sideways scrolling", async ({ page
       expect(await overflow(page), `${size.name} ${path}`).toBe(0);
     }
   }
+});
+
+test("the SOP checklist shows each step, who did it by hand, and asks the Manager's PIN for a hold", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
+  expect(made.ok()).toBe(true);
+  await fakeEdge(page, SOP_LANE);
+  await page.setViewportSize(TABLET[1] ?? { width: 533, height: 837 });
+  await signIn(page, (await made.json()) as Account, "/gate");
+  await hydrated(page);
+
+  const list = page.getByRole("list", { name: "Checklist SOP" });
+  await expect(list.getByRole("listitem")).toHaveCount(6);
+  await expect(list).toContainText("Manual · GK-001 Marco Abel");
+  await expect(list).toContainText("Fasilitas siapGagal");
+  await expect(page.getByText("Belum siap")).toBeVisible();
+  expect(await overflow(page)).toBe(0);
+
+  await page.getByRole("button", { name: "Izinkan" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Tangki timbun sudah dikosongkan");
+  await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
+  await expect(page.getByText("Hanya Manager SPBE yang memutuskan.")).toBeVisible();
+  await expect(page.getByLabel("Kode petugas")).toBeVisible();
 });
