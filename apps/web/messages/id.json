@@ -677,6 +677,7 @@
     "tagHint": "Tempel tag di depan reader meja lalu pilih Pakai, atau scan dengan reader USB ke kolom kode.",
     "tagReads": "Tag di depan reader",
     "useTag": "Pakai",
+    "tagPicked": "Dipakai",
     "tagReplaced": "Tag lama dicabut dan tidak dikenali gate lagi.",
     "saveTag": "Simpan tag",
     "tagSaved": "Tag RFID {plate} disimpan",
@@ -969,6 +970,16 @@
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "platePreview": "Kamera plat",
+    "idChecks": "Hasil identifikasi",
+    "idCheck": {
+      "rfid": "RFID",
+      "plate": "Kamera plat"
+    },
+    "idWaiting": "Menunggu…",
+    "idMissing": "Tidak terbaca",
+    "reset": "Reset",
+    "resetTitle": "Reset lajur {lane}?",
+    "resetMessage": "Kendaraan yang sedang diproses dibatalkan dan lajur kosong lagi. Pakai kalau gate terpicu tidak sengaja.",
     "laneGeneric": "Lajur gate",
     "lanes": "Lajur",
     "laneChoice": "{lane} · {direction}",
@@ -1223,6 +1234,7 @@
     "count": "Jumlah",
     "last": "Terakhir",
     "ago": "{s} dtk lalu",
+    "line": "Antena {antenna} · {rssi} dBm · {s} dtk lalu",
     "empty": "Belum ada tag terbaca dalam 30 detik terakhir."
   },
   "anprCameras": {

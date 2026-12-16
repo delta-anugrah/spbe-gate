@@ -2241,10 +2241,15 @@ input[type="file"] {
 /* ---- sign-in: one panel, no rail; the staff and sign-out in the status row ---- */
 .login {
   max-width: 26rem;
-  min-height: 100dvh; /* the form centred upright and sideways (Abel 2026-12-16) */
+  height: 100dvh; /* the form centred upright and sideways (Abel 2026-12-16) */
   margin: 0 auto;
   padding-block: 24px;
   align-content: center;
+  overflow-y: auto; /* only a screen shorter than the form (a phone on its side) scrolls it */
+}
+/* the login page itself never scrolls or drags on the tablet (Abel 2026-12-16) */
+body:has(.login) {
+  overflow: hidden;
 }
 .login-brand {
   display: flex;
@@ -2941,4 +2946,115 @@ th[aria-sort="descending"] .sort-icon .down {
   margin-top: 4px;
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+/* ---- Pasang tag: the desk reader's tags as a short list (kendaraan/_parts/tag-dialog.tsx) ---- */
+.tag-picks {
+  display: grid;
+  gap: 8px;
+}
+.tag-picks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tag-picks ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag-picks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.tag-picks li > span {
+  display: grid;
+  min-width: 0;
+}
+.tag-picks li .epc {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.tag-picks li small {
+  color: var(--muted);
+}
+.tag-picks li button {
+  flex: none;
+}
+.tag-picks li.on {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+.tag-picks li.on button {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* ---- Gate: identification's two reads under the steps (gate/_parts/lane-panel.tsx) ---- */
+.steps.id-checks {
+  margin-top: -6px;
+}
+.steps.id-checks small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- a failure pops up over the page, wherever it is scrolled (components/notice.tsx) ---- */
+.notice.bad.popup {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(560px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  box-shadow:
+    0 1px 2px rgba(10, 18, 32, 0.08),
+    0 18px 48px rgba(10, 18, 32, 0.28);
+  animation: popup-in 0.18s ease-out;
+}
+.notice.bad.popup > span {
+  flex: 1;
+}
+.notice.bad.popup svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notice.bad.popup button {
+  flex: none;
+  min-height: 0;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice.bad.popup {
+    animation: none;
+  }
 }

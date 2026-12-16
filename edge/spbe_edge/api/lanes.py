@@ -271,6 +271,13 @@ async def leave(lane_id: str, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, lane.leave())
 
 
+@router.post("/{lane_id}/reset")
+async def reset(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """The gate keeper's Reset: a pass started by mistake ends and the lane is idle again."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.reset())
+
+
 @router.post("/{lane_id}/exit-qty")
 async def exit_qty(lane_id: str, body: ExitQtyIn, svc: Svc) -> LaneSnapshot:
     """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg

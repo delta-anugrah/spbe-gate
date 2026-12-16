@@ -34,6 +34,7 @@ Halaman yang ditutup saklar (Dokumen, Proses, Gate (alat asli)) hilang dari menu
 3. Gate keeper mencentang APD.
 4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.
+   Gate yang terpicu tidak sengaja (tag atau loop): tombol Reset di halaman Gate mengosongkan lajur, kapan pun selama ada kendaraan.
 
 ### Keluar
 

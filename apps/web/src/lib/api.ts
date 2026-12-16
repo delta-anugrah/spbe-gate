@@ -202,6 +202,10 @@ export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boole
   outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
 };
 
+// a lane action with no body: the lane as it stands after it
+const lanePost = (id: string, action: string) =>
+  call<Lane>(`/lanes/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
   logout: () => call<void>("/auth/logout", { method: "POST" }),
@@ -279,10 +283,9 @@ export const edge = {
     call<Lane>(`/lanes/${encodeURIComponent(id)}/document`, send("POST", { type, number })),
   lanes: () => call<LaneInfo[]>("/lanes"),
   lane: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}`),
-  laneArrive: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/arrive`, { method: "POST" }),
-  laneLeave: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/leave`, { method: "POST" }),
+  laneArrive: (id: string) => lanePost(id, "arrive"),
+  laneLeave: (id: string) => lanePost(id, "leave"),
+  laneReset: (id: string) => lanePost(id, "reset"),
   laneRfid: (id: string, epc: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
   lanePlate: (id: string, plate: string) =>
@@ -301,15 +304,13 @@ export const edge = {
   ) => call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
-  laneRetryFace: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/retry-face`, { method: "POST" }),
+  laneRetryFace: (id: string) => lanePost(id, "retry-face"),
   laneExitQty: (id: string, qty: number | null) =>
     call<Lane>(
       `/lanes/${encodeURIComponent(id)}/exit-qty`,
       send("POST", qty === null ? {} : { qty }),
     ),
-  laneRecheck: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/recheck`, { method: "POST" }),
+  laneRecheck: (id: string) => lanePost(id, "recheck"),
   visits: () => call<Visit[]>("/visits"), // the vehicles inside
   recordUnloading: (id: string, reading: Reading) =>
     call<Visit>(`/visits/${id}/unloading`, send("POST", reading)),

@@ -344,12 +344,12 @@ class LaneIn:
         self.outcome = "REJECTED"
         return self._go(now, State.REJECTED, "OVERRIDE_REJECT")
 
-    def leave(self, now: datetime) -> list[Effect]:
-        """Loop clear: the vehicle passed, or backed out."""
+    def leave(self, now: datetime, reason: str = "LOOP_CLEAR") -> list[Effect]:
+        """Loop clear: the vehicle passed, or backed out; RESET: the gate keeper ended the pass."""
         if self.state is State.IDLE:
             return []
         end = EndAttempt(self.outcome or "ABANDONED", tuple(self.flags))
-        out = [*self._go(now, State.IDLE, "LOOP_CLEAR"), end]
+        out = [*self._go(now, State.IDLE, reason), end]
         self._reset()
         return out
 

@@ -4,8 +4,9 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { CameraSwitch, FaceView } from "@/components/face-camera";
+import { useModal } from "@/components/modal";
 import { Picture } from "@/components/viewer";
-import { type FaceCamera, type Lane, lanePlatePreviewUrl } from "@/lib/api";
+import { edge, type FaceCamera, type Lane, lanePlatePreviewUrl } from "@/lib/api";
 
 import { ChecklistForm } from "./checklist-form";
 import { Details } from "./details";
@@ -19,6 +20,7 @@ import {
   dirClass,
   faceResult,
   faceShown,
+  identifying,
   stepOf,
   stepsOf,
   type Tone,
@@ -57,6 +59,65 @@ function StepBar({ lane }: { lane: Lane }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+/** How one read of the identification looks: in (green), still awaited (amber), missing once held or past (red). */
+function readTone(lane: Lane, got: boolean): Tone {
+  if (got) return "done";
+  if (identifying(lane) && lane.state !== "HOLD") return "now";
+  return "stop";
+}
+
+/** The identification's two reads, RFID and plate camera, each ticked once in, so the gate keeper sees which one is still missing (Abel 2026-12-16). */
+function IdChecks({ lane }: { lane: Lane }) {
+  const t = useTranslations("gate");
+  if (lane.state === "IDLE") return null;
+  const reads = [
+    { key: "rfid", value: lane.rfid_epc },
+    { key: "plate", value: lane.plate },
+  ];
+  return (
+    <ul className="steps id-checks" aria-label={t("idChecks")}>
+      {reads.map((r) => {
+        const tone = readTone(lane, r.value !== null);
+        return (
+          <li key={r.key} className={tone}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              {MARK[tone]}
+            </svg>
+            <span className="step-text">
+              <b>{t(`idCheck.${r.key}`)}</b>
+              <small>{r.value ?? t(tone === "now" ? "idWaiting" : "idMissing")}</small>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Reset: a pass started by mistake (a tag or the loop by accident) ends and the lane is empty again, after a yes. */
+function ResetButton({ laneId, run }: { laneId: string; run: Run }) {
+  const t = useTranslations("gate");
+  const { confirm, modal } = useModal();
+  async function reset() {
+    const yes = await confirm({
+      title: t("resetTitle", { lane: laneId }),
+      message: t("resetMessage"),
+      confirmLabel: t("reset"),
+      danger: true,
+    });
+    if (yes) await run(() => edge.laneReset(laneId));
+  }
+  return (
+    <>
+      <button type="button" className="danger" onClick={() => void reset()}>
+        {t("reset")}
+      </button>
+      {modal}
+    </>
   );
 }
 
@@ -123,11 +184,15 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
     <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
       <div className="panel-head">
         <h2>{t("atGate")}</h2>
-        <span className={`tag ${lane.barrier === "open" ? "ok" : "warn"}`}>
-          {lane.barrier === "open" ? t("barrierOpen") : t("barrierClosed")}
+        <span className="row-tools">
+          <span className={`tag ${lane.barrier === "open" ? "ok" : "warn"}`}>
+            {lane.barrier === "open" ? t("barrierOpen") : t("barrierClosed")}
+          </span>
+          {lane.state !== "IDLE" && <ResetButton laneId={laneId} run={run} />}
         </span>
       </div>
       <StepBar lane={lane} />
+      <IdChecks lane={lane} />
       <p className={`lane-state${bad ? " bad" : ""}`} role="status">
         {t(`state.${lane.state}`)}
       </p>
