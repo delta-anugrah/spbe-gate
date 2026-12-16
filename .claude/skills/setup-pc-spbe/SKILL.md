@@ -23,7 +23,7 @@ agen-lokasi's docs/runbook-aktivasi.md.
 
 1. This repo at the dev branch (a clean worktree), agen-lokasi with a fresh `git fetch` (the bundle takes its main
    branch from origin).
-2. From this repo's root, once `edge/models/minifasnet_fused.onnx` exists (`make models`):
+2. From this repo's root, once the model edge/models/minifasnet_fused.onnx exists (`make models`):
    `deploy/pc-spbe/bundle.sh <agen-lokasi checkout> setup-pc-spbe.run`.
 3. Give the person the version line (`setup-pc-spbe-<sha>`), the SHA-256 and the file's absolute path.
 
