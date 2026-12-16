@@ -21,3 +21,9 @@ export function docState(
   if (nowMs > Date.parse(d.valid_to)) return "EXPIRED";
   return "ACTIVE";
 }
+
+/** A history value as shown: a "Jumlah" of 0 is a document without a quantity (`none`), from the gate or the cloud. */
+export function historyValue(field: string, value: string | number | null, none: string): string {
+  const text = value === null ? "-" : String(value);
+  return field === "Jumlah" && text.trim() !== "" && Number(text) === 0 ? none : text;
+}

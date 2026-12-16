@@ -36,7 +36,7 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` dan `rfid_an
 | `attempts`          | lane_id, started_at, ended_at, outcome `PASSED\|REJECTED\|ABANDONED`, vehicle_id?, flags text[]                                                                                        |
 | `visits`            | site_id, flow `RECEIVING\|DISPATCH`, vehicle_id, crew_id?, document_id?, in_attempt_id, out_attempt_id?, gate_in_at, gate_out_at?, state `IN_SITE\|COMPLETED\|CANCELLED`, flags text[] |
 | `gate_events`       | attempt_id, visit_id?, lane_id, type `STATE_CHANGE\|RFID\|ANPR\|FACE\|BARRIER\|ALERT\|OVERRIDE`, payload jsonb, frame_ref?, ts                                                         |
-| `checklists`        | attempt_id, user_id, apd_ok, seal_ok? (skid tank), qty_ok? (truk agen: tabung yang dibawa sesuai LO, lihat OQ #13), notes, photo_refs text[]                                           |
+| `checklists`        | attempt_id, user_id, apd_ok, seal_ok? (skid tank), qty_ok? (truk agen: tabung yang dibawa sesuai LO, lihat OQ #13; kosong untuk LO tanpa jumlah), notes, photo_refs text[]             |
 | `overrides`         | attempt_id, user_id, hold_code, action `ALLOW\|REJECT`, reason, photo_ref                                                                                                              |
 | `unloading_params`  | visit_id, phase `START\|END`, level_pct, pressure_kgcm2, temp_c, source `MANUAL\|ATG`, user_id?, ts                                                                                    |
 | `qc_samplings`      | visit_id, samples jsonb `[{weight_kg, leak_ok}]`, agent_rep_name, signature_ref, user_id                                                                                               |

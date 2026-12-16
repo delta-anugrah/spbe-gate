@@ -95,6 +95,28 @@ def test_an_agent_truck_needs_its_lo_and_the_cylinder_count_of_the_lo() -> None:
     assert EndAttempt("REJECTED", ()) in g.leave(at(20))
 
 
+def test_an_lo_without_a_quantity_skips_the_cylinder_count() -> None:
+    g = lane()
+    at_face_check(g, TRUCK, replace(LO, qty=0))
+    g.face(at(2), "MATCH", DRIVER)
+
+    assert not g.cargo_asked()  # nothing to count against
+    opening = g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=None)
+
+    assert state(g) is State.OPENING and any(isinstance(e, OpenGate) for e in opening)
+
+
+def test_an_lo_with_a_quantity_still_asks_the_cylinder_count() -> None:
+    g = lane()
+    at_face_check(g, TRUCK, LO)
+    g.face(at(2), "MATCH", DRIVER)
+
+    assert g.cargo_asked()
+    g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=None)
+
+    assert state(g) is State.REJECTED
+
+
 def test_without_its_plate_the_tag_alone_identifies_after_identify_s() -> None:
     g = lane()
     g.arrive(at(0))

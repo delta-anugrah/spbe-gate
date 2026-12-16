@@ -21,6 +21,7 @@ import { useSubmit } from "@/lib/use-submit";
 
 import { ReasonField } from "./add-document";
 import { clearReason, qtyOk, useSiteDays } from "./document-form";
+import { historyValue } from "./document-state";
 
 type Days = ReturnType<typeof useSiteDays>;
 
@@ -182,6 +183,33 @@ export function EditDocument({ d, companies, vehicles, notice, ...props }: EditP
   );
 }
 
+/** One edit: who, when, from where, why, and each field's old and new value. */
+function HistoryEntry({ e }: { e: DocumentEdit }) {
+  const t = useTranslations("documents");
+  const units = useTranslations("unit");
+  const shown = (field: string, v: string) => historyValue(field, v, units("none"));
+  return (
+    <li>
+      <p>
+        <strong>{e.by_name}</strong> · {DAY.format(new Date(e.at))} {timeOf(e.at)}{" "}
+        <span className={e.origin === "GATE" ? "tag warn" : "tag"}>{t(`origin.${e.origin}`)}</span>
+      </p>
+      <p className="muted">{t("historyReason", { reason: e.reason })}</p>
+      <ul>
+        {e.changes.map((c) => (
+          <li key={c.field}>
+            {t("historyChange", {
+              field: c.field,
+              lama: shown(c.field, c.lama),
+              baru: shown(c.field, c.baru),
+            })}
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
 /** A document's edits, newest first, from the cloud and from this gate. */
 export function HistoryDialog({ d, onClose }: { d: Document; onClose: () => void }) {
   const t = useTranslations("documents");
@@ -203,20 +231,7 @@ export function HistoryDialog({ d, onClose }: { d: Document; onClose: () => void
       {entries?.length === 0 && <p className="muted">{t("historyEmpty")}</p>}
       <ul className="modal-list history">
         {entries?.map((e) => (
-          <li key={e.id}>
-            <p>
-              <strong>{e.by_name}</strong> · {DAY.format(new Date(e.at))} {timeOf(e.at)}{" "}
-              <span className={e.origin === "GATE" ? "tag warn" : "tag"}>
-                {t(`origin.${e.origin}`)}
-              </span>
-            </p>
-            <p className="muted">{t("historyReason", { reason: e.reason })}</p>
-            <ul>
-              {e.changes.map((c) => (
-                <li key={c.field}>{t("historyChange", c)}</li>
-              ))}
-            </ul>
-          </li>
+          <HistoryEntry key={e.id} e={e} />
         ))}
       </ul>
       <div className="modal-actions">

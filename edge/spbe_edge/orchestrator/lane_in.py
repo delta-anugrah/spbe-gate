@@ -319,7 +319,14 @@ class LaneIn:
     def checklist_opens(self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None) -> bool:
         """Whether this checklist lets the vehicle through rather than rejecting it."""
         cargo = seal_ok if self.flow == "RECEIVING" else qty_ok
-        return apd_ok and bool(cargo if self.rules.cargo_check else True)
+        return apd_ok and bool(cargo if self.cargo_asked() else True)
+
+    def cargo_asked(self) -> bool:
+        """Whether the checklist asks the seal (skid tank) or the LO's cylinder count (agent
+        truck): an LO without a quantity (qty 0) has nothing to count against."""
+        if not self.rules.cargo_check:
+            return False
+        return self.flow == "RECEIVING" or self.document is None or self.document.qty > 0
 
     def failed_checks(self) -> list[str]:
         """The checks this pass failed and was let through anyway (warn mode or an allow)."""

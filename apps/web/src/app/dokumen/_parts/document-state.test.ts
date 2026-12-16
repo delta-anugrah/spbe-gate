@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { docState } from "./document-state";
+import { docState, historyValue } from "./document-state";
 
 const VALID = { valid_from: "2026-11-01T00:00:00+07:00", valid_to: "2026-11-30T23:59:59+07:00" };
 const at = (iso: string): number => Date.parse(iso);
@@ -17,5 +17,20 @@ describe("docState", () => {
     expect(docState({ status: "IN_USE", ...VALID }, now)).toBe("IN_USE");
     expect(docState({ status: "CONSUMED", ...VALID }, now)).toBe("CONSUMED");
     expect(docState({ status: "CANCELLED", ...VALID }, now)).toBe("CANCELLED");
+  });
+});
+
+describe("historyValue", () => {
+  it("shows a quantity of 0 as no quantity, both ways", () => {
+    expect(historyValue("Jumlah", "0", "Tanpa jumlah")).toBe("Tanpa jumlah");
+    expect(historyValue("Jumlah", 0, "Tanpa jumlah")).toBe("Tanpa jumlah");
+    expect(historyValue("Jumlah", "0.000", "Tanpa jumlah")).toBe("Tanpa jumlah");
+  });
+
+  it("keeps any other value as stored", () => {
+    expect(historyValue("Jumlah", "560", "Tanpa jumlah")).toBe("560");
+    expect(historyValue("Plat", "0", "Tanpa jumlah")).toBe("0");
+    expect(historyValue("Jumlah", "", "Tanpa jumlah")).toBe("");
+    expect(historyValue("Plat", null, "Tanpa jumlah")).toBe("-");
   });
 });

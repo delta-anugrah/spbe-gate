@@ -606,7 +606,7 @@ class LaneController:
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
             doc_check=m.rules.doc_check,
-            cargo_check=m.rules.cargo_check,
+            cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
             kir_check=m.rules.kir_check,
         )
