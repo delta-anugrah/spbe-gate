@@ -246,7 +246,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   untuk Developer; Ganti PIN dan Nonaktifkan tidak ditawarkan pada akun Developer bila yang melihat bukan Developer.
 - Menu Developer (hanya Developer): **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
-  Ubah; kolom Developer dan baris Hak Akses, Peran, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`); kolom Developer dan baris Hak Akses, Peran, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
@@ -270,7 +270,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
   polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
   lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke tim nexio."
-  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`), desktop saja.
+  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat; jalur lain 502 `PROCESS_DOWN`).
 - Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
   (tersembunyi, 4-8 angka, hanya dari terminal) lalu membuat `DEV-001` (atau kode berikutnya) dan mencatat `DEVELOPER_CREATED`
   di `audit_akses` (`by` kosong, `via: setup`). Bila sudah ada Developer aktif: "Developer sudah ada. Tambah Developer berikutnya
@@ -336,11 +336,11 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 ## Tes
 
-| Bagian  | Isi                                                                                                   | Status                                                                                      |
-| ------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| edge    | ruff, mypy `--strict`, pytest (371 test)                                                              | hijau                                                                                       |
-| web     | eslint, tsc, `make test` (324 test), `make test-web-db` (79 test), `next build`, `make e2e` (37 test) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
-| central | baru scaffold M0                                                                                      | —                                                                                           |
+| Bagian  | Isi                                                                                                               | Status                                                                                      |
+| ------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| edge    | ruff, mypy `--strict`, pytest (371 test)                                                                          | hijau                                                                                       |
+| web     | eslint, tsc, `make test` (324 test), `make test-web-db` (79 test), `next build`, `make e2e` (51 test, 2026-12-16) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
+| central | baru scaffold M0                                                                                                  | —                                                                                           |
 
 ## Cara menjalankan (tanpa Docker)
 

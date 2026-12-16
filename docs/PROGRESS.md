@@ -29,6 +29,22 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · e2e · Edge palsu untuk e2e, spec dokumen-gate (PR #54)
+
+**1. Result**
+
+- `e2e/fake-agent.ts` juga menjadi layanan proses edge (`EDGE_PROCESS_URL`): menjawab cek plat, jalur `/api/*` lain 502 `PROCESS_DOWN`. Sebelumnya spec yang membuat kendaraan lulus di lokal hanya karena edge dev menyala, dan gagal di CI.
+- `e2e/dokumen-gate.spec.ts` (desktop saja): nomor LO tak dikenal, dokumen manual dengan alasan, palang buka, baris di Dokumen. Menyalakan `doc_check` di awal dan mematikannya lagi; `setelan-gate` mobile memakai `live_gate` supaya tidak berebut saklar.
+- `e2e/hak-akses.spec.ts` lewat Peran & Akses, tab Hak Akses, dan Select aplikasi.
+- Docs: CLAUDE.md, DEVELOPMENT.md, STATUS.md.
+
+**2. Tests**
+
+| Check             | Result   |
+| ----------------- | -------- |
+| `make e2e` 3 kali | pass: 51 |
+| CI PR #54         | pass     |
+
 ## 2026-12-16 · web · SPA/LO dari cloud: nomor diketik di gate, dokumen manual dengan alasan (branch feat/dokumen-cloud, T-54)
 
 **1. Result**
