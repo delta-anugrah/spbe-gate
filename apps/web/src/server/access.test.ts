@@ -150,6 +150,23 @@ describe("who may do what", () => {
     expect(allowed("DEVELOPER", heldGrants({}, off), "GET", "/logbook")).toBe(true);
   });
 
+  it("refuses a Developer a page off by its gate switch and the APIs only it covers", () => {
+    const all: Grants = Object.fromEntries(FEATURES.map((f) => [f.code, "EDIT"]));
+    const dev = heldGrants(all, new Set(["proses", "dokumen", "gate-langsung", "logbook"]));
+    const developer = (method: string, path: string) => allowed("DEVELOPER", dev, method, path);
+    expect(developer("GET", "/proses")).toBe(false);
+    expect(developer("GET", "/api/visits")).toBe(false);
+    expect(developer("POST", `/api/visits/${ID}/unloading`)).toBe(false);
+    expect(developer("GET", "/dokumen")).toBe(false);
+    expect(developer("POST", "/api/documents")).toBe(false);
+    expect(developer("GET", "/gate-langsung")).toBe(false);
+    expect(developer("GET", "/api/lanes")).toBe(true); // the gate reads them too
+    expect(developer("GET", "/api/companies")).toBe(true);
+    expect(developer("GET", "/logbook")).toBe(true); // a page switched off stays open to it
+    expect(developer("GET", "/api/rahasia")).toBe(true);
+    expect(firstPage("DEVELOPER", dev)).toBe("/gate");
+  });
+
   it("sends a refused page past the pages switched off", () => {
     expect(firstPage("GATE_KEEPER", heldGrants(GATE_KEEPER, new Set(["gate"])))).toBe(
       "/gate-langsung",

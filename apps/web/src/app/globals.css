@@ -1531,14 +1531,14 @@ fieldset {
   border-color: var(--brand);
   color: var(--brand);
 }
-/* lane IN green, lane OUT amber: the tab and the panel under it, told apart at a glance (Abel 2026-12-14) */
+/* lane IN green, lane OUT red: the tab and the panel under it, told apart at a glance (Abel 2026-12-14, red 2026-12-16) */
 .dir-in {
   --dir: var(--ok);
   --dir-bg: var(--ok-bg);
 }
 .dir-out {
-  --dir: var(--warn);
-  --dir-bg: var(--warn-bg);
+  --dir: var(--bad);
+  --dir-bg: var(--bad-bg);
 }
 .choices.lanes button:is(.dir-in, .dir-out) {
   border-color: var(--dir);

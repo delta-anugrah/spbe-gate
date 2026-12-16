@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Me } from "@/lib/api";
-import { FEATURES } from "../lib/features";
+import { FEATURES, SWITCHED } from "../lib/features";
 
 /** The sidebar's groups, top to bottom; their names are messages shell.groups.<id>. */
 export const GROUPS = ["operations", "identify", "master", "developer"] as const;
@@ -244,10 +244,11 @@ export type View = (typeof VIEWS)[number]["id"];
 
 type Who = Pick<Me, "role" | "grants" | "disabled">;
 
-/** Whether the staff's role holds this feature, as access.ts's allowed() counts it: a Developer holds all (a page switched off too), others never a developerOnly or switched-off one. */
+/** Whether the staff's role holds this feature, as access.ts's allowed() counts it: a Developer holds all but one off by its gate switch (a page switched off too), others never a developerOnly or switched-off one. */
 function holds(me: Who, code: string): boolean {
-  if (me.role === "DEVELOPER") return true;
-  if (me.disabled.includes(code)) return false;
+  const off = me.disabled.includes(code);
+  if (me.role === "DEVELOPER") return !off || SWITCHED[code] === undefined;
+  if (off) return false;
   const developerOnly = FEATURES.find((feature) => feature.code === code)?.developerOnly;
   return !developerOnly && me.grants[code] !== undefined;
 }

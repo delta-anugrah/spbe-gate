@@ -10,7 +10,7 @@ export type Feature = {
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
-/** Features off while their gate switch is off (Setelan Gate), like a page switched off; no row of their own. */
+/** Features off while their gate switch is off (Setelan Gate), for every role, the Developer too; no row of their own. */
 export const SWITCHED: Readonly<Record<string, "doc_check" | "exit_check" | "live_gate">> = {
   dokumen: "doc_check",
   proses: "exit_check",

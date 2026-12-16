@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web · Halaman bersaklar hilang juga untuk Developer, lajur OUT merah (branch fix/proses-off-out-red)
+
+**1. Result**
+
+- Dokumen, Proses dan Gate langsung (`SWITCHED`) kini hilang juga untuk Developer selama saklar gate-nya (`doc_check` / `exit_check` / `live_gate`) mati: tidak ada di menu, URL dialihkan ke halaman pertama yang boleh, API yang hanya dicakup fitur itu 403 (`allowed()` di `apps/web/src/server/access.ts`, `holds()` di `apps/web/src/components/views.tsx`). Form bongkar dan QC di Proses tidak dipakai selama cek keluar mati; kodenya tetap ada.
+- Halaman yang dimatikan di tab Halaman tetap terlihat oleh Developer dengan tanda "Nonaktif" (tidak berubah). Saklar dan pemeriksaan nomor SPA/LO di gate tidak berubah.
+- Dicek: dengan `exit_check` mati lajur OUT langsung OPENING (`edge/spbe_edge/orchestrator/lane_out.py`), langkah "Cek keluar" tidak tampil, tidak ada yang meminta data bongkar.
+- Gate: tombol dan panel lajur OUT merah (`--bad` / `--bad-bg`, terang dan gelap), menggantikan kuning tua; lajur di Logbook hanya teks, tidak berwarna.
+- Petunjuk saklar di Setelan Gate (id, en) ikut diubah.
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md (Auth, `live_gate`), DEVELOPMENT.md, PROGRESS.md.
+
+**2. Tests**
+
+| Check                                      | Result                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `pnpm lint`, `pnpm typecheck`              | pass                                                              |
+| `pnpm exec vitest run`                     | 396 pass, 1 fail (`packages/core` ssrf.test.ts, known, unrelated) |
+| `make fmt-check check-docs check-comments` | pass (571 files)                                                  |
+| `make e2e`                                 | pass: 48 (desktop + mobile)                                       |
+
+**3. Needed from you**
+
+- [ ] Lihat sekilas warna merah lajur OUT di tablet (tema terang dan gelap).
+
+**4. Next**
+
+- Nyalakan `exit_check` lagi bila bongkar / QC dipakai: halaman Proses muncul kembali tanpa perubahan kode.
+
 ## 2026-12-16 · web · Kerangka, Select, kalender, kartu (branch fix/ui-uji-2)
 
 **1. Result**
