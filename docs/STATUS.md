@@ -10,6 +10,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Dokumen, Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
+  sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
 - **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP, dan relay USB HID atau ESP32 WiFi untuk palang saja), sinkron ke pusat,

@@ -37,7 +37,7 @@ export function Viewer({
   const t = useTranslations("camera");
   const showing = Boolean(media) || src !== null;
   return (
-    <div className={big ? "viewer tall" : "viewer"}>
+    <div className={big ? "viewer tall" : "viewer"} data-no-swipe>
       {media || <Screen src={src} alt={label} empty={empty} />}
       {marks}
       <div className="overlay-top">

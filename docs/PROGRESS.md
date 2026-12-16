@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web · Gestur geser: kembali dan maju di riwayat (branch feat/gestur-geser)
+
+**1. Result**
+
+- Geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju (hanya kalau sebelumnya kembali); panah kecil menunjukkan arah.
+- Tidak jalan dari field, canvas (tanda tangan), video, kamera (`Viewer`, `data-no-swipe`), tabel yang bisa digeser, saat dialog/popover/drawer terbuka, atau dari 24 px tepi layar (gestur back Android).
+- Tidak pernah keluar dari app (Navigation API canGoBack/canGoForward).
+- Docs: DEVELOPMENT.md (Web), STATUS.md.
+
+**2. Tests**
+
+| Check                                                    | Result                                                                                       |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm exec vitest run apps/web/src/lib/swipe.test.ts`    | pass: 6 tests                                                                                |
+| `make check`                                             | fail: hanya `packages/core/src/http/ssrf.test.ts` "rebinds to loopback" (sudah gagal di dev) |
+| `E2E_WEB_PORT=3141 pnpm exec playwright test` (tanpa DB) | pass: 26 tests, termasuk `e2e/swipe.spec.ts`                                                 |
+| Geser di tablet Tab A11 asli                             | belum dites                                                                                  |
+
+**3. Needs from you**
+
+- [ ] Coba geser di tablet (PWA terpasang), termasuk di halaman Gate dan form tanda tangan.
+
+**4. Next**
+
+- Kalau nanti ada form panjang, tambah penjaga "perubahan belum disimpan" dan hormati di gestur.
+
 ## 2026-12-16 · edge+web · Pesan gangguan perangkat tanpa teks teknis (branch feat/pesan-galat-perangkat)
 
 **1. Result**
