@@ -336,6 +336,7 @@ async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
     )
     checklist = await gate.http.post("/api/lanes/IN-1/checklist", json={"apd_ok": True})
     unknown = await gate.http.get("/api/lanes/XX-9")
+    no_preview = await gate.http.get("/api/lanes/XX-9/plate.mjpg")
 
     assert [(lane["id"], lane["direction"]) for lane in lanes] == [("IN-1", "IN"), ("OUT-1", "OUT")]
     assert short.status_code == 422  # an override says why, in at least 10 characters
@@ -345,6 +346,7 @@ async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
         "NOT_AT_CHECKLIST",
     )
     assert (unknown.status_code, unknown.json()["detail"]["reason"]) == (404, "UNKNOWN_LANE")
+    assert (no_preview.status_code, no_preview.json()["detail"]["reason"]) == (404, "UNKNOWN_LANE")
 
 
 async def test_the_document_route_refuses_bad_input_and_a_lane_not_waiting_for_it(

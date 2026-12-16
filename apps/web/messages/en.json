@@ -49,6 +49,7 @@
     "downWhich": "offline: {codes}",
     "someDown": "A device is offline, see the menu",
     "simulated": "simulated",
+    "demo": "demo",
     "showPin": "Show PIN",
     "hidePin": "Hide PIN",
     "version": "Version {version}",
@@ -73,7 +74,7 @@
       "staff": "Staff",
       "tank": "Skid tank",
       "truck": "Agent truck",
-      "gateLive": "Live gate",
+      "gateLive": "Gate",
       "devAccess": "Roles & Access",
       "devDevices": "Devices",
       "devPcs": "PC activation",
@@ -86,8 +87,8 @@
     "off": "Off"
   },
   "features": {
-    "gate": "Gate",
-    "gate-langsung": "Live gate",
+    "gate": "Gate (demo)",
+    "gate-langsung": "Gate",
     "proses": "Process",
     "logbook": "Logbook",
     "skid-tank": "Skid tank",
@@ -311,7 +312,7 @@
     },
     "live_gate": {
       "label": "Gate devices installed",
-      "hint": "Opens the Live gate page (the gate without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu keeps its simulation."
+      "hint": "Opens the Gate page (without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu marked demo keeps its simulation."
     },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
@@ -960,13 +961,14 @@
       "OUT": "Exit gate",
       "none": "Gate"
     },
-    "laneSubtitle": "Lane {lane}",
+    "laneSubtitle": "Lane {lane} · demo (simulated)",
     "docType": "Document type",
     "docNumber": "SPA/LO number",
     "docCheck": "Check",
     "manualMake": "Make a manual document",
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
+    "platePreview": "Plate camera",
     "laneGeneric": "Gate lane",
     "lanes": "Lanes",
     "laneChoice": "{lane} · {direction}",
@@ -1076,7 +1078,7 @@
     "platePlaceholder": "Plate, if the camera does not read it",
     "plateLabel": "Manual plate",
     "usePlate": "Use plate",
-    "liveSubtitle": "Lane {lane} · no simulation"
+    "liveSubtitle": "Lane {lane}"
   },
   "table": {
     "actions": "Actions for {name}",
@@ -1171,6 +1173,7 @@
     "addAntenna": "Add antenna",
     "removeAntenna": "Remove antenna {n}",
     "repeated": "Antenna {list} is set more than once",
+    "noAntenna": "Add at least 1 antenna, then pick its lane.",
     "save": "Save",
     "saving": "Saving…",
     "saved": "{code} saved",

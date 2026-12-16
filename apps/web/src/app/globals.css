@@ -2241,7 +2241,10 @@ input[type="file"] {
 /* ---- sign-in: one panel, no rail; the staff and sign-out in the status row ---- */
 .login {
   max-width: 26rem;
-  margin: 12vh auto 0;
+  min-height: 100dvh; /* the form centred upright and sideways (Abel 2026-12-16) */
+  margin: 0 auto;
+  padding-block: 24px;
+  align-content: center;
 }
 .login-brand {
   display: flex;
@@ -2918,4 +2921,24 @@ th[aria-sort="descending"] .sort-icon .down {
   box-shadow: none;
   transform: none;
   color: var(--fg);
+}
+
+/* gate/_parts/lane-panel.tsx: the lane's plate camera, small, above the vehicle's details */
+.plate-preview {
+  margin: 0 0 12px;
+  max-width: 280px;
+}
+.plate-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+.plate-preview figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
 }

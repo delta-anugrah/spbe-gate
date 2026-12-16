@@ -49,6 +49,7 @@
     "downWhich": "terputus: {codes}",
     "someDown": "Ada perangkat terputus, lihat menu",
     "simulated": "simulasi",
+    "demo": "demo",
     "showPin": "Lihat PIN",
     "hidePin": "Sembunyikan PIN",
     "version": "Versi {version}",
@@ -73,7 +74,7 @@
       "staff": "Petugas",
       "tank": "Skid tank",
       "truck": "Truk agen",
-      "gateLive": "Gate langsung",
+      "gateLive": "Gate",
       "devAccess": "Peran & Akses",
       "devDevices": "Perangkat",
       "devPcs": "Aktivasi PC",
@@ -86,8 +87,8 @@
     "off": "Nonaktif"
   },
   "features": {
-    "gate": "Gate",
-    "gate-langsung": "Gate langsung",
+    "gate": "Gate (demo)",
+    "gate-langsung": "Gate",
     "proses": "Proses",
     "logbook": "Logbook",
     "skid-tank": "Skid tank",
@@ -311,7 +312,7 @@
     },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
-      "hint": "Membuka halaman Gate langsung (gate tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate tetap memakai simulasi."
+      "hint": "Membuka halaman Gate (tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate dengan tanda demo tetap memakai simulasi."
     },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
@@ -960,13 +961,14 @@
       "OUT": "Gate keluar",
       "none": "Gate"
     },
-    "laneSubtitle": "Lajur {lane}",
+    "laneSubtitle": "Lajur {lane} · demo (simulasi)",
     "docType": "Jenis dokumen",
     "docNumber": "Nomor SPA/LO",
     "docCheck": "Periksa",
     "manualMake": "Buat dokumen manual",
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
+    "platePreview": "Kamera plat",
     "laneGeneric": "Lajur gate",
     "lanes": "Lajur",
     "laneChoice": "{lane} · {direction}",
@@ -1076,7 +1078,7 @@
     "platePlaceholder": "Plat, jika kamera tidak membacanya",
     "plateLabel": "Plat manual",
     "usePlate": "Pakai plat",
-    "liveSubtitle": "Lajur {lane} · tanpa simulasi"
+    "liveSubtitle": "Lajur {lane}"
   },
   "table": {
     "actions": "Aksi untuk {name}",
@@ -1171,6 +1173,7 @@
     "addAntenna": "Tambah antena",
     "removeAntenna": "Hapus antena {n}",
     "repeated": "Antena {list} diisi lebih dari sekali",
+    "noAntenna": "Tambahkan minimal 1 antena, lalu pilih lajurnya.",
     "save": "Simpan",
     "saving": "Menyimpan…",
     "saved": "{code} disimpan",

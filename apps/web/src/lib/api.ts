@@ -331,6 +331,9 @@ export const edge = {
 // plain: nothing drawn over the camera, the crew's own view while their face is taken
 export const facePreviewUrl = (lane: string, plain = false) =>
   `/api/cameras/${encodeURIComponent(lane)}/face.mjpg${plain ? "?plain=true" : ""}`;
+// the lane's plate camera, not analysed: the Gate page's small preview
+export const lanePlatePreviewUrl = (lane: string) =>
+  `/api/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
 export const platePreviewUrl = (source: string) =>
   `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
 // `at` in the URL: the picture is fetched again only when a different plate was read

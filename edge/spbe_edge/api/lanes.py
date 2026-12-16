@@ -11,9 +11,11 @@ from collections.abc import Awaitable
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from spbe_edge.api import face as face_api
+from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
@@ -156,6 +158,20 @@ async def list_lanes(svc: Svc) -> list[LaneInfo]:
 async def lane_state(lane_id: str, svc: Svc) -> LaneSnapshot:
     lane = _lane(svc, lane_id)
     return await _answer(lane, lane.tick())  # timeouts also come due as the tablet polls
+
+
+PLATE_PREVIEW_FPS = 5.0  # a small picture on the Gate page: enough to see the truck, light on CPU
+
+
+@router.get("/{lane_id}/plate.mjpg")
+async def plate_preview(lane_id: str, svc: Svc) -> StreamingResponse:
+    """The lane's plate camera as it is, not analysed (the Gate page's small preview)."""
+    lane = next((c for c in svc.cfg.lanes if c.id == lane_id), None)
+    if lane is None:
+        raise HTTPException(404, {"reason": "UNKNOWN_LANE"})
+    camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane))
+    frames = stream.mjpeg(camera, lambda _img: None, lambda img, _none: img, PLATE_PREVIEW_FPS)
+    return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)
 
 
 @router.post("/{lane_id}/arrive")

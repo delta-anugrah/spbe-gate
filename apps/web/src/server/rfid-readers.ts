@@ -33,6 +33,7 @@ export const readerIn = z.object({
   enabled: z.boolean(),
   antennas: z
     .array(antennaIn)
+    .min(1)
     .max(ANTENNAS.max)
     .refine((list) => repeatedAntennas(list).length === 0, "an antenna is set twice"),
 });
