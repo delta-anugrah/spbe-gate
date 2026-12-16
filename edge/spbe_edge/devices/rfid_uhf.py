@@ -3,11 +3,15 @@ streams each tag it reads; the edge only listens, as any command pauses the inve
 the vendor's "New 900MHz Reader Control Protocol" v1.1, as firmware V1.32 actually sends it."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
 
 from spbe_edge.clock import Clock
 from spbe_edge.devices.base import TagRead
+from spbe_edge.devices.fault import Fault, fault_code
+
+log = logging.getLogger(__name__)
 
 SOI = 0xCC
 HEAD = 7  # SOI, ADR(2), CID1, RTN, LEN ... CHK: a frame is HEAD + LEN bytes
@@ -59,7 +63,7 @@ class UhfTcpReader:
     ) -> None:
         self.host, self.port = host, port
         self.connected = False
-        self.error: str | None = None
+        self.error: Fault | None = None  # a code, never the exception text (devices/fault.py)
         self._clock, self._retry_s, self._open = clock, retry_s, opener
         self._writer: asyncio.StreamWriter | None = None
         self._stopped = False
@@ -78,7 +82,9 @@ class UhfTcpReader:
                 async for read in self._session():
                     yield read
             except (OSError, ConnectionError) as e:
-                self.error = f"{type(e).__name__}: {e}"[:200]
+                if self.error is None:  # once per outage, not every retry
+                    log.warning("RFID reader %s:%s: %r", self.host, self.port, e)
+                self.error = fault_code(e)
             self.connected = False
             if not self._stopped:
                 await asyncio.sleep(self._retry_s)
@@ -90,7 +96,7 @@ class UhfTcpReader:
         while not self._stopped:
             data = await reader.read(1024)
             if not data:
-                raise ConnectionError("the reader closed the connection")
+                raise ConnectionResetError("the reader closed the connection")
             buf += data
             for cid1, info in frames(buf):
                 if (tag := tag_of(cid1, info)) is not None:

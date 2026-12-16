@@ -94,12 +94,12 @@ async def test_refuses_an_unknown_lane_and_a_lane_with_no_relay() -> None:
         assert (await http.get("/api/io/barriers")).json()[0]["ok"] is None
 
 
-async def test_a_failed_pulse_answers_its_reason() -> None:
+async def test_a_failed_pulse_answers_a_code_never_the_exception_text() -> None:
     async for http in client({"io-1": Relay(fail=True)}):
         r = await http.post("/api/io/barriers/IN-1/open")
         assert r.status_code == 502
-        assert r.json()["detail"]["reason"] == "RELAY_FAILED"
-        assert "not found" in r.json()["detail"]["error"]
+        assert r.json()["detail"] == {"reason": "RELAY_FAILED", "fault": "UNREACHABLE"}
+        assert "not found" not in r.text
 
 
 async def test_an_esp32_row_shows_its_relays(monkeypatch: pytest.MonkeyPatch) -> None:
