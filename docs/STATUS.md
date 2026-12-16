@@ -270,6 +270,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (modul, driver, relay; lajur dua palang "Kiri relay 1 · Kanan relay 3"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol Buka
   palang (lajur dua palang: Buka kiri, Buka kanan, Buka keduanya): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
   POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
+  Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
+  dengan cara yang sama (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); GET menambah `close_coils`.
+- **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (kiri,
+  kanan) untuk lajur IN dan OUT; relay 1 naik kiri, 2 turun kiri, 3 naik kanan, 4 turun kanan (`barrier_coils: [1, 3]`,
+  `close_coils: [2, 4]`, sama persis di kedua lajur; relay lain yang dipakai dua lajur tetap ditolak config). Kendaraan
+  yang dibukakan palang lalu lewat (tablet) menurunkan palang (barrier/cmd `close`, reason `LEFT`); lajur tanpa loop
+  tidak lagi menolak `close` dengan `IO_UNREACHABLE`. `io_check --close LAJUR [--which kiri|kanan|keduanya]`.
 - **Palang per jenis kendaraan** (Developer > Setelan Gate, Abel 2026-12-16): lajur boleh punya dua palang
   berdampingan (`io.barrier_coils: [kiri, kanan]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
   Keduanya / Kiri saja / Kanan saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit

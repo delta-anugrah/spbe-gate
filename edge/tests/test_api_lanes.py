@@ -30,7 +30,7 @@ from spbe_edge.db import repo
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.orchestrator import controller
-from spbe_edge.topics import Barriers
+from spbe_edge.topics import BarrierCmd, Barriers
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 
@@ -836,3 +836,34 @@ async def test_the_barrier_opens_by_the_vehicle_types_rule(
     assert (passing["state"], opened) == ("PASSING", [which])
     async with gate.db() as s:
         assert await s.scalar(select(m.Visit)) is not None
+
+
+async def test_a_vehicle_that_passed_lowers_the_barriers_one_never_opened_does_not(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """IN and OUT may share the barriers: only the lane that opened them lowers them."""
+    sent_cmds: list[BarrierCmd] = []
+    real = controller.LaneController._send
+
+    def spy(self: controller.LaneController, topic: Any, payload: Any) -> None:
+        if isinstance(payload, BarrierCmd):
+            sent_cmds.append(payload)
+        real(self, topic, payload)
+
+    monkeypatch.setattr(controller.LaneController, "_send", spy)
+    await gate.post("arrive")
+    await gate.post("leave")  # backed out before any check: nothing was opened
+    backed_out = list(sent_cmds)
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
+    await gate.until("CHECKLIST")
+    await gate.post("checklist", {"apd_ok": True, "qty_ok": True, "notes": NOTE})
+    await gate.post("leave")
+
+    assert backed_out == []
+    assert [(c.action, c.reason, c.which) for c in sent_cmds] == [
+        ("open", "PASS_IN", "both"),
+        ("close", "LEFT", "both"),
+    ]

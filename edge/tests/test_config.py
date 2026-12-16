@@ -71,6 +71,28 @@ def test_old_and_new_barrier_forms_load() -> None:
     assert not hasattr(new.lanes[0].io, "barrier_coil")
 
 
+def _portal(c: dict[str, Any], lane: int, coils: list[int], close: list[int]) -> None:
+    """Give a lane raise and lower relays."""
+    _coils(c, lane, coils)
+    c["lanes"][lane]["io"]["close_coils"] = close
+
+
+def _beside_portal(c: dict[str, Any], coils: list[int], close: list[int]) -> None:
+    """IN-1 on the portal 1/3 up, 2/4 down; OUT-1 on the relays given."""
+    _portal(c, 0, [1, 3], [2, 4])
+    _portal(c, 1, coils, close)
+
+
+def test_in_and_out_may_share_one_whole_portal() -> None:
+    data = example()
+    _portal(data, 0, [1, 3], [2, 4])
+    _portal(data, 1, [1, 3], [2, 4])
+    cfg = Settings(**data)
+
+    assert [ln.io.close_coils for ln in cfg.lanes] == [[2, 4], [2, 4]]
+    assert Settings(**example()).lanes[0].io.close_coils == []  # no lowering relays: as before
+
+
 @pytest.mark.parametrize("content", ["", "- just\n- a list\n"], ids=["empty-file", "list"])
 def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
     path = tmp_path / "config.yaml"
@@ -114,6 +136,23 @@ def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
         pytest.param(lambda c: _coils(c, 1, [2, 2]), "must differ", id="one-coil-twice"),
         pytest.param(lambda c: _coils(c, 1, [2, 3, 4]), "barrier_coils", id="three-barriers"),
         pytest.param(lambda c: _coils(c, 1, []), "barrier_coils", id="no-barrier"),
+        pytest.param(
+            lambda c: _beside_portal(c, [1, 3], [2, 5]),
+            "barrier_coil",
+            id="portals-partly-shared",
+        ),
+        pytest.param(
+            lambda c: _beside_portal(c, [5, 6], [2, 7]),
+            "barrier_coil",
+            id="lowering-relay-of-another-lane",
+        ),
+        pytest.param(lambda c: _portal(c, 1, [2, 3], [4]), "one to one", id="close-coils-length"),
+        pytest.param(
+            lambda c: _portal(c, 1, [2, 3], [3, 4]), "close_coils must differ", id="close-is-raise"
+        ),
+        pytest.param(
+            lambda c: _portal(c, 1, [2, 3], [4, 4]), "close_coils must differ", id="close-twice"
+        ),
         pytest.param(
             lambda c: c["lanes"][1]["io"].update(loop_input=0),
             "loop_input",

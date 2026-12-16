@@ -23,6 +23,7 @@ class BarrierRelay(BaseModel):
     module: str
     driver: Literal["modbus_tcp", "usb_hid", "esp32_http", "sim"]
     coils: list[int]  # [left, right], or one coil
+    close_coils: list[int]  # the lowering relays, [left, right]; empty: none
     ok: bool | None  # the module's last command or read answered; None: sim, nothing to try
     relays: str | None = None  # esp32_http: its 4 relays as it just answered, "1000" = 1 on
 
@@ -40,6 +41,7 @@ async def barriers(svc: Svc) -> list[BarrierRelay]:
                 module=lane.io.module,
                 driver=drivers[lane.io.module],
                 coils=lane.io.barrier_coils,
+                close_coils=lane.io.close_coils,
                 ok=None if module is None else module.ok,
                 relays=relays,
             )
@@ -55,6 +57,24 @@ async def open_barrier(
     x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
 ) -> None:
     """Pulse the lane's chosen barrier relays for timeouts.barrier_pulse_ms, as a button press."""
+    await _press(svc, lane_id, which, x_staff_id, close=False)
+
+
+@router.post("/io/barriers/{lane_id}/close", status_code=status.HTTP_204_NO_CONTENT)
+async def close_barrier(
+    lane_id: str,
+    svc: Svc,
+    which: Barriers = "both",
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> None:
+    """Pulse the lane's chosen lowering relays (close_coils), as a button press. No loop check:
+    the technician stands at the barrier."""
+    await _press(svc, lane_id, which, x_staff_id, close=True)
+
+
+async def _press(
+    svc: Svc, lane_id: str, which: Barriers, staff: uuid.UUID | None, *, close: bool
+) -> None:
     lane = next((ln for ln in svc.cfg.lanes if ln.id == lane_id), None)
     if lane is None:
         raise HTTPException(404, {"reason": "NO_LANE"})
@@ -63,14 +83,16 @@ async def open_barrier(
         raise HTTPException(409, {"reason": "NO_RELAY"})  # a sim module: no relay to click
     if which == "right" and len(lane.io.barrier_coils) == 1:
         raise HTTPException(409, {"reason": "NO_SUCH_BARRIER"})
+    if close and not lane.io.close_coils:
+        raise HTTPException(409, {"reason": "NO_CLOSE_RELAY"})  # it closes by itself
+    coils = lane.io.close_coils if close else lane.io.barrier_coils
+    verb = "closed" if close else "opened"
     log.warning(
-        "lane %s: barrier %s opened by hand from Perangkat (staff %s)", lane.id, which, x_staff_id
+        "lane %s: barrier %s %s by hand from Perangkat (staff %s)", lane.id, which, verb, staff
     )
     ms = svc.cfg.timeouts.barrier_pulse_ms
     try:
-        await asyncio.gather(
-            *(module.pulse(c, ms) for c in chosen_coils(lane.io.barrier_coils, which))
-        )
+        await asyncio.gather(*(module.pulse(c, ms) for c in chosen_coils(coils, which)))
     except Exception as e:  # the technician needs the reason, the log keeps the traceback
         log.exception("lane %s: manual barrier pulse failed", lane.id)
         raise HTTPException(502, {"reason": "RELAY_FAILED", "error": str(e)[:200]}) from e

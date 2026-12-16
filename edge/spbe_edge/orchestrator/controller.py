@@ -141,8 +141,15 @@ class LaneController:
         await self.act(lambda m, now: m.arrive(now))
 
     async def leave(self) -> None:
-        """The loop is clear again: the vehicle passed, or backed out."""
-        await self.act(lambda m, now: m.leave(now))
+        """The loop is clear again: the vehicle passed, or backed out. A pass this lane opened
+        lowers its barriers; one never opened is left alone, as IN and OUT may share them."""
+
+        def event(m: LaneIn, now: datetime) -> list[Effect]:
+            if m.state is State.PASSING:  # LaneIo still refuses it onto an occupied loop
+                self._send(BARRIER_CMD, BarrierCmd(action="close", reason="LEFT"))
+            return m.leave(now)
+
+        await self.act(event)
 
     async def reset(self) -> None:
         """The gate keeper ends a pass started by mistake (a tag or the loop by accident): the lane

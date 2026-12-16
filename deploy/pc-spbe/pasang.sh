@@ -310,7 +310,10 @@ for ln in cfg.get("lanes") or []:
     masuk = ln.get("direction") == "IN"
     baris.append(f"  Jalur {ln.get('id')} ({'masuk' if masuk else 'keluar'})")
     baris.append("    RFID          : diatur di web, menu Developer > Perangkat > tab Reader RFID")
-    palang = f" (unit {m.get('unit')}), relay {'+'.join(str(c) for c in io.get('barrier_coils') or [io.get('barrier_coil')])}, input loop {io.get('loop_input')}"
+    naik = '+'.join(str(c) for c in io.get('barrier_coils') or [io.get('barrier_coil')])
+    turun = '+'.join(str(c) for c in io.get('close_coils') or [])
+    relay = f"relay naik {naik}, turun {turun}" if turun else f"relay {naik}"
+    palang = f" (unit {m.get('unit')}), {relay}, input loop {io.get('loop_input')}"
     baris.append(f"    Palang & loop : {alamat(m)}" + (palang if nyata(m) else ""))
     baris.append(f"    Kamera plat   : {kamera(ln.get('anpr_camera'), 'tidak ada')}")
     if masuk:

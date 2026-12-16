@@ -136,7 +136,7 @@
     }
   },
   "barriers": {
-    "subtitle": "Each lane's barrier relay from the edge config. Open barrier clicks the relay once (like pressing its button) with no truck check, so make sure the lane is clear.",
+    "subtitle": "Each lane's barrier relay from the edge config. Up and Down click the relay once (like pressing its button) with no truck check, so make sure the lane is clear.",
     "listTitle": "Barrier relays",
     "count": "{count} lanes",
     "empty": "No lanes in the edge config yet.",
@@ -151,18 +151,24 @@
       "esp32_http": "ESP32 WiFi relay",
       "sim": "Simulated"
     },
-    "channel": "relay {n}",
-    "coils": "Left relay {left} · Right relay {right}",
+    "left": "Left",
+    "right": "Right",
+    "relay_up": "up {up}",
+    "relay_up_down": "up {up}, down {down}",
     "relays": "Relays 1-4: {states} (1 = on)",
     "ok": "Connected",
     "down": "Not connected",
     "sim": "Simulated",
-    "open": "Open barrier",
-    "open_left": "Open left",
-    "open_right": "Open right",
-    "open_both": "Open both",
-    "opening": "Opening...",
-    "opened": "Barrier {lane} opened."
+    "raise": "Up",
+    "lower": "Down",
+    "left_up": "Left up",
+    "left_down": "Left down",
+    "right_up": "Right up",
+    "right_down": "Right down",
+    "opening": "Raising...",
+    "closing": "Lowering...",
+    "opened": "Barrier {lane} raised.",
+    "closed": "Barrier {lane} lowered."
   },
   "camera": {
     "camera": "Camera",
@@ -546,6 +552,7 @@
     "DETECTING": "Detecting...",
     "NO_LANE": "The lane is not in the edge config",
     "NO_RELAY": "This lane uses a simulated IO module: no relay",
+    "NO_CLOSE_RELAY": "This lane has no lower relay",
     "RELAY_FAILED": "Relay failed: {error}"
   },
   "check": {

@@ -196,10 +196,27 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }`. A lane with two
    barriers side by side lists both relays, left first: `barrier_coils: [1, 3]`; which of them opens for each vehicle
    type is set in Developer > Setelan Gate (both by default).
+   Barriers with their own lowering relay list those too, in the same order: `close_coils`. Vicki's gate board has
+   two portals (left, right) shared by the IN and the OUT lane, relay 1 raises the left, 2 lowers it, 3 raises the
+   right, 4 lowers it; both lanes then name the same portal (only an identical `module`, `barrier_coils` and
+   `close_coils` may be shared, any other reuse of a relay is refused):
+
+   ```yaml
+   lanes:
+     - id: IN-1 # ...
+       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
+     - id: OUT-1 # ...
+       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 2 }
+   ```
+
+   The barriers go down once the vehicle that was let through passes (Kendaraan lewat on the tablet). A vehicle that
+   backs out before the barrier opened lowers nothing, so the other lane's truck is never under a falling barrier.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
+
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
-   (two barriers: add `--which kiri`, `kanan` or `keduanya`, the default), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
-   (`1000` = relay 1 on) and has the Buka palang button.
+   (two barriers: add `--which kiri`, `kanan` or `keduanya`, the default; `--close IN-1` pulses the lowering
+   relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
+   (`1000` = relay 1 on) and has the raise and lower buttons per side.
 
 ## What it sets up
 
