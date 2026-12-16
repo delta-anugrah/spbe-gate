@@ -8,7 +8,7 @@ import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
-import { useAmount } from "./amount";
+import { useDocAmount } from "./amount";
 import type { Run } from "./run";
 import { failedChecks, notesMissing } from "./steps";
 
@@ -113,10 +113,9 @@ function Notes({
 /** The gate keeper's checklist: APD always; with the cargo check on, the seal for a skid tank or the LO's cylinder count for an agent truck. */
 export function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
-  const amount = useAmount();
   const c = useChecklist(lane, laneId, run);
-  const d = lane.document;
-  const cylinders = d ? t("cylindersLo", { amount: amount(d.qty, d.uom) }) : t("cylinders");
+  const docAmount = useDocAmount(lane.document);
+  const cylinders = docAmount ? t("cylindersLo", { amount: docAmount }) : t("cylinders");
   return (
     <>
       <form

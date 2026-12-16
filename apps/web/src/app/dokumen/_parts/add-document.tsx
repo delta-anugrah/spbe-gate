@@ -123,14 +123,13 @@ function ProductQty({ f }: { f: DocumentForm }) {
         type="number"
         name="qty"
         autoComplete="off"
-        min="1"
+        min="0"
         step="1"
         inputMode="numeric"
         placeholder={t("qtyPlaceholder", { unit })}
         aria-label={t("qtyLabel", { unit })}
         value={f.qty}
         onChange={(e) => f.setQty(e.target.value)}
-        required
       />
     </div>
   );

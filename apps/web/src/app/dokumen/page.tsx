@@ -12,7 +12,8 @@ import { useMe } from "@/lib/use-switches";
 
 import { AddDocument } from "./_parts/add-document";
 import { DocumentList } from "./_parts/document-list";
-import { EditDocument, HistoryDialog } from "./_parts/edit-document";
+import { HistoryDialog } from "./_parts/document-history";
+import { EditDocument } from "./_parts/edit-document";
 
 type Open = { kind: "add" } | { kind: "edit" | "history"; d: Document } | null;
 

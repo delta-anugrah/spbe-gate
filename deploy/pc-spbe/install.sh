@@ -245,6 +245,10 @@ langkah "Memeriksa config"
 
 # ---------- PostgreSQL: peer auth over the local socket, no password anywhere ----------
 langkah "Database"
+# Ubuntu's postgresql@<ver>-<cluster> has no Restart=: a crash left the DB down and the gate with it
+mkdir -p /etc/systemd/system/postgresql@.service.d
+printf '[Service]\nRestart=on-failure\nRestartSec=5\n' > /etc/systemd/system/postgresql@.service.d/spbe-restart.conf
+systemctl daemon-reload
 systemctl enable --now postgresql >/dev/null 2>&1
 runuser -u postgres -- psql -qtAc "SELECT 1 FROM pg_roles WHERE rolname = '$USER_SVC'" | grep -q 1 \
   || runuser -u postgres -- psql -q -c "CREATE ROLE $USER_SVC LOGIN"

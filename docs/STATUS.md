@@ -335,11 +335,11 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.
-- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID dan perusahaan membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya)
+- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID, perusahaan dan dokumen membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya; daftar dokumen cuma Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status, klik membuka detail semua kolom dengan Riwayat, Batalkan, Ubah; baris yang ditekan berwarna sesaat, tanpa sorotan yang tertinggal di layar sentuh)
   dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
   di ponsel tabel bergulir di dalam panelnya. Form tambah dan
   ubah (data master, Proses) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
-  form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian. Tombol modal satu baris
+  form tertutup lewat Batal, tombol X atau Esc saja, klik di luar tidak membuang isian. Semua modal punya kepala yang sama (judul, baris kecil, tombol X; `DialogHead`/`InfoDialog` di `apps/web/src/components/dialog.tsx`), isi panjang bergulir di dalam modal, daftar kosong tampil sebagai kotak ikon + teks redup (`DialogEmpty`), satu tombol sendirian tidak melebar penuh. Tombol modal satu baris
   dibagi rata: Batal merah di kiri, Simpan di kanan (`FormDialog` memegang keduanya); di modal konfirmasi
   yang aksinya merah (hapus, tolak), Batal tetap polos. Semua dropdown memakai panah sendiri yang berjarak
   dari tepi kanan.

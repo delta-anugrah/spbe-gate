@@ -383,7 +383,8 @@
   },
   "unit": {
     "KG": "kg",
-    "CYL": "cylinders"
+    "CYL": "cylinders",
+    "none": "No quantity"
   },
   "holds": {
     "VEHICLE_UNKNOWN": "Unknown vehicle: neither tag nor plate is registered",
@@ -676,7 +677,6 @@
     "detailNoVehicles": "No vehicles yet.",
     "detailNoCrews": "No crews yet.",
     "detailDocuments": "{count} active documents",
-    "close": "Close",
     "blocked": "Blocked",
     "col": {
       "code": "Code",
@@ -781,7 +781,7 @@
     "vehicle": "Vehicle",
     "allVehicles": "All of this company's vehicles",
     "product": "Product",
-    "qtyPlaceholder": "Quantity ({unit})",
+    "qtyPlaceholder": "Quantity ({unit}), leave empty if none",
     "qtyLabel": "Quantity in {unit}",
     "validFrom": "Valid from",
     "validTo": "Valid to",
@@ -791,7 +791,8 @@
     "count": "{count} documents",
     "empty": "No documents yet.",
     "allTrucks": "All trucks",
-    "amountLine": "{qty} {unit} {product}",
+    "amountLine": "{amount} {product}",
+    "amountLineNone": "{amount} · {product}",
     "state": {
       "CANCELLED": "Cancelled",
       "CONSUMED": "Done",
@@ -837,6 +838,7 @@
     "savedOffline": "Saved. Not checked by the cloud: no internet connection.",
     "pulledAt": "Document data last updated {time}",
     "neverPulled": "Never updated",
+    "detail": "View details",
     "history": "History",
     "historyTitle": "History of {type} {number}",
     "historyEmpty": "Never changed.",
@@ -906,7 +908,6 @@
       "AT_GATE": "Still at the gate"
     },
     "steps": "History",
-    "close": "Close",
     "state": {
       "IDLE": "Done",
       "IDENTIFYING": "Identifying",
