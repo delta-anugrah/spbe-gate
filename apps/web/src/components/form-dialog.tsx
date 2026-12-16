@@ -30,6 +30,7 @@ export function FormDialog(props: FormDialogProps) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          e.stopPropagation(); // a form opened from inside another form's modal must not submit that one too
           props.onSubmit();
         }}
       >

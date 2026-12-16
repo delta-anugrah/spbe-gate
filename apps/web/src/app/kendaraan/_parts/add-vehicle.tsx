@@ -33,9 +33,11 @@ interface TypeCompanyProps {
   company: string;
   setCompany: (code: string) => void;
   fitting: Company[];
+  onCreated: (c: Company) => void;
 }
 
-function TypeCompany({ type, setType, company, setCompany, fitting }: TypeCompanyProps) {
+function TypeCompany(props: TypeCompanyProps) {
+  const { type, setType, company, setCompany, fitting } = props;
   const t = useTranslations("vehicles");
   const types = useTranslations("vehicleType");
   return (
@@ -54,6 +56,8 @@ function TypeCompany({ type, setType, company, setCompany, fitting }: TypeCompan
         company={company}
         setCompany={setCompany}
         companies={fitting}
+        kind={COMPANY_KIND[type]}
+        onCreated={props.onCreated}
       />
     </div>
   );
@@ -65,8 +69,10 @@ function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
   const [type, setType] = useState<VehicleType>("SKID_TANK");
   const [companyCode, setCompanyCode] = useState("");
   const [capacity, setCapacity] = useState("");
+  const [made, setMade] = useState<Company[]>([]); // made here from the empty dropdown (T-67)
   const { saving, submit } = useSubmit(onError);
-  const fitting = companies.filter((c) => c.kind === COMPANY_KIND[type]);
+  const fitting = [...companies, ...made].filter((c) => c.kind === COMPANY_KIND[type]);
+  const addMade = (c: Company) => setMade((m) => [...m, c]);
   const company = fitting.some((c) => c.code === companyCode)
     ? companyCode
     : (fitting[0]?.code ?? "");
@@ -90,6 +96,7 @@ function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
     capacity,
     setCapacity,
     fitting,
+    addMade,
     saving,
     save,
   };
@@ -124,6 +131,7 @@ export function AddVehicle(props: AddVehicleProps) {
         company={f.company}
         setCompany={f.setCompanyCode}
         fitting={f.fitting}
+        onCreated={f.addMade}
       />
       <CapacityField type={f.type} value={f.capacity} onValue={f.setCapacity} />
     </FormDialog>

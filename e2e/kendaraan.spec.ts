@@ -66,3 +66,41 @@ test("a new vehicle goes straight on to its RFID tag, and Nanti saja leaves it w
   await expect(page.getByText(V.savedNoTag.replace("{plate}", PLATE))).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(PLATE) })).toBeVisible();
 });
+
+test("no company of the fitting kind yet: one is made in a modal and the vehicle form keeps its plate", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KENDARAAN_UJI" } });
+  expect(made.ok()).toBe(true);
+  const C = TEXT.companies;
+  const vehiclePosts: unknown[] = [];
+  await page.route(
+    (url) => url.pathname === "/api/companies",
+    (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 201, json: COMPANY })
+        : route.fulfill({ json: [] }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/vehicles",
+    (route) => {
+      if (route.request().method() === "POST") vehiclePosts.push(route.request().postDataJSON());
+      return route.fulfill({ json: [] });
+    },
+  );
+  await signIn(page, (await made.json()) as Account, "/kendaraan");
+
+  await page.getByRole("button", { name: V.addTitle }).click();
+  const add = page.getByRole("dialog", { name: V.addTitle });
+  await add.getByRole("textbox", { name: V.plate }).fill("b9123kxa");
+  await add.getByRole("button", { name: C.addNew }).click();
+  const company = page.getByRole("dialog", { name: C.addTitle });
+  await company.getByRole("textbox", { name: C.name }).fill(COMPANY.name);
+  await company.getByRole("button", { name: C.save }).click();
+
+  await expect(company).toBeHidden();
+  await expect(add).toContainText(COMPANY.name);
+  await expect(add.getByRole("textbox", { name: V.plate })).toHaveValue(/B 9123 KXA/);
+  expect(vehiclePosts).toEqual([]); // saving the company did not submit the vehicle form
+});

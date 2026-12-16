@@ -641,7 +641,9 @@
       "vehicles": "Kendaraan",
       "crews": "Crew",
       "documents": "Dokumen aktif"
-    }
+    },
+    "noneOfKind": "Belum ada perusahaan {kind}.",
+    "addNew": "Buat baru"
   },
   "vehicles": {
     "title": "Kendaraan",
@@ -729,7 +731,7 @@
     },
     "number": "Nomor dokumen",
     "skidTank": "Skid tank",
-    "noSkidTank": "Belum ada skid tank terdaftar",
+    "noSkidTank": "Belum ada skid tank terdaftar.",
     "skidOption": "{plate} · {company}",
     "company": "Perusahaan",
     "vehicle": "Kendaraan",
@@ -814,7 +816,10 @@
       "createdBy": "Dibuat oleh",
       "reason": "Alasan",
       "check": "Status cek"
-    }
+    },
+    "noCompany": "Belum ada perusahaan.",
+    "goCompanies": "Buat di halaman Perusahaan",
+    "goVehicles": "Buat di halaman Kendaraan"
   },
   "logbook": {
     "title": "Logbook",
@@ -1231,7 +1236,9 @@
     "lookupHint": "Tempel tag di reader meja (mode keyboard) atau ketik kodenya untuk melihat kendaraannya.",
     "lookupLabel": "Kode tag (EPC)",
     "notRegistered": "Tag ini belum terdaftar ke kendaraan mana pun.",
-    "readsTitle": "Tag di depan reader"
+    "readsTitle": "Tag di depan reader",
+    "noVehicles": "Belum ada kendaraan.",
+    "goVehicles": "Buat di halaman Kendaraan"
   },
   "rfidReads": {
     "epc": "EPC",
