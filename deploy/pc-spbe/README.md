@@ -51,7 +51,6 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 
 1. `spbe-gate cek` prints "Semua cek lulus." ("Check an installed PC").
 2. The Bengkel page shows the PC **Aktif** with a "lapor" from the last 2 minutes.
-3. On the tablet (below), Developer > Perangkat: add the RFID readers (tab Reader RFID); every device answers.
 
 **F. Tablet** (Samsung Galaxy Tab A11, once per tablet; "Tablet camera and HTTPS")
 
@@ -59,7 +58,8 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 2. `http://10.42.0.1:8009/`, **Unduh sertifikat**, install it as a CA certificate.
 3. `https://10.42.0.1:8443/`, sign in as the Developer, allow the camera; install the app (Tambahkan ke layar utama)
    and pin it.
-4. Walk the flow once: Face ID (tab Daftar: consent, capture), one truck through Gate to the barrier, Logbook.
+4. Developer > Perangkat: add the RFID readers (tab Reader RFID); every device answers.
+5. Walk the flow once: Face ID (tab Daftar: consent, capture), one truck through Gate to the barrier, Logbook.
 
 **G. Lock-down left by hand** ("Locked down")
 
