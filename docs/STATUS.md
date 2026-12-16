@@ -103,7 +103,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
-- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP): diganti tombol simulasi di halaman
+- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, atau relay USB HID / ESP32 WiFi untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
 - Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya

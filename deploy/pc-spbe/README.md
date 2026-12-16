@@ -38,7 +38,7 @@ with the default in square brackets.
      default (Abel 2026-12-14): the gate keeper's tablet sends its front camera's frames to the edge (`driver:
 tablet`, see "Tablet camera and HTTPS" below). An RTSP URL must start with `rtsp://` and gets the same TCP check
      (port 554 unless the URL names one).
-3. Check: the server and a plain summary per lane (barrier and loop, plate camera, face camera; camera
+3. Check: the server and a plain summary per lane (barrier and loop, both relays of a lane with two barriers as `relay 1+3`, plate camera, face camera; camera
    passwords hidden), then "Ya, pasang sekarang" / "Batal".
 4. Install: agen-lokasi, then spbe-gate.
 
@@ -143,7 +143,9 @@ the barrier and reads one discrete input (function 02) for the loop detector.
 2. In `/etc/spbe-gate/config.yaml`: the module under `devices.io_modules` with `driver: modbus_tcp`, its `host`,
    `port` (502) and `unit`; per lane `io: { module: <id>, barrier_coil: <relay>, loop_input: <input> }`. Numbers are
    Modbus addresses from 0: a module whose labels start at 1 ("Relay 1", "DI1") means 0. The relay is pulsed for
-   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself.
+   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself. Two
+   barriers side by side: `barrier_coils: [<left>, <right>]` instead, which ones open per vehicle type is set in
+   Developer > Setelan Gate.
 3. Check it before trucks come (`spbe-edge` may keep running; stand on or drive over the loop while `--watch` runs):
 
    ```bash
@@ -173,7 +175,8 @@ tablet, as with `driver: sim`.
 barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts from 1, as printed on the board.
    Only the first board found is used.
 3. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
-   (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Buka palang.
+   (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Buka palang. Two barriers
+   (`barrier_coils`) and `io_check --which`: see the ESP32 section below.
 
 ## Barrier on an ESP32 WiFi relay board (no loop)
 
