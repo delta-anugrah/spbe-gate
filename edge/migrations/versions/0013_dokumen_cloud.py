@@ -92,12 +92,13 @@ def _tulis(*, skip: bool) -> str:
 DEFAULTS = (("GATE_KEEPER", ("buat_manual",)), ("SITE_SUPERVISOR", ACTIONS))
 GRANTED = "grants_0013"  # sync_state: the roles whose dokumen VIEW this migration gave
 # names go up as created_by_name/edited_by_name; the cloud refuses these (teks-tidak-aman)
-BAD = "[<>\"'&`[:cntrl:]]"
+LINE_SEPS = "".join(rf"\u{c:04x}" for c in (0x2028, 0x2029))  # escapes, not raw
+BAD = rf"[<>\u0001-\u001f\u007f-\u009f{LINE_SEPS}]"  # apostrophes and & stay: Ma'ruf is a name
 CLEAN_NAMES = f"""
 UPDATE users SET name = CASE
-  WHEN char_length(btrim(regexp_replace(name, '{BAD.replace("'", "''")}', '', 'g'))) >= 3
-  THEN btrim(regexp_replace(name, '{BAD.replace("'", "''")}', '', 'g')) ELSE code END
-WHERE name ~ '{BAD.replace("'", "''")}'"""
+  WHEN char_length(btrim(regexp_replace(name, '{BAD}', '', 'g'))) >= 3
+  THEN btrim(regexp_replace(name, '{BAD}', '', 'g')) ELSE code END
+WHERE name ~ '{BAD}'"""
 
 
 def _default_grants() -> None:

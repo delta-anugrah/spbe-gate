@@ -190,15 +190,18 @@ def test_0013_cleans_staff_names() -> None:
             "INSERT INTO users (id, code, name, role, pin_hash) "
             "VALUES (gen_random_uuid(), :c, :n, 'GATE_KEEPER', 'x')"
         )
-        for code, raw in (("GK-901", "Budi <Santoso>"), ("GK-902", "<>\t"), ("GK-903", "Ani")):
+        names = {
+            "GK-901": ("Budi <Santoso>", "Budi Santoso"),
+            "GK-902": ("<>\t", "GK-902"),  # nothing left: its code
+            "GK-903": ("Ujang Ma'ruf & Co", "Ujang Ma'ruf & Co"),  # the cloud takes ' and &
+            "GK-904": (f"Budi{chr(0x2028)}X", "BudiX"),
+            "GK-905": (f"Ani\x85 {chr(0x2029)}Wati", "Ani Wati"),
+        }
+        for code, (raw, _) in names.items():
             asyncio.run(_sql(url, add, {"c": code, "n": raw}))
         command.upgrade(cfg, "0013")
         rows = asyncio.run(_sql(url, "SELECT code, name FROM users WHERE code LIKE 'GK-90%'"))
-        assert {r.code: r.name for r in rows} == {
-            "GK-901": "Budi Santoso",
-            "GK-902": "GK-902",  # nothing left: its code
-            "GK-903": "Ani",
-        }
+        assert {r.code: r.name for r in rows} == {code: want for code, (_, want) in names.items()}
     finally:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
 

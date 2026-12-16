@@ -150,7 +150,7 @@ describe("free text refuses HTML characters", () => {
     const refused = async (work: () => unknown) => refusal(Promise.resolve().then(work));
     const results = [
       await refused(() => parse(companyIn, { name: "PT <b>", kind: "AGENT" })),
-      await refused(() => parse(documentIn, doc("SPA'1"))),
+      await refused(() => parse(documentIn, doc("SPA<1"))), // the cloud's rule: ' is fine, < is not
       await refused(() =>
         parse(qcIn, {
           samples: [{ weight_kg: 8, leak_ok: true }],
