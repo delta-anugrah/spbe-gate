@@ -623,6 +623,47 @@ html[data-sidebar="folded"] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* the swipe gesture's arrow, on the side the page will come from (components/swipe-nav.tsx) */
+.swipe-hint {
+  position: fixed;
+  top: 50%;
+  left: 16px;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 8px 20px rgba(2, 91, 176, 0.3);
+  opacity: 0;
+  pointer-events: none;
+}
+.swipe-hint[data-way="back"],
+.swipe-hint[data-way="forward"] {
+  opacity: 1;
+}
+.swipe-hint[data-way="forward"] {
+  right: 16px;
+  left: auto;
+  transform: scaleX(-1);
+}
+.swipe-hint svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-hint {
+    transition: opacity 0.15s ease;
+  }
+}
 /* the date over the time, both WIB */
 .clock {
   display: inline-flex;
