@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FEATURES } from "../lib/features";
-import { allowed, firstPage, heldGrants, isPublic } from "./access";
+import { allowed, firstPage, heldGrants, isPublic, startPage } from "./access";
 import type { Actions, Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
@@ -168,6 +168,14 @@ describe("who may do what", () => {
     expect(firstPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate");
     expect(firstPage("AUDITOR", { logbook: "VIEW" })).toBe("/logbook");
     expect(firstPage("NOBODY", {})).toBe("/");
+  });
+
+  it("opens on the live gate, the demo gate while live_gate is off, else Face ID", () => {
+    expect(startPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate-langsung");
+    expect(startPage("GATE_KEEPER", heldGrants(GATE_KEEPER, new Set(["gate-langsung"])))).toBe(
+      "/gate",
+    );
+    expect(startPage("AUDITOR", { logbook: "VIEW" })).toBe("/");
   });
 
   it("refuses a page switched off and the APIs only it covers, keeps shared ones and the Developer", () => {

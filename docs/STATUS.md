@@ -154,7 +154,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Face ID
 
-- Satu menu **Face ID** (`/`, halaman awal) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, /?tab=daftar;
+- Aplikasi dibuka dan masuk langsung ke **Gate** (/mulai: Gate, atau Gate demo selama saklar Gate alat asli mati; Face ID bila role tanpa gate; 2026-12-16).
+- Satu menu **Face ID** (`/`) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, /?tab=daftar;
   /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Uji.
 - **Uji Face ID** (tab Uji, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
