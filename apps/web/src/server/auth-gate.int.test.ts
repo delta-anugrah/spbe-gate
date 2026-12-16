@@ -68,3 +68,25 @@ describe("document actions at the proxy", () => {
     expect(await post(cookie, "/api/documents")).toBe(403);
   });
 });
+
+/** Where the proxy sends a GET of `path`: its redirect target (path and query), or null when it lets it through. */
+async function landing(cookie: string | null, path: string): Promise<string | null> {
+  const headers: Record<string, string> = cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {};
+  const answer = await authorize(new NextRequest(`http://localhost${path}`, { headers }));
+  if (!(answer instanceof NextResponse)) return null;
+  const to = new URL(answer.headers.get("location") ?? "");
+  return to.pathname + to.search;
+}
+
+describe("where the app opens", () => {
+  it("signs in from the home page or START with no next, so the sign-in lands on the gate", async () => {
+    expect(await landing(null, "/")).toBe("/login");
+    expect(await landing(null, "/mulai")).toBe("/login");
+    expect(await landing(null, "/logbook")).toBe("/login?next=%2Flogbook");
+  });
+
+  it("sends START on to a page the role may open", async () => {
+    const cookie = await signedInWith([]); // dokumen only: no gate, so Face ID
+    expect(await landing(cookie, "/mulai")).toBe("/");
+  });
+});

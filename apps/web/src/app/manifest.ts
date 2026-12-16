@@ -9,7 +9,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     name: t("title"),
     short_name: t("shortName"),
     description: t("description"),
-    start_url: "/",
+    start_url: "/mulai",
     scope: "/",
     display: "standalone",
     orientation: "portrait", // the gate tablet (Galaxy Tab A11) stands upright

@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web · Buka aplikasi dan masuk langsung ke Gate (branch feat/mulai-di-gate)
+
+**1. Result**
+
+- Alamat /mulai (tanpa halaman): proxy mengalihkan ke Gate (/gate-langsung), Gate demo (/gate) selama saklar `live_gate` mati, atau Face ID (/) bila role tanpa gate (`startPage`).
+- Login tanpa `next` dan `start_url` PWA ke /mulai; / dan /mulai tanpa sesi ke /login tanpa `next` (dulu /login?next=%2F, jadi masuk kembali ke Face ID).
+- Docs: SPEC-EDGE.md (Auth), STATUS.md.
+
+**2. Tests**
+
+| Check                                                                                             | Result   |
+| ------------------------------------------------------------------------------------------------- | -------- |
+| `vitest run apps/web/src/server/access.test.ts`                                                   | pass: 17 |
+| `vitest --config vitest.int.config.ts apps/web/src/server/auth-gate.int.test.ts` (Postgres lokal) | pass: 4  |
+| `pnpm typecheck`, `eslint`                                                                        | pass     |
+
+**3. Needed from you**
+
+- [ ] Di tablet: buka ulang aplikasi terpasang (PWA). Chrome memperbarui `start_url` sendiri setelah beberapa waktu; kalau masih ke Face ID, pasang ulang aplikasinya.
+
+**4. Next**
+
+- Pasang di pc-spbe-01 bersama perbaikan installer berikutnya.
+
 ## 2026-12-16 · web, edge · Palang 1 / Palang 2, satu baris per portal (branch feat/palang-1-2)
 
 **1. Result**
