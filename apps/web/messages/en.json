@@ -151,12 +151,16 @@
       "esp32_http": "ESP32 WiFi relay",
       "sim": "Simulated"
     },
-    "channel": "channel {n}",
+    "channel": "relay {n}",
+    "coils": "Left relay {left} · Right relay {right}",
     "relays": "Relays 1-4: {states} (1 = on)",
     "ok": "Connected",
     "down": "Not connected",
     "sim": "Simulated",
     "open": "Open barrier",
+    "open_left": "Open left",
+    "open_right": "Open right",
+    "open_both": "Open both",
     "opening": "Opening...",
     "opened": "Barrier {lane} opened."
   },
@@ -351,6 +355,15 @@
       "locked": "Follows the \"{setting}\" switch above.",
       "save": "Save pages",
       "saved": "Pages saved"
+    },
+    "barriers": {
+      "title": "Barrier per vehicle type",
+      "hint": "A lane with one barrier always opens its barrier.",
+      "both": "Both",
+      "left": "Left only",
+      "right": "Right only",
+      "save": "Save barriers",
+      "saved": "Barrier settings saved"
     }
   },
   "companyKind": {
@@ -402,6 +415,7 @@
     "other": "Held, check the visit's details"
   },
   "reasons": {
+    "NO_SUCH_BARRIER": "This lane has no such barrier (it has one barrier only)",
     "MATCH": "Match",
     "NO_MATCH": "The face does not match any registered crew",
     "NOT_LIVE": "Not a live face (a photo or a screen?)",

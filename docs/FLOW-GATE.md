@@ -5,6 +5,12 @@ tercatat di logbook. Detail teknis (state, timer, kode HOLD): `docs/SPEC-EDGE.md
 Diagram ada di `docs/img/*.drawio.svg` dan bisa diedit langsung di draw.io (app.diagrams.net atau ekstensi VS
 Code Draw.io Integration).
 
+## Palang ganda (Developer > Setelan Gate)
+
+Lajur boleh punya dua palang berdampingan (kiri, kanan). Saat kendaraan lolos, palang yang dibuka mengikuti
+jenisnya: Skid Tank dan Truk Agen masing-masing Keduanya / Kiri saja / Kanan saja. Belum diatur atau jenis tidak
+dikenal: keduanya.
+
 ## Saklar (Developer > Setelan Gate)
 
 Pemeriksaan di luar gate tetap ada di kode, masing-masing di balik saklar. Saklar mati berarti alurnya fokus

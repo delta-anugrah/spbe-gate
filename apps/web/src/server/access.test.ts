@@ -117,6 +117,15 @@ describe("who may do what", () => {
     expect(allowed("DEVELOPER", {}, "DELETE", `/api/anpr-cameras/${ID}`)).toBe(true);
   });
 
+  it("keeps the barrier per vehicle type and the barrier buttons for a Developer", () => {
+    const greedy: Grants = { "setelan-gate": "EDIT", palang: "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/barrier-rules")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/barrier-rules")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/barriers/IN-1/open")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "PUT", "/api/barrier-rules")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/open")).toBe(true);
+  });
+
   it("gives a Developer everything, whatever its grants", () => {
     expect(allowed("DEVELOPER", {}, "POST", "/api/roles")).toBe(true);
     expect(allowed("DEVELOPER", {}, "GET", "/developer/peran-akses")).toBe(true);

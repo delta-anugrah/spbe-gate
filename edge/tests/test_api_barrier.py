@@ -10,7 +10,7 @@ import pytest
 from fastapi import FastAPI
 
 from spbe_edge.api import barrier
-from spbe_edge.config import load_config
+from spbe_edge.config import Settings, load_config
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
@@ -27,9 +27,20 @@ class Relay:
         self.pulses.append((coil, ms))
 
 
-async def client(io: dict[str, Relay]) -> AsyncIterator[httpx.AsyncClient]:
+IN = CFG.lanes[0]
+TWO = CFG.model_copy(  # IN-1 with a left (0) and a right (2) barrier side by side
+    update={
+        "lanes": [
+            IN.model_copy(update={"io": IN.io.model_copy(update={"barrier_coils": [0, 2]})}),
+            *CFG.lanes[1:],
+        ]
+    }
+)
+
+
+async def client(io: dict[str, Relay], cfg: Settings = CFG) -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
-    app.state.services = SimpleNamespace(cfg=CFG, io=io)
+    app.state.services = SimpleNamespace(cfg=cfg, io=io)
     app.include_router(barrier.router, prefix="/api")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
         yield c
@@ -49,8 +60,28 @@ async def test_lists_each_lane_relay_and_pulses_one(relay: Relay) -> None:
         headers = {"x-staff-id": str(uuid.uuid4())}
         r = await http.post("/api/io/barriers/IN-1/open", headers=headers)
         assert r.status_code == 204
-        lane = CFG.lanes[0]
-        assert relay.pulses == [(lane.io.barrier_coil, CFG.timeouts.barrier_pulse_ms)]
+        assert rows[0]["coils"] == [0]
+        assert relay.pulses == [(0, CFG.timeouts.barrier_pulse_ms)]
+        relay.pulses.clear()
+        assert (await http.post("/api/io/barriers/IN-1/open?which=left")).status_code == 204
+        assert relay.pulses == [(0, CFG.timeouts.barrier_pulse_ms)]  # its only barrier
+        r = await http.post("/api/io/barriers/IN-1/open?which=right")
+        assert r.status_code == 409 and r.json()["detail"]["reason"] == "NO_SUCH_BARRIER"
+        assert (await http.post("/api/io/barriers/IN-1/open?which=up")).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("which", "coils"), [("both", [0, 2]), ("left", [0]), ("right", [2]), (None, [0, 2])]
+)
+async def test_two_barriers_pulse_the_chosen_ones(
+    relay: Relay, which: str | None, coils: list[int]
+) -> None:
+    async for http in client({"io-1": relay}, TWO):
+        assert (await http.get("/api/io/barriers")).json()[0]["coils"] == [0, 2]
+        url = "/api/io/barriers/IN-1/open" + (f"?which={which}" if which else "")
+        assert (await http.post(url)).status_code == 204
+        ms = CFG.timeouts.barrier_pulse_ms
+        assert sorted(relay.pulses) == [(c, ms) for c in coils]
 
 
 async def test_refuses_an_unknown_lane_and_a_lane_with_no_relay() -> None:

@@ -71,6 +71,7 @@ from spbe_edge.topics import (
     Alert,
     AnprRead,
     BarrierCmd,
+    Barriers,
     BarrierState,
     FaceRequest,
     FaceResult,
@@ -524,7 +525,7 @@ class LaneController:
         await s.flush()
         step = self._barrier_step(lane_id, visit.id, now)
         s.add(step)
-        self._open_barrier("IN")
+        self._open_barrier("IN", await self._which(s, e.vehicle.type))
         return visit.id
 
     async def _visit(self, s: AsyncSession, e: LoadVisit) -> VisitRef | None:
@@ -548,7 +549,8 @@ class LaneController:
                 )
         step = self._barrier_step(lane_id, v.id if v else None, now)
         s.add(step)
-        self._open_barrier("OUT")
+        vehicle = self.machine.vehicle
+        self._open_barrier("OUT", await self._which(s, vehicle.type if vehicle else None))
         return v.id if v else None
 
     async def _end(self, s: AsyncSession, e: EndAttempt) -> None:
@@ -574,9 +576,26 @@ class LaneController:
             ts=now,
         )
 
-    def _open_barrier(self, why: str) -> None:
+    def _open_barrier(self, why: str, which: Barriers) -> None:
         self.barrier = "open"
-        self._send(BARRIER_CMD, BarrierCmd(action="open", reason=f"PASS_{why}"))
+        self._send(BARRIER_CMD, BarrierCmd(action="open", reason=f"PASS_{why}", which=which))
+
+    async def _which(self, s: AsyncSession, vehicle_type: str | None) -> Barriers:
+        """The barriers the Developer set for this vehicle type; unset, unknown or unreadable:
+        both. A rule never stands between a cleared vehicle and the barrier."""
+        try:
+            async with s.begin_nested():  # a failed read must not spoil the pass's transaction
+                rules = await repo.barrier_rules(s)
+        except Exception:
+            log.exception("lane %s: barrier rules unreadable, opening both", self.lane.id)
+            return "both"
+        match rules.get(vehicle_type or ""):
+            case "left":
+                return "left"
+            case "right":
+                return "right"
+            case _:
+                return "both"
 
     # --- the lane as the tablet sees it --------------------------------------------------------
 
