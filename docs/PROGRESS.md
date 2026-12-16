@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge+web · Alur gate SOP-OPS-002 (branch feat/alur-sop)
+
+**1. Result**
+
+- Migrasi 0016: role Kepala Regu (KR) dan Petugas Administrasi (PA), Supervisor tampil "Manager SPBE", `users.extra_roles`, 5 saklar SOP + `facility_ready`, kendaraan/flow `OWNER`, kolom SOP di `visits`, tabel `nonconformities`.
+- Edge: HOLD hanya dijawab Manager (`manager_hold`), `FACILITY_WAIT`, `CREW_SUBSTITUTE`, keluar SOP (BAST / verifikasi, hitung, GI), checklist di snapshot, basis palang, bon 80 mm ESC/POS ke printer USB.
+- Web: `/api/sop/*` dengan kode + PIN per aksi, checklist di tablet, dialog PIN Manager, BAST foto/manual, bon, saklar di Setelan Gate, peran tambahan di Petugas.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md §4.6, SPEC-DATA.md, DEVELOPMENT.md, STATUS.md, TODO.md (T-74), OPEN_QUESTIONS.md (#24-#26).
+
+**2. Tests**
+
+| Check                       | Result                                                                    |
+| --------------------------- | ------------------------------------------------------------------------- |
+| edge `uv run pytest -q`     | pass: 708                                                                 |
+| `make test-web-db`          | pass: 141                                                                 |
+| `make e2e`                  | 56 passed, 2 failed: swipe (flaky, lulus di run sebelumnya, tidak diubah) |
+| `make check` (minus `test`) | pass; `make test`: 1 fail di packages/core ssrf.test.ts (tidak diubah)    |
+
+**3. Needed from you**
+
+- [ ] T-74: tes di tablet dengan saklar SOP nyala, printer bon USB.
+
+**4. Next**
+
+- Kirim field SOP ke cloud setelah bpt + agen-lokasi siap (OQ #24).
+
 ## 2026-12-16 · edge+web · Suara gate (PR #85, branch feat/suara-gate)
 
 **1. Result**

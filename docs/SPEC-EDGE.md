@@ -394,6 +394,25 @@ lajur. Driver `off` padahal `audio_output` `gate`/`both`: WARNING sekali per men
 sebagai WARNING di stderr (edge tidak mengatur logging, jadi INFO tidak tampil). PC SPBE: paket `alsa-utils`,
 service `SupplementaryGroups=audio` (installer).
 
+### 4.6 SOP-OPS-002 (migrasi 0016, `docs/FLOW-GATE.md` Alur SOP)
+
+Saklar `manager_hold`, `facility_check`, `crew_check`, `sop_exit`, `gi_cloud` (Setelan Gate, mati bawaan) dibaca saat
+kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama `FACILITY_WAIT`.
+
+- IN: skid tank dengan `facility_check` dan fasilitas belum siap: HOLD `FACILITY_WAIT` (lanjut ke OPENING begitu siap,
+  atau Manager mengizinkan). Wajah cocok dengan kru di luar `crew_vehicle_links` truk itu (truk punya link) dan
+  `crew_check`: HOLD `CREW_SUBSTITUTE`, lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu OPENING.
+- `manager_hold`: override dari selain Manager SPBE (`SITE_SUPERVISOR`, peran tambahan, atau Developer) ditolak 403
+  `MANAGER_ONLY`. Tiap HOLD (kecuali `FACILITY_WAIT`) menulis `nonconformities`; jawaban Manager mengisi keputusannya.
+- OUT dengan `sop_exit`: skid tank tetap EXIT_CHECK sampai `visits.bast_recorded_at` terisi (web, Petugas
+  Administrasi); truk agen sampai verifikasi Kepala Regu, hitungan (`/lanes/{lane}/exit-qty`, beda dengan LO: `QTY_MISMATCH`) dan
+  GI (`gi_number` atau `gi_state` QUEUED). Tanpa transaksi GR/GI di mode ini. Edge membaca ulang kunjungan tiap 2 s
+  dan pada `POST /lanes/{lane}/refresh`.
+- Snapshot lajur: `sop`, `manager_hold`, `facility_ready`, `checklist [{key, mark ok|manual|wait|fail|override, by}]`
+  (`edge/spbe_edge/orchestrator/checklist.py`). BARRIER `gate_events` membawa `basis` AUTO/OVERRIDE/MANUAL.
+- Bon 80 mm (`edge/spbe_edge/receipt.py`, ESC/POS, 48 kolom, ASCII): `GET /receipts/{visit}` `{lines}`, `POST /receipts/{visit}/print`
+  ke `/dev/usb/lp*` (`edge/spbe_edge/devices/printer.py`, sim di tes), 503 `NO_PRINTER` bila tidak ada.
+
 ---
 
 ## 5. ANPR (`edge/spbe_edge/vision/anpr/`)

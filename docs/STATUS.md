@@ -124,6 +124,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (`https://10.42.0.1:8443` lewat hotspot PC, sertifikat CA dari `http://10.42.0.1:8009`). Hanya RGB tanpa IR, jadi
   anti-spoofing bergantung pada MiniFASNet saja (T-56).
 
+### Alur SOP-OPS-002 (2026-12-17, di balik 5 saklar Setelan Gate, mati bawaan)
+
+- Checklist per kendaraan di tablet (Lolos, Manual + siapa, Menunggu, Gagal, Diizinkan + Manager); HOLD dijawab
+  Manager SPBE dengan kode + PIN; fasilitas siap (Manager); BAST skid tank (Petugas Administrasi, foto atau manual);
+  verifikasi Kepala Regu, hitung tabung, Good Issue (manual bila cloud belum ada); bon 80 mm ke printer USB + layar;
+  kendaraan OWNER; peran tambahan per petugas. Detail: FLOW-GATE.md, Alur SOP. Belum: tahan truk MOR lain, kirim
+  field SOP ke cloud (OQ #24-#26).
+
 ### Gate keluar (lane OUT-1)
 
 - Kendaraan dikenali seperti di gate masuk, lalu dicari kunjungannya (visit `IN_SITE`).
