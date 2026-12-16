@@ -151,3 +151,18 @@ export async function agenAktivasi(
   }
   throw down();
 }
+
+const PULL_TIMEOUT_MS = 20_000; // the agent waits up to 15 s for its round to finish
+const pulledIn = z.object({ done: z.boolean() });
+
+/** The tablet's "Tarik sekarang": the agent pulls SPA/LO from the cloud now; `done` false while that round still runs. Its 409/429 text goes to the person. */
+export async function agenTarikDokumen(
+  timeoutMs: number = PULL_TIMEOUT_MS,
+): Promise<{ done: boolean }> {
+  const { status, json } = await ask("/dokumen/tarik", { method: "POST" }, timeoutMs);
+  if (status === HTTP.OK) return expectShape(pulledIn, json);
+  if (status === HTTP.CONFLICT || status === HTTP.TOO_MANY) {
+    throw new Problem(status, "PULL_REFUSED", { message: expectShape(refusal, json).message });
+  }
+  throw down();
+}

@@ -280,6 +280,7 @@ export const edge = {
     call<Document>(`/documents/${id}/edit`, send("POST", body)),
   documentHistory: (id: string) => call<DocumentEdit[]>(`/documents/${id}/history`),
   documentsPulledAt: () => call<{ at: string | null }>("/documents/pulled-at"), // HH:MM, the site's time
+  pullDocuments: () => call<{ done: boolean }>("/documents/pull", { method: "POST" }), // "Tarik sekarang"
   laneDocument: (id: string, type: "SPA" | "LO", number: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/document`, send("POST", { type, number })),
   lanes: () => call<LaneInfo[]>("/lanes"),

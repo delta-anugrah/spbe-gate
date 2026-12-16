@@ -20,7 +20,7 @@ export function isPublic(path: string): boolean {
   return PUBLIC_PATHS.has(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
-/** Whether a feature held at this level covers the request: its pages and reads on VIEW, its writes on EDIT too, an action's write only when that action is held. */
+/** Whether a feature held at this level covers the request: its pages, reads and refreshes on VIEW, its writes on EDIT too, an action's write only when that action is held. */
 function covers(
   feature: Feature,
   level: Level,
@@ -29,6 +29,7 @@ function covers(
 ): boolean {
   if (!path.startsWith("/api/")) return feature.pages.includes(path);
   if (method === "GET" || method === "HEAD") return feature.read.some((rule) => rule.test(path));
+  if (method === "POST" && feature.refresh?.some((rule) => rule.test(path))) return true;
   const action = Object.entries(feature.actions ?? {}).find(([, rules]) =>
     rules.some((rule) => rule.test(path)),
   );

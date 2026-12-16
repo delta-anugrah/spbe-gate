@@ -9,6 +9,8 @@ export type Feature = {
   write: RegExp[];
   // writes a role holds one by one (role_actions), each on top of VIEW or EDIT; EDIT alone gives none of them
   actions?: Record<string, RegExp[]>;
+  // POSTs that VIEW covers: they only fetch fresh data (the agent's "Tarik sekarang"), never change what the staff made
+  refresh?: RegExp[];
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
@@ -103,6 +105,7 @@ export const FEATURES: readonly Feature[] = [
     pages: ["/dokumen"],
     read: [/^\/api\/documents(\/pulled-at|\/[^/]+\/history)?$/, COMPANIES, VEHICLES],
     write: [],
+    refresh: [/^\/api\/documents\/pull$/],
     actions: {
       buat_manual: [/^\/api\/documents$/], // the gate's "Buat dokumen manual" too
       ubah: [/^\/api\/documents\/[^/]+\/edit$/],
