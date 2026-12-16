@@ -1,5 +1,7 @@
 """The ESP32 relay board on the gate WiFi (devices/io_esp32.py), its HTTP faked."""
 
+from urllib.parse import parse_qs
+
 import httpx
 import pytest
 
@@ -7,6 +9,12 @@ from spbe_edge.config import IoModuleConfig
 from spbe_edge.devices import io_esp32
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
+
+
+def form(req: httpx.Request) -> str:
+    """The command the driver sent, from its form body c=..."""
+    assert req.headers["content-type"] == "application/x-www-form-urlencoded"
+    return parse_qs(req.content.decode(), keep_blank_values=True)["c"][0]
 
 
 @pytest.fixture
@@ -31,8 +39,8 @@ async def test_pulse_asks_the_board_to_time_it(board: list[httpx.Request]) -> No
     relay = Esp32HttpRelay("10.42.0.37", 80, "rahasia")
     await relay.pulse(1, 500)
     req = board[0]
-    assert req.method == "GET" and req.url.path == "/cmd"
-    assert req.url.params["c"] == "pulse 1 500" and req.headers["x-key"] == "rahasia"
+    assert req.method == "POST" and req.url.path == "/cmd"
+    assert form(req) == "pulse 1 500" and req.headers["x-key"] == "rahasia"
     assert relay.ok and relay.relays == "1000"
 
 
@@ -40,7 +48,7 @@ async def test_set_coil_and_status(board: list[httpx.Request]) -> None:
     relay = Esp32HttpRelay("10.42.0.37", 80)
     await relay.set_coil(2, False)
     assert await relay.status() == "1000"
-    assert [r.url.params["c"] for r in board] == ["off 2", ""]
+    assert [form(r) for r in board] == ["off 2", ""]
     assert "x-key" not in board[0].headers
 
 

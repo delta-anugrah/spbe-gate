@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - `driver: usb_hid` (`edge/spbe_edge/devices/io_usb.py`): papan relay USB HID 16c0:05df (Vicki) membuka palang dengan pulse `barrier_pulse_ms` (500 ms) lewat Linux hidraw; channel dari 1; tanpa input, jadi loop tetap datang/lewat dari tablet.
-- `driver: esp32_http` (`edge/spbe_edge/devices/io_esp32.py`): papan relay ESP32 Vicki lewat WiFi, `GET /cmd?c=pulse <relay> <ms>` (ESP32 sendiri yang mematikan relay), kunci opsional di header `X-Key` dari env var `key_env`, status ditanya tiap 5 s; tab Palang menampilkan relay 1-4.
+- `driver: esp32_http` (`edge/spbe_edge/devices/io_esp32.py`): papan relay ESP32 Vicki lewat WiFi, `POST /cmd` form `c=pulse <relay> <ms>` (ESP32 sendiri yang mematikan relay), kunci opsional di header `X-Key` dari env var `key_env`, status ditanya tiap 5 s; tab Palang menampilkan relay 1-4.
 - `LaneIo(watch_loop=False)` untuk lajur di usb_hid dan esp32_http; GET /api/health dan `io_check --open` ikut usb_hid dan esp32_http.
 - `deploy/pc-spbe/install.sh` menulis udev rule 70-spbe-relay-usb.rules supaya `spbegate` boleh memakai relay.
 - Developer > Perangkat, tab Palang (fitur `palang`, Developer saja): relay tiap lajur, statusnya, dan tombol Buka palang (pulse 500 ms tanpa cek truk; `GET /api/io/barriers`, `POST /api/io/barriers/{lane}/open`, dicatat di log edge dengan id petugas).

@@ -178,7 +178,7 @@ barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts 
 ## Barrier on an ESP32 WiFi relay board (no loop)
 
 An ESP32 relay board (4 relays) on the PC SPBE's hotspot can open the barrier instead. The edge calls
-`GET http://<host>:<port>/cmd?c=pulse <relay> <barrier_pulse_ms>`; the ESP32 turns the relay off itself, so a WiFi
+`POST http://<host>:<port>/cmd` with the form field `c=pulse <relay> <barrier_pulse_ms>`; the ESP32 turns the relay off itself, so a WiFi
 drop halfway never leaves the barrier open. Like the USB board it has no inputs: the gate keeper taps Kendaraan
 datang / lewat on the tablet.
 

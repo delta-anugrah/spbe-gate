@@ -1,8 +1,9 @@
-"""ESP32 relay board on the gate WiFi (Vicki's firmware): `GET /cmd?c=<command>` answers the four
-relays as 4 characters, relay 1 first, `1` on and `0` off. The barrier opens with `pulse <n> <ms>`:
-the ESP32 times the pulse itself, so a WiFi drop halfway never leaves the relay on. The board has
-no inputs, so a lane on it has no loop (the tablet's arrive/leave stay the loop, as with usb_hid).
-A key, when its env var is set, goes in the X-Key header."""
+"""ESP32 relay board on the gate WiFi (Vicki's firmware): `POST /cmd` with the form field
+`c=<command>` answers the four relays as 4 characters, relay 1 first, `1` on and `0` off. The
+barrier opens with `pulse <n> <ms>`: the ESP32 times the pulse itself, so a WiFi drop halfway
+never leaves the relay on. The board has no inputs, so a lane on it has no loop (the tablet's
+arrive/leave stay the loop, as with usb_hid). A key, when its env var is set, goes in the X-Key
+header."""
 
 import asyncio
 import re
@@ -62,7 +63,7 @@ class Esp32HttpRelay:
         url = f"http://{self.host}:{self.port}/cmd"
         try:
             async with self._lock, httpx.AsyncClient(timeout=TIMEOUT_S) as http:
-                r = await http.get(url, params={"c": c}, headers=headers)
+                r = await http.post(url, data={"c": c}, headers=headers)
             r.raise_for_status()
             body = r.text.strip()
             if not RELAYS.fullmatch(body):
