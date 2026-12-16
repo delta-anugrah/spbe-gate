@@ -8,6 +8,7 @@ import { useSubmit } from "@/lib/use-submit";
 
 import { type DocumentForm, type FormInitial, REASON_MIN, useDocumentForm } from "./document-form";
 import type { NoticeText } from "@/components/notice";
+import { EmptyHint } from "@/components/empty-hint";
 import { DateInput, Select } from "@/components/inputs";
 
 // only SPA and LO are entered here; older DO/SPP/BPPK rows still list (the API keeps all five)
@@ -45,6 +46,8 @@ function TypeNumber({ f, types }: { f: DocumentForm; types: DocumentType[] }) {
 
 function SkidTank({ f }: { f: DocumentForm }) {
   const t = useTranslations("documents");
+  if (f.fittingVehicles.length === 0)
+    return <EmptyHint text={t("noSkidTank")} href="/kendaraan" link={t("goVehicles")} />;
   return (
     <Select
       name="vehicle"
@@ -52,7 +55,6 @@ function SkidTank({ f }: { f: DocumentForm }) {
       value={f.vehicle?.plate ?? ""}
       onValue={(v) => f.setPlate(v)}
     >
-      {f.fittingVehicles.length === 0 && <option value="">{t("noSkidTank")}</option>}
       {f.fittingVehicles.map((v) => (
         <option key={v.id} value={v.plate}>
           {t("skidOption", { plate: v.plate, company: v.company_name })}
@@ -64,6 +66,8 @@ function SkidTank({ f }: { f: DocumentForm }) {
 
 function CompanyVehicle({ f }: { f: DocumentForm }) {
   const t = useTranslations("documents");
+  if (f.fittingCompanies.length === 0)
+    return <EmptyHint text={t("noCompany")} href="/perusahaan" link={t("goCompanies")} />;
   return (
     <div className="row">
       <Select

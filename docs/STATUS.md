@@ -42,6 +42,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, untuk semua role termasuk Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
 - Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/lanes/{lane}/plate.mjpg, 5 fps, tanpa analisis).
 - Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
+- Dropdown kosong tidak buntu: perusahaan dibuat lewat modal "Buat baru" dari form Kendaraan dan Daftar wajah; kendaraan dan perusahaan kosong di Dokumen dan Tag RFID memberi tautan ke halamannya (T-67).
 - Setelah wajah driver cocok (dan 3 detik), kamera wajah diganti kartu "Face ID driver cocok" dengan nama dan kode driver, misal Driver tester [AMT-001].
   Gambar kamera (`Picture`) menyambung ulang sendiri setelah error dan saat layar tablet kembali aktif.
 - Langkah Identifikasi menulis jumlah bacaan yang masuk, "Identifikasi 1/2" sampai "2/2". Begitu SPA/LO diminta,
