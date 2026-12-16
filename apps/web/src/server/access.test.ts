@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { FEATURES } from "../lib/features";
 import { allowed, firstPage, heldGrants, isPublic } from "./access";
-import type { Grants } from "./permissions";
+import type { Actions, Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
 // the seed of edge/migrations/versions/0005_hak_akses.py
@@ -16,6 +16,10 @@ const GATE_KEEPER: Grants = {
 };
 const SUPERVISOR: Grants = Object.fromEntries(
   FEATURES.filter((f) => !f.developerOnly).map((f) => [f.code, "EDIT"]),
+);
+// a role that held EDIT on dokumen before migration 0013 holds every action of it
+const ALL_ACTIONS: Actions = Object.fromEntries(
+  FEATURES.flatMap((f) => (f.actions ? [[f.code, Object.keys(f.actions)]] : [])),
 );
 const gateKeeper = (method: string, path: string) =>
   allowed("GATE_KEEPER", GATE_KEEPER, method, path);
@@ -53,8 +57,27 @@ describe("who may do what", () => {
   it("keeps the data, the crews and the staff for a supervisor", () => {
     for (const [method, path] of SUPERVISORS_ONLY) {
       expect(gateKeeper(method, path), `${method} ${path}`).toBe(false);
-      expect(allowed("SITE_SUPERVISOR", SUPERVISOR, method, path), `${method} ${path}`).toBe(true);
+      const holder = { role: "SITE_SUPERVISOR", actions: ALL_ACTIONS };
+      const supervisor = allowed(holder, SUPERVISOR, method, path);
+      expect(supervisor, `${method} ${path}`).toBe(true);
     }
+  });
+
+  it("guards a feature's actions one by one, each only while the feature is held", () => {
+    const buatSaja: Actions = { dokumen: ["buat_manual"] };
+    const may = (grants: Grants, actions: Actions, method: string, path: string) =>
+      allowed({ role: "PETUGAS_DOKUMEN", actions }, grants, method, path);
+    expect(may({ dokumen: "VIEW" }, buatSaja, "POST", "/api/documents")).toBe(true);
+    expect(may({ dokumen: "VIEW" }, buatSaja, "POST", `/api/documents/${ID}/edit`)).toBe(false);
+    expect(may({ dokumen: "VIEW" }, buatSaja, "POST", `/api/documents/${ID}/cancel`)).toBe(false);
+    expect(may({ dokumen: "EDIT" }, {}, "POST", "/api/documents")).toBe(false); // EDIT alone no longer writes
+    expect(may({}, buatSaja, "POST", "/api/documents")).toBe(false); // an action without the feature
+    expect(may({ dokumen: "VIEW" }, {}, "GET", `/api/documents/${ID}/history`)).toBe(true);
+    expect(may({ dokumen: "VIEW" }, {}, "GET", "/api/documents/pulled-at")).toBe(true);
+    expect(allowed("DEVELOPER", { dokumen: "EDIT" }, "POST", `/api/documents/${ID}/edit`)).toBe(
+      true,
+    ); // every action, while Dokumen is not switched off
+    expect(allowed("DEVELOPER", {}, "POST", `/api/documents/${ID}/edit`)).toBe(false);
   });
 
   it("opens a merged page for either of its features, and each tab's APIs for its own", () => {

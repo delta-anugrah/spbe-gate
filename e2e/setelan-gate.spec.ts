@@ -2,10 +2,10 @@ import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 import { type Account, nav, signIn } from "./session.ts";
 
-// desktop and mobile run side by side on one database, so each flips its own switch
+// desktop and mobile run side by side on one database, so each flips its own switch (doc_check is dokumen-gate.spec's)
 const SWITCH = {
   desktop: { key: "exit_check", menu: TEXT.shell.nav.process, path: "/proses" },
-  mobile: { key: "doc_check", menu: TEXT.shell.nav.documents, path: "/dokumen" },
+  mobile: { key: "live_gate", menu: TEXT.shell.nav.gateLive, path: "/gate-langsung" },
 } as const;
 const OK = 200;
 const REDIRECT = 307;

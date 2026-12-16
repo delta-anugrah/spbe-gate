@@ -6,6 +6,7 @@ enforcement: warn
 steps:
   - { at: 0.0, loop: occupied }
   - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 7.0, tablet.document: { type: SPA, number: SPA-2026-000123 } }
   - { at: 8.0, face: { crew_id: "AMT-001", score: 0.6, live_score: 0.96 } }
   - { at: 9.0, tablet.checklist: { apd_ok: true, seal_ok: true, notes: "dicek manual" } }
   - { at: 11.0, loop: clear }

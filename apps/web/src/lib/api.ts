@@ -2,11 +2,19 @@
 
 import type { Facing } from "./browser-camera";
 import { call, LOGIN, send } from "./call";
+import type {
+  Document,
+  DocumentChanges,
+  DocumentEdit,
+  DocumentInput,
+  DocumentType,
+} from "./documents";
 import type { Level } from "./features";
 import type { Logbook, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
 
 export { ApiError } from "./call";
+export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentType };
 
 export type Role = "AMT" | "DRIVER";
 
@@ -18,7 +26,12 @@ export type Staff = { id: string; code: string; name: string; role: StaffRole };
 export type StaffListed = Staff & { roleName: string };
 
 /** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
-export type Me = StaffListed & PcContext & { grants: Record<string, Level>; disabled: string[] };
+export type Me = StaffListed &
+  PcContext & {
+    grants: Record<string, Level>;
+    actions: Record<string, string[]>; // feature code to the actions held in it
+    disabled: string[];
+  };
 
 export type RoleInfo = {
   code: string;
@@ -31,12 +44,14 @@ export type RoleRow = RoleInfo & { staffCount: number }; // accounts holding it,
 
 /** The Hak Akses table: every feature and role (locked: never changed here) and each role's grants. */
 export type Matrix = {
-  features: { code: string; locked: boolean }[];
+  features: { code: string; locked: boolean; actions: string[] }[];
   roles: { code: string; name: string; locked: boolean }[];
   grants: Record<string, Record<string, Level>>;
+  actions: Record<string, Record<string, string[]>>; // role to feature to the actions held
 };
 
 export type GrantChange = { role: string; feature: string; level: Level | null };
+export type ActionChange = { role: string; feature: string; action: string; on: boolean };
 
 export type Crew = {
   id: string;
@@ -100,23 +115,6 @@ export type Vehicle = {
 };
 
 export type VehicleDetails = Pick<Vehicle, "status" | "kir_valid_until" | "capacity">;
-
-export type DocumentType = "SPA" | "LO" | "DO" | "SPP" | "BPPK";
-
-export type Document = {
-  id: string;
-  type: DocumentType;
-  number: string;
-  company_code: string;
-  company_name: string;
-  vehicle_plate: string | null; // an SPA's skid tank; null: any truck of the company
-  qty: number;
-  uom: "KG" | "CYL";
-  product: string;
-  valid_from: string; // UTC ISO-8601
-  valid_to: string;
-  status: "OPEN" | "IN_USE" | "CONSUMED" | "CANCELLED";
-};
 
 export type LaneState =
   | "IDLE"
@@ -225,7 +223,8 @@ export const edge = {
   deleteRole: (code: string) =>
     call<void>(`/roles/${encodeURIComponent(code)}`, { method: "DELETE" }),
   matrix: () => call<Matrix>("/permissions"),
-  saveMatrix: (changes: GrantChange[]) => call<Matrix>("/permissions", send("PUT", { changes })),
+  saveMatrix: (changes: GrantChange[], actions: ActionChange[] = []) =>
+    call<Matrix>("/permissions", send("PUT", { changes, actions })),
   crews: () => call<Crew[]>("/crews"),
   crewLicenses: () => call<CrewLicense[]>("/crews/licenses"),
   setCrewLicense: (id: string, body: Omit<CrewLicense, "id">) =>
@@ -269,17 +268,15 @@ export const edge = {
   loseVehicleTag: (id: string) => call<Vehicle>(`/vehicles/${id}/tag`, { method: "DELETE" }),
   deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),
   documents: () => call<Document[]>("/documents"),
-  createDocument: (body: {
-    type: DocumentType;
-    number: string;
-    company_code?: string;
-    vehicle_plate?: string;
-    qty: number;
-    product: string;
-    valid_from: string;
-    valid_to: string;
-  }) => call<Document>("/documents", send("POST", body)),
-  cancelDocument: (id: string) => call<Document>(`/documents/${id}/cancel`, { method: "POST" }),
+  createDocument: (body: DocumentInput) => call<Document>("/documents", send("POST", body)),
+  cancelDocument: (id: string, reason: string) =>
+    call<Document>(`/documents/${id}/cancel`, send("POST", { reason })),
+  editDocument: (id: string, body: DocumentChanges) =>
+    call<Document>(`/documents/${id}/edit`, send("POST", body)),
+  documentHistory: (id: string) => call<DocumentEdit[]>(`/documents/${id}/history`),
+  documentsPulledAt: () => call<{ at: string | null }>("/documents/pulled-at"), // HH:MM, the site's time
+  laneDocument: (id: string, type: "SPA" | "LO", number: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/document`, send("POST", { type, number })),
   lanes: () => call<LaneInfo[]>("/lanes"),
   lane: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}`),
   laneArrive: (id: string) =>

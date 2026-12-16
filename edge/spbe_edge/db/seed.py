@@ -119,5 +119,6 @@ async def load_seed(
             product=d["product"],
             valid_from=_ts(d["valid_from"]),
             valid_to=_ts(d["valid_to"]),
+            reason=d["reason"],  # a gate-made row needs one (ck_documents_gate_reason)
         )
         await s.merge(doc)

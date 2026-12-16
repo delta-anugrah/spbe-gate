@@ -2618,6 +2618,54 @@ th[aria-sort="descending"] .sort-icon .down {
     min-width: 0;
   }
 }
+/* a table too wide for a landscape tablet (Dokumen, 11 columns): cards already there, as above */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .table.cards.wide thead {
+    display: none;
+  }
+  .table.cards.wide,
+  .table.cards.wide tbody,
+  .table.cards.wide tr {
+    display: block;
+  }
+  .table.cards.wide tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table.cards.wide tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .table.cards.wide td,
+  .table.cards.wide tr > :is(:first-child, :last-child) {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+  }
+  .table.cards.wide td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(6rem, 25%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .table.cards.wide td[data-label]::before {
+    content: attr(data-label) / "";
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .table.cards.wide td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .table.cards.wide td[data-label=""] {
+    display: block;
+  }
+  .table.cards.wide td.actions {
+    width: auto;
+    padding-top: 8px;
+    text-align: right;
+  }
+}
 .icon {
   flex: none;
   width: 18px;

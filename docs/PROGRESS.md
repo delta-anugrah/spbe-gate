@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web · SPA/LO dari cloud: nomor diketik di gate, dokumen manual dengan alasan (branch feat/dokumen-cloud, T-54)
+
+**1. Result**
+
+- Gate: gate keeper mengetik jenis dan nomor SPA/LO lalu Periksa; DOC_MULTIPLE dihapus; setiap HOLD DOC\_\* punya teks id/en, tidak pernah kode mentah (`apps/web/src/i18n/raw-codes.test.ts` menjaga ini).
+- DOC_NOT_FOUND menawarkan "Buat dokumen manual": nomor terisi, alasan minimal 10 karakter; dicek ke cloud (agen `cekDokumen`, 3,5 detik); nomor yang hidup di SPBE lain ditolak (DOCUMENT_TAKEN_CLOUD), saat offline disimpan dengan catatan belum dicek.
+- Dokumen: kolom Sumber, Dibuat oleh, Alasan, Status cek, pill Bentrok, baris "Data dokumen terakhir diperbarui HH:MM", aksi Ubah/Batalkan dan panel Riwayat (`document_edits`). Tanggal dihitung dalam zona waktu SPBE (kolom timezone di tabel sites), bukan WIB tetap.
+- Ubah boleh untuk dokumen Terbuka dari cloud maupun gate. Batalkan hanya dokumen buatan gate (dokumen cloud: DOCUMENT_CLOUD_CANCEL) dan wajib alasan yang jelas; alasannya ikut ke cloud seperti ubah (`edit_reason`, riwayat Status: Terbuka menjadi Dibatalkan).
+- Hak Akses: centang per aksi (Buat manual, Ubah, Batalkan) di dalam fitur Dokumen (`role_actions`); path aksi ditolak tanpa centang. Bawaan: Petugas Gate dapat Dokumen VIEW + Buat manual, Supervisor ketiganya; level yang sudah diatur Developer tidak diubah.
+- Outbox membawa `edited_by_name`, `edit_reason`, `edited_at` (kontrak-spbe-v1 bagian 4), dan `edit_id` (id baris riwayat edit/batal di gerbang; cloud menamai riwayatnya dengan id itu, jadi tarikan balik tidak menggandakan Riwayat). Tulisan lain (palang IN_USE/CONSUMED, tarikan) mengosongkan `edited_id`. Nama petugas ikut naik, jadi nama petugas, nomor dan alasan dokumen ikut aturan cloud persis (`teks-tidak-aman`): tolak `<`, `>`, karakter kontrol, U+2028, U+2029 dan surrogate tunggal; kutip, apostrof, `&` dan backtick boleh (Ma'ruf, D'Angelo). Migrasi 0013 membuang tanda itu dari nama lama.
+- Urutan status sama dengan cloud (kontrak 4.8): Terbuka < Dibatalkan < Dipakai < Selesai. Status tidak pernah turun: tarikan Terbuka tidak membuka lagi dokumen Dibatalkan, dan status yang lebih tinggi menang walau datanya lebih lama (`RANK` di `edge/spbe_edge/sync/inbox_dokumen.py`). Panjang alasan dan nama dihitung per karakter seperti cloud (emoji = 1).
+- Migrasi 0013 diubah di tempat (belum rilis, tidak masuk dev sebelum uji lapangan 2026-12-17). Alembic tidak menjalankan ulang revisi yang sudah jalan, jadi setiap database yang sudah menjalankan 0013 lama (DB dev, VM pc-spbe-paket, cluster tes) wajib di-reset lalu dimigrasi ulang.
+- Docs: SPEC-DATA, GLOSSARY (Manual gate, Bentrok), OPEN_QUESTIONS #2 dijawab, TODO (T-54 ditutup; plan di repo bpt, docs/superpowers/plans/2026-12-15-spa-lo-dari-cloud.md).
+
+**2. Tests**
+
+| Check              | Result                                           |
+| ------------------ | ------------------------------------------------ |
+| lihat laporan sesi | `make test-web-db`, `make test-edge`, `make e2e` |
+
+**3. Needed from you**
+
+- [ ] Uji di tablet: ketik nomor, buat dokumen manual, cek pill Bentrok setelah cloud menarik.
+
+**4. Next**
+
+- Merge bersama PR bpt T-54 (pintu `dokumen` dan `cek`).
+
 ## 2026-12-16 · web+edge · PIN 1 menit, lampu status tetap, Ulangi PIN, tombol mata PIN (branch fix/pin-tunggu-1-menit)
 
 **1. Result**

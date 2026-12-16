@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
-import { edge, type GrantChange, type Matrix } from "@/lib/api";
+import { type ActionChange, edge, type GrantChange, type Matrix } from "@/lib/api";
 import { FEATURES, type Level } from "@/lib/features";
 import { useSubmit } from "@/lib/use-submit";
 import { Select } from "@/components/inputs";
@@ -18,22 +18,50 @@ const keyOf = (role: string, feature: string): string => `${role}/${feature}`;
 /** The table's unsaved changes, kept only where they differ from what the server holds. */
 function useDraft(matrix: Matrix) {
   const [draft, setDraft] = useState<Record<string, GrantChange>>({});
+  const [ticks, setTicks] = useState<Record<string, ActionChange>>({});
   const saved = (role: string, feature: string): Level | null =>
     matrix.grants[role]?.[feature] ?? null;
+  const held = (role: string, feature: string, action: string): boolean =>
+    matrix.actions[role]?.[feature]?.includes(action) ?? false;
+  const levelOf = (role: string, feature: string): Level | null => {
+    const change = draft[keyOf(role, feature)];
+    return change === undefined ? saved(role, feature) : change.level;
+  };
   return {
     changes: Object.values(draft),
-    levelOf: (role: string, feature: string): Level | null => {
-      const change = draft[keyOf(role, feature)];
-      return change === undefined ? saved(role, feature) : change.level;
+    actions: Object.values(ticks),
+    levelOf,
+    // an action counts only while the role can open the feature: no level, no action (the server drops them too)
+    hasAction: (role: string, feature: string, action: string): boolean => {
+      if (levelOf(role, feature) === null) return false;
+      const tick = ticks[`${keyOf(role, feature)}/${action}`];
+      return tick === undefined ? held(role, feature, action) : tick.on;
     },
-    pick: (role: string, feature: string, level: Level | null) =>
+    pick: (role: string, feature: string, level: Level | null) => {
       setDraft((d) => {
         const key = keyOf(role, feature);
         const rest = Object.entries(d).filter(([k]) => k !== key);
         if (saved(role, feature) !== level) rest.push([key, { role, feature, level }]);
         return Object.fromEntries(rest);
+      });
+      if (level === null)
+        setTicks((d) =>
+          Object.fromEntries(
+            Object.entries(d).filter(([k]) => !k.startsWith(`${keyOf(role, feature)}/`)),
+          ),
+        );
+    },
+    tick: (role: string, feature: string, action: string, on: boolean) =>
+      setTicks((d) => {
+        const key = `${keyOf(role, feature)}/${action}`;
+        const rest = Object.entries(d).filter(([k]) => k !== key);
+        if (held(role, feature, action) !== on) rest.push([key, { role, feature, action, on }]);
+        return Object.fromEntries(rest);
       }),
-    clear: () => setDraft({}),
+    clear: () => {
+      setDraft({});
+      setTicks({});
+    },
   };
 }
 
@@ -109,15 +137,49 @@ function GrantRow({ feature, roles, draft }: { feature: Feature; roles: Role[]; 
   );
 }
 
+/** One action under a feature (Dokumen: Buat manual, Ubah, Batalkan): a tick per role, open only while the role can open the feature. */
+function ActionRow(props: { feature: Feature; action: string; roles: Role[]; draft: Draft }) {
+  const { feature, action, roles, draft } = props;
+  const t = useTranslations("grantsPage");
+  const names = useTranslations("actions");
+  const name = names(`${feature.code}.${action}`);
+  return (
+    <tr className="action-row">
+      <td>{name}</td>
+      {roles.map((r) => {
+        const on = draft.hasAction(r.code, feature.code, action);
+        return (
+          <td key={r.code} data-label={r.name}>
+            {r.locked ? (
+              <span className="muted">
+                {t(on ? "actionOn" : "none")} <LockIcon label={t("locked")} />
+              </span>
+            ) : (
+              <input
+                type="checkbox"
+                name={`${r.code}-${feature.code}-${action}`}
+                aria-label={t("cell", { feature: name, role: r.name })}
+                checked={on}
+                disabled={draft.levelOf(r.code, feature.code) === null}
+                onChange={(e) => draft.tick(r.code, feature.code, action, e.target.checked)}
+              />
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+
 /** Feature by role: every cell a level, one Simpan for all the changes. */
 export function GrantTable({ matrix, onSaved, onError }: GrantTableProps) {
   const t = useTranslations("grantsPage");
   const draft = useDraft(matrix);
   const { saving, submit } = useSubmit(onError);
-  const count = draft.changes.length;
+  const count = draft.changes.length + draft.actions.length;
   const save = () =>
     submit(async () => {
-      const fresh = await edge.saveMatrix(draft.changes);
+      const fresh = await edge.saveMatrix(draft.changes, draft.actions);
       draft.clear();
       onSaved(fresh);
     });
@@ -146,13 +208,25 @@ export function GrantTable({ matrix, onSaved, onError }: GrantTableProps) {
               ))}
             </tr>
           </thead>
-          <tbody>
-            {matrix.features.map((f) => (
-              <GrantRow key={f.code} feature={f} roles={matrix.roles} draft={draft} />
-            ))}
-          </tbody>
+          <GrantBody matrix={matrix} draft={draft} />
         </table>
       </div>
     </section>
+  );
+}
+
+/** Each feature's row, then a row per action it has. */
+function GrantBody({ matrix, draft }: { matrix: Matrix; draft: Draft }) {
+  return (
+    <tbody>
+      {matrix.features.map((f) => (
+        <Fragment key={f.code}>
+          <GrantRow feature={f} roles={matrix.roles} draft={draft} />
+          {f.actions.map((a) => (
+            <ActionRow key={a} feature={f} action={a} roles={matrix.roles} draft={draft} />
+          ))}
+        </Fragment>
+      ))}
+    </tbody>
   );
 }

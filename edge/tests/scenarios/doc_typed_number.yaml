@@ -1,0 +1,20 @@
+name: doc_typed_number
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+steps:
+  - { at: 0.0, loop: occupied }
+  - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 0.5, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  # typed with stray spaces and in lower case: the same document
+  - { at: 1.0, tablet.document: { type: SPA, number: "  spa-2026-000123 " } }
+  - { at: 2.0, face: { crew_id: "AMT-001", score: 0.62, live_score: 0.97 } }
+  - { at: 4.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
+  - { at: 6.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: RECEIVING }
+  document_status: IN_USE # CONSUMED once it leaves: exit_receiving_happy
+  flags: []
+  outcome: PASSED

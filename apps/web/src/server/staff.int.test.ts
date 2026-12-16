@@ -23,13 +23,14 @@ describe("the signed-in staff's profile (/api/auth/me)", () => {
     const staff = await newStaff(code, "135790");
     clearGrantsCache();
 
-    const sites = await db().query<{ code: string; name: string }>(
-      "SELECT code, name FROM sites WHERE deleted_at IS NULL",
+    const sites = await db().query<{ code: string; name: string; timezone: string }>(
+      "SELECT code, name, timezone FROM sites WHERE deleted_at IS NULL",
     );
     expect(await findProfile(db(), staff.id)).toEqual({
       ...staff,
       roleName: "Peran Uji",
       grants: { logbook: "VIEW" },
+      actions: {},
       disabled: [...(await disabledFeatures(db()))].sort(),
       switches: await gateSwitches(db()),
       site: sites.rows[0],

@@ -7,7 +7,14 @@ import { z } from "zod";
 import { FEATURES, type Level } from "../lib/features";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
-import { clearGrantsCache, DEVELOPER, type Grants, grantsOf } from "./permissions";
+import {
+  type Actions,
+  actionsOf,
+  clearGrantsCache,
+  DEVELOPER,
+  type Grants,
+  grantsOf,
+} from "./permissions";
 import { ROLE_CODE, ROLE_CODE_MAX } from "./role-code";
 import { safeText } from "./text";
 
@@ -47,7 +54,20 @@ export const changesIn = z.object({
       }),
     )
     .max(MAX_CHANGES),
+  actions: z
+    .array(
+      z.object({
+        role: roleCode,
+        feature: z.string().max(NAME_MAX),
+        action: z.string().max(NAME_MAX),
+        on: z.boolean(),
+      }),
+    )
+    .max(MAX_CHANGES)
+    .default([]),
 });
+export type ActionChange = { role: string; feature: string; action: string; on: boolean };
+const FEATURE_ACTIONS = new Map(FEATURES.map((f) => [f.code, Object.keys(f.actions ?? {})]));
 
 export async function audit(
   tx: PoolClient,
@@ -110,6 +130,9 @@ export async function createRole(
       const copy = `INSERT INTO role_permissions (role, feature, level)
         SELECT $1, feature, level FROM role_permissions WHERE role = $2 AND feature <> ALL($3)`;
       await tx.query(copy, [code, input.copyFrom, [...LOCKED_FEATURES]]);
+      const copyActions = `INSERT INTO role_actions (role, feature, action)
+        SELECT $1, feature, action FROM role_actions WHERE role = $2 AND feature <> ALL($3)`;
+      await tx.query(copyActions, [code, input.copyFrom, [...LOCKED_FEATURES]]);
     }
     await audit(tx, by, "ROLE_CREATED", { code, name, prefix, copyFrom: input.copyFrom ?? null });
     return { code, name, builtIn: false, codePrefix: prefix };
@@ -153,20 +176,29 @@ export async function deleteRole(pool: Pool, by: string, code: string): Promise<
   clearGrantsCache();
 }
 
-/** What the permission table shows: every feature and role (the locked ones marked) and each role's grants. */
+/** What the permission table shows: every feature (with its actions) and role (the locked ones marked) and each role's grants and actions. */
 export async function matrix(q: Queryable): Promise<{
-  features: { code: string; locked: boolean }[];
+  features: { code: string; locked: boolean; actions: string[] }[];
   roles: { code: string; name: string; locked: boolean }[];
   grants: Record<string, Grants>;
+  actions: Record<string, Actions>;
 }> {
   const roles = await listRoles(q);
   const entries = await Promise.all(
     roles.map(async (r) => [r.code, await grantsOf(q, r.code)] as const),
   );
+  const held = await Promise.all(
+    roles.map(async (r) => [r.code, await actionsOf(q, r.code)] as const),
+  );
   return {
-    features: FEATURES.map((f) => ({ code: f.code, locked: f.developerOnly === true })),
+    features: FEATURES.map((f) => ({
+      code: f.code,
+      locked: f.developerOnly === true,
+      actions: Object.keys(f.actions ?? {}),
+    })),
     roles: roles.map((r) => ({ code: r.code, name: r.name, locked: r.code === DEVELOPER })),
     grants: Object.fromEntries(entries),
+    actions: Object.fromEntries(held),
   };
 }
 
@@ -177,8 +209,31 @@ async function refuseBad(tx: PoolClient, change: Change): Promise<void> {
   await roleOf(tx, change.role);
 }
 
-/** All the changes or none (one transaction), then the grants are read again; one audit line each. */
-export async function saveMatrix(pool: Pool, by: string, changes: Change[]): Promise<void> {
+/** An action switched on or off; on only while the role holds the feature (VIEW or EDIT). */
+async function saveAction(tx: PoolClient, by: string, change: ActionChange): Promise<void> {
+  await refuseBad(tx, { role: change.role, feature: change.feature, level: null });
+  if (!FEATURE_ACTIONS.get(change.feature)?.includes(change.action))
+    throw new Problem(HTTP.UNPROCESSABLE, "INVALID_INPUT");
+  const key = [change.role, change.feature, change.action];
+  if (change.on) {
+    const level = "SELECT 1 FROM role_permissions WHERE role = $1 AND feature = $2";
+    if (!(await tx.query(level, [change.role, change.feature])).rowCount)
+      throw new Problem(HTTP.UNPROCESSABLE, "ACTION_NEEDS_VIEW");
+  }
+  const write = change.on
+    ? "INSERT INTO role_actions (role, feature, action) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"
+    : "DELETE FROM role_actions WHERE role = $1 AND feature = $2 AND action = $3";
+  await tx.query(write, key);
+  await audit(tx, by, "GATE_PERMISSIONS", change);
+}
+
+/** All the changes or none (one transaction), levels first, then actions, then the grants are read again; one audit line each. */
+export async function saveMatrix(
+  pool: Pool,
+  by: string,
+  changes: Change[],
+  actions: ActionChange[] = [],
+): Promise<void> {
   await inTx(pool, async (tx) => {
     for (const change of changes) {
       await refuseBad(tx, change);
@@ -191,8 +246,12 @@ export async function saveMatrix(pool: Pool, by: string, changes: Change[]): Pro
           : `INSERT INTO role_permissions (role, feature, level) VALUES ($1, $2, $3)
              ON CONFLICT (role, feature) DO UPDATE SET level = EXCLUDED.level`;
       await tx.query(write, change.level === null ? key : [...key, change.level]);
+      // a feature taken away takes its actions with it
+      if (change.level === null)
+        await tx.query("DELETE FROM role_actions WHERE role = $1 AND feature = $2", key);
       await audit(tx, by, "PERMISSION_CHANGED", { ...change, from });
     }
+    for (const change of actions) await saveAction(tx, by, change);
   });
   clearGrantsCache();
 }

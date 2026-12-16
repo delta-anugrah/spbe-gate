@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AGEN_TIMEOUT_MS, agenAktivasi, agenStatus } from "./agen";
+import { AGEN_TIMEOUT_MS, agenAktivasi, agenStatus, CEK_TIMEOUT_MS, cekDokumen } from "./agen";
 import { HTTP, Problem } from "./http";
 
 const warn = vi.hoisted(() => vi.fn());
@@ -218,5 +218,41 @@ describe("agenAktivasi", () => {
   it("is AGEN_DOWN when the agent does not answer in time", async () => {
     handler = () => undefined;
     expect((await failure(agenAktivasi("X", 50))).reason).toBe("AGEN_DOWN");
+  });
+});
+
+describe("cekDokumen", () => {
+  const TAKEN = { ada: true, di_spbe_ini: false, status: "OPEN", spbe_nama: "SPBE Cianjur" };
+
+  it("asks the agent for one number and returns the cloud's answer", async () => {
+    handler = (_req, res) => send(res, HTTP.OK, { ...TAKEN, online: true, extra: 1 });
+    expect(await cekDokumen("LO", "LO/9/1")).toEqual({ ...TAKEN, online: true });
+    expect(seen).toMatchObject({ method: "POST", url: "/v1/agent/dokumen/cek" });
+    expect(JSON.parse(seen.body)).toEqual({ type: "LO", number: "LO/9/1" });
+  });
+
+  it("passes on the agent's own offline answer", async () => {
+    handler = (_req, res) => send(res, HTTP.OK, { online: false });
+    expect(await cekDokumen("SPA", "SPA-1")).toEqual({ online: false });
+  });
+
+  it.each([
+    ["a wrong shape", (res: ServerResponse) => send(res, HTTP.OK, { online: true, ada: "ya" })],
+    ["an agent error (500)", (res: ServerResponse) => send(res, 500, {})],
+    ["a bad token (401)", (res: ServerResponse) => res.writeHead(HTTP.UNAUTHORIZED).end()],
+  ])("counts %s as offline", async (_name, answer) => {
+    handler = (_req, res) => answer(res);
+    expect(await cekDokumen("LO", "LO/1")).toEqual({ online: false });
+  });
+
+  it("counts a missing agent or token as offline", async () => {
+    await rm(tokenFile);
+    expect(await cekDokumen("LO", "LO/1")).toEqual({ online: false });
+  });
+
+  it("counts an agent slower than its limit as offline", async () => {
+    handler = () => undefined;
+    expect(await cekDokumen("LO", "LO/1", 50)).toEqual({ online: false });
+    expect(CEK_TIMEOUT_MS).toBe(3_500);
   });
 });

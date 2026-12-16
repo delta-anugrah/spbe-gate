@@ -221,10 +221,11 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - SPA (penerimaan): milik satu skid tank, perusahaannya ikut kendaraan, LPG curah dalam kg.
 - LO (penyaluran): milik agen dan berlaku untuk semua trucknya (atau satu truck), tabung 3/5,5/12/50 kg.
-- DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal WIB. Sejak 2026-12-16 form Tambah dokumen
-  hanya menawarkan SPA dan LO; API masih menerima kelimanya dan dokumen lama tetap tampil.
-- Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Batalkan hanya
-  untuk dokumen yang belum dipakai. Aturannya sama dengan yang dipakai gate untuk mencari dokumen.
+- DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal zona waktu SPBE. Sejak 2026-12-16 form
+  Tambah dokumen hanya menawarkan SPA dan LO; API masih menerima kelimanya dan dokumen lama tetap tampil.
+- Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Ubah hanya untuk
+  dokumen yang belum dipakai; Batalkan hanya untuk dokumen buatan gate yang belum dipakai, dengan
+  alasan (dokumen dari cloud dibatalkan di BPT Auto). Aturannya sama dengan yang dipakai gate.
 
 ### Login petugas
 

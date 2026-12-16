@@ -228,6 +228,7 @@ async def test_the_lane_opens_the_barrier_on_the_device_and_never_closes_onto_th
             arrived = await gate.until("IDENTIFYING")
             await gate.post("rfid", {"epc": TRUCK_TAG})
             await gate.post("plate", {"plate": "D 8123 ABC"})
+            await gate.paper(TRUCK_TAG)
             await gate.until("CHECKLIST")
             passing = await gate.post(
                 "checklist", {"apd_ok": True, "qty_ok": True, "notes": "sopir belum rekam wajah"}

@@ -12,7 +12,7 @@ gate. Lima saklar mati bawaan sejak migrasi 0006 (Mas Samuel, 2026-12-07). Bloki
 
 | Saklar                 | Nyala                                                                                        | Mati (sekarang)                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Cek dokumen SPA / LO   | Masuk butuh dokumen aktif (`DOC_NOT_FOUND`); menu Dokumen tampil                             | Tanpa dokumen; halaman Dokumen ditutup                            |
+| Cek dokumen SPA / LO   | Masuk butuh nomor SPA / LO yang diketik gate keeper dan cocok (`DOC_*`); menu Dokumen tampil | Tanpa dokumen; halaman Dokumen ditutup                            |
 | Cek muatan (checklist) | Checklist juga menanyakan segel (skid tank) atau jumlah tabung sesuai LO                     | Checklist hanya APD                                               |
 | Cek keluar             | Keluar menunggu data bongkar / QC dan jumlah GR/GI; menu Proses tampil                       | Keluar langsung, hanya jam keluar dicatat; halaman Proses ditutup |
 | Cek masa berlaku KIR   | KIR lewat tanggal jadi HOLD (bisa diizinkan); KIR tampil di Kendaraan                        | KIR tidak dicek dan disembunyikan                                 |

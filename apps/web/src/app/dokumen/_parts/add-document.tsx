@@ -6,14 +6,14 @@ import { FormDialog } from "@/components/form-dialog";
 import { type Company, type Document, type DocumentType, edge, type Vehicle } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 
-import { type DocumentForm, useDocumentForm } from "./document-form";
+import { type DocumentForm, type FormInitial, REASON_MIN, useDocumentForm } from "./document-form";
 import type { NoticeText } from "@/components/notice";
 import { DateInput, Select } from "@/components/inputs";
 
 // only SPA and LO are entered here; older DO/SPP/BPPK rows still list (the API keeps all five)
 const TYPES: DocumentType[] = ["SPA", "LO"];
 
-function TypeNumber({ f }: { f: DocumentForm }) {
+function TypeNumber({ f, types }: { f: DocumentForm; types: DocumentType[] }) {
   const t = useTranslations("documents");
   return (
     <div className="row">
@@ -23,7 +23,7 @@ function TypeNumber({ f }: { f: DocumentForm }) {
         value={f.type}
         onValue={(v) => f.setType(v as DocumentType)}
       >
-        {TYPES.map((id) => (
+        {types.map((id) => (
           <option key={id} value={id}>
             {t(`typeLabel.${id}`)}
           </option>
@@ -148,24 +148,56 @@ function Validity({ f }: { f: DocumentForm }) {
   );
 }
 
+/** Why it is made here and not issued in the cloud: required, 10 characters or more. */
+export function ReasonField({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+}) {
+  const t = useTranslations("documents");
+  return (
+    <label className="field">
+      <span className="label">{label}</span>
+      <textarea
+        name="reason"
+        autoComplete="off"
+        rows={2}
+        minLength={REASON_MIN}
+        maxLength={500}
+        placeholder={t("reasonPlaceholder", { min: REASON_MIN })}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+      />
+    </label>
+  );
+}
+
 interface AddDocumentProps {
   companies: Company[];
   vehicles: Vehicle[];
   notice: NoticeText;
+  types?: DocumentType[]; // the gate offers SPA and LO only
+  initial?: FormInitial;
+  title?: string;
   onSaved: (d: Document) => Promise<void>;
   onError: (e: unknown) => void;
   onClose: () => void;
 }
 
-/** A new SPA or LO, valid for whole days in WIB. */
+/** A new SPA or LO made by hand (the cloud issues them; this is for one it does not have), with a reason; valid for whole days in WIB. */
 export function AddDocument(props: AddDocumentProps) {
   const t = useTranslations("documents");
-  const f = useDocumentForm(props.companies, props.vehicles);
+  const f = useDocumentForm(props.companies, props.vehicles, props.initial);
   const { saving, submit } = useSubmit(props.onError);
   const save = () => submit(async () => props.onSaved(await edge.createDocument(f.body())));
   return (
     <FormDialog
-      title={t("addTitle")}
+      title={props.title ?? t("addTitle")}
       hint={t("addHint")}
       notice={props.notice}
       saving={saving}
@@ -174,10 +206,11 @@ export function AddDocument(props: AddDocumentProps) {
       onSubmit={() => void save()}
       onClose={props.onClose}
     >
-      <TypeNumber f={f} />
+      <TypeNumber f={f} types={props.types ?? TYPES} />
       {f.spa ? <SkidTank f={f} /> : <CompanyVehicle f={f} />}
       <ProductQty f={f} />
       <Validity f={f} />
+      <ReasonField value={f.reason} onChange={f.setReason} label={t("reason")} />
     </FormDialog>
   );
 }

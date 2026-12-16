@@ -265,3 +265,13 @@ export function viewOff(
 ): boolean {
   return [view.feature, ...(view.also ?? [])].every((code) => me.disabled.includes(code));
 }
+
+/** Whether the staff may do one of a feature's actions (role_actions), as access.ts counts it: the feature held and the action on. */
+export function mayDo(
+  me: Pick<Me, "role" | "grants" | "disabled" | "actions">,
+  feature: string,
+  action: string,
+): boolean {
+  if (!mayOpen(me, { feature })) return false;
+  return me.role === "DEVELOPER" || (me.actions[feature] ?? []).includes(action); // a Developer holds every action
+}

@@ -276,7 +276,15 @@
     "cell": "{feature} · {role}",
     "save": "Save {count} changes",
     "saving": "Saving…",
-    "saved": "Permissions saved"
+    "saved": "Permissions saved",
+    "actionOn": "Allowed"
+  },
+  "actions": {
+    "dokumen": {
+      "buat_manual": "Make manually",
+      "ubah": "Edit",
+      "batal": "Cancel"
+    }
   },
   "gateSettingsPage": {
     "title": "Gate Settings",
@@ -341,7 +349,15 @@
     "VEHICLE_BLOCKED": "Vehicle blocked (see the Vehicles page)",
     "RFID_MISSING": "No RFID tag read, only the plate",
     "PLATE_RFID_MISMATCH": "Plate and RFID tag belong to different vehicles",
-    "DOC_NOT_FOUND": "No active SPA/LO for this vehicle",
+    "DOC_NOT_FOUND": "SPA/LO number not found: check the number or make a manual document",
+    "DOC_CONFLICT": "Clash: this number is also registered at another SPBE, contact Pertamina",
+    "DOC_CANCELLED": "This document has been cancelled",
+    "DOC_USED": "This document has already been used",
+    "DOC_NOT_YET": "This document is not valid yet",
+    "DOC_EXPIRED": "This document has expired",
+    "DOC_WRONG_TYPE": "Wrong document type (SPA for a skid tank, LO for an agent truck)",
+    "DOC_WRONG_VEHICLE": "This document is for another vehicle",
+    "DOC_WRONG_COMPANY": "This document is for another company",
     "KIR_EXPIRED": "The vehicle's KIR has expired",
     "FACE_MISMATCH": "The face does not match the registered crew",
     "FACE_TIMEOUT": "No clear face before the time ran out",
@@ -350,12 +366,12 @@
     "LICENSE_EXPIRED": "The crew's driving licence has expired",
     "CHECKLIST_TIMEOUT": "The checklist has not been filled in",
     "ANPR_MISS": "The camera did not read the plate",
-    "DOC_MULTIPLE": "More than one active document, the earliest is used",
     "OVERRIDE": "Allowed by the gate keeper",
     "NO_OPEN_VISIT": "No record of this vehicle coming in",
     "UNLOADING_INCOMPLETE": "Unloading readings (start and end) not entered on the Process page",
     "QC_MISSING": "QC sampling not recorded on the Process page",
-    "QTY_MISMATCH": "The filled cylinder count differs from the LO"
+    "QTY_MISMATCH": "The filled cylinder count differs from the LO",
+    "other": "Held, check the visit's details"
   },
   "reasons": {
     "MATCH": "Match",
@@ -396,7 +412,7 @@
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (AMT at a transporter, driver at an agent)",
     "TEMPLATE_KEY_MISMATCH": "Face template key does not match (FACE_TEMPLATE_KEY)",
     "INVALID_INPUT": "Incomplete or invalid input",
-    "UNSAFE_TEXT": "Text must not contain < > \" ' & or `.",
+    "UNSAFE_TEXT": "Text holds a character that is not allowed, such as < > or a line break.",
     "NOT_SIGNED_IN": "Please sign in first",
     "NOT_ALLOWED": "Your role may not do this",
     "WRONG_PIN": "Wrong staff code or PIN",
@@ -424,8 +440,21 @@
     "LO_NEEDS_AGENT": "An LO must be for an agent company",
     "VEHICLE_COMPANY_MISMATCH": "The vehicle does not belong to this company",
     "DOCUMENT_TAKEN": "This document number already exists",
+    "DOCUMENT_TAKEN_CLOUD": "{type} number {number} is already registered at {spbe_nama} (status {status, select, OPEN {Open} IN_USE {In use} CONSUMED {Done} CANCELLED {Cancelled} other {unknown}}). The document was not made.",
     "DOCUMENT_NOT_FOUND": "Document not found",
-    "DOCUMENT_NOT_OPEN": "The document is in use, done, or cancelled",
+    "DOCUMENT_IN_USE": "The document is in use by truck {plate} (in since {since}). Wait for the truck to leave.",
+    "DOCUMENT_IN_USE_ANY": "The document is in use by a truck inside the SPBE. Wait for the truck to leave.",
+    "DOCUMENT_CONSUMED": "The document has been used up and cannot be changed",
+    "DOCUMENT_CANCELLED": "The document has been cancelled",
+    "DOCUMENT_CLOUD_CANCEL": "A document from Pertamina can only be cancelled in the BPT Auto cloud.",
+    "REASON_REQUIRED": "Fill in the reason first",
+    "REASON_UNCLEAR": "The reason is unclear: write at least 10 letters in real words",
+    "NO_CHANGE": "Nothing was changed",
+    "ACTION_NEEDS_VIEW": "Give the View right before this action",
+    "BAD_TYPE": "Choose the document type: SPA or LO",
+    "BAD_NUMBER": "Invalid document number",
+    "NOT_AT_DOC_CHECK": "The lane is not waiting for a document number",
+    "DOC_CHECK_OFF": "The document check is switched off in Gate Settings",
     "NO_SITE": "The site's data is not on the edge yet",
     "UNKNOWN_LANE": "Unknown gate lane",
     "NOT_IN_HOLD": "The lane is not waiting for a decision",
@@ -727,8 +756,50 @@
     "confirmCancel": "Cancel {type} {number}?",
     "cancelHint": "This document can no longer be used at the gate.",
     "cancelConfirm": "Cancel document",
+    "cancelReason": "Reason for cancelling",
     "cancelled": "{type} {number} cancelled",
     "validityLine": "{from} – {to}",
+    "typeShort": {
+      "SPA": "SPA",
+      "LO": "LO",
+      "DO": "DO",
+      "SPP": "SPP",
+      "BPPK": "BPPK"
+    },
+    "docStatus": {
+      "OPEN": "Open",
+      "IN_USE": "In use",
+      "CONSUMED": "Done",
+      "CANCELLED": "Cancelled"
+    },
+    "source": {
+      "CLOUD": "Cloud",
+      "GATE": "Manual gate"
+    },
+    "origin": {
+      "CLOUD": "Changed in the cloud",
+      "GATE": "Changed at the gate"
+    },
+    "conflict": "Clash",
+    "gateEdited": "Changed at the gate",
+    "checked": "Checked by the cloud",
+    "notChecked": "Not checked by the cloud",
+    "reason": "Reason",
+    "reasonPlaceholder": "Reason (at least {min} letters), e.g. paper SPA from the transporter, not in the cloud yet",
+    "savedOffline": "Saved. Not checked by the cloud: no internet connection.",
+    "pulledAt": "Document data last updated {time}",
+    "neverPulled": "Never updated",
+    "history": "History",
+    "historyTitle": "History of {type} {number}",
+    "historyEmpty": "Never changed.",
+    "historyReason": "Reason: {reason}",
+    "historyChange": "{field}: {lama} to {baru}",
+    "edit": "Edit",
+    "editTitle": "Edit {type} {number}",
+    "editHint": "Only a document still open can be changed. Dates in WIB.",
+    "editReason": "Reason for the change",
+    "saveEdit": "Save changes",
+    "edited": "{type} {number} changed",
     "col": {
       "type": "Type",
       "number": "Number",
@@ -736,7 +807,11 @@
       "vehicle": "Vehicle",
       "amount": "Amount",
       "validity": "Valid",
-      "status": "Status"
+      "status": "Status",
+      "source": "Source",
+      "createdBy": "Made by",
+      "reason": "Reason",
+      "check": "Check"
     }
   },
   "logbook": {
@@ -886,6 +961,12 @@
       "none": "Gate"
     },
     "laneSubtitle": "Lane {lane}",
+    "docType": "Document type",
+    "docNumber": "SPA/LO number",
+    "docCheck": "Check",
+    "manualMake": "Make a manual document",
+    "manualTitle": "Manual document",
+    "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
     "laneGeneric": "Gate lane",
     "lanes": "Lanes",
     "laneChoice": "{lane} · {direction}",
