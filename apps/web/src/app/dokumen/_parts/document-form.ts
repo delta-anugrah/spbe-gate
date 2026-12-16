@@ -49,7 +49,7 @@ export const REASON_MIN = 10; // as the server and the cloud ask (alasan_jelas)
 /** A reason the server will take: 10 characters or more, not one character repeated. */
 export function clearReason(text: string): boolean {
   const r = text.trim();
-  return r.length >= REASON_MIN && new Set(r.toLowerCase()).size > 1;
+  return [...r].length >= REASON_MIN && new Set(r.toLowerCase()).size > 1; // code points, as the server
 }
 
 export type FormInitial = Partial<Omit<Picked, "product"> & { number: string }>;

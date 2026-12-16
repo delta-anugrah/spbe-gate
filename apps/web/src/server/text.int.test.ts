@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { clearReason } from "./document-rules";
 import { cancelIn, documentIn } from "./documents";
 import { parse } from "./http";
+import { staffIn } from "./staff-admin";
 import { cloudText } from "./text";
 
 const cloud = cloudText(z.string());
@@ -32,5 +34,38 @@ describe("cloudText: the cloud's rule (teks-tidak-aman)", () => {
     };
     expect(parse(documentIn, doc).reason).toBe(REASON);
     expect(parse(cancelIn, { reason: REASON }).reason).toBe(REASON);
+  });
+});
+
+describe("lengths count code points, as the cloud's len() does (an emoji is one)", () => {
+  const emoji = (n: number): string => "\u{1F600}".repeat(n);
+  const invalid: unknown = expect.objectContaining({ reason: "INVALID_INPUT" });
+
+  it("takes 500 emoji as a reason and refuses 501", () => {
+    expect(parse(cancelIn, { reason: emoji(500) }).reason).toBe(emoji(500));
+    expect(() => parse(cancelIn, { reason: emoji(501) })).toThrow(invalid);
+  });
+
+  it("takes a 50-emoji number and refuses 51", () => {
+    const doc = { type: "LO", number: emoji(50), qty: 1, product: "LPG_3KG" };
+    const times = {
+      valid_from: "2026-12-16T00:00:00+07:00",
+      valid_to: "2026-12-16T23:59:59+07:00",
+    };
+    expect(parse(documentIn, { ...doc, ...times }).number).toBe(emoji(50));
+    expect(() => parse(documentIn, { ...doc, ...times, number: emoji(51) })).toThrow(invalid);
+  });
+
+  it("takes a 100-emoji staff name and refuses 101", () => {
+    const pin = { pin: "123456", role: "GATE_KEEPER" };
+    expect(parse(staffIn, { ...pin, name: emoji(100) }).name).toBe(emoji(100));
+    expect(() => parse(staffIn, { ...pin, name: emoji(101) })).toThrow(invalid);
+  });
+
+  it("judges a reason's minimum of 10 by code points: 9 emoji are unclear", () => {
+    expect(() => clearReason(`${emoji(4)}abcde`)).toThrow(
+      expect.objectContaining({ reason: "REASON_UNCLEAR" }),
+    );
+    expect(clearReason(`${emoji(5)}abcde`)).toBe(`${emoji(5)}abcde`);
   });
 });

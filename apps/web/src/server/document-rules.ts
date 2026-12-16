@@ -50,7 +50,8 @@ const STORED = `
 export function clearReason(text: string | undefined): string {
   const r = (text ?? "").trim();
   if (r === "") throw new Problem(HTTP.BAD_REQUEST, "REASON_REQUIRED");
-  if (r.length < REASON_MIN || new Set(r.toLowerCase()).size === 1)
+  // code points, as the cloud's len() (an emoji is one); zod's own min/max count them too
+  if ([...r].length < REASON_MIN || new Set(r.toLowerCase()).size === 1)
     throw new Problem(HTTP.UNPROCESSABLE, "REASON_UNCLEAR");
   return r;
 }
