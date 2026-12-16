@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · edge+web · Pesan gangguan perangkat tanpa teks teknis (branch feat/pesan-galat-perangkat)
+
+**1. Result**
+
+- Edge: `edge/spbe_edge/devices/fault.py` memetakan exception perangkat ke kode `DISCONNECTED|UNREACHABLE|TIMEOUT|FAILED`; reader RFID (GET /rfid/readers, field `error`) dan `RELAY_FAILED` (`fault`) mengirim kode itu, bukan teks exception; teks asli hanya di log edge.
+- Web: `apps/web/src/lib/device-fault.ts` + useReasonText().fault jadi satu peta kode ke teks (`faults` di messages): "RFID terputus", "Palang tidak merespons. Coba lagi."; kode tak dikenal jadi "... terganggu".
+- Teks teknis diganti: `PROCESS_DOWN`/`unreachable` "Server tidak terhubung. Coba lagi.", `unknown` "Terjadi gangguan. Coba lagi.", `CAMERA_NEEDS_HTTPS`, `NO_ANPR_MODELS`, `TEMPLATE_KEY_MISMATCH`, `NO_LANE` tanpa URL, nama env atau perintah.
+- Docs: SPEC-EDGE (GET /rfid/readers, POST /io/barriers/{lane}/open), OPEN_QUESTIONS #19.
+
+**2. Tests**
+
+| Check                                                                                | Result                                                                                 |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `make test-edge`                                                                     | pass: 600 passed, 11 skipped                                                           |
+| `make check`                                                                         | fail: 416/417, hanya `packages/core/src/http/ssrf.test.ts` rebind (sudah gagal di dev) |
+| `make dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                                   |
+| Cabut reader RFID / relay palang sungguhan                                           | belum dites: tidak ada perangkat di mesin ini                                          |
+
+**3. Needed from you**
+
+- [ ] Cabut kabel reader RFID dan relay palang di PC SPBE, pastikan tablet menampilkan teks baru.
+
+**4. Next**
+
+- Putuskan OPEN_QUESTIONS #19 (`giveId`, `AGEN_DOWN` masih "tim nexio").
+
 ## 2026-12-16 · edge+web · Palang ganda: dua palang per lajur, dibuka per jenis kendaraan (branch feat/palang-ganda)
 
 **1. Result**

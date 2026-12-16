@@ -15,6 +15,7 @@ from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
 from spbe_edge.db.repo import ReaderSetup, rfid_setup
 from spbe_edge.devices.base import RfidReader, TagRead
+from spbe_edge.devices.fault import Fault
 from spbe_edge.devices.rfid import Binding, TagRules, hand_out, take
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.devices.rfid_uhf import UhfTcpReader
@@ -39,7 +40,7 @@ class SeenTag:
 class ReaderStatus:
     code: str
     connected: bool
-    error: str | None
+    error: Fault | None  # devices/fault.py: a code, not the exception text
     reads: list[SeenTag]  # the latest first
 
 
@@ -153,7 +154,7 @@ def _same_reader(a: ReaderSetup, b: ReaderSetup) -> bool:
     return (a.driver, a.host, a.port) == (b.driver, b.host, b.port)
 
 
-def _state(reader: RfidReader) -> tuple[bool, str | None]:
+def _state(reader: RfidReader) -> tuple[bool, Fault | None]:
     if isinstance(reader, UhfTcpReader):
         return reader.connected, reader.error
     return True, None  # a sim reader has nothing to connect to
