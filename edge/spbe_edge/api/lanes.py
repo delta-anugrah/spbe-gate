@@ -9,16 +9,20 @@ import asyncio
 import re
 import uuid
 from collections.abc import Awaitable
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from spbe_edge.api import face as face_api
+from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
+from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import aman
 from spbe_edge.topics import LaneSnapshot
@@ -56,6 +60,7 @@ def start_lanes(svc: Services) -> None:
         face.run(),
         svc.rfid.run(),
         svc.anpr_cameras.run(),
+        EvidenceService(svc.cfg, svc.cameras, svc.bus, svc.anpr_cameras.for_lane).run(),
     ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr
@@ -113,6 +118,11 @@ class PlateIn(BaseModel):
     plate: str
 
 
+class DocumentIn(BaseModel):
+    type: str
+    number: str  # as printed on the paper; spaces and case fold. Checked by the route (400)
+
+
 class ChecklistIn(BaseModel):
     apd_ok: bool
     seal_ok: bool | None = None  # skid tank
@@ -159,6 +169,32 @@ async def lane_state(lane_id: str, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, lane.tick())  # timeouts also come due as the tablet polls
 
 
+PLATE_PREVIEW_FPS = 5.0  # a small picture on the Gate page: enough to see the truck, light on CPU
+
+
+@router.get("/{lane_id}/plate.mjpg")
+async def plate_preview(lane_id: str, svc: Svc) -> StreamingResponse:
+    """The lane's plate camera as it is, not analysed (the Gate page's small preview)."""
+    lane = next((c for c in svc.cfg.lanes if c.id == lane_id), None)
+    if lane is None:
+        raise HTTPException(404, {"reason": "UNKNOWN_LANE"})
+    camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane))
+    frames = stream.mjpeg(camera, lambda _img: None, lambda img, _none: img, PLATE_PREVIEW_FPS)
+    return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)
+
+
+@router.get("/{lane_id}/photo/{attempt_id}/{kind}.jpg")
+async def photo(lane_id: str, attempt_id: uuid.UUID, kind: Kind, svc: Svc) -> FileResponse:
+    """A pass's evidence photo (plate, face), kept on the PC for evidence.retention_days."""
+    _lane(svc, lane_id)
+    folder = svc.cfg.evidence.dir
+    path = photo_path(Path(folder), attempt_id, kind) if folder else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, {"reason": "NO_PHOTO"})
+    cache = {"Cache-Control": "private, max-age=86400"}  # a pass's photo never changes
+    return FileResponse(path, media_type="image/jpeg", headers=cache)
+
+
 @router.post("/{lane_id}/arrive")
 async def arrive(lane_id: str, svc: Svc) -> LaneSnapshot:
     """A vehicle on the loop, as the gate keeper sees it (the IO module's loop also reports it)."""
@@ -202,6 +238,23 @@ async def plate_photo(
     return PlatePhotoOut(**snap.model_dump(), plate_read=read)
 
 
+@router.post("/{lane_id}/document")
+async def document(
+    lane_id: str,
+    body: DocumentIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID, Header()],  # the web proxy sets it from the session
+) -> LaneSnapshot:
+    """The SPA / LO number the gate keeper typed, while the lane waits at DOC_CHECK or is held on
+    a DOC_* code (a retype). Who typed it goes in the logbook."""
+    if body.type not in ("SPA", "LO"):
+        raise HTTPException(400, {"reason": "BAD_TYPE"})
+    if not body.number.strip() or len(body.number) > 50:  # blank folds to nothing
+        raise HTTPException(400, {"reason": "BAD_NUMBER"})
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.document(body.type, body.number, x_staff_id))
+
+
 @router.post("/{lane_id}/checklist")
 async def checklist(lane_id: str, body: ChecklistIn, svc: Svc) -> LaneSnapshot:
     lane = _lane(svc, lane_id)
@@ -237,6 +290,13 @@ async def leave(lane_id: str, svc: Svc) -> LaneSnapshot:
     """The loop is clear again: the vehicle passed, or backed out (as the gate keeper sees it)."""
     lane = _lane(svc, lane_id)
     return await _answer(lane, lane.leave())
+
+
+@router.post("/{lane_id}/reset")
+async def reset(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """The gate keeper's Reset: a pass started by mistake ends and the lane is idle again."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.reset())
 
 
 @router.post("/{lane_id}/exit-qty")

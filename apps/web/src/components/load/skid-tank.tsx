@@ -13,7 +13,7 @@ const TANK = { x: 525, y: 212, width: 775, height: 200, rx: 72, ry: 100 } as con
 
 /** What is written on the tank, in the page's language. */
 export interface TankMarks {
-  product: string;
+  productText: string;
   flammable: string;
 }
 
@@ -94,7 +94,7 @@ function Lettering({ marks }: { marks: TankMarks }) {
   return (
     <g fill={RED} fontWeight="900">
       <text {...LETTERS} x="655" y="300" fontSize="64" letterSpacing="10">
-        {marks.product}
+        {marks.productText}
       </text>
       <text {...LETTERS} x="655" y="340" fontSize="19" letterSpacing="1">
         {marks.flammable}

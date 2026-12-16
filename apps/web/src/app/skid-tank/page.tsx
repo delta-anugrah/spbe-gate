@@ -22,7 +22,7 @@ export default function TankPage() {
   const ratio = fillRatio(amountOf(liters), amountOf(capacity));
   const percent = Math.round(ratio * PERCENT);
   const shown = { liters: INT.format(amountOf(liters)), capacity: INT.format(amountOf(capacity)) };
-  const marks = { product: t("product"), flammable: t("flammable") };
+  const marks = { productText: t("product"), flammable: t("flammable") };
   return (
     <Shell view="tank" title={t("title")} subtitle={t("subtitle")}>
       <LoadPanel

@@ -7,6 +7,8 @@ export type Feature = {
   pages: string[];
   read: RegExp[];
   write: RegExp[];
+  // writes a role holds one by one (role_actions), each on top of VIEW or EDIT; EDIT alone gives none of them
+  actions?: Record<string, RegExp[]>;
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
@@ -48,7 +50,7 @@ export const FEATURES: readonly Feature[] = [
     code: "logbook",
     menu: "/logbook",
     pages: ["/logbook"],
-    read: [/^\/api\/logbook(\/[^/]+)?$/],
+    read: [/^\/api\/logbook(\/[^/]+)?$/, /^\/api\/lanes\/[^/]+\/photo\/[^/]+\/(plate|face)\.jpg$/],
     write: [],
   },
   { code: "skid-tank", menu: "/skid-tank", pages: ["/skid-tank"], read: [], write: [] },
@@ -99,8 +101,13 @@ export const FEATURES: readonly Feature[] = [
     code: "dokumen",
     menu: "/dokumen",
     pages: ["/dokumen"],
-    read: [/^\/api\/documents$/, COMPANIES, VEHICLES],
-    write: [/^\/api\/documents(\/[^/]+\/cancel)?$/],
+    read: [/^\/api\/documents(\/pulled-at|\/[^/]+\/history)?$/, COMPANIES, VEHICLES],
+    write: [],
+    actions: {
+      buat_manual: [/^\/api\/documents$/], // the gate's "Buat dokumen manual" too
+      ubah: [/^\/api\/documents\/[^/]+\/edit$/],
+      batal: [/^\/api\/documents\/[^/]+\/cancel$/],
+    },
   },
   {
     code: "petugas",

@@ -77,7 +77,7 @@ async def db(pg_url: str) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     """Empty tables + the basic seed, before every test."""
     engine = create_async_engine(pg_url, poolclass=NullPool)
     async with engine.begin() as conn:
-        keep = {"roles", "role_permissions"}  # reference data seeded by migration 0005
+        keep = {"roles", "role_permissions", "role_actions"}  # seeded by 0005, 0013
         tables = ", ".join(t.name for t in Base.metadata.sorted_tables if t.name not in keep)
         await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
     sessions = async_sessionmaker(engine, expire_on_commit=False)

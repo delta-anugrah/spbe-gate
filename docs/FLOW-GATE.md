@@ -12,16 +12,16 @@ gate. Lima saklar mati bawaan sejak migrasi 0006 (Mas Samuel, 2026-12-07). Bloki
 
 | Saklar                 | Nyala                                                                                        | Mati (sekarang)                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Cek dokumen SPA / LO   | Masuk butuh dokumen aktif (`DOC_NOT_FOUND`); menu Dokumen tampil                             | Tanpa dokumen; halaman Dokumen ditutup                            |
+| Cek dokumen SPA / LO   | Masuk butuh nomor SPA / LO yang diketik gate keeper dan cocok (`DOC_*`); menu Dokumen tampil | Tanpa dokumen; halaman Dokumen ditutup                            |
 | Cek muatan (checklist) | Checklist juga menanyakan segel (skid tank) atau jumlah tabung sesuai LO                     | Checklist hanya APD                                               |
 | Cek keluar             | Keluar menunggu data bongkar / QC dan jumlah GR/GI; menu Proses tampil                       | Keluar langsung, hanya jam keluar dicatat; halaman Proses ditutup |
 | Cek masa berlaku KIR   | KIR lewat tanggal jadi HOLD (bisa diizinkan); KIR tampil di Kendaraan                        | KIR tidak dicek dan disembunyikan                                 |
 | Blokir tukar tag RFID  | (sekarang) Plat dan RFID beda kendaraan (`PLATE_RFID_MISMATCH`) jadi HOLD, juga di mode warn | Di mode warn hanya dicatat, tidak berhenti                        |
-| Alat gate terpasang    | Menu Gate langsung (tanpa simulasi) tampil                                                   | Halaman Gate langsung ditutup (demo)                              |
+| Alat gate terpasang    | Menu Gate (alat asli) (tanpa simulasi) tampil                                                | Halaman Gate (alat asli) ditutup (demo)                           |
 
 Perubahan saklar berlaku untuk kendaraan berikutnya yang tiba di gate; lajur yang kosong ikut dalam 5 detik, jadi langkah di tablet langsung berubah. Data lama tidak dihapus.
 
-Halaman yang ditutup saklar (Dokumen, Proses, Gate langsung) hilang dari menu dan tertutup lewat URL dan API-nya untuk semua role (sejak 2026-12-15), Developer juga (sejak 2026-12-16): Proses dengan form bongkar dan QC tidak dipakai selama cek keluar mati, kodenya tetap ada. Halaman lain bisa dimatikan sendiri di tab Halaman pada Developer > Peran & Akses; yang itu tetap terlihat oleh Developer dengan tanda "Nonaktif".
+Halaman yang ditutup saklar (Dokumen, Proses, Gate (alat asli)) hilang dari menu dan tertutup lewat URL dan API-nya untuk semua role (sejak 2026-12-15), Developer juga (sejak 2026-12-16): Proses dengan form bongkar dan QC tidak dipakai selama cek keluar mati, kodenya tetap ada. Halaman lain bisa dimatikan sendiri di tab Halaman pada Developer > Peran & Akses; yang itu tetap terlihat oleh Developer dengan tanda "Nonaktif".
 
 ## Alur aktif (fokus gate)
 
@@ -34,6 +34,7 @@ Halaman yang ditutup saklar (Dokumen, Proses, Gate langsung) hilang dari menu da
 3. Gate keeper mencentang APD.
 4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.
+   Gate yang terpicu tidak sengaja (tag atau loop): tombol Reset di halaman Gate mengosongkan lajur, kapan pun selama ada kendaraan.
 
 ### Keluar
 

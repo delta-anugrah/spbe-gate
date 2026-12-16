@@ -191,6 +191,18 @@ class RolePermission(Base):
     level: Mapped[str]
 
 
+class RoleAction(Base):
+    """A write action of a feature a role may do (migration 0013); no row: only the level's rule."""
+
+    __tablename__ = "role_actions"
+
+    role: Mapped[str] = mapped_column(
+        ForeignKey("roles.code", ondelete="CASCADE"), primary_key=True
+    )
+    feature: Mapped[str] = mapped_column(primary_key=True)
+    action: Mapped[str] = mapped_column(primary_key=True)
+
+
 class AuditAkses(Base):
     __tablename__ = "audit_akses"
 
@@ -277,8 +289,19 @@ class User(Entity):
 class Document(Entity):
     __tablename__ = "documents"
     __table_args__ = (
-        UniqueConstraint("type", "number"),
         one_of("type", "SPA", "LO", "DO", "SPP", "BPPK"),
+        one_of("source", "CLOUD", "GATE"),
+        CheckConstraint(
+            "source <> 'GATE' OR (reason IS NOT NULL AND char_length(btrim(reason)) >= 10)",
+            name="gate_reason",
+        ),
+        # migration 0013: one live number per type + folded number, unless marked a conflict
+        Index(
+            "uq_documents_number_key",
+            "number_key",
+            unique=True,
+            postgresql_where=text("NOT conflict AND deleted_at IS NULL AND status <> 'CANCELLED'"),
+        ),
         one_of("uom", "KG", "CYL"),
         one_of("status", "OPEN", "IN_USE", "CONSUMED", "CANCELLED"),
         Index("ix_documents_lookup", "site_id", "type", "status", "valid_to"),
@@ -296,6 +319,39 @@ class Document(Entity):
     valid_to: Mapped[datetime]
     status: Mapped[str] = mapped_column(server_default="OPEN")
     erp_ref: Mapped[str | None]
+    source: Mapped[str] = mapped_column(server_default="GATE")  # where the row was made
+    created_by: Mapped[uuid.UUID | None]  # staff id
+    created_by_name: Mapped[str | None]
+    reason: Mapped[str | None]  # a GATE row needs one (why it was typed here)
+    cloud_checked: Mapped[bool] = mapped_column(server_default=text("false"))
+    conflict: Mapped[bool] = mapped_column(server_default=text("false"))
+    # a BEFORE trigger sets it: type || ':' || the number upper-cased, trimmed, spaces folded
+    number_key: Mapped[str]
+    edited_by: Mapped[uuid.UUID | None]
+    edited_by_name: Mapped[str | None]
+    edit_reason: Mapped[str | None]
+    edited_at: Mapped[datetime | None]
+    # the outbox's edit_id; documents_key_trigger clears it on any update that does not set it
+    edited_id: Mapped[uuid.UUID | None]
+
+
+class DocumentEdit(Base):
+    """The tablet history of a document edits (gate ones written here, cloud ones pulled)."""
+
+    __tablename__ = "document_edits"
+    __table_args__ = (
+        one_of("origin", "CLOUD", "GATE"),
+        Index("ix_document_edits_document_id", "document_id", "at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    document_id: Mapped[uuid.UUID] = fk("documents")
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    by_staff: Mapped[uuid.UUID | None]
+    by_name: Mapped[str]
+    origin: Mapped[str]
+    reason: Mapped[str]
+    changes: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
 
 
 # --- operations (edge -> central) ------------------------------------------------------------
@@ -456,6 +512,6 @@ class Outbox(Base):
 class SyncState(Base):
     __tablename__ = "sync_state"
 
-    key: Mapped[str] = mapped_column(primary_key=True)  # master_cursor | docs_cursor
+    key: Mapped[str] = mapped_column(primary_key=True)  # master_cursor, docs_cursor, docs_pulled_at
     value: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())

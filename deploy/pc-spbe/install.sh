@@ -217,6 +217,7 @@ tulis_edge_env() {
     "SPBE_SERAH__TOKEN_FILE=$ETC/serah-token" \
     "SPBE_DB__URL=postgresql+asyncpg://$USER_SVC@/$DB?host=/var/run/postgresql" \
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
+    "SPBE_EVIDENCE__DIR=$DATA/data/frames" \
     "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}"
 }
 tulis_edge_env

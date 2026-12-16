@@ -14,6 +14,7 @@ export const VIEWS = [
     href: "/gate",
     group: "operations",
     feature: "gate",
+    demo: true, // the simulated gate: named like the real one, badged (Abel 2026-12-16)
     icon: (
       <>
         <path d="M5 21V4" />
@@ -237,6 +238,7 @@ export const VIEWS = [
   group: Group;
   feature: string;
   also?: readonly string[]; // the other features merged into this page, each a tab there
+  demo?: boolean; // a "demo" badge beside its name
   icon: ReactNode;
 }[];
 
@@ -264,4 +266,14 @@ export function viewOff(
   view: { feature: string; also?: readonly string[] },
 ): boolean {
   return [view.feature, ...(view.also ?? [])].every((code) => me.disabled.includes(code));
+}
+
+/** Whether the staff may do one of a feature's actions (role_actions), as access.ts counts it: the feature held and the action on. */
+export function mayDo(
+  me: Pick<Me, "role" | "grants" | "disabled" | "actions">,
+  feature: string,
+  action: string,
+): boolean {
+  if (!mayOpen(me, { feature })) return false;
+  return me.role === "DEVELOPER" || (me.actions[feature] ?? []).includes(action); // a Developer holds every action
 }

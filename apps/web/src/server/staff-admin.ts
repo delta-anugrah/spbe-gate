@@ -11,10 +11,11 @@ import { createRateLimiter } from "../platform/rate-limit";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
-import { DEVELOPER, grantsOf } from "./permissions";
+import { actionsOf, DEVELOPER, grantsOf } from "./permissions";
 import { audit, roleCode } from "./roles";
 import { PIN } from "./sign-in";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
+import { cloudText } from "./text";
 
 const NAME_MIN = 3;
 const NAME_MAX = 100;
@@ -26,7 +27,7 @@ const TRIES = 5;
 const TRY_WINDOW_MS = 60_000; // 1 minute, as at sign-in
 const pinTries = createRateLimiter({ limit: TRIES, windowMs: TRY_WINDOW_MS, clock: systemClock });
 export const staffIn = pinIn.extend({
-  name: z.string().trim().min(NAME_MIN).max(NAME_MAX),
+  name: cloudText(z.string().trim().min(NAME_MIN).max(NAME_MAX)), // goes up as created_by_name
   role: roleCode,
 });
 export const roleChangeIn = z.object({ role: roleCode });
@@ -78,7 +79,11 @@ async function refuseAbove(
   const mine = await grantsOf(tx, giver);
   const theirs = Object.entries(await grantsOf(tx, role));
   const above = theirs.some(([feature, level]) => RANK[level] > rankOf(mine[feature]));
-  if (above || (role === DEVELOPER && giver !== DEVELOPER))
+  const myActions = await actionsOf(tx, giver);
+  const extra = Object.entries(await actionsOf(tx, role)).some(([feature, held]) =>
+    held.some((action) => !myActions[feature]?.includes(action)),
+  ); // an action the giver lacks is above it too
+  if (above || extra || (role === DEVELOPER && giver !== DEVELOPER))
     throw new Problem(HTTP.FORBIDDEN, reason);
 }
 

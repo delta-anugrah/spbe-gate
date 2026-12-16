@@ -25,7 +25,8 @@ type Rows = ReaderForm["antennas"];
 type Lanes = RfidSetup["lanes"];
 type Set = (patch: Partial<ReaderForm>) => void;
 
-const formOf = (r: RfidReader | null): ReaderForm =>
+// a new reader starts with antenna 1 on the first lane: a reader with no lane never moves the gate
+const formOf = (r: RfidReader | null, lanes: Lanes): ReaderForm =>
   r
     ? {
         ...r,
@@ -36,7 +37,14 @@ const formOf = (r: RfidReader | null): ReaderForm =>
           min_rssi: String(a.min_rssi),
         })),
       }
-    : { name: "", driver: "uhf_tcp", host: "", port: DEFAULT_PORT, enabled: true, antennas: [] };
+    : {
+        name: "",
+        driver: "uhf_tcp",
+        host: "",
+        port: DEFAULT_PORT,
+        enabled: true,
+        antennas: [{ antenna: "1", lane_id: lanes[0]?.id ?? "", min_rssi: DEFAULT_RSSI }],
+      };
 
 /** The lowest antenna number no row has yet. */
 function nextAntenna(rows: Rows): string {
@@ -108,6 +116,7 @@ function AntennaRows({
           onRemove={() => onRows(rows.filter((_, i) => i !== k))}
         />
       ))}
+      {rows.length === 0 && <p role="alert">{t("noAntenna")}</p>}
       {twice.length > 0 && <p role="alert">{t("repeated", { list: twice.join(", ") })}</p>}
       <button type="button" onClick={add} disabled={rows.length >= ANTENNA_MAX}>
         {t("addAntenna")}
@@ -157,8 +166,8 @@ interface ReaderFormProps {
   onClose: () => void;
 }
 
-function useReaderForm({ reader, onSaved, onError }: ReaderFormProps) {
-  const [form, setForm] = useState(() => formOf(reader));
+function useReaderForm({ reader, lanes, onSaved, onError }: ReaderFormProps) {
+  const [form, setForm] = useState(() => formOf(reader, lanes));
   const { saving, submit } = useSubmit(onError);
   const input = readerInput(form);
   const set: Set = (patch) => setForm((f) => ({ ...f, ...patch }));

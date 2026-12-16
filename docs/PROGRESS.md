@@ -59,6 +59,67 @@ Newest first. Every entry follows this format:
 
 - Pilihan "Relay USB" di menu `deploy/pc-spbe/pasang.sh` kalau relay ini dipakai di lapangan.
 
+## 2026-12-16 · web · SPA/LO dari cloud: nomor diketik di gate, dokumen manual dengan alasan (branch feat/dokumen-cloud, T-54)
+
+**1. Result**
+
+- Gate: gate keeper mengetik jenis dan nomor SPA/LO lalu Periksa; DOC_MULTIPLE dihapus; setiap HOLD DOC\_\* punya teks id/en, tidak pernah kode mentah (`apps/web/src/i18n/raw-codes.test.ts` menjaga ini).
+- DOC_NOT_FOUND menawarkan "Buat dokumen manual": nomor terisi, alasan minimal 10 karakter; dicek ke cloud (agen `cekDokumen`, 3,5 detik); nomor yang hidup di SPBE lain ditolak (DOCUMENT_TAKEN_CLOUD), saat offline disimpan dengan catatan belum dicek.
+- Dokumen: kolom Sumber, Dibuat oleh, Alasan, Status cek, pill Bentrok, baris "Data dokumen terakhir diperbarui HH:MM", aksi Ubah/Batalkan dan panel Riwayat (`document_edits`). Tanggal dihitung dalam zona waktu SPBE (kolom timezone di tabel sites), bukan WIB tetap.
+- Ubah boleh untuk dokumen Terbuka dari cloud maupun gate. Batalkan hanya dokumen buatan gate (dokumen cloud: DOCUMENT_CLOUD_CANCEL) dan wajib alasan yang jelas; alasannya ikut ke cloud seperti ubah (`edit_reason`, riwayat Status: Terbuka menjadi Dibatalkan).
+- Hak Akses: centang per aksi (Buat manual, Ubah, Batalkan) di dalam fitur Dokumen (`role_actions`); path aksi ditolak tanpa centang. Bawaan: Petugas Gate dapat Dokumen VIEW + Buat manual, Supervisor ketiganya; level yang sudah diatur Developer tidak diubah.
+- Outbox membawa `edited_by_name`, `edit_reason`, `edited_at` (kontrak-spbe-v1 bagian 4), dan `edit_id` (id baris riwayat edit/batal di gerbang; cloud menamai riwayatnya dengan id itu, jadi tarikan balik tidak menggandakan Riwayat). Tulisan lain (palang IN_USE/CONSUMED, tarikan) mengosongkan `edited_id`. Nama petugas ikut naik, jadi nama petugas, nomor dan alasan dokumen ikut aturan cloud persis (`teks-tidak-aman`): tolak `<`, `>`, karakter kontrol, U+2028, U+2029 dan surrogate tunggal; kutip, apostrof, `&` dan backtick boleh (Ma'ruf, D'Angelo). Migrasi 0013 membuang tanda itu dari nama lama.
+- Urutan status sama dengan cloud (kontrak 4.8): Terbuka < Dibatalkan < Dipakai < Selesai. Status tidak pernah turun: tarikan Terbuka tidak membuka lagi dokumen Dibatalkan, dan status yang lebih tinggi menang walau datanya lebih lama (`RANK` di `edge/spbe_edge/sync/inbox_dokumen.py`). Panjang alasan dan nama dihitung per karakter seperti cloud (emoji = 1).
+- Migrasi 0013 diubah di tempat (belum rilis, tidak masuk dev sebelum uji lapangan 2026-12-17). Alembic tidak menjalankan ulang revisi yang sudah jalan, jadi setiap database yang sudah menjalankan 0013 lama (DB dev, VM pc-spbe-paket, cluster tes) wajib di-reset lalu dimigrasi ulang.
+- Docs: SPEC-DATA, GLOSSARY (Manual gate, Bentrok), OPEN_QUESTIONS #2 dijawab, TODO (T-54 ditutup; plan di repo bpt, docs/superpowers/plans/2026-12-15-spa-lo-dari-cloud.md).
+
+**2. Tests**
+
+| Check              | Result                                           |
+| ------------------ | ------------------------------------------------ |
+| lihat laporan sesi | `make test-web-db`, `make test-edge`, `make e2e` |
+
+**3. Needed from you**
+
+- [ ] Uji di tablet: ketik nomor, buat dokumen manual, cek pill Bentrok setelah cloud menarik.
+
+**4. Next**
+
+- Merge bersama PR bpt T-54 (pintu `dokumen` dan `cek`).
+
+## 2026-12-16 · web · Identifikasi 1/2, kolom SPA/LO, wajah cocok 3 detik, preview plat menyambung ulang (branch feat/gate-id-face-preview)
+
+**1. Result**
+
+- Langkah Identifikasi: "Identifikasi 1/2" lalu "2/2" sesuai bacaan RFID dan plat yang masuk.
+- SPA/LO: jenis 1/4 lebar, nomor 3/4, Periksa di bawahnya; kursor langsung di kolom nomor begitu identifikasi selesai.
+- Wajah cocok: kamera wajah tetap di atas 3 detik, centang hijau dan bingkai berdenyut, lalu turun (juga bila langsung ke palang).
+- Preview kamera plat suka blank di tablet: stream di PC jalan (39 gambar dalam 8 detik, 5 fps), jadi `Picture` kini menyambung ulang setelah error dan saat layar kembali aktif.
+- Foto bukti plat dan wajah per lintasan (T-66): JPEG terkompres di folder frames PC, 90 hari, tampil di Gate dan Logbook; wajah perlu DPIA sebelum pilot.
+- TODO: T-67 pintasan dropdown kosong, T-68 Reset mencatat petugas.
+- Docs: STATUS.md, TODO.md, PROGRESS.md.
+
+## 2026-12-16 · web+edge · Gate: ceklis RFID dan plat, tombol Reset; error jadi popup; login tidak bergeser; daftar tag ringkas (branch feat/gate-steps-reset-popup)
+
+**1. Result**
+
+- Halaman Gate: di bawah langkah, RFID dan Kamera plat masing-masing dicentang begitu terbaca, jadi kelihatan mana yang belum.
+- Tombol Reset (konfirmasi dulu) mengosongkan lajur yang terpicu tidak sengaja: POST /api/lanes/{lane}/reset di edge, selesai seperti loop kosong dengan alasan RESET.
+- Semua pesan gagal (`Notice` teks) muncul sebagai popup merah di atas layar sampai ditutup, di halaman mana pun dan di dalam dialog (`apps/web/src/components/notice.tsx`).
+- Halaman login tidak bisa di-scroll atau digeser lagi di tablet.
+- Pasang tag RFID: tag di depan reader tampil sebagai daftar ringkas (EPC, antena, RSSI, kapan), tombol Pakai jadi "Dipakai" hijau pada tag yang dipilih.
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, PROGRESS.md.
+
+## 2026-12-16 · web+edge · Login di tengah, preview kamera plat, Gate (demo) dan Gate (branch feat/gate-preview-login-center)
+
+**1. Result**
+
+- Form login di tengah layar (tegak dan miring).
+- Preview kecil kamera plat lajur di halaman Gate, di atas data kendaraan: GET /api/lanes/{lane}/plate.mjpg (edge, 5 fps, tanpa deteksi plat, jadi ringan); stream ditutup saat halaman ditinggal (`Picture`).
+- Nama menu: "Gate langsung" jadi "Gate", Gate simulasi tetap "Gate" dengan badge "demo"; subjudul lajur demo "Lajur IN-1 · demo (simulasi)". Rute tidak berubah.
+- Reader RFID wajib punya minimal 1 antena (form dan server); reader baru langsung terisi Antena 1 di lajur pertama. Tes di mini PC: reader tanpa antena membaca tag tapi gate diam (Abel 2026-12-16).
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, DEVELOPMENT.md, PROGRESS.md.
+
 ## 2026-12-16 · web+edge · PIN 1 menit, lampu status tetap, Ulangi PIN, tombol mata PIN (branch fix/pin-tunggu-1-menit)
 
 **1. Result**

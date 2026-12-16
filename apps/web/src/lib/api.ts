@@ -2,11 +2,19 @@
 
 import type { Facing } from "./browser-camera";
 import { call, LOGIN, send } from "./call";
+import type {
+  Document,
+  DocumentChanges,
+  DocumentEdit,
+  DocumentInput,
+  DocumentType,
+} from "./documents";
 import type { Level } from "./features";
 import type { Logbook, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
 
 export { ApiError } from "./call";
+export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentType };
 
 export type Role = "AMT" | "DRIVER";
 
@@ -18,7 +26,12 @@ export type Staff = { id: string; code: string; name: string; role: StaffRole };
 export type StaffListed = Staff & { roleName: string };
 
 /** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
-export type Me = StaffListed & PcContext & { grants: Record<string, Level>; disabled: string[] };
+export type Me = StaffListed &
+  PcContext & {
+    grants: Record<string, Level>;
+    actions: Record<string, string[]>; // feature code to the actions held in it
+    disabled: string[];
+  };
 
 export type RoleInfo = {
   code: string;
@@ -31,12 +44,14 @@ export type RoleRow = RoleInfo & { staffCount: number }; // accounts holding it,
 
 /** The Hak Akses table: every feature and role (locked: never changed here) and each role's grants. */
 export type Matrix = {
-  features: { code: string; locked: boolean }[];
+  features: { code: string; locked: boolean; actions: string[] }[];
   roles: { code: string; name: string; locked: boolean }[];
   grants: Record<string, Record<string, Level>>;
+  actions: Record<string, Record<string, string[]>>; // role to feature to the actions held
 };
 
 export type GrantChange = { role: string; feature: string; level: Level | null };
+export type ActionChange = { role: string; feature: string; action: string; on: boolean };
 
 export type Crew = {
   id: string;
@@ -101,23 +116,6 @@ export type Vehicle = {
 
 export type VehicleDetails = Pick<Vehicle, "status" | "kir_valid_until" | "capacity">;
 
-export type DocumentType = "SPA" | "LO" | "DO" | "SPP" | "BPPK";
-
-export type Document = {
-  id: string;
-  type: DocumentType;
-  number: string;
-  company_code: string;
-  company_name: string;
-  vehicle_plate: string | null; // an SPA's skid tank; null: any truck of the company
-  qty: number;
-  uom: "KG" | "CYL";
-  product: string;
-  valid_from: string; // UTC ISO-8601
-  valid_to: string;
-  status: "OPEN" | "IN_USE" | "CONSUMED" | "CANCELLED";
-};
-
 export type LaneState =
   | "IDLE"
   | "IDENTIFYING"
@@ -138,6 +136,7 @@ export type Lane = {
   direction: "IN" | "OUT";
   state: LaneState;
   since: string | null;
+  attempt_id: string | null;
   flow: "RECEIVING" | "DISPATCH" | null;
   vehicle: { id: string; plate: string; type: string } | null;
   rfid_epc: string | null;
@@ -204,6 +203,10 @@ export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boole
   outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
 };
 
+// a lane action with no body: the lane as it stands after it
+const lanePost = (id: string, action: string) =>
+  call<Lane>(`/lanes/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
   logout: () => call<void>("/auth/logout", { method: "POST" }),
@@ -225,7 +228,8 @@ export const edge = {
   deleteRole: (code: string) =>
     call<void>(`/roles/${encodeURIComponent(code)}`, { method: "DELETE" }),
   matrix: () => call<Matrix>("/permissions"),
-  saveMatrix: (changes: GrantChange[]) => call<Matrix>("/permissions", send("PUT", { changes })),
+  saveMatrix: (changes: GrantChange[], actions: ActionChange[] = []) =>
+    call<Matrix>("/permissions", send("PUT", { changes, actions })),
   crews: () => call<Crew[]>("/crews"),
   crewLicenses: () => call<CrewLicense[]>("/crews/licenses"),
   setCrewLicense: (id: string, body: Omit<CrewLicense, "id">) =>
@@ -269,23 +273,20 @@ export const edge = {
   loseVehicleTag: (id: string) => call<Vehicle>(`/vehicles/${id}/tag`, { method: "DELETE" }),
   deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),
   documents: () => call<Document[]>("/documents"),
-  createDocument: (body: {
-    type: DocumentType;
-    number: string;
-    company_code?: string;
-    vehicle_plate?: string;
-    qty: number;
-    product: string;
-    valid_from: string;
-    valid_to: string;
-  }) => call<Document>("/documents", send("POST", body)),
-  cancelDocument: (id: string) => call<Document>(`/documents/${id}/cancel`, { method: "POST" }),
+  createDocument: (body: DocumentInput) => call<Document>("/documents", send("POST", body)),
+  cancelDocument: (id: string, reason: string) =>
+    call<Document>(`/documents/${id}/cancel`, send("POST", { reason })),
+  editDocument: (id: string, body: DocumentChanges) =>
+    call<Document>(`/documents/${id}/edit`, send("POST", body)),
+  documentHistory: (id: string) => call<DocumentEdit[]>(`/documents/${id}/history`),
+  documentsPulledAt: () => call<{ at: string | null }>("/documents/pulled-at"), // HH:MM, the site's time
+  laneDocument: (id: string, type: "SPA" | "LO", number: string) =>
+    call<Lane>(`/lanes/${encodeURIComponent(id)}/document`, send("POST", { type, number })),
   lanes: () => call<LaneInfo[]>("/lanes"),
   lane: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}`),
-  laneArrive: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/arrive`, { method: "POST" }),
-  laneLeave: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/leave`, { method: "POST" }),
+  laneArrive: (id: string) => lanePost(id, "arrive"),
+  laneLeave: (id: string) => lanePost(id, "leave"),
+  laneReset: (id: string) => lanePost(id, "reset"),
   laneRfid: (id: string, epc: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
   lanePlate: (id: string, plate: string) =>
@@ -304,15 +305,13 @@ export const edge = {
   ) => call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
-  laneRetryFace: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/retry-face`, { method: "POST" }),
+  laneRetryFace: (id: string) => lanePost(id, "retry-face"),
   laneExitQty: (id: string, qty: number | null) =>
     call<Lane>(
       `/lanes/${encodeURIComponent(id)}/exit-qty`,
       send("POST", qty === null ? {} : { qty }),
     ),
-  laneRecheck: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/recheck`, { method: "POST" }),
+  laneRecheck: (id: string) => lanePost(id, "recheck"),
   visits: () => call<Visit[]>("/visits"), // the vehicles inside
   recordUnloading: (id: string, reading: Reading) =>
     call<Visit>(`/visits/${id}/unloading`, send("POST", reading)),
@@ -334,6 +333,9 @@ export const edge = {
 // plain: nothing drawn over the camera, the crew's own view while their face is taken
 export const facePreviewUrl = (lane: string, plain = false) =>
   `/api/cameras/${encodeURIComponent(lane)}/face.mjpg${plain ? "?plain=true" : ""}`;
+// the lane's plate camera, not analysed: the Gate page's small preview
+export const lanePlatePreviewUrl = (lane: string) =>
+  `/api/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
 export const platePreviewUrl = (source: string) =>
   `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
 // `at` in the URL: the picture is fetched again only when a different plate was read

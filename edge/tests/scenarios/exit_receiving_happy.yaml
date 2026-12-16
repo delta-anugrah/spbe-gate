@@ -15,4 +15,5 @@ expect:
   barrier_opened: true
   visit: { state: COMPLETED, flow: RECEIVING }
   transaction: { kind: GR, qty: 15000, variance: 0 }
+  document_status: CONSUMED
   outcome: PASSED

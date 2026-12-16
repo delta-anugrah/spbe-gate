@@ -2241,7 +2241,15 @@ input[type="file"] {
 /* ---- sign-in: one panel, no rail; the staff and sign-out in the status row ---- */
 .login {
   max-width: 26rem;
-  margin: 12vh auto 0;
+  height: 100dvh; /* the form centred upright and sideways (Abel 2026-12-16) */
+  margin: 0 auto;
+  padding-block: 24px;
+  align-content: center;
+  overflow-y: auto; /* only a screen shorter than the form (a phone on its side) scrolls it */
+}
+/* the login page itself never scrolls or drags on the tablet (Abel 2026-12-16) */
+body:has(.login) {
+  overflow: hidden;
 }
 .login-brand {
   display: flex;
@@ -2618,6 +2626,54 @@ th[aria-sort="descending"] .sort-icon .down {
     min-width: 0;
   }
 }
+/* a table too wide for a landscape tablet (Dokumen, 11 columns): cards already there, as above */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .table.cards.wide thead {
+    display: none;
+  }
+  .table.cards.wide,
+  .table.cards.wide tbody,
+  .table.cards.wide tr {
+    display: block;
+  }
+  .table.cards.wide tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table.cards.wide tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .table.cards.wide td,
+  .table.cards.wide tr > :is(:first-child, :last-child) {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+  }
+  .table.cards.wide td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(6rem, 25%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .table.cards.wide td[data-label]::before {
+    content: attr(data-label) / "";
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .table.cards.wide td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .table.cards.wide td[data-label=""] {
+    display: block;
+  }
+  .table.cards.wide td.actions {
+    width: auto;
+    padding-top: 8px;
+    text-align: right;
+  }
+}
 .icon {
   flex: none;
   width: 18px;
@@ -2870,4 +2926,223 @@ th[aria-sort="descending"] .sort-icon .down {
   box-shadow: none;
   transform: none;
   color: var(--fg);
+}
+
+/* gate/_parts/lane-panel.tsx: the lane's plate camera, small, above the vehicle's details */
+.plate-preview {
+  margin: 0 0 12px;
+  max-width: 280px;
+}
+.plate-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+.plate-preview figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* ---- Pasang tag: the desk reader's tags as a short list (kendaraan/_parts/tag-dialog.tsx) ---- */
+.tag-picks {
+  display: grid;
+  gap: 8px;
+}
+.tag-picks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tag-picks ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag-picks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.tag-picks li > span {
+  display: grid;
+  min-width: 0;
+}
+.tag-picks li .epc {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.tag-picks li small {
+  color: var(--muted);
+}
+.tag-picks li button {
+  flex: none;
+}
+.tag-picks li.on {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+.tag-picks li.on button {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* ---- Gate: identification's two reads under the steps (gate/_parts/lane-panel.tsx) ---- */
+.steps.id-checks {
+  margin-top: -6px;
+}
+.steps.id-checks small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- a failure pops up over the page, wherever it is scrolled (components/notice.tsx) ---- */
+.notice.bad.popup {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(560px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  box-shadow:
+    0 1px 2px rgba(10, 18, 32, 0.08),
+    0 18px 48px rgba(10, 18, 32, 0.28);
+  animation: popup-in 0.18s ease-out;
+}
+.notice.bad.popup > span {
+  flex: 1;
+}
+.notice.bad.popup svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notice.bad.popup button {
+  flex: none;
+  min-height: 0;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice.bad.popup {
+    animation: none;
+  }
+}
+
+/* ---- Gate: the SPA/LO type a quarter, its number three quarters, Periksa under them (Abel 2026-12-16) ---- */
+.doc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 10px;
+}
+.doc-row > button {
+  grid-column: 1 / -1;
+}
+
+/* ---- Gate: a matched face pulses green for its 3 s up front (gate/_parts/lane-panel.tsx) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .gate-face.matched .viewer {
+    animation: face-matched 1s ease-in-out 3;
+  }
+}
+@keyframes face-matched {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 45%, transparent);
+  }
+}
+
+/* ---- the Gate page's camera row: plate camera, plate photo, face photo (gate/_parts/lane-panel.tsx) ---- */
+.camera-row {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.camera-row > figure {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
+  width: auto;
+  margin: 0;
+}
+.camera-row img {
+  aspect-ratio: 4 / 3;
+}
+.face-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ok);
+  border-radius: var(--r-md);
+  background: var(--ok-bg);
+}
+.face-done svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2.2;
+}
+.face-done span {
+  display: grid;
+}
+.face-done small {
+  color: var(--muted);
+}
+
+/* ---- a pass's evidence photos, plate and face (components/evidence-photo.tsx) ---- */
+.evidence-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.evidence-photo {
+  display: grid;
+  gap: 4px;
+  width: min(160px, 45%);
+  margin: 0;
+}
+.evidence-photo img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.evidence-photo figcaption {
+  color: var(--muted);
+  font-size: 0.8rem;
 }

@@ -76,9 +76,9 @@ async def test_health_never_opens_a_plate_camera_and_a_dropped_one_degrades_it(
         sessions=db,
         face=Scripted({}).engine(),
         cameras=CameraRegistry(  # the face camera stays the config's tablet
-            lambda cfg: CaptureSource(cfg.url, opener=opener)
-            if cfg.driver == "rtsp"
-            else open_camera(cfg)
+            lambda cfg: (
+                CaptureSource(cfg.url, opener=opener) if cfg.driver == "rtsp" else open_camera(cfg)
+            )
         ),
         face_key=face_key,
     )

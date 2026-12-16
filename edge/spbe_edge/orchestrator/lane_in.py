@@ -32,7 +32,7 @@ SOFT = {
     "LIVENESS_FAIL",
     "NO_ENROLLED_CREW",
 }
-INFO_FLAGS = {"DOC_MULTIPLE", "OVERRIDE"}  # note something, no check failed (web: failedChecks)
+INFO_FLAGS = {"OVERRIDE"}  # note something, no check failed (web: failedChecks)
 IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a new read decides
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
 FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be checked
@@ -51,6 +51,7 @@ class VehicleRef:
     type: str  # SKID_TANK | AGENT_TRUCK
     blocked: bool = False  # status BLOCKED in the register: never let in
     kir_expired: bool = False  # roadworthiness (KIR) past its date
+    company_id: uuid.UUID | None = None  # its transporter (skid tank) or agent (agent truck)
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,36 @@ class DocRef:
     number: str
     qty: float
     uom: str
+    # what the typed-number check judges; a None bound or id is not checked
+    status: str = "OPEN"
+    valid_from: datetime | None = None
+    valid_to: datetime | None = None
+    vehicle_id: uuid.UUID | None = None  # SPA: the skid tank it is for
+    company_id: uuid.UUID | None = None  # LO: the agent it is for
+    conflict: bool = False  # the cloud and this gate each made one with this number
+
+
+def _doc_problem(d: DocRef | None, v: VehicleRef, now: datetime) -> str | None:
+    """Why this document does not let the vehicle in, in the order the gate keeper is told."""
+    if d is None:
+        return "DOC_NOT_FOUND"
+    if d.conflict:
+        return "DOC_CONFLICT"  # two live rows with this number: the gate keeper decides
+    if d.status == "CANCELLED":
+        return "DOC_CANCELLED"
+    if d.status != "OPEN":
+        return "DOC_USED"  # IN_USE or CONSUMED: 1 LO = 1 truck = 1 trip
+    if d.valid_from is not None and now < d.valid_from:
+        return "DOC_NOT_YET"
+    if d.valid_to is not None and now > d.valid_to:
+        return "DOC_EXPIRED"
+    if d.type != ("SPA" if v.type == "SKID_TANK" else "LO"):
+        return "DOC_WRONG_TYPE"
+    if d.type == "SPA" and d.vehicle_id != v.id:
+        return "DOC_WRONG_VEHICLE"
+    if d.type == "LO" and d.company_id != v.company_id:
+        return "DOC_WRONG_COMPANY"
+    return None
 
 
 @dataclass(frozen=True)
@@ -197,23 +228,52 @@ class LaneIn:
         self.plate_text, self.plate_vehicle = text, vehicle
         return self._identify(now, final=self.state is State.HOLD)
 
-    def documents(self, now: datetime, docs: list[DocRef]) -> list[Effect]:
-        """The vehicle's OPEN documents valid now, earliest first (repo.active_documents)."""
+    def documents(self, now: datetime) -> list[Effect]:
+        """Entering DOC_CHECK: the KIR first; then, with the document check off, on at once, else
+        wait for the number the gate keeper types (`number`)."""
         if self.state is not State.DOC_CHECK:
             return []
         v = self.vehicle
         held = v is not None and v.kir_expired and self.rules.kir_check
         if held and "KIR_EXPIRED" not in self.flags:
             return self._stop(now, "KIR_EXPIRED", State.DOC_CHECK)  # allowed: flagged, look again
-        after = State.FACE_CHECK if self.rules.face_required else State.CHECKLIST
+        return [] if self.rules.doc_check else self._go(now, self._after_doc())
+
+    def number(self, now: datetime, doc: DocRef | None) -> list[Effect]:
+        """The document the typed number names (None: no live one). The first check that fails
+        holds the lane (the gate keeper may allow it, with a reason); a good one is bound."""
+        v = self.vehicle
+        if not self.awaiting_number() or v is None:
+            return []
+        # a retype from a DOC_* hold resumes where that hold stopped, not from the passed checks
+        target = self.resume if self.state is State.HOLD and self.resume else self._after_doc()
+        self.hold = self.resume = None
+        if (code := _doc_problem(doc, v, now)) is not None:
+            return self._stop(now, code, target)
+        self.document = doc
+        return self._go(now, target)
+
+    def awaiting_number(self) -> bool:
+        """DOC_CHECK, or held on a DOC_* code: a number may be typed (again)."""
         if not self.rules.doc_check:
-            return self._go(now, after)
-        if not docs:
-            return self._stop(now, "DOC_NOT_FOUND", after)
-        if len(docs) > 1:
-            self._flag("DOC_MULTIPLE")  # the tablet can show which one was taken
-        self.document = docs[0]
-        return self._go(now, after)
+            return False
+        held = self.state is State.HOLD and (self.hold or "").startswith("DOC_")
+        return self.state is State.DOC_CHECK or held
+
+    def recheck_document(self, now: datetime, fresh: DocRef | None) -> list[Effect]:
+        """The bound document as the service read it (locked) when the gate was to open. Taken by
+        another lane, cancelled by the cloud or run out meanwhile: unbind it and hold on what is
+        wrong with it; allowing opens without a document. Nothing wrong: no effects."""
+        v = self.vehicle
+        if self.state is not State.OPENING or self.document is None or v is None:
+            return []
+        if (code := _doc_problem(fresh, v, now)) is None:
+            return []
+        self.document = None
+        return self._stop(now, code, State.OPENING)
+
+    def _after_doc(self) -> State:
+        return State.FACE_CHECK if self.rules.face_required else State.CHECKLIST
 
     def face(
         self,
@@ -284,12 +344,12 @@ class LaneIn:
         self.outcome = "REJECTED"
         return self._go(now, State.REJECTED, "OVERRIDE_REJECT")
 
-    def leave(self, now: datetime) -> list[Effect]:
-        """Loop clear: the vehicle passed, or backed out."""
+    def leave(self, now: datetime, reason: str = "LOOP_CLEAR") -> list[Effect]:
+        """Loop clear: the vehicle passed, or backed out; RESET: the gate keeper ended the pass."""
         if self.state is State.IDLE:
             return []
         end = EndAttempt(self.outcome or "ABANDONED", tuple(self.flags))
-        out = [*self._go(now, State.IDLE, "LOOP_CLEAR"), end]
+        out = [*self._go(now, State.IDLE, reason), end]
         self._reset()
         return out
 

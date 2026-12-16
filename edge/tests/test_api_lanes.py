@@ -24,7 +24,7 @@ from spbe_edge.api import lanes as lanes_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
 from spbe_edge.clock import SystemClock
-from spbe_edge.config import load_config
+from spbe_edge.config import EvidenceConfig, load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.devices.camera import CameraRegistry
@@ -63,6 +63,10 @@ class SeedClock(SystemClock):
         return datetime.now(UTC) + self._shift
 
 
+STAFF = uuid.uuid4()
+PAPER = {SKID_TAG: ("SPA", "SPA-2026-000123"), TRUCK_TAG: ("LO", "LO-2026-000456")}
+
+
 def faces(n: int) -> list[Image]:
     return [textured(tag=FACE, seed=i) for i in range(n)]
 
@@ -91,17 +95,33 @@ class Gate:
                 return lane
             await asyncio.sleep(0.05)
 
+    async def paper(self, tag: str, number: str | None = None) -> dict[str, Any]:
+        """The gate keeper types the vehicle's SPA / LO number once the lane waits for it."""
+        kind, printed = PAPER[tag]
+        await self.until("DOC_CHECK")
+        return await self.type_number(kind, number or printed)
+
+    async def type_number(self, kind: str, number: str, staff: uuid.UUID = STAFF) -> dict[str, Any]:
+        r = await self.http.post(
+            "/api/lanes/IN-1/document",
+            json={"type": kind, "number": number},
+            headers={"x-staff-id": str(staff)},
+        )
+        assert r.status_code == 200, r.text
+        out: dict[str, Any] = r.json()
+        return out
+
 
 @pytest.fixture
 async def gate(
-    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> AsyncIterator[Gate]:
     monkeypatch.setattr(face_api, "CAPTURE_GAP_S", 0.0)
     async with db() as s, s.begin():  # these tests walk the full flow: every optional check on
         s.add_all(m.GateSetting(key=k, enabled=True) for k in m.GATE_SWITCHES)
     camera = ListSource([])
     svc = Services(
-        cfg=CFG,
+        cfg=CFG.model_copy(update={"evidence": EvidenceConfig(dir=str(tmp_path))}),
         sessions=db,
         face=Scripted(SCRIPT).engine(),
         cameras=CameraRegistry(lambda _cfg: camera),
@@ -132,10 +152,13 @@ async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate:
     await gate.post("arrive")
     await gate.post("rfid", {"epc": SKID_TAG})
     await gate.post("plate", {"plate": "b 9123 kxa"})  # typed, or read by the ANPR
+    waiting = await gate.until("DOC_CHECK")
+    await gate.paper(SKID_TAG, " spa-2026-000123  ")  # the number as typed: spaces and case fold
     lane = await gate.until("CHECKLIST")
     passing = await gate.post("checklist", {"apd_ok": True, "seal_ok": True})
     idle = await gate.post("leave")
 
+    assert (waiting["state"], waiting["document"]) == ("DOC_CHECK", None)  # no pick for the gate
     assert (lane["flow"], lane["vehicle"]["plate"], lane["document"]["number"]) == (
         "RECEIVING",
         "B 9123 KXA",
@@ -169,6 +192,32 @@ async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate:
         "PASSING",
         "IDLE",
     ]
+    # the pass's evidence: the plate camera's frame and the matched face, small JPEGs
+    for kind in ("plate", "face"):
+        r = await gate.http.get(f"/api/lanes/IN-1/photo/{attempt.id}/{kind}.jpg")
+        assert (r.status_code, r.headers["content-type"]) == (200, "image/jpeg")
+        assert r.content[:2] == b"\xff\xd8"
+    gone = await gate.http.get(f"/api/lanes/IN-1/photo/{uuid.uuid4()}/plate.jpg")
+    assert gone.status_code == 404
+
+
+async def test_reset_ends_a_pass_started_by_mistake(gate: Gate) -> None:
+    started = await gate.post("rfid", {"epc": SKID_TAG})
+    idle = await gate.post("reset")
+    again = await gate.post("reset")  # an idle lane: nothing to end
+
+    assert started["state"] == "IDENTIFYING"
+    assert (idle["state"], idle["rfid_epc"], again["state"]) == ("IDLE", None, "IDLE")
+    async with gate.db() as s:
+        attempt = await s.scalar(select(m.Attempt))
+        steps = await s.scalars(
+            select(m.GateEvent.payload)
+            .where(m.GateEvent.type == "STATE_CHANGE")
+            .order_by(m.GateEvent.ts)
+        )
+        logbook = [(p["to"], p.get("reason")) for p in steps]
+    assert attempt is not None and attempt.outcome == "ABANDONED"
+    assert logbook[-1] == ("IDLE", "RESET")
 
 
 async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mode(
@@ -177,6 +226,7 @@ async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mo
     await gate.post("arrive")
     await gate.post("rfid", {"epc": TRUCK_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
     lane = await gate.until("CHECKLIST")
     bare = {"apd_ok": True, "qty_ok": True}  # cylinders match the LO
     silent = await gate.http.post("/api/lanes/IN-1/checklist", json={**bare, "notes": "  "})
@@ -287,6 +337,7 @@ async def test_a_failed_checklist_keeps_the_gate_shut(gate: Gate) -> None:
     await gate.post("arrive")
     await gate.post("rfid", {"epc": TRUCK_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
     await gate.until("CHECKLIST")
 
     rejected = await gate.post("checklist", {"apd_ok": False, "qty_ok": True})  # no APD
@@ -309,6 +360,7 @@ async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
     )
     checklist = await gate.http.post("/api/lanes/IN-1/checklist", json={"apd_ok": True})
     unknown = await gate.http.get("/api/lanes/XX-9")
+    no_preview = await gate.http.get("/api/lanes/XX-9/plate.mjpg")
 
     assert [(lane["id"], lane["direction"]) for lane in lanes] == [("IN-1", "IN"), ("OUT-1", "OUT")]
     assert short.status_code == 422  # an override says why, in at least 10 characters
@@ -318,6 +370,199 @@ async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
         "NOT_AT_CHECKLIST",
     )
     assert (unknown.status_code, unknown.json()["detail"]["reason"]) == (404, "UNKNOWN_LANE")
+    assert (no_preview.status_code, no_preview.json()["detail"]["reason"]) == (404, "UNKNOWN_LANE")
+
+
+async def test_the_document_route_refuses_bad_input_and_a_lane_not_waiting_for_it(
+    gate: Gate,
+) -> None:
+    async def send(body: dict[str, Any]) -> tuple[int, Any]:
+        r = await gate.http.post(
+            "/api/lanes/IN-1/document", json=body, headers={"x-staff-id": str(STAFF)}
+        )
+        return r.status_code, r.json()["detail"]["reason"]
+
+    idle = await send({"type": "SPA", "number": "SPA-2026-000123"})
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.until("DOC_CHECK")
+
+    assert idle == (409, "NOT_AT_DOC_CHECK")
+    assert await send({"type": "DO", "number": "SPA-2026-000123"}) == (400, "BAD_TYPE")
+    assert await send({"type": "SPA", "number": "   "}) == (400, "BAD_NUMBER")
+    assert await send({"type": "SPA", "number": "X" * 51}) == (400, "BAD_NUMBER")
+    still = (await gate.http.get("/api/lanes/IN-1")).json()
+    assert still["state"] == "DOC_CHECK"  # the refusals changed nothing
+
+
+async def test_a_lo_taken_by_one_truck_holds_the_next_that_types_it(gate: Gate) -> None:
+    await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})  # LO now IN_USE
+
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    held = await gate.paper(TRUCK_TAG)
+
+    assert (held["state"], held["hold"], held["can_allow"]) == ("HOLD", "DOC_USED", True)
+
+
+async def test_a_number_nobody_issued_holds_and_a_reasoned_allow_goes_on(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    held = await gate.paper(SKID_TAG, "SPA-0000")
+    allowed = await gate.post("override", {"action": "allow", "reason": "nomor SPA salah ketik"})
+
+    assert (held["hold"], held["document"]) == ("DOC_NOT_FOUND", None)
+    assert allowed["state"] in ("FACE_CHECK", "CHECKLIST") and allowed["document"] is None
+
+
+async def test_a_typo_holds_and_the_right_number_typed_again_goes_on(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    typo = await gate.paper(SKID_TAG, "SPA-2026-00123")
+    nothing = await gate.http.post("/api/lanes/IN-1/document")  # no body, no staff
+    again = await gate.type_number("SPA", "SPA-2026-000123")
+    lane = await gate.until("CHECKLIST")
+    await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
+    await gate.post("leave")
+
+    assert (typo["state"], typo["hold"]) == ("HOLD", "DOC_NOT_FOUND")
+    assert nothing.status_code == 422
+    assert (again["hold"], again["document"]["number"]) == (None, "SPA-2026-000123")
+    assert lane["document"]["number"] == "SPA-2026-000123"
+    async with gate.db() as s:
+        visit = await s.scalar(select(m.Visit))
+        doc = await s.get(m.Document, visit.document_id) if visit else None
+    assert doc is not None and doc.status == "IN_USE"
+
+
+async def test_the_lane_that_loses_the_race_for_a_document_is_held_on_it(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    async with gate.db() as s, s.begin():  # another lane opened its gate on the same SPA
+        doc = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+        assert doc is not None
+        doc.status = "IN_USE"
+
+    held = await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
+    allowed = await gate.post("override", {"action": "allow", "reason": "SPA dicek ke kantor"})
+
+    assert (held["state"], held["hold"], held["document"], held["barrier"]) == (
+        "HOLD",
+        "DOC_USED",
+        None,
+        "closed",
+    )
+    assert (allowed["state"], allowed["document"], allowed["barrier"]) == ("PASSING", None, "open")
+    async with gate.db() as s:
+        visit = await s.scalar(select(m.Visit))
+    assert visit is not None and visit.document_id is None
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"status": "CANCELLED"}, "DOC_CANCELLED"),  # the cloud cancelled it meanwhile
+        ({"valid_to": SEED_DAY - timedelta(days=1)}, "DOC_EXPIRED"),  # ran out during the checklist
+    ],
+)
+async def test_a_document_that_went_bad_before_the_gate_opened_holds_the_lane_on_it(
+    gate: Gate, change: dict[str, Any], code: str
+) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    async with gate.db() as s, s.begin():
+        doc = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+        assert doc is not None
+        for name, value in change.items():
+            setattr(doc, name, value)
+
+    held = await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
+
+    assert (held["state"], held["hold"], held["document"], held["barrier"]) == (
+        "HOLD",
+        code,
+        None,
+        "closed",
+    )
+    async with gate.db() as s:
+        assert await s.scalar(select(m.Visit)) is None
+        doc = await s.scalar(select(m.Document).where(m.Document.number == "SPA-2026-000123"))
+    assert doc is not None and doc.status != "IN_USE"  # not taken by this lane
+
+
+async def test_only_the_step_the_number_caused_carries_who_typed_it(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)  # no driver enrolled: NO_ENROLLED_CREW follows in the same event
+    await gate.until("CHECKLIST")
+
+    async with gate.db() as s:
+        steps = await s.scalars(
+            select(m.GateEvent.payload)
+            .where(m.GateEvent.type == "STATE_CHANGE")
+            .order_by(m.GateEvent.ts)
+        )
+        payloads = list(steps)
+    assert [p["to"] for p in payloads if "typed" in p] == ["FACE_CHECK"]
+    assert [p["to"] for p in payloads][-2:] == ["FACE_CHECK", "CHECKLIST"]
+
+
+async def test_a_truck_typed_in_and_out_leaves_its_lo_consumed(gate: Gate) -> None:
+    visit_id = await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})
+    async with gate.db() as s:
+        lo = await s.scalar(select(m.Document).where(m.Document.number == "LO-2026-000456"))
+        assert lo is not None
+        assert lo.status == "IN_USE"
+
+    await at_out(gate, TRUCK_TAG, "D 8123 ABC", "HOLD")
+    samples = [{"weight_kg": 8.1, "leak_ok": True}]
+    await record(
+        gate,
+        m.QcSampling(
+            visit_id=visit_id, samples=samples, agent_rep_name="Budi", signature_ref="s/qc.png"
+        ),
+    )
+    await gate.post("recheck", lane="OUT-1")
+    passing = await gate.post("exit-qty", {"qty": 560}, lane="OUT-1")  # the LO's cylinders
+    await gate.post("leave", lane="OUT-1")
+
+    assert passing["state"] == "PASSING"
+    async with gate.db() as s:
+        lo = await s.scalar(select(m.Document).where(m.Document.number == "LO-2026-000456"))
+        visit = await s.get(m.Visit, visit_id)
+    assert lo is not None and visit is not None
+    assert (lo.status, visit.state) == ("CONSUMED", "COMPLETED")
+
+
+async def test_who_typed_the_number_is_in_the_logbook_step_it_caused(gate: Gate) -> None:
+    user = await _gate_keeper(gate)
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.until("DOC_CHECK")
+    await gate.type_number("SPA", "SPA-2026-000123", staff=user.id)
+
+    async with gate.db() as s:
+        steps = await s.scalars(
+            select(m.GateEvent.payload)
+            .where(m.GateEvent.type == "STATE_CHANGE")
+            .order_by(m.GateEvent.ts)
+        )
+        typed = [p["typed"] for p in steps if "typed" in p]
+    assert len(typed) == 1
+    assert (typed[0]["staff_id"], typed[0]["user_code"]) == (str(user.id), "GK-001")
+    assert typed[0]["number"] == "SPA-2026-000123" and typed[0]["document_id"] is not None
 
 
 # --- lane OUT: what happened inside, then the Good Received / Good Issue -------------------------
@@ -339,6 +584,7 @@ async def through_in(gate: Gate, tag: str, plate: str, checks: dict[str, bool]) 
     await gate.post("arrive")
     await gate.post("rfid", {"epc": tag})
     await gate.post("plate", {"plate": plate})
+    await gate.paper(tag)
     await gate.until("CHECKLIST")
     await gate.post("checklist", {"apd_ok": True, **checks, "notes": NOTE})
     await gate.post("leave")

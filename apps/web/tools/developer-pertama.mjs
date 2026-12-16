@@ -14,12 +14,21 @@ const NAME_MIN = 3;
 const NAME_MAX = 100;
 const DIGITS = 3;
 const DEVELOPER = "DEVELOPER";
+const UNSAFE_NAME = /[<>\p{Cc}\p{Zl}\p{Zp}\p{Cs}]/u; // server/text.ts CLOUD_UNSAFE: the cloud refuses these in a name
 
-/** @param {pg.Pool} pool @param {string} nama @param {string} pin @returns {Promise<{ code: string }>} the new Developer's code */
-export async function buatDeveloper(pool, nama, pin) {
+/** @param {string} nama @returns {string} the name as the staff page would take it, else an Error */
+function checkedName(nama) {
   const name = nama.trim();
   if (name.length < NAME_MIN || name.length > NAME_MAX)
     throw new Error(`Nama harus ${NAME_MIN} sampai ${NAME_MAX} karakter.`);
+  if (UNSAFE_NAME.test(name))
+    throw new Error("Nama tidak boleh berisi < >, tab, baris baru, atau karakter kontrol.");
+  return name;
+}
+
+/** @param {pg.Pool} pool @param {string} nama @param {string} pin @returns {Promise<{ code: string }>} the new Developer's code */
+export async function buatDeveloper(pool, nama, pin) {
+  const name = checkedName(nama);
   if (!PIN.test(pin)) throw new Error("PIN harus 4 sampai 8 angka.");
   const pinHash = await hash(pin);
   const tx = await pool.connect();

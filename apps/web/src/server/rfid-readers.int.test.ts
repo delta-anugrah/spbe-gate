@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "./db";
-import { createReader, deleteReader, rfidSetup, updateReader } from "./rfid-readers";
+import { createReader, deleteReader, readerIn, rfidSetup, updateReader } from "./rfid-readers";
 import { newStaff, refusal, unique } from "./testing";
 
 afterAll(() => db().end());
@@ -56,5 +56,10 @@ describe("Reader RFID (rfid_readers, rfid_antennas)", () => {
       404,
       "RFID_READER_NOT_FOUND",
     ]);
+  });
+
+  it("refuses a reader with no antenna: it would never move the gate", () => {
+    expect(readerIn.safeParse({ ...reader("Gate", null), antennas: [] }).success).toBe(false);
+    expect(readerIn.safeParse(reader("Gate", null)).success).toBe(true);
   });
 });

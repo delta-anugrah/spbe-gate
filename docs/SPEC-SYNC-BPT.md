@@ -75,6 +75,24 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
   `induk-tidak-ada` and `langkah-penuh` no longer occur. The cloud shows per visit: plate, company, driver, gate in,
   gate out, duration, state.
 
+- 2026-12-15 (SPA/LO from the cloud, bpt §4.8/§4.8a wins on any difference): `dokumen` also carries the optional
+  `source` (CLOUD|GATE), `created_by_name`, `reason`, `cloud_checked`. The downlink is the PC's local serah
+  `POST /v1/inbox/documents` (same bearer as `/v1/outbox/*`, body cap 2 MB), body
+  `{"dokumen": [item...], "waktu_server": iso}`; an item is the `dokumen` data plus `conflict` and up to 20
+  `riwayat` rows `{id, at, by_name, origin, reason, changes: [{field, lama, baru}]}`. Answer `200 {"diterima": N}`
+  with N the items received (a re-applied page answers the same N); `400` only for a bad envelope (not an object, `dokumen` not a list or over 500, `waktu_server` missing or bad;
+  nothing written; an invalid single item, or one with a NUL character, is skipped and logged by id and field
+  names, still counted in N, so it never blocks the pull), `413` over
+  2 MB; `503 INBOX_RETRY` a database race (the page is rolled back, the agent retries). Per item: unknown id
+  inserted; known id changes only when `updated_at` is strictly newer; a stored IN_USE or CONSUMED row keeps every
+  field (only its history and `conflict` follow the cloud); status rank OPEN < CANCELLED < IN_USE < CONSUMED as the
+  cloud's (contract 4.8): a status is never lowered (a pulled OPEN never reopens a CANCELLED row) and a higher one
+  wins even on an older item (only the status moves); a live number clash flags the local GATE row `conflict`
+  or makes the CLOUD-made item the conflict. The flagged row's update is queued, but the `documents` payload has no
+  `conflict` field: the cloud sees only a newer row and flags clashes itself (`spbe.tandai_bentrok`, by
+  `nomor_kunci` across SPBEs). Pulled writes queue no outbox row. A company the PC does not know yet is stored as a
+  stub dated 2000-01-01 (never queued by `outbox_isi_awal`, overwritten by the real master row).
+
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`, `driver_name`; `override` `lane_code`, `plate`, `user_code`; `kendaraan`/`dokumen`
 `company_code`, `company_name` (`dokumen` also `plate`).

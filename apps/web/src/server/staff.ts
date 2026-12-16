@@ -4,7 +4,7 @@ import type { Me, Staff } from "../lib/api";
 import type { Queryable } from "./db";
 import { gateSwitches } from "./gate-settings";
 import { disabledFeatures } from "./page-settings";
-import { grantsOf } from "./permissions";
+import { actionsOf, grantsOf } from "./permissions";
 import { siteLabel } from "./site";
 
 export const STAFF_FIELDS = "id, code, name, role";
@@ -28,6 +28,7 @@ export async function findProfile(q: Queryable, id: string): Promise<Me | null> 
     ...staff,
     roleName,
     grants,
+    actions: await actionsOf(q, staff.role),
     disabled,
     switches: await gateSwitches(q),
     site: await siteLabel(q),

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { Level } from "../lib/features";
 import { db } from "./db";
+import { parse } from "./http";
 import { signIn } from "./sign-in";
 import { findStaff } from "./staff";
 import {
@@ -12,6 +13,7 @@ import {
   deactivateStaff,
   listStaff,
   setPin,
+  staffIn,
 } from "./staff-admin";
 import { createRole, deleteRole, saveMatrix } from "./roles";
 import { newStaff, refusal, unique } from "./testing";
@@ -66,6 +68,16 @@ afterAll(async () => {
 });
 
 describe("staff", () => {
+  it("refuses a name the cloud would refuse as created_by_name / edited_by_name", () => {
+    const unsafe = (name: string) => () => parse(staffIn, { ...gateKeeper(), name });
+    const lineSeps = [0x2028, 0x2029].map((c) => `Budi${String.fromCharCode(c)}X`);
+    const refused = ["A<b>", "Budi > Andi", "Budi\u0007 Santoso", "Budi\nSantoso", "Budi\u0085X"];
+    for (const name of [...refused, ...lineSeps, "Budi \ud800X"])
+      expect(unsafe(name)).toThrow(expect.objectContaining({ reason: "UNSAFE_TEXT" }));
+    for (const name of ["Budi Santoso", "Ujang Ma'ruf & Co", "D\"Angelo `Sa'id`", "Budi \u{1F600}"])
+      expect(parse(staffIn, { ...gateKeeper(), name }).name).toBe(name);
+  });
+
   it("gives a new staff the next code of its role, and it signs in with its PIN", async () => {
     const boss = await newStaff("SITE_SUPERVISOR", PIN);
     const first = await createStaff(db(), boss.id, gateKeeper());

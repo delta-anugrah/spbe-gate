@@ -2,9 +2,8 @@
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
@@ -105,23 +104,24 @@ async def vehicle_by_plate_key(
     return await s.scalar(q)
 
 
-async def active_documents(
-    s: AsyncSession, *, site_id: uuid.UUID, vehicle: Vehicle, now: datetime
-) -> list[Document]:
-    """OPEN documents valid now, earliest first: the vehicle's SPA (skid tank, RECEIVING) or its
-    agent's LO (agent truck, DISPATCH)."""
-    q = select(Document).where(
-        Document.site_id == site_id,
-        Document.status == "OPEN",
-        Document.valid_from <= now,
-        Document.valid_to >= now,
-        Document.deleted_at.is_(None),
+async def document_by_number(
+    s: AsyncSession, type_: str, number: str, *, lock: bool = False
+) -> Document | None:
+    """The live document a typed number names (migration 0013's key: spaces folded, case folded).
+    The unconflicted live one wins, then a live conflict row (the gate keeper must see the clash),
+    then a cancelled one (so the gate can say so). `lock`: FOR UPDATE, so two lanes binding one
+    number take turns."""
+    key = func.documents_number_key(type_, number)
+    cancelled = Document.status == "CANCELLED"
+    rank = case(  # smaller wins
+        (~Document.conflict & ~cancelled, 0),
+        (Document.conflict & ~cancelled, 1),
+        (~Document.conflict, 2),
+        else_=3,
     )
-    if vehicle.type == "SKID_TANK":
-        q = q.where(Document.type == "SPA", Document.vehicle_id == vehicle.id)
-    else:
-        q = q.where(Document.type == "LO", Document.company_id == vehicle.company_id)
-    return list(await s.scalars(q.order_by(Document.valid_from)))
+    q = select(Document).where(Document.number_key == key, Document.deleted_at.is_(None))
+    q = q.order_by(rank, Document.valid_from.desc(), Document.id).limit(1)
+    return await s.scalar(q.with_for_update() if lock else q)
 
 
 async def candidate_crews(s: AsyncSession, *, vehicle: Vehicle) -> list[Crew]:

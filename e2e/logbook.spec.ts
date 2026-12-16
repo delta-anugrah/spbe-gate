@@ -3,6 +3,9 @@ import { TEXT } from "./i18n.ts";
 import { type Account, signIn } from "./session.ts";
 
 const L = TEXT.logbook;
+// a 1x1 JPEG
+const JPEG =
+  "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
 const IN_AT = "2026-12-14T01:00:00Z"; // 08.00 WIB
 const OUT_AT = "2026-12-14T02:30:00Z"; // 09.30 WIB
 
@@ -87,6 +90,12 @@ test("the logbook shows one row per visit and the passes that did not get in apa
       const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop() ?? "");
       return route.fulfill({ json: STEPS[id] ?? [] });
     },
+  );
+
+  // the evidence photos are the edge's too: a tiny JPEG stands in for each one
+  await page.route(
+    (url) => /^\/api\/lanes\/[^/]+\/photo\//.test(url.pathname),
+    (route) => route.fulfill({ contentType: "image/jpeg", body: Buffer.from(JPEG, "base64") }),
   );
 
   await signIn(page, (await made.json()) as Account, "/logbook");

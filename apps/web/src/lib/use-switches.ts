@@ -43,6 +43,11 @@ export function useMe(): Me | null {
   return me;
 }
 
+/** The site's time zone (sites.timezone), which date fields count whole days in; null until known or before activation. */
+export function useSiteZone(): string | null {
+  return useMe()?.site?.timezone ?? null;
+}
+
 /** The Setelan Gate switches; null until known, so a switched column stays hidden meanwhile. */
 export function useSwitches(): GateSwitches | null {
   return useMe()?.switches ?? null;

@@ -83,12 +83,18 @@ class ExitQty(_Strict):
     qty: float | None = None
 
 
+class DocumentStep(_Strict):
+    type: Literal["SPA", "LO"]
+    number: str  # as the gate keeper types it
+
+
 class Step(_Strict):
     at: float = Field(ge=0)  # seconds from the start
     loop: Literal["occupied", "clear"] | None = None
     rfid: Rfid | None = None
     anpr: Anpr | None = None
     face: Face | None = None
+    document: DocumentStep | None = Field(None, alias="tablet.document")
     checklist: ChecklistStep | None = Field(None, alias="tablet.checklist")
     override: OverrideStep | None = Field(None, alias="tablet.override")
     exit_qty: ExitQty | None = Field(None, alias="tablet.exit_qty")
@@ -137,6 +143,7 @@ class Expect(_Strict):
     outcome: str | None = None  # of the lane's last attempt
     transaction: TransactionSeen | None = None
     alerts: list[str] | None = None  # the alert codes on the lane, in order
+    document_status: str | None = None  # of the visit's document (null: none)
 
 
 class Scenario(_Strict):
@@ -169,6 +176,7 @@ class Outcome:
     outcome: str | None
     transaction: TransactionSeen | None
     alerts: list[str]
+    document_status: str | None
 
 
 Played = Callable[[Path], Awaitable[tuple[Scenario, Outcome]]]
@@ -274,6 +282,8 @@ class _Run:
             )
         elif step.face is not None:
             bus.publish(lane.id, FACE, await self._face(step.face, controller))
+        elif step.document is not None:
+            await controller.document(step.document.type, step.document.number)
         elif step.checklist is not None:
             c = step.checklist
             await controller.checklist(
@@ -369,8 +379,17 @@ async def _given(sc: Scenario, sessions: Sessions, cfg: Settings) -> uuid.UUID |
         vehicle = await s.scalar(select(m.Vehicle).where(m.Vehicle.plate_display == inside.plate))
         if site is None or lane is None or vehicle is None:
             raise ValueError(f"{sc.name}: {inside.plate} or the site is not in the seed")
-        docs = await repo.active_documents(s, site_id=site.id, vehicle=vehicle, now=sc.start)
-        doc = docs[0] if docs else None
+        doc = await s.scalar(  # the seed's open SPA (skid tank) or its agent's LO
+            select(m.Document).where(
+                m.Document.status == "OPEN",
+                m.Document.valid_from <= sc.start,
+                m.Document.valid_to >= sc.start,
+                m.Document.deleted_at.is_(None),
+                m.Document.vehicle_id == vehicle.id
+                if vehicle.type == "SKID_TANK"
+                else m.Document.company_id == vehicle.company_id,
+            )
+        )
         came = m.Attempt(
             lane_id=lane.id,
             started_at=sc.start,
@@ -430,9 +449,10 @@ async def _outcome(run: _Run, given: uuid.UUID | None) -> Outcome:
             .limit(1)
         )
         visit = await _visit(s, attempt, given)
-        tx = None
+        tx, doc = None, None
         if visit is not None:
             tx = await s.scalar(select(m.Transaction).where(m.Transaction.visit_id == visit.id))
+            doc = await s.get(m.Document, visit.document_id) if visit.document_id else None
         holds = await _holds(s, attempt)
     flags = attempt.flags if attempt and attempt.ended_at else list(controller.machine.flags)
     return Outcome(
@@ -444,6 +464,7 @@ async def _outcome(run: _Run, given: uuid.UUID | None) -> Outcome:
         outcome=attempt.outcome if attempt else None,
         transaction=_seen(tx) if tx else None,
         alerts=[a.code for a in run.alerts],
+        document_status=doc.status if doc else None,
     )
 
 
