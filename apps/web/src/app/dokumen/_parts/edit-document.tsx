@@ -18,22 +18,23 @@ import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 
 import { ReasonField } from "./add-document";
-import { clearReason } from "./document-form";
+import { clearReason, useSiteDays } from "./document-form";
 
-const WIB_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }); // YYYY-MM-DD
+type Days = ReturnType<typeof useSiteDays>;
 
-/** What the dialog changed, nothing else: the server refuses an edit that changes nothing. */
+/** What the dialog changed, nothing else (whole days on the site's clock): the server refuses an edit that changes nothing. */
 function changesOf(
   d: Document,
-  v: { company: string; plate: string; qty: string; from: string; to: string },
+  v: { company: string; plate: string; qty: string },
+  days: Days,
 ): Omit<DocumentChanges, "reason"> {
   const out: Omit<DocumentChanges, "reason"> = {};
   if (d.type !== "SPA" && v.company !== d.company_code) out.company_code = v.company;
   if (v.plate !== (d.vehicle_plate ?? "")) out.vehicle_plate = v.plate === "" ? null : v.plate;
   if (Number(v.qty) !== d.qty) out.qty = Number(v.qty);
-  if (v.from !== WIB_DAY.format(new Date(d.valid_from)))
-    out.valid_from = `${v.from}T00:00:00+07:00`;
-  if (v.to !== WIB_DAY.format(new Date(d.valid_to))) out.valid_to = `${v.to}T23:59:59+07:00`;
+  const [from, to] = days.span();
+  if (days.from !== days.stored.from) out.valid_from = from;
+  if (days.to !== days.stored.to) out.valid_to = to;
   return out;
 }
 
@@ -52,12 +53,10 @@ function useEditForm(d: Document) {
   const [company, setCompany] = useState(d.company_code);
   const [plate, setPlate] = useState(d.vehicle_plate ?? "");
   const [qty, setQty] = useState(String(d.qty));
-  const [from, setFrom] = useState(WIB_DAY.format(new Date(d.valid_from)));
-  const [to, setTo] = useState(WIB_DAY.format(new Date(d.valid_to)));
+  const days = useSiteDays(d.valid_from, d.valid_to); // as stored until typed
   const [reason, setReason] = useState("");
-  const changes = changesOf(d, { company, plate, qty, from, to });
-  const ready =
-    Object.keys(changes).length > 0 && Number(qty) > 0 && to >= from && clearReason(reason);
+  const changes = days.valid ? changesOf(d, { company, plate, qty }, days) : {};
+  const ready = Object.keys(changes).length > 0 && Number(qty) > 0 && clearReason(reason);
   return {
     company,
     setCompany,
@@ -65,10 +64,10 @@ function useEditForm(d: Document) {
     setPlate,
     qty,
     setQty,
-    from,
-    setFrom,
-    to,
-    setTo,
+    from: days.from,
+    setFrom: days.setFrom,
+    to: days.to,
+    setTo: days.setTo,
     reason,
     setReason,
     changes,
@@ -126,7 +125,7 @@ function EditOwner(props: { d: Document; f: EditForm; companies: Company[]; vehi
   );
 }
 
-/** How much and from when to when, whole days in WIB. */
+/** How much and from when to when, whole days on the site's clock. */
 function EditTerms({ f }: { f: EditForm }) {
   const t = useTranslations("documents");
   return (
@@ -214,7 +213,7 @@ export function HistoryDialog({ d, onClose }: { d: Document; onClose: () => void
       {entries?.length === 0 && <p className="muted">{t("historyEmpty")}</p>}
       <ul className="modal-list history">
         {entries?.map((e) => (
-          <li key={`${e.at}-${e.by_name}`}>
+          <li key={e.id}>
             <p>
               <strong>{e.by_name}</strong> · {DAY.format(new Date(e.at))} {timeOf(e.at)}{" "}
               <span className={e.origin === "GATE" ? "tag warn" : "tag"}>

@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { companyIn, createCompany, deleteCompany, renameCompany } from "./companies";
 import { licenseIn, setLicense } from "./crews";
 import { db } from "./db";
-import { cancelDocument, createDocument, documentIn } from "./documents";
+import { cancelDocument } from "./document-edits";
+import { createDocument, documentIn } from "./documents";
 import { parse } from "./http";
 import { newCrew, newStaff, nowIso, passIn, refusal, testPlates, unique } from "./testing";
 import { createVehicle, deleteVehicle, setDetails } from "./vehicles";
@@ -96,7 +97,7 @@ describe("one outbox row per web write", () => {
       { ...doc(`SPA-${unique()}`), vehicle_plate: vehicle.plate },
       { staff: by, plates: testPlates, check: offline },
     );
-    await cancelDocument(db(), created.id, by);
+    await cancelDocument(db(), created.id, { reason: "Order dibatalkan agen" }, by);
     const rows = await outboxOf(created.id);
 
     expect(kinds(rows)).toEqual(["documents", "documents"]);

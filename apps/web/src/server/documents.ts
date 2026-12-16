@@ -14,15 +14,13 @@ import {
   clearReason,
   type GateHand,
   ownerOf,
-  refuseNotOpen,
   staffName,
-  stored,
   usableVehicle,
 } from "./document-rules";
 import { HTTP, Problem } from "./http";
 import { audit } from "./roles";
 import { theSite } from "./site";
-import { safeText } from "./text";
+import { cloudText } from "./text";
 
 export type { CloudCheck, GateHand } from "./document-rules";
 
@@ -32,10 +30,8 @@ const QTY_MAX = 99_999_999_999.999; // numeric(14,3), as the cloud keeps it
 const QTY_SCALE = 1000;
 const ROUNDING = 1e-6; // what float arithmetic leaves of a value with 3 decimals
 const UNIQUE_VIOLATION = "23505";
-const CONTROL = /\p{Cc}/u; // the cloud refuses control characters in any text (teks-tidak-aman)
 
-/** Text the gate stores and sends up: no HTML characters, no control characters. */
-const clean = (s: z.ZodString) => safeText(s).refine((t) => !CONTROL.test(t), "UNSAFE_TEXT");
+const clean = cloudText;
 const qty = z
   .number()
   .positive()
@@ -67,6 +63,10 @@ export const editIn = z.object({
   valid_to: instant.optional(),
 });
 export type EditIn = z.infer<typeof editIn>;
+
+/** Cancelling at the gate needs a reason too: it goes up as edit_reason and into the history. */
+export const cancelIn = z.object({ reason });
+export type CancelIn = z.infer<typeof cancelIn>;
 
 const LIST = `
   SELECT d.id, d.type, d.number, c.code AS company_code, c.name AS company_name,
@@ -117,18 +117,14 @@ async function refuseTaken(q: Queryable, type: string, number: string, hand: Gat
   return cloud.online;
 }
 
-/**
- * An SPA/LO made at the gate by hand (the cloud issues them; this is for paper the cloud does not have yet), with
- * who and why. The number must be free here and, when the cloud answers, at every SPBE; offline it is saved
- * unchecked (cloud_checked false) and the cloud marks a clash (Bentrok) when it arrives.
- */
+/** An SPA/LO made at the gate by hand, with who and why; its number free here and at every SPBE the cloud answers for (offline: saved unchecked, the cloud flags a clash later). */
 export async function createDocument(
   pool: Pool,
   input: DocumentIn,
   hand: GateHand,
 ): Promise<Document> {
   const why = clearReason(input.reason);
-  checkTerms(input);
+  checkTerms(input, (await theSite(pool)).timezone);
   const number = input.number.toUpperCase(); // as printed on the document
   const vehicle = await usableVehicle(pool, hand.plates, input.vehicle_plate);
   const owner = await ownerOf(pool, input.type, input.company_code, vehicle);
@@ -149,17 +145,6 @@ export async function createDocument(
     if (takenHere(error)) throw new Problem(HTTP.CONFLICT, "DOCUMENT_TAKEN"); // made meanwhile (the cloud check waits)
     throw error;
   }
-  return oneDocument(pool, id);
-}
-
-/** An OPEN document taken back (entered wrong, order cancelled): the gate no longer accepts it; who did it is audited. */
-export async function cancelDocument(pool: Pool, id: string, staff: string): Promise<Document> {
-  await inTx(pool, async (tx) => {
-    await refuseNotOpen(tx, await stored(tx, id));
-    const cancel = "UPDATE documents SET status = 'CANCELLED', updated_at = now() WHERE id = $1";
-    await tx.query(cancel, [id]);
-    await audit(tx, staff, "DOCUMENT_CANCEL", { id });
-  });
   return oneDocument(pool, id);
 }
 

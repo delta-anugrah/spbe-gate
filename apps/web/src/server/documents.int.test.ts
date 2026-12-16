@@ -3,15 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { CekDokumen } from "./agen";
 import { db } from "./db";
-import { documentHistory, editDocument } from "./document-edits";
-import {
-  cancelDocument,
-  createDocument,
-  type DocumentIn,
-  type EditIn,
-  listDocuments,
-  pulledAt,
-} from "./documents";
+import { cancelDocument, documentHistory, editDocument } from "./document-edits";
+import { createDocument, type DocumentIn, type EditIn, listDocuments } from "./documents";
 import { Problem } from "./http";
 import { newStaff, passIn, refusal, testPlates, unique } from "./testing";
 import { createVehicle } from "./vehicles";
@@ -24,6 +17,7 @@ const valid = {
   valid_from: new Date(now - DAY_MS).toISOString(),
   valid_to: new Date(now + DAY_MS).toISOString(),
 };
+const before = new Date(now - 2 * DAY_MS).toISOString(); // ends before valid_from
 let skidTank = "";
 let truck = "";
 let staff = { id: "", name: "" };
@@ -62,6 +56,11 @@ const make = (input: DocumentIn, check = offline) =>
   createDocument(db(), input, { staff: staff.id, plates: testPlates, check });
 const edit = (id: string, input: EditIn) =>
   editDocument(db(), id, input, { staff: staff.id, plates: testPlates });
+const CANCEL_REASON = "Nomor salah ketik di gate";
+const cancel = (id: string, reason = CANCEL_REASON) =>
+  cancelDocument(db(), id, { reason }, staff.id);
+const fromCloud = (id: string) =>
+  db().query("UPDATE documents SET source = 'CLOUD' WHERE id = $1", [id]);
 
 async function rowsWithNumber(type: string, number: string): Promise<number> {
   const sql =
@@ -162,6 +161,15 @@ describe("documents made at the gate", () => {
     for (const [input, expected] of cases) expect(await refusal(make(input))).toEqual(expected);
   });
 
+  it("judges the validity on the site's clock (WIB): one instant is fine, 2100 WIB is not", async () => {
+    const at = valid.valid_from;
+    expect((await make(spa({ valid_from: at, valid_to: at }))).status).toBe("OPEN"); // the cloud allows it
+    // 2099-12-31 18:00 UTC is 2100-01-01 01:00 WIB; 2000-12-31 18:00 UTC is 2001-01-01 01:00 WIB
+    const late = spa({ valid_to: "2099-12-31T18:00:00Z" });
+    expect(await refusal(make(late))).toEqual([422, "BAD_VALIDITY"]);
+    expect((await make(spa({ valid_from: "2000-12-31T18:00:00Z" }))).status).toBe("OPEN");
+  });
+
   it("answers a number taken while the cloud was asked with 409 DOCUMENT_TAKEN, not a crash", async () => {
     const input = lo();
     const racing = async (): Promise<CekDokumen> => {
@@ -174,7 +182,7 @@ describe("documents made at the gate", () => {
 
   it("lets a cancelled number be made again", async () => {
     const first = await make(lo());
-    await cancelDocument(db(), first.id, staff.id);
+    await cancel(first.id);
     expect((await make(lo({ number: first.number }))).status).toBe("OPEN");
   });
 });
@@ -182,18 +190,41 @@ describe("documents made at the gate", () => {
 describe("cancel", () => {
   it("cancels an OPEN document once, and records who did", async () => {
     const doc = await make(lo());
-    const cancelled = await cancelDocument(db(), doc.id, staff.id);
+    const cancelled = await cancel(doc.id);
 
     expect(cancelled.status).toBe("CANCELLED");
     expect(await audits("DOCUMENT_CANCEL", doc.id)).toEqual([{ by: staff.id }]);
-    expect(await refusal(cancelDocument(db(), doc.id, staff.id))).toEqual([
-      409,
-      "DOCUMENT_CANCELLED",
-    ]);
-    expect(await refusal(cancelDocument(db(), NOBODY, staff.id))).toEqual([
-      404,
-      "DOCUMENT_NOT_FOUND",
-    ]);
+    expect(await refusal(cancel(doc.id))).toEqual([409, "DOCUMENT_CANCELLED"]);
+    expect(await refusal(cancel(NOBODY))).toEqual([404, "DOCUMENT_NOT_FOUND"]);
+  });
+
+  it("needs a clear reason, and keeps it like an edit: row, history, outbox", async () => {
+    const doc = await make(lo());
+    const bare = cancelDocument(db(), doc.id, {}, staff.id);
+    expect(await refusal(bare)).toEqual([400, "REASON_REQUIRED"]);
+    expect(await refusal(cancel(doc.id, "aaaaaaaaaa"))).toEqual([422, "REASON_UNCLEAR"]);
+    const cancelled = await cancel(doc.id);
+
+    expect(cancelled).toMatchObject({ edited_by_name: staff.name, edit_reason: CANCEL_REASON });
+    expect(cancelled.edited_at).not.toBeNull();
+    const [entry] = await documentHistory(db(), doc.id);
+    expect(entry).toMatchObject({
+      by_name: staff.name,
+      origin: "GATE",
+      reason: CANCEL_REASON,
+      changes: [{ field: "Status", lama: "Terbuka", baru: "Dibatalkan" }],
+    });
+    expect(entry?.id).toEqual(expect.any(String));
+    const sql = "SELECT payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq DESC LIMIT 1";
+    const [last] = (await db().query<{ payload: Record<string, unknown> }>(sql, [doc.id])).rows;
+    expect(last?.payload).toMatchObject({ status: "CANCELLED", edit_reason: CANCEL_REASON });
+  });
+
+  it("refuses a document from the cloud: it is cancelled in BPT Auto", async () => {
+    const doc = await make(lo());
+    await fromCloud(doc.id);
+    expect(await refusal(cancel(doc.id))).toEqual([409, "DOCUMENT_CLOUD_CANCEL"]);
+    expect((await listDocuments(db(), [doc.id]))[0]?.status).toBe("OPEN");
   });
 });
 
@@ -219,6 +250,12 @@ describe("edit at the gate", () => {
     expect(await audits("DOCUMENT_EDIT", doc.id)).toEqual([{ by: staff.id }]);
   });
 
+  it("changes a document from the cloud too (only cancelling is the cloud's)", async () => {
+    const doc = await make(lo());
+    await fromCloud(doc.id);
+    expect((await edit(doc.id, { qty: 570, reason: "Jumlah fisik berbeda" })).qty).toBe(570);
+  });
+
   it("moves an LO to one truck of its agent, then back to every truck", async () => {
     const doc = await make(lo());
     const one = await edit(doc.id, { vehicle_plate: truck, reason: "Hanya untuk truk ini" });
@@ -240,9 +277,10 @@ describe("edit at the gate", () => {
       "REASON_UNCLEAR",
     ]);
     expect(await refusal(edit(doc.id, { qty: 600, reason: "" }))).toEqual([400, "REASON_REQUIRED"]);
-    expect(
-      await refusal(edit(doc.id, { valid_to: valid.valid_from, reason: "Mundurkan tanggal" })),
-    ).toEqual([422, "BAD_VALIDITY"]);
+    expect(await refusal(edit(doc.id, { valid_to: before, reason: "Mundurkan tanggal" }))).toEqual([
+      422,
+      "BAD_VALIDITY",
+    ]);
   });
 
   it("refuses an IN_USE document, naming the truck and since when", async () => {
@@ -256,7 +294,7 @@ describe("edit at the gate", () => {
 
     expect((error as Problem).reason).toBe("DOCUMENT_IN_USE");
     expect((error as Problem).extra).toEqual({ plate: pass.plate, since: "10:04" });
-    expect(await refusal(cancelDocument(db(), doc.id, staff.id))).toEqual([409, "DOCUMENT_IN_USE"]);
+    expect(await refusal(cancel(doc.id))).toEqual([409, "DOCUMENT_IN_USE"]);
   });
 
   it("refuses a CONSUMED or CANCELLED document", async () => {
@@ -267,7 +305,7 @@ describe("edit at the gate", () => {
       "DOCUMENT_CONSUMED",
     ]);
     const gone = await make(lo());
-    await cancelDocument(db(), gone.id, staff.id);
+    await cancel(gone.id);
     expect(await refusal(edit(gone.id, { qty: 1, reason: "Salah ketik jumlah" }))).toEqual([
       409,
       "DOCUMENT_CANCELLED",
@@ -288,15 +326,5 @@ describe("edit at the gate", () => {
       edit_reason: "Ditambah sepuluh tabung",
     });
     expect(rows[2]?.payload).not.toHaveProperty("edited_by");
-  });
-});
-
-describe("pulled at", () => {
-  it("is null before the first pull, then the site's wall time", async () => {
-    const set = "UPDATE sync_state SET value = $1 WHERE key = 'docs_pulled_at'";
-    await db().query(set, [""]);
-    expect(await pulledAt(db())).toEqual({ at: null });
-    await db().query(set, ["2026-12-16T03:04:05+00:00"]);
-    expect(await pulledAt(db())).toEqual({ at: "10:04" });
   });
 });

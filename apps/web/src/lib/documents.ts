@@ -27,6 +27,7 @@ export type Document = {
 };
 
 export type DocumentEdit = {
+  id: string; // document_edits.id
   at: string; // UTC ISO-8601
   by_name: string;
   origin: "CLOUD" | "GATE";

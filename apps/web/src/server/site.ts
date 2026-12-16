@@ -16,11 +16,13 @@ export async function theSite(q: Queryable): Promise<Site> {
   return site;
 }
 
-/** The site's code and name for the header; null before the PC is activated (theSite's NO_SITE). */
-export async function siteLabel(q: Queryable): Promise<{ code: string; name: string } | null> {
+/** The site's code and name for the header, and its time zone for the date fields; null before the PC is activated (theSite's NO_SITE). */
+export async function siteLabel(
+  q: Queryable,
+): Promise<{ code: string; name: string; timezone: string } | null> {
   try {
-    const { code, name } = await theSite(q);
-    return { code, name };
+    const { code, name, timezone } = await theSite(q);
+    return { code, name, timezone };
   } catch (e) {
     if (e instanceof Problem && e.reason === "NO_SITE") return null;
     throw e;

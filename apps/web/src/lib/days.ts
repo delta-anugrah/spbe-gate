@@ -50,6 +50,12 @@ export function dayBounds(day: string, timeZone: string): [string, string] {
   return [iso(startOf(day, timeZone)), iso(startOf(next, timeZone))];
 }
 
+/** A document's whole local days `from`..`to` in `timeZone`: from the first instant of `from` to the last second of `to`. */
+export function wholeDays(from: string, to: string, timeZone: string): [string, string] {
+  const end = Date.parse(dayBounds(to, timeZone)[1]) - MS_PER_SECOND;
+  return [dayBounds(from, timeZone)[0], new Date(end).toISOString()];
+}
+
 /** The local wall time (HH:MM, 24-hour) of `instant` in `timeZone`. */
 export function localTime(instant: Date, timeZone: string): string {
   const format = { timeZone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" } as const;

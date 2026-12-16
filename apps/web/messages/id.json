@@ -385,12 +385,13 @@
     "LO_NEEDS_AGENT": "LO harus untuk perusahaan agen",
     "VEHICLE_COMPANY_MISMATCH": "Kendaraan bukan milik perusahaan ini",
     "DOCUMENT_TAKEN": "Nomor dokumen ini sudah ada",
-    "DOCUMENT_TAKEN_CLOUD": "Nomor {type} {number} sudah terdaftar di {spbe_nama} (status {status, select, OPEN {Terbuka} IN_USE {Dipakai} CONSUMED {Selesai} CANCELLED {Dibatalkan} other {tidak diketahui}}). Dokumen tidak dibuat.",
+    "DOCUMENT_TAKEN_CLOUD": "Nomor {type} {number} sudah terdaftar di {spbe_nama} (status {status, select, OPEN {Terbuka} IN_USE {Sedang dipakai} CONSUMED {Selesai} CANCELLED {Dibatalkan} other {tidak diketahui}}). Dokumen tidak dibuat.",
     "DOCUMENT_NOT_FOUND": "Dokumen tidak ditemukan",
     "DOCUMENT_IN_USE": "Dokumen sedang dipakai truk {plate} (masuk {since}). Tunggu truknya keluar.",
     "DOCUMENT_IN_USE_ANY": "Dokumen sedang dipakai truk di dalam SPBE. Tunggu truknya keluar.",
     "DOCUMENT_CONSUMED": "Dokumen sudah selesai dipakai dan tidak bisa diubah",
     "DOCUMENT_CANCELLED": "Dokumen sudah dibatalkan",
+    "DOCUMENT_CLOUD_CANCEL": "Dokumen dari Pertamina hanya bisa dibatalkan di BPT Auto cloud.",
     "REASON_REQUIRED": "Isi alasan dulu",
     "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 10 huruf dengan kata yang bermakna",
     "NO_CHANGE": "Tidak ada yang diubah",
@@ -696,6 +697,7 @@
     "confirmCancel": "Batalkan {type} {number}?",
     "cancelHint": "Dokumen ini tidak bisa dipakai di gate lagi.",
     "cancelConfirm": "Batalkan dokumen",
+    "cancelReason": "Alasan pembatalan",
     "cancelled": "{type} {number} dibatalkan",
     "validityLine": "{from} – {to}",
     "typeShort": {
@@ -707,7 +709,7 @@
     },
     "docStatus": {
       "OPEN": "Terbuka",
-      "IN_USE": "Dipakai",
+      "IN_USE": "Sedang dipakai",
       "CONSUMED": "Selesai",
       "CANCELLED": "Dibatalkan"
     },

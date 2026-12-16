@@ -12,6 +12,7 @@ import { DAY, INT } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
 
+import { REASON_MIN } from "./document-form";
 import { DOC_TONE, docState } from "./document-state";
 
 const COLUMNS = [
@@ -77,13 +78,13 @@ function StatusCell({ d, nowMs }: { d: Document; nowMs: number }) {
   );
 }
 
-/** The row's menu: Riwayat always; Ubah and Batalkan on an open document, for a role holding them. */
+/** The row's menu: Riwayat always; Ubah on an open document, Batalkan on an open one made here (the cloud cancels its own). */
 function useRowItems({ d, can, onCancel, onEdit, onHistory }: RowProps): MenuItem[] {
   const t = useTranslations("documents");
   const open = d.status === "OPEN";
   const items: MenuItem[] = [{ label: t("history"), onSelect: () => onHistory(d) }];
   if (open && can.ubah) items.unshift({ label: t("edit"), onSelect: () => onEdit(d) });
-  if (open && can.batal)
+  if (open && can.batal && d.source === "GATE")
     items.push({ label: t("cancel"), danger: true, onSelect: () => onCancel(d) });
   return items;
 }
@@ -143,21 +144,26 @@ function useCancel(reload: () => Promise<void>, onNotice: (text: string | null) 
   const t = useTranslations("documents");
   const { errorText } = useReasonText();
   const [busy, setBusy] = useState<string | null>(null);
-  const { confirm, modal } = useModal();
+  const { prompt, modal } = useModal();
 
   async function cancel(d: Document) {
     const what = { type: d.type, number: d.number };
-    const ok = await confirm({
+    const reason = await prompt({
       title: t("confirmCancel", what),
       message: t("cancelHint"),
       confirmLabel: t("cancelConfirm"),
       danger: true,
+      input: {
+        label: t("cancelReason"),
+        placeholder: t("reasonPlaceholder", { min: REASON_MIN }),
+        minLength: REASON_MIN,
+      },
     });
-    if (!ok) return;
+    if (reason === null) return;
     setBusy(d.id);
     onNotice(null);
     try {
-      await edge.cancelDocument(d.id);
+      await edge.cancelDocument(d.id, reason.trim());
       onNotice(t("cancelled", what));
       await reload();
     } catch (e) {

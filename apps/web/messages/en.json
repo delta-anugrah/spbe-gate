@@ -391,6 +391,7 @@
     "DOCUMENT_IN_USE_ANY": "The document is in use by a truck inside the SPBE. Wait for the truck to leave.",
     "DOCUMENT_CONSUMED": "The document has been used up and cannot be changed",
     "DOCUMENT_CANCELLED": "The document has been cancelled",
+    "DOCUMENT_CLOUD_CANCEL": "A document from Pertamina can only be cancelled in the BPT Auto cloud.",
     "REASON_REQUIRED": "Fill in the reason first",
     "REASON_UNCLEAR": "The reason is unclear: write at least 10 letters in real words",
     "NO_CHANGE": "Nothing was changed",
@@ -696,6 +697,7 @@
     "confirmCancel": "Cancel {type} {number}?",
     "cancelHint": "This document can no longer be used at the gate.",
     "cancelConfirm": "Cancel document",
+    "cancelReason": "Reason for cancelling",
     "cancelled": "{type} {number} cancelled",
     "validityLine": "{from} – {to}",
     "typeShort": {

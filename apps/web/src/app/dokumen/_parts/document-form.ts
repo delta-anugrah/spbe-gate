@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 import type { Company, DocumentType, Vehicle } from "@/lib/api";
-import { todayWib } from "@/lib/clock";
+import { browserClock } from "@/lib/clock";
+import { localDate, wholeDays } from "@/lib/days";
+import { useSiteZone } from "@/lib/use-switches";
 
 const CYLINDERS = ["LPG_3KG", "LPG_5_5KG", "LPG_12KG", "LPG_50KG"];
 
@@ -52,18 +54,27 @@ export function clearReason(text: string): boolean {
 
 export type FormInitial = Partial<Omit<Picked, "product"> & { number: string }>;
 
-/** Every field filled as the server will take it. */
-function filled(f: { number: string; qty: string; from: string; to: string; reason: string }) {
-  return (
-    f.number.trim() !== "" &&
-    Number(f.qty) > 0 &&
-    f.from !== "" &&
-    f.to >= f.from &&
-    clearReason(f.reason)
-  );
+/** Two date fields in the site's time zone, from the days of `start`/`end` (today when none) until typed; `span` gives them as instants once valid. */
+export function useSiteDays(start?: string, end?: string) {
+  const zone = useSiteZone();
+  const dayOf = (iso?: string) =>
+    zone ? localDate(iso ? new Date(iso) : browserClock.now(), zone) : "";
+  const stored = { from: dayOf(start), to: dayOf(end) };
+  const [fromSet, setFrom] = useState<string | null>(null); // null: not typed yet
+  const [toSet, setTo] = useState<string | null>(null);
+  const from = fromSet ?? stored.from;
+  const to = toSet ?? stored.to;
+  const valid = zone !== null && from !== "" && to >= from;
+  const span = (): [string, string] => (valid && zone ? wholeDays(from, to, zone) : ["", ""]);
+  return { from, to, setFrom, setTo, stored, valid, span };
 }
 
-/** The form's state; the dates start at today, WIB; `initial` prefills it (the gate's truck and typed number). */
+/** Every other field filled as the server will take it. */
+function filled(f: { number: string; qty: string; reason: string }) {
+  return f.number.trim() !== "" && Number(f.qty) > 0 && clearReason(f.reason);
+}
+
+/** The form's state; the dates start at today on the site's clock; `initial` prefills it (the gate's truck and typed number). */
 export function useDocumentForm(
   companies: Company[],
   vehicles: Vehicle[],
@@ -76,12 +87,12 @@ export function useDocumentForm(
   const [plate, setPlate] = useState(start.plate);
   const [product, setProduct] = useState("LPG_BULK");
   const [qty, setQty] = useState("");
-  const [from, setFrom] = useState(() => todayWib());
-  const [to, setTo] = useState(() => todayWib());
+  const days = useSiteDays(); // today on the site's clock
   const [reason, setReason] = useState("");
   const c = choices({ type, companyCode, plate, product }, companies, vehicles);
   const owned = c.spa ? c.vehicle !== undefined : c.company !== "";
-  const ready = owned && filled({ number, qty, from, to, reason });
+  const ready = days.valid && owned && filled({ number, qty, reason });
+  const [validFrom, validTo] = days.span();
   const body = () => ({
     type,
     number,
@@ -89,8 +100,8 @@ export function useDocumentForm(
     ...(c.vehicle ? { vehicle_plate: c.vehicle.plate } : {}),
     qty: Number(qty),
     product: c.product,
-    valid_from: `${from}T00:00:00+07:00`, // whole days, WIB
-    valid_to: `${to}T23:59:59+07:00`,
+    valid_from: validFrom, // whole days on the site's clock
+    valid_to: validTo,
     reason: reason.trim(),
   });
   return {
@@ -103,10 +114,10 @@ export function useDocumentForm(
     setProduct,
     qty,
     setQty,
-    from,
-    setFrom,
-    to,
-    setTo,
+    from: days.from,
+    setFrom: days.setFrom,
+    to: days.to,
+    setTo: days.setTo,
     reason,
     setReason,
     ...c,

@@ -15,6 +15,7 @@ import { actionsOf, DEVELOPER, grantsOf } from "./permissions";
 import { audit, roleCode } from "./roles";
 import { PIN } from "./sign-in";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
+import { cloudText } from "./text";
 
 const NAME_MIN = 3;
 const NAME_MAX = 100;
@@ -26,7 +27,7 @@ const TRIES = 5;
 const TRY_WINDOW_MS = 300_000; // 5 minutes, as at sign-in
 const pinTries = createRateLimiter({ limit: TRIES, windowMs: TRY_WINDOW_MS, clock: systemClock });
 export const staffIn = pinIn.extend({
-  name: z.string().trim().min(NAME_MIN).max(NAME_MAX),
+  name: cloudText(z.string().trim().min(NAME_MIN).max(NAME_MAX)), // goes up as created_by_name
   role: roleCode,
 });
 export const roleChangeIn = z.object({ role: roleCode });

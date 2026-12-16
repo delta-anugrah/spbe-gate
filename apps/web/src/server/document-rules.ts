@@ -2,7 +2,7 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 
-import { localTime } from "../lib/days";
+import { localDate, localTime } from "../lib/days";
 import type { CekDokumen } from "./agen";
 import { companyByCode } from "./companies";
 import type { Queryable } from "./db";
@@ -12,6 +12,7 @@ import type { NormalizePlate, Plate } from "./plates";
 const REASON_MIN = 10; // ck_documents_gate_reason and the cloud's alasan_jelas
 const YEAR_MIN = 2001;
 const YEAR_MAX = 2099;
+const YEAR_DIGITS = 4; // YYYY of YYYY-MM-DD
 export const BULK = "LPG_BULK";
 
 export type CloudCheck = (type: string, number: string) => Promise<CekDokumen>;
@@ -26,6 +27,7 @@ export type Stored = {
   id: string;
   type: string;
   status: string;
+  source: string;
   product: string;
   company_id: string;
   company_code: string;
@@ -38,7 +40,7 @@ export type Stored = {
 };
 
 const STORED = `
-  SELECT d.id, d.type, d.status, d.product, d.company_id, c.code AS company_code,
+  SELECT d.id, d.type, d.status, d.source, d.product, d.company_id, c.code AS company_code,
          c.name AS company_name, d.vehicle_id, v.plate_display AS vehicle_plate, d.qty::float8 AS qty,
          to_json(d.valid_from) #>> '{}' AS valid_from, to_json(d.valid_to) #>> '{}' AS valid_to
   FROM documents d JOIN companies c ON c.id = d.company_id LEFT JOIN vehicles v ON v.id = d.vehicle_id
@@ -53,15 +55,16 @@ export function clearReason(text: string | undefined): string {
   return r;
 }
 
-function year(iso: string): number {
-  return new Date(iso).getUTCFullYear();
+/** The year of `iso` on the site's clock, as the cloud judges it. */
+function year(iso: string, timeZone: string): number {
+  return Number(localDate(new Date(iso), timeZone).slice(0, YEAR_DIGITS));
 }
 
-/** A validity inside 2001..2099 that ends after it starts; an SPA is for bulk LPG, an LO for cylinders. */
-export function checkTerms(input: Terms): void {
-  const years = [year(input.valid_from), year(input.valid_to)];
+/** A validity inside 2001..2099 (site time) that does not end before it starts; an SPA is for bulk LPG, an LO for cylinders. */
+export function checkTerms(input: Terms, timeZone: string): void {
+  const years = [year(input.valid_from, timeZone), year(input.valid_to, timeZone)];
   if (
-    Date.parse(input.valid_to) <= Date.parse(input.valid_from) ||
+    Date.parse(input.valid_to) < Date.parse(input.valid_from) ||
     years.some((y) => y < YEAR_MIN || y > YEAR_MAX)
   )
     throw new Problem(HTTP.UNPROCESSABLE, "BAD_VALIDITY");

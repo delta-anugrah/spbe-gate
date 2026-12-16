@@ -93,6 +93,30 @@ test("the role's account sees only Logbook, and Petugas sends it back", async ({
   await expect(page).toHaveURL(/\/logbook$/);
 });
 
+test("a Developer ticks a Dokumen action for the role, and it stays after a reload", async ({
+  page,
+}) => {
+  const r = role();
+  await signIn(page, developer, "/developer/hak-akses");
+  const name = (feature: string) => fill(TEXT.grantsPage.cell, { feature, role: r.name });
+  const edit = page.getByRole("checkbox", { name: name(TEXT.actions.dokumen.ubah), exact: true });
+  await expect(edit).toBeDisabled(); // no Dokumen level yet
+  await page
+    .getByRole("combobox", { name: name(TEXT.shell.nav.documents), exact: true })
+    .selectOption({ label: TEXT.grantsPage.VIEW });
+  await edit.check();
+  await page.getByRole("button", { name: fill(TEXT.grantsPage.save, { count: 2 }) }).click();
+  await expect(page.getByText(TEXT.grantsPage.saved)).toBeVisible();
+
+  await open(page, "/developer/hak-akses");
+  await expect(edit).toBeChecked();
+  const cancel = page.getByRole("checkbox", {
+    name: name(TEXT.actions.dokumen.batal),
+    exact: true,
+  });
+  await expect(cancel).not.toBeChecked();
+});
+
 test.describe("with the refusal's console error", () => {
   test.use({ allowedConsoleErrors: /status of 409/ });
 

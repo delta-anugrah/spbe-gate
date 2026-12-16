@@ -264,7 +264,8 @@ export const edge = {
   deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),
   documents: () => call<Document[]>("/documents"),
   createDocument: (body: DocumentInput) => call<Document>("/documents", send("POST", body)),
-  cancelDocument: (id: string) => call<Document>(`/documents/${id}/cancel`, { method: "POST" }),
+  cancelDocument: (id: string, reason: string) =>
+    call<Document>(`/documents/${id}/cancel`, send("POST", { reason })),
   editDocument: (id: string, body: DocumentChanges) =>
     call<Document>(`/documents/${id}/edit`, send("POST", body)),
   documentHistory: (id: string) => call<DocumentEdit[]>(`/documents/${id}/history`),
