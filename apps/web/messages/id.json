@@ -415,6 +415,17 @@
     "QTY_MISMATCH": "Jumlah tabung isi tidak sama dengan LO",
     "other": "Ditahan, periksa detail kunjungan"
   },
+  "faults": {
+    "DISCONNECTED": "{device} terputus",
+    "UNREACHABLE": "{device} tidak terhubung",
+    "TIMEOUT": "{device} tidak merespons",
+    "FAILED": "{device} terganggu",
+    "retry": "{text}. Coba lagi.",
+    "devices": {
+      "rfid": "RFID",
+      "barrier": "Palang"
+    }
+  },
   "reasons": {
     "NO_SUCH_BARRIER": "Lajur ini tidak punya palang itu (hanya satu palang)",
     "MATCH": "Cocok",
@@ -437,7 +448,7 @@
     "NO_FACE_CAMERA": "Kamera wajah tidak ditemukan",
     "CAMERA_OFF": "Kamera wajah sedang dimatikan, nyalakan dulu",
     "CAMERA_NOT_SWITCHABLE": "Kamera ini tidak bisa dimatikan",
-    "CAMERA_NEEDS_HTTPS": "Kamera perangkat butuh HTTPS: buka aplikasi lewat https://(alamat PC):8443/ setelah sertifikat dipasang (lihat http://(alamat PC):8009/); laptop dev: izinkan alamat ini di chrome://flags (lihat README)",
+    "CAMERA_NEEDS_HTTPS": "Kamera tidak bisa dibuka dari alamat ini. Hubungi teknisi.",
     "CAMERA_DENIED": "Izin kamera ditolak browser, izinkan kamera untuk situs ini",
     "CAMERA_NOT_FOUND": "Kamera tidak ditemukan di perangkat ini",
     "CAMERA_BUSY": "Kamera sedang dipakai aplikasi lain di perangkat ini",
@@ -453,7 +464,7 @@
     "CAPTURE_BUSY": "Kamera ini sedang mengambil wajah, tunggu sampai selesai",
     "CREW_NOT_FOUND": "Crew tidak ditemukan",
     "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
-    "TEMPLATE_KEY_MISMATCH": "Kunci template wajah tidak cocok (FACE_TEMPLATE_KEY)",
+    "TEMPLATE_KEY_MISMATCH": "Data wajah tidak bisa dibaca. Hubungi teknisi.",
     "INVALID_INPUT": "Isian belum lengkap atau tidak valid",
     "UNSAFE_TEXT": "Teks berisi tanda yang tidak boleh dipakai, misalnya < > atau baris baru.",
     "NOT_SIGNED_IN": "Silakan masuk dulu",
@@ -463,7 +474,7 @@
     "STAFF_NOT_FOUND": "Petugas tidak ditemukan",
     "STAFF_IS_YOU": "Anda tidak bisa menonaktifkan akun sendiri",
     "UNKNOWN_SOURCE": "Sumber kamera/video tidak dikenal",
-    "NO_ANPR_MODELS": "Model ANPR belum ada (jalankan make models)",
+    "NO_ANPR_MODELS": "Pembaca plat belum siap. Hubungi teknisi.",
     "NOT_A_VIDEO": "Sumber ini kamera langsung, tidak bisa dijeda",
     "BAD_PLATE": "Nomor plat tidak sesuai format plat Indonesia",
     "COMPANY_TYPE_MISMATCH": "Jenis tidak cocok dengan perusahaan (skid tank di transportir, truk agen di agen)",
@@ -518,9 +529,9 @@
     "BAD_SIGNATURE": "Tanda tangan tidak terbaca, ulangi",
     "NO_PLATE_IN_PHOTO": "Tidak ada plat yang terbaca di foto ini",
     "NOT_IDENTIFYING": "Lajur sedang tidak mengenali kendaraan (tekan Kendaraan lewat dulu)",
-    "PROCESS_DOWN": "Layanan proses edge (kamera, ANPR, wajah, lajur) tidak bisa dihubungi",
-    "unknown": "Terjadi kesalahan. Coba lagi; bila masih gagal, hubungi tim nexio.",
-    "unreachable": "Edge tidak bisa dihubungi",
+    "PROCESS_DOWN": "Server tidak terhubung. Coba lagi.",
+    "unknown": "Terjadi gangguan. Coba lagi.",
+    "unreachable": "Server tidak terhubung. Coba lagi.",
     "CURRENT_PIN_WRONG": "PIN lama salah",
     "ROLE_PREFIX_TAKEN": "Awalan kode sudah dipakai role lain.",
     "ROLE_NAME_TAKEN": "Nama role sudah dipakai role lain.",
@@ -544,9 +555,9 @@
     "ANPR_CAMERA_NOT_FOUND": "Kamera ANPR tidak ditemukan",
     "LANE_HAS_CAMERA": "Lajur ini sudah punya kamera ANPR",
     "DETECTING": "Mendeteksi...",
-    "NO_LANE": "Lajur tidak ada di config edge",
+    "NO_LANE": "Lajur gate tidak dikenal",
     "NO_RELAY": "Lajur ini memakai IO simulasi, tidak ada relay",
-    "RELAY_FAILED": "Relay gagal: {error}"
+    "RELAY_FAILED": "Palang tidak merespons. Coba lagi."
   },
   "check": {
     "title": "Uji Face ID Driver",
@@ -1259,8 +1270,7 @@
     "status": {
       "connected": "Tersambung",
       "off": "Nonaktif",
-      "starting": "Menyambung…",
-      "error": "Terputus: {error}"
+      "starting": "Menyambung…"
     },
     "antennaTo": "Ant {n} → {to}",
     "liveTitle": "Tag terbaca langsung",

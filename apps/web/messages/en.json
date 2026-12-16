@@ -415,6 +415,17 @@
     "QTY_MISMATCH": "The filled cylinder count differs from the LO",
     "other": "Held, check the visit's details"
   },
+  "faults": {
+    "DISCONNECTED": "{device} disconnected",
+    "UNREACHABLE": "{device} not connected",
+    "TIMEOUT": "{device} not responding",
+    "FAILED": "{device} has a problem",
+    "retry": "{text}. Try again.",
+    "devices": {
+      "rfid": "RFID",
+      "barrier": "Barrier"
+    }
+  },
   "reasons": {
     "NO_SUCH_BARRIER": "This lane has no such barrier (it has one barrier only)",
     "MATCH": "Match",
@@ -437,7 +448,7 @@
     "NO_FACE_CAMERA": "No face camera found",
     "CAMERA_OFF": "The face camera is switched off, switch it on first",
     "CAMERA_NOT_SWITCHABLE": "This camera cannot be switched off",
-    "CAMERA_NEEDS_HTTPS": "The device camera needs HTTPS: open the app at https://(PC address):8443/ once the certificate is installed (see http://(PC address):8009/); a dev laptop: allow this address in chrome://flags (see README)",
+    "CAMERA_NEEDS_HTTPS": "The camera cannot be opened from this address. Contact a technician.",
     "CAMERA_DENIED": "The browser was refused the camera, allow the camera for this site",
     "CAMERA_NOT_FOUND": "No camera found on this device",
     "CAMERA_BUSY": "Another app on this device is using the camera",
@@ -453,7 +464,7 @@
     "CAPTURE_BUSY": "This camera is already taking a face, wait until it is done",
     "CREW_NOT_FOUND": "Crew not found",
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (AMT at a transporter, driver at an agent)",
-    "TEMPLATE_KEY_MISMATCH": "Face template key does not match (FACE_TEMPLATE_KEY)",
+    "TEMPLATE_KEY_MISMATCH": "The face data cannot be read. Contact a technician.",
     "INVALID_INPUT": "Incomplete or invalid input",
     "UNSAFE_TEXT": "Text holds a character that is not allowed, such as < > or a line break.",
     "NOT_SIGNED_IN": "Please sign in first",
@@ -463,7 +474,7 @@
     "STAFF_NOT_FOUND": "Staff member not found",
     "STAFF_IS_YOU": "You cannot switch off your own account",
     "UNKNOWN_SOURCE": "Unknown camera or video source",
-    "NO_ANPR_MODELS": "ANPR models missing (run make models)",
+    "NO_ANPR_MODELS": "The plate reader is not ready. Contact a technician.",
     "NOT_A_VIDEO": "This source is a live camera, it cannot be paused",
     "BAD_PLATE": "The plate does not fit the Indonesian plate format",
     "COMPANY_TYPE_MISMATCH": "Type does not fit the company (skid tank at a transporter, agent truck at an agent)",
@@ -518,9 +529,9 @@
     "BAD_SIGNATURE": "Unreadable signature, sign again",
     "NO_PLATE_IN_PHOTO": "No plate could be read in this photo",
     "NOT_IDENTIFYING": "The lane is not identifying a vehicle (press Vehicle passed first)",
-    "PROCESS_DOWN": "The edge's processing service (cameras, ANPR, face, lanes) cannot be reached",
-    "unknown": "Something went wrong. Try again; if it still fails, contact the nexio team.",
-    "unreachable": "The edge cannot be reached",
+    "PROCESS_DOWN": "The server is not connected. Try again.",
+    "unknown": "Something went wrong. Try again.",
+    "unreachable": "The server is not connected. Try again.",
     "CURRENT_PIN_WRONG": "The current PIN is wrong",
     "ROLE_PREFIX_TAKEN": "The code prefix is already used by another role.",
     "ROLE_NAME_TAKEN": "The role name is already used by another role.",
@@ -544,9 +555,9 @@
     "ANPR_CAMERA_NOT_FOUND": "ANPR camera not found",
     "LANE_HAS_CAMERA": "This lane already has an ANPR camera",
     "DETECTING": "Detecting...",
-    "NO_LANE": "The lane is not in the edge config",
+    "NO_LANE": "Unknown gate lane",
     "NO_RELAY": "This lane uses a simulated IO module: no relay",
-    "RELAY_FAILED": "Relay failed: {error}"
+    "RELAY_FAILED": "The barrier is not responding. Try again."
   },
   "check": {
     "title": "Driver Face ID test",
@@ -1259,8 +1270,7 @@
     "status": {
       "connected": "Connected",
       "off": "Off",
-      "starting": "Connecting…",
-      "error": "Not connected: {error}"
+      "starting": "Connecting…"
     },
     "antennaTo": "Ant {n} → {to}",
     "liveTitle": "Tags read now",

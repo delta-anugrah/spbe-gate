@@ -4,21 +4,30 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { ApiError } from "./api";
+import { type Device, FAULT_DEVICE, faultKey } from "./device-fault";
 
 type Params = Record<string, string | number>;
 
 export interface ReasonText {
   reason: (code: string, params?: Params) => string;
   hold: (code: string) => string;
+  fault: (device: Device, code: unknown) => string;
   errorText: (e: unknown) => string;
 }
 
-/** Indonesian text for the edge's reason codes, its HOLD codes and flags, and any failed call; stable across renders. */
+/** Indonesian text for the edge's reason codes, its HOLD codes and flags, a device's failure, and any failed call; stable across renders. */
 export function useReasonText(): ReasonText {
   const t = useTranslations("reasons");
   const holds = useTranslations("holds");
+  const faults = useTranslations("faults");
   return useMemo(() => {
+    // "RFID terputus": the device and how it failed, never the edge's exception text
+    const fault = (device: Device, code: unknown): string =>
+      faults(faultKey(code), { device: faults(`devices.${device}`) });
     const reason = (code: string, params: Params = {}): string => {
+      const device = Object.hasOwn(FAULT_DEVICE, code) ? FAULT_DEVICE[code] : undefined;
+      if (device && params.fault !== undefined)
+        return faults("retry", { text: fault(device, params.fault) });
       // a reason sent without its details (DOCUMENT_IN_USE with no truck known) has a plainer text, <code>_ANY
       const plain = `${code}_ANY`;
       if (Object.keys(params).length === 0 && t.has(plain)) return t(plain);
@@ -28,8 +37,9 @@ export function useReasonText(): ReasonText {
       reason,
       // a code this build no longer knows (an old logbook flag): a plain word, never the code
       hold: (code: string): string => (holds.has(code) ? holds(code) : holds("other")),
+      fault,
       errorText: (e: unknown): string =>
         e instanceof ApiError ? reason(e.reason, e.params) : t("unreachable"),
     };
-  }, [t, holds]);
+  }, [t, holds, faults]);
 }
