@@ -149,6 +149,7 @@ export type Lane = {
   flags: string[];
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
+  inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
 } & Omit<PcContext["switches"], "live_gate">; // the optional checks this pass runs: a step left out is not shown
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
@@ -334,9 +335,6 @@ export const edge = {
 // plain: nothing drawn over the camera, the crew's own view while their face is taken
 export const facePreviewUrl = (lane: string, plain = false) =>
   `/api/cameras/${encodeURIComponent(lane)}/face.mjpg${plain ? "?plain=true" : ""}`;
-// the lane's plate camera, not analysed: the Gate page's small preview
-export const lanePlatePreviewUrl = (lane: string) =>
-  `/api/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
 export const platePreviewUrl = (source: string) =>
   `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
 // `at` in the URL: the picture is fetched again only when a different plate was read
