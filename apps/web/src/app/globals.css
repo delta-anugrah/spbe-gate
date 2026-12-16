@@ -3058,3 +3058,25 @@ th[aria-sort="descending"] .sort-icon .down {
     animation: none;
   }
 }
+
+/* ---- Gate: the SPA/LO type a quarter, its number three quarters, Periksa under them (Abel 2026-12-16) ---- */
+.doc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 10px;
+}
+.doc-row > button {
+  grid-column: 1 / -1;
+}
+
+/* ---- Gate: a matched face pulses green for its 3 s up front (gate/_parts/lane-panel.tsx) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .gate-face.matched .viewer {
+    animation: face-matched 1s ease-in-out 3;
+  }
+}
+@keyframes face-matched {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 45%, transparent);
+  }
+}
