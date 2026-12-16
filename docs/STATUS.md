@@ -247,12 +247,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   alasan (dokumen dari cloud dibatalkan di BPT Auto). Aturannya sama dengan yang dipakai gate.
 - Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
 - Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
+- Tombol "Tarik sekarang" (di samping "Data dokumen terakhir diperbarui") menarik SPA/LO dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat); daftar dan jamnya dibaca ulang sendiri tiap 5 detik (2026-12-16).
 
 ### Login petugas
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada supervisor.
-- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca,
+- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull),
   Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate (alat asli), Proses (dua ini tertutup selama saklarnya mati), Logbook (lihat),
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
