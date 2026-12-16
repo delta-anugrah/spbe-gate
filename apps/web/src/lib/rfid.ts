@@ -42,7 +42,7 @@ export type SeenTag = {
 export type ReaderLive = {
   code: string;
   connected: boolean;
-  error: string | null;
+  error: string | null; // a fault code (lib/device-fault.ts), never the exception text
   reads: SeenTag[];
 };
 

@@ -69,5 +69,5 @@ async def test_a_reader_it_cannot_reach_is_an_error_not_a_crash() -> None:
         await asyncio.sleep(0.01)
     await reader.stop()
 
-    assert reader.connected is False and reader.error
+    assert reader.connected is False and reader.error == "UNREACHABLE"  # a code, not the errno text
     pending.cancel()
