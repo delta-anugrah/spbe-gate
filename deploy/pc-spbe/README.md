@@ -126,7 +126,7 @@ face terminal).
 
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
 check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
-the edge's database, face cameras, IO modules, RFID readers and plate cameras (`/api/health`; a plate camera not opened yet counts as up), the HTTPS certificate covering each IPv4 address,
+the edge's database, face cameras, IO modules, real RFID readers (sim ones are not listed) and plate cameras (`/api/health`; a plate camera not opened yet counts as up), the HTTPS certificate covering each IPv4 address,
 `https://<PC>:8443/` and the CA page, the NTP clock, and the root disk under 90 %. Each GAGAL line says what to do. It
 exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
 open), so the tablet's own camera is checked by walking the flow on the tablet. The

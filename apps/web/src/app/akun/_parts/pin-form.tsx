@@ -8,6 +8,7 @@ import { edge } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 import { type NoticeText, ok } from "@/components/notice";
+import { PinInput } from "@/components/pin-input";
 
 const PIN_MAX = 8;
 
@@ -23,9 +24,7 @@ function PinField({ name, label, value, onValue, auto }: PinFieldProps) {
   return (
     <label className="field">
       <span className="label">{label}</span>
-      <input
-        type="password"
-        inputMode="numeric"
+      <PinInput
         name={name}
         autoComplete={auto}
         maxLength={PIN_MAX}

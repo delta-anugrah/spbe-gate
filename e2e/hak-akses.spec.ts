@@ -80,6 +80,7 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
   await page.getByLabel(TEXT.staffPage.name).fill(STAFF_NAME);
   await pick(page, page.getByRole("combobox", { name: TEXT.staffPage.role }), r.name);
   await page.getByLabel(TEXT.staffPage.pin).fill(PIN);
+  await page.getByLabel(TEXT.staffPage.pinAgain).fill(PIN);
   await page.getByRole("button", { name: TEXT.staffPage.save }).click();
   account = { code: `${r.prefix}-001`, pin: PIN };
   await expect(

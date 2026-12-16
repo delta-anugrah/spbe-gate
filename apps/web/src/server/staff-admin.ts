@@ -23,7 +23,7 @@ export const pinIn = z.object({ pin: z.string().regex(PIN) });
 export const ownPinIn = pinIn.extend({ current: z.string().regex(PIN) });
 
 const TRIES = 5;
-const TRY_WINDOW_MS = 300_000; // 5 minutes, as at sign-in
+const TRY_WINDOW_MS = 60_000; // 1 minute, as at sign-in
 const pinTries = createRateLimiter({ limit: TRIES, windowMs: TRY_WINDOW_MS, clock: systemClock });
 export const staffIn = pinIn.extend({
   name: z.string().trim().min(NAME_MIN).max(NAME_MAX),
@@ -137,7 +137,7 @@ export async function setPin(
   });
 }
 
-/** The signed-in staff's new PIN, once its current one checks out: 422 CURRENT_PIN_WRONG, 429 TOO_MANY_TRIES past 5 tries in 5 minutes. */
+/** The signed-in staff's new PIN, once its current one checks out: 422 CURRENT_PIN_WRONG, 429 TOO_MANY_TRIES past 5 tries in 1 minute. */
 export async function changeOwnPin(
   pool: Pool,
   id: string,

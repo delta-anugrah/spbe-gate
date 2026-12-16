@@ -29,6 +29,24 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web+edge · PIN 1 menit, lampu status tetap, Ulangi PIN, tombol mata PIN (branch fix/pin-tunggu-1-menit)
+
+**1. Result**
+
+- Tunggu setelah 5 PIN salah (masuk dan ganti PIN sendiri) 1 menit, bukan 5 (Abel 2026-12-16, tes di tablet; batas harian per kode tidak dipakai dulu).
+- Lampu status: Database, RFID, Kamera plat dan Cloud selalu tampil; RFID dan Kamera plat merah "simulasi" tanpa alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi; lampu kamera wajah dihapus. GET /api/health `rfid` tidak lagi memuat reader sim.
+- Tambah petugas: isian Ulangi PIN; semua isian PIN punya tombol mata (`apps/web/src/components/pin-input.tsx`).
+- Docs: STATUS.md, SPEC-EDGE.md, DEVELOPMENT.md, PROGRESS.md.
+
+**2. Tests**
+
+| Check                                                                               | Result      |
+| ----------------------------------------------------------------------------------- | ----------- |
+| `pnpm --dir apps/web run typecheck`, eslint file yang diubah                        | pass        |
+| `vitest run --project web`                                                          | pass: 215   |
+| `uv run pytest` test_api_rfid, test_api_anpr_cameras, test_api_face, test_io_modbus | pass: 53    |
+| int test sign-in, e2e, tablet                                                       | belum dites |
+
 ## 2026-12-16 · web · Halaman bersaklar hilang juga untuk Developer, lajur OUT merah (branch fix/proses-off-out-red)
 
 **1. Result**
