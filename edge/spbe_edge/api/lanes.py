@@ -297,6 +297,7 @@ async def override(
 
 
 class CancelVisitIn(BaseModel):
+    visit_id: uuid.UUID  # the visit the tablet showed: a newer read must not swap it
     reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
 
 
@@ -311,7 +312,7 @@ async def cancel_visit(
     if not aman(body.reason):
         raise HTTPException(422, {"reason": "UNSAFE_TEXT"})
     lane = _lane(svc, lane_id)
-    return await _answer(lane, lane.cancel_visit(body.reason, x_staff_id))
+    return await _answer(lane, lane.cancel_visit(body.visit_id, body.reason, x_staff_id))
 
 
 @router.post("/{lane_id}/retry-face")

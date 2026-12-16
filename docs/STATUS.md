@@ -55,6 +55,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   sudah lewat tanpa bacaan itu.
 - Tombol Reset di kepala panel selama lajur tidak kosong: setelah konfirmasi, lintasan selesai seperti loop kosong
   (percobaan ABANDONED, alasan RESET di logbook) dan lajur kosong lagi. Untuk gate yang terpicu tidak sengaja.
+- Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
+  di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 10 huruf). Kunjungan jadi
+  Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.
 - Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar merah (tema terang dan gelap).
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
   konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
