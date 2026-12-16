@@ -77,6 +77,8 @@ Baca task di `docs/TASKS.md`; orchestrator/sync: test/skenario dulu; `make check
 - 2026-10-27: a deny rule beats an allow rule in settings.json, so never add a broad `.env.*` deny.
 - 2026-11-04: on Windows the Claude hooks and `make test-hooks` call `python3`; Windows only ships `python`, so a `python3` command (shim) must be on PATH, or the hooks do not run.
 - 2026-11-04: when pytest or another session's checks load the CPU, 2 eslint tests in `packages/tooling/` and the client-errors route tests time out during `make test`; re-run them alone before debugging.
+- 2026-12-16: run `make check` with the Node in `.nvmrc`; on an older Node `packages/core/src/http/ssrf.test.ts` (rebind) fails with UNAVAILABLE.
+- 2026-12-16: gate voice clips come only from the edge (`Say` effects, snapshot `voice`); headless Chromium never blocks autoplay, so stub `play()` to test "Aktifkan suara".
 - 2026-11-04: open the dev pages at `localhost`, not 127.0.0.1: Next dev blocks its dev resources (HMR, fonts) for another origin, so the page's JavaScript never runs and its lists stay empty.
 
 ## 7. When to read what
