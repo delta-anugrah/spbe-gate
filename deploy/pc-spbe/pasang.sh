@@ -127,7 +127,7 @@ tanya_host() {  # tanya_host <var> <prompt> [<default>]: an IP or host name
   while :; do
     tanya _host "$2" "${3:-}"
     if host_sah "$_host"; then break; fi
-    echo "    Isi alamat IP, contoh 192.168.1.20."
+    echo "    Isi alamat IP, contoh 10.43.0.31 (alamat alat, README \"Network\")."
   done
   printf -v "$1" '%s' "$_host"
 }
@@ -214,7 +214,7 @@ kamera() {  # kamera <var> <question> <label of none> [tablet]: a camera's YAML 
       printf -v "$1" "{ url: '%s', driver: webcam }" "$_url"
       return
     fi
-    tanya _url "    URL RTSP (contoh rtsp://admin:sandi@192.168.1.64:554/stream1)"
+    tanya _url "    URL RTSP (contoh rtsp://admin:sandi@10.43.0.11:554/stream1)"
     if ! [[ "$_url" =~ ^rtsps?://[^[:space:]\'\"]+$ ]]; then
       echo "    URL harus diawali rtsp:// tanpa spasi atau tanda kutip."
       continue

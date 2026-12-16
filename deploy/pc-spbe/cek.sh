@@ -60,8 +60,12 @@ PY
 fi
 
 IP="$(hostname -I | awk '{print $1}')"
+case " $(hostname -I) " in *" 10.42.0.1 "*) IP=10.42.0.1 ;; esac  # the tablet's address on the hotspot
 SAN="$(openssl x509 -in "$TLS/server.crt" -noout -ext subjectAltName 2>/dev/null)"
-for ip in $(hostname -I | tr " " "\n" | grep -E "^[0-9.]+$"); do  # the tablet uses IPv4 on the LAN
+DIPAKAI="$(hostname -I | tr " " "\n" | grep -E "^[0-9.]+$")"  # the tablet uses IPv4 on the LAN
+# with a hotspot the tablet uses only its address, so a new modem (another LAN address) is no failure
+[ "$IP" != 10.42.0.1 ] || DIPAKAI=10.42.0.1
+for ip in $DIPAKAI; do
   case "$SAN" in
     *"IP Address:$ip"*) baris OK "sertifikat" "mencakup $ip" ;;
     *) baris GAGAL "sertifikat" "tidak mencakup $ip (sudo systemctl restart spbe-tls)" ;;
@@ -80,6 +84,17 @@ if [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ]; then
 else
   baris GAGAL "jam" "belum tersinkron (sudo systemctl restart systemd-timesyncd)"
 fi
+ALAMAT="$(ip -o -4 addr show)"
+if grep ' 10\.43\.0\.1/' <<< "$ALAMAT" >/dev/null; then baris OK "jaringan alat" "10.43.0.1"; else baris GAGAL "jaringan alat" "10.43.0.1 tidak ada (jalankan installer lagi)"; fi
+if [ -f /etc/systemd/network/20-hotspot.network ]; then
+  if systemctl is-active --quiet hostapd && grep ' 10\.42\.0\.1/' <<< "$ALAMAT" >/dev/null; then
+    baris OK "hotspot tablet" "$(sed -n 's/^ssid=//p' /etc/hostapd/hostapd.conf 2>/dev/null) di 10.42.0.1"
+  else
+    baris GAGAL "hotspot tablet" "mati (journalctl -u hostapd -u systemd-networkd)"
+  fi
+else
+  baris INFO "hotspot tablet" "tidak ada (tablet lewat LAN klien)"
+fi
 # output kept first: grep -q quits early and pipefail would count the writer's SIGPIPE as a failure
 UFW="$(ufw status 2>/dev/null)"
 SSHD_T="$(sshd -T 2>/dev/null)"
@@ -89,7 +104,7 @@ if grep -qx 'passwordauthentication no' <<< "$SSHD_T"; then
 else
   baris GAGAL "ssh" "login sandi masih boleh (pasang key dengan ssh-copy-id, lalu installer lagi)"
 fi
-if [ -f /etc/grub.d/01_spbe-gate ]; then baris OK "menu boot" "bersandi"; else baris GAGAL "menu boot" "tanpa sandi (jalankan installer lagi di terminal)"; fi
+if [ -f /etc/grub.d/01_spbe-gate ] && grep -q -- --unrestricted /etc/grub.d/10_linux; then baris OK "menu boot" "bersandi"; else baris GAGAL "menu boot" "tanpa sandi (jalankan installer lagi di terminal)"; fi
 PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 if [ "${PAKAI:-100}" -lt 90 ]; then baris OK "disk" "terpakai $PAKAI%"; else baris GAGAL "disk" "terpakai $PAKAI%, hampir penuh"; fi
 

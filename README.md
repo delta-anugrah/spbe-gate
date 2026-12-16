@@ -126,7 +126,8 @@ edge/.venv/bin/python tools/sim.py run edge/tests/scenarios/receiving_happy.yaml
 ## Pasang di PC SPBE
 
 PC SPBE produksi dipasang dengan satu berkas installer, `sudo bash setup-pc-spbe.run`. Installer menanyakan lajur
-dan perangkat, memasang agen-lokasi, lalu menyalakan service-nya. Langkah lengkap, HTTPS untuk kamera tablet, dan
+dan perangkat, memasang agen-lokasi, jaringan alat (10.43.0.x) dan hotspot tablet, menyalakan service-nya, lalu
+mengunci PC (firewall, SSH, sandi GRUB). Di modem tidak ada yang perlu disetel. Langkah lengkap, HTTPS untuk kamera tablet, dan
 cek modul IO: [deploy/pc-spbe/README.md](deploy/pc-spbe/README.md).
 
 ## Dokumentasi

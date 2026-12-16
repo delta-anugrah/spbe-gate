@@ -172,6 +172,9 @@ if [ -n "$SITE_CODE" ] && [ "$SITE_CODE" != BELUM-AKTIVASI ] && [ "$SITE_CODE" !
 fi
 SITE_CODE="$KODE"
 
+# before the services start: the HTTPS certificate must name the hotspot address
+bash "$SUMBER/deploy/pc-spbe/jaringan.sh" "$KODE"
+
 # ---------- the app (root-owned code; the service user only reads it) ----------
 langkah "Menyalin dan membangun aplikasi di $APP"
 # a clean copy each run, so no file a newer version dropped lingers; the gate is down until the restart below

@@ -18,6 +18,12 @@ here; follow them when a step needs detail.
    `deploy/pc-spbe/bundle.sh <agen-lokasi checkout> setup-pc-spbe.run`.
 3. Note the version line it prints (`setup-pc-spbe-<sha>`) and the SHA-256.
 
+## At the office, once per device
+
+Set every plate camera, RFID reader and IO module to its fixed address with no gateway (README, "Network":
+cameras 10.43.0.11-19, readers .21-29, IO modules .31-39) and change its admin password from the factory one.
+On site: modem -> one LAN cable -> switch; the PC and every device on that switch.
+
 ## Install on the PC
 
 1. Get an activation code just before installing: the cloud's Bengkel page, section PC SPBE, **Tambah PC SPBE**, pick
@@ -30,20 +36,21 @@ here; follow them when a step needs detail.
 4. Type the activation code when asked. A wrong or expired code is asked again; get a fresh one from the Bengkel page.
 5. Create the first Developer (name and PIN) when asked. Hand the PIN to the gate team by hand, never in chat.
    The RFID readers are not asked here: sign in as that Developer and add them on Developer > Perangkat, tab Reader RFID.
-6. Type the GRUB password when asked (at least 12 characters; keep it at the office, never on the PC). The installer
+6. The installer sets the networks up by itself (README, "Network"): 10.43.0.1 for the devices on the LAN port and
+   the tablet's hotspot `SPBE-GATE-<kode>`. On a first install it prints the hotspot's Wi-Fi password once: note it.
+   Type the GRUB password when asked (at least 12 characters; keep it at the office, never on the PC). The installer
    then locks the PC down: firewall, SSH, power keys, GRUB (README, "Locked down").
 7. Check: `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh`. Every line must say OK. Each GAGAL line says what
    to do.
-8. In the router, give the PC a fixed address (DHCP reservation): the HTTPS certificate names the PC's address. After
-   an address change run `sudo systemctl restart spbe-tls`, then the check again.
+8. Nothing to set in the client's modem: the tablet uses the hotspot's fixed 10.42.0.1, and the devices 10.43.0.x.
 9. On the Bengkel page the PC shows **Aktif** and a fresh "lapor" within 2 minutes.
 
 ## Tablet, once per tablet
 
-1. On the tablet (same Wi-Fi), open `http://<PC address>:8009/` and tap **Unduh sertifikat**.
+1. Join the tablet to the hotspot `SPBE-GATE-<kode>`, then open `http://10.42.0.1:8009/` and tap **Unduh sertifikat**.
 2. Install it: Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat >
    Sertifikat CA, then pick spbe-gate-ca.crt.
-3. Open `https://<PC address>:8443/`, sign in, tap **Izinkan** for the camera.
+3. Open `https://10.42.0.1:8443/`, sign in, tap **Izinkan** for the camera.
    Then Chrome menu > **Tambahkan ke layar utama** > **Instal**: the gate opens full screen from its icon. Pin it
    (Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Sematkan aplikasi).
 4. Walk the flow: **Face ID**, tab Daftar (tick consent, capture), one truck through **Gate** to the barrier, then
@@ -76,7 +83,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 ## Common problems
 
 - The tablet reaches nothing after the install: with a hotspot the gate opens only on the hotspot, so the tablet
-  must be on SPBE-GATE-<KODE>, not the SPBE's Wi-Fi. A hotspot set up after the install needs the installer again.
+  must be on SPBE-GATE-<KODE>, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again to get the hotspot.
 - `cek.sh` says "ssh login sandi masih boleh": no SSH key yet; `ssh-copy-id` it, then run the installer again.
 
 - The tablet reaches nothing through the Mac: the Mac's Wi-Fi address changed (check `ipconfig getifaddr en0`); put

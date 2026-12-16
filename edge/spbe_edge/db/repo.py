@@ -3,7 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, case, func, or_, select
+from sqlalchemy import ColumnElement, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
@@ -67,6 +67,18 @@ async def anpr_setup(s: AsyncSession) -> list[tuple[str, AnprCamera]]:
         .order_by(AnprCamera.code)
     )
     return [(lane, cam) for lane, cam in rows]
+
+
+async def move_device(
+    s: AsyncSession, table: type[RfidReader] | type[AnprCamera], code: str, old: str, new: str
+) -> None:
+    """The device finder found it at new: only while the row still says old (the page may have
+    changed it meanwhile); updated_by None, as the edge made the change."""
+    await s.execute(
+        update(table)
+        .where(table.code == code, table.host == old, table.deleted_at.is_(None))
+        .values(host=new, updated_by=None)
+    )
 
 
 async def site_by_code(s: AsyncSession, code: str) -> Site | None:

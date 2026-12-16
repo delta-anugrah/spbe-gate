@@ -13,8 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.config import CameraConfig, LaneConfig
 from spbe_edge.db.models import AnprCamera
-from spbe_edge.db.repo import anpr_setup
+from spbe_edge.db.repo import anpr_setup, move_device
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource
+from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.secrets import device_key, open_secret
 
 log = logging.getLogger(__name__)
@@ -38,9 +39,14 @@ class CameraStatus:
 
 class AnprCameras:
     def __init__(
-        self, sessions: async_sessionmaker[AsyncSession], face_key: bytes, cameras: CameraRegistry
+        self,
+        sessions: async_sessionmaker[AsyncSession],
+        face_key: bytes,
+        cameras: CameraRegistry,
+        finder: Finder | None = None,
     ) -> None:
         self._sessions, self._key, self._cameras = sessions, device_key(face_key), cameras
+        self._finder = finder
         self._by_lane: dict[str, tuple[str, CameraConfig, bool]] = {}  # code, camera, password
 
     def for_lane(self, lane: LaneConfig) -> CameraConfig:
@@ -65,6 +71,24 @@ class AnprCameras:
             if old.url not in kept:
                 await asyncio.to_thread(self._cameras.drop, old)  # its thread may take seconds
         self._by_lane = wanted
+        await self._find([(cam, wanted[lane][1]) for lane, cam in rows])
+
+    async def _find(self, cams: list[tuple[AnprCamera, CameraConfig]]) -> None:
+        """An open stream with no frames: the camera's new IP onto its row, which the next reload
+        opens (and the Kamera ANPR page shows). A stream not opened yet is not known to be down."""
+        if self._finder is None:
+            return
+        live = self.health()
+        for cam, cfg in cams:
+            if not isinstance(self._cameras.peek(cfg), CaptureSource):
+                continue
+            key = f"anpr:{cam.code}"
+            if live.get(cam.code):
+                self._finder.learn(key, cam.host)
+            elif (new := await self._finder.relocate(key, cam.host)) is not None:
+                async with self._sessions() as s:
+                    await move_device(s, AnprCamera, cam.code, cam.host, new)
+                    await s.commit()
 
     def status(self) -> list[CameraStatus]:
         out = []

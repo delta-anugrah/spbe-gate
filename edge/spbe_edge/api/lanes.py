@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from spbe_edge.api import face as face_api
 from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
+from spbe_edge.devices.finder import follow
 from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.evidence import EvidenceService, Kind, photo_path
@@ -31,6 +32,7 @@ from spbe_edge.vision.face.service import FaceService
 
 router = APIRouter(prefix="/lanes")
 EPC = re.compile(r"[0-9A-F]{8,64}")  # hex; a Gen2 tag's EPC is usually 96 bits, 24 characters
+IO_KEY = "io"  # the device finder's key prefix for an IO module
 
 
 def _epc(raw: str) -> str:
@@ -66,8 +68,11 @@ def start_lanes(svc: Services) -> None:
         )
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
-        if mod.driver == "modbus_tcp":
-            svc.io[mod.id] = ModbusTcpIoModule(mod.host, mod.port, mod.unit)
+        if mod.driver == "modbus_tcp":  # where the finder last found it, config.yaml is read-only
+            host = svc.finder.host_for(f"{IO_KEY}:{mod.id}", mod.host)
+            svc.io[mod.id] = ModbusTcpIoModule(host, mod.port, mod.unit)
+    if svc.io:
+        jobs.append(follow(svc.finder, svc.io, IO_KEY))
     pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:

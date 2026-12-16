@@ -4,27 +4,34 @@
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "Jalankan sebagai root: sudo bash $0" >&2; exit 1; }
-HOTSPOT_IP=10.42.0.1  # the tablet's own Wi-Fi on the PC (NetworkManager's and our hotspot's address)
+HOTSPOT_NET=10.42.0.0/24  # the tablet's own Wi-Fi on the PC (jaringan.sh)
 langkah() { echo "==> $*"; }
 
 # ---------- firewall: the tablet's two ports, SSH; nothing else comes in ----------
 langkah "Firewall"
 command -v ufw >/dev/null || apt-get install -y -qq ufw >/dev/null
-HS="$(ip -o -4 addr show | awk -v ip="$HOTSPOT_IP/" '!hs && index($4, ip) == 1 {hs = $2} END {print hs}')"
+# rules by address, not by card name, so a new Wi-Fi card changes nothing; strict reverse-path filtering drops a
+# packet claiming a hotspot address that comes in on the LAN cable (someone on the client's network faking it)
+# (the kernel takes the looser of `all` and the card's own value, and Ubuntu sets each card to 2: hence `*`, which
+# systemd-sysctl also applies to a card plugged in later)
+printf 'net.ipv4.conf.all.rp_filter = 1\nnet.ipv4.conf.default.rp_filter = 1\nnet.ipv4.conf.*.rp_filter = 1\n' \
+  > /etc/sysctl.d/60-spbe-gate.conf
+systemctl restart systemd-sysctl
 PORT_SSH="$(sshd -T 2>/dev/null | awk '$1 == "port" {print $2}' || true)"
 for p in ${PORT_SSH:-22}; do
   ufw limit "$p/tcp" comment "SSH" >/dev/null
 done
-if [ -n "$HS" ]; then
+if [ -f /etc/systemd/network/20-hotspot.network ]; then
   # the tablet is on the hotspot: only it reaches the gate; DHCP for it, its internet through the PC (NAT)
-  ufw allow in on "$HS" to any port 8443 proto tcp comment "gate https" >/dev/null
-  ufw allow in on "$HS" to any port 8009 proto tcp comment "gate CA" >/dev/null
-  ufw allow in on "$HS" to any port 67 proto udp comment "hotspot DHCP" >/dev/null
-  ufw route allow in on "$HS" comment "hotspot internet" >/dev/null
+  ufw allow from "$HOTSPOT_NET" to any port 8443 proto tcp comment "gate https" >/dev/null
+  ufw allow from "$HOTSPOT_NET" to any port 8009 proto tcp comment "gate CA" >/dev/null
+  # a client asking for an address has none yet (0.0.0.0); only the hotspot runs a DHCP server
+  ufw allow proto udp from any port 68 to any port 67 comment "hotspot DHCP" >/dev/null
+  ufw route allow from "$HOTSPOT_NET" comment "hotspot internet" >/dev/null
   # an earlier run without the hotspot opened them to every network
   ufw delete allow 8443/tcp >/dev/null 2>&1 || true
   ufw delete allow 8009/tcp >/dev/null 2>&1 || true
-  ASAL="hotspot $HS"
+  ASAL="hotspot $HOTSPOT_NET"
 else
   # no hotspot: the tablet joins the SPBE's LAN
   ufw allow 8443/tcp comment "gate https" >/dev/null
@@ -39,7 +46,10 @@ echo "Firewall aktif: masuk ditutup kecuali SSH (port ${PORT_SSH:-22}) dan gate 
 # ---------- SSH: no root; no password once a key is there (else the team would be locked out) ----------
 langkah "SSH"
 SSHD=/etc/ssh/sshd_config.d/10-spbe-gate.conf  # 10-: sshd takes the first value, before 50-cloud-init.conf
-if grep -qsE '^(ssh-|ecdsa-|sk-)' /home/*/.ssh/authorized_keys; then
+# only the installing user's own key counts: another user's key would lock this one out
+KEY_SSH=(/home/*/.ssh/authorized_keys)
+if [ -n "${SUDO_USER:-}" ]; then KEY_SSH=("$(getent passwd "$SUDO_USER" | cut -d: -f6)/.ssh/authorized_keys"); fi
+if grep -qsE '^(ssh-|ecdsa-|sk-)' "${KEY_SSH[@]}"; then
   printf 'PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n' > "$SSHD.baru"
   PESAN_SSH="SSH hanya dengan key, root ditolak."
 else
@@ -92,7 +102,8 @@ else
   [ -n "$HASH" ] || { echo "grub-mkpasswd-pbkdf2 gagal." >&2; exit 1; }
   # every normal entry boots without the password; editing an entry, the console and other entries need it
   sed -i "s/^$KELAS\"\$/$KELAS --unrestricted\"/" "$LINUX"
-  printf '#!/bin/sh\ncat <<EOF\nset superusers="spbe"\npassword_pbkdf2 spbe %s\nEOF\n' "$HASH" > "$GRUB_SANDI"
+  # fails open: if an upgrade puts back 10_linux without --unrestricted, no password rather than a PC stuck at boot
+  printf '#!/bin/sh\ngrep -q -- --unrestricted %s || exit 0\ncat <<EOF\nset superusers="spbe"\npassword_pbkdf2 spbe %s\nEOF\n' "$LINUX" "$HASH" > "$GRUB_SANDI"
   chmod 0700 "$GRUB_SANDI"
   install -d -m 0755 /etc/default/grub.d
   printf 'GRUB_DISABLE_RECOVERY="true"\n' > /etc/default/grub.d/90-spbe-gate.cfg

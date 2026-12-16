@@ -178,16 +178,56 @@ a PC already installed for another SPBE. An unfilled config (still the template)
 checked before the running services are stopped, so such a refusal leaves the gate as it was; an invalid config, a
 failed build or a failed migration leaves it stopped.
 
+## Network
+
+The PC works on any client modem with no setting there. One LAN cable goes from the modem to a switch; the PC, the
+plate cameras, the RFID readers and the IO modules all sit on that switch. `install.sh` runs
+`deploy/pc-spbe/jaringan.sh` (safe to rerun) before the services start:
+
+- **Internet**: the LAN port takes its address from the modem by DHCP, as Ubuntu set it up. A client network that
+  needs a static address or a proxy is the one case set by hand (netplan).
+- **Devices**: the LAN port also holds the fixed address 10.43.0.1/24 (a systemd-networkd drop-in
+  `spbe-alat.conf` beside the port's own network file, whatever netplan named it), and every device gets a fixed
+  address in 10.43.0.0/24 with no gateway, set once at the office. They are then found the same way at every SPBE and
+  cannot reach the internet. A modem that itself uses 10.43.0.x is refused with a warning.
+- **Tablet**: its own Wi-Fi hotspot on the PC, 10.42.0.1/24, SSID `SPBE-GATE-<kode SPBE>` (hostapd, WPA2,
+  `ap_isolate=1` so Wi-Fi clients cannot reach each other; DHCP and NAT by systemd-networkd's
+  `/etc/systemd/network/20-hotspot.network`). The first install makes a random Wi-Fi password and prints it once
+  (later: `sudo grep wpa_passphrase /etc/hostapd/hostapd.conf`); a rerun keeps an existing hostapd.conf. The tablet
+  reaches the gate and the internet only: `spbe-hotspot-fw` (`/etc/spbe-hotspot.nft`) drops its traffic to the
+  client's network and the devices'. The HTTPS certificate always names 10.42.0.1 (`tls.sh`), so a new modem never
+  breaks the tablet. A PC without Wi-Fi, or with NetworkManager, gets no hotspot: the tablet then joins the client's
+  LAN.
+- **A device that moved**: the edge learns each network device's MAC and, when one stays unreachable, looks for that
+  MAC on the PC's networks and follows it to its new address (`docs/SPEC-EDGE.md`, device finder).
+
+Device addresses (the same at every SPBE; the installer's examples use them):
+
+| Device                 | Address          |
+| ---------------------- | ---------------- |
+| PC SPBE                | 10.43.0.1        |
+| Plate (ANPR) cameras   | 10.43.0.11-19    |
+| RFID readers           | 10.43.0.21-29    |
+| IO modules             | 10.43.0.31-39    |
+| Barrier relay on Wi-Fi | hotspot, by DHCP |
+
+Risk: the devices share the switch with the modem, so someone on the client's network who sets a 10.43.0.x address
+by hand reaches them. Change every camera's and reader's admin password from the factory one. A USB-LAN adapter later
+moves the switch off the modem with the same addresses.
+
 ## Locked down
 
 The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunci.sh` (safe to rerun; also on its own:
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/kunci.sh`):
 
-- **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`) and the gate's 8443 and 8009. When
-  the PC holds the hotspot address 10.42.0.1, those two are open on the hotspot only (plus its DHCP, and forwarding
-  from it for the tablet's internet), so nobody on the SPBE's LAN reaches the gate; without a hotspot they are open to
-  every network. Outgoing stays open: cameras, RFID readers and IO modules are all called by the PC. Rules others
-  added stay.
+- **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
+  from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009.
+  With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP and
+  forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
+  are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict
+  reverse-path filtering (`/etc/sysctl.d/60-spbe-gate.conf`, `rp_filter` 1 on every card) drops a packet that claims a
+  hotspot address but comes in on the LAN cable. Outgoing stays open: cameras, RFID readers and IO modules are all
+  called by the PC. Rules others added stay.
 - **SSH**: `/etc/ssh/sshd_config.d/10-spbe-gate.conf` refuses root, and refuses passwords once some user has a key in
   `~/.ssh/authorized_keys`. Without a key passwords stay allowed (else the team is locked out) and `cek.sh` fails on
   it: `ssh-copy-id` from the office, then run the installer again.
