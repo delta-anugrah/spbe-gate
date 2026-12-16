@@ -266,9 +266,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
 - **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
-  (modul, driver, channel, status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol Buka
-  palang: satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
-  POST /api/io/barriers/{lane}/open; 404 `NO_LANE`, 409 `NO_RELAY`, 502 `RELAY_FAILED`).
+  (modul, driver, relay; lajur dua palang "Kiri relay 1 · Kanan relay 3"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol Buka
+  palang (lajur dua palang: Buka kiri, Buka kanan, Buka keduanya): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
+  POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
+- **Palang per jenis kendaraan** (Developer > Setelan Gate, Abel 2026-12-16): lajur boleh punya dua palang
+  berdampingan (`io.barrier_coils: [kiri, kanan]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
+  Keduanya / Kiri saja / Kanan saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
+  `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
+  selalu membuka palangnya.
 - **Setelan Gate** (/developer/setelan-gate, hanya Developer): enam saklar "Cek dokumen SPA / LO" (`doc_check`),
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Alat gate

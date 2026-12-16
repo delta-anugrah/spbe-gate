@@ -228,6 +228,22 @@ class GateSetting(Base):
     updated_by: Mapped[uuid.UUID | None]
 
 
+class BarrierRule(Base):
+    """Which barriers of a two-barrier lane open for a vehicle type; no row reads as 'both'
+    (migration 0014)."""
+
+    __tablename__ = "barrier_rules"
+    __table_args__ = (
+        one_of("vehicle_type", "SKID_TANK", "AGENT_TRUCK"),
+        one_of("barriers", "both", "left", "right"),
+    )
+
+    vehicle_type: Mapped[str] = mapped_column(primary_key=True)
+    barriers: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
 class RfidReader(Entity):
     """A reader set on the Reader RFID page (migration 0010); the edge connects the enabled ones."""
 

@@ -2,6 +2,7 @@
 its module answered, and a manual pulse to try one (a technician at the gate, no truck check). A
 gate keeper's manual open stays the lane's override, with its reason (api/lanes.py)."""
 
+import asyncio
 import logging
 import uuid
 from typing import Annotated, Literal
@@ -11,6 +12,7 @@ from pydantic import BaseModel
 
 from spbe_edge.api.deps import Svc
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
+from spbe_edge.topics import Barriers, chosen_coils
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -20,7 +22,7 @@ class BarrierRelay(BaseModel):
     lane: str
     module: str
     driver: Literal["modbus_tcp", "usb_hid", "esp32_http", "sim"]
-    coil: int
+    coils: list[int]  # [left, right], or one coil
     ok: bool | None  # the module's last command or read answered; None: sim, nothing to try
     relays: str | None = None  # esp32_http: its 4 relays as it just answered, "1000" = 1 on
 
@@ -37,7 +39,7 @@ async def barriers(svc: Svc) -> list[BarrierRelay]:
                 lane=lane.id,
                 module=lane.io.module,
                 driver=drivers[lane.io.module],
-                coil=lane.io.barrier_coil,
+                coils=lane.io.barrier_coils,
                 ok=None if module is None else module.ok,
                 relays=relays,
             )
@@ -47,18 +49,28 @@ async def barriers(svc: Svc) -> list[BarrierRelay]:
 
 @router.post("/io/barriers/{lane_id}/open", status_code=status.HTTP_204_NO_CONTENT)
 async def open_barrier(
-    lane_id: str, svc: Svc, x_staff_id: Annotated[uuid.UUID | None, Header()] = None
+    lane_id: str,
+    svc: Svc,
+    which: Barriers = "both",
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
 ) -> None:
-    """Pulse the lane's barrier relay for timeouts.barrier_pulse_ms, as a press of its button."""
+    """Pulse the lane's chosen barrier relays for timeouts.barrier_pulse_ms, as a button press."""
     lane = next((ln for ln in svc.cfg.lanes if ln.id == lane_id), None)
     if lane is None:
         raise HTTPException(404, {"reason": "NO_LANE"})
     module = svc.io.get(lane.io.module)
     if module is None:
         raise HTTPException(409, {"reason": "NO_RELAY"})  # a sim module: no relay to click
-    log.warning("lane %s: barrier opened by hand from Perangkat (staff %s)", lane.id, x_staff_id)
+    if which == "right" and len(lane.io.barrier_coils) == 1:
+        raise HTTPException(409, {"reason": "NO_SUCH_BARRIER"})
+    log.warning(
+        "lane %s: barrier %s opened by hand from Perangkat (staff %s)", lane.id, which, x_staff_id
+    )
+    ms = svc.cfg.timeouts.barrier_pulse_ms
     try:
-        await module.pulse(lane.io.barrier_coil, svc.cfg.timeouts.barrier_pulse_ms)
+        await asyncio.gather(
+            *(module.pulse(c, ms) for c in chosen_coils(lane.io.barrier_coils, which))
+        )
     except Exception as e:  # the technician needs the reason, the log keeps the traceback
         log.exception("lane %s: manual barrier pulse failed", lane.id)
         raise HTTPException(502, {"reason": "RELAY_FAILED", "error": str(e)[:200]}) from e

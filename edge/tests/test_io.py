@@ -12,14 +12,14 @@ import pytest
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
-from spbe_edge.config import load_config
+from spbe_edge.config import LaneConfig, load_config
 from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_sim import SimIoModule
-from spbe_edge.topics import ALERT, BARRIER_CMD, BARRIER_STATE, LOOP, BarrierCmd
+from spbe_edge.topics import ALERT, BARRIER_CMD, BARRIER_STATE, LOOP, BarrierCmd, Barriers
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
 LANE = CFG.lanes[0]  # IN-1
-COIL, LOOP_INPUT = LANE.io.barrier_coil, LANE.io.loop_input
+(COIL,), LOOP_INPUT = LANE.io.barrier_coils, LANE.io.loop_input
 PULSE_MS = CFG.timeouts.barrier_pulse_ms  # 500
 T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
 
@@ -218,3 +218,32 @@ async def test_an_unreachable_module_is_a_barrier_fault_and_one_warning(
         assert barrier.get_nowait().state == "fault"
         assert loop.empty()
         assert caplog.text.count("loop input unreadable") == 1
+
+
+TWO = LANE.model_copy(update={"io": LANE.io.model_copy(update={"barrier_coils": [0, 2]})})
+
+
+@pytest.mark.parametrize(
+    ("lane", "which", "coils"),
+    [
+        (TWO, "both", {0, 2}),
+        (TWO, "left", {0}),
+        (TWO, "right", {2}),
+        (LANE, "right", {COIL}),  # one barrier: its only coil, whatever was asked
+    ],
+)
+async def test_open_pulses_the_chosen_barriers(
+    lane: LaneConfig, which: Barriers, coils: set[int]
+) -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = SimIoModule(clock)
+    lane_io = LaneIo(lane, module, PULSE_MS, bus, clock)
+    opening = asyncio.create_task(lane_io.open(which))
+    await clock.advance(0.25)
+    during = {c for c, on in module.coils.items() if on}
+    await clock.advance(0.25)
+    await opening
+    assert during == coils  # pulsed together
+    module.coils.update(dict.fromkeys(lane.io.barrier_coils, True))
+    assert await lane_io.close()
+    assert not any(module.coils.values())  # close sets every coil off

@@ -233,7 +233,7 @@ async def test_the_lane_opens_the_barrier_on_the_device_and_never_closes_onto_th
             passing = await gate.post(
                 "checklist", {"apd_ok": True, "qty_ok": True, "notes": "sopir belum rekam wajah"}
             )
-            coil = in_lane.barrier_coil
+            (coil,) = in_lane.barrier_coils
             await until(lambda: device.writes == [(coil, True), (coil, False)])
             health = (await http.get("/api/health")).json()
 

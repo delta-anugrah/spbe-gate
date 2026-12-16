@@ -56,7 +56,7 @@ def test_answers_make_a_valid_config(tmp_path: Path) -> None:
     cfg = load_config(target)
     lanes = {ln.id: ln for ln in cfg.lanes}
     assert list(lanes) == ["IN-1", "IN-2", "IN-3", "OUT-1"]
-    assert [ln.io.barrier_coil for ln in cfg.lanes] == [0, 1, 2, 3]
+    assert [ln.io.barrier_coils for ln in cfg.lanes] == [[0], [1], [2], [3]]
     assert lanes["IN-1"].anpr_camera.driver == "rtsp"
     assert lanes["IN-1"].anpr_camera.url == "rtsp://admin:rahasia@127.0.0.1:9/stream1"
     assert lanes["IN-1"].face_camera is not None and lanes["IN-1"].face_camera.driver == "webcam"
