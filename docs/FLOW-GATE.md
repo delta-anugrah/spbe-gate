@@ -7,12 +7,12 @@ Code Draw.io Integration).
 
 ## Palang ganda (Developer > Setelan Gate)
 
-Lajur boleh punya dua palang berdampingan (kiri, kanan). Saat kendaraan lolos, palang yang dibuka mengikuti
-jenisnya: Skid Tank dan Truk Agen masing-masing Keduanya / Kiri saja / Kanan saja. Belum diatur atau jenis tidak
+Lajur boleh punya dua palang berdampingan, Palang 1 dan Palang 2 (bukan kiri/kanan: kiri truk masuk adalah kanan truk keluar; tersimpan `left`, `right`). Saat kendaraan lolos, palang yang dibuka mengikuti
+jenisnya: Skid Tank dan Truk Agen masing-masing Dua-duanya / Palang 1 saja / Palang 2 saja. Belum diatur atau jenis tidak
 dikenal: keduanya.
 
-Di lapangan (relay ESP32 Vicki) gate punya dua portal palang, kiri dan kanan, yang dipakai bersama lajur IN dan
-OUT. Tiap palang punya relay naik dan relay turun: relay 1 naik kiri, 2 turun kiri, 3 naik kanan, 4 turun kanan
+Di lapangan (relay ESP32 Vicki) gate punya dua portal palang, Palang 1 dan Palang 2, yang dipakai bersama lajur IN dan
+OUT. Tiap palang punya relay naik dan relay turun: relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2
 (`barrier_coils: [1, 3]`, `close_coils: [2, 4]`, sama persis di kedua lajur). Setelah kendaraan yang dibukakan
 palang lewat (tombol lewat di tablet), palang diturunkan lagi. Kendaraan yang mundur sebelum palang dibuka tidak
 menurunkan palang, supaya truk di lajur sebelah tidak kejatuhan palang. Selama lajur sebelah masih membuka palang itu (truknya

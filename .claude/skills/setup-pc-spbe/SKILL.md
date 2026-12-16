@@ -14,7 +14,7 @@ agen-lokasi's docs/runbook-aktivasi.md.
 
 ## What Claude does, what the person does
 
-- Claude: build the bundle (A3), prepare the reinstall backup commands, read the installer's and `deploy/pc-spbe/cek.sh`'s output and
+- Claude: build the bundle (A3), prepare the reinstall backup commands, read the output of the installer and `spbe-gate cek` and
   explain each GAGAL line.
 - The person at the PC: BIOS, the Ubuntu installer, every password and PIN (activation code, Developer PIN, Wi-Fi,
   GRUB, BIOS). Never ask them to paste a password or PIN into chat.
@@ -35,10 +35,12 @@ and build the bundle again before the install, or work at the PC's keyboard.
 
 ## Update an installed PC (no reinstall)
 
-1. Build a new bundle from `dev`.
-2. Run it on the PC: it shows the installed lanes and offers to keep them; an activated PC is not activated again;
-   the hotspot password and the CA stay.
-3. `deploy/pc-spbe/cek.sh`.
+1. Build a new bundle from `dev` (above).
+2. Copy it to the PC (`scp`) and run `spbe-gate update <file.run>` there (older install: `sudo bash <file.run>`). It
+   shows both versions, asks, and over SSH runs inside tmux (`tmux attach -t spbe-gate-update` after a drop). It
+   shows the installed lanes and offers to keep them; an activated PC is not activated again. The PC needs internet
+   while it builds, and the gate is closed about 5 minutes: outside operating hours.
+3. Run the check (`spbe-gate update` ends with it).
 
 ## Test the tablet before a mini PC is there
 
@@ -57,14 +59,25 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 ## Common problems
 
-- The tablet reaches nothing: with a hotspot the gate opens only there, so the tablet must be on
-  `SPBE-GATE-<kode>`, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again.
+- After a reboot or power cut: every service starts by itself and restarts after a crash (spbe-edge, spbe-web,
+  spbe-tls, agen-lokasi `Restart=always`; PostgreSQL by the installer's drop-in; hostapd `on-failure`). Check with
+  `spbe-gate status`, then `spbe-gate cek`. No internet does not stop the gate: only the sync waits in the queue.
+- The hotspot is hostapd plus systemd-networkd (`deploy/pc-spbe/jaringan.sh`), not NetworkManager: `nmcli` is not
+  installed. Down: `sudo systemctl enable --now hostapd spbe-hotspot-fw && sudo systemctl restart systemd-networkd`.
 - No hotspot after the install ("NetworkManager aktif" or "tidak ada Wi-Fi"): Ubuntu Desktop or a Wi-Fi joined in
   the Ubuntu installer. Use Ubuntu Server without Wi-Fi (checklist C1).
-- `deploy/pc-spbe/cek.sh` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was added; run
-  it again with `sudo`.
-- The ESP32 relay does not answer after a reinstall: the hotspot password changed (the old hostapd.conf was not put
-  back) or its address moved; check Developer > Perangkat, tab Palang.
+- GAGAL "sertifikat tidak mencakup <LAN address>" after a boot without the LAN cable: `spbe-gate sertifikat`. The
+  tablet on 10.42.0.1 is not affected.
+- Plate camera "tidak ada gambar": `spbe-gate cari-kamera` lists every host with RTSP 554 open on the LAN port (the
+  modem's network and 10.43.0.x); none means power or cable (a Hikvision camera's factory address is 192.168.1.64).
+  Another address: fix it on Perangkat, tab Kamera ANPR.
+- The ESP32 relay is "tidak tersambung": `spbe-gate ip` lists what joined the hotspot; it must be at the config's
+  address (10.42.0.37 on pc-spbe-01). After a reinstall also check the hotspot password was kept (the old
+  hostapd.conf put back, README "Reinstalling a PC that already runs").
+- The tablet reaches nothing: with a hotspot the gate opens only there, so the tablet must be on
+  `SPBE-GATE-<kode>`, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again.
+- `spbe-gate cek` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was
+  added; run it again with `sudo`.
 - "Kode aktivasi tidak sah": the code expired, was used, or was made for a PC BPT. Make a new one.
 - The tablet camera stays black: the page is not HTTPS, or the CA is not installed (after a reinstall: the new CA).
 - The tablet reaches nothing through the Mac: the Mac's Wi-Fi address changed (`ipconfig getifaddr en0`); put the
@@ -75,5 +88,5 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 ## Done means
 
-`deploy/pc-spbe/cek.sh` prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, the tablet flow (checklist F4) worked once,
-and the person confirmed the BIOS lock (G1) or noted it as left open. Quote `deploy/pc-spbe/cek.sh`'s output in the report.
+`spbe-gate cek` (`deploy/pc-spbe/cek.sh`) prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, the tablet flow (checklist F4) worked once,
+and the person confirmed the BIOS lock (G1) or noted it as left open. Quote its output in the report.

@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-16 · web, edge · Palang 1 / Palang 2, satu baris per portal (branch feat/palang-1-2)
+
+**1. Result**
+
+- Label kiri/kanan jadi Palang 1 / Palang 2 di mana pun orang membacanya (kiri truk masuk = kanan truk keluar): tab Palang "Palang 1 naik/turun, Palang 2 naik/turun", Setelan Gate "Dua-duanya / Palang 1 saja / Palang 2 saja". Nilai tersimpan tetap `both`/`left`/`right`.
+- Tab Palang: lajur dengan modul dan relay naik/turun sama (IN-1, OUT-1) tampil satu baris "Gate 1 (masuk & keluar)"; tombolnya memakai lajur pertama (`portals`, `portalNumber` di `apps/web/src/lib/barrier.ts`).
+- `io_check --which 1|2|keduanya`; `kiri`/`kanan` tetap diterima.
+- Docs: SPEC-EDGE.md, FLOW-GATE.md, STATUS.md, deploy/pc-spbe/README.md, edge/config.example.yaml.
+
+**2. Tests**
+
+| Check                                                                                 | Result                                                                                                          |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `.venv/bin/python -m pytest -q tests/test_io_esp32.py tests/test_io_modbus.py` (edge) | pass: 16                                                                                                        |
+| `pnpm typecheck`, `eslint` pada berkas yang berubah                                   | pass                                                                                                            |
+| `pnpm test`                                                                           | 432 pass, 1 gagal: `packages/core/src/http/ssrf.test.ts` (DNS rebinding, jaringan lokal; berkas tidak disentuh) |
+
+**3. Needed from you**
+
+- [ ] Pasang installer baru di pc-spbe-01, lalu cek tab Palang dan Setelan Gate di tablet.
+
+**4. Next**
+
+- Tes tombol fisik Palang 1/2 naik dan turun.
+
 ## 2026-12-16 · edge · Palang turun: relay naik dan turun, dua portal bersama IN dan OUT (branch feat/palang-turun)
 
 **1. Result**

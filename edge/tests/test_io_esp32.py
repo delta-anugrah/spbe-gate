@@ -137,3 +137,9 @@ async def test_io_check_close_refuses_a_lane_with_no_lowering_relay(
 
     assert await io_check.check(str(path), None, watch=False, close_lane="IN-1") == 1
     assert board == [] and "tidak punya relay turun" in capsys.readouterr().out
+
+
+def test_io_check_which_names_barrier_1_and_2_and_keeps_kiri_kanan() -> None:
+    assert io_check.WHICH["1"] == io_check.WHICH["kiri"] == "left"
+    assert io_check.WHICH["2"] == io_check.WHICH["kanan"] == "right"
+    assert io_check.WHICH["keduanya"] == "both"

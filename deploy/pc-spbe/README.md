@@ -49,7 +49,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 
 **E. Check**
 
-1. `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` prints "Semua cek lulus." ("Check an installed PC").
+1. `spbe-gate cek` prints "Semua cek lulus." ("Check an installed PC").
 2. The Bengkel page shows the PC **Aktif** with a "lapor" from the last 2 minutes.
 3. On the tablet (below), Developer > Perangkat: add the RFID readers (tab Reader RFID); every device answers.
 
@@ -70,7 +70,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 
 - Before wiping: copy off `/etc/hostapd/hostapd.conf` (the hotspot password the ESP32 relay and tablets know),
   `/etc/spbe-gate/config.yaml` (the ESP32 relay lines) and, if set, `SPBE_RELAY_KEY` from `/etc/spbe-gate/edge.env`.
-  The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`deploy/pc-spbe/cek.sh`, "antrian 0").
+  The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`spbe-gate cek`, "antrian 0").
 - After C3, before D2: `sudo install -d /etc/hostapd` and
   `sudo install -m 0600 hostapd.conf /etc/hostapd/hostapd.conf`. The installer keeps an existing file, so the SSID and
   password stay and nothing on the hotspot has to be set again.
@@ -209,6 +209,27 @@ exits 1 when any check fails. A tablet face camera always reads OK there (its fr
 open), so the tablet's own camera is checked by walking the flow on the tablet. The
 installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
 
+## Short commands (`spbe-gate`)
+
+The installer puts `deploy/pc-spbe/spbe-gate` at `/usr/local/bin/spbe-gate`. Typed alone it lists its commands
+(Indonesian); those that need root ask the sudo password themselves.
+
+| Command                                                 | What                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `spbe-gate cek`                                         | `cek.sh` above                                                                                                                                                                                                                                               |
+| `spbe-gate status`                                      | each service active or not (gate, agen-lokasi, PostgreSQL, hotspot)                                                                                                                                                                                          |
+| `spbe-gate restart [edge\|web\|tls\|agen\|db\|hotspot]` | all four gate services, or one                                                                                                                                                                                                                               |
+| `spbe-gate log <name>`                                  | `journalctl -f` of one service (same names)                                                                                                                                                                                                                  |
+| `spbe-gate sertifikat`                                  | `systemctl restart spbe-tls`: a new certificate after the PC's address changed                                                                                                                                                                               |
+| `spbe-gate ip`                                          | the LAN and hotspot addresses, and what is joined to the hotspot (tablet, ESP32)                                                                                                                                                                             |
+| `spbe-gate cari-kamera`                                 | pings each /24 on the LAN port (the modem's network and the devices' 10.43.0.x) and lists every host with RTSP port 554 open                                                                                                                                 |
+| `spbe-gate palang <lane> [kiri\|kanan\|keduanya]`       | `io_check --open` with `edge.env` loaded (the ESP32 key)                                                                                                                                                                                                     |
+| `spbe-gate versi`                                       | the installed spbe-gate (`/opt/spbe-gate/app/.versi`, written by the installer) and agen-lokasi                                                                                                                                                              |
+| `spbe-gate update <setup-pc-spbe-*.run>`                | shows both versions, warns the gate closes about 5 minutes, asks, runs the bundle, then `cek.sh`; over SSH it runs inside tmux session `spbe-gate-update`, so a dropped connection does not stop the install (`tmux attach -t spbe-gate-update` to get back) |
+
+It checks for no update online: the bundle is copied to the PC (USB, `scp`, later over the VPN) and still needs
+internet on the PC while it installs.
+
 ## Barrier and loop (IO module, Modbus TCP)
 
 Any Modbus TCP IO module works (Advantech ADAM-6000, Waveshare, ...): the edge writes one coil (function 05) to open
@@ -291,9 +312,9 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
 
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
-   (two barriers: add `--which kiri`, `kanan` or `keduanya`, the default; `--close IN-1` pulses the lowering
+   (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
-   (`1000` = relay 1 on) and has the raise and lower buttons per side.
+   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)".
 
 ## What it sets up
 
@@ -307,6 +328,7 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
 | `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG`, `SPBE_EVIDENCE__DIR`; by hand `SPBE_RELAY_KEY` (optional, esp32_http) |
 | `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                                                                                                  |
 | `/etc/spbe-gate/serah-token`              | 0600 `spbegate`, a copy of agen-lokasi's `/etc/perta-pas/serah-token` for the hand-off and the Aktivasi PC screen; run the installer again after rotating it                                                                                                                        |
+| `/usr/local/bin/spbe-gate`                | the short commands above                                                                                                                                                                                                                                                            |
 | `/var/lib/spbe-gate/data`                 | QC signatures; `frames/`: the evidence photos (plate and face per pass, deleted after 90 days; face photos need a DPIA before the pilot)                                                                                                                                            |
 
 The Site and lanes come from `python -m spbe_edge.provision` (edge/spbe_edge/provision.py): a rerun updates the Site,
