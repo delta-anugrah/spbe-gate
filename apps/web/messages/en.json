@@ -404,6 +404,10 @@
       "label": "Facility voice",
       "hint": "Plays \"Unloading facility ready\" for a skid tank once its unloading facility is ready."
     },
+    "voice_plate_spell": {
+      "label": "Read the plate aloud (gate in)",
+      "hint": "Spells the plate the camera read, one character at a time (\"B 9123 KXA\": B, 9, 1, ...), once per vehicle, before the RFID and plate clips. Gate in only; a typed plate is not read aloud."
+    },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
     "saving": "Saving…",
@@ -438,6 +442,7 @@
         "rfid_tidak_valid": "RFID not valid",
         "plat_valid": "Plate valid",
         "plat_tidak_terbaca": "Plate not read",
+        "plat_tidak_terdaftar": "Plate not registered",
         "dokumen_valid": "Document valid",
         "dokumen_tidak_valid": "Document not valid",
         "wajah_valid": "Face valid",

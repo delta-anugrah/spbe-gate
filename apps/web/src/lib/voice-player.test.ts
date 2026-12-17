@@ -188,7 +188,7 @@ describe("VoicePlayer", () => {
     expect(s.played).toEqual([]);
   });
 
-  it("drops clips queued over 20 s and caps the queue at 8", () => {
+  it("drops clips queued over 20 s and caps the queue at 24", () => {
     const s = setup();
     s.player.feed(snap([]));
     s.player.feed(snap(seq1("rfid_valid")));
@@ -196,10 +196,19 @@ describe("VoicePlayer", () => {
     s.tick(21_000);
     s.end();
     expect(s.played).toEqual([url("rfid_valid")]);
-    const many = Array.from({ length: 12 }, (_, i): [number, string] => [10 + i, "wajah_valid"]);
+    const many = Array.from({ length: 30 }, (_, i): [number, string] => [10 + i, "wajah_valid"]);
     s.player.feed(snap(many));
-    for (let i = 0; i < 12; i++) s.end();
-    expect(s.played).toHaveLength(1 + 8);
+    for (let i = 0; i < 30; i++) s.end();
+    expect(s.played).toHaveLength(1 + 24);
+  });
+
+  it("spells a plate in order, a repeated character too, then the clips after it", () => {
+    const s = setup();
+    s.player.feed(snap([]));
+    const plate = ["eja_b", "eja_jeda", "eja_1", "eja_1", "eja_jeda", "eja_k"];
+    s.player.feed(snap(seq1(...plate, "rfid_valid", "plat_valid")));
+    for (let i = 0; i < 8; i++) s.end();
+    expect(s.played).toEqual([...plate, "rfid_valid", "plat_valid"].map(url));
   });
 
   it("still plays a clip queued 14 s", () => {

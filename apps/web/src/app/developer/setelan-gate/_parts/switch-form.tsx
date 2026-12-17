@@ -23,6 +23,7 @@ const VOICE_KEYS = [
   "voice_gate",
   "voice_apd",
   "voice_facility",
+  "voice_plate_spell",
 ] as const;
 const SOP_KEYS = ["manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud"] as const;
 
