@@ -13,6 +13,7 @@ import { PIN_MIN } from "./staff-actions";
 import type { NoticeText } from "@/components/notice";
 
 const NAME_MIN = 3; // the edge's rules too (server/staff-admin.ts)
+const STAFF_CODE = /^(?=.{2,20}$)[A-Z0-9]+(-[A-Z0-9]+)*$/; // server/staff-admin.ts's rule
 
 interface AddStaffProps {
   roles: RoleRow[]; // what the signed-in staff may hand out; the server still refuses a role above it
@@ -33,6 +34,7 @@ export function roleOptions(roles: RoleRow[]) {
 
 /** The form's state and its save. */
 function useStaffForm({ onSaved, onError }: AddStaffProps) {
+  const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<StaffRole>("GATE_KEEPER");
   const [pin, setPin] = useState("");
@@ -40,17 +42,50 @@ function useStaffForm({ onSaved, onError }: AddStaffProps) {
   const { saving, submit } = useSubmit(onError);
   const save = () =>
     submit(async () => {
-      const staff = await edge.createStaff({ name, role, pin });
+      const typed = code.trim().toUpperCase();
+      const staff = await edge.createStaff({ name, role, pin, ...(typed ? { code: typed } : {}) });
       await onSaved(staff);
     });
-  return { name, setName, role, setRole, pin, setPin, pinAgain, setPinAgain, saving, save };
+  return {
+    code,
+    setCode,
+    codeOk: code.trim() === "" || STAFF_CODE.test(code.trim().toUpperCase()),
+    name,
+    setName,
+    role,
+    setRole,
+    pin,
+    setPin,
+    pinAgain,
+    setPinAgain,
+    saving,
+    save,
+  };
 }
 
-/** A new staff with one of the roles; the edge gives the code from the role's prefix, the PIN is told to the staff in person. */
+/** The staff code, typed by hand; empty: the server gives the next one of the role's prefix. */
+function CodeField(props: { value: string; onValue: (v: string) => void; bad: boolean }) {
+  const t = useTranslations("staffPage");
+  return (
+    <TextInput
+      name="code"
+      aria-label={t("code")}
+      placeholder={t("code")}
+      autoCapitalize="characters"
+      autoComplete="off"
+      aria-invalid={props.bad || undefined}
+      value={props.value}
+      onValue={props.onValue}
+    />
+  );
+}
+
+/** A new staff with one of the roles; its code typed, or left empty for the next one of the role's prefix; the PIN is told to the staff in person. */
 export function AddStaff(props: AddStaffProps) {
   const t = useTranslations("staffPage");
   const f = useStaffForm(props);
-  const ready = f.name.trim().length >= NAME_MIN && f.pin.length >= PIN_MIN && f.pin === f.pinAgain;
+  const ready =
+    f.codeOk && f.name.trim().length >= NAME_MIN && f.pin.length >= PIN_MIN && f.pin === f.pinAgain;
   return (
     <FormDialog
       title={t("formTitle")}
@@ -62,6 +97,7 @@ export function AddStaff(props: AddStaffProps) {
       onSubmit={() => void f.save()}
       onClose={props.onClose}
     >
+      <CodeField value={f.code} onValue={f.setCode} bad={!f.codeOk} />
       <TextInput
         name="name"
         aria-label={t("name")}

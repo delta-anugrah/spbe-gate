@@ -6,9 +6,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CameraSwitch, FaceView } from "@/components/face-camera";
 import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
 import { FaceMark } from "@/components/face-mark";
-import { useModal } from "@/components/modal";
 import { Picture } from "@/components/viewer";
-import { edge, type FaceCamera, type Lane } from "@/lib/api";
+import type { FaceCamera, Lane } from "@/lib/api";
 
 import { ChecklistForm } from "./checklist-form";
 import { Details } from "./details";
@@ -17,6 +16,7 @@ import { ExitForm } from "./exit-form";
 import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
 import { InsideBox } from "./inside-box";
+import { DoneButton, ResetButton } from "./lane-actions";
 import type { Run } from "./run";
 import { type Act, ChecklistCard, SopExtras, useAct } from "./sop-card";
 import { SopExit } from "./sop-exit";
@@ -44,9 +44,9 @@ const MARK: Record<Tone, ReactNode> = {
 const hintKey = (s: string, direction: string): string =>
   s === "PASSING" && direction === "OUT" ? "PASSING_OUT" : s;
 
-function StepBar({ lane }: { lane: Lane }) {
+function StepBar({ lane, apd }: { lane: Lane; apd: boolean }) {
   const t = useTranslations("gate");
-  if (lane.sop && lane.checklist.length > 0) return <ChecklistCard lane={lane} />; // SOP-OPS-002
+  if (lane.sop && lane.checklist.length > 0) return <ChecklistCard lane={lane} apd={apd} />; // SOP-OPS-002
   const step = stepOf(lane);
   const steps = stepsOf(lane);
   const tone = (k: number): Tone => toneOf(lane, k);
@@ -113,36 +113,23 @@ function IdChecks({ lane }: { lane: Lane }) {
   );
 }
 
-/** Reset: a pass started by mistake (a tag or the loop by accident) ends and the lane is empty again, after a yes. */
-function ResetButton({ laneId, run }: { laneId: string; run: Run }) {
-  const t = useTranslations("gate");
-  const { confirm, modal } = useModal();
-  async function reset() {
-    const yes = await confirm({
-      title: t("resetTitle", { lane: laneId }),
-      message: t("resetMessage"),
-      confirmLabel: t("reset"),
-      danger: true,
-    });
-    if (yes) await run(() => edge.laneReset(laneId));
-  }
-  return (
-    <>
-      <button type="button" className="danger" onClick={() => void reset()}>
-        {t("reset")}
-      </button>
-      {modal}
-    </>
-  );
-}
-
 const SOP_EXIT = new Set(["bast", "verify"]); // lane OUT under SOP-OPS-002: these replace the plain amount form
 
-function LaneForm({ lane, laneId, run, act }: { lane: Lane; laneId: string; run: Run; act: Act }) {
+interface LaneFormProps {
+  lane: Lane;
+  laneId: string;
+  run: Run;
+  act: Act;
+  apd: boolean;
+  onApd: (apd: boolean) => void;
+}
+
+function LaneForm({ lane, laneId, run, act, apd, onApd }: LaneFormProps) {
   if (awaitingNumber(lane)) return <DocumentInput lane={lane} laneId={laneId} run={run} />;
   if (lane.state === "EXIT_CHECK" && lane.checklist.some((r) => SOP_EXIT.has(r.key)))
     return <SopExit lane={lane} laneId={laneId} run={run} act={act} />;
-  if (lane.state === "CHECKLIST") return <ChecklistForm lane={lane} laneId={laneId} run={run} />;
+  if (lane.state === "CHECKLIST")
+    return <ChecklistForm lane={lane} laneId={laneId} run={run} apd={apd} onApd={onApd} />;
   if (lane.state === "EXIT_CHECK")
     return <ExitForm key={lane.visit_id} lane={lane} laneId={laneId} run={run} />;
   return null;
@@ -286,7 +273,7 @@ interface LanePanelProps {
   run: Run;
 }
 
-/** The panel's title, the barrier and, while the lane is busy, Reset. */
+/** The panel's title, the barrier and, while the lane is busy, Reset; Selesai ends a lane IN pass the way the loop would, on a lane without one. */
 function LaneHead({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
   const open = lane.barrier === "open";
@@ -297,6 +284,7 @@ function LaneHead({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
         <span className={`tag ${open ? "ok" : "warn"}`}>
           {open ? t("barrierOpen") : t("barrierClosed")}
         </span>
+        <DoneButton lane={lane} laneId={laneId} run={run} />
         {lane.state !== "IDLE" && <ResetButton laneId={laneId} run={run} />}
       </span>
     </div>
@@ -311,10 +299,14 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
   const { upFront, matched } = useFaceUpFront(lane);
   const shown = faceShown(lane) || matched || lane.crew !== null; // past the checklist straight to the barrier: still 3 s
   const act = useAct(run, laneId);
+  // the APD box, per pass: the next vehicle starts unticked
+  const [ticked, setTicked] = useState({ attempt: lane.attempt_id, on: false });
+  const apd = ticked.on && ticked.attempt === lane.attempt_id;
+  const onApd = (on: boolean) => setTicked({ attempt: lane.attempt_id, on });
   return (
     <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
       <LaneHead lane={lane} laneId={laneId} run={run} />
-      <StepBar lane={lane} />
+      <StepBar lane={lane} apd={apd} />
       <IdChecks lane={lane} />
       <p className={`lane-state${bad ? " bad" : ""}`} role="status">
         {t(`state.${lane.state}`)}
@@ -326,7 +318,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
         <div className="lane-info">
           <CameraRow lane={lane} laneId={laneId} />
           {lane.state !== "IDLE" && <Details lane={lane} />}
-          <LaneForm lane={lane} laneId={laneId} run={run} act={act} />
+          <LaneForm lane={lane} laneId={laneId} run={run} act={act} apd={apd} onApd={onApd} />
         </div>
         <FaceSlot lane={lane} face={face} upFront={upFront} matched={matched} />
       </div>

@@ -122,6 +122,7 @@ function BastButton({ visitId, act }: { visitId: string; act: Act }) {
       </button>
       {bast && (
         <ActorDialog
+          role="PETUGAS_ADMINISTRASI"
           title={t("bastTitle")}
           message={t("bastMessage")}
           confirmLabel={t("save")}
@@ -156,6 +157,7 @@ function VerifyButton({ visitId, act }: { visitId: string; act: Act }) {
       </button>
       {open && (
         <ActorDialog
+          role="KEPALA_REGU"
           title={t("verify")}
           message={t("verifyMessage")}
           confirmLabel={t("verifyConfirm")}

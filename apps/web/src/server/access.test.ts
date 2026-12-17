@@ -252,6 +252,12 @@ describe("SOP-OPS-002 on the gate tablet", () => {
     expect(allowed("KEPALA_REGU", viewer, "GET", `/api/receipts/${ID}`)).toBe(true);
   });
 
+  it("lets the gate read the code picker's list, and nobody without the gate", () => {
+    expect(gateKeeper("GET", "/api/sop/staff")).toBe(true);
+    expect(allowed("KEPALA_REGU", { logbook: "VIEW" }, "GET", "/api/sop/staff")).toBe(false);
+    expect(gateKeeper("POST", "/api/sop/staff")).toBe(false);
+  });
+
   it("keeps the Good Issue and the print to gate EDIT, the gate keeper's", () => {
     for (const path of [`/api/sop/visits/${ID}/gi`, `/api/receipts/${ID}/print`]) {
       expect(allowed("KEPALA_REGU", viewer, "POST", path)).toBe(false);

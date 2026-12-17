@@ -8,12 +8,14 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import type { Staff } from "../lib/api";
+import type { Holder } from "../lib/sop";
 import { agenGi, type GiAnswer } from "./agen";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import { DEVELOPER } from "./permissions";
 import { audit } from "./roles";
 import { loginIn, signIn } from "./sign-in";
+import { IN_SERVICE } from "./staff";
 import { cloudText } from "./text";
 import type { Files } from "./visits";
 
@@ -62,6 +64,8 @@ export const bastIn = actorIn
   })
   .refine((b) => Number(b.kg) > 0 && Number(b.kg) <= LIMIT.kg, "INVALID_INPUT")
   .refine((b) => b.photo_jpeg !== undefined || (b.signers && b.reason), "INVALID_INPUT");
+/** The roles a step asks the code and PIN of, each its own picker on the tablet. */
+export const holdersIn = z.object({ role: z.enum([MANAGER, KEPALA_REGU, PETUGAS_ADMINISTRASI]) });
 export const extraRolesIn = z.object({
   roles: z.array(z.enum(EXTRA_ROLES)).max(EXTRA_ROLES.length),
 });
@@ -69,20 +73,33 @@ export const extraRolesIn = z.object({
 /** "CODE Nama", how the checklist and the logbook name who did a step. */
 export const label = (s: { code: string; name: string }): string => `${s.code} ${s.name}`;
 
-/** The staff typing its code and PIN now, if it holds one of `roles` (its own or an extra one; a Developer any), else 403 ROLE_NOT_ALLOWED; the PIN check is sign-in's, with its limits. */
+/** The staff typing its code and PIN now, if it holds one of `roles` (its own or an extra one; a Developer any), else 403 ROLE_NOT_ALLOWED; the PIN check is sign-in's, with its limits, but a wrong PIN is 403: a 401 tells the tablet its own session ended and signs the gate keeper out (lib/call.ts). */
 export async function actor(
   pool: Pool,
   input: z.infer<typeof actorIn>,
   roles: readonly string[],
   ip?: string,
 ): Promise<Staff> {
-  const staff = await signIn(pool, { code: input.code, pin: input.pin }, ip);
+  const staff = await signIn(pool, { code: input.code, pin: input.pin }, ip).catch(
+    (error: unknown) => {
+      if (error instanceof Problem && error.status === HTTP.UNAUTHORIZED)
+        throw new Problem(HTTP.FORBIDDEN, error.reason);
+      throw error;
+    },
+  );
   const sql = "SELECT extra_roles FROM users WHERE id = $1";
   const extra = (await pool.query<{ extra_roles: string[] }>(sql, [staff.id])).rows[0];
   const held = [staff.role, ...(extra?.extra_roles ?? [])];
   if (staff.role !== DEVELOPER && !held.some((role) => roles.includes(role)))
     throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED");
   return staff;
+}
+
+/** Who may act as `role` (its own role or an extra one), in service, by code: name, code and role only, never a PIN hash; the picker that fills the code field. */
+export async function holders(q: Queryable, role: string): Promise<Holder[]> {
+  const sql = `SELECT code, name, $1::text AS role FROM users
+    WHERE ${IN_SERVICE} AND (role = $1 OR $1 = ANY(extra_roles::text[])) ORDER BY code`;
+  return (await q.query<Holder>(sql, [role])).rows;
 }
 
 /** The Manager's facility switch: unset is not ready, so a skid tank waits until the Manager says so. */

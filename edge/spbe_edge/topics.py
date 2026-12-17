@@ -162,6 +162,7 @@ class LaneSnapshot(_Payload):
     manager_hold: bool = False  # only the Manager SPBE answers a HOLD, with its PIN
     facility_ready: bool = True  # the Manager's facility switch
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
+    loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does
 
 
 RFID = Topic("rfid", RfidRead)
