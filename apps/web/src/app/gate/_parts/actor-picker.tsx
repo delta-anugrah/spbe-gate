@@ -37,7 +37,7 @@ export function ActorPicker({ role, code, onPick }: ActorPickerProps) {
   const shown = matching(all, query);
   const picked = code.trim().toUpperCase();
   return (
-    <div className="field">
+    <div className="field actor-picker">
       <span className="label">{t("pickTitle")}</span>
       <label className="table-search">
         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">

@@ -51,7 +51,7 @@ function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastI
       />
       {value.photo_jpeg === undefined && (
         <>
-          <p className="muted">{t("bastManualHint")}</p>
+          <p className="muted photo-hint">{t("bastManualHint")}</p>
           {text("signers")}
           {text("reason")}
         </>
