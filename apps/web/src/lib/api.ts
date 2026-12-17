@@ -10,6 +10,7 @@ import type {
   DocumentType,
 } from "./documents";
 import type { Level } from "./features";
+import type { Health } from "./health";
 import type { Lane, LaneInfo } from "./lane";
 import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
@@ -163,13 +164,6 @@ export type PlateCapture = {
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
-// The status row's /api/health: io modules (all but sim) by id, rfid readers and anpr cameras by code.
-export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boolean>>> & {
-  db: boolean;
-  cameras: Record<string, boolean>;
-  outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
-};
-
 // a lane action with no body: the lane as it stands after it
 const laneUrl = (id: string, action: string) => `/lanes/${encodeURIComponent(id)}/${action}`;
 const lanePost = (id: string, action: string) =>
@@ -274,7 +268,6 @@ export const edge = {
   laneApd: (id: string) => lanePost(id, "apd"), // the APD box ticked: its clip at once
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
-  laneRetryFace: (id: string) => lanePost(id, "retry-face"),
   laneExitQty: (id: string, qty: number | null) =>
     call<Lane>(laneUrl(id, "exit-qty"), send("POST", qty === null ? {} : { qty })),
   laneRecheck: (id: string) => lanePost(id, "recheck"),

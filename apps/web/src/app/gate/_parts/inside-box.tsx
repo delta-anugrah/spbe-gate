@@ -6,10 +6,9 @@ import { useModal } from "@/components/modal";
 import type { Lane } from "@/lib/api";
 import { call, send } from "@/lib/call";
 import { DAY, TIME } from "@/lib/format";
+import { REASON_MIN } from "@/lib/reason-min";
 
 import type { Run } from "./run";
-
-const REASON_MIN = 10;
 
 const cancelVisit = (laneId: string, visitId: string, reason: string) =>
   call<Lane>(

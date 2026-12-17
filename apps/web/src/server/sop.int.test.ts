@@ -13,6 +13,7 @@ import { parse } from "./http";
 import { SESSION_COOKIE, sign } from "./session";
 import {
   actor,
+  bastIn,
   facilityReady,
   GATE_KEEPER,
   holders,
@@ -141,18 +142,16 @@ describe("the facility switch", () => {
 });
 
 describe("the BAST", () => {
-  it("keeps a photo under the data dir, once, for a skid tank only", async () => {
+  it("keeps every photo under the data dir, once, for a skid tank only", async () => {
     const { visit } = await passIn("RECEIVING", nowIso());
     const agent = await passIn("DISPATCH", nowIso());
+    const two = { photos_jpeg: [JPEG, JPEG] };
 
-    await recordBast(db(), visit, { ...bast({ photo_jpeg: JPEG }), by: keeper }, files);
+    await recordBast(db(), visit, { ...bast(two), by: keeper }, files);
     const row = await visitRow(visit);
-    const twice = await refusal(
-      recordBast(db(), visit, { ...bast({ photo_jpeg: JPEG }), by: keeper }, files),
-    );
-    const wrong = await refusal(
-      recordBast(db(), agent.visit, { ...bast({ photo_jpeg: JPEG }), by: keeper }, files),
-    );
+    const twice = await refusal(recordBast(db(), visit, { ...bast(two), by: keeper }, files));
+    const wrong = await refusal(recordBast(db(), agent.visit, { ...bast(two), by: keeper }, files));
+    const photos = row?.bast_photos as string[];
 
     expect(row).toMatchObject({
       bast_number: "BAST-0007",
@@ -160,26 +159,37 @@ describe("the BAST", () => {
       bast_manual: false,
     });
     expect(row?.bast_by_name).toBe(`${keeper.code} ${keeper.name}`);
-    expect(await readFile(join(files.dataDir, String(row?.bast_photo)))).toHaveLength(6);
+    expect(photos).toHaveLength(2);
+    expect(new Set(photos).size).toBe(2); // each page its own file
+    for (const ref of photos) expect(await readFile(join(files.dataDir, ref))).toHaveLength(6);
     expect(twice).toEqual([409, "ALREADY_RECORDED"]);
     expect(wrong).toEqual([409, "NOT_RECEIVING"]);
   });
 
-  it("records the manual form with its signers and reason, and refuses a non-JPEG photo", async () => {
+  it("records the manual form with its signers and reason, and refuses a non-JPEG among the photos", async () => {
     const { visit } = await passIn("RECEIVING", nowIso());
     const manual = { signers: "Budi, Sari", reason: "Kertas BAST basah, tidak bisa difoto" };
-    const png = { photo_jpeg: "data:image/jpeg;base64,iVBORw0KGgo=" };
+    const png = { photos_jpeg: [JPEG, "data:image/jpeg;base64,iVBORw0KGgo="] };
 
     expect(await refusal(recordBast(db(), visit, { ...bast(png), by: keeper }, files))).toEqual([
       422,
       "BAD_PHOTO",
     ]);
-    await recordBast(db(), visit, { ...bast(manual), by: keeper }, files);
+    await recordBast(db(), visit, { ...bast({ ...manual, photos_jpeg: [] }), by: keeper }, files);
     expect(await visitRow(visit)).toMatchObject({
       bast_manual: true,
-      bast_photo: null,
+      bast_photos: [],
       ...{ bast_signers: manual.signers, bast_reason: manual.reason },
     });
+  });
+
+  it("takes at most 10 photos, and no photo only with the manual form", () => {
+    const many = (n: number, photo = JPEG) =>
+      bast({ code: "PA-001", photos_jpeg: Array.from({ length: n }, () => photo) });
+    expect(parse(bastIn, many(10)).photos_jpeg).toHaveLength(10);
+    expect(() => parse(bastIn, many(11))).toThrow();
+    expect(() => parse(bastIn, many(0))).toThrow();
+    expect(() => parse(bastIn, many(5, "x".repeat(2_000_000)))).toThrow(); // 10 MB in all: past the proxy's cut
   });
 });
 

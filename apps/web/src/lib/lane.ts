@@ -1,5 +1,6 @@
 /** A gate lane as the edge reports it (SPEC-EDGE §4.4): GET /api/lanes/{lane} and every tablet action answer it. */
 
+import type { LaneRetry } from "./lane-retry";
 import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
 
@@ -40,4 +41,5 @@ export type Lane = LaneVoice & {
   loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
   waiting: { epc: string | null; plate: string | null; since: string } | null; // idle: a vehicle here waits while the other direction uses the shared barriers
   loop_missed: boolean; // barrier open a while and no vehicle has reached the loop
-} & LaneSop; // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
+} & LaneSop & // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
+  LaneRetry; // the retries by the cameras the edge takes now

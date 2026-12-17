@@ -1,0 +1,126 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+
+import { CameraSwitch, FaceView } from "@/components/face-camera";
+import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
+import { FaceMark } from "@/components/face-mark";
+import { Picture } from "@/components/viewer";
+import type { FaceCamera, Lane } from "@/lib/api";
+import { laneRetry } from "@/lib/lane-retry";
+
+import { FaceVerdict } from "./face-verdict";
+import type { Run } from "./run";
+import { faceResult } from "./steps";
+
+/** The Gate page's face camera and its switches (gate-view's useFaceCamera). */
+export type FaceControl = {
+  camera: FaceCamera | null;
+  toggle: () => Promise<void>;
+  flip: () => void;
+};
+
+/** The crew's face camera, framed green once matched and red when not; no LIVE or lane chips (Abel 2026-12-08). */
+export function GateFace({
+  lane,
+  face,
+  matched,
+}: {
+  lane: Lane;
+  face: FaceControl;
+  matched: boolean;
+}) {
+  const { camera, toggle, flip } = face;
+  let tone = "";
+  if (lane.face) tone = lane.crew ? " ok" : " bad";
+  return (
+    <div className={`gate-face${tone}${matched ? " matched" : ""}`}>
+      <FaceView
+        camera={camera}
+        bare
+        checking={lane.state === "FACE_CHECK"}
+        result={faceResult(lane)}
+        action={<CameraSwitch camera={camera} onClick={() => void toggle()} onFlip={flip} />}
+      >
+        <FaceVerdict lane={lane} />
+        {matched && <FaceMark result="ok" />}
+      </FaceView>
+    </div>
+  );
+}
+
+// the lane's plate camera, not analysed: the Gate page's small preview
+const lanePlatePreviewUrl = (lane: string) => `/api/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
+
+/** The lane's plate camera, small, so the gate keeper sees the truck the plate is read from (Abel 2026-12-16); "Baca plat lagi" while the plate is missing or the vehicle not known (Abel 2026-12-17). */
+function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+  const t = useTranslations("gate");
+  const [reading, setReading] = useState(false);
+  async function reread() {
+    setReading(true);
+    await run(() => laneRetry.plate(laneId)); // the edge reads for up to identify_s
+    setReading(false);
+  }
+  return (
+    <figure className="plate-preview">
+      <Picture src={lanePlatePreviewUrl(laneId)} alt={t("platePreview")} />
+      <figcaption>{t("platePreview")}</figcaption>
+      {lane.plate_reread && (
+        <button type="button" disabled={reading} onClick={() => void reread()}>
+          {reading ? t("rereading") : t("rereadPlate")}
+        </button>
+      )}
+    </figure>
+  );
+}
+
+/** A failed face, small beside the plate camera, and "Scan ulang Face ID", which brings the face step up front again (Abel 2026-12-17). */
+function FaceRetry({ lane, laneId, face, run }: CameraRowProps) {
+  const t = useTranslations("gate");
+  if (!lane.face_rescan) return null;
+  return (
+    <figure className="face-retry">
+      <GateFace lane={lane} face={face} matched={false} />
+      <figcaption>{t("faceCamera")}</figcaption>
+      <button type="button" onClick={() => void run(() => laneRetry.face(laneId))}>
+        {t("rescanFace")}
+      </button>
+    </figure>
+  );
+}
+
+/** This pass's evidence photos as they are taken: the plate once read, the face once matched (Abel 2026-12-16). */
+function PassPhotos({ lane, laneId }: { lane: Lane; laneId: string }) {
+  const t = useTranslations("gate");
+  const attempt = lane.attempt_id;
+  if (attempt === null) return null;
+  return (
+    <>
+      {lane.plate !== null && (
+        <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "plate")} caption={t("photoPlate")} />
+      )}
+      {lane.crew !== null && (
+        <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "face")} caption={t("photoFace")} />
+      )}
+    </>
+  );
+}
+
+interface CameraRowProps {
+  lane: Lane;
+  laneId: string;
+  face: FaceControl;
+  run: Run;
+}
+
+/** The plate camera, a failed face and this pass's photos side by side, one row (Abel 2026-12-16). */
+export function CameraRow({ lane, laneId, face, run }: CameraRowProps) {
+  return (
+    <div className="camera-row">
+      <PlatePreview lane={lane} laneId={laneId} run={run} />
+      <FaceRetry lane={lane} laneId={laneId} face={face} run={run} />
+      <PassPhotos lane={lane} laneId={laneId} />
+    </div>
+  );
+}

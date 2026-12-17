@@ -29,7 +29,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | M3 Orchestrator     | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 18 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>`                                 |
 | M4 Edge API + web   | sebagian | API proses edge (wajah, plat, lane gate); data (kendaraan, dokumen, visit bongkar/QC, logbook) dan 18 halaman di web app Next.js; login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                                                  |
 | M5 Face             | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                                                          |
-| M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, publish `anpr` per pass. Belum: mode `camera_http`, model deteksi plat (YOLOX)                                                                                                                                              |
+| M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, baca ulang selama IDENTIFYING lalu publish `anpr` sekali per pass, stream plat dibuka saat start, frame basi ditolak (2 s). Belum: mode `camera_http`, model deteksi plat (YOLOX)                                           |
 | M7–M11              | belum    | driver hardware, sync, API pusat, dashboard, deploy (M11 sebagian: installer PC SPBE `deploy/pc-spbe`, T-51)                                                                                                                                                                |
 
 ## Yang sudah jalan
@@ -63,16 +63,19 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Lintasan yang tidak pernah sampai palang dibebaskan sendiri setelah `timeouts.gate_idle_s` (120 detik, alert
   GATE_HELD_TIMEOUT); modul IO yang tidak terbaca membuat gate sibuk.
 - Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
-  di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 10 huruf). Kunjungan jadi
+  di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 2 huruf). Kunjungan jadi
   Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.
 - Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar merah (tema terang dan gelap).
 - Suara gate (Abel 2026-12-16): klip Indonesia saat RFID, plat, dokumen dan Face ID lolos atau gagal, dan saat
   palang terbuka dan tertutup, "APD lengkap" begitu kotak APD dicentang (tablet lama: saat checklist disimpan; hapus centang diam), dan
   "Fasilitas bongkar siap" untuk skid tank begitu Manager menandainya siap (atau saat checklist lolos bila sudah siap
   sebelum truk datang); edge yang memutuskan klipnya (snapshot `voice`), tablet dan speaker mini PC hanya
-  memutar. Tujuh saklar Suara (nyala bawaan, termasuk `voice_apd` dan `voice_facility`) dan Keluaran suara (Tablet,
+  memutar. Delapan saklar Suara (tujuh nyala bawaan, termasuk `voice_apd` dan `voice_facility`; `voice_plate_spell` mati bawaan) dan Keluaran suara (Tablet,
   Speaker gate, Keduanya) di Setelan Gate, dengan tombol "Tes suara" (satu klip ke keluaran yang dipilih).
   Browser yang menolak suara memunculkan tombol "Aktifkan suara". Speaker gate perlu `speaker` di config edge.
+- Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0021, mati bawaan; Abel 2026-12-17): bacaan plat
+  pertama dari kamera dieja huruf demi huruf (37 klip `eja_*`, suara Ardi) sebelum suara RFID dan plat, sekali per truk,
+  tidak untuk plat yang diketik atau gate keluar. Plat terbaca tapi tidak terdaftar: klip baru "Plat tidak terdaftar".
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
   konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
   wajib (Abel 2026-12-14): "Buka palang" mati sampai catatan diisi, petunjuk di bawah kolom (merah setelah
@@ -103,8 +106,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   transportir / driver agen) → checklist gate keeper (APD; segel untuk skid tank, jumlah tabung
   sesuai LO untuk truk agen; LO tanpa jumlah: tidak ditanya) → palang terbuka → kendaraan lewat.
 - Masalah (kendaraan tidak dikenal, plat ≠ tag, dokumen tidak ada, wajah tidak cocok, …) jadi
-  HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 10 huruf, lewat modal), atau
-  _Ulangi cek wajah_. Mode `enforcement: warn` mengubah masalah ringan jadi catatan dan lanjut.
+  HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 2 huruf, lewat modal). Mode `enforcement: warn`
+  mengubah masalah ringan jadi catatan dan lanjut.
+- **Scan ulang Face ID dan Baca plat lagi (2026-12-17):** wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau flag
+  wajah di checklist mode warn): kamera wajah kecil di baris kamera di samping Kamera plat dengan tombol _Scan ulang
+  Face ID_ (lajur kembali ke cek wajah, kamera besar tampil lagi; tombol lama _Ulangi cek wajah_ di kotak HOLD dihapus).
+  Plat belum terbaca (HOLD identitas, atau lanjut dengan tag saja `ANPR_MISS` sampai checklist): _Baca plat lagi_ di
+  bawah Kamera plat membaca kamera plat sekali lagi (SPEC-EDGE §4.1). Wajah kru truk lain (`crew_check`) berbunyi
+  "Wajah tidak cocok"; klip suara dipangkas ~1 detik supaya APD, fasilitas dan palang terdengar saat itu juga.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).
 - **Reader RFID** (menu Developer > Perangkat, tab Reader RFID): reader UHF gate (`driver: uhf_tcp`, mode TCP Server + Active) dan

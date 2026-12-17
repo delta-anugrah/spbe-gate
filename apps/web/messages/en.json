@@ -194,9 +194,11 @@
   },
   "photo": {
     "take": "Take photo",
+    "takeMore": "Add photo",
     "retake": "Retake",
     "use": "Use this photo",
-    "remove": "Remove photo"
+    "remove": "Remove photo",
+    "full": "{max} photos taken, the most allowed."
   },
   "plateField": {
     "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
@@ -404,6 +406,10 @@
       "label": "Facility voice",
       "hint": "Plays \"Unloading facility ready\" for a skid tank once its unloading facility is ready."
     },
+    "voice_plate_spell": {
+      "label": "Read the plate aloud (gate in)",
+      "hint": "Spells the plate the camera read, one character at a time (\"B 9123 KXA\": B, 9, 1, ...), once per vehicle, before the RFID and plate clips. Gate in only; a typed plate is not read aloud."
+    },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
     "saving": "Saving…",
@@ -438,10 +444,12 @@
         "rfid_tidak_valid": "RFID not valid",
         "plat_valid": "Plate valid",
         "plat_tidak_terbaca": "Plate not read",
+        "plat_tidak_terdaftar": "Plate not registered",
         "dokumen_valid": "Document valid",
         "dokumen_tidak_valid": "Document not valid",
         "wajah_valid": "Face valid",
         "wajah_tidak_terdaftar": "Face not registered",
+        "wajah_tidak_cocok": "Face does not match",
         "gerbang_terbuka": "Gate opened",
         "gerbang_tertutup": "Gate closed",
         "apd_lengkap": "PPE complete",
@@ -618,7 +626,7 @@
     "DOCUMENT_CANCELLED": "The document has been cancelled",
     "DOCUMENT_CLOUD_CANCEL": "A document from Pertamina can only be cancelled in the BPT Auto cloud.",
     "REASON_REQUIRED": "Fill in the reason first",
-    "REASON_UNCLEAR": "The reason is unclear: write at least 10 letters in real words",
+    "REASON_UNCLEAR": "The reason is unclear: write at least 2 different letters",
     "NO_CHANGE": "Nothing was changed",
     "ACTION_NEEDS_VIEW": "Give the View right before this action",
     "BAD_TYPE": "Choose the document type: SPA or LO",
@@ -631,7 +639,9 @@
     "NOTHING_TO_ALLOW": "An unknown vehicle cannot be allowed: read its tag or type its plate, or reject it",
     "NOT_AT_CHECKLIST": "The lane is not at the checklist",
     "NOTES_REQUIRED": "Some checks failed: write a note before the barrier opens",
-    "NOT_A_FACE_HOLD": "The face check can only be repeated after a face problem",
+    "NOT_A_FACE_HOLD": "Face ID can only be scanned again after the face failed",
+    "NOT_REREADING": "The plate can only be read again while it is missing or the vehicle is unknown",
+    "NO_PLATE_READ": "The plate camera still read no plate. Try again or type the plate.",
     "NOT_AN_OUT_LANE": "Only for an exit lane",
     "NOT_AT_EXIT_CHECK": "The lane is not waiting for the exit amount",
     "NOT_A_VISIT_HOLD": "Recheck is only for an incomplete visit",
@@ -1172,6 +1182,10 @@
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
     "platePreview": "Plate camera",
+    "faceCamera": "Face camera",
+    "rescanFace": "Scan Face ID again",
+    "rereadPlate": "Read the plate again",
+    "rereading": "Reading the plate…",
     "photoPlate": "Plate photo",
     "photoFace": "Face photo",
     "idChecks": "Identification",
@@ -1243,10 +1257,9 @@
     "rejectTitle": "Reject the vehicle?",
     "decideMessage": "{hold}. The reason goes into the logbook.",
     "reason": "Reason",
-    "reasonPlaceholder": "Reason, at least 10 characters",
+    "reasonPlaceholder": "Reason, at least 2 characters",
     "allow": "Allow",
     "reject": "Reject",
-    "retryFace": "Check the face again",
     "recheck": "Check again",
     "recount": "Count again",
     "openProcess": "Open Process",
@@ -1552,9 +1565,9 @@
       "number": "BAST number",
       "finished": "Unloading finished",
       "kg": "Amount (kg)",
-      "photo": "BAST photo",
+      "photo": "BAST photos (one per page)",
       "signers": "Signed by",
-      "reason": "Why no photo (at least 10 letters)"
+      "reason": "Why no photo (at least 2 letters)"
     },
     "bastManualHint": "No photo: enter who signed and why. Recorded as manual.",
     "verify": "Kepala Regu verification",

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   apdTickSent,
   awaitingNumber,
-  canRetryFace,
   DOC_HOLDS,
   dirClass,
   doneShown,
@@ -40,15 +39,6 @@ describe("apdTickSent", () => {
   });
 });
 
-describe("canRetryFace", () => {
-  it("offers a new face check only for the holds the edge takes it for", () => {
-    expect(canRetryFace("FACE_MISMATCH")).toBe(true);
-    expect(canRetryFace("NO_ENROLLED_CREW")).toBe(true);
-    expect(canRetryFace("LICENSE_EXPIRED")).toBe(false);
-    expect(canRetryFace("DOC_NOT_FOUND")).toBe(false);
-  });
-});
-
 const FULL = { doc_check: true, exit_check: true };
 
 describe("stepOf", () => {
@@ -62,6 +52,7 @@ describe("stepOf", () => {
   it("shows a HOLD at the step it stopped", () => {
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(1);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "CREW_SUBSTITUTE" })).toBe(2);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);

@@ -194,9 +194,11 @@
   },
   "photo": {
     "take": "Ambil foto",
+    "takeMore": "Tambah foto",
     "retake": "Ulangi",
     "use": "Pakai foto ini",
-    "remove": "Hapus foto"
+    "remove": "Hapus foto",
+    "full": "Sudah {max} foto, paling banyak {max}."
   },
   "plateField": {
     "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
@@ -404,6 +406,10 @@
       "label": "Suara fasilitas",
       "hint": "Putar \"Fasilitas bongkar siap\" untuk skid tank saat fasilitas bongkarnya sudah siap."
     },
+    "voice_plate_spell": {
+      "label": "Bacakan plat nomor (gate masuk)",
+      "hint": "Eja plat yang dibaca kamera, huruf demi huruf (\"B 9123 KXA\": be, sembilan, satu, ...), sekali per kendaraan, sebelum suara RFID dan plat. Hanya gate masuk; plat yang diketik tidak dibacakan."
+    },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
     "saving": "Menyimpan…",
@@ -438,10 +444,12 @@
         "rfid_tidak_valid": "RFID tidak valid",
         "plat_valid": "Plat valid",
         "plat_tidak_terbaca": "Plat tidak terbaca",
+        "plat_tidak_terdaftar": "Plat tidak terdaftar",
         "dokumen_valid": "Dokumen valid",
         "dokumen_tidak_valid": "Dokumen tidak valid",
         "wajah_valid": "Wajah valid",
         "wajah_tidak_terdaftar": "Wajah tidak terdaftar",
+        "wajah_tidak_cocok": "Wajah tidak cocok",
         "gerbang_terbuka": "Gerbang terbuka",
         "gerbang_tertutup": "Gerbang tertutup",
         "apd_lengkap": "APD lengkap",
@@ -618,7 +626,7 @@
     "DOCUMENT_CANCELLED": "Dokumen sudah dibatalkan",
     "DOCUMENT_CLOUD_CANCEL": "Dokumen dari Pertamina hanya bisa dibatalkan di BPT Auto cloud.",
     "REASON_REQUIRED": "Isi alasan dulu",
-    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 10 huruf dengan kata yang bermakna",
+    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 2 huruf yang berbeda",
     "NO_CHANGE": "Tidak ada yang diubah",
     "ACTION_NEEDS_VIEW": "Beri hak Lihat dulu sebelum aksi ini",
     "BAD_TYPE": "Pilih jenis dokumen: SPA atau LO",
@@ -631,7 +639,9 @@
     "NOTHING_TO_ALLOW": "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
     "NOT_AT_CHECKLIST": "Lajur tidak sedang di checklist",
     "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
-    "NOT_A_FACE_HOLD": "Cek wajah hanya bisa diulang saat wajah bermasalah",
+    "NOT_A_FACE_HOLD": "Face ID hanya bisa di-scan ulang setelah wajah gagal",
+    "NOT_REREADING": "Plat hanya bisa dibaca ulang saat plat belum terbaca atau kendaraan belum dikenali",
+    "NO_PLATE_READ": "Kamera plat tetap tidak membaca plat. Coba lagi atau ketik platnya.",
     "NOT_AN_OUT_LANE": "Hanya untuk lajur keluar",
     "NOT_AT_EXIT_CHECK": "Lajur tidak sedang menunggu jumlah keluar",
     "NOT_A_VISIT_HOLD": "Cek ulang hanya untuk kunjungan yang belum lengkap",
@@ -1172,6 +1182,10 @@
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "platePreview": "Kamera plat",
+    "faceCamera": "Kamera wajah",
+    "rescanFace": "Scan ulang Face ID",
+    "rereadPlate": "Baca plat lagi",
+    "rereading": "Membaca plat…",
     "photoPlate": "Foto plat",
     "photoFace": "Foto wajah",
     "idChecks": "Hasil identifikasi",
@@ -1243,10 +1257,9 @@
     "rejectTitle": "Tolak kendaraan?",
     "decideMessage": "{hold}. Alasannya dicatat di logbook.",
     "reason": "Alasan",
-    "reasonPlaceholder": "Alasan, minimal 10 huruf",
+    "reasonPlaceholder": "Alasan, minimal 2 huruf",
     "allow": "Izinkan",
     "reject": "Tolak",
-    "retryFace": "Ulangi cek wajah",
     "recheck": "Cek ulang",
     "recount": "Hitung ulang",
     "openProcess": "Buka Proses",
@@ -1552,9 +1565,9 @@
       "number": "Nomor BAST",
       "finished": "Selesai bongkar",
       "kg": "Jumlah (kg)",
-      "photo": "Foto BAST",
+      "photo": "Foto BAST (satu foto per halaman)",
       "signers": "Nama penandatangan",
-      "reason": "Alasan tidak difoto (minimal 10 huruf)"
+      "reason": "Alasan tidak difoto (minimal 2 huruf)"
     },
     "bastManualHint": "Tanpa foto: isi nama penandatangan dan alasannya. Tercatat sebagai manual.",
     "verify": "Verifikasi Kepala Regu",

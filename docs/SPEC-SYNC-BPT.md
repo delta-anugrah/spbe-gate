@@ -290,7 +290,7 @@ Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `com
         "user_id": { "$ref": "#/$defs/uuid_n" },
         "hold_code": { "type": "string", "pattern": "^[A-Z0-9_]{1,40}$" },
         "action": { "enum": ["ALLOW", "REJECT"] },
-        "reason": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 10, "maxLength": 500 }] },
+        "reason": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 2, "maxLength": 500 }] },
         "lane_code": { "$ref": "#/$defs/kode" },
         "plate": { "$ref": "#/$defs/plat_n" },
         "user_code": { "$ref": "#/$defs/kode_n" }

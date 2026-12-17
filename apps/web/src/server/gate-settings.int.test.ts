@@ -21,6 +21,7 @@ const ALL = (on: boolean) => ({
   voice_gate: on,
   voice_apd: on,
   voice_facility: on,
+  voice_plate_spell: on,
   manager_hold: on,
   facility_check: on,
   crew_check: on,

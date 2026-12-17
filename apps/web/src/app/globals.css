@@ -2264,6 +2264,21 @@ label.check input {
   border-radius: var(--r-md);
   background: var(--panel2);
 }
+/* the photos in use: thumbnails, each with its own Hapus */
+.photo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.photo-list figure {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.photo-capture .photo-list img {
+  height: 120px;
+  object-fit: cover;
+}
 .photo-actions {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -3380,6 +3395,15 @@ th[aria-sort="descending"] .sort-icon .down {
 }
 .camera-row img {
   aspect-ratio: 4 / 3;
+}
+/* a failed face beside the plate camera, small, and the camera row's retry buttons (Abel 2026-12-17) */
+.camera-row .face-retry .gate-face .viewer {
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.camera-row figure > button {
+  width: 100%;
+  margin-top: 6px;
 }
 .face-done {
   display: flex;

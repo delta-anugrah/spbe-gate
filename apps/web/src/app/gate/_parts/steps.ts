@@ -1,9 +1,14 @@
 import type { Lane, LaneState } from "@/lib/api";
 
-// the edge's lane_in.FACE_HOLDS: the only holds it checks the face again for
-const RETRY_FACE_HOLDS = ["FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"];
-// LICENSE_EXPIRED stops at the face step too, but the face matched: only the licence is wrong
-const FACE_HOLDS = [...RETRY_FACE_HOLDS, "LICENSE_EXPIRED"];
+// the edge's lane_in.FACE_HOLDS, CREW_SUBSTITUTE and LICENSE_EXPIRED: the holds at the face step
+const FACE_HOLDS = [
+  "FACE_MISMATCH",
+  "FACE_TIMEOUT",
+  "LIVENESS_FAIL",
+  "NO_ENROLLED_CREW",
+  "CREW_SUBSTITUTE",
+  "LICENSE_EXPIRED",
+];
 export const IDENTITY_HOLDS = [
   "VEHICLE_UNKNOWN",
   "VEHICLE_BLOCKED",
@@ -74,8 +79,6 @@ export function toneOf(lane: ToneLane, k: number): Tone {
   if (k === step) return lane.state === "HOLD" ? "stop" : "now";
   return "todo";
 }
-
-export const canRetryFace = (hold: string): boolean => RETRY_FACE_HOLDS.includes(hold);
 
 /** The face check's outcome, flashed over the camera: none while it runs or before it ran. */
 export function faceResult(lane: Pick<Lane, "state" | "face" | "crew">): "ok" | "bad" | null {

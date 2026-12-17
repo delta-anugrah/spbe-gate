@@ -97,6 +97,97 @@ Newest first. Every entry follows this format:
 
 - T-77: firmware Vicki lalu tes di pc-spbe-01.
 
+## 2026-12-17 · edge, web · Scan ulang Face ID, Baca plat lagi, "Wajah tidak cocok", klip dipangkas (branch feat/rescan-face-plate)
+
+**1. Result**
+
+- Wajah gagal: kamera wajah tidak lagi besar di depan; kamera wajah kecil ("Kamera wajah") di baris kamera di samping Kamera plat dengan tombol "Scan ulang Face ID" (`POST /lanes/{lane}/retry-face` → FACE_CHECK, kamera besar tampil lagi). Edge menerimanya dari HOLD wajah (kini juga `CREW_SUBSTITUTE`) dan dari CHECKLIST dengan flag wajah (mode warn); flag wajah dihapus, OVERRIDE tetap. Tombol "Ulangi cek wajah" di kotak HOLD dihapus. Snapshot `face_rescan`.
+- "Baca plat lagi" di bawah Kamera plat (snapshot `plate_reread`): `POST /lanes/{lane}/reread-plate` membaca kamera ANPR lajur paling lama `timeouts.identify_s`, di HOLD identitas atau setelah `ANPR_MISS` (DOC_CHECK, FACE_CHECK, CHECKLIST). Plat truk ini: `ANPR_MISS` hilang, "Plat valid"; plat kendaraan lain: "Plat tidak terbaca" lalu `PLATE_RFID_MISMATCH` (flag di mode warn tanpa `tag_check`, selain itu HOLD yang kembali ke langkahnya); tidak terbaca: "Plat tidak terbaca" lagi, 422 `NO_PLATE_READ`. 409 `NOT_REREADING`, 503 `NO_ANPR_MODELS`.
+- Klip baru `wajah_tidak_cocok`: wajah kru terdaftar yang bukan kru truk ini (`crew_check` nyala) berbunyi itu, bukan "Wajah valid", lalu HOLD `CREW_SUBSTITUTE`. Web: `CREW_SUBSTITUTE` menyalakan langkah wajah.
+- Suara terlambat: event sudah keluar saat itu juga; penyebabnya hening di klip (~0,25 s depan, ~1 s belakang) karena tablet dan speaker memutar satu klip sekali jalan. 14 klip kata (mp3 + wav) dipangkas ke 0,05 s / 0,15 s, tiap klip ~1 s lebih pendek (`apd_lengkap` 2,0 → 0,95 s); urutan APD, fasilitas, gerbang terbuka sampai ~2 s lebih cepat.
+- Docs: FLOW-GATE (Suara gate, Masuk langkah 2), SPEC-EDGE §4.1/§4.4/§4.5/§7, spec suara gate (addendum), STATUS, TODO (T-80).
+
+**2. Tests**
+
+| Check                                                        | Result                                                                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`                                | lulus: 773, 11 skipped                                                                                        |
+| `uv run ruff check`, `ruff format --check`, `mypy spbe_edge` | lulus                                                                                                         |
+| `pnpm lint`, `pnpm typecheck`                                | lulus                                                                                                         |
+| `pnpm test`                                                  | 466 lulus, 1 gagal: `packages/core` ssrf rebind (tidak disentuh branch ini, gagal juga di Mac ini sebelumnya) |
+| `make test-web-db`                                           | lulus: 147                                                                                                    |
+| Playwright `E2E_DB=1 --workers=1`                            | lulus: 59 (termasuk `e2e/tablet.spec.ts`)                                                                     |
+| di tablet A11 / pc-spbe-01                                   | belum dites: T-80, setelah Abel memasang                                                                      |
+
+**3. Needed from you**
+
+- [ ] Pasang di pc-spbe-01 setelah merge, lalu uji T-80.
+
+**4. Next**
+
+- T-80 setelah merge ke `dev`.
+- Klip `wajah_tidak_cocok` ikut dibuat ulang lewat Azure sebelum rollout (T-73).
+
+## 2026-12-17 · edge, web · plat dieja di gate masuk (`voice_plate_spell`) dan "Plat tidak terdaftar"
+
+**1. Result**
+
+- Saklar baru Setelan Gate "Bacakan plat nomor (gate masuk)" (migrasi 0021, key `voice_plate_spell`, tanpa baris = mati; downgrade menghapus barisnya).
+- Nyala: lajur IN mengeja bacaan plat pertama dari ANPR (juga foto truk) huruf demi huruf, jeda pendek antar kelompok, sebelum klip RFID dan plat; sekali per truk, plat diketik dan gate keluar tidak pernah.
+- 37 klip baru `eja_a`..`eja_z`, `eja_0`..`eja_9`, `eja_jeda` (Ardi, dipotong heningnya, 0,3-0,7 s) dan `plat_tidak_terdaftar` (plat terbaca tapi tidak di register; dulu "tidak terbaca"), mp3 di `apps/web/public/suara/`, wav di `edge/spbe_edge/assets/suara/`.
+- Antrean tablet dan speaker 8 → 24 klip, snapshot `voice` 20 → 40 klip, supaya ejaan tidak menggeser klip lain.
+- Docs: FLOW-GATE, SPEC-EDGE §4.2/§4.5, SPEC-DATA, STATUS, TODO (T-78), DEVELOPMENT, spec suara gate.
+
+**2. Tests**
+
+| Check                                                                         | Result                                                                    |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .` (edge) | pass                                                                      |
+| `uv run pytest -q` (edge)                                                     | pass: 730, 11 skipped                                                     |
+| `pnpm --dir apps/web run typecheck`, `pnpm run lint`                          | pass                                                                      |
+| `pnpm run test`                                                               | 467 pass, 1 fail: `packages/core` ssrf.test.ts (DNS lokal, sudah dikenal) |
+| `make check-docs`, `make check-comments`                                      | pass                                                                      |
+| `make test-web-db`                                                            | pass: 146                                                                 |
+| di tablet A11 / speaker pc-spbe-01                                            | belum dites: T-78                                                         |
+
+**3. Needed from you**
+
+- [ ] Dengarkan ejaan di alat asli (T-78); nomor migrasi jadi 0021 setelah 0019 BAST dan 0020 alasan.
+
+**4. Next**
+
+- T-78 setelah merge ke `dev`.
+
+## 2026-12-17 · edge · kamera plat andal: frame basi ditolak, baca ulang, stream dibuka saat start
+
+**1. Result**
+
+- Frame basi: `CaptureSource` (`edge/spbe_edge/devices/camera.py`) membuang frame terakhir begitu stream putus, dan tidak memberi frame kamera live yang lebih tua dari `FRAME_MAX_AGE_S` (2 s, stream macet). Selama reconnect (backoff sampai 30 s) baca plat tidak dapat frame, jadi tidak ada plat, bukan plat truk sebelumnya. Video uji yang di-pause tetap memegang frame-nya.
+- Baca ulang: `AnprService` (`edge/spbe_edge/vision/anpr/service.py`) mengulang baca plat selama attempt masih IDENTIFYING (jeda `RETRY_GAP_S` 0,3 s, paling lama `identify_s`), lalu mengirim plat pertama sekali. Attempt keluar dari IDENTIFYING: baca dibatalkan, tidak ada yang dikirim.
+- Stream plat dibuka saat start: tiap lajur membuka kamera platnya begitu baris Kamera ANPR termuat (event `loaded` di `AnprCameras`), tanpa menunggu truk atau tablet, dan kamera yang diganti di halaman dibuka dalam `KEEP_OPEN_S` (5 s). `reload()` kini mengganti daftar kamera sebelum menutup stream lama, supaya stream lama tidak dibuka lagi.
+- Health edge (GET /api/health) kamera plat: hidup bila ada frame segar (konstanta `STALE` 5 s dihapus; stream putus langsung merah).
+- Docs: SPEC-EDGE.md (§5 ANPR), STATUS.md (M6), TODO.md (T-79 uji lapangan), ADR 0004 (stream dibuka saat start).
+
+**2. Tests**
+
+| Check                          | Result                                                                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `uv run pytest -q` (edge)      | pass: 730 passed, 11 skipped (6 tes baru: stream macet, stream putus, reconnect, baca ulang, berhenti saat attempt, startup) |
+| `uv run ruff check .`          | pass                                                                                                                         |
+| `uv run ruff format --check .` | pass                                                                                                                         |
+| `uv run mypy .`                | pass: 174 files                                                                                                              |
+| `make check-docs`              | pass                                                                                                                         |
+| `make check-comments`          | pass: 675 files                                                                                                              |
+
+**3. Needed from you**
+
+- [ ] Uji lapangan T-79 di pc-spbe-01 setelah merge.
+
+**4. Next**
+
+- Uji lapangan T-79 (cabut kamera di tengah shift, truk pertama sesudah restart).
+- Baca ulang juga saat HOLD identitas (`VEHICLE_UNKNOWN`), bila lapangan butuh.
+
 ## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
 
 **1. Result**
@@ -111,7 +202,9 @@ Newest first. Every entry follows this format:
 - "Fasilitas bongkar siap" terdengar begitu Manager mengonfirmasi selagi skid tank belum sampai palang (`facility_ready` mati → hidup di `LaneIn.facility()`); lajur tablet itu melihatnya saat itu juga (refresh sesudah simpan), lajur lain paling lambat ~2,5 detik. Fasilitas yang sudah siap sebelum truk datang: tetap saat checklist lolos. Kedua klip tidak terulang saat checklist disimpan (sekali per attempt).
 - Kode petugas di form BAST (dan HOLD, Fasilitas, Verifikasi) sudah memakai pemilih nama yang sama; kalau belum ada petugas dengan peran itu, sekarang tertulis "Belum ada petugas dengan peran ..." (dulu pemilihnya hilang tanpa keterangan).
 - Kode yang tidak memegang peran aksi SOP: server mengirim `roles` (kode peran yang boleh, tanpa data petugas) bersama 403 `ROLE_NOT_ALLOWED`; tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager SPBE." Teks halaman Petugas tidak berubah.
-- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
+- Alasan minimal 2 huruf, bukan 10 (Abel 2026-12-17), di semua kolom alasan: HOLD Izinkan/Tolak, Batalkan kunjungan, dokumen manual, edit dan batal dokumen, BAST tanpa foto. Satu konstanta per sisi: `apps/web/src/lib/reason-min.ts` dan `edge/spbe_edge/text.py` `REASON_MIN`; migrasi 0020 melonggarkan `ck_documents_gate_reason` (downgrade: cek 10 dipasang lagi sebagai NOT VALID, baris pendek tetap). Dokumen tetap menolak satu huruf diulang ("aa"); cloud (bpt) ikut 2.
+- Foto BAST boleh lebih dari 1 (Abel 2026-12-17): satu foto per halaman, paling banyak 10 (total di bawah 9 MB, batas body proxy 10 MB), tiap foto bisa dihapus sebelum Simpan; `POST /api/sop/visits/{id}/bast` menerima `photos_jpeg` (array, tiap foto dicek JPEG + 2 MB seperti dulu); migrasi 0019 mengganti `visits.bast_photo` jadi `bast_photos text[]` (foto lama ikut pindah; downgrade menyimpan foto pertama). Tanpa foto tetap form manual. Tidak dikirim ke cloud.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`; alasan 2 huruf: STATUS.md, SPEC-DATA.md, SPEC-SYNC-BPT.md, OPEN_QUESTIONS.md; foto BAST banyak: FLOW-GATE.md, SPEC-DATA.md (`visits`), DEVELOPMENT.md (`PhotoCapture`).
 
 **2. Tests**
 

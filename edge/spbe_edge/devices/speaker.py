@@ -13,8 +13,8 @@ from pathlib import Path
 from spbe_edge.config import SpeakerConfig
 
 CLIPS = Path(__file__).resolve().parent.parent / "assets" / "suara"
-# a fast visit says ~8 clips of ~2 s each: rfid, plat, dokumen, wajah, apd, fasilitas, gerbang
-QUEUE_MAX = 8  # full: the oldest clip drops
+# a fast visit says ~8 clips of ~2 s each plus a spelled plate's 11 short ones at most
+QUEUE_MAX = 24  # full: the oldest clip drops
 STALE_S = 20.0  # a clip queued longer than this is about a moment already gone
 PLAY_TIMEOUT_S = 10.0  # each clip is 2-3 s; a hung aplay is killed
 KILL_WAIT_S = 2.0  # a killed aplay that still does not exit is left to the OS

@@ -1,5 +1,5 @@
-"""The lanes' plate read on the bus (SPEC-EDGE §5): one read per pass, as it starts identifying,
-published for that pass."""
+"""The lanes' plate read on the bus (SPEC-EDGE §5): read again and again while a pass is
+identifying, the first plate published once for that pass; each lane's camera open from startup."""
 
 import asyncio
 import uuid
@@ -7,16 +7,34 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
+import pytest
 from helpers import ListSource
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
-from spbe_edge.config import load_config
+from spbe_edge.config import CameraConfig, load_config
+from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.topics import ANPR, STATE, LaneSnapshot
+from spbe_edge.vision.anpr import service as service_mod
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 from spbe_edge.vision.anpr.service import AnprService
+
+BOX = PlateBox((10, 10, 100, 40), 0.9)
+
+
+class LateDetector:
+    """Finds no plate until `found` is set: the truck is not in view yet."""
+
+    def __init__(self) -> None:
+        self.found = False
+        self.calls = 0
+
+    def detect(self, img: Image) -> list[PlateBox]:
+        self.calls += 1
+        return [BOX] if self.found else []
+
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
 T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
@@ -59,8 +77,8 @@ async def test_a_pass_gets_one_plate_read_as_it_starts_identifying() -> None:
         await asyncio.sleep(0.05)  # subscribed to the lanes' state
         bus.publish("IN-1", STATE, lane("IDENTIFYING", first))
         bus.publish("IN-1", STATE, lane("IDENTIFYING", first))  # the same pass, shown again
-        bus.publish("IN-1", STATE, lane("DOC_CHECK", first))
         read = await asyncio.wait_for(reads.get(), timeout=5)
+        bus.publish("IN-1", STATE, lane("DOC_CHECK", first))
         bus.publish("IN-1", STATE, lane("IDENTIFYING", second))
         next_read = await asyncio.wait_for(reads.get(), timeout=5)
         task.cancel()
@@ -68,3 +86,82 @@ async def test_a_pass_gets_one_plate_read_as_it_starts_identifying() -> None:
     assert (read.plate, read.conf, read.attempt_id) == ("B 9123 KXA", 0.95, first)
     assert next_read.attempt_id == second
     assert reads.empty()
+
+
+def _service(
+    detector: LateDetector, bus: Bus, cameras: CameraRegistry, ready: asyncio.Event | None = None
+) -> AnprService:
+    ocr = FakeOcr([("B 9123 KXA", 0.95)])
+    return AnprService(
+        CFG, detector, ocr, cameras, bus, FakeClock(T0), lambda ln: ln.anpr_camera, ready
+    )
+
+
+def _still_camera() -> CameraRegistry:
+    frame = np.zeros((120, 160, 3), np.uint8)
+    return CameraRegistry(lambda _cfg: ListSource([frame]))
+
+
+async def test_a_plate_not_in_view_yet_is_read_again_until_it_shows_then_published_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, detector = Bus(), LateDetector()
+    attempt = uuid.uuid4()
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(_service(detector, bus, _still_camera()).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))  # the tag came first
+        await asyncio.sleep(0.2)
+        tried = detector.calls
+        detector.found = True  # the truck moves into view
+        read = await asyncio.wait_for(reads.get(), timeout=5)
+        await asyncio.sleep(0.2)  # still identifying: no second read, no second publish
+        task.cancel()
+
+    assert tried > CFG.anpr.vote_frames  # more than one read before the plate showed
+    assert (read.plate, read.attempt_id) == ("B 9123 KXA", attempt)
+    assert reads.empty()
+
+
+async def test_no_plate_is_published_once_the_pass_stops_identifying(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, detector = Bus(), LateDetector()
+    attempt = uuid.uuid4()
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(_service(detector, bus, _still_camera()).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
+        await asyncio.sleep(0.1)
+        bus.publish("IN-1", STATE, lane("DOC_CHECK", attempt))  # decided on the tag alone
+        await asyncio.sleep(0.05)
+        stopped_at = detector.calls
+        detector.found = True  # too late for that pass
+        await asyncio.sleep(0.2)
+        task.cancel()
+
+    assert reads.empty()
+    assert detector.calls == stopped_at  # the reading stopped with the pass
+
+
+async def test_each_lanes_plate_camera_opens_at_startup_once_the_page_rows_are_in() -> None:
+    opened: list[CameraConfig] = []
+
+    def open_fn(cfg: CameraConfig) -> FrameSource:
+        opened.append(cfg)
+        return ListSource([])
+
+    ready = asyncio.Event()
+    task = asyncio.create_task(
+        _service(LateDetector(), Bus(), CameraRegistry(open_fn), ready).run()
+    )
+    await asyncio.sleep(0.05)
+    before = list(opened)  # the page's rows not loaded: the config camera must not open
+    ready.set()
+    await asyncio.sleep(0.05)  # no vehicle, no tablet: opened all the same
+    task.cancel()
+
+    assert before == []
+    assert sorted(c.url for c in opened) == sorted(ln.anpr_camera.url for ln in CFG.lanes)
