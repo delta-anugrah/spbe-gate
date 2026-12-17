@@ -103,7 +103,7 @@ describe("renaming and deleting a role", () => {
     const renamed = randomName();
 
     expect((await renameRole(db(), BY, role.code, renamed)).name).toBe(renamed);
-    expect(await refusal(renameRole(db(), BY, role.code, "Manager SPBE"))).toEqual([
+    expect(await refusal(renameRole(db(), BY, role.code, "Petugas Gate"))).toEqual([
       409,
       "ROLE_NAME_TAKEN",
     ]);
