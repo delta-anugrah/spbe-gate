@@ -383,6 +383,14 @@
       "label": "Suara palang",
       "hint": "Putar \"Gerbang terbuka\" / \"Gerbang tertutup\" saat palang membuka dan menutup."
     },
+    "voice_apd": {
+      "label": "Suara APD",
+      "hint": "Putar \"APD lengkap\" saat checklist disimpan dengan APD tercentang."
+    },
+    "voice_facility": {
+      "label": "Suara fasilitas",
+      "hint": "Putar \"Fasilitas bongkar siap\" untuk skid tank saat fasilitas bongkarnya sudah siap."
+    },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
     "saving": "Menyimpan…",
@@ -410,7 +418,28 @@
       "gate": "Speaker gate (mini PC)",
       "both": "Keduanya",
       "save": "Simpan keluaran suara",
-      "saved": "Keluaran suara disimpan"
+      "saved": "Keluaran suara disimpan",
+      "clip": "Klip suara untuk dites",
+      "clips": {
+        "rfid_valid": "RFID valid",
+        "rfid_tidak_valid": "RFID tidak valid",
+        "plat_valid": "Plat valid",
+        "plat_tidak_terbaca": "Plat tidak terbaca",
+        "dokumen_valid": "Dokumen valid",
+        "dokumen_tidak_valid": "Dokumen tidak valid",
+        "wajah_valid": "Wajah valid",
+        "wajah_tidak_terdaftar": "Wajah tidak terdaftar",
+        "gerbang_terbuka": "Gerbang terbuka",
+        "gerbang_tertutup": "Gerbang tertutup",
+        "apd_lengkap": "APD lengkap",
+        "fasilitas_bongkar_siap": "Fasilitas bongkar siap"
+      },
+      "test": "Tes suara",
+      "tested": {
+        "tablet": "Klip diputar di tablet ini",
+        "gate": "Klip dikirim ke speaker gate",
+        "both": "Klip diputar di tablet ini dan dikirim ke speaker gate"
+      }
     },
     "sop": {
       "title": "SOP-OPS-002",
@@ -634,6 +663,8 @@
     "NO_RELAY": "Lajur ini memakai IO simulasi, tidak ada relay",
     "NO_CLOSE_RELAY": "Jalur ini belum punya relay turun",
     "RELAY_FAILED": "Palang tidak merespons. Coba lagi.",
+    "SPEAKER_OFF": "Speaker gate belum diaktifkan di config mini PC",
+    "AUDIO_FAILED": "Suara tidak bisa diputar di perangkat ini",
     "MANAGER_ONLY": "Hanya Manager SPBE yang boleh memutuskan.",
     "VERIFY_FIRST": "Kepala Regu harus verifikasi dulu.",
     "COUNT_FIRST": "Hitung tabung dulu.",

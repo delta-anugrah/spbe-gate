@@ -214,7 +214,15 @@ class AuditAkses(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
 
 
-VOICE_SWITCHES = ("voice_rfid", "voice_plate", "voice_doc", "voice_face", "voice_gate")
+VOICE_SWITCHES = (
+    "voice_rfid",
+    "voice_plate",
+    "voice_doc",
+    "voice_face",
+    "voice_gate",
+    "voice_apd",  # migration 0017
+    "voice_facility",
+)
 GATE_SWITCHES = (
     "doc_check",
     "cargo_check",

@@ -19,6 +19,7 @@ from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
 from spbe_edge.devices.printer import Printer, UsbLpPrinter
 from spbe_edge.devices.rfid_readers import RfidReaders
+from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
@@ -47,6 +48,7 @@ class Services:
     clock: Clock = field(default_factory=SystemClock)
     lanes: dict[str, LaneController] = field(default_factory=dict)  # by lane id, once started
     tasks: list[asyncio.Task[None]] = field(default_factory=list)  # the lanes and their services
+    speakers: list[GateSpeaker] = field(default_factory=list)  # one for every lane, once started
     io: dict[str, ModbusTcpIoModule | UsbHidRelay | Esp32HttpRelay] = field(
         default_factory=dict
     )  # by module id, once started

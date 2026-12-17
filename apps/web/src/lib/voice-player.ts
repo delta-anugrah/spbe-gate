@@ -10,10 +10,13 @@ export const VOICE_CLIPS = [
   "wajah_tidak_terdaftar",
   "gerbang_terbuka",
   "gerbang_tertutup",
+  "apd_lengkap",
+  "fasilitas_bongkar_siap",
 ] as const;
+export type VoiceClip = (typeof VOICE_CLIPS)[number];
 
 const KNOWN: ReadonlySet<string> = new Set(VOICE_CLIPS);
-const STALE_MS = 15_000; // a clip queued longer is no news any more (a fast visit queues ~7 clips)
+const STALE_MS = 20_000; // a clip queued longer is no news any more (a fast visit queues ~9 clips)
 const MAX_QUEUE = 8;
 const MAX_CLIP_MS = 10_000; // a clip whose end never comes does not hold the queue
 

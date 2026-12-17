@@ -45,7 +45,7 @@ This folder sets up Claude Code for this repo. It is a guard rail, not a securit
 - `write-skill`: turns a repeated procedure into a skill.
 - `new-migration`: adds a database migration the safe way (only with Postgres).
 - `remove-example`: removes the orders example module (only with the api; run it on request).
-- `setup-pc-spbe`: installs and checks a PC SPBE and its tablet; its troubleshooting covers the gate speaker (`speaker` in the edge config, ALSA).
+- `setup-pc-spbe`: installs and checks a PC SPBE and its tablet; its troubleshooting covers the gate speaker ("Tes suara" on Setelan Gate, `speaker` in the edge config, ALSA).
 
 ## Add a local guard rule
 
