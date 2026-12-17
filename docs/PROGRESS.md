@@ -41,6 +41,8 @@ Newest first. Every entry follows this format:
 - Logbook: pilihan urutan "Terbaru" (bawaan, seperti sebelumnya) atau "Terlama" di samping tanggal; diurutkan di server (`GET /api/logbook?order=newest|oldest`), jadi halaman tabel tetap benar.
 - Suara SOP lebih awal (Abel, uji tablet): "APD lengkap" terdengar begitu kotak APD dicentang (tablet mengirim `POST /lanes/{id}/apd`, edge `LaneIn.apd()`), bukan saat Buka palang; hapus centang tidak bersuara; tablet lama tetap bersuara saat checklist disimpan.
 - "Fasilitas bongkar siap" terdengar begitu Manager mengonfirmasi selagi skid tank belum sampai palang (`facility_ready` mati → hidup di `LaneIn.facility()`); lajur tablet itu melihatnya saat itu juga (refresh sesudah simpan), lajur lain paling lambat ~2,5 detik. Fasilitas yang sudah siap sebelum truk datang: tetap saat checklist lolos. Kedua klip tidak terulang saat checklist disimpan (sekali per attempt).
+- Kode petugas di form BAST (dan HOLD, Fasilitas, Verifikasi) sudah memakai pemilih nama yang sama; kalau belum ada petugas dengan peran itu, sekarang tertulis "Belum ada petugas dengan peran ..." (dulu pemilihnya hilang tanpa keterangan).
+- Kode yang tidak memegang peran aksi SOP: server mengirim `roles` (kode peran yang boleh, tanpa data petugas) bersama 403 `ROLE_NOT_ALLOWED`; tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager SPBE." Teks halaman Petugas tidak berubah.
 - Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
 
 **2. Tests**

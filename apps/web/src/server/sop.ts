@@ -73,7 +73,7 @@ export const extraRolesIn = z.object({
 /** "CODE Nama", how the checklist and the logbook name who did a step. */
 export const label = (s: { code: string; name: string }): string => `${s.code} ${s.name}`;
 
-/** The staff typing its code and PIN now, if it holds one of `roles` (its own or an extra one; a Developer any), else 403 ROLE_NOT_ALLOWED; the PIN check is sign-in's, with its limits, but a wrong PIN is 403: a 401 tells the tablet its own session ended and signs the gate keeper out (lib/call.ts). */
+/** The staff typing its code and PIN now, if it holds one of `roles` (its own or an extra one; a Developer any), else 403 ROLE_NOT_ALLOWED with the allowed role codes (never staff data), so the tablet names who to call; the PIN check is sign-in's, with its limits, but a wrong PIN is 403: a 401 tells the tablet its own session ended and signs the gate keeper out (lib/call.ts). */
 export async function actor(
   pool: Pool,
   input: z.infer<typeof actorIn>,
@@ -91,7 +91,7 @@ export async function actor(
   const extra = (await pool.query<{ extra_roles: string[] }>(sql, [staff.id])).rows[0];
   const held = [staff.role, ...(extra?.extra_roles ?? [])];
   if (staff.role !== DEVELOPER && !held.some((role) => roles.includes(role)))
-    throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED");
+    throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED", { roles: [...roles] });
   return staff;
 }
 

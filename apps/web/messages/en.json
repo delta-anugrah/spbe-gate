@@ -659,6 +659,7 @@
     "ROLE_LOCKED": "The Developer's rights cannot be changed.",
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
+    "ACTOR_NOT_ALLOWED": "This code may not do this. Who may: {roles}. Contact the {roles}.",
     "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
@@ -1508,6 +1509,7 @@
     "pickTitle": "Pick the staff member",
     "pickSearch": "Search by name or code",
     "pickNone": "No staff member matches",
+    "pickEmpty": "No staff member holds the {role} role yet. Add one on the Staff page, or type the code.",
     "stepName": {
       "identity": "Identity (RFID and plate)",
       "document": "SPA/LO document",
