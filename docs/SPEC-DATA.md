@@ -69,7 +69,7 @@ nama + " (SOP)"), keduanya `VIEW` gate; `SITE_SUPERVISOR` tampil "Manager SPBE" 
 `users.extra_roles` text[] (CHECK: hanya GATE_KEEPER, KEPALA_REGU, SITE_SUPERVISOR, PETUGAS_ADMINISTRASI) untuk aksi
 ber-PIN; kolom `type` di `vehicles` juga `OWNER`. Audit baru: `FACILITY_READY`, `STAFF_EXTRA_ROLES`.
 
-Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor"
+Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor" (sejak 0016 tampil "Manager SPBE")
 `SPV`, `GATE_KEEPER` "Petugas Gate" `GK`. Tidak ada baris `role_permissions` = tidak ada akses; `DEVELOPER` tidak
 punya baris karena haknya (semua fitur) ada di kode. Isi awal meniru perilaku lama: Supervisor `EDIT` di semua
 fitur kecuali `hak-akses`, `peran`, `aktivasi-pc` (hanya Developer); Petugas Gate `EDIT` di gate, gate-langsung,
