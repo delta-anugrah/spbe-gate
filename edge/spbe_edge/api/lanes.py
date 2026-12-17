@@ -26,6 +26,7 @@ from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.evidence import EvidenceService, Kind, photo_path
+from spbe_edge.orchestrator import gate
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import aman
 from spbe_edge.topics import LaneSnapshot
@@ -60,6 +61,7 @@ def start_lanes(svc: Services) -> None:
         svc.lanes[lane.id] = LaneController(
             lane, svc.cfg, svc.sessions, svc.bus, svc.clock, speaker
         )
+    gate.link(svc.lanes.values())  # IN and OUT on one barrier portal: one vehicle at a time
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )
@@ -97,7 +99,7 @@ def start_lanes(svc: Services) -> None:
             loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
             svc.lanes[lane.id].loop_sensor = loop  # the tablet's Selesai shows only without it
             io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
-            portals.setdefault((lane.io.module, tuple(lane.io.barrier_coils)), []).append(io)
+            portals.setdefault(gate.portal(lane), []).append(io)
             jobs.append(io.run())
     for members in portals.values():  # config allows a shared portal only with the same relays
         for io in members:

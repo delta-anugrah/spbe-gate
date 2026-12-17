@@ -1,0 +1,23 @@
+name: gate_entry_not_read_at_exit
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+shared_gate: true # one lane both ways: IN and OUT on the same barriers and loop
+steps:
+  - { at: 0.0, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 1.0, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  - { at: 1.5, tablet.document: { type: SPA, number: SPA-2026-000123 } }
+  - { at: 2.5, face: { crew_id: "AMT-001", score: 0.62, live_score: 0.97 } }
+  - { at: 4.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
+  - { at: 5.0, loop: occupied }
+  # rolling in past the OUT antenna, close by: its visit is open, yet the exit does not start
+  - { at: 5.5, lane: OUT-1, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -55 } }
+  - { at: 7.0, loop: clear }
+  - { at: 8.0, lane: OUT-1, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -52 } }
+  - { at: 12.0, lane: OUT-1, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -60 } }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: RECEIVING }
+  outcome: PASSED
+  states: { IN-1: IDLE, OUT-1: IDLE }

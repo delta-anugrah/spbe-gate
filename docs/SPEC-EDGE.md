@@ -58,6 +58,8 @@ timeouts:
   checklist_s: 300
   passing_s: 60
   barrier_pulse_ms: 500
+  crossread_s: 10 # satu jalur IN+OUT: kendaraan yang baru lewat tidak memulai lintasan arah lain sampai tag-nya tidak terbaca selama ini
+  pass_wait_s: 300 # palang terbuka selama ini tanpa kendaraan di loop: alert GATE_OPEN_NO_VEHICLE, tablet menawarkan Selesai
 
 anpr:
   mode: local # local | camera_http (pakai ANPR on-camera)
@@ -167,6 +169,7 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
 
 - `close` ditolak driver IO jika loop `occupied` (log warning, publish alert `BARRIER_CLOSE_BLOCKED`); juga selama loop belum stabil clear (debounce) atau tidak terbaca. Lajur di `usb_hid` atau `esp32_http` tidak punya loop (tanpa poll, `watch_loop` mati): datang/lewat dari tablet, dan `close` jalan tanpa membaca loop (lewat dari tablet = loop-nya).
 - Orchestrator kirim `close` (reason `LEFT`) saat kendaraan yang dibukakan palang (state PASSING) lewat; lewat sebelum palang dibuka tidak menurunkan apa pun, karena IN dan OUT bisa berbagi palang.
+- Orchestrator sendiri juga tidak pernah mengirim `close` ke loop yang terisi: Selesai atau Reset di tablet saat kendaraan masih di loop menutup lintasan, tapi `close` baru dikirim begitu loop clear (2026-12-17). Reset lintasan PASSING juga menurunkan palang (sebelumnya tidak).
 - Lajur dengan `io.close_coils`: `close` mem-pulse relay turun pilihan (`which`) selama `barrier_pulse_ms`. Tanpa `close_coils`: barrier menutup sendiri (auto-close) setelah loop clear, dan `close` hanya `set_coil` off.
 - barrier/state = perintah terakhir yang berhasil (`fault` bila modul IO gagal); setelah `open` jadi `closed` begitu loop clear (auto-close, OQ #4).
 
@@ -278,7 +281,9 @@ CHECKLIST  tunggu POST tablet /checklist (timeout checklist_s → HOLD(CHECKLIST
   ok → OPENING
 
 OPENING   buat Visit(state=IN_SITE), publish barrier open → PASSING
-PASSING   tunggu loop clear (timeout passing_s → alert BARRIER_STUCK, tetap tunggu) → IDLE
+PASSING   tunggu kendaraan masuk loop lalu loop clear → IDLE (loop clear tanpa pernah terisi tidak dihitung)
+          di loop lebih dari passing_s → alert BARRIER_STUCK, tetap tunggu
+          tidak pernah ke loop dalam pass_wait_s → alert GATE_OPEN_NO_VEHICLE, `loop_missed`, tablet: Selesai / Reset
 
 HOLD(code)  publish alert, tablet tampil tombol IZINKAN / TOLAK
   override {action: allow, reason (min 10 char), photo wajib} → lanjut ke state berikutnya, flag OVERRIDE
@@ -329,6 +334,9 @@ EXIT_CHECK
 OPENING → PASSING → tutup Visit (state=COMPLETED), buat Transaction GR/GI, dokumen status=CONSUMED → IDLE
 ```
 
+PASSING di lane OUT sama dengan lane IN: palang tetap terbuka selama truk berhenti di loop di bawah palang (cek
+manual oleh petugas), lintasan selesai setelah loop terisi lalu clear (§4.7).
+
 ### 4.3 Persistensi
 
 Setiap transisi → insert `gate_events` (`type=STATE_CHANGE`, from, to, reason, flags); baris outbox ditulis trigger DB.
@@ -357,6 +365,8 @@ Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya di
 ```
 
 `inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`.
+
+`waiting`: `{epc, plate, since}` bila lajur IDLE menahan kendaraan karena lajur lain di palang yang sama sedang dipakai (§4.7), selain itu `null`. `loop_missed`: palang terbuka `pass_wait_s` dan kendaraan lintasan ini belum pernah di loop.
 
 `voice`: `[{seq, clip, attempt_id}]`, 20 klip suara terakhir lajur itu (lama dulu); `audio_output`: `tablet` | `gate` | `both`
 (Setelan Gate, selalu ada, bawaan `tablet`); `voice_epoch`: uuid4 hex (32 karakter), dibuat sekali tiap proses edge
@@ -450,6 +460,31 @@ kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama skid tan
   ke `/dev/usb/lp*` (`edge/spbe_edge/devices/printer.py`, sim di tes), 503 `NO_PRINTER` bila tidak ada.
 
 ---
+
+### 4.7 Satu jalur masuk dan keluar (`edge/spbe_edge/orchestrator/gate.py`, Abel 2026-12-17)
+
+Lajur yang membuka palang yang sama (modul IO dan `barrier_coils` sama, fungsi `portal()`) jadi satu gate: satu
+kendaraan lewat dalam satu waktu, yang terbaca duluan jalan duluan. Lajur tanpa pasangan bekerja seperti sebelumnya.
+
+- **Kunci gate.** Selama lajur lain punya lintasan (state bukan IDLE) atau kendaraannya masih di loop, tag RFID atau
+  foto truk di lajur ini tidak memulai lintasan: snapshot membawa `waiting` dan tablet menulis "Menunggu lajur kosong".
+  Begitu gate bebas, kendaraan yang menunggu langsung mulai bila tag-nya terbaca dalam 5 detik terakhir (pembaca
+  mengulang tag tiap 2 detik), selain itu `waiting` dihapus; tag yang 30 detik tidak terbaca lagi juga dihapus.
+  "Kendaraan datang" di tablet ditolak 409 `GATE_BUSY`. Klaim gate sinkron, jadi dua lajur tidak bisa mulai bersamaan.
+- **Baca silang.** Antena IN dan OUT berdekatan: tag kendaraan yang sedang lewat di lajur lain diabaikan, begitu juga
+  kendaraan yang lintasannya baru selesai di lajur lain (lolos, ditolak atau Reset) sampai tag-nya tidak terbaca
+  selama `timeouts.crossread_s` (bawaan 10 detik; tiap baca memperpanjang). Jadi truk yang baru masuk (kunjungannya
+  sudah terbuka) tidak membuka gate keluar saat lewat antena OUT, dan sebaliknya. Aturan `inside` / di luar (§3.3)
+  tetap berlaku sesudahnya.
+- **Loop bersama.** Dua lajur membaca satu loop, jadi keduanya menerima event `loop`; gate mengambil perubahan sekali
+  (terisi: yang pertama, clear: yang terakhir) untuk lajur yang punya lintasan. Di gate bersama loop terisi tidak
+  memulai lintasan apa pun (hanya dicatat untuk kunci); kendaraan yang sudah di loop saat tag-nya terbaca jadi milik
+  lajur itu. Lajur sendirian tetap mulai lintasan saat loop terisi.
+- **Akhir lintasan.** PASSING selesai hanya setelah kendaraan lintasan itu pernah di loop lalu loop clear; truk yang
+  berhenti sebelum loop tidak menutup lintasan. Tidak sampai loop dalam `timeouts.pass_wait_s` (bawaan 300 detik):
+  alert `GATE_OPEN_NO_VEHICLE` sekali, `loop_missed` di snapshot, tablet menampilkan peringatan dan tombol Selesai
+  (Reset tetap ada). Palang tidak pernah diturunkan ke loop yang terisi (§3.4). Lajur tanpa sensor loop
+  (`loop_sensor` false): Selesai di tablet seperti sebelumnya.
 
 ## 5. ANPR (`edge/spbe_edge/vision/anpr/`)
 
@@ -678,10 +713,10 @@ expect:
 ```
 
 Selain contoh di atas, skenario boleh memakai `enforcement`, `full_flow` (bawaan true; false mematikan semua saklar
-`gate_settings`), `start` (waktu mulai jam palsu), given.inside
+`gate_settings`), `start` (waktu mulai jam palsu), `shared_gate` (semua lajur memakai palang dan loop lajur pertama, §4.7), `timeouts` (menimpa config, mis. `pass_wait_s`), langkah dengan `lane` (lajur lain dari `lane` skenario), given.inside
 (kendaraan yang sudah di dalam, dengan bongkar atau QC tercatat), langkah tablet.override, tablet.exit_qty,
 tablet.recheck, tablet.retry_face dan barrier (perintah langsung ke driver IO), dan expect `holds`, `outcome`,
-`transaction`, `alerts`. Langkah face memakai kode crew; runner menjawab seperti service face. Runner:
+`transaction`, `alerts`, `states` (state akhir per lajur). Langkah face memakai kode crew; runner menjawab seperti service face. Runner:
 `edge/spbe_edge/sim/scenario.py`.
 
 Skenario wajib (folder `edge/tests/scenarios/`):
@@ -689,4 +724,5 @@ Skenario wajib (folder `edge/tests/scenarios/`):
 `anpr_miss_warn`, `plate_rfid_mismatch_override_allow`, `vehicle_unknown_reject`, `doc_expired_hold`,
 `face_mismatch_block`, `liveness_fail_block`, `face_timeout_warn`, `checklist_fail`, `vehicle_reverses`,
 `exit_qty_mismatch`, `exit_no_open_visit`, `barrier_close_blocked_by_loop`, `offline_then_sync`, `focus_in_no_document`, `focus_exit_no_unloading`,
-`rfid_in_vehicle_inside_ignored`, `rfid_out_vehicle_outside_ignored`.
+`rfid_in_vehicle_inside_ignored`, `rfid_out_vehicle_outside_ignored`, `gate_entry_not_read_at_exit`,
+`gate_two_trucks_both_ways`, `gate_exit_stops_under_barrier`, `gate_exit_stops_short`.

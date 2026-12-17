@@ -56,7 +56,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Tombol Reset di kepala panel selama lajur tidak kosong: setelah konfirmasi, lintasan selesai seperti loop kosong
   (percobaan ABANDONED, alasan RESET di logbook) dan lajur kosong lagi. Untuk gate yang terpicu tidak sengaja.
 - Tombol Selesai di sebelah Reset (lajur masuk, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
-  lintasan seperti loop.
+  lintasan seperti loop. Di lajur dengan sensor loop tombol ini juga muncul bila palang terbuka `pass_wait_s` detik
+  tanpa kendaraan di loop (alert GATE_OPEN_NO_VEHICLE).
+- Satu jalur masuk dan keluar (Abel 2026-12-17): lajur yang berbagi palang dan loop dikunci satu kendaraan;
+  kendaraan dari arah lain ditahan dengan kotak "Menunggu lajur kosong: <plat>" dan jalan sendiri begitu loop kosong.
 - Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
   di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 10 huruf). Kunjungan jadi
   Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.

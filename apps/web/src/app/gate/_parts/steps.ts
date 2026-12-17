@@ -110,5 +110,11 @@ export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: s
 export const apdTickSent = (state: string, was: boolean, on: boolean): boolean =>
   on && !was && state === "CHECKLIST";
 
+/** Whether Selesai shows: the barrier open on a lane IN with no loop sensor (the demo), or on any lane whose loop never saw the vehicle (it stopped short). */
+export const doneShown = (
+  lane: Pick<Lane, "state" | "direction" | "loop_sensor" | "loop_missed">,
+): boolean =>
+  lane.state === "PASSING" && (lane.loop_missed || (lane.direction === "IN" && !lane.loop_sensor));
+
 /** The lane's colour class: IN green, OUT red (its tab and its panel). */
 export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");

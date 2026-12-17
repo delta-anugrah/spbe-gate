@@ -1,0 +1,23 @@
+name: gate_exit_stops_under_barrier
+site: SPBE-DEMO
+lane: OUT-1
+seed: fixtures/seed_basic.yaml
+shared_gate: true
+given:
+  inside: { plate: "D 8123 ABC", qc: true }
+steps:
+  - { at: 0.0, rfid: { epc: "E28011700000020A1B2C3D11", rssi: -50 } }
+  - { at: 1.0, anpr: { plate: "D 8123 ABC", conf: 0.9 } }
+  - { at: 2.0, tablet.exit_qty: { qty: 560 } }
+  # it moves forward a bit and stops under the barrier for the guard's check: the barrier stays
+  # open, a close is refused onto it, and a truck read at IN meanwhile does not start a pass
+  - { at: 3.0, loop: occupied }
+  - { at: 10.0, barrier: close }
+  - { at: 20.0, lane: IN-1, rfid: { epc: "E28011700000020A1B2C3D02", rssi: -50 } }
+  - { at: 40.0, lane: IN-1, rfid: { epc: "E28011700000020A1B2C3D02", rssi: -50 } }
+expect:
+  final_state: PASSING
+  barrier_opened: true
+  alerts: [BARRIER_CLOSE_BLOCKED]
+  visit: { state: COMPLETED, flow: DISPATCH }
+  states: { IN-1: IDLE, OUT-1: PASSING }

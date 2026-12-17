@@ -29,6 +29,43 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, web · satu jalur masuk dan keluar: kunci gate, cegah baca silang, lintasan selesai lewat loop
+
+**1. Result**
+
+- Lajur yang berbagi palang (modul IO dan coil sama, misal IN-1 dan OUT-1) dikunci satu kendaraan (`edge/spbe_edge/orchestrator/gate.py`). Kendaraan dari arah lain ditahan; tablet menampilkan "Menunggu lajur kosong: <plat>" (snapshot `waiting`) dan bacaannya diputar ulang otomatis begitu gate kosong (bila masih segar, 5 detik; kotak hilang setelah 30 detik). Tombol "Kendaraan tiba" di lajur yang tertahan ditolak `GATE_BUSY`.
+- Cegah baca silang: tag atau plat kendaraan yang sedang atau baru lewat di satu lajur diabaikan di lajur pasangannya selama `timeouts.crossread_s` (bawaan 10 detik, diperpanjang tiap bacaan), jadi truk masuk tidak terbaca antena OUT.
+- Loop bersama: di gate bersama loop tidak memulai lintasan (tag yang memutuskan), dan satu perubahan loop hanya dihitung sekali untuk lajur pemegang gate.
+- Lintasan dengan sensor loop baru selesai setelah loop terisi lalu kosong. Truk berhenti di bawah palang untuk cek manual: palang tetap terbuka, tutup begitu loop kosong. Palang terbuka `timeouts.pass_wait_s` (bawaan 300 detik) tanpa kendaraan di loop: alert `GATE_OPEN_NO_VEHICLE`, tablet menampilkan pemberitahuan dengan Reset/Selesai (snapshot `loop_missed`). Lajur tanpa sensor loop tidak berubah.
+- Reset saat PASSING kini juga menutup palang (ditunda selama loop terisi).
+- Docs: FLOW-GATE.md (bagian "Satu jalur masuk dan keluar"), SPEC-EDGE.md (§3.4, §4.1, §4.2, §4.4, §4.7 baru, §9), STATUS.md, `edge/config.example.yaml`.
+
+**2. Tests**
+
+| Check                                                   | Result                                      |
+| ------------------------------------------------------- | ------------------------------------------- |
+| `cd edge && uv run pytest -q`                           | pass: 736, 11 skipped                       |
+| `cd edge && uv run ruff check . && uv run mypy .`       | pass                                        |
+| `pnpm run typecheck`, `pnpm run lint`                   | pass                                        |
+| `pnpm exec vitest run`                                  | 468 pass, 1 fail (ssrf.test.ts, sudah lama) |
+| `make test-web-db`                                      | pass: 146                                   |
+| `E2E_DB=1 pnpm exec playwright test tablet --workers=1` | pass: 4                                     |
+| Gate fisik (dua truk berlawanan, loop bersama di ESP32) | belum dites: perlu hardware                 |
+
+**3. Needed from you**
+
+- [ ] Tes di pc-spbe-01 setelah validasi `loop_input` bersama (pekerjaan IO paralel) masuk: dua truk dari arah berlawanan, truk berhenti di bawah palang.
+
+**4. Next**
+
+- Gabung dengan perubahan IO (ESP32 loop input, validasi config bersama).
+- Setel `crossread_s` dan `pass_wait_s` dari pengamatan lapangan.
+
+**Decisions**
+
+- Pilihan aman: palang tidak pernah ditutup selama loop terisi; gate tetap terkunci sampai loop kosong walau lintasan di-reset; kendaraan yang baru masuk tidak membuka palang keluar.
+- `BARRIER_STUCK` hanya bila kendaraan memang sudah di loop (atau lajur tanpa sensor loop).
+
 ## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
 
 **1. Result**

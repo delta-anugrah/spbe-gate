@@ -104,6 +104,15 @@ class LaneInside(_Payload):
     gate_in_at: AwareDatetime
 
 
+class LaneWaiting(_Payload):
+    """A vehicle read at this lane while the other lane of the same barriers has one going
+    through: it waits, and its pass starts once the gate is free."""
+
+    epc: str | None  # its tag; None: a truck photo the gate keeper took
+    plate: str | None  # the known vehicle's plate, or the one photographed
+    since: AwareDatetime
+
+
 class LaneFace(_Payload):
     reason: str
     score: float
@@ -164,6 +173,8 @@ class LaneSnapshot(_Payload):
     facility_ready: bool = True  # the Manager's facility switch
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
     loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does
+    waiting: LaneWaiting | None = None  # idle: a vehicle here waits for the shared gate to free
+    loop_missed: bool = False  # barrier open pass_wait_s, no vehicle reached the loop yet
 
 
 RFID = Topic("rfid", RfidRead)

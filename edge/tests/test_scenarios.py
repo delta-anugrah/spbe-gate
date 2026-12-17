@@ -35,6 +35,11 @@ REQUIRED = {  # SPEC-EDGE §9 but offline_then_sync, which comes with the sync (
     "focus_exit_no_unloading",
     "rfid_in_vehicle_inside_ignored",  # a tag on the wrong side of the gate, 2026-12-15
     "rfid_out_vehicle_outside_ignored",
+    # one lane used both ways, IN and OUT on one barrier portal and loop (2026-12-17)
+    "gate_entry_not_read_at_exit",
+    "gate_two_trucks_both_ways",
+    "gate_exit_stops_under_barrier",
+    "gate_exit_stops_short",
 }
 
 

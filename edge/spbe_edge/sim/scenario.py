@@ -25,6 +25,7 @@ from spbe_edge.devices.io_sim import SimIoModule
 from spbe_edge.devices.rfid import Binding, TagRules, route
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.orchestrator.controller import LaneController
+from spbe_edge.orchestrator.gate import link, portal
 from spbe_edge.topics import (
     ALERT,
     ANPR,
@@ -90,6 +91,7 @@ class DocumentStep(_Strict):
 
 class Step(_Strict):
     at: float = Field(ge=0)  # seconds from the start
+    lane: str | None = None  # the lane it happens at; None: the scenario's
     loop: Literal["occupied", "clear"] | None = None
     rfid: Rfid | None = None
     anpr: Anpr | None = None
@@ -104,7 +106,7 @@ class Step(_Strict):
 
     @model_validator(mode="after")
     def _one_thing(self) -> Self:
-        if len(self.model_fields_set - {"at"}) != 1:
+        if len(self.model_fields_set - {"at", "lane"}) != 1:
             raise ValueError(f"a step at {self.at} s must do exactly one thing")
         return self
 
@@ -144,6 +146,7 @@ class Expect(_Strict):
     transaction: TransactionSeen | None = None
     alerts: list[str] | None = None  # the alert codes on the lane, in order
     document_status: str | None = None  # of the visit's document (null: none)
+    states: dict[str, str] | None = None  # every lane's final state, by lane id
 
 
 class Scenario(_Strict):
@@ -153,6 +156,9 @@ class Scenario(_Strict):
     seed: str  # the seed the DB holds
     enforcement: Literal["warn", "block"] | None = None  # None: the config's
     full_flow: bool = True  # every optional check on (gate_settings); false: the gate alone
+    # one lane used both ways: every lane on the first lane's barriers and loop (SPEC-EDGE §4.7)
+    shared_gate: bool = False
+    timeouts: dict[str, float] = {}  # over the config's, e.g. pass_wait_s
     start: AwareDatetime = START
     given: Given = Given()
     steps: list[Step]
@@ -177,6 +183,7 @@ class Outcome:
     transaction: TransactionSeen | None
     alerts: list[str]
     document_status: str | None
+    states: dict[str, str]
 
 
 Played = Callable[[Path], Awaitable[tuple[Scenario, Outcome]]]
@@ -222,9 +229,8 @@ class _Run:
     alerts: list[Alert] = field(default_factory=list)
     barrier: list[BarrierState] = field(default_factory=list)
 
-    @property
-    def lane(self) -> LaneConfig:
-        return next(ln for ln in self.cfg.lanes if ln.id == self.sc.lane)
+    def lane(self, lane_id: str | None = None) -> LaneConfig:
+        return next(ln for ln in self.cfg.lanes if ln.id == (lane_id or self.sc.lane))
 
     def jobs(self) -> list[Coroutine[Any, Any, None]]:
         pulse = self.cfg.timeouts.barrier_pulse_ms
@@ -232,6 +238,9 @@ class _Run:
             LaneIo(ln, self.modules[ln.io.module], pulse, self.bus, self.clock)
             for ln in self.cfg.lanes
         ]
+        on = list(zip(self.cfg.lanes, ios, strict=True))
+        for ln, io in on:  # as start_lanes: lanes on one portal see each other's loop and hold
+            io.sharing = [o for k, o in on if o is not io and portal(k) == portal(ln)]
         return [
             route(self.readers, TagRules(_bindings(self.cfg.lanes)), self.bus, self.clock),
             *(io.run() for io in ios),
@@ -268,7 +277,7 @@ class _Run:
             await asyncio.sleep(0.001)
 
     async def step(self, step: Step) -> None:
-        lane, bus, now = self.lane, self.bus, self.clock.now()
+        lane, bus, now = self.lane(step.lane), self.bus, self.clock.now()
         controller = self.controllers[lane.id]
         if step.loop is not None:
             self.modules[lane.io.module].inputs[lane.io.loop_input] = step.loop == "occupied"
@@ -330,14 +339,25 @@ async def play(sc: Scenario, sessions: Sessions, cfg: Settings) -> Outcome:
     if sc.enforcement is not None:
         site = cfg.site.model_copy(update={"enforcement": sc.enforcement})
         cfg = cfg.model_copy(update={"site": site})
+    if sc.timeouts:
+        cfg = cfg.model_copy(update={"timeouts": cfg.timeouts.model_copy(update=sc.timeouts)})
+    if sc.shared_gate:
+        io = cfg.lanes[0].io
+        cfg = cfg.model_copy(
+            update={"lanes": [ln.model_copy(update={"io": io}) for ln in cfg.lanes]}
+        )
     clock, bus = FakeClock(sc.start), Bus()
+    controllers = {ln.id: LaneController(ln, cfg, sessions, bus, clock) for ln in cfg.lanes}
+    for c in controllers.values():
+        c.loop_sensor = True  # the sim IO module's loop input
+    link(controllers.values())
     run = _Run(
         sc,
         cfg,
         sessions,
         clock,
         bus,
-        {ln.id: LaneController(ln, cfg, sessions, bus, clock) for ln in cfg.lanes},
+        controllers,
         {SIM_READER: SimRfidReader(clock)},
         {mod.id: SimIoModule(clock) for mod in cfg.devices.io_modules},
     )
@@ -465,6 +485,7 @@ async def _outcome(run: _Run, given: uuid.UUID | None) -> Outcome:
         transaction=_seen(tx) if tx else None,
         alerts=[a.code for a in run.alerts],
         document_status=doc.status if doc else None,
+        states={k: str(c.machine.state) for k, c in run.controllers.items()},
     )
 
 
