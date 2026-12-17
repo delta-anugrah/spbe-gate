@@ -336,6 +336,13 @@ speaker with `aplay` (docs/SPEC-EDGE.md §4.5). The installer installs `alsa-uti
    try aplay directly: `sudo -u spbegate aplay -q -D plughw:CARD=Device /opt/spbe-gate/app/edge/spbe_edge/assets/suara/gerbang_terbuka.wav`.
    The gate itself never waits for the speaker.
 
+## Receipt printer (bon, USB)
+
+The SOP flow prints an 80 mm ESC/POS receipt (docs/FLOW-GATE.md) on a thermal printer on the PC's USB port. Linux's
+`usblp` driver shows it as `/dev/usb/lp0` (`edge/spbe_edge/devices/printer.py` writes to `/dev/usb/lp*`; no such file
+means no printer). The edge service user `spbegate` needs the `lp` group, which the installer does not grant yet
+(TODO T-74): `sudo usermod -aG lp spbegate`, then `sudo systemctl restart spbe-edge`.
+
 ## What it sets up
 
 | Where                                     | What                                                                                                                                                                                                                                                                                |
