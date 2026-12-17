@@ -44,7 +44,7 @@ Gate keeper mendengar hasil tiap langkah tanpa melihat layar: RFID dan plat (val
 terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar / tidak cocok: wajah kru terdaftar yang bukan kru
 truk ini, dengan `crew_check` nyala), APD lengkap (begitu gate keeper mencentang
 kotak APD di checklist, `POST /lanes/{id}/apd`; tablet lama yang tidak mengirimnya: saat checklist disimpan dengan APD
-benar; hapus centang tidak bersuara), fasilitas bongkar siap (skid tank dengan cek fasilitas hidup: begitu Manager
+benar; hapus centang tidak bersuara), fasilitas bongkar siap (skid tank dengan cek fasilitas hidup: begitu gate keeper
 menandainya siap selama kendaraan belum sampai palang, atau saat checklist lolos bila fasilitas sudah siap sebelum truk
 datang; didengar sebelum palang terbuka), palang terbuka dan tertutup. Edge yang
 menentukan klipnya (SPEC-EDGE §4.5), satu kali per lintasan; tidak ada yang terulang sendiri, hanya klip gagal
@@ -102,36 +102,31 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
 
 ## Alur SOP (SOP-OPS-002, migrasi 0016)
 
-Desain: repo bpt, docs/superpowers/specs/2026-12-17-alur-gate-sop-design.md. Lima saklar baru di Setelan Gate, semua mati
-bawaan; mati semua: gate seperti di atas. Satu tablet, gate keeper tetap masuk; peran lain bertindak per aksi dengan
-kode dan PIN sendiri (batas salah PIN sama dengan login: 5 per kode, 20 per IP per menit). Satu orang boleh memegang
-beberapa peran (Petugas > Ganti role > Peran tambahan, Developer saja). Manager SPBE = role `SITE_SUPERVISOR` (nama
-tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-`), keduanya Gate VIEW.
+Desain: repo bpt, docs/superpowers/specs/2026-12-17-alur-gate-sop-design.md. Lima saklar baru di Setelan Gate (`manager_hold` tidak ditawarkan lagi sejak 0022), semua mati
+bawaan; mati semua: gate seperti di atas. Satu tablet, satu gate keeper yang masuk menjalankan semua langkah
+(migrasi 0022, Abel 2026-12-17): tiap langkah (jawab HOLD, fasilitas, BAST, verifikasi muatan, hitung, GI) tercatat atas
+nama petugas yang sedang masuk, tanpa kode + PIN kedua; alasan tetap wajib. Peran hanya dua: Gate Keeper dan Developer.
+Manager SPBE, Kepala Regu dan Petugas Administrasi dihapus (akunnya jadi Gate Keeper, kodenya tetap). Gate Keeper
+memegang semua hak Supervisor lama kecuali Dokumen (tetap Lihat + buat manual); Peran, Hak Akses, Aktivasi PC tetap
+Developer.
 
 | Saklar           | Nyala                                                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manager_hold`   | HOLD dijawab Manager SPBE dengan kode + PIN (gate keeper hanya melapor, edge menolak `MANAGER_ONLY`). Tiap HOLD jadi baris `nonconformities` |
-| `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai Manager menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap)     |
+| `manager_hold`   | Tidak ditawarkan lagi (0022 menghapus barisnya): Gate Keeper dan Developer menjawab HOLD. Tiap HOLD tetap jadi baris `nonconformities`       |
+| `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai gate keeper menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap) |
 | `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` (2026-12-17; kru PT lain biasanya sudah bukan kandidat)         |
-| `sop_exit`       | Keluar skid tank menunggu BAST (Petugas Administrasi: foto atau form manual); truk agen menunggu verifikasi Kepala Regu, hitung tabung, GI   |
+| `sop_exit`       | Keluar skid tank menunggu BAST (foto atau form manual); truk agen menunggu verifikasi muatan, hitung tabung, GI                              |
 | `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                  |
 
 - Tablet menampilkan checklist per kendaraan (Lolos hijau, Manual biru + siapa, Menunggu abu-abu, Gagal merah,
   Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang. Baris langsung ikut tiap aksi: APD
   tercentang begitu kotaknya dicentang (hasil APD dikirim saat Buka palang; centangnya langsung memutar "APD lengkap"),
-  Fasilitas siap begitu Manager mengonfirmasi (tablet langsung meminta edge melihat ulang, lajur lain paling lambat
+  Fasilitas siap begitu gate keeper mengonfirmasi (tablet langsung meminta edge melihat ulang, lajur lain paling lambat
   ~2,5 detik), dengan "Fasilitas bongkar siap" saat itu juga.
 - Gate keluar skid tank: begitu sampai langkah BAST, form BAST terbuka sendiri (sekali per kunjungan selama halaman tidak dimuat ulang; ditutup:
   tombol BAST membukanya lagi). Foto BAST satu per halaman, paling banyak 10 (Abel 2026-12-17): tiap foto tampil dulu,
   ditambahkan hanya setelah "Pakai foto ini" ("Ulangi" foto lagi), lalu "Tambah foto" untuk halaman berikutnya; tiap
   foto terpakai punya "Hapus foto" sendiri. Tanpa foto sama sekali: form manual (penandatangan + alasan).
-- Isian kode atasan (HOLD, Fasilitas, BAST, Verifikasi) menampilkan tombol nama petugas yang memegang peran itu
-  plus kolom cari (nama/kode; `GET /api/sop/staff?role=`, butuh sesi gate, hanya nama + kode + peran); ketuk satu,
-  tinggal PIN. Belum ada yang memegang peran itu: tertulis "Belum ada petugas dengan peran ..." dan kode tetap bisa
-  diketik. PIN atasan salah dijawab 403 `WRONG_PIN` (bukan 401), jadi gate keeper tidak ikut keluar; batas salah
-  PIN tetap. Kode yang tidak memegang peran itu dijawab 403 `ROLE_NOT_ALLOWED` plus `roles` (kode peran yang boleh,
-  tanpa data petugas); tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager
-  SPBE." (teks `ROLE_NOT_ALLOWED` di halaman Petugas tetap).
 - Lajur masuk tanpa sensor loop (modul IO bukan Modbus, atau demo): setelah palang buka muncul tombol Selesai di
   samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
   tidak tampil.

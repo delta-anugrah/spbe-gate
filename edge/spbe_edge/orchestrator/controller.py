@@ -101,8 +101,7 @@ SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's swi
 INSIDE_SHOWN = timedelta(seconds=30)  # how long the tablet shows a tag of a vehicle still inside
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
-MANAGER = "SITE_SUPERVISOR"  # shown as Manager SPBE (migration 0016)
-DEVELOPER = "DEVELOPER"
+DECIDERS = frozenset({"GATE_KEEPER", "DEVELOPER"})  # the two roles since migration 0022
 VOICE_KEPT = 40  # the snapshot's last voice clips (a spelled plate alone is up to 11)
 VOICE_EPOCH = uuid.uuid4().hex  # this edge process: the tablet sees a restart when it changes
 # the failure clips an explicit retry by the gate keeper may say again (successes stay once)
@@ -1016,9 +1015,8 @@ def _transaction(v: VisitRef, qty: float) -> Transaction:
 
 
 def _decides(user: User | None) -> bool:
-    """Who may answer a HOLD while manager_hold is on: the Manager SPBE (also as an extra role)
-    and the Developer."""
-    return user is not None and (user.holds(MANAGER) or user.role == DEVELOPER)
+    """Who may answer a HOLD while manager_hold is on: the Gate Keeper and the Developer."""
+    return user is not None and user.role in DECIDERS
 
 
 def _sop_on(m: LaneIn) -> bool:

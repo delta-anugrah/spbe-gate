@@ -4,7 +4,7 @@ import { TEXT } from "./i18n.ts";
 import { type Account, hydrated, nav, seeSuccess, signIn } from "./session.ts";
 
 const NOT_FOUND = 404;
-const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
+const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first gate keeper, SUPERVISOR_PIN's default (migration 0022)
 const PIN = "246810";
 const STAFF_NAME = "Admin Uji";
 // desktop and mobile run side by side on one database, so each makes its own role
@@ -144,7 +144,7 @@ test.describe("with the refusal's console error", () => {
   });
 });
 
-test("a Supervisor sees no Developer menu and cannot change a role", async ({ page }) => {
+test("the first gate keeper sees no Developer menu and cannot change a role", async ({ page }) => {
   await signIn(page, SUPERVISOR, "/petugas");
   await expect(
     nav(page).getByRole("link", { includeHidden: true, name: TEXT.shell.nav.staff }),
@@ -153,7 +153,8 @@ test("a Supervisor sees no Developer menu and cannot change a role", async ({ pa
     nav(page).getByRole("group", { includeHidden: true, name: TEXT.shell.groups.developer }),
   ).toHaveCount(0);
   await page.getByLabel(TEXT.table.search).fill(SUPERVISOR.code);
-  await openRowMenu(page, "Supervisor");
+  // named "Supervisor" on a test DB older than migration 0022, "Gate Keeper" on a new one
+  await page.getByRole("button", { name: /^Aksi untuk (Supervisor|Gate Keeper)$/ }).click();
   await expect(page.getByRole("button", { name: TEXT.staffPage.changePin })).toBeVisible();
   await expect(page.getByRole("button", { name: TEXT.staffPage.changeRole })).toHaveCount(0);
 });

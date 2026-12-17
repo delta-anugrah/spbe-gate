@@ -1,5 +1,5 @@
 # ruff: noqa: F811 (gate is the fixture imported below)
-"""SOP-OPS-002 over the edge API: only the Manager SPBE answers a HOLD (each HOLD a Ketidaksesuaian
+"""SOP-OPS-002 over the edge API: only a signed-in staff answers a HOLD (each HOLD a Ketidaksesuaian
 row), the barrier's moves with their basis, an owner vehicle, a skid tank leaving on its BAST."""
 
 import uuid
@@ -27,9 +27,9 @@ async def switch_on(gate: Gate, *keys: str) -> None:
             await s.merge(m.GateSetting(key=key, enabled=True))
 
 
-async def staff(gate: Gate, code: str, role: str, extra: list[str] | None = None) -> uuid.UUID:
+async def staff(gate: Gate, code: str, role: str) -> uuid.UUID:
     async with gate.db() as s, s.begin():
-        user = m.User(code=code, name="Nama", role=role, pin_hash="x", extra_roles=extra or [])
+        user = m.User(code=code, name="Nama", role=role, pin_hash="x")
         s.add(user)
     return user.id
 
@@ -43,16 +43,15 @@ async def decide(gate: Gate, who: uuid.UUID, lane: str = "IN-1") -> int:
     return r.status_code
 
 
-async def test_only_the_manager_answers_a_hold_and_its_decision_is_kept(gate: Gate) -> None:
-    await switch_on(gate, "manager_hold")
-    keeper = await staff(gate, "GK-101", "GATE_KEEPER")
-    manager = await staff(gate, "GK-102", "GATE_KEEPER", ["SITE_SUPERVISOR"])  # an extra role
+async def test_the_gate_keeper_answers_a_hold_and_its_decision_is_kept(gate: Gate) -> None:
+    await switch_on(gate, "manager_hold")  # an old row: the gate keeper still decides (0022)
+    manager = await staff(gate, "GK-102", "GATE_KEEPER")
     await gate.post("arrive")
     await gate.post("rfid", {"epc": SKID_TAG})
     await gate.post("plate", {"plate": "D 8123 ABC"})  # the agent truck's plate: a swapped tag
     held = await gate.until("HOLD")
 
-    refused = await decide(gate, keeper)
+    refused = await decide(gate, uuid.uuid4())  # nobody signed in
     allowed = await decide(gate, manager)
 
     assert (held["hold"], held["manager_hold"], held["sop"]) == ("PLATE_RFID_MISMATCH", True, True)

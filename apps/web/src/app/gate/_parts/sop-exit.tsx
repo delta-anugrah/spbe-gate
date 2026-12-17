@@ -12,7 +12,7 @@ import { BAST_PHOTOS_MAX, type BastInput, sop } from "@/lib/sop";
 
 import { ExitForm } from "./exit-form";
 import type { Run } from "./run";
-import { ActorDialog } from "./sop-card";
+import { StepDialog } from "./sop-card";
 
 type Act = (work: () => Promise<unknown>) => Promise<boolean>;
 
@@ -76,7 +76,7 @@ const blankBast = (): BastInput => ({
 });
 const bastOpened = new Set<string>(); // visits whose BAST form already opened by itself
 
-/** A skid tank's BAST by the Petugas Administrasi (its code and PIN): the form opens by itself once per visit, the button opens it again. */
+/** A skid tank's BAST by the gate keeper: the form opens by itself once per visit, the button opens it again. */
 function BastButton({ visitId, act }: { visitId: string; act: Act }) {
   const t = useTranslations("sop");
   const [bast, setBast] = useState<BastInput | null>(() =>
@@ -89,16 +89,14 @@ function BastButton({ visitId, act }: { visitId: string; act: Act }) {
         {t("bast")}
       </button>
       {bast && (
-        <ActorDialog
-          role="PETUGAS_ADMINISTRASI"
+        <StepDialog
           title={t("bastTitle")}
           message={t("bastMessage")}
           confirmLabel={t("save")}
           ready={filled(bast)}
-          onSubmit={(actor) =>
+          onSubmit={() =>
             act(() =>
               sop.bast(visitId, {
-                ...actor,
                 ...bast,
                 finished_at: new Date(bast.finished_at).toISOString(),
                 kg: bast.kg.trim().replace(",", "."),
@@ -108,13 +106,13 @@ function BastButton({ visitId, act }: { visitId: string; act: Act }) {
           onClose={() => setBast(null)}
         >
           <BastFields value={bast} onChange={setBast} />
-        </ActorDialog>
+        </StepDialog>
       )}
     </>
   );
 }
 
-/** The Kepala Regu verifies the agent truck's load (its code and PIN). */
+/** The gate keeper verifies the agent truck's load. */
 function VerifyButton({ visitId, act }: { visitId: string; act: Act }) {
   const t = useTranslations("sop");
   const [open, setOpen] = useState(false);
@@ -124,12 +122,11 @@ function VerifyButton({ visitId, act }: { visitId: string; act: Act }) {
         {t("verify")}
       </button>
       {open && (
-        <ActorDialog
-          role="KEPALA_REGU"
+        <StepDialog
           title={t("verify")}
           message={t("verifyMessage")}
           confirmLabel={t("verifyConfirm")}
-          onSubmit={(actor) => act(() => sop.verify(visitId, actor))}
+          onSubmit={() => act(() => sop.verify(visitId))}
           onClose={() => setOpen(false)}
         />
       )}
@@ -144,7 +141,7 @@ interface SopExitProps {
   act: Act;
 }
 
-/** Lane OUT under SOP-OPS-002: what the vehicle still waits for, each with its button: the BAST, the Kepala Regu's verification, the count, the Good Issue. */
+/** Lane OUT under SOP-OPS-002: what the vehicle still waits for, each with its button: the BAST, the load check, the count, the Good Issue. */
 export function SopExit({ lane, laneId, run, act }: SopExitProps) {
   const t = useTranslations("sop");
   const visitId = lane.visit_id;
