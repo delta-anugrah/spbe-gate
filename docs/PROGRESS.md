@@ -37,7 +37,7 @@ Newest first. Every entry follows this format:
 - Baca ulang: `AnprService` (`edge/spbe_edge/vision/anpr/service.py`) mengulang baca plat selama attempt masih IDENTIFYING (jeda `RETRY_GAP_S` 0,3 s, paling lama `identify_s`), lalu mengirim plat pertama sekali. Attempt keluar dari IDENTIFYING: baca dibatalkan, tidak ada yang dikirim.
 - Stream plat dibuka saat start: tiap lajur membuka kamera platnya begitu baris Kamera ANPR termuat (event `loaded` di `AnprCameras`), tanpa menunggu truk atau tablet, dan kamera yang diganti di halaman dibuka dalam `KEEP_OPEN_S` (5 s). `reload()` kini mengganti daftar kamera sebelum menutup stream lama, supaya stream lama tidak dibuka lagi.
 - Health edge (GET /api/health) kamera plat: hidup bila ada frame segar (konstanta `STALE` 5 s dihapus; stream putus langsung merah).
-- Docs: SPEC-EDGE.md (§5 ANPR), STATUS.md (M6), TODO.md (T-77 uji lapangan), ADR 0004 (stream dibuka saat start).
+- Docs: SPEC-EDGE.md (§5 ANPR), STATUS.md (M6), TODO.md (T-79 uji lapangan), ADR 0004 (stream dibuka saat start).
 
 **2. Tests**
 
@@ -52,11 +52,11 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] Uji lapangan T-77 di pc-spbe-01 setelah merge.
+- [ ] Uji lapangan T-79 di pc-spbe-01 setelah merge.
 
 **4. Next**
 
-- Uji lapangan T-77 (cabut kamera di tengah shift, truk pertama sesudah restart).
+- Uji lapangan T-79 (cabut kamera di tengah shift, truk pertama sesudah restart).
 - Baca ulang juga saat HOLD identitas (`VEHICLE_UNKNOWN`), bila lapangan butuh.
 
 ## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
