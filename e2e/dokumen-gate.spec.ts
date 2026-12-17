@@ -44,6 +44,7 @@ function laneAt(vehicle: { id: string; plate: string }): Lane {
     cargo_check: false,
     exit_check: false,
     kir_check: false,
+    exit_plate_check: true,
     tag_check: true,
     sop: false,
     manager_hold: false,

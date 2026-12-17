@@ -89,7 +89,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 - **Fokus gate (2026-12-07, Mas Samuel):** pemeriksaan di luar gate (dokumen, segel / jumlah tabung di checklist,
   cek keluar, masa berlaku KIR) dimatikan lewat saklar di Developer > **Setelan Gate** (`gate_settings`, migrasi 0006; keempatnya mati
-  bawaan). Alur aktif: RFID + plat → wajah → APD → palang; keluar: RFID + plat → kunjungan terbuka → palang, jam
+  bawaan). Alur aktif: RFID + plat → wajah → APD → palang; keluar: RFID (plat hanya bila saklar Cek plat di gate keluar nyala) → kunjungan terbuka → palang, jam
   masuk dan keluar tercatat. Menu Dokumen dan Proses disembunyikan selama saklarnya mati. Alur lengkap di bawah ini
   tetap ada dan jalan lagi begitu saklarnya dinyalakan (`docs/FLOW-GATE.md`).
 - Alur lengkap sesuai SPEC-EDGE §4.1 dan slide usulan klien: kenali kendaraan dari tag RFID + plat →
@@ -139,7 +139,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Gate keluar (lane OUT-1)
 
-- Kendaraan dikenali seperti di gate masuk, lalu dicari kunjungannya (visit `IN_SITE`).
+- Kendaraan dikenali dari tag RFID saja, langsung (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
 - Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
   yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
 - Truk agen: QC sampling harus sudah dicatat; jumlah tabung isi wajib diisi dan harus sama dengan
@@ -308,9 +308,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
   `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
   selalu membuka palangnya.
-- **Setelan Gate** (/developer/setelan-gate, hanya Developer): enam saklar "Cek dokumen SPA / LO" (`doc_check`),
+- **Setelan Gate** (/developer/setelan-gate, hanya Developer): tujuh saklar "Cek dokumen SPA / LO" (`doc_check`),
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
-  KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Alat gate
+  KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
+  di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), mati bawaan kecuali tukar tag (nyala, migrasi 0009); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,

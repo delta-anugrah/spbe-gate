@@ -40,9 +40,14 @@ const MARK: Record<Tone, ReactNode> = {
   todo: null,
 };
 
-// lane OUT has no checklist: its gate step is the barrier alone
-const hintKey = (s: string, direction: string): string =>
-  s === "PASSING" && direction === "OUT" ? "PASSING_OUT" : s;
+/** Whether this pass reads the plate: lane IN always, lane OUT only with "Cek plat di gate keluar" on. */
+const platePass = (lane: Lane): boolean => lane.direction === "IN" || lane.exit_plate_check;
+
+// lane OUT has no checklist: its gate step is the barrier alone; without the plate, the tag alone
+function hintKey(s: string, lane: Lane): string {
+  if (s === "PASSING" && lane.direction === "OUT") return "PASSING_OUT";
+  return s === "IDENTIFYING" && !platePass(lane) ? "IDENTIFYING_RFID" : s;
+}
 
 function StepBar({ lane, apd }: { lane: Lane; apd: boolean }) {
   const t = useTranslations("gate");
@@ -63,9 +68,9 @@ function StepBar({ lane, apd }: { lane: Lane; apd: boolean }) {
               {t(`step.${s}`)}
               {s === "IDENTIFYING" &&
                 lane.state !== "IDLE" &&
-                ` ${t("idCount", { n: readsIn(lane) })}`}
+                ` ${t("idCount", { n: readsIn(lane), total: idReads(lane).length })}`}
             </b>
-            <small>{t(`stepHint.${hintKey(s, lane.direction)}`)}</small>
+            <small>{t(`stepHint.${hintKey(s, lane)}`)}</small>
           </span>
         </li>
       ))}
@@ -73,9 +78,18 @@ function StepBar({ lane, apd }: { lane: Lane; apd: boolean }) {
   );
 }
 
-/** How many of identification's two reads (RFID, plate) are in. */
-const readsIn = (lane: Lane): number =>
-  Number(lane.rfid_epc !== null) + Number(lane.plate !== null);
+/** The state line's text key; a tag-only identification says so. */
+const stateKey = (lane: Lane): string =>
+  lane.state === "IDENTIFYING" && !platePass(lane) ? "IDENTIFYING_RFID" : lane.state;
+
+/** Identification's reads: RFID, and the plate when this pass reads it. */
+const idReads = (lane: Lane): { key: string; value: string | null }[] => [
+  { key: "rfid", value: lane.rfid_epc },
+  ...(platePass(lane) ? [{ key: "plate", value: lane.plate }] : []),
+];
+
+/** How many of identification's reads are in. */
+const readsIn = (lane: Lane): number => idReads(lane).filter((r) => r.value !== null).length;
 
 /** How one read of the identification looks: in (green), still awaited (amber), missing once held or past (red). */
 function readTone(lane: Lane, got: boolean): Tone {
@@ -88,10 +102,7 @@ function readTone(lane: Lane, got: boolean): Tone {
 function IdChecks({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   if (lane.state === "IDLE") return null;
-  const reads = [
-    { key: "rfid", value: lane.rfid_epc },
-    { key: "plate", value: lane.plate },
-  ];
+  const reads = idReads(lane);
   return (
     <ul className="steps id-checks" aria-label={t("idChecks")}>
       {reads.map((r) => {
@@ -309,7 +320,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
       <StepBar lane={lane} apd={apd} />
       <IdChecks lane={lane} />
       <p className={`lane-state${bad ? " bad" : ""}`} role="status">
-        {t(`state.${lane.state}`)}
+        {t(`state.${stateKey(lane)}`)}
       </p>
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
       <SopExtras lane={lane} act={act} />

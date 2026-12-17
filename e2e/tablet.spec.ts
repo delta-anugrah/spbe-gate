@@ -54,6 +54,7 @@ const LANE = {
   cargo_check: true,
   exit_check: false,
   kir_check: false,
+  exit_plate_check: true,
   tag_check: true,
   sop: false,
   manager_hold: false,
@@ -169,4 +170,37 @@ test("the SOP checklist shows each step, who did it by hand, and asks the Manage
   await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
   await expect(page.getByText("Hanya Manager SPBE yang memutuskan.")).toBeVisible();
   await expect(page.getByLabel("Kode petugas")).toBeVisible();
+});
+
+// lane OUT with "Cek plat di gate keluar" off (the default): the tag alone, so no plate row to sit red
+const EXIT_LANE = {
+  ...LANE,
+  lane: "OUT-1",
+  direction: "OUT",
+  state: "VISIT_CHECK",
+  plate: null,
+  document: null,
+  crew: null,
+  face: null,
+  exit_plate_check: false,
+};
+
+test("the exit lane without the plate check shows the RFID read alone", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
+  expect(made.ok()).toBe(true);
+  await fakeEdge(page, EXIT_LANE);
+  await page.setViewportSize(TABLET[1] ?? { width: 533, height: 837 });
+  await signIn(page, (await made.json()) as Account, "/gate");
+  await hydrated(page);
+  await page.getByRole("button", { name: "OUT-1 · keluar" }).click();
+
+  const reads = page.getByRole("list", { name: "Hasil identifikasi" }).first();
+  await expect(reads.getByRole("listitem")).toHaveCount(1);
+  await expect(reads).toContainText("RFID");
+  await expect(reads).not.toContainText("Kamera plat");
+  await expect(page.getByText("Tidak terbaca")).toHaveCount(0);
+  await expect(page.getByText("Identifikasi 1/1").first()).toBeVisible();
 });

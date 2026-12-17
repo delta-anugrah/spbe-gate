@@ -154,6 +154,7 @@ class LaneSnapshot(_Payload):
     doc_check: bool = True
     cargo_check: bool = True  # the checklist asks the seal / cylinders too (LO qty 0: no)
     exit_check: bool = True
+    exit_plate_check: bool = True  # lane OUT reads the plate too; off: the tag alone (no plate row)
     kir_check: bool = True  # an expired KIR holds the vehicle
     voice: list[LaneVoice] = []  # the last VOICE_KEPT clips, oldest first
     voice_epoch: str  # uuid4 hex per edge process, all lanes; changed: the tablet resets its seq

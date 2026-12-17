@@ -230,6 +230,7 @@ GATE_SWITCHES = (
     "kir_check",
     "live_gate",
     "tag_check",
+    "exit_plate_check",  # migration 0018
     *VOICE_SWITCHES,
 )
 # SOP-OPS-002 gate flow (migration 0016), all off until a Developer switches them on

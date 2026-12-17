@@ -22,16 +22,17 @@ belum lewat) atau loop-nya terisi, palang juga tidak diturunkan: lajur yang tera
 ## Saklar (Developer > Setelan Gate)
 
 Pemeriksaan di luar gate tetap ada di kode, masing-masing di balik saklar. Saklar mati berarti alurnya fokus
-gate. Lima saklar mati bawaan sejak migrasi 0006 (Mas Samuel, 2026-12-07). Blokir tukar tag RFID (0007) nyala bawaan sejak migrasi 0009 (Abel, 2026-12-14).
+gate. Lima saklar mati bawaan sejak migrasi 0006 (Mas Samuel, 2026-12-07). Blokir tukar tag RFID (0007) nyala bawaan sejak migrasi 0009 (Abel, 2026-12-14). Cek plat di gate keluar (`exit_plate_check`, migrasi 0018) mati bawaan (Abel, 2026-12-17).
 
-| Saklar                 | Nyala                                                                                                     | Mati (sekarang)                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Cek dokumen SPA / LO   | Masuk butuh nomor SPA / LO yang diketik gate keeper dan cocok (`DOC_*`); menu Dokumen tampil              | Tanpa dokumen; halaman Dokumen ditutup                            |
-| Cek muatan (checklist) | Checklist juga menanyakan segel (skid tank) atau jumlah tabung sesuai LO (LO tanpa jumlah: tidak ditanya) | Checklist hanya APD                                               |
-| Cek keluar             | Keluar menunggu data bongkar / QC dan jumlah GR/GI; menu Proses tampil                                    | Keluar langsung, hanya jam keluar dicatat; halaman Proses ditutup |
-| Cek masa berlaku KIR   | KIR lewat tanggal jadi HOLD (bisa diizinkan); KIR tampil di Kendaraan                                     | KIR tidak dicek dan disembunyikan                                 |
-| Blokir tukar tag RFID  | (sekarang) Plat dan RFID beda kendaraan (`PLATE_RFID_MISMATCH`) jadi HOLD, juga di mode warn              | Di mode warn hanya dicatat, tidak berhenti                        |
-| Alat gate terpasang    | Menu Gate (alat asli) (tanpa simulasi) tampil                                                             | Halaman Gate (alat asli) ditutup (demo)                           |
+| Saklar                  | Nyala                                                                                                     | Mati (sekarang)                                                          |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Cek dokumen SPA / LO    | Masuk butuh nomor SPA / LO yang diketik gate keeper dan cocok (`DOC_*`); menu Dokumen tampil              | Tanpa dokumen; halaman Dokumen ditutup                                   |
+| Cek muatan (checklist)  | Checklist juga menanyakan segel (skid tank) atau jumlah tabung sesuai LO (LO tanpa jumlah: tidak ditanya) | Checklist hanya APD                                                      |
+| Cek keluar              | Keluar menunggu data bongkar / QC dan jumlah GR/GI; menu Proses tampil                                    | Keluar langsung, hanya jam keluar dicatat; halaman Proses ditutup        |
+| Cek masa berlaku KIR    | KIR lewat tanggal jadi HOLD (bisa diizinkan); KIR tampil di Kendaraan                                     | KIR tidak dicek dan disembunyikan                                        |
+| Blokir tukar tag RFID   | (sekarang) Plat dan RFID beda kendaraan (`PLATE_RFID_MISMATCH`) jadi HOLD, juga di mode warn              | Di mode warn hanya dicatat, tidak berhenti                               |
+| Cek plat di gate keluar | Keluar membaca RFID + plat, keduanya harus menunjuk kendaraan yang sama                                   | Keluar cukup RFID, langsung (plat tidak ditunggu dan tidak dibandingkan) |
+| Alat gate terpasang     | Menu Gate (alat asli) (tanpa simulasi) tampil                                                             | Halaman Gate (alat asli) ditutup (demo)                                  |
 
 Perubahan saklar berlaku untuk kendaraan berikutnya yang tiba di gate; lajur yang kosong ikut dalam 5 detik, jadi langkah di tablet langsung berubah. Data lama tidak dihapus.
 
@@ -48,7 +49,7 @@ yang boleh terdengar lagi setelah gate keeper sendiri mencoba ulang (ketik ulang
 Edge restart terdeteksi tablet lewat `voice_epoch` (id per proses edge), jadi suara tetap jalan sesudahnya. Langkah yang lolos hanya dengan flag (mode warn)
 tidak pernah disuarakan "valid", dan izinkan dari HOLD tidak bersuara. Tiap langkah punya saklar suara sendiri
 di Setelan Gate (nyala bawaan; APD lengkap `voice_apd` dan fasilitas siap `voice_facility` sejak migrasi 0017). Keluaran suara: tablet (bawaan), speaker di mini PC (gate), atau keduanya. Lajur
-keluar hanya menyuarakan RFID, plat dan palang.
+keluar hanya menyuarakan RFID, plat dan palang; plat hanya bila Cek plat di gate keluar nyala.
 
 ## Alur aktif (fokus gate)
 
@@ -67,7 +68,8 @@ keluar hanya menyuarakan RFID, plat dan palang.
 
 ![Alur gate keluar](img/gate-keluar.drawio.svg)
 
-1. Baca RFID + plat, cari kunjungan yang masih terbuka. Tidak ada: HOLD.
+1. Baca RFID (bawaan, Cek plat di gate keluar mati: plat tidak ditunggu dan tidak dibandingkan; nyala: RFID + plat harus menunjuk kendaraan yang sama), cari kunjungan yang masih terbuka. Tidak ada: HOLD (`NO_OPEN_VISIT`).
+   Tanpa tag yang dikenal (saklar mati): HOLD `RFID_MISSING` bila plat (dari ANPR atau diketik gate keeper) menunjuk kendaraannya, juga di mode warn, gate keeper boleh Izinkan dengan alasan; plat juga tidak dikenal: `VEHICLE_UNKNOWN`.
 2. Ada: palang buka, kunjungan ditutup dengan jam keluar.
 
 ## Alur lengkap (semua saklar nyala)
@@ -104,7 +106,7 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
 - Lajur masuk tanpa sensor loop (modul IO bukan Modbus, atau demo): setelah palang buka muncul tombol Selesai di
   samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
   tidak tampil.
-- Kendaraan `OWNER` (milik SPBE, dari master cloud): masuk dan keluar cukup RFID + plat.
+- Kendaraan `OWNER` (milik SPBE, dari master cloud): masuk cukup RFID + plat, keluar RFID (+ plat bila Cek plat di gate keluar nyala).
 - Tiap buka/tutup palang dicatat sebagai `gate_events` BARRIER dengan `basis` AUTO / OVERRIDE / MANUAL.
 - Bon keluar 80 mm (ESC/POS) dicetak PC SPBE ke printer USB (`/dev/usb/lp*`); tanpa printer: `NO_PRINTER`, bon
   tetap bisa dilihat di layar.

@@ -8,6 +8,7 @@ const off = {
   exit_check: false,
   kir_check: false,
   tag_check: false,
+  exit_plate_check: false,
   live_gate: false,
   voice_rfid: false,
   voice_plate: false,

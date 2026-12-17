@@ -292,7 +292,7 @@ Halaman yang sama juga memuat **palang per jenis kendaraan** (`barrier_rules`, m
 
 **Saklar `gate_settings`** (migrasi 0006, `tag_check` 0007, Developer > Setelan Gate; tidak ada baris = mati, bawaan sejak
 2026-12-07; migrasi 0009 menulis baris `tag_check` hidup, jadi tukar tag diblokir bawaan sejak 2026-12-14, dan
-pilihan Developer yang sudah tersimpan tidak ditimpa; migrasi 0015 menulis kelima `voice_*` hidup dan 0017 menambah `voice_apd` dan `voice_facility` hidup, lihat §4.5). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
+pilihan Developer yang sudah tersimpan tidak ditimpa; migrasi 0015 menulis kelima `voice_*` hidup dan 0017 menambah `voice_apd` dan `voice_facility` hidup, lihat §4.5; migrasi 0018 menambah key `exit_plate_check` tanpa baris, jadi mati). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
 untuk kendaraan berikutnya; lajur yang IDLE membacanya ulang tiap 5 detik (`SWITCHES_EVERY`), jadi langkah di tablet
 langsung ikut sebelum kendaraan datang:
 
@@ -303,6 +303,7 @@ langsung ikut sebelum kendaraan datang:
 - `kir_check` mati: KIR lewat tanggal tidak jadi `KIR_EXPIRED`; halaman Kendaraan menyembunyikan kolom dan isian KIR
   (tanggal yang tersimpan tetap ada).
 - `tag_check` hidup: `PLATE_RFID_MISMATCH` (tag milik kendaraan lain dari plat) tetap HOLD di mode warn, bisa diizinkan dengan alasan; mati: flag saja di mode warn. `RFID_MISSING` tidak terpengaruh.
+- `exit_plate_check` mati (lane OUT, bawaan, Abel 2026-12-17): kendaraan dikenali dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: plat (ANPR atau diketik gate keeper) yang menunjuk kendaraan → HOLD `RFID_MISSING` walau mode warn (bisa diizinkan dengan alasan); tidak ada → `VEHICLE_UNKNOWN`. Hidup: seperti lane IN (tag dan plat harus cocok). Lane IN tidak terpengaruh.
 - `live_gate` mati: hanya web, halaman Gate (alat asli) dan API-nya ditutup untuk semua role, Developer juga (menu hilang, URL dialihkan, API 403; demo memakai simulasi di Gate); edge tidak membacanya.
 - `voice_rfid` / `voice_plate` / `voice_doc` / `voice_face` / `voice_gate` / `voice_apd` / `voice_facility` mati: klip langkah itu tidak dimasukkan ke `voice` (§4.5); nyala bawaan sejak 0015 (lima pertama) dan 0017 (`voice_apd`, `voice_facility`).
 
@@ -312,12 +313,13 @@ Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.
 
 **Mode `enforcement: warn`**: HOLD karena `ANPR_MISS`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `FACE_*`,
 `LIVENESS_FAIL`, `NO_ENROLLED_CREW` TIDAK berhenti — dicatat sebagai flag dan lanjut. Yang tetap HOLD
-di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), semua `DOC_*` (bila `doc_check` hidup), `PLATE_RFID_MISMATCH` (bila `tag_check` hidup). Checklist tetap wajib.
+di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), semua `DOC_*` (bila `doc_check` hidup), `PLATE_RFID_MISMATCH` (bila `tag_check` hidup), `RFID_MISSING` di lane OUT (bila `exit_plate_check` mati). Checklist tetap wajib.
 
 ### 4.2 State — lane OUT
 
 ```
-IDLE → IDENTIFYING (sama seperti IN)
+IDLE → IDENTIFYING (sama seperti IN bila exit_plate_check hidup; mati, bawaan: tag RFID saja, langsung;
+              tanpa tag dikenal → HOLD(RFID_MISSING) bila plat menunjuk kendaraan, else HOLD(VEHICLE_UNKNOWN))
   → cari Visit IN_SITE untuk vehicle; tidak ada → HOLD(NO_OPEN_VISIT)
 EXIT_CHECK
   RECEIVING: parameter bongkar start & end sudah diisi → else HOLD(UNLOADING_INCOMPLETE)
@@ -386,7 +388,7 @@ hidup dan fasilitas siap), lalu `gerbang_terbuka`. Checklist yang menunggu fasil
 mati: tidak ada klip fasilitas. Checklist ditolak (422 `NOTES_REQUIRED`) tidak bersuara; yang tersimpan sesudahnya
 bersuara sekali.
 
-Lane OUT: klip identitas dan gerbang saja (tidak punya checklist APD atau fasilitas). Izinkan (override) tidak bersuara. Satu klip sekali per attempt; tidak
+Lane OUT: klip identitas dan gerbang saja (tidak punya checklist APD atau fasilitas); dengan `exit_plate_check` mati (bawaan) klip identitasnya hanya RFID, tanpa klip plat. Izinkan (override) tidak bersuara. Satu klip sekali per attempt; tidak
 ada yang terulang sendiri (poll, event yang sama datang lagi, bacaan ANPR berulang). Hanya coba ulang eksplisit gate
 keeper boleh menyuarakan lagi klip gagal langkah itu: ketik ulang nomor dokumen (`dokumen_tidak_valid`), ulang wajah
 (`wajah_tidak_terdaftar`), plat diketik atau foto truk (`rfid_tidak_valid`, `plat_tidak_terbaca`). Klip lolos tetap

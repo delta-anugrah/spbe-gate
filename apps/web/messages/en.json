@@ -364,6 +364,10 @@
       "label": "Block swapped RFID tags",
       "hint": "When the RFID tag belongs to another vehicle than the plate read, the vehicle is held first (it can be allowed with a reason). Off: the vehicle goes on with a flag only."
     },
+    "exit_plate_check": {
+      "label": "Check the plate at the exit gate",
+      "hint": "The exit gate reads the plate too, and it must match the RFID tag. Off: the exit gate needs the RFID tag alone (at once, without waiting for the plate); without a tag the vehicle is held first, the gate keeper types the plate or allows it with a reason."
+    },
     "live_gate": {
       "label": "Gate devices installed",
       "hint": "Opens the Gate page (without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu marked demo keeps its simulation."
@@ -1164,7 +1168,7 @@
     "photoPlate": "Plate photo",
     "photoFace": "Face photo",
     "idChecks": "Identification",
-    "idCount": "{n}/2",
+    "idCount": "{n}/{total}",
     "idCheck": {
       "rfid": "RFID",
       "plate": "Plate camera"
@@ -1204,11 +1208,13 @@
       "PASSING": "Checklist and barrier",
       "VISIT_CHECK": "Entry record check",
       "EXIT_CHECK": "Unloading, QC, amount",
+      "IDENTIFYING_RFID": "Vehicle RFID tag",
       "PASSING_OUT": "Barrier opens"
     },
     "state": {
       "IDLE": "Waiting for a vehicle",
       "IDENTIFYING": "Identifying the vehicle from its RFID tag and plate",
+      "IDENTIFYING_RFID": "Identifying the vehicle from its RFID tag",
       "DOC_CHECK": "Looking for the vehicle's SPA/LO",
       "FACE_CHECK": "Face check: ask the crew to look at the camera",
       "CHECKLIST": "Gate keeper's checklist",

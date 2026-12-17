@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`)
+
+**1. Result**
+
+- Saklar baru di Setelan Gate "Cek plat di gate keluar" (migrasi 0018 menambah key `exit_plate_check`, tanpa baris = mati bawaan; downgrade menghapus barisnya).
+- Mati (bawaan): lajur OUT mengenali kendaraan dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: HOLD `RFID_MISSING` bila plat (ANPR atau diketik gate keeper) menunjuk kendaraan, juga di mode warn, bisa diizinkan dengan alasan; tidak ada: `VEHICLE_UNKNOWN`. Lalu cek kunjungan terbuka seperti biasa (`NO_OPEN_VISIT`).
+- Nyala: perilaku lama (tag dan plat harus cocok). Lajur IN tidak berubah.
+- Tablet: snapshot lajur membawa `exit_plate_check`; lajur OUT tanpa cek plat menampilkan baris RFID saja ("Identifikasi 1/1"), tanpa baris plat merah "Tidak terbaca".
+- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
+
+**2. Tests**
+
+| Check                                                                     | Result                                                                                                                                                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                                                    | pass: 721 passed, 11 skipped                                                                                                                             |
+| `uv run mypy .` (edge)                                                    | pass                                                                                                                                                     |
+| `uv run ruff check .`                                                     | pass                                                                                                                                                     |
+| `pnpm run typecheck`, `pnpm run lint`                                     | pass                                                                                                                                                     |
+| `make test-web-db`                                                        | pass: 145                                                                                                                                                |
+| `pnpm exec vitest run`                                                    | 465 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (DNS jaringan lokal; `packages/core` tidak disentuh)                                              |
+| `playwright test tablet setelan-gate dokumen-gate --workers=1` (E2E_DB=1) | pass: 8 (termasuk tes baru lajur keluar tanpa plat); paralel: `setelan-gate` kadang gagal karena desktop dan mobile mengubah saklar yang sama di satu DB |
+
+**3. Needed from you**
+
+- [ ] Tes di gate asli: keluar dengan tag saja, dan tanpa tag (plat diketik, izinkan dengan alasan).
+
+**4. Next**
+
+- Pasang di pc-spbe-01 setelah disetujui.
+
+**Decisions**
+
+- Abel 2026-12-17: gate keluar cukup RFID secara bawaan; cek plat di gate keluar jadi saklar, mati bawaan.
+
 ## 2026-12-17 · edge+web · Perbaikan alur SOP dari uji tablet (branch fix/sop-tablet-uji)
 
 **1. Result**

@@ -72,11 +72,13 @@ class DocRef:
     conflict: bool = False  # the cloud and this gate each made one with this number
 
 
-def _said_identity(tag_ok: bool, plate_ok: bool) -> list["Effect"]:
-    return [
-        Say("rfid_valid" if tag_ok else "rfid_tidak_valid"),
-        Say("plat_valid" if plate_ok else "plat_tidak_terbaca"),
-    ]
+def _said_identity(tag_ok: bool, plate_ok: bool | None) -> list["Effect"]:
+    """The tag's and the plate's clips; plate_ok None: the plate was not looked at (lane OUT with
+    the exit plate check off), so nothing is said about it."""
+    tag: list[Effect] = [Say("rfid_valid" if tag_ok else "rfid_tidak_valid")]
+    if plate_ok is None:
+        return tag
+    return [*tag, Say("plat_valid" if plate_ok else "plat_tidak_terbaca")]
 
 
 def doc_amount(d: DocRef | None) -> float | None:
@@ -207,6 +209,8 @@ class Rules:
     exit_check: bool = True  # lane OUT: unloading / QC recorded and the amount entered
     kir_check: bool = True  # a vehicle whose KIR is past its date is held (allowed with a reason)
     tag_check: bool = False  # a tag of another vehicle holds it even in warn mode (a swapped tag)
+    # lane OUT: the plate is read too, and must agree with the tag; off: the tag alone (0018)
+    exit_plate_check: bool = True
     # SOP-OPS-002 (migration 0016), off by default
     manager_hold: bool = False  # only the Manager SPBE answers a HOLD (the controller checks who)
     facility_check: bool = False  # a skid tank waits until the Manager says the facility is ready
@@ -473,7 +477,7 @@ class LaneIn:
         vehicle: VehicleRef,
         doubt: str | None = None,
         *,
-        said: tuple[bool, bool],  # the tag's and the plate's result, for the voice clips
+        said: tuple[bool, bool | None],  # the tag's and the plate's result, for the voice clips
     ) -> list[Effect]:
         self.vehicle = vehicle
         self.hold = self.resume = None
@@ -496,12 +500,16 @@ class LaneIn:
 
     def _stop(self, now: datetime, code: str, resume: State | None) -> list[Effect]:
         """A problem: a HOLD for the gate keeper, or in warn mode a flag and on to `resume`."""
-        strict = code == "PLATE_RFID_MISMATCH" and self.rules.tag_check
+        strict = self._strict(code)
         if self.rules.enforcement == "warn" and code in SOFT and resume is not None and not strict:
             self._flag(code)
             return self._go(now, resume, code)
         self.hold, self.resume = code, resume
         return self._go(now, State.HOLD, code)
+
+    def _strict(self, code: str) -> bool:
+        """A SOFT code that holds the lane even in warn mode."""
+        return code == "PLATE_RFID_MISMATCH" and self.rules.tag_check
 
     def _go(self, now: datetime, to: State, reason: str | None = None) -> list[Effect]:
         before, self.state, self.since = self.state, to, now

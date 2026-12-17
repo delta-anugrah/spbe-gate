@@ -6,7 +6,12 @@ Good Issue; an agent truck's filled cylinders must match its LO.
 With `sop_exit` (SOP-OPS-002) the lane waits at EXIT_CHECK instead: a skid tank for its BAST, an
 agent truck for the Kepala Regu's verification, the gate keeper's count (= its LO) and the Good
 Issue. Those are recorded on the visit from the tablet; `refresh` looks at the visit again. An
-owner vehicle only needs its open visit."""
+owner vehicle only needs its open visit.
+
+With `exit_plate_check` off (Setelan Gate "Cek plat di gate keluar", the default) the vehicle is
+identified by its tag alone, at once: the plate is not waited for, not compared and not said. No
+known tag is a HOLD even in warn mode: RFID_MISSING when a plate (read or typed) names the vehicle,
+which the gate keeper may allow with a reason, else VEHICLE_UNKNOWN."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,6 +21,7 @@ from spbe_edge.orchestrator.lane_in import (
     Effect,
     LaneIn,
     LoadVisit,
+    Say,
     State,
     VehicleRef,
     VisitRef,
@@ -104,6 +110,24 @@ class LaneOut(LaneIn):
             return self._go(now, State.EXIT_CHECK, "RECOUNT")
         self.hold = self.resume = self.visit = None
         return self._go(now, State.VISIT_CHECK, "RECHECK")
+
+    def _identify(self, now: datetime, final: bool) -> list[Effect]:
+        if self.rules.exit_plate_check:
+            return super()._identify(now, final)
+        tag, plate = self.rfid_vehicle, self.plate_vehicle
+        if tag:
+            return self._identified(now, tag, said=(True, None))
+        if not final:
+            return []
+        if plate:  # the plate only names the vehicle; the gate keeper allows it or not
+            return self._identified(now, plate, "RFID_MISSING", said=(False, None))
+        if self.state is State.HOLD:
+            return []
+        return [Say("rfid_tidak_valid"), *self._stop(now, "VEHICLE_UNKNOWN", None)]
+
+    def _strict(self, code: str) -> bool:
+        plate_ignored = code == "RFID_MISSING" and not self.rules.exit_plate_check
+        return plate_ignored or super()._strict(code)
 
     def _after_identity(self) -> State:
         return State.VISIT_CHECK

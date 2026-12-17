@@ -364,6 +364,10 @@
       "label": "Blokir tukar tag RFID",
       "hint": "Kalau tag RFID milik kendaraan lain dari plat yang terbaca, kendaraan ditahan dulu (bisa diizinkan dengan alasan). Mati: kendaraan tetap lanjut dan hanya diberi tanda."
     },
+    "exit_plate_check": {
+      "label": "Cek plat di gate keluar",
+      "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (langsung, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
+    },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
       "hint": "Membuka halaman Gate (tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate dengan tanda demo tetap memakai simulasi."
@@ -1164,7 +1168,7 @@
     "photoPlate": "Foto plat",
     "photoFace": "Foto wajah",
     "idChecks": "Hasil identifikasi",
-    "idCount": "{n}/2",
+    "idCount": "{n}/{total}",
     "idCheck": {
       "rfid": "RFID",
       "plate": "Kamera plat"
@@ -1204,11 +1208,13 @@
       "PASSING": "Checklist dan palang",
       "VISIT_CHECK": "Cek data masuk",
       "EXIT_CHECK": "Bongkar, QC, jumlah",
+      "IDENTIFYING_RFID": "Tag RFID kendaraan",
       "PASSING_OUT": "Palang buka"
     },
     "state": {
       "IDLE": "Menunggu kendaraan",
       "IDENTIFYING": "Mengenali kendaraan dari tag RFID dan plat",
+      "IDENTIFYING_RFID": "Mengenali kendaraan dari tag RFID",
       "DOC_CHECK": "Mencari SPA/LO kendaraan",
       "FACE_CHECK": "Cek wajah: minta awak melihat ke kamera",
       "CHECKLIST": "Checklist gate keeper",

@@ -10,6 +10,7 @@ export type GateSwitches = Record<
   | "exit_check"
   | "kir_check"
   | "tag_check"
+  | "exit_plate_check"
   | "live_gate"
   | "voice_rfid"
   | "voice_plate"
