@@ -287,7 +287,7 @@ OPENING   buat Visit(state=IN_SITE), publish barrier open → PASSING
 PASSING   tunggu loop clear (timeout passing_s → alert BARRIER_STUCK, tetap tunggu) → IDLE
 
 HOLD(code)  publish alert, tablet tampil tombol IZINKAN / TOLAK
-  override {action: allow, reason (min 10 char), photo wajib} → lanjut ke state berikutnya, flag OVERRIDE
+  override {action: allow, reason (min 2 char, `REASON_MIN`)} → lanjut ke state berikutnya, flag OVERRIDE
   override {action: reject, reason}                          → REJECTED
   loop clear                                                 → IDLE (attempt dicatat ABANDONED)
 

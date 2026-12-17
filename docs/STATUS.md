@@ -1,6 +1,6 @@
 # Status: SPBE Gate
 
-Status per **18 November 2026**. Checklist milestone resmi tetap di [TASKS](TASKS.md);
+Status per **17 Desember 2026**. Checklist milestone resmi tetap di [TASKS](TASKS.md);
 yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PROGRESS.md).
 
 ## Ringkasan
@@ -26,7 +26,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | M0 Scaffolding      | sebagian | edge, central, web, Makefile, config loader, GitHub Actions (`.github/workflows/ci.yml` dan `.github/workflows/python.yml`, jalan di PR dan push `dev`). Belum: `deploy/docker-compose.dev.yml`. Dev jalan tanpa Docker lewat `make up` (`tools/stack.py`) atau `make dev`. |
 | M1 Data model edge  | selesai  | model SQLAlchemy, migrasi Alembic, repository, enkripsi template wajah, seed YAML; diuji dengan Postgres lokal (pgserver)                                                                                                                                                   |
 | M2 Bus & device sim | selesai  | bus in-process bertipe, `Clock` (asli + palsu), reader RFID dan modul IO sim, aturan RFID §3.3, loop + palang per lajur dengan safety §3.4 (32 test, tanpa hardware). Lajur gate belum memakainya (M3)                                                                      |
-| M3 Orchestrator     | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 18 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>`                                 |
+| M3 Orchestrator     | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 21 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>`                                 |
 | M4 Edge API + web   | sebagian | API proses edge (wajah, plat, lane gate); data (kendaraan, dokumen, visit bongkar/QC, logbook) dan 18 halaman di web app Next.js; login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                                                  |
 | M5 Face             | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                                                          |
 | M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, baca ulang selama IDENTIFYING lalu publish `anpr` sekali per pass, stream plat dibuka saat start, frame basi ditolak (2 s). Belum: mode `camera_http`, model deteksi plat (YOLOX)                                           |
@@ -130,8 +130,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
 - Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya
-  (gate keeper juga melihat APD awak). Cek wajah hanya jalan bila kendaraan punya awak dengan
-  wajah terdaftar (AMT transportir / driver agen); kalau tidak, di mode warn langsung dicatat
+  (gate keeper juga melihat APD awak). Cek wajah hanya jalan bila PT kendaraan punya awak aktif dengan
+  wajah terdaftar (AMT untuk skid tank, driver untuk lainnya; PR #99); kalau tidak, di mode warn langsung dicatat
   "Belum ada awak terdaftar".
 - Kamera wajah bawaan = kamera depan tablet gate keeper (driver `tablet`): web mengirim frame JPEG
   640 px ke edge selama layar tampil, untuk Gate dan tab Daftar di Face ID. Butuh HTTPS di LAN
@@ -409,11 +409,11 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 ## Tes
 
-| Bagian  | Isi                                                                                                               | Status                                                                                      |
-| ------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| edge    | ruff, mypy `--strict`, pytest (371 test)                                                                          | hijau                                                                                       |
-| web     | eslint, tsc, `make test` (324 test), `make test-web-db` (79 test), `next build`, `make e2e` (59 test, 2026-12-17) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
-| central | baru scaffold M0                                                                                                  | —                                                                                           |
+| Bagian  | Isi                                                                                                                | Status                                                                                      |
+| ------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| edge    | ruff, mypy `--strict`, pytest (773 test)                                                                           | hijau                                                                                       |
+| web     | eslint, tsc, `make test` (466 test), `make test-web-db` (147 test), `next build`, `make e2e` (59 test, 2026-12-17) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
+| central | baru scaffold M0                                                                                                   | —                                                                                           |
 
 ## Cara menjalankan (tanpa Docker)
 
