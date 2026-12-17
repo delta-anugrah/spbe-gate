@@ -2130,6 +2130,70 @@ label.check input {
   color: light-dark(#5b21b6, #c4b5fd);
 }
 
+/* ---- gate lane, SOP-OPS-002: the visit checklist, one row per step, and its tools ---- */
+.sop-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.sop-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: var(--panel2);
+  color: var(--muted);
+}
+.sop-list li b {
+  flex: 1;
+}
+.sop-list li.ok {
+  color: var(--ok);
+}
+.sop-list li.info {
+  color: var(--brand);
+}
+.sop-list li.bad {
+  color: var(--bad);
+}
+.sop-list li.warn {
+  color: var(--warn);
+}
+.sop-list svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sop-list .tag {
+  white-space: normal;
+}
+.sop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+pre.bon {
+  overflow-x: auto;
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: #fff;
+  color: #000;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
 /* ---- gate lane: the steps, the state, a HOLD, the vehicle's details ---- */
 .steps {
   display: grid;
@@ -3291,4 +3355,42 @@ th[aria-sort="descending"] .sort-icon .down {
 }
 .pulled-at p {
   margin: 0;
+}
+
+/* Hak Akses: one column per role, the SOP roles too (migration 0016): on a landscape tablet each feature becomes a card, as below 760px */
+@media (max-width: 1100px) {
+  .table.cards.grants thead {
+    display: none;
+  }
+  .table.cards.grants,
+  .table.cards.grants tbody,
+  .table.cards.grants tr {
+    display: block;
+  }
+  .table.cards.grants tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table.cards.grants td,
+  .table.cards.grants tr > :is(:first-child, :last-child) {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+  }
+  .table.cards.grants td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .table.cards.grants td[data-label]::before {
+    content: attr(data-label) / "";
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .table.cards.grants td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

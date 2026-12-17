@@ -12,6 +12,7 @@ import type {
 import type { Level } from "./features";
 import type { Logbook, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
+import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
 
 export { ApiError } from "./call";
@@ -24,7 +25,7 @@ export type StaffRole = string; // a roles.code: DEVELOPER, SITE_SUPERVISOR, GAT
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
 
 /** A staff as the Petugas list shows it, with its role's name. */
-export type StaffListed = Staff & { roleName: string };
+export type StaffListed = Staff & { roleName: string; extraRoles?: string[] };
 
 /** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
 export type Me = StaffListed &
@@ -151,7 +152,7 @@ export type Lane = LaneVoice & {
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
   inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
-} & Omit<PcContext["switches"], "live_gate">; // the optional checks this pass runs: a step left out is not shown
+} & LaneSop; // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 
@@ -206,8 +207,9 @@ export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boole
 };
 
 // a lane action with no body: the lane as it stands after it
+const laneUrl = (id: string, action: string) => `/lanes/${encodeURIComponent(id)}/${action}`;
 const lanePost = (id: string, action: string) =>
-  call<Lane>(`/lanes/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+  call<Lane>(laneUrl(id, action), { method: "POST" });
 
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
@@ -310,10 +312,7 @@ export const edge = {
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
   laneRetryFace: (id: string) => lanePost(id, "retry-face"),
   laneExitQty: (id: string, qty: number | null) =>
-    call<Lane>(
-      `/lanes/${encodeURIComponent(id)}/exit-qty`,
-      send("POST", qty === null ? {} : { qty }),
-    ),
+    call<Lane>(laneUrl(id, "exit-qty"), send("POST", qty === null ? {} : { qty })),
   laneRecheck: (id: string) => lanePost(id, "recheck"),
   visits: () => call<Visit[]>("/visits"), // the vehicles inside
   recordUnloading: (id: string, reading: Reading) =>

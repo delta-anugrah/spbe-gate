@@ -235,3 +235,28 @@ describe("who may do what", () => {
     expect(["/gate", "/api/vehicles", "/api/auth/me"].some(isPublic)).toBe(false);
   });
 });
+
+describe("SOP-OPS-002 on the gate tablet", () => {
+  const viewer: Grants = { gate: "VIEW" }; // Kepala Regu, Petugas Administrasi (migration 0016)
+  const pinned = [
+    ["POST", "/api/sop/lanes/IN-1/decide"],
+    ["POST", "/api/sop/facility"],
+    ["POST", `/api/sop/visits/${ID}/bast`],
+    ["POST", `/api/sop/visits/${ID}/verify`],
+  ] as const;
+
+  it("lets gate VIEW reach the steps that ask their own code and PIN, and read the facility and the bon", () => {
+    for (const [method, path] of pinned)
+      expect(allowed("KEPALA_REGU", viewer, method, path)).toBe(true);
+    expect(allowed("KEPALA_REGU", viewer, "GET", "/api/sop/facility")).toBe(true);
+    expect(allowed("KEPALA_REGU", viewer, "GET", `/api/receipts/${ID}`)).toBe(true);
+  });
+
+  it("keeps the Good Issue and the print to gate EDIT, the gate keeper's", () => {
+    for (const path of [`/api/sop/visits/${ID}/gi`, `/api/receipts/${ID}/print`]) {
+      expect(allowed("KEPALA_REGU", viewer, "POST", path)).toBe(false);
+      expect(gateKeeper("POST", path)).toBe(true);
+    }
+    expect(allowed("KEPALA_REGU", viewer, "POST", "/api/sop/visits/x/y/bast")).toBe(false);
+  });
+});

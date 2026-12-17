@@ -11,6 +11,8 @@ export type Feature = {
   actions?: Record<string, RegExp[]>;
   // POSTs that VIEW covers: they only fetch fresh data (the agent's "Tarik sekarang"), never change what the staff made
   refresh?: RegExp[];
+  // POSTs that VIEW covers because the handler asks the code and PIN of the role that may do it (SOP-OPS-002)
+  pinned?: RegExp[];
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
@@ -36,7 +38,19 @@ const FACE_SWITCH = /^\/api\/face\/cameras\/[^/]+$/;
 const FACE_FRAME = /^\/api\/cameras\/[^/]+\/frame$/; // the tablet's own camera sends its frames
 const PERAN_AKSES = "/developer/peran-akses";
 const PERANGKAT = "/developer/perangkat";
-const GATE = { read: [LANES, VEHICLES, ...FACE_CAMERAS], write: [LANES, FACE_SWITCH, FACE_FRAME] };
+const RECEIPT = /^\/api\/receipts\/[^/]+$/; // the bon's preview (edge)
+const GATE = {
+  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/facility$/, RECEIPT],
+  write: [
+    LANES,
+    FACE_SWITCH,
+    FACE_FRAME,
+    /^\/api\/sop\/visits\/[^/]+\/gi$/,
+    /^\/api\/receipts\/[^/]+\/print$/,
+  ],
+  // the Manager's answer and facility switch, the BAST, the Kepala Regu's verification
+  pinned: [/^\/api\/sop\/(lanes\/[^/]+\/decide|facility|visits\/[^/]+\/(bast|verify))$/],
+};
 
 export const FEATURES: readonly Feature[] = [
   { code: "gate", menu: "/gate", pages: ["/gate"], ...GATE },

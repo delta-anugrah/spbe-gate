@@ -17,6 +17,7 @@ from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
+from spbe_edge.devices.printer import Printer, UsbLpPrinter
 from spbe_edge.devices.rfid_readers import RfidReaders
 from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
@@ -42,6 +43,7 @@ class Services:
     captures: dict[str, Progress] = field(default_factory=dict)  # guided enrollments, by lane
     seen: dict[str, tuple[float, FaceSeen]] = field(default_factory=dict)  # open previews, by lane
     bus: Bus = field(default_factory=Bus)
+    printer: Printer = field(default_factory=UsbLpPrinter)  # the bon printer on USB
     clock: Clock = field(default_factory=SystemClock)
     lanes: dict[str, LaneController] = field(default_factory=dict)  # by lane id, once started
     tasks: list[asyncio.Task[None]] = field(default_factory=list)  # the lanes and their services

@@ -74,6 +74,31 @@ keluar hanya menyuarakan RFID, plat dan palang.
 
 ![Alur gate keluar lengkap](img/gate-keluar-lengkap.drawio.svg)
 
+## Alur SOP (SOP-OPS-002, migrasi 0016)
+
+Desain: repo bpt, docs/superpowers/specs/2026-12-17-alur-gate-sop-design.md. Lima saklar baru di Setelan Gate, semua mati
+bawaan; mati semua: gate seperti di atas. Satu tablet, gate keeper tetap masuk; peran lain bertindak per aksi dengan
+kode dan PIN sendiri (batas salah PIN sama dengan login: 5 per kode, 20 per IP per menit). Satu orang boleh memegang
+beberapa peran (Petugas > Ganti role > Peran tambahan, Developer saja). Manager SPBE = role `SITE_SUPERVISOR` (nama
+tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-`), keduanya Gate VIEW.
+
+| Saklar           | Nyala                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manager_hold`   | HOLD dijawab Manager SPBE dengan kode + PIN (gate keeper hanya melapor, edge menolak `MANAGER_ONLY`). Tiap HOLD jadi baris `nonconformities` |
+| `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai Manager menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap)     |
+| `crew_check`     | Wajah cocok dengan kru yang bukan kru terdaftar truk itu (`crew_vehicle_links`): HOLD `CREW_SUBSTITUTE`                                      |
+| `sop_exit`       | Keluar skid tank menunggu BAST (Petugas Administrasi: foto atau form manual); truk agen menunggu verifikasi Kepala Regu, hitung tabung, GI   |
+| `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                  |
+
+- Tablet menampilkan checklist per kendaraan (Lolos hijau, Manual biru + siapa, Menunggu abu-abu, Gagal merah,
+  Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang.
+- Kendaraan `OWNER` (milik SPBE, dari master cloud): masuk dan keluar cukup RFID + plat.
+- Tiap buka/tutup palang dicatat sebagai `gate_events` BARRIER dengan `basis` AUTO / OVERRIDE / MANUAL.
+- Bon keluar 80 mm (ESC/POS) dicetak PC SPBE ke printer USB (`/dev/usb/lp*`); tanpa printer: `NO_PRINTER`, bon
+  tetap bisa dilihat di layar.
+- Belum dibangun: tahan truk MOR lain (butuh data MOR dari master cloud), kirim ulang GI otomatis (sekarang tombol
+  ditekan lagi), field SOP baru ke cloud (lihat `docs/OPEN_QUESTIONS.md`).
+
 ## Aturan penting
 
 - Kendaraan berstatus diblokir tidak bisa masuk. KIR yang habis jadi HOLD (bisa diizinkan) hanya bila saklar KIR nyala.

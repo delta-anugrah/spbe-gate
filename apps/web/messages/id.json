@@ -242,6 +242,13 @@
       "code": "Kode",
       "name": "Nama",
       "role": "Peran"
+    },
+    "extraRoles": "Peran tambahan (SOP gate)",
+    "extraRole": {
+      "GATE_KEEPER": "Gate Keeper",
+      "KEPALA_REGU": "Kepala Regu",
+      "SITE_SUPERVISOR": "Manager SPBE",
+      "PETUGAS_ADMINISTRASI": "Petugas Administrasi"
     }
   },
   "rolesPage": {
@@ -404,6 +411,30 @@
       "both": "Keduanya",
       "save": "Simpan keluaran suara",
       "saved": "Keluaran suara disimpan"
+    },
+    "sop": {
+      "title": "SOP-OPS-002",
+      "hint": "Alur SOP gate. Semua mati: gate seperti sebelumnya."
+    },
+    "manager_hold": {
+      "label": "Hanya Manager SPBE yang memutuskan",
+      "hint": "Kendaraan yang tertahan dibuka atau ditolak oleh Manager SPBE dengan kode dan PIN-nya. Gate keeper hanya melapor. Tiap tertahan dicatat sebagai ketidaksesuaian."
+    },
+    "facility_check": {
+      "label": "Cek fasilitas siap (skid tank)",
+      "hint": "Skid tank menunggu sampai Manager SPBE menandai fasilitas bongkar siap."
+    },
+    "crew_check": {
+      "label": "Cek pengemudi pengganti",
+      "hint": "Kalau wajah cocok dengan awak yang bukan awak terdaftar truk itu, kendaraan ditahan (1 truk 1 awak)."
+    },
+    "sop_exit": {
+      "label": "Cek keluar SOP (BAST, verifikasi, hitung, GI)",
+      "hint": "Skid tank keluar setelah BAST dicatat Petugas Administrasi. Truk agen keluar setelah verifikasi Kepala Regu, hitung tabung, dan Good Issue."
+    },
+    "gi_cloud": {
+      "label": "Kirim Good Issue ke cloud",
+      "hint": "Nyalakan setelah agen-lokasi bisa meneruskan GI. Mati: GI dicatat manual dan dikirim nanti."
     }
   },
   "companyKind": {
@@ -453,6 +484,8 @@
     "UNLOADING_INCOMPLETE": "Parameter bongkar (awal dan akhir) belum diisi di halaman Proses",
     "QC_MISSING": "QC sampling belum dicatat di halaman Proses",
     "QTY_MISMATCH": "Jumlah tabung isi tidak sama dengan LO",
+    "FACILITY_WAIT": "Menunggu fasilitas siap (Manager SPBE)",
+    "CREW_SUBSTITUTE": "Pengemudi pengganti: bukan awak terdaftar truk ini",
     "other": "Ditahan, periksa detail kunjungan"
   },
   "faults": {
@@ -566,6 +599,7 @@
     "NOT_DISPATCH": "QC sampling hanya untuk truk agen",
     "START_FIRST": "Isi parameter awal bongkar dulu",
     "ALREADY_RECORDED": "Sudah dicatat sebelumnya",
+    "GI_IN_PROGRESS": "Good Issue sedang diproses, tunggu sebentar",
     "BAD_SIGNATURE": "Tanda tangan tidak terbaca, ulangi",
     "NO_PLATE_IN_PHOTO": "Tidak ada plat yang terbaca di foto ini",
     "NOT_IDENTIFYING": "Lajur sedang tidak mengenali kendaraan (tekan Kendaraan lewat dulu)",
@@ -599,7 +633,13 @@
     "NO_LANE": "Lajur gate tidak dikenal",
     "NO_RELAY": "Lajur ini memakai IO simulasi, tidak ada relay",
     "NO_CLOSE_RELAY": "Jalur ini belum punya relay turun",
-    "RELAY_FAILED": "Palang tidak merespons. Coba lagi."
+    "RELAY_FAILED": "Palang tidak merespons. Coba lagi.",
+    "MANAGER_ONLY": "Hanya Manager SPBE yang boleh memutuskan.",
+    "VERIFY_FIRST": "Kepala Regu harus verifikasi dulu.",
+    "COUNT_FIRST": "Hitung tabung dulu.",
+    "NOT_COUNTED": "Skid tank keluar dengan BAST, bukan hitungan.",
+    "BAD_PHOTO": "Foto BAST tidak terbaca. Ambil ulang.",
+    "NO_PRINTER": "Printer bon tidak terpasang. Bon tetap bisa dilihat di layar."
   },
   "check": {
     "title": "Uji Face ID Driver",
@@ -1207,7 +1247,8 @@
     "platePlaceholder": "Plat, jika kamera tidak membacanya",
     "plateLabel": "Plat manual",
     "usePlate": "Pakai plat",
-    "liveSubtitle": "Lajur {lane}"
+    "liveSubtitle": "Lajur {lane}",
+    "managerMessage": "Hanya Manager SPBE yang memutuskan. Masukkan kode dan PIN Manager."
   },
   "gateVoice": {
     "unlock": "Aktifkan suara"
@@ -1407,5 +1448,57 @@
     "previewTitle": "Tampilan langsung",
     "previewEmpty": "Menunggu gambar dari kamera…",
     "previewHint": "Plat yang terbaca tampil di halaman Plat."
+  },
+  "sop": {
+    "checklist": "Checklist SOP",
+    "stepName": {
+      "identity": "Identitas (RFID dan plat)",
+      "document": "Dokumen SPA/LO",
+      "face": "Face ID pengemudi",
+      "checklist": "Checklist APD",
+      "facility": "Fasilitas siap",
+      "visit": "Kunjungan",
+      "bast": "BAST",
+      "verify": "Verifikasi Kepala Regu",
+      "count": "Hitung tabung",
+      "gi": "Good Issue",
+      "exit": "Cek keluar",
+      "barrier": "Palang"
+    },
+    "mark": {
+      "ok": "Lolos",
+      "manual": "Manual",
+      "wait": "Menunggu",
+      "fail": "Gagal",
+      "override": "Diizinkan"
+    },
+    "code": "Kode petugas",
+    "pin": "PIN",
+    "save": "Simpan",
+    "managerMessage": "Hanya Manager SPBE yang memutuskan. Masukkan kode dan PIN Manager.",
+    "facility": "Fasilitas bongkar",
+    "facilityReady": "Siap",
+    "facilityNotReady": "Belum siap",
+    "facilityOpen": "Tandai siap",
+    "facilityClose": "Tandai belum siap",
+    "bast": "Catat BAST",
+    "bastTitle": "BAST skid tank",
+    "bastMessage": "Diisi Petugas Administrasi: foto BAST, atau isi manual kalau tidak bisa difoto. Lalu kode dan PIN Petugas Administrasi.",
+    "bastField": {
+      "number": "Nomor BAST",
+      "finished": "Selesai bongkar",
+      "kg": "Jumlah (kg)",
+      "photo": "Foto BAST",
+      "signers": "Nama penandatangan",
+      "reason": "Alasan tidak difoto (minimal 10 huruf)"
+    },
+    "bastManualHint": "Tanpa foto: isi nama penandatangan dan alasannya. Tercatat sebagai manual.",
+    "verify": "Verifikasi Kepala Regu",
+    "verifyMessage": "Kepala Regu memeriksa muatan truk agen, lalu memasukkan kode dan PIN-nya.",
+    "verifyConfirm": "Verifikasi",
+    "gi": "Buat Good Issue",
+    "bonPreview": "Lihat bon",
+    "bonPrint": "Cetak bon",
+    "bonTitle": "Bon keluar"
   }
 }

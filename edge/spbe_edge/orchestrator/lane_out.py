@@ -1,7 +1,12 @@
 """Lane OUT (SPEC-EDGE §4.2): the vehicle leaving, as a state machine with no I/O. It is identified
 as at lane IN; then its open visit must show what happened inside: the unloading readings (skid
 tank) or the QC sampling (agent truck). The gate keeper enters the amount for the Good Received /
-Good Issue; an agent truck's filled cylinders must match its LO."""
+Good Issue; an agent truck's filled cylinders must match its LO.
+
+With `sop_exit` (SOP-OPS-002) the lane waits at EXIT_CHECK instead: a skid tank for its BAST, an
+agent truck for the Kepala Regu's verification, the gate keeper's count (= its LO) and the Good
+Issue. Those are recorded on the visit from the tablet; `refresh` looks at the visit again. An
+owner vehicle only needs its open visit."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -39,6 +44,10 @@ class LaneOut(LaneIn):
         if visit is None:  # an allow lets it out without a visit to close
             return self._stop(now, "NO_OPEN_VISIT", State.OPENING)
         self.visit, self.document = visit, visit.document
+        if visit.flow == "OWNER":
+            return self._go(now, State.OPENING)
+        if self.rules.sop_exit:
+            return [*self._go(now, State.EXIT_CHECK), *self._sop(now)]
         if not self.rules.exit_check:  # the gate only records the time out
             return self._go(now, State.OPENING)
         if visit.flow == "RECEIVING" and not visit.unloading_done:
@@ -54,8 +63,35 @@ class LaneOut(LaneIn):
             return []
         doc_qty = doc_amount(self.document)
         self.exit_qty = qty if qty is not None else doc_qty
+        then = State.EXIT_CHECK if self.rules.sop_exit else State.OPENING
         if self.flow == "DISPATCH" and doc_qty is not None and self.exit_qty != doc_qty:
-            return self._stop(now, "QTY_MISMATCH", State.OPENING)
+            return self._stop(now, "QTY_MISMATCH", then)
+        return self._sop(now) if self.rules.sop_exit else self._go(now, State.OPENING)
+
+    def refresh(self, now: datetime, visit: VisitRef | None) -> list[Effect]:
+        """SOP: the visit as recorded now (BAST, verification, GI); on once nothing is missing."""
+        if self.state is not State.EXIT_CHECK or not self.rules.sop_exit or visit is None:
+            return []
+        self.visit = visit
+        return self._sop(now)
+
+    def sop_missing(self) -> list[str]:
+        """What the vehicle still waits for, in the SOP's order (6.9)."""
+        v, sop = self.visit, self.visit.sop if self.visit else None
+        if v is None:
+            return []
+        if v.flow == "RECEIVING":
+            return [] if sop and sop.bast_by else ["BAST"]
+        if v.flow != "DISPATCH":
+            return []
+        missing = [] if sop and sop.verified_by else ["VERIFY"]
+        missing += [] if self.exit_qty is not None else ["COUNT"]
+        missing += [] if sop and (sop.gi_number or sop.gi_queued_by) else ["GI"]
+        return missing
+
+    def _sop(self, now: datetime) -> list[Effect]:
+        if self.state is not State.EXIT_CHECK or self.sop_missing():
+            return []
         return self._go(now, State.OPENING)
 
     def recheck(self, now: datetime) -> list[Effect]:
@@ -78,8 +114,9 @@ class LaneOut(LaneIn):
     def _entering(self, to: State) -> list[Effect]:
         if to is State.VISIT_CHECK and self.vehicle is not None:
             return [LoadVisit(self.vehicle)]
-        if to is State.OPENING:
-            return [CloseVisit(self.visit, self.exit_qty, tuple(self.flags))]
+        if to is State.OPENING:  # SOP: the GI was recorded on the visit, no transaction here
+            qty = None if self.rules.sop_exit else self.exit_qty
+            return [CloseVisit(self.visit, qty, tuple(self.flags))]
         return []
 
     def _reset(self) -> None:

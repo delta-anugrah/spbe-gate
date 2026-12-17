@@ -18,6 +18,8 @@ import { FaceVerdict } from "./face-verdict";
 import { HoldBox } from "./hold-box";
 import { InsideBox } from "./inside-box";
 import type { Run } from "./run";
+import { type Act, ChecklistCard, SopExtras, useAct } from "./sop-card";
+import { SopExit } from "./sop-exit";
 import {
   awaitingNumber,
   dirClass,
@@ -44,6 +46,7 @@ const hintKey = (s: string, direction: string): string =>
 
 function StepBar({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
+  if (lane.sop && lane.checklist.length > 0) return <ChecklistCard lane={lane} />; // SOP-OPS-002
   const step = stepOf(lane);
   const steps = stepsOf(lane);
   const tone = (k: number): Tone => toneOf(lane, k);
@@ -133,8 +136,12 @@ function ResetButton({ laneId, run }: { laneId: string; run: Run }) {
   );
 }
 
-function LaneForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+const SOP_EXIT = new Set(["bast", "verify"]); // lane OUT under SOP-OPS-002: these replace the plain amount form
+
+function LaneForm({ lane, laneId, run, act }: { lane: Lane; laneId: string; run: Run; act: Act }) {
   if (awaitingNumber(lane)) return <DocumentInput lane={lane} laneId={laneId} run={run} />;
+  if (lane.state === "EXIT_CHECK" && lane.checklist.some((r) => SOP_EXIT.has(r.key)))
+    return <SopExit lane={lane} laneId={laneId} run={run} act={act} />;
   if (lane.state === "CHECKLIST") return <ChecklistForm lane={lane} laneId={laneId} run={run} />;
   if (lane.state === "EXIT_CHECK")
     return <ExitForm key={lane.visit_id} lane={lane} laneId={laneId} run={run} />;
@@ -303,6 +310,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
   const bad = lane.state === "HOLD" || lane.state === "REJECTED";
   const { upFront, matched } = useFaceUpFront(lane);
   const shown = faceShown(lane) || matched || lane.crew !== null; // past the checklist straight to the barrier: still 3 s
+  const act = useAct(run, laneId);
   return (
     <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
       <LaneHead lane={lane} laneId={laneId} run={run} />
@@ -312,12 +320,13 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
         {t(`state.${lane.state}`)}
       </p>
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
+      <SopExtras lane={lane} act={act} />
       {lane.inside && <InsideBox inside={lane.inside} laneId={laneId} run={run} />}
       <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
           <CameraRow lane={lane} laneId={laneId} />
           {lane.state !== "IDLE" && <Details lane={lane} />}
-          <LaneForm lane={lane} laneId={laneId} run={run} />
+          <LaneForm lane={lane} laneId={laneId} run={run} act={act} />
         </div>
         <FaceSlot lane={lane} face={face} upFront={upFront} matched={matched} />
       </div>
