@@ -69,6 +69,19 @@ def test_a_skid_tank_waits_for_the_facility_then_goes_on() -> None:
     assert state(g) is State.OPENING and any(isinstance(e, OpenGate) for e in effects)
 
 
+def test_the_facility_row_ticks_as_soon_as_the_manager_says_so() -> None:
+    g = LaneIn(ON)
+    g.facility_ready = False
+    identified(g, SKID)
+    g.face(at(1), "MATCH", AMT)
+    assert ("facility", "wait") in marks(g)
+
+    g.facility(at(2), ready=True)  # still at the checklist: the row ticks now, not at the barrier
+    assert state(g) is State.CHECKLIST and ("facility", "ok") in marks(g)
+    g.facility(at(3), ready=False)
+    assert ("facility", "wait") in marks(g)
+
+
 def test_the_facility_switch_is_not_asked_of_an_agent_truck_or_when_off() -> None:
     for rules, vehicle in ((ON, TRUCK), (SOP, SKID)):
         g = LaneIn(rules)

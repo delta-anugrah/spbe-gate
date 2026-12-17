@@ -20,6 +20,20 @@ export type LaneSop = Omit<PcContext["switches"], "live_gate" | SopSwitch> & {
 /** Who acts now: its own code and PIN, whoever is signed in on the tablet. */
 export type Actor = { code: string; pin: string };
 
+/** The roles a SOP step asks the code and PIN of (server/sop.ts: MANAGER is SITE_SUPERVISOR). */
+export type ActorRole = "SITE_SUPERVISOR" | "KEPALA_REGU" | "PETUGAS_ADMINISTRASI";
+
+/** A staff who may act as a role, as the code picker shows it; no PIN, nothing else. */
+export type Holder = { code: string; name: string; role: ActorRole };
+
+/** The holders whose name or code holds `query` (any case); all of them for an empty one. */
+export function matching(all: Holder[], query: string): Holder[] {
+  const q = query.trim().toLowerCase();
+  return all.filter(
+    (h) => !q || h.name.toLowerCase().includes(q) || h.code.toLowerCase().includes(q),
+  );
+}
+
 export type BastInput = {
   number: string;
   finished_at: string; // ISO-8601 with its offset
@@ -37,6 +51,7 @@ export const sop = {
   decide: (lane: string, body: Actor & { action: "allow" | "reject"; reason: string }) =>
     call<Lane>(`/sop/lanes/${encodeURIComponent(lane)}/decide`, send("POST", body)),
   facility: () => call<{ ready: boolean }>("/sop/facility"),
+  holders: (role: ActorRole) => call<Holder[]>(`/sop/staff?role=${encodeURIComponent(role)}`),
   setFacility: (body: Actor & { ready: boolean }) =>
     call<{ ready: boolean }>("/sop/facility", send("POST", body)),
   bast: (visit: string, body: Actor & BastInput) =>

@@ -1,14 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { InfoDialog } from "@/components/dialog";
 import { FormDialog } from "@/components/form-dialog";
 import { PinInput } from "@/components/pin-input";
 import type { Lane } from "@/lib/api";
-import { type Actor, sop, type StepMark } from "@/lib/sop";
+import { type Actor, type ActorRole, sop, type SopStep, type StepMark } from "@/lib/sop";
 
+import { ActorPicker } from "./actor-picker";
 import type { Run } from "./run";
 
 // how a checklist row looks: Lolos green, Manual blue, Menunggu grey, Gagal red, Override orange
@@ -28,29 +29,38 @@ const ICON: Record<StepMark, ReactNode> = {
 };
 
 /** The vehicle's SOP-OPS-002 checklist, one row per step in process order; the barrier opens once every row is ticked. */
-export function ChecklistCard({ lane }: { lane: Lane }) {
+export function ChecklistCard({ lane, apd }: { lane: Lane; apd: boolean }) {
   const t = useTranslations("sop");
   if (lane.checklist.length === 0) return null;
+  // the APD box ticked on this tablet, not sent yet: its row ticks with it
+  const markOf = (row: SopStep): StepMark =>
+    row.key === "checklist" && row.mark === "wait" && apd && lane.state === "CHECKLIST"
+      ? "ok"
+      : row.mark;
   return (
     <ul className="sop-list" aria-label={t("checklist")}>
-      {lane.checklist.map((row) => (
-        <li key={row.key} className={TONE[row.mark]}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" />
-            {ICON[row.mark]}
-          </svg>
-          <b>{t(`stepName.${row.key}`)}</b>
-          <span className={`tag ${TONE[row.mark]}`}>
-            {t(`mark.${row.mark}`)}
-            {row.by && ` · ${row.by}`}
-          </span>
-        </li>
-      ))}
+      {lane.checklist.map((row) => {
+        const mark = markOf(row);
+        return (
+          <li key={row.key} className={TONE[mark]}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              {ICON[mark]}
+            </svg>
+            <b>{t(`stepName.${row.key}`)}</b>
+            <span className={`tag ${TONE[mark]}`}>
+              {t(`mark.${mark}`)}
+              {row.by && ` · ${row.by}`}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
 interface ActorDialogProps {
+  role: ActorRole; // who may act: its staff are offered as pills
   title: string;
   message: string;
   confirmLabel: string;
@@ -61,16 +71,26 @@ interface ActorDialogProps {
 }
 
 interface ActorFieldsProps {
+  role: ActorRole;
   code: string;
   pin: string;
   setCode: (v: string) => void;
   setPin: (v: string) => void;
 }
 
-function ActorFields({ code, pin, setCode, setPin }: ActorFieldsProps) {
+function ActorFields({ role, code, pin, setCode, setPin }: ActorFieldsProps) {
   const t = useTranslations("sop");
+  const pinId = useId();
   return (
     <>
+      <ActorPicker
+        role={role}
+        code={code}
+        onPick={(picked) => {
+          setCode(picked);
+          document.getElementById(pinId)?.focus(); // only the PIN is left to type
+        }}
+      />
       <label className="field">
         <span className="label">{t("code")}</span>
         <input
@@ -84,8 +104,9 @@ function ActorFields({ code, pin, setCode, setPin }: ActorFieldsProps) {
       <label className="field">
         <span className="label">{t("pin")}</span>
         <PinInput
+          id={pinId}
           name="pin"
-          autoComplete="off"
+          autoComplete="new-password"
           value={pin}
           onChange={(e) => setPin(e.target.value)}
         />
@@ -122,7 +143,7 @@ export function ActorDialog(props: ActorDialogProps) {
       onClose={props.onClose}
     >
       {props.children}
-      <ActorFields code={code} pin={pin} setCode={setCode} setPin={setPin} />
+      <ActorFields role={props.role} code={code} pin={pin} setCode={setCode} setPin={setPin} />
     </FormDialog>
   );
 }
@@ -154,6 +175,7 @@ export function FacilityBar({ lane, act }: { lane: Lane; act: Act }) {
       </button>
       {open && (
         <ActorDialog
+          role="SITE_SUPERVISOR"
           title={ready ? t("facilityClose") : t("facilityOpen")}
           message={t("managerMessage")}
           confirmLabel={t("save")}

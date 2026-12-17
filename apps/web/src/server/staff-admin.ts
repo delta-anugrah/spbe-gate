@@ -13,7 +13,7 @@ import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import { actionsOf, DEVELOPER, grantsOf } from "./permissions";
 import { audit, roleCode } from "./roles";
-import { PIN } from "./sign-in";
+import { CODE_MAX, PIN } from "./sign-in";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
 import { cloudText } from "./text";
 
@@ -26,9 +26,18 @@ export const ownPinIn = pinIn.extend({ current: z.string().regex(PIN) });
 const TRIES = 5;
 const TRY_WINDOW_MS = 60_000; // 1 minute, as at sign-in
 const pinTries = createRateLimiter({ limit: TRIES, windowMs: TRY_WINDOW_MS, clock: systemClock });
+const STAFF_CODE = /^[A-Z0-9]+(-[A-Z0-9]+)*$/; // GK-001, SPV-BUDI: letters and digits, single dashes between
+const CODE_MIN = 2;
 export const staffIn = pinIn.extend({
   name: cloudText(z.string().trim().min(NAME_MIN).max(NAME_MAX)), // goes up as created_by_name
   role: roleCode,
+  // typed by hand; empty or left out: the next code of the role's prefix
+  code: z
+    .union([
+      z.literal(""),
+      z.string().trim().toUpperCase().min(CODE_MIN).max(CODE_MAX).regex(STAFF_CODE),
+    ])
+    .optional(),
 });
 export const roleChangeIn = z.object({ role: roleCode });
 
@@ -87,7 +96,15 @@ async function refuseAbove(
     throw new Problem(HTTP.FORBIDDEN, reason);
 }
 
-/** A new staff with the next code of its role's prefix (GK-001, ADM-001, …) and its PIN, hashed (argon2). */
+/** The typed code, unless an account holds it (a switched-off one too: its code stays taken): 409 STAFF_CODE_TAKEN. */
+async function typedCode(tx: PoolClient, code: string): Promise<string> {
+  await tx.query("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"); // as nextCode: two saves never both pass
+  if ((await tx.query("SELECT 1 FROM users WHERE code = $1", [code])).rowCount)
+    throw new Problem(HTTP.CONFLICT, "STAFF_CODE_TAKEN");
+  return code;
+}
+
+/** A new staff with its typed code, or the next code of its role's prefix (GK-001, ADM-001, …), and its PIN, hashed (argon2). */
 export async function createStaff(
   pool: Pool,
   by: string,
@@ -98,7 +115,9 @@ export async function createStaff(
     const [role] = (await tx.query<{ prefix: string }>(ROLE_NAME, [input.role])).rows;
     if (role === undefined) throw new Problem(HTTP.UNPROCESSABLE, "ROLE_UNKNOWN");
     await refuseAbove(tx, await roleOfGiver(tx, by), input.role, "ROLE_NOT_ALLOWED");
-    const code = await nextCode(tx, "users", role.prefix);
+    const code = input.code
+      ? await typedCode(tx, input.code)
+      : await nextCode(tx, "users", role.prefix);
     const staff = { id: newId(), code, name: input.name, role: input.role };
     const sql = "INSERT INTO users (id, code, name, role, pin_hash) VALUES ($1, $2, $3, $4, $5)";
     await tx.query(sql, [staff.id, code, staff.name, staff.role, pinHash]);

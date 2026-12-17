@@ -91,9 +91,17 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
 | `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                  |
 
 - Tablet menampilkan checklist per kendaraan (Lolos hijau, Manual biru + siapa, Menunggu abu-abu, Gagal merah,
-  Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang.
+  Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang. Baris langsung ikut tiap aksi: APD
+  tercentang begitu kotaknya dicentang (dikirim saat Buka palang), Fasilitas siap begitu Manager mengonfirmasi.
 - Gate keluar skid tank: begitu sampai langkah BAST, form BAST terbuka sendiri (sekali per kunjungan; ditutup:
   tombol BAST membukanya lagi). Foto BAST tampil dulu, dipakai hanya setelah "Pakai foto ini" ("Ulangi" foto lagi).
+- Isian kode atasan (HOLD, Fasilitas, BAST, Verifikasi) menampilkan tombol nama petugas yang memegang peran itu
+  plus kolom cari (nama/kode; `GET /api/sop/staff?role=`, butuh sesi gate, hanya nama + kode + peran); ketuk satu,
+  tinggal PIN. PIN atasan salah dijawab 403 `WRONG_PIN` (bukan 401), jadi gate keeper tidak ikut keluar; batas salah
+  PIN tetap.
+- Lajur masuk tanpa sensor loop (modul IO bukan Modbus, atau demo): setelah palang buka muncul tombol Selesai di
+  samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
+  tidak tampil.
 - Kendaraan `OWNER` (milik SPBE, dari master cloud): masuk dan keluar cukup RFID + plat.
 - Tiap buka/tutup palang dicatat sebagai `gate_events` BARRIER dengan `basis` AUTO / OVERRIDE / MANUAL.
 - Bon keluar 80 mm (ESC/POS) dicetak PC SPBE ke printer USB (`/dev/usb/lp*`); tanpa printer: `NO_PRINTER`, bon

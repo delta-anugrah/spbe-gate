@@ -84,6 +84,7 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
       {modal}
       {manager && (
         <ActorDialog
+          role="SITE_SUPERVISOR"
           title={manager.action === "allow" ? t("allowTitle") : t("rejectTitle")}
           message={t("managerMessage")}
           confirmLabel={manager.action === "allow" ? t("allow") : t("reject")}
