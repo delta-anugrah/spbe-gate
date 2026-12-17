@@ -80,9 +80,12 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 
 ## One command (bundle)
 
-On a build machine with both repos and `edge/models/minifasnet_fused.onnx` (`make models`):
+On a build machine with both repos and `edge/models/minifasnet_fused.onnx` (`make models`), tag the version first
+(manual semver tags since 2026-12-18; the first is `v0.1.0`): the bundle's name and `VERSI` come from
+`git describe --tags --always`, so an untagged build is named by its commit hash.
 
 ```bash
+git tag v0.1.0 && git push origin v0.1.0
 deploy/pc-spbe/bundle.sh ../agen-lokasi setup-pc-spbe.run
 ```
 
