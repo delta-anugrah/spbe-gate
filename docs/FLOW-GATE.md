@@ -70,7 +70,7 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
 ![Alur gate masuk](img/gate-masuk.drawio.svg)
 
 1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama. Antena IN dan OUT berdekatan: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur masuk yang kosong, dan tag kendaraan di luar tidak memulai lintasan di lajur keluar yang kosong. Tag truk yang masih tercatat di dalam memunculkan kotak "masih di dalam" di tablet; kalau kunjungan lama itu salah catat (truk keluar tanpa lewat gate keluar, atau lintasan uji), gate keeper menekan Batalkan kunjungan dengan alasan, lalu tag-nya bisa masuk lagi. Dokumennya tetap terpakai.
-2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID driver cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
+2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru aktif PT kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID driver cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
    Wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau di mode warn lolos ke checklist dengan flag wajah): kamera wajah
    pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
    ke cek wajah dan kamera besar tampil lagi (flag wajah dihapus, OVERRIDE tetap).

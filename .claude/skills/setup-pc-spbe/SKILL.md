@@ -23,9 +23,12 @@ agen-lokasi's docs/runbook-aktivasi.md.
 
 1. This repo at the dev branch (a clean worktree), agen-lokasi with a fresh `git fetch` (the bundle takes its main
    branch from origin).
-2. From this repo's root, once the model edge/models/minifasnet_fused.onnx exists (`make models`):
+2. Tag the version first (Abel 2026-12-18; manual until updates come from the cloud, T-63): `git tag -l 'v*'`, bump
+   the patch (minor for a feature round; the first is v0.1.0), tag the dev commit you build and push the tag.
+   Untagged, `deploy/pc-spbe/bundle.sh` names the file by `git describe --tags --always`: a commit hash, or `vX.Y.Z-N-g<hash>`.
+3. From this repo's root, once the model edge/models/minifasnet_fused.onnx exists (`make models`):
    `deploy/pc-spbe/bundle.sh <agen-lokasi checkout> setup-pc-spbe.run`.
-3. Give the person the version line (`setup-pc-spbe-<sha>`), the SHA-256 and the file's absolute path.
+4. Give the person the version line (setup-pc-spbe-vX.Y.Z), the SHA-256 and the file's absolute path.
 
 ## SSH after the install
 

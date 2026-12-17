@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge · awak boleh membawa truk mana pun dari PT-nya sendiri (PR #99)
+
+**1. Result**
+
+- `repo.candidate_crews`: kandidat wajah = awak aktif PT truk itu (AMT untuk skid tank, DRIVER untuk lainnya); `crew_vehicle_links` tidak dipakai lagi (tabel tetap ada). Menggantikan aturan 1 truk = 1 awak.
+- Awak PT lain: dengan `crew_check` nyala jadi `CREW_SUBSTITUTE` ("awak PT lain"), gate keeper memutuskan dengan alasan. Sisi cloud: bpt #201.
+- Docs: SPEC-EDGE.md, FLOW-GATE.md, SPEC-DATA.md, spec suara gate.
+
+**2. Tests**
+
+| Check                         | Result                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| `cd edge && uv run pytest -q` | pass: 773 passed, 11 skipped                                            |
+| `make -k check`               | pass kecuali 1 tes SSRF "rebinds to loopback" (tidak disentuh, DNS Mac) |
+
+**3. Needed from you**
+
+- [ ] Pasang di pc-spbe-01, lalu uji wajah awak PT lain (HOLD) dan awak PT sendiri di truk lain (lolos).
+
+**4. Next**
+
+- T-3: layar pengecualian lintas PT, bila memang dibutuhkan.
+
 ## 2026-12-17 · edge, web · Scan ulang Face ID, Baca plat lagi, "Wajah tidak cocok", klip dipangkas (branch feat/rescan-face-plate)
 
 **1. Result**
