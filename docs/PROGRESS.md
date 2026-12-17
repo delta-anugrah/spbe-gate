@@ -29,7 +29,7 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
-## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`)
+## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
 
 **1. Result**
 
@@ -55,8 +55,9 @@ Newest first. Every entry follows this format:
 | `pnpm run typecheck`, `pnpm run lint`                                     | pass                                                                                                                                                     |
 | `make test-web-db`                                                        | pass: 146 (termasuk urutan Terlama di logbook)                                                                                                           |
 | `playwright test logbook dokumen-gate --workers=1` (E2E_DB=1)             | pass: 3 (urutan Logbook, garis kolom Alasan sama dengan kolom Nomor)                                                                                     |
-| `pnpm exec vitest run`                                                    | 465 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (DNS jaringan lokal; `packages/core` tidak disentuh)                                              |
+| `pnpm exec vitest run`                                                    | 466 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (DNS jaringan lokal; `packages/core` tidak disentuh)                                              |
 | `playwright test tablet setelan-gate dokumen-gate --workers=1` (E2E_DB=1) | pass: 8 (termasuk tes baru lajur keluar tanpa plat); paralel: `setelan-gate` kadang gagal karena desktop dan mobile mengubah saklar yang sama di satu DB |
+| `playwright test --workers=1` (E2E_DB=1, semua spec, sesudah gabung)      | pass: 59                                                                                                                                                 |
 
 **3. Needed from you**
 
