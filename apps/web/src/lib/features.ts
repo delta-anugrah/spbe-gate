@@ -128,7 +128,7 @@ export const FEATURES: readonly Feature[] = [
     menu: "/petugas",
     pages: ["/petugas"],
     read: [/^\/api\/staff$/, /^\/api\/roles$/], // the roles list: the form's role choices
-    write: [/^\/api\/staff(\/|$)/],
+    write: [/^\/api\/staff$/], // a new account only: another's PIN, switch-off and role stay a Developer's (no feature covers them)
   },
   // Peran & Akses: tab Peran, tab Hak Akses and tab Halaman (setelan-gate's page switches)
   {

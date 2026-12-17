@@ -459,10 +459,6 @@
       "title": "SOP-OPS-002",
       "hint": "The SOP gate flow. All off: the gate as before."
     },
-    "manager_hold": {
-      "label": "Only the Manager SPBE decides",
-      "hint": "A held vehicle is allowed or rejected by the Manager SPBE with their code and PIN. The gate keeper only reports. Each hold is recorded as a nonconformity."
-    },
     "facility_check": {
       "label": "Facility ready check (skid tank)",
       "hint": "A skid tank waits until the gate keeper marks the unloading facility ready."
@@ -663,7 +659,7 @@
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
     "ACTOR_NOT_ALLOWED": "This code may not do this. Who may: {roles}. Contact the {roles}.",
-    "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
+    "DEVELOPER_ONLY": "Only a Developer may reset the PIN of, switch off or change the role of another account.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
     "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",

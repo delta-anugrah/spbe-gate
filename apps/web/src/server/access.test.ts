@@ -171,6 +171,21 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", staff, "DELETE", "/api/roles/ADMIN_SPBE")).toBe(false);
   });
 
+  it("lets Petugas list and add staff, and leaves another's PIN, switch-off and role to a Developer", () => {
+    const staff: Grants = { petugas: "EDIT" };
+    expect(allowed("GATE_KEEPER", staff, "GET", "/api/staff")).toBe(true);
+    expect(allowed("GATE_KEEPER", staff, "POST", "/api/staff")).toBe(true);
+    for (const [method, path] of [
+      ["PUT", `/api/staff/${ID}/pin`],
+      ["DELETE", `/api/staff/${ID}`],
+      ["PUT", `/api/staff/${ID}/role`],
+    ] as const) {
+      expect(allowed("GATE_KEEPER", staff, method, path), `${method} ${path}`).toBe(false);
+      expect(allowed("DEVELOPER", {}, method, path), `${method} ${path}`).toBe(true);
+    }
+    expect(allowed("GATE_KEEPER", staff, "PUT", "/api/auth/pin")).toBe(true); // one's own PIN
+  });
+
   it("sends a refused page to the first page the role may open", () => {
     expect(firstPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate");
     expect(firstPage("AUDITOR", { logbook: "VIEW" })).toBe("/logbook");
