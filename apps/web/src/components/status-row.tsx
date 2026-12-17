@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
-import { edge, type Health, type Me } from "@/lib/api";
+import { edge, type Me } from "@/lib/api";
+import type { Health } from "@/lib/health";
 import { browserClock } from "@/lib/clock";
 import { DAY, TIME, WEEKDAY } from "@/lib/format";
 import { usePoll } from "@/lib/use-poll";

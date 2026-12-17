@@ -9,6 +9,10 @@ export type Feature = {
   write: RegExp[];
   // writes a role holds one by one (role_actions), each on top of VIEW or EDIT; EDIT alone gives none of them
   actions?: Record<string, RegExp[]>;
+  // POSTs that VIEW covers: they only fetch fresh data (the agent's "Tarik sekarang"), never change what the staff made
+  refresh?: RegExp[];
+  // POSTs that VIEW covers because the handler asks the code and PIN of the role that may do it (SOP-OPS-002)
+  pinned?: RegExp[];
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
@@ -34,7 +38,20 @@ const FACE_SWITCH = /^\/api\/face\/cameras\/[^/]+$/;
 const FACE_FRAME = /^\/api\/cameras\/[^/]+\/frame$/; // the tablet's own camera sends its frames
 const PERAN_AKSES = "/developer/peran-akses";
 const PERANGKAT = "/developer/perangkat";
-const GATE = { read: [LANES, VEHICLES, ...FACE_CAMERAS], write: [LANES, FACE_SWITCH, FACE_FRAME] };
+const RECEIPT = /^\/api\/receipts\/[^/]+$/; // the bon's preview (edge)
+const GATE = {
+  // sop/staff: who may act as a step's role, for its code picker
+  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/(facility|staff)$/, RECEIPT],
+  write: [
+    LANES,
+    FACE_SWITCH,
+    FACE_FRAME,
+    /^\/api\/sop\/visits\/[^/]+\/gi$/,
+    /^\/api\/receipts\/[^/]+\/print$/,
+  ],
+  // the Manager's answer and facility switch, the BAST, the Kepala Regu's verification
+  pinned: [/^\/api\/sop\/(lanes\/[^/]+\/decide|facility|visits\/[^/]+\/(bast|verify))$/],
+};
 
 export const FEATURES: readonly Feature[] = [
   { code: "gate", menu: "/gate", pages: ["/gate"], ...GATE },
@@ -50,7 +67,7 @@ export const FEATURES: readonly Feature[] = [
     code: "logbook",
     menu: "/logbook",
     pages: ["/logbook"],
-    read: [/^\/api\/logbook(\/[^/]+)?$/],
+    read: [/^\/api\/logbook(\/[^/]+)?$/, /^\/api\/lanes\/[^/]+\/photo\/[^/]+\/(plate|face)\.jpg$/],
     write: [],
   },
   { code: "skid-tank", menu: "/skid-tank", pages: ["/skid-tank"], read: [], write: [] },
@@ -103,6 +120,7 @@ export const FEATURES: readonly Feature[] = [
     pages: ["/dokumen"],
     read: [/^\/api\/documents(\/pulled-at|\/[^/]+\/history)?$/, COMPANIES, VEHICLES],
     write: [],
+    refresh: [/^\/api\/documents\/pull$/],
     actions: {
       buat_manual: [/^\/api\/documents$/], // the gate's "Buat dokumen manual" too
       ubah: [/^\/api\/documents\/[^/]+\/edit$/],
@@ -160,12 +178,25 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
+    // tab Palang: each lane's barrier relays, and one click of a raise or lower relay to try it (no truck check)
+    code: "palang",
+    menu: PERANGKAT,
+    pages: [PERANGKAT],
+    read: [/^\/api\/io\/barriers$/],
+    write: [/^\/api\/io\/barriers\/[^/]+\/(?:open|close)$/],
+    developerOnly: true,
+  },
+  {
     code: "setelan-gate",
     menu: "/developer/setelan-gate",
     pages: ["/developer/setelan-gate"],
-    // the gate switches and the pages switched off (Halaman)
-    read: [/^\/api\/(gate|page)-settings$/],
-    write: [/^\/api\/(gate|page)-settings$/],
+    // gate switches, pages switched off, barrier per vehicle type, where voice plays (tablet reads it from the lane)
+    read: [/^\/api\/(gate|page)-settings$/, /^\/api\/(barrier-rules|audio-output)$/],
+    write: [
+      /^\/api\/(gate|page)-settings$/,
+      /^\/api\/(barrier-rules|audio-output)$/,
+      /^\/api\/speaker\/test$/, // "Tes suara" (edge)
+    ],
     developerOnly: true,
   },
   {

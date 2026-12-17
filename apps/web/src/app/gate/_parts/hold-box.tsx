@@ -1,15 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
+import { REASON_MIN } from "@/lib/reason-min";
 import { useReasonText } from "@/lib/reasons";
+import { sop } from "@/lib/sop";
 
 import type { Run } from "./run";
-import { canRetryFace, VISIT_HOLDS } from "./steps";
-
-const REASON_MIN = 10;
+import { ActorDialog } from "./sop-card";
+import { VISIT_HOLDS } from "./steps";
 
 interface HoldProps {
   lane: Lane;
@@ -18,14 +20,11 @@ interface HoldProps {
   run: Run;
 }
 
-/** The ways out of a HOLD besides allow and reject: check the face, the visit or the count again, or go record what is missing. */
+/** The ways out of a HOLD besides allow and reject: check the visit or the count again, or go record what is missing ("Scan ulang Face ID" sits by the cameras). */
 function SecondChances({ hold, laneId, run }: Omit<HoldProps, "lane">) {
   const t = useTranslations("gate");
   return (
     <>
-      {canRetryFace(hold) && (
-        <button onClick={() => void run(() => edge.laneRetryFace(laneId))}>{t("retryFace")}</button>
-      )}
       {VISIT_HOLDS.includes(hold) && (
         <button onClick={() => void run(() => edge.laneRecheck(laneId))}>{t("recheck")}</button>
       )}
@@ -46,6 +45,9 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
   const t = useTranslations("gate");
   const { hold: holdText } = useReasonText();
   const { prompt, modal } = useModal();
+  const [manager, setManager] = useState<{ action: "allow" | "reject"; reason: string } | null>(
+    null,
+  );
 
   async function decide(action: "allow" | "reject") {
     const reason = await prompt({
@@ -55,7 +57,10 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
       confirmLabel: action === "allow" ? t("allow") : t("reject"),
       danger: action === "reject",
     });
-    if (reason) await run(() => edge.laneOverride(laneId, action, reason));
+    if (!reason) return;
+    // SOP-OPS-002: the gate keeper reports, the Manager SPBE decides with its own code and PIN
+    if (lane.manager_hold) setManager({ action, reason });
+    else await run(() => edge.laneOverride(laneId, action, reason));
   }
 
   return (
@@ -73,6 +78,16 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
         </button>
       </div>
       {modal}
+      {manager && (
+        <ActorDialog
+          role="SITE_SUPERVISOR"
+          title={manager.action === "allow" ? t("allowTitle") : t("rejectTitle")}
+          message={t("managerMessage")}
+          confirmLabel={manager.action === "allow" ? t("allow") : t("reject")}
+          onSubmit={(actor) => run(() => sop.decide(laneId, { ...actor, ...manager }))}
+          onClose={() => setManager(null)}
+        />
+      )}
     </div>
   );
 }

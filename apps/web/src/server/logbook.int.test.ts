@@ -32,6 +32,21 @@ describe("logbook", () => {
     });
   });
 
+  it("lists a day oldest first when asked", async () => {
+    const first = await passIn("RECEIVING", "2026-05-01T02:00:00Z");
+    const later = await passIn("DISPATCH", "2026-05-01T05:00:00Z");
+    const early = await attemptOnly("IN-1", "2026-05-01T01:00:00Z", "REJECTED");
+    const late = await attemptOnly("IN-1", "2026-05-01T06:00:00Z", "REJECTED");
+
+    const { visits, attempts } = await logbook(db(), "2026-05-01", systemClock, "oldest");
+    const at = (ids: string[], id: string) => ids.indexOf(id);
+    const visitIds = visits.map((v) => v.id);
+    const attemptIds = attempts.map((a) => a.id);
+
+    expect(at(visitIds, first.visit)).toBeLessThan(at(visitIds, later.visit));
+    expect(at(attemptIds, early)).toBeLessThan(at(attemptIds, late));
+  });
+
   it("keeps a visit on the day it left, with its exit lane, and marks a gate keeper's allow", async () => {
     const pass = await passIn("RECEIVING", "2026-02-01T09:00:00Z"); // in on 1 February
     const out = await passOut(pass, "2026-02-02T03:00:00Z", "PASSED"); // out on 2 February

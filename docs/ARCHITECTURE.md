@@ -7,27 +7,27 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
 
 ![Cara kerja SPBE Gate](img/cara-kerja.drawio.svg)
 
-| Lapis     | Isi                                                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lapangan  | Kamera ANPR (RTSP), kamera wajah = kamera tablet (lewat web), reader RFID UHF, loop detector dan palang lewat modul IO Modbus TCP, tablet gate keeper (browser)     |
-| PC SPBE   | `edge/` (devices → vision → event bus → orchestrator per lajur), PostgreSQL lokal + outbox, `apps/web` (tablet), agen-lokasi (repo terpisah) yang mengirim ke cloud |
-| Cloud BPT | bptauto menerima lewat spbe.kirim (SPEC-SYNC-BPT); dibuka di Data Kendaraan dan SPBE Live. `central/` di repo ini baru kerangka (M0), belum dipakai                 |
+| Lapis     | Isi                                                                                                                                                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lapangan  | Kamera ANPR (RTSP), kamera wajah = kamera tablet (lewat web), reader RFID UHF, loop detector dan palang lewat modul IO Modbus TCP (atau relay USB HID / ESP32 WiFi, palang saja), tablet gate keeper (browser) |
+| PC SPBE   | `edge/` (devices → vision → event bus → orchestrator per lajur), PostgreSQL lokal + outbox, `apps/web` (tablet), agen-lokasi (repo terpisah) yang mengirim ke cloud                                            |
+| Cloud BPT | bptauto menerima lewat spbe.kirim (SPEC-SYNC-BPT); dibuka di Data Kendaraan dan SPBE Live. `central/` di repo ini baru kerangka (M0), belum dipakai                                                            |
 
 ## Keputusan desain
 
-| Keputusan                                                                                                | Alasan                                                                                                                                                                      |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Edge↔pusat pakai **HTTPS batch**                                                                         | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id`                                                                                                  |
-| Event bus edge **in-process** (asyncio), tanpa broker MQTT                                               | Semua komponen edge satu proses; satu service lebih sedikit per SPBE. Interface bus.py tetap, bisa diganti MQTT kalau komponen dipisah proses                               |
-| Orchestrator = state machine eksplisit per lane                                                          | Bisa dites deterministik dengan skenario, mudah diaudit                                                                                                                     |
-| Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few**                                | Akurasi tinggi dengan model ringan & lisensi aman (SFace)                                                                                                                   |
-| Semua device punya implementasi **sim**                                                                  | Dev & CI tanpa hardware                                                                                                                                                     |
-| Face engine di balik interface `FaceEmbedder`                                                            | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator                                                                                                        |
-| Tablet di-serve dari edge                                                                                | Gate tetap jalan saat internet putus                                                                                                                                        |
-| Kamera wajah = **kamera tablet** (browser kirim frame ke edge)                                           | Satu tablet di gate untuk awak dan petugas; edge tetap yang menganalisis wajah. Kamera IR gate menyusul terpisah ([ADR 0002](adr/0002-face-camera-is-the-tablet-camera.md)) |
-| `enforcement: warn` atau `block`                                                                         | Pilot mulai mode peringatan, baru blokir setelah tuning                                                                                                                     |
-| Pemeriksaan di luar gate (dokumen, muatan, cek keluar, KIR) di balik saklar `gate_settings`, mati bawaan | Mas Samuel 2026-12-07: gate fokus ke siapa lewat dan kapan; kode alur lengkap tetap ada, dinyalakan Developer tanpa ubah kode                                               |
-| API pusat = **FastAPI** (Python), sama dengan edge                                                       | Satu bahasa backend: pusat memakai ulang model SQLAlchemy & modul `edge/spbe_edge/vision/face` edge, tanpa face-worker terpisah                                             |
+| Keputusan                                                                                                                         | Alasan                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Edge↔pusat pakai **HTTPS batch**                                                                                                  | Lebih mudah retry, auth, dan lewat VPN/firewall; idempotent via `event_id`                                                                                                  |
+| Event bus edge **in-process** (asyncio), tanpa broker MQTT                                                                        | Semua komponen edge satu proses; satu service lebih sedikit per SPBE. Interface bus.py tetap, bisa diganti MQTT kalau komponen dipisah proses                               |
+| Orchestrator = state machine eksplisit per lane                                                                                   | Bisa dites deterministik dengan skenario, mudah diaudit                                                                                                                     |
+| Identitas di-klaim dulu oleh RFID/plat → wajah cukup **verifikasi 1:few**                                                         | Akurasi tinggi dengan model ringan & lisensi aman (SFace)                                                                                                                   |
+| Semua device punya implementasi **sim**                                                                                           | Dev & CI tanpa hardware                                                                                                                                                     |
+| Face engine di balik interface `FaceEmbedder`                                                                                     | Bisa ganti SFace → ArcFace/FaceMe berlisensi tanpa ubah orchestrator                                                                                                        |
+| Tablet di-serve dari edge                                                                                                         | Gate tetap jalan saat internet putus                                                                                                                                        |
+| Kamera wajah = **kamera tablet** (browser kirim frame ke edge)                                                                    | Satu tablet di gate untuk awak dan petugas; edge tetap yang menganalisis wajah. Kamera IR gate menyusul terpisah ([ADR 0002](adr/0002-face-camera-is-the-tablet-camera.md)) |
+| `enforcement: warn` atau `block`                                                                                                  | Pilot mulai mode peringatan, baru blokir setelah tuning                                                                                                                     |
+| Pemeriksaan di luar gate (dokumen, muatan, cek keluar, KIR, cek plat di gate keluar) di balik saklar `gate_settings`, mati bawaan | Mas Samuel 2026-12-07: gate fokus ke siapa lewat dan kapan; kode alur lengkap tetap ada, dinyalakan Developer tanpa ubah kode                                               |
+| API pusat = **FastAPI** (Python), sama dengan edge                                                                                | Satu bahasa backend: pusat memakai ulang model SQLAlchemy & modul `edge/spbe_edge/vision/face` edge, tanpa face-worker terpisah                                             |
 
 ## Alur data ringkas
 
@@ -40,6 +40,8 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
 5. Downlink dokumen: SPA/LO yang dibuat di cloud ditarik `agen-lokasi` per halaman dan diserahkan ke
    `POST /v1/inbox/documents` di serah yang sama (bearer yang sama, maks 2 MB); edge menyimpannya
    (`edge/spbe_edge/sync/inbox_dokumen.py`) tanpa membuat baris outbox. Master data lain belum punya downlink.
+   Agen menarik tiap 60 detik; tombol "Tarik sekarang" di halaman Dokumen (`POST /api/documents/pull` →
+   agen-lokasi `POST /v1/agent/dokumen/tarik`) menariknya saat itu juga, dan daftar Dokumen membaca ulang sendiri tiap 5 detik.
 6. ERP adapter (GR/GI): belum dibangun.
 7. Aktivasi PC: route web `/api/pc/*` memanggil agen-lokasi di loopback (`AGEN_URL`, default 127.0.0.1:8472, bearer dari `AGEN_TOKEN_FILE`), hanya Developer, bukan lewat edge.
 

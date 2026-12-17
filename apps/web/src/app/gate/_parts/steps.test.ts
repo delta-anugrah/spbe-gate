@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  apdTickSent,
   awaitingNumber,
-  canRetryFace,
   DOC_HOLDS,
   dirClass,
   faceResult,
@@ -29,12 +29,12 @@ describe("faceResult", () => {
   });
 });
 
-describe("canRetryFace", () => {
-  it("offers a new face check only for the holds the edge takes it for", () => {
-    expect(canRetryFace("FACE_MISMATCH")).toBe(true);
-    expect(canRetryFace("NO_ENROLLED_CREW")).toBe(true);
-    expect(canRetryFace("LICENSE_EXPIRED")).toBe(false);
-    expect(canRetryFace("DOC_NOT_FOUND")).toBe(false);
+describe("apdTickSent", () => {
+  it("tells the edge of a tick at the checklist only, never of an untick", () => {
+    expect(apdTickSent("CHECKLIST", false, true)).toBe(true);
+    expect(apdTickSent("CHECKLIST", true, false)).toBe(false);
+    expect(apdTickSent("CHECKLIST", true, true)).toBe(false);
+    expect(apdTickSent("HOLD", false, true)).toBe(false);
   });
 });
 
@@ -51,6 +51,7 @@ describe("stepOf", () => {
   it("shows a HOLD at the step it stopped", () => {
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "KIR_EXPIRED" })).toBe(1);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "CREW_SUBSTITUTE" })).toBe(2);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);

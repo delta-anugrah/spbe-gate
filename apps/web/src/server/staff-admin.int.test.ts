@@ -88,7 +88,28 @@ describe("staff", () => {
     expect(numberOf(second.code)).toBe(numberOf(first.code) + 1);
     expect(other.code).toMatch(/^SPV-\d{3,}$/);
     expect(await signIn(db(), { code: first.code, pin: PIN })).toEqual(first);
-    expect(await listStaff(db())).toContainEqual({ ...first, roleName: "Petugas Gate" });
+    expect(await listStaff(db())).toContainEqual({
+      ...first,
+      roleName: "Petugas Gate",
+      extraRoles: [],
+    });
+  });
+
+  it("takes a typed code, upper-cased, once; empty is the automatic one; a bad shape is refused", async () => {
+    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+    const code = `gk-budi-${unique()}`.slice(0, 20);
+    const typed = await createStaff(db(), boss.id, parse(staffIn, { ...gateKeeper(), code }));
+    const again = parse(staffIn, { ...supervisor(), code: ` ${code} ` });
+    const empty = await createStaff(db(), boss.id, parse(staffIn, { ...gateKeeper(), code: "" }));
+
+    expect(typed.code).toBe(code.toUpperCase());
+    expect(await refusal(createStaff(db(), boss.id, again))).toEqual([409, "STAFF_CODE_TAKEN"]);
+    expect(empty.code).toMatch(/^GK-\d{3,}$/);
+    expect(await signIn(db(), { code: typed.code, pin: PIN })).toEqual(typed);
+    for (const bad of ["A", "GK 001", "GK--1", "-GK", "GK-", "GK_1", "A".repeat(21)])
+      expect(() => parse(staffIn, { ...gateKeeper(), code: bad })).toThrow(
+        expect.objectContaining({ reason: "INVALID_INPUT" }),
+      );
   });
 
   it("changes a PIN, after which the old one no longer signs in", async () => {

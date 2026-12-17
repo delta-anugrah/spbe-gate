@@ -144,6 +144,11 @@ html {
 html {
   overscroll-behavior: none; /* no bounce or pull-to-refresh on the tablet */
 }
+/* a backstop only: each wide part is fixed at its source; nothing on the tablet may drag sideways (Abel 2026-12-17) */
+html,
+body {
+  overflow-x: clip;
+}
 body {
   margin: 0;
   background-color: var(--bg);
@@ -456,6 +461,17 @@ html[data-sidebar="folded"] {
     visibility: visible;
     transition: transform 0.2s ease;
   }
+  /* the page behind the open drawer stays put (Abel 2026-12-17); the gutter keeps a desktop scrollbar from shifting it */
+  html {
+    scrollbar-gutter: stable;
+  }
+  html:has(.app[data-menu="open"]),
+  html:has(.app[data-menu="open"]) body {
+    overflow: hidden;
+  }
+  .sidebar {
+    overscroll-behavior: contain;
+  }
   .fold {
     display: none;
   }
@@ -622,6 +638,47 @@ html[data-sidebar="folded"] {
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+/* the swipe gesture's arrow, on the side the page will come from (components/swipe-nav.tsx) */
+.swipe-hint {
+  position: fixed;
+  top: 50%;
+  left: 16px;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: 50%;
+  background: var(--brand);
+  color: var(--brand-ink);
+  box-shadow: 0 8px 20px rgba(2, 91, 176, 0.3);
+  opacity: 0;
+  pointer-events: none;
+}
+.swipe-hint[data-way="back"],
+.swipe-hint[data-way="forward"] {
+  opacity: 1;
+}
+.swipe-hint[data-way="forward"] {
+  right: 16px;
+  left: auto;
+  transform: scaleX(-1);
+}
+.swipe-hint svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-hint {
+    transition: opacity 0.15s ease;
+  }
 }
 /* the date over the time, both WIB */
 .clock {
@@ -839,8 +896,10 @@ input[type="range"] {
 }
 
 /* ---- page body: cards ---- */
+/* minmax(0, 1fr): a wide card scrolls or wraps inside, never widens the page (Abel 2026-12-17) */
 .view {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 0 var(--pad) 24px;
 }
@@ -894,6 +953,7 @@ input[type="range"] {
 /* the vehicle at the gate: details and the form beside the face camera, stacked on a narrow screen */
 .lane-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 @media (min-width: 761px) {
@@ -944,6 +1004,7 @@ input[type="range"] {
 /* the gate: the vehicle full width, the device simulation under it */
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 /* the vehicle panel fills the screen: its body (details beside the camera) takes the height left,
@@ -1012,18 +1073,6 @@ a.button.add-face {
   background: var(--card);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-card);
-}
-/* a failure in red, a success in green (components/notice.tsx) */
-.notice.bad {
-  border-color: var(--danger-line);
-  background: var(--danger-bg);
-  color: var(--danger-fg);
-  font-weight: 600;
-}
-.notice.ok {
-  border-color: var(--ok);
-  color: var(--ok);
-  font-weight: 600;
 }
 .hint {
   margin: 10px 2px 14px;
@@ -1407,7 +1456,8 @@ video.mirror {
 
 /* ---- controls: one button height, a 1px lift on press ---- */
 button,
-input {
+input,
+textarea {
   min-height: var(--button-h);
   padding: 10px 14px;
   border: 1px solid var(--line-strong);
@@ -1416,15 +1466,15 @@ input {
   color: var(--fg);
   font: inherit;
 }
-/* the app's own chevron, inset from the right border: the native one sat flush against it (Abel 2026-12-14) */
-.select > button {
-  padding-right: 40px;
+/* the app's own chevron, as far from the right border as the text from the left (Abel 2026-12-17); [role] outranks `.acts button` */
+.select > button[role="combobox"] {
+  padding-inline: var(--select-x, 14px) calc(var(--select-x, 14px) * 2 + 10px);
   background-image:
     linear-gradient(45deg, transparent 50%, var(--muted) 50%),
     linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position:
-    calc(100% - 21px) 50%,
-    calc(100% - 16px) 50%;
+    right calc(var(--select-x, 14px) + 5px) center,
+    right var(--select-x, 14px) center;
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
@@ -1507,7 +1557,7 @@ fieldset {
   padding: 0;
   border: 0;
 }
-:is(a, button, input):focus-visible {
+:is(a, button, input, textarea):focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
@@ -1553,8 +1603,13 @@ fieldset {
 }
 input[type="text"],
 input[type="number"],
+textarea,
 .select {
   width: 100%;
+}
+textarea {
+  display: block;
+  resize: vertical;
 }
 /* components/select.tsx and date-input.tsx: a field that opens the app's own popover, not the platform's
    (that one filled the screen on Mac and Android); the popover sits in the top layer, so a modal never clips it */
@@ -1563,6 +1618,38 @@ input[type="number"],
   position: relative;
   display: inline-block;
   width: 100%;
+}
+/* a long option or label is cut in its field, never widens the form or the modal sideways (Abel 2026-12-17) */
+.select,
+.date-input {
+  contain: inline-size;
+}
+.table-size .select,
+.table-tools .select,
+.table-tools .date-input {
+  contain: none; /* sized by their own text */
+}
+/* the field, then Sekarang at its right (Abel 2026-12-17) */
+.date-input {
+  display: flex;
+  gap: 8px;
+}
+.date-input > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.date-input > button.date-now {
+  flex: none;
+  width: auto;
+  padding-inline: 12px;
+  background-color: var(--panel2);
+  color: var(--brand);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+/* two dates side by side only where both keep their whole day beside Sekarang */
+form .row:has(.date-input) {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 }
 .select > button,
 .date-input > button {
@@ -1591,7 +1678,7 @@ input[type="number"],
 }
 .table-tools .date-input {
   width: auto;
-  min-width: 11rem;
+  min-width: 18rem;
 }
 .date-input .icon {
   color: var(--brand);
@@ -1845,10 +1932,123 @@ label.check input {
   border-radius: 0;
   background: none;
 }
+.modal {
+  max-height: calc(100dvh - 48px); /* a long body scrolls inside, the head and the actions stay */
+  overscroll-behavior: contain;
+}
+.modal:focus {
+  outline: none; /* a dialog holding the focus itself (still): its content is what stands out */
+}
 .modal h2 {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 800;
+  line-height: 1.3;
+}
+/* the head: title and its line beside the close button, kept in view while the body scrolls */
+.modal-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  margin: -22px -22px 0;
+  padding: 18px 16px 14px 22px;
+  background: var(--card);
+}
+.modal-title > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.modal-x {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+}
+.modal-x:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--panel2);
+  color: var(--fg);
+  box-shadow: none;
+  transform: none;
+}
+.modal-x svg,
+.modal-empty svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.modal h3 {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+/* nothing to show: an icon and a quiet line on a soft tile */
+.modal .modal-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--panel2);
+  color: var(--muted);
+}
+.modal .modal-empty svg {
+  flex: none;
+}
+/* a document's history: one tile per edit, newest first */
+.history-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-list > li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.history-list .history-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--fg);
+}
+.history-list .tag {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.history-list ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-weight: 600;
+}
+.detail-tags {
+  margin: 0;
+}
+.modal .kv-tiles {
+  margin: 0;
 }
 .modal p {
   margin: 0;
@@ -1863,6 +2063,24 @@ label.check input {
   color: var(--bad);
   font-weight: 600;
 }
+/* the sticky head and actions fade the body scrolling under them, in place of a hard line, so nothing runs flush into an edge (Abel 2026-12-17) */
+.modal-title::after,
+.modal-actions::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 20px; /* about the body's gap: at rest it covers nothing, scrolled the body fades out before the edge */
+  pointer-events: none;
+}
+.modal-title::after {
+  top: 100%;
+  background: linear-gradient(var(--card), transparent);
+}
+.modal-actions::before {
+  bottom: 100%;
+  background: linear-gradient(transparent, var(--card));
+}
 /* Batal and the action on one row, halves of the width (Abel 2026-12-14) */
 .modal-actions {
   position: sticky; /* a form taller than a landscape tablet scrolls inside the dialog, its buttons stay in view */
@@ -1871,8 +2089,15 @@ label.check input {
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   gap: 8px;
-  padding-block: 8px;
+  z-index: 1;
+  margin: 0 -22px -18px; /* edge to edge and down to the dialog's bottom: nothing scrolls past under it */
+  padding: 14px 22px 18px;
   background: var(--card);
+}
+/* one button alone (Tutup, Riwayat): its own size at the right, not a bar across the dialog */
+.modal-actions:has(> button:only-child) {
+  grid-auto-columns: minmax(140px, auto);
+  justify-content: end;
 }
 .modal-actions button {
   display: inline-flex;
@@ -1918,6 +2143,9 @@ label.check input {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
+}
+.tags > .tag {
+  white-space: normal; /* a tag longer than the row wraps instead of running past it; a table keeps its own nowrap */
 }
 .acts {
   grid-column: 2;
@@ -1968,6 +2196,110 @@ label.check input {
 .tag.alt {
   background: light-dark(rgba(109, 40, 217, 0.1), rgba(167, 139, 250, 0.18));
   color: light-dark(#5b21b6, #c4b5fd);
+}
+
+/* ---- gate lane, SOP-OPS-002: the visit checklist, one row per step, and its tools ---- */
+.sop-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.sop-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: var(--panel2);
+  color: var(--muted);
+}
+.sop-list li b {
+  flex: 1;
+}
+.sop-list li.ok {
+  color: var(--ok);
+}
+.sop-list li.info {
+  color: var(--brand);
+}
+.sop-list li.bad {
+  color: var(--bad);
+}
+.sop-list li.warn {
+  color: var(--warn);
+}
+.sop-list svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sop-list .tag {
+  white-space: normal;
+}
+.sop-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+/* a document photo: the shot, then Ulangi and Pakai foto ini side by side (components/photo-capture.tsx) */
+.photo-capture {
+  display: grid;
+  gap: 8px;
+}
+.photo-capture img {
+  width: 100%;
+  max-height: 40dvh;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+/* the photos in use: thumbnails, each with its own Hapus */
+.photo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.photo-list figure {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.photo-capture .photo-list img {
+  height: 120px;
+  object-fit: cover;
+}
+.photo-actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+/* the 80 mm bon whole: its 48 columns sized to the dialog, the dialog scrolls its length (Abel 2026-12-17) */
+pre.bon {
+  justify-self: center;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+  background: #fff;
+  color: #000;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: min(0.8rem, calc((100vw - 120px) / 29.5));
+  line-height: 1.4;
+  white-space: pre;
 }
 
 /* ---- gate lane: the steps, the state, a HOLD, the vehicle's details ---- */
@@ -2065,7 +2397,7 @@ label.check input {
 }
 .kv {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 14px;
   align-items: center;
   margin: 0 0 14px;
@@ -2075,8 +2407,10 @@ label.check input {
   font-size: 0.9rem;
   font-weight: 600;
 }
+/* a long number or code wraps in its cell, never past the card (Abel 2026-12-17) */
 .kv dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .kv dd.tags {
   margin: 0;
@@ -2241,7 +2575,15 @@ input[type="file"] {
 /* ---- sign-in: one panel, no rail; the staff and sign-out in the status row ---- */
 .login {
   max-width: 26rem;
-  margin: 12vh auto 0;
+  height: 100dvh; /* the form centred upright and sideways (Abel 2026-12-16) */
+  margin: 0 auto;
+  padding-block: 24px;
+  align-content: center;
+  overflow-y: auto; /* only a screen shorter than the form (a phone on its side) scrolls it */
+}
+/* the login page itself never scrolls or drags on the tablet (Abel 2026-12-16) */
+body:has(.login) {
+  overflow: hidden;
 }
 .login-brand {
   display: flex;
@@ -2355,13 +2697,15 @@ input[type="file"] {
   color: var(--muted);
   font-size: 0.85rem;
 }
-.table-size .select {
+.table-size .select,
+.table-tools .select {
   width: auto;
 }
 .table-size .select > button {
+  --select-x: 10px;
   width: auto;
   min-height: 36px;
-  padding: 4px 40px 4px 10px;
+  padding-block: 4px;
   border-radius: 8px;
   font-size: 0.85rem;
 }
@@ -2489,12 +2833,19 @@ th[aria-sort="descending"] .sort-icon .down {
   font-size: 0.75rem;
   font-weight: 600;
 }
-.table tbody tr:hover td {
-  background: var(--row-hover);
+/* a mouse only: on a touch screen :hover sticks to the row last tapped */
+@media (hover: hover) {
+  .table tbody tr:hover td {
+    background: var(--row-hover);
+  }
 }
-/* a row that opens its detail on a click (lib/row-open.ts) */
+/* a row that opens its detail on a click (lib/row-open.ts): pressed, it tints for the moment of the tap */
 .table tr.row-open {
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.table tbody tr.row-open:active td {
+  background: var(--row-hover);
 }
 /* status badges in a column line up: one width, centred */
 .table td > .tag,
@@ -2569,6 +2920,13 @@ th[aria-sort="descending"] .sort-icon .down {
   .table.cards tbody tr:last-child {
     border-bottom: 0;
   }
+  /* the whole card tints, not each cell in its own block */
+  .table.cards tbody tr:is(:hover, :active) td {
+    background: none;
+  }
+  .table.cards tbody tr.row-open:active {
+    background: var(--row-hover);
+  }
   .table.cards td,
   .table.cards tr > :is(:first-child, :last-child) {
     display: block;
@@ -2616,54 +2974,6 @@ th[aria-sort="descending"] .sort-icon .down {
   }
   .table.cards .reasons {
     min-width: 0;
-  }
-}
-/* a table too wide for a landscape tablet (Dokumen, 11 columns): cards already there, as above */
-@media (min-width: 761px) and (max-width: 1100px) {
-  .table.cards.wide thead {
-    display: none;
-  }
-  .table.cards.wide,
-  .table.cards.wide tbody,
-  .table.cards.wide tr {
-    display: block;
-  }
-  .table.cards.wide tr {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--line);
-  }
-  .table.cards.wide tbody tr:last-child {
-    border-bottom: 0;
-  }
-  .table.cards.wide td,
-  .table.cards.wide tr > :is(:first-child, :last-child) {
-    display: block;
-    padding: 4px 0;
-    border: 0;
-  }
-  .table.cards.wide td[data-label] {
-    display: grid;
-    grid-template-columns: minmax(6rem, 25%) minmax(0, 1fr);
-    gap: 12px;
-    align-items: center;
-  }
-  .table.cards.wide td[data-label]::before {
-    content: attr(data-label) / "";
-    color: var(--muted);
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-  .table.cards.wide td[data-label] > * {
-    grid-column: 2;
-    justify-self: start;
-  }
-  .table.cards.wide td[data-label=""] {
-    display: block;
-  }
-  .table.cards.wide td.actions {
-    width: auto;
-    padding-top: 8px;
-    text-align: right;
   }
 }
 .icon {
@@ -2918,4 +3228,287 @@ th[aria-sort="descending"] .sort-icon .down {
   box-shadow: none;
   transform: none;
   color: var(--fg);
+}
+
+/* gate/_parts/lane-panel.tsx: the lane's plate camera, small, above the vehicle's details */
+.plate-preview {
+  margin: 0 0 12px;
+  max-width: 280px;
+}
+.plate-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+.plate-preview figcaption {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* ---- Pasang tag: the desk reader's tags as a short list (kendaraan/_parts/tag-dialog.tsx) ---- */
+.tag-picks {
+  display: grid;
+  gap: 8px;
+}
+.tag-picks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tag-picks ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag-picks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.tag-picks li > span {
+  display: grid;
+  min-width: 0;
+}
+.tag-picks li .epc {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.tag-picks li small {
+  color: var(--muted);
+}
+.tag-picks li button {
+  flex: none;
+}
+.tag-picks li.on {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+.tag-picks li.on button {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* ---- Gate: identification's two reads under the steps (gate/_parts/lane-panel.tsx) ---- */
+.steps.id-checks {
+  margin-top: -6px;
+}
+.steps.id-checks small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- a failure or a success in a modal over everything (components/notice.tsx) ---- */
+.notice-modal > p {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  color: var(--fg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.notice-modal .modal-actions:has(> button) {
+  grid-auto-columns: minmax(0, 1fr); /* Tutup across the dialog: easy to tap */
+  justify-content: stretch;
+}
+/* a failure: a red border, the title and Tutup in red, the rest calm */
+.modal:has(> .notice-modal.bad) {
+  border: 2px solid color-mix(in srgb, var(--danger-fg) 55%, transparent);
+}
+.notice-modal.bad h2 {
+  color: var(--danger-fg);
+}
+.notice-modal.bad .modal-actions button {
+  border-color: color-mix(in srgb, var(--danger-fg) 40%, transparent);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+/* the superior's picker: search across, a gap, then the pills (gate/_parts/actor-picker.tsx) */
+.actor-picker {
+  display: grid;
+  gap: 10px;
+}
+.actor-picker .table-search {
+  max-width: none;
+}
+.actor-picker .choices {
+  margin: 0;
+}
+/* the manual-form hint sits right under the photo button it explains */
+.modal fieldset > p.photo-hint {
+  margin-top: -6px;
+}
+.modal-icon.ok {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+/* ---- Gate: the SPA/LO type a quarter, its number three quarters, Periksa under them (Abel 2026-12-16) ---- */
+.doc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 10px;
+}
+.doc-row > button {
+  grid-column: 1 / -1;
+}
+
+/* ---- Gate: a matched face pulses green for its 3 s up front (gate/_parts/lane-panel.tsx) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .gate-face.matched .viewer {
+    animation: face-matched 1s ease-in-out 3;
+  }
+}
+@keyframes face-matched {
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--ok) 45%, transparent);
+  }
+}
+
+/* ---- the Gate page's camera row: plate camera, plate photo, face photo (gate/_parts/lane-panel.tsx) ---- */
+.camera-row {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.camera-row > figure {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
+  width: auto;
+  margin: 0;
+}
+.camera-row img {
+  aspect-ratio: 4 / 3;
+}
+/* a failed face beside the plate camera, small, and the camera row's retry buttons (Abel 2026-12-17) */
+.camera-row .face-retry .gate-face .viewer {
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.camera-row figure > button {
+  width: 100%;
+  margin-top: 6px;
+}
+.face-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ok);
+  border-radius: var(--r-md);
+  background: var(--ok-bg);
+}
+.face-done svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2.2;
+}
+.face-done span {
+  display: grid;
+}
+.face-done small {
+  color: var(--muted);
+}
+
+/* ---- a pass's evidence photos, plate and face (components/evidence-photo.tsx) ---- */
+.evidence-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.evidence-photo {
+  display: grid;
+  gap: 4px;
+  width: min(160px, 45%);
+  margin: 0;
+}
+.evidence-photo img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.evidence-photo figcaption {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* ---- an empty dropdown's way out: what is missing and how to make it (components/empty-hint.tsx, company-select.tsx) ---- */
+.empty-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+/* Dokumen: when the documents last came down, and "Tarik sekarang" beside it */
+.pulled-at {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.pulled-at p {
+  margin: 0;
+}
+
+/* Hak Akses: one column per role, the SOP roles too (migration 0016): on a landscape tablet each feature becomes a card, as below 760px */
+@media (max-width: 1100px) {
+  .table.cards.grants thead {
+    display: none;
+  }
+  .table.cards.grants,
+  .table.cards.grants tbody,
+  .table.cards.grants tr {
+    display: block;
+  }
+  .table.cards.grants tr {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table.cards.grants td,
+  .table.cards.grants tr > :is(:first-child, :last-child) {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+  }
+  .table.cards.grants td[data-label] {
+    display: grid;
+    grid-template-columns: minmax(6rem, 35%) minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .table.cards.grants td[data-label]::before {
+    content: attr(data-label) / "";
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .table.cards.grants td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

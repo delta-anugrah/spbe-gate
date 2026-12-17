@@ -8,6 +8,8 @@ Requires=postgresql.service
 Type=simple
 User=spbegate
 Group=spbegate
+# /dev/snd for the gate speaker (aplay)
+SupplementaryGroups=audio
 # FACE_TEMPLATE_KEY, SPBE_DB__URL, SPBE_SITE__CODE, SPBE_CONFIG: 0600 root, read by systemd before it drops to spbegate
 EnvironmentFile=/etc/spbe-gate/edge.env
 WorkingDirectory=/opt/spbe-gate/app/edge

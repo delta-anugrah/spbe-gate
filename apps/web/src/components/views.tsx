@@ -14,6 +14,7 @@ export const VIEWS = [
     href: "/gate",
     group: "operations",
     feature: "gate",
+    demo: true, // the simulated gate: named like the real one, badged (Abel 2026-12-16)
     icon: (
       <>
         <path d="M5 21V4" />
@@ -198,7 +199,7 @@ export const VIEWS = [
     href: "/developer/perangkat",
     group: "developer",
     feature: "reader-rfid",
-    also: ["kamera-anpr"],
+    also: ["kamera-anpr", "palang"],
     icon: (
       <>
         <rect x="3" y="8" width="18" height="10" rx="2" />
@@ -237,6 +238,7 @@ export const VIEWS = [
   group: Group;
   feature: string;
   also?: readonly string[]; // the other features merged into this page, each a tab there
+  demo?: boolean; // a "demo" badge beside its name
   icon: ReactNode;
 }[];
 

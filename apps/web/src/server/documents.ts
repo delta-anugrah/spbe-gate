@@ -34,7 +34,7 @@ const UNIQUE_VIOLATION = "23505";
 const clean = cloudText;
 const qty = z
   .number()
-  .positive()
+  .nonnegative() // 0: "tanpa jumlah", the document gives no quantity
   .max(QTY_MAX)
   .refine((n) => Math.abs(n * QTY_SCALE - Math.round(n * QTY_SCALE)) < ROUNDING, "INVALID_INPUT"); // at most 3 decimals
 const instant = z.iso.datetime({ offset: true });

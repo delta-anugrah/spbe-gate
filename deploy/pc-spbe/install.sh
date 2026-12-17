@@ -55,7 +55,7 @@ dengan_env() {  # dengan_env <env file> <command...>: as spbegate with that file
 # ---------- packages, Node, uv ----------
 langkah "Paket sistem"
 export DEBIAN_FRONTEND=noninteractive
-PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl"
+PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl alsa-utils"  # alsa-utils: aplay, the gate speaker
 # shellcheck disable=SC2086
 if ! dpkg -s $PAKET >/dev/null 2>&1; then
   apt-get update -qq
@@ -172,6 +172,9 @@ if [ -n "$SITE_CODE" ] && [ "$SITE_CODE" != BELUM-AKTIVASI ] && [ "$SITE_CODE" !
 fi
 SITE_CODE="$KODE"
 
+# before the services start: the HTTPS certificate must name the hotspot address
+bash "$SUMBER/deploy/pc-spbe/jaringan.sh" "$KODE"
+
 # ---------- the app (root-owned code; the service user only reads it) ----------
 langkah "Menyalin dan membangun aplikasi di $APP"
 # a clean copy each run, so no file a newer version dropped lingers; the gate is down until the restart below
@@ -211,17 +214,22 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
   printf '%s\n' "${@:2}" > "$isi"
   install -m 0600 -o root -g root "$isi" "$1"
 }
+# set by hand for an esp32_http relay (deploy/pc-spbe/README.md): kept across reruns
+RELAY_KEY="$(nilai "$ETC/edge.env" SPBE_RELAY_KEY)"
 tulis_edge_env() {
   tulis_env "$ETC/edge.env" \
     "SPBE_CONFIG=$ETC/config.yaml" \
     "SPBE_SERAH__TOKEN_FILE=$ETC/serah-token" \
     "SPBE_DB__URL=postgresql+asyncpg://$USER_SVC@/$DB?host=/var/run/postgresql" \
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
-    "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}"
+    "SPBE_EVIDENCE__DIR=$DATA/data/frames" \
+    "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}" \
+    ${RELAY_KEY:+"SPBE_RELAY_KEY=$RELAY_KEY"}
 }
 tulis_edge_env
 # .versi: written by bundle.sh, whose copy has no .git
 VERSI="$(git -C "$SUMBER" describe --tags --always 2>/dev/null || cat "$SUMBER/.versi" 2>/dev/null || echo 0.0.0)"
+printf '%s\n' "$VERSI" > "$APP/.versi"  # spbe-gate versi
 tulis_env "$ETC/web.env" \
   "APP_ENV=prod" \
   "APP_VERSION=${VERSI#v}" \
@@ -241,6 +249,10 @@ langkah "Memeriksa config"
 
 # ---------- PostgreSQL: peer auth over the local socket, no password anywhere ----------
 langkah "Database"
+# Ubuntu's postgresql@<ver>-<cluster> has no Restart=: a crash left the DB down and the gate with it
+mkdir -p /etc/systemd/system/postgresql@.service.d
+printf '[Service]\nRestart=on-failure\nRestartSec=5\n' > /etc/systemd/system/postgresql@.service.d/spbe-restart.conf
+systemctl daemon-reload
 systemctl enable --now postgresql >/dev/null 2>&1
 runuser -u postgres -- psql -qtAc "SELECT 1 FROM pg_roles WHERE rolname = '$USER_SVC'" | grep -q 1 \
   || runuser -u postgres -- psql -q -c "CREATE ROLE $USER_SVC LOGIN"
@@ -253,8 +265,13 @@ langkah "Site dan lajur"
 
 # ---------- services ----------
 langkah "Layanan"
+# a usb_hid barrier relay (16c0:05df) is root-only by default; the edge runs as $USER_SVC
+printf 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="05df", GROUP="%s", MODE="0660"\n' \
+  "$USER_SVC" > /etc/udev/rules.d/70-spbe-relay-usb.rules
+udevadm control --reload && udevadm trigger --subsystem-match=hidraw || true
 install -m 0644 "$SUMBER/deploy/pc-spbe/spbe-edge.service" "$SUMBER/deploy/pc-spbe/spbe-web.service" \
   "$SUMBER/deploy/pc-spbe/spbe-tls.service" /etc/systemd/system/
+install -m 0755 "$SUMBER/deploy/pc-spbe/spbe-gate" /usr/local/bin/spbe-gate  # short commands, `spbe-gate`
 systemctl daemon-reload
 systemctl enable spbe-edge spbe-web spbe-tls >/dev/null 2>&1
 systemctl restart spbe-edge spbe-web spbe-tls
@@ -266,9 +283,11 @@ if [ -t 0 ]; then
   (cd "$APP/apps/web" && dengan_env "$ETC/web.env" node tools/developer-pertama.mjs) || true
 fi
 
+bash "$SUMBER/deploy/pc-spbe/kunci.sh"
+
 echo
 IP="$(hostname -I | awk '{print $1}')"
 case " $(hostname -I) " in *" 10.42.0.1 "*) IP=10.42.0.1 ;; esac  # the tablet joins the PC's hotspot (NetworkManager's address)
-echo "Pemasangan selesai: SPBE $KODE, web https://$IP:8443/ (juga http://$IP:8010/)"
+echo "Pemasangan selesai: SPBE $KODE, web https://$IP:8443/"
 echo "  Tablet, sekali: unduh sertifikat dari http://$IP:8009/, pasang lewat Setelan > Sertifikat CA (kamera tablet butuh https)."
-echo "  Status: systemctl status spbe-edge spbe-web spbe-tls agen-lokasi"
+echo "  Status: spbe-gate status (semua perintah: spbe-gate)"

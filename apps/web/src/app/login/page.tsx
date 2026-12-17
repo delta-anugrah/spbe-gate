@@ -11,7 +11,7 @@ import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 
 const PIN_RULE = "[0-9]{4,8}"; // the edge's rule too (server/sign-in.ts)
-const HOME = "/gate"; // a role without Gate is sent on to its first page by the proxy
+const HOME = "/mulai"; // the proxy sends it on to the gate the staff may open (server/access.ts startPage)
 
 /** Where to go once signed in: the page asked for, when it is one of this site's. */
 function nextPage(): string {

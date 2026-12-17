@@ -1,14 +1,14 @@
 """A lane's loop and barrier on its IO module (SPEC-EDGE §3.2, §3.4), whatever the IO driver. The
 loop input is polled every 100 ms and published on `loop` once a new value held for 200 ms. The
-barrier opens with a pulse and closes by itself once the loop is clear (OQ #4). A close is refused
-while the loop is occupied, still settling, or unreadable: hard rule 3, checked here again after
-the orchestrator."""
+barrier opens with a pulse and closes by itself once the loop is clear (OQ #4), or with a pulse on
+its lowering relay (close_coils). A close is refused while the loop is occupied, still settling,
+or unreadable: hard rule 3, checked here again after the orchestrator."""
 
 import asyncio
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Coroutine
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
@@ -20,8 +20,10 @@ from spbe_edge.topics import (
     BARRIER_STATE,
     LOOP,
     Alert,
+    Barriers,
     BarrierState,
     LoopState,
+    chosen_coils,
 )
 
 POLL_S = 0.1
@@ -29,44 +31,79 @@ DEBOUNCE = timedelta(milliseconds=200)
 log = logging.getLogger(__name__)
 
 
+async def _all(actions: list[Coroutine[Any, Any, None]]) -> None:
+    """Drive the barriers together: two side by side open in the same pulse."""
+    await asyncio.gather(*actions)
+
+
 class LaneIo:
     def __init__(
-        self, lane: LaneConfig, module: IoModule, pulse_ms: int, bus: Bus, clock: Clock
+        self,
+        lane: LaneConfig,
+        module: IoModule,
+        pulse_ms: int,
+        bus: Bus,
+        clock: Clock,
+        watch_loop: bool = True,  # False: a relay board, no inputs; the tablet is the loop
     ) -> None:
         self._lane, self._module, self._pulse_ms = lane, module, pulse_ms
+        self._watch_loop = watch_loop
         self._bus, self._clock = bus, clock
         self._occupied: bool | None = None  # the loop as last published; None before a read
         self._barrier = "closed"
         self._unreadable = False  # the last read of the loop failed
+        self._holds = False  # this lane raised the barriers and has not let them go yet
+        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (start_lanes)
 
     async def run(self) -> None:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""
         with self._bus.subscribe(self._lane.id, BARRIER_CMD) as commands:
             async with asyncio.TaskGroup() as tasks:
-                tasks.create_task(self._watch())
+                if self._watch_loop:
+                    tasks.create_task(self._watch())
                 async for cmd in commands:
                     if cmd.action == "open":
-                        await self.open()
+                        await self.open(cmd.which)
                     else:
-                        await self.close()
+                        await self.close(cmd.which)
 
-    async def open(self) -> None:
-        await self._drive(self._module.pulse(self._lane.io.barrier_coil, self._pulse_ms), "open")
+    async def open(self, which: Barriers = "both") -> None:
+        coils = chosen_coils(self._lane.io.barrier_coils, which)
+        pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
+        self._holds = await self._drive(_all(pulses), "open")
 
-    async def close(self) -> bool:
-        """Close a barrier held open, never onto a vehicle."""
+    async def close(self, which: Barriers = "both") -> bool:
+        """Close the barriers, never onto a vehicle. A lane with no loop input (a relay board)
+        has the tablet's leave as its loop: nothing here to read."""
+        if self._watch_loop and not await self._loop_clear():
+            return False
+        self._holds = False
+        if busy := [o._lane.id for o in self.sharing if o._holds or o._occupied]:
+            # IN and OUT share the portal: the other lane's truck may still be under it
+            self._blocked(f"barrier close refused: lane {', '.join(busy)} still uses it")
+            return False
+        io = self._lane.io
+        if io.close_coils:  # the lowering relays, pulsed like the raise
+            coils = chosen_coils(io.close_coils, which)
+            pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
+            return await self._drive(_all(pulses), "closed")
+        offs = [self._module.set_coil(c, False) for c in io.barrier_coils]
+        return await self._drive(_all(offs), "closed")
+
+    async def _loop_clear(self) -> bool:
+        """The loop read clear now and as last published; else BARRIER_CLOSE_BLOCKED."""
         raw = await self._loop()
         if raw is not False or self._occupied:
-            log.warning("lane %s: barrier close refused, the loop is not clear", self._lane.id)
-            alert = Alert(
-                ts=self._clock.now(),
-                code="BARRIER_CLOSE_BLOCKED",
-                message="barrier close refused: the loop is not clear",
-                severity="warning",
-            )
-            self._bus.publish(self._lane.id, ALERT, alert)
+            self._blocked("barrier close refused: the loop is not clear")
             return False
-        return await self._drive(self._module.set_coil(self._lane.io.barrier_coil, False), "closed")
+        return True
+
+    def _blocked(self, message: str) -> None:
+        log.warning("lane %s: %s", self._lane.id, message)
+        alert = Alert(
+            ts=self._clock.now(), code="BARRIER_CLOSE_BLOCKED", message=message, severity="warning"
+        )
+        self._bus.publish(self._lane.id, ALERT, alert)
 
     async def _drive(self, action: Awaitable[None], after: Literal["open", "closed"]) -> bool:
         try:
@@ -120,4 +157,5 @@ class LaneIo:
         state: Literal["occupied", "clear"] = "occupied" if occupied else "clear"
         self._bus.publish(self._lane.id, LOOP, LoopState(ts=now, state=state))
         if not occupied and self._barrier == "open":
+            self._holds = False
             self._state("closed")  # it closes by itself once the loop is clear (§3.4, OQ #4)

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
-import { type Account, hydrated, signIn } from "./session.ts";
+import { type Account, hydrated, seeSuccess, signIn } from "./session.ts";
 
 const G = TEXT.gate;
 const D = TEXT.documents;
@@ -44,7 +44,12 @@ function laneAt(vehicle: { id: string; plate: string }): Lane {
     cargo_check: false,
     exit_check: false,
     kir_check: false,
+    exit_plate_check: true,
     tag_check: true,
+    sop: false,
+    manager_hold: false,
+    facility_ready: true,
+    checklist: [],
   };
 }
 
@@ -85,7 +90,7 @@ async function docCheck(page: Page, on: boolean): Promise<void> {
   const S = TEXT.gateSettingsPage;
   await page.getByRole("checkbox", { name: S.doc_check.label }).setChecked(on);
   await page.getByRole("button", { name: S.save, exact: true }).click();
-  await expect(page.getByText(S.saved)).toBeVisible();
+  await seeSuccess(page, S.saved);
 }
 
 test("an unknown number makes a manual LO with a reason, the barrier opens, and Dokumen shows who and why", async ({
@@ -127,18 +132,40 @@ test("an unknown number makes a manual LO with a reason, the barrier opens, and 
   await form.getByLabel(fill(D.qtyLabel, { unit: TEXT.unit.CYL })).fill("560");
   const save = form.getByRole("button", { name: D.save });
   await expect(save).toBeDisabled(); // no reason yet
-  await form.getByLabel(D.reason, { exact: true }).fill(REASON);
+  const reason = form.getByLabel(D.reason, { exact: true });
+  // drawn like the other fields: their border and corners, not the browser's bare box
+  const look = (e: Element) => [
+    getComputedStyle(e).borderTopColor,
+    getComputedStyle(e).borderRadius,
+  ];
+  expect(await reason.evaluate(look)).toEqual(await form.getByLabel(D.number).evaluate(look));
+  await reason.fill(REASON);
   saved = number;
   await save.click();
   await expect(page.getByText(G.barrierOpen, { exact: true })).toBeVisible();
 
   await page.goto("/dokumen");
   await hydrated(page);
-  const row = page.getByRole("row", { name: new RegExp(number) });
-  await expect(row).toContainText(D.source.GATE);
-  await expect(row).toContainText("Developer Uji");
-  await expect(row).toContainText(REASON);
-  await expect(row).toContainText(D.checked);
+  // the row is compact; a tap on it opens the detail with who and why, and the actions
+  await page
+    .getByRole("row", { name: new RegExp(number) })
+    .getByText(number)
+    .click();
+  const detail = page.getByRole("dialog", { name: `LO ${number}` });
+  await expect(detail).toContainText(D.source.GATE);
+  await expect(detail).toContainText("Developer Uji");
+  await expect(detail).toContainText(REASON);
+  await expect(detail).toContainText(D.checked);
+  await detail.getByRole("button", { name: D.history }).click();
+  const history = page.getByRole("dialog", { name: fill(D.historyTitle, { type: "LO", number }) });
+  await expect(history.getByText(D.historyEmpty)).toBeVisible();
+  await page.keyboard.press("Escape"); // back to the detail under it
+  await expect(history).toBeHidden();
+  await detail.getByRole("button", { name: D.edit, exact: true }).click();
+  const edit = page.getByRole("dialog", { name: fill(D.editTitle, { type: "LO", number }) });
+  await expect(edit.getByRole("button", { name: D.saveEdit })).toBeDisabled(); // nothing changed yet
+  await edit.getByRole("button", { name: TEXT.modal.cancel }).click();
+  await expect(edit).toBeHidden();
 
   await page.goto("/developer/setelan-gate");
   await hydrated(page);

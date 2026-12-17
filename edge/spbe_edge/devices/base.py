@@ -37,6 +37,10 @@ class IoModule(Protocol):
     async def read_input(self, idx: int) -> bool: ...
 
 
+class Speaker(Protocol):
+    def say(self, clip: str) -> None: ...  # queue a voice clip; never blocks, never raises
+
+
 @runtime_checkable
 class Playable(Protocol):
     """A recorded video the tablet can pause and play (a test video, never a live camera)."""

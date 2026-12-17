@@ -67,7 +67,7 @@ function NumberFields(props: {
   const t = useTranslations("gate");
   const docs = useTranslations("documents");
   return (
-    <div className="row">
+    <div className="doc-row">
       <Select
         name="doc_type"
         aria-label={t("docType")}
@@ -90,6 +90,7 @@ function NumberFields(props: {
         value={props.number}
         onChange={(e) => props.onNumber(e.target.value)}
         required
+        autoFocus // RFID and plate just read: the gate keeper types the number next (Abel 2026-12-16)
       />
       <button type="submit" className="primary" disabled={props.number.trim() === ""}>
         {t("docCheck")}

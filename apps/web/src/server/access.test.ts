@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FEATURES } from "../lib/features";
-import { allowed, firstPage, heldGrants, isPublic } from "./access";
+import { allowed, firstPage, heldGrants, isPublic, startPage } from "./access";
 import type { Actions, Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
@@ -74,6 +74,9 @@ describe("who may do what", () => {
     expect(may({}, buatSaja, "POST", "/api/documents")).toBe(false); // an action without the feature
     expect(may({ dokumen: "VIEW" }, {}, "GET", `/api/documents/${ID}/history`)).toBe(true);
     expect(may({ dokumen: "VIEW" }, {}, "GET", "/api/documents/pulled-at")).toBe(true);
+    expect(may({ dokumen: "VIEW" }, {}, "POST", "/api/documents/pull")).toBe(true); // a refresh: VIEW is enough
+    expect(may({}, {}, "POST", "/api/documents/pull")).toBe(false);
+    expect(may({ dokumen: "VIEW" }, {}, "GET", "/api/documents/pull")).toBe(false);
     expect(allowed("DEVELOPER", { dokumen: "EDIT" }, "POST", `/api/documents/${ID}/edit`)).toBe(
       true,
     ); // every action, while Dokumen is not switched off
@@ -115,6 +118,21 @@ describe("who may do what", () => {
     );
     expect(allowed("DEVELOPER", {}, "PUT", `/api/anpr-cameras/${ID}/password`)).toBe(true);
     expect(allowed("DEVELOPER", {}, "DELETE", `/api/anpr-cameras/${ID}`)).toBe(true);
+  });
+
+  it("keeps the barrier per vehicle type and the barrier buttons for a Developer", () => {
+    const greedy: Grants = { "setelan-gate": "EDIT", palang: "EDIT" };
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/barrier-rules")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/barrier-rules")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/barriers/IN-1/open")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "PUT", "/api/barrier-rules")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/audio-output")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "PUT", "/api/audio-output")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/speaker/test")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/speaker/test")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/open")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/barriers/IN-1/close")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/close")).toBe(true);
   });
 
   it("gives a Developer everything, whatever its grants", () => {
@@ -159,6 +177,14 @@ describe("who may do what", () => {
     expect(firstPage("NOBODY", {})).toBe("/");
   });
 
+  it("opens on the live gate, the demo gate while live_gate is off, else Face ID", () => {
+    expect(startPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate-langsung");
+    expect(startPage("GATE_KEEPER", heldGrants(GATE_KEEPER, new Set(["gate-langsung"])))).toBe(
+      "/gate",
+    );
+    expect(startPage("AUDITOR", { logbook: "VIEW" })).toBe("/");
+  });
+
   it("refuses a page switched off and the APIs only it covers, keeps shared ones and the Developer", () => {
     const off = new Set(["logbook", "perusahaan"]);
     const held = heldGrants(SUPERVISOR, off);
@@ -182,6 +208,7 @@ describe("who may do what", () => {
     expect(developer("POST", `/api/visits/${ID}/unloading`)).toBe(false);
     expect(developer("GET", "/dokumen")).toBe(false);
     expect(developer("POST", "/api/documents")).toBe(false);
+    expect(developer("POST", "/api/documents/pull")).toBe(false);
     expect(developer("GET", "/gate-langsung")).toBe(false);
     expect(developer("GET", "/api/lanes")).toBe(true); // the gate reads them too
     expect(developer("GET", "/api/companies")).toBe(true);
@@ -208,5 +235,36 @@ describe("who may do what", () => {
       ].every(isPublic),
     ).toBe(true);
     expect(["/gate", "/api/vehicles", "/api/auth/me"].some(isPublic)).toBe(false);
+  });
+});
+
+describe("SOP-OPS-002 on the gate tablet", () => {
+  const viewer: Grants = { gate: "VIEW" }; // Kepala Regu, Petugas Administrasi (migration 0016)
+  const pinned = [
+    ["POST", "/api/sop/lanes/IN-1/decide"],
+    ["POST", "/api/sop/facility"],
+    ["POST", `/api/sop/visits/${ID}/bast`],
+    ["POST", `/api/sop/visits/${ID}/verify`],
+  ] as const;
+
+  it("lets gate VIEW reach the steps that ask their own code and PIN, and read the facility and the bon", () => {
+    for (const [method, path] of pinned)
+      expect(allowed("KEPALA_REGU", viewer, method, path)).toBe(true);
+    expect(allowed("KEPALA_REGU", viewer, "GET", "/api/sop/facility")).toBe(true);
+    expect(allowed("KEPALA_REGU", viewer, "GET", `/api/receipts/${ID}`)).toBe(true);
+  });
+
+  it("lets the gate read the code picker's list, and nobody without the gate", () => {
+    expect(gateKeeper("GET", "/api/sop/staff")).toBe(true);
+    expect(allowed("KEPALA_REGU", { logbook: "VIEW" }, "GET", "/api/sop/staff")).toBe(false);
+    expect(gateKeeper("POST", "/api/sop/staff")).toBe(false);
+  });
+
+  it("keeps the Good Issue and the print to gate EDIT, the gate keeper's", () => {
+    for (const path of [`/api/sop/visits/${ID}/gi`, `/api/receipts/${ID}/print`]) {
+      expect(allowed("KEPALA_REGU", viewer, "POST", path)).toBe(false);
+      expect(gateKeeper("POST", path)).toBe(true);
+    }
+    expect(allowed("KEPALA_REGU", viewer, "POST", "/api/sop/visits/x/y/bast")).toBe(false);
   });
 });

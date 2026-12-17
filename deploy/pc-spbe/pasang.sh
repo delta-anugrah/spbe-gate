@@ -127,7 +127,7 @@ tanya_host() {  # tanya_host <var> <prompt> [<default>]: an IP or host name
   while :; do
     tanya _host "$2" "${3:-}"
     if host_sah "$_host"; then break; fi
-    echo "    Isi alamat IP, contoh 192.168.1.20."
+    echo "    Isi alamat IP, contoh 10.43.0.31 (alamat alat, README \"Network\")."
   done
   printf -v "$1" '%s' "$_host"
 }
@@ -214,7 +214,7 @@ kamera() {  # kamera <var> <question> <label of none> [tablet]: a camera's YAML 
       printf -v "$1" "{ url: '%s', driver: webcam }" "$_url"
       return
     fi
-    tanya _url "    URL RTSP (contoh rtsp://admin:sandi@192.168.1.64:554/stream1)"
+    tanya _url "    URL RTSP (contoh rtsp://admin:sandi@10.43.0.11:554/stream1)"
     if ! [[ "$_url" =~ ^rtsps?://[^[:space:]\'\"]+$ ]]; then
       echo "    URL harus diawali rtsp:// tanpa spasi atau tanda kutip."
       continue
@@ -310,7 +310,10 @@ for ln in cfg.get("lanes") or []:
     masuk = ln.get("direction") == "IN"
     baris.append(f"  Jalur {ln.get('id')} ({'masuk' if masuk else 'keluar'})")
     baris.append("    RFID          : diatur di web, menu Developer > Perangkat > tab Reader RFID")
-    palang = f" (unit {m.get('unit')}), relay {io.get('barrier_coil')}, input loop {io.get('loop_input')}"
+    naik = '+'.join(str(c) for c in io.get('barrier_coils') or [io.get('barrier_coil')])
+    turun = '+'.join(str(c) for c in io.get('close_coils') or [])
+    relay = f"relay naik {naik}, turun {turun}" if turun else f"relay {naik}"
+    palang = f" (unit {m.get('unit')}), {relay}, input loop {io.get('loop_input')}"
     baris.append(f"    Palang & loop : {alamat(m)}" + (palang if nyata(m) else ""))
     baris.append(f"    Kamera plat   : {kamera(ln.get('anpr_camera'), 'tidak ada')}")
     if masuk:

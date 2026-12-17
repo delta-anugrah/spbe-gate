@@ -1,26 +1,17 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useState } from "react";
 
-import { Dialog } from "@/components/dialog";
 import { FormDialog } from "@/components/form-dialog";
 import { DateInput, Select } from "@/components/inputs";
 import type { NoticeText } from "@/components/notice";
-import {
-  type Company,
-  type Document,
-  type DocumentChanges,
-  type DocumentEdit,
-  edge,
-  type Vehicle,
-} from "@/lib/api";
-import { DAY, timeOf } from "@/lib/format";
-import { useReasonText } from "@/lib/reasons";
+import { type Company, type Document, type DocumentChanges, edge, type Vehicle } from "@/lib/api";
+import { isClearReason } from "@/lib/reason-min";
 import { useSubmit } from "@/lib/use-submit";
 
 import { ReasonField } from "./add-document";
-import { clearReason, useSiteDays } from "./document-form";
+import { qtyOk, useSiteDays } from "./document-form";
 
 type Days = ReturnType<typeof useSiteDays>;
 
@@ -54,11 +45,11 @@ interface EditProps {
 function useEditForm(d: Document) {
   const [company, setCompany] = useState(d.company_code);
   const [plate, setPlate] = useState(d.vehicle_plate ?? "");
-  const [qty, setQty] = useState(String(d.qty));
+  const [qty, setQty] = useState(d.qty === 0 ? "" : String(d.qty)); // 0: "tanpa jumlah"
   const days = useSiteDays(d.valid_from, d.valid_to); // as stored until typed
   const [reason, setReason] = useState("");
   const changes = days.valid ? changesOf(d, { company, plate, qty }, days) : {};
-  const ready = Object.keys(changes).length > 0 && Number(qty) > 0 && clearReason(reason);
+  const ready = Object.keys(changes).length > 0 && qtyOk(qty) && isClearReason(reason);
   return {
     company,
     setCompany,
@@ -128,20 +119,24 @@ function EditOwner(props: { d: Document; f: EditForm; companies: Company[]; vehi
 }
 
 /** How much and from when to when, whole days on the site's clock. */
-function EditTerms({ f }: { f: EditForm }) {
+function EditTerms({ f, uom }: { f: EditForm; uom: string }) {
   const t = useTranslations("documents");
+  const units = useTranslations("unit");
+  const unit = units.has(uom) ? units(uom) : uom;
   return (
     <>
-      <input
-        type="number"
-        name="qty"
-        min="1"
-        step="any"
-        aria-label={t("col.amount")}
-        value={f.qty}
-        onChange={(e) => f.setQty(e.target.value)}
-        required
-      />
+      <label className="field">
+        <span className="label">{t("qtyLabel", { unit })}</span>
+        <input
+          type="number"
+          name="qty"
+          min="0"
+          step="any"
+          placeholder={t("qtyPlaceholder", { unit })}
+          value={f.qty}
+          onChange={(e) => f.setQty(e.target.value)}
+        />
+      </label>
       <div className="row">
         <label className="field">
           <span className="label">{t("validFrom")}</span>
@@ -177,54 +172,8 @@ export function EditDocument({ d, companies, vehicles, notice, ...props }: EditP
       onClose={props.onClose}
     >
       <EditOwner d={d} f={f} companies={companies} vehicles={vehicles} />
-      <EditTerms f={f} />
+      <EditTerms f={f} uom={d.uom} />
       <ReasonField value={f.reason} onChange={f.setReason} label={t("editReason")} />
     </FormDialog>
-  );
-}
-
-/** A document's edits, newest first, from the cloud and from this gate. */
-export function HistoryDialog({ d, onClose }: { d: Document; onClose: () => void }) {
-  const t = useTranslations("documents");
-  const modal = useTranslations("modal");
-  const { errorText } = useReasonText();
-  const titleId = useId();
-  const [entries, setEntries] = useState<DocumentEdit[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    edge
-      .documentHistory(d.id)
-      .then(setEntries)
-      .catch((e: unknown) => setError(errorText(e)));
-  }, [d.id, errorText]);
-  return (
-    <Dialog titleId={titleId} onClose={onClose}>
-      <h2 id={titleId}>{t("historyTitle", { type: d.type, number: d.number })}</h2>
-      {error && <p className="muted">{error}</p>}
-      {entries?.length === 0 && <p className="muted">{t("historyEmpty")}</p>}
-      <ul className="modal-list history">
-        {entries?.map((e) => (
-          <li key={e.id}>
-            <p>
-              <strong>{e.by_name}</strong> · {DAY.format(new Date(e.at))} {timeOf(e.at)}{" "}
-              <span className={e.origin === "GATE" ? "tag warn" : "tag"}>
-                {t(`origin.${e.origin}`)}
-              </span>
-            </p>
-            <p className="muted">{t("historyReason", { reason: e.reason })}</p>
-            <ul>
-              {e.changes.map((c) => (
-                <li key={c.field}>{t("historyChange", c)}</li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-      <div className="modal-actions">
-        <button type="button" className="primary" onClick={onClose}>
-          {modal("close")}
-        </button>
-      </div>
-    </Dialog>
   );
 }

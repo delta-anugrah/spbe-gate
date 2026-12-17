@@ -7,7 +7,9 @@ import { Tabs } from "@/components/tabs";
 import { CamerasPanel } from "@/app/developer/kamera-anpr/_parts/cameras-panel";
 import { ReadersPanel } from "@/app/developer/reader-rfid/_parts/readers-panel";
 
-/** Perangkat (Developer only): tab Reader RFID and tab Kamera ANPR; /developer/reader-rfid and /developer/kamera-anpr redirect here. */
+import { BarriersPanel } from "./_parts/barriers-panel";
+
+/** Perangkat (Developer only): tab Reader RFID, tab Kamera ANPR and tab Palang; /developer/reader-rfid and /developer/kamera-anpr redirect here. */
 export default function DevicesPage() {
   const t = useTranslations("devicesPage");
   return (
@@ -17,6 +19,7 @@ export default function DevicesPage() {
         tabs={[
           { id: "rfid", label: t("tabs.rfid"), content: <ReadersPanel /> },
           { id: "anpr", label: t("tabs.anpr"), content: <CamerasPanel /> },
+          { id: "palang", label: t("tabs.barrier"), content: <BarriersPanel /> },
         ]}
       />
     </Shell>

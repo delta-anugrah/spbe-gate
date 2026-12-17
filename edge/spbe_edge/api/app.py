@@ -12,7 +12,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, anpr_cameras, face, lanes, rfid
+from spbe_edge.api import anpr, anpr_cameras, barrier, face, lanes, receipts, rfid, speaker
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -53,7 +53,7 @@ async def health(svc: Svc) -> dict[str, object]:
         for lane in svc.cfg.lanes
         if lane.face_camera is not None
     }
-    io = {mod_id: module.ok for mod_id, module in svc.io.items()}  # modbus_tcp modules only
+    io = {mod_id: module.ok for mod_id, module in svc.io.items()}  # every module but sim
     # the running real readers; a sim reader is left out, so the light shows "simulasi"
     rfid = {r.code: r.connected for r in svc.rfid.status() if svc.rfid.sim(r.code) is None}
     anpr = svc.anpr_cameras.health()  # the Kamera ANPR page's cameras
@@ -87,6 +87,9 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
     app.include_router(lanes.router, prefix="/api")
     app.include_router(rfid.router, prefix="/api")
     app.include_router(anpr_cameras.router, prefix="/api")
+    app.include_router(barrier.router, prefix="/api")
+    app.include_router(receipts.router, prefix="/api")
+    app.include_router(speaker.router, prefix="/api")
     return app
 
 

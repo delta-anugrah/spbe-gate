@@ -5,10 +5,67 @@ import { useState } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
-import type { NoticeText } from "@/components/notice";
+import { info, Notice, type NoticeText } from "@/components/notice";
+import { ReaderPick } from "@/components/rfid-reads";
 import { edge, type Vehicle } from "@/lib/api";
+import { secondsAgo } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
-import { DeskReads, useDeskReader } from "@/app/tag-rfid/_parts/tag-panel";
+import { useDeskReader } from "@/app/tag-rfid/_parts/tag-panel";
+
+interface TagPicksProps {
+  desk: ReturnType<typeof useDeskReader>;
+  picked: string;
+  onPick: (epc: string) => void;
+}
+
+/** The tags in front of the desk reader as a short list, one Pakai each; the one picked is marked (Abel 2026-12-16: the table was cramped in the dialog). */
+function TagPicks({ desk, picked, onPick }: TagPicksProps) {
+  const t = useTranslations("vehicles");
+  const reads = useTranslations("rfidReads");
+  const tags = useTranslations("rfidTags");
+  if (desk.readers === null) return null;
+  if (desk.readers.length === 0) return <Notice text={info(tags("noReader"))} />;
+  const seen = desk.reader?.reads ?? [];
+  return (
+    <section className="tag-picks" aria-label={t("tagReads")}>
+      <div className="tag-picks-head">
+        <b>{t("tagReads")}</b>
+        <ReaderPick
+          readers={desk.readers}
+          code={desk.code}
+          onCode={desk.setCode}
+          live={desk.reader}
+        />
+      </div>
+      {seen.length === 0 ? (
+        <p className="hint">{reads("empty")}</p>
+      ) : (
+        <ul>
+          {seen.map((r) => {
+            const on = r.epc === picked;
+            return (
+              <li key={r.epc} className={on ? "on" : undefined}>
+                <span>
+                  <span className="epc">{r.epc}</span>
+                  <small>
+                    {reads("line", {
+                      antenna: r.antenna,
+                      rssi: r.rssi,
+                      s: secondsAgo(r.last, desk.now),
+                    })}
+                  </small>
+                </span>
+                <button type="button" aria-pressed={on} onClick={() => onPick(r.epc)}>
+                  {on ? t("tagPicked") : t("useTag")}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 interface TagDialogProps {
   vehicle: Vehicle;
@@ -56,15 +113,7 @@ export function TagDialog({
         spellCheck={false}
         autoFocus // the USB reader types where the focus is
       />
-      <DeskReads
-        desk={desk}
-        title={t("tagReads")}
-        action={(read) => (
-          <button type="button" onClick={() => setEpc(read.epc)}>
-            {t("useTag")}
-          </button>
-        )}
-      />
+      <TagPicks desk={desk} picked={epc.trim()} onPick={setEpc} />
     </FormDialog>
   );
 }

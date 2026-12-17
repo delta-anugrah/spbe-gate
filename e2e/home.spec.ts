@@ -11,7 +11,7 @@ const ERROR_PAGES = [
 
 test("a signed-out visitor lands on the translated login page", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveURL(/\/login\?next=%2F$/);
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator("html")).toHaveAttribute("lang", DEFAULT_LOCALE);
   await expect(page).toHaveTitle(TEXT.meta.title);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(TEXT.meta.title);

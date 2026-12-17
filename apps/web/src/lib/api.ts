@@ -10,8 +10,12 @@ import type {
   DocumentType,
 } from "./documents";
 import type { Level } from "./features";
-import type { Logbook, LogStep } from "./logbook";
+import type { Health } from "./health";
+import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
+import type { LaneRetry } from "./lane-retry";
+import type { LaneSop } from "./sop";
+import type { LaneVoice } from "./voice-player";
 
 export { ApiError } from "./call";
 export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentType };
@@ -23,7 +27,7 @@ export type StaffRole = string; // a roles.code: DEVELOPER, SITE_SUPERVISOR, GAT
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
 
 /** A staff as the Petugas list shows it, with its role's name. */
-export type StaffListed = Staff & { roleName: string };
+export type StaffListed = Staff & { roleName: string; extraRoles?: string[] };
 
 /** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
 export type Me = StaffListed &
@@ -131,11 +135,12 @@ export type LaneState =
 
 export type LaneInfo = { id: string; direction: string; purpose: string; face_required: boolean };
 
-export type Lane = {
+export type Lane = LaneVoice & {
   lane: string;
   direction: "IN" | "OUT";
   state: LaneState;
   since: string | null;
+  attempt_id: string | null;
   flow: "RECEIVING" | "DISPATCH" | null;
   vehicle: { id: string; plate: string; type: string } | null;
   rfid_epc: string | null;
@@ -148,7 +153,10 @@ export type Lane = {
   flags: string[];
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
-} & Omit<PcContext["switches"], "live_gate">; // the optional checks this pass runs: a step left out is not shown
+  inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
+  loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
+} & LaneSop & // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
+  LaneRetry; // the retries by the cameras the edge takes now
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 
@@ -195,12 +203,10 @@ export type PlateCapture = {
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
-// The status row's /api/health: io modbus_tcp modules by id, rfid readers and anpr cameras by code.
-export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boolean>>> & {
-  db: boolean;
-  cameras: Record<string, boolean>;
-  outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
-};
+// a lane action with no body: the lane as it stands after it
+const laneUrl = (id: string, action: string) => `/lanes/${encodeURIComponent(id)}/${action}`;
+const lanePost = (id: string, action: string) =>
+  call<Lane>(laneUrl(id, action), { method: "POST" });
 
 export const edge = {
   login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
@@ -209,7 +215,7 @@ export const edge = {
   changeOwnPin: (current: string, pin: string) =>
     call<void>("/auth/pin", send("PUT", { current, pin })),
   staff: () => call<StaffListed[]>("/staff"),
-  createStaff: (body: { name: string; role: StaffRole; pin: string }) =>
+  createStaff: (body: { name: string; role: StaffRole; pin: string; code?: string }) =>
     call<Staff>("/staff", send("POST", body)),
   setStaffPin: (id: string, pin: string) => call<void>(`/staff/${id}/pin`, send("PUT", { pin })),
   deactivateStaff: (id: string) => call<void>(`/staff/${id}`, { method: "DELETE" }),
@@ -275,16 +281,15 @@ export const edge = {
     call<Document>(`/documents/${id}/edit`, send("POST", body)),
   documentHistory: (id: string) => call<DocumentEdit[]>(`/documents/${id}/history`),
   documentsPulledAt: () => call<{ at: string | null }>("/documents/pulled-at"), // HH:MM, the site's time
+  pullDocuments: () => call<{ done: boolean }>("/documents/pull", { method: "POST" }), // "Tarik sekarang"
   laneDocument: (id: string, type: "SPA" | "LO", number: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/document`, send("POST", { type, number })),
   lanes: () => call<LaneInfo[]>("/lanes"),
   lane: (id: string) => call<Lane>(`/lanes/${encodeURIComponent(id)}`),
-  laneArrive: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/arrive`, { method: "POST" }),
-  laneLeave: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/leave`, { method: "POST" }),
-  laneRfid: (id: string, epc: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
+  laneArrive: (id: string) => lanePost(id, "arrive"),
+  laneLeave: (id: string) => lanePost(id, "leave"),
+  laneReset: (id: string) => lanePost(id, "reset"),
+  laneRfid: (id: string, epc: string) => call<Lane>(laneUrl(id, "rfid"), send("POST", { epc })),
   lanePlate: (id: string, plate: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/plate`, send("POST", { plate })),
   lanePlatePhoto: (id: string, photo: File) => {
@@ -299,17 +304,12 @@ export const edge = {
     id: string,
     body: { apd_ok: boolean; seal_ok?: boolean; qty_ok?: boolean; notes?: string },
   ) => call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
+  laneApd: (id: string) => lanePost(id, "apd"), // the APD box ticked: its clip at once
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
-  laneRetryFace: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/retry-face`, { method: "POST" }),
   laneExitQty: (id: string, qty: number | null) =>
-    call<Lane>(
-      `/lanes/${encodeURIComponent(id)}/exit-qty`,
-      send("POST", qty === null ? {} : { qty }),
-    ),
-  laneRecheck: (id: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/recheck`, { method: "POST" }),
+    call<Lane>(laneUrl(id, "exit-qty"), send("POST", qty === null ? {} : { qty })),
+  laneRecheck: (id: string) => lanePost(id, "recheck"),
   visits: () => call<Visit[]>("/visits"), // the vehicles inside
   recordUnloading: (id: string, reading: Reading) =>
     call<Visit>(`/visits/${id}/unloading`, send("POST", reading)),
@@ -317,7 +317,7 @@ export const edge = {
     id: string,
     body: { samples: QcSample[]; agent_rep_name: string; signature_png: string },
   ) => call<Visit>(`/visits/${id}/qc`, send("POST", body)),
-  logbook: (day: string) => call<Logbook>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
+  logbook: (day: string, order: LogOrder) => call<Logbook>(`/logbook?day=${day}&order=${order}`), // day YYYY-MM-DD, WIB
   logbookSteps: (attempt: string) => call<LogStep[]>(`/logbook/${attempt}`),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) =>

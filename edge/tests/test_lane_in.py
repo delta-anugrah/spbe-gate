@@ -7,14 +7,17 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from spbe_edge.orchestrator.lane_in import (
+    SPELL,
     CheckFace,
     CrewRef,
     DocRef,
+    Effect,
     EndAttempt,
     LaneIn,
     LoadDocuments,
     OpenGate,
     Rules,
+    Say,
     State,
     Transition,
     VehicleRef,
@@ -93,6 +96,28 @@ def test_an_agent_truck_needs_its_lo_and_the_cylinder_count_of_the_lo() -> None:
 
     assert (g.state, g.flow) == (State.REJECTED, "DISPATCH")
     assert EndAttempt("REJECTED", ()) in g.leave(at(20))
+
+
+def test_an_lo_without_a_quantity_skips_the_cylinder_count() -> None:
+    g = lane()
+    at_face_check(g, TRUCK, replace(LO, qty=0))
+    g.face(at(2), "MATCH", DRIVER)
+
+    assert not g.cargo_asked()  # nothing to count against
+    opening = g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=None)
+
+    assert state(g) is State.OPENING and any(isinstance(e, OpenGate) for e in opening)
+
+
+def test_an_lo_with_a_quantity_still_asks_the_cylinder_count() -> None:
+    g = lane()
+    at_face_check(g, TRUCK, LO)
+    g.face(at(2), "MATCH", DRIVER)
+
+    assert g.cargo_asked()
+    g.checklist(at(10), apd_ok=True, seal_ok=None, qty_ok=None)
+
+    assert state(g) is State.REJECTED
 
 
 def test_without_its_plate_the_tag_alone_identifies_after_identify_s() -> None:
@@ -467,3 +492,215 @@ def test_without_apd_the_gate_alone_still_rejects() -> None:
 
     g.checklist(at(10), apd_ok=False, seal_ok=None, qty_ok=None)
     assert state(g) is State.REJECTED
+
+
+# --- "Scan ulang Face ID" and "Baca plat lagi" (Abel 2026-12-17) --------------------------------
+
+CREW_CHECK = Rules("block", True, 6, 300, 15, crew_check=True)
+
+
+def step_clips(effects: list[Effect]) -> list[str]:
+    """The clips said, the spelled plate (eja_*) left out."""
+    return [e.clip for e in effects if isinstance(e, Say) and not e.clip.startswith(SPELL)]
+
+
+@pytest.mark.parametrize(
+    ("rules", "reason", "crew", "hold"),
+    [
+        (lane().rules, "NO_MATCH", None, "FACE_MISMATCH"),
+        (lane().rules, "NO_CANDIDATES", None, "NO_ENROLLED_CREW"),
+        (CREW_CHECK, "MATCH", AMT, "CREW_SUBSTITUTE"),
+    ],
+)
+def test_a_face_hold_is_scanned_again_with_its_failure_forgotten(
+    rules: Rules, reason: str, crew: CrewRef | None, hold: str
+) -> None:
+    g = LaneIn(rules)
+    at_face_check(g)
+    g.face(at(2), reason, crew, substitute=True)
+    assert (state(g), g.hold, g.can_rescan_face()) == (State.HOLD, hold, True)
+
+    again = g.retry_face(at(5))
+
+    assert CheckFace(SKID) in again and Transition(State.HOLD, State.FACE_CHECK, "RETRY") in again
+    assert (g.state, g.hold, g.resume, g.crew, g.face_result) == (
+        State.FACE_CHECK,
+        None,
+        None,
+        None,
+        None,
+    )
+
+
+@pytest.mark.parametrize("reason", ["NO_MATCH", "NOT_LIVE", "TIMEOUT", "NO_CANDIDATES"])
+def test_a_face_let_on_flagged_in_warn_mode_is_scanned_again_from_the_checklist(
+    reason: str,
+) -> None:
+    g = lane("warn")
+    at_face_check(g)
+    g.face(at(2), reason, None)
+    assert state(g) is State.CHECKLIST and g.can_rescan_face()
+
+    again = g.retry_face(at(5))
+
+    assert CheckFace(SKID) in again
+    assert (g.state, g.crew, g.face_result, g.flags) == (State.FACE_CHECK, None, None, [])
+
+
+def test_an_allowed_substitute_is_scanned_again_and_the_override_kept() -> None:
+    g = LaneIn(CREW_CHECK)
+    at_face_check(g)
+    g.face(at(2), "MATCH", AMT, substitute=True)
+    g.override(at(3), "allow", "AMT pengganti, dicek manager")
+    assert (state(g), g.flags) == (State.CHECKLIST, ["CREW_SUBSTITUTE", "OVERRIDE"])
+
+    g.retry_face(at(5))
+
+    assert (g.state, g.crew, g.flags) == (State.FACE_CHECK, None, ["OVERRIDE"])
+
+
+def test_no_rescan_from_an_expired_licence_or_a_clean_checklist() -> None:
+    expired = lane()
+    at_face_check(expired)
+    expired.face(at(2), "MATCH", NO_SIM)
+    clean = lane()
+    at_face_check(clean)
+    clean.face(at(2), "MATCH", AMT)
+
+    assert (expired.hold, expired.can_rescan_face(), expired.retry_face(at(5))) == (
+        "LICENSE_EXPIRED",
+        False,
+        [],
+    )
+    assert (state(clean), clean.can_rescan_face(), clean.retry_face(at(5))) == (
+        State.CHECKLIST,
+        False,
+        [],
+    )
+    assert (state(expired), expired.crew, clean.crew) == (State.HOLD, NO_SIM, AMT)  # unchanged
+
+
+def tag_only(g: LaneIn, step: State) -> None:
+    """The lane gone on with the tag alone (ANPR_MISS), brought to `step`."""
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    g.tick(at(6))
+    if step is not State.DOC_CHECK:
+        g.number(at(7), SPA)
+    if step is State.CHECKLIST:
+        g.face(at(8), "MATCH", AMT)
+    assert (g.state, g.flags, g.rereads_plate()) == (step, ["ANPR_MISS"], True)
+
+
+LATE_STEPS = [State.DOC_CHECK, State.FACE_CHECK, State.CHECKLIST]
+
+
+@pytest.mark.parametrize("step", LATE_STEPS)
+def test_a_late_read_of_the_trucks_own_plate_clears_anpr_miss_where_the_lane_stands(
+    step: State,
+) -> None:
+    g = lane()
+    tag_only(g, step)
+
+    out = g.plate(at(10), SKID.plate, SKID)
+
+    assert step_clips(out) == ["plat_valid"] and not any(isinstance(e, Transition) for e in out)
+    assert (g.state, g.flags, g.rereads_plate()) == (step, [], False)
+
+
+@pytest.mark.parametrize("step", LATE_STEPS)
+def test_a_late_unregistered_plate_changes_nothing(step: State) -> None:
+    g = lane()
+    tag_only(g, step)
+
+    out = g.plate(at(10), "B 1 ZZZ", None)
+
+    assert step_clips(out) == ["plat_tidak_terdaftar"]
+    assert (g.state, g.flags, g.rereads_plate()) == (step, ["ANPR_MISS"], True)  # read again
+
+
+@pytest.mark.parametrize("step", LATE_STEPS)
+def test_a_late_plate_of_another_vehicle_is_a_flag_in_warn_mode(step: State) -> None:
+    g = lane("warn")
+    tag_only(g, step)
+
+    out = g.plate(at(10), TRUCK.plate, TRUCK)
+
+    assert step_clips(out) == ["plat_tidak_terbaca"] and not any(
+        isinstance(e, Transition) for e in out
+    )
+    assert (g.state, g.vehicle, g.flags) == (step, SKID, ["PLATE_RFID_MISMATCH"])
+
+
+@pytest.mark.parametrize("step", LATE_STEPS)
+@pytest.mark.parametrize(
+    "rules",
+    [lane("block").rules, Rules("warn", True, 6, 300, 15, tag_check=True)],
+    ids=["block", "warn-tag-check"],
+)
+def test_a_late_plate_of_another_vehicle_holds_at_its_step_and_an_allow_returns_there(
+    step: State, rules: Rules
+) -> None:
+    g = LaneIn(rules)
+    tag_only(g, step)
+
+    out = g.plate(at(10), TRUCK.plate, TRUCK)
+
+    assert step_clips(out) == ["plat_tidak_terbaca"]
+    assert Transition(step, State.HOLD, "PLATE_RFID_MISMATCH") in out
+    assert (g.state, g.hold, g.resume, g.vehicle) == (
+        State.HOLD,
+        "PLATE_RFID_MISMATCH",
+        step,
+        SKID,
+    )
+    assert g.rereads_plate()  # an identity hold: the plate may be read again
+    g.override(at(11), "allow", "plat diganti, STNK cocok")
+    assert (g.state, g.flags) == (step, ["PLATE_RFID_MISMATCH", "OVERRIDE"])
+    assert g.crew == (AMT if step is State.CHECKLIST else None)  # nothing passed is lost
+
+
+@pytest.mark.parametrize("step", LATE_STEPS)
+def test_the_trucks_own_plate_read_again_resolves_a_late_hold_at_its_step(step: State) -> None:
+    g = lane()
+    tag_only(g, step)
+    g.plate(at(10), TRUCK.plate, TRUCK)
+
+    out = g.plate(at(12), SKID.plate, SKID)
+
+    assert Transition(State.HOLD, step, None) in out
+    assert (g.state, g.hold, g.resume, g.flags) == (step, None, None, [])
+
+
+def test_an_early_identity_hold_never_lends_its_resume_to_another_vehicle() -> None:
+    owner = VehicleRef(uuid.uuid4(), "B 1 SPBE", "OWNER")
+    g = lane()
+    g.arrive(at(0))
+    g.plate(at(0.5), owner.plate, owner)
+    g.tick(at(6))  # RFID_MISSING, resume OPENING (the SPBE's own vehicle)
+
+    g.rfid(at(7), "E28011700000020A1B2C3D01", SKID)  # a skid tank's tag
+
+    assert (g.state, g.hold, g.resume) == (State.HOLD, "PLATE_RFID_MISMATCH", State.DOC_CHECK)
+
+
+def test_no_plate_is_read_again_while_identifying_or_at_the_barrier() -> None:
+    g = lane("warn")
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    identifying = g.rereads_plate()  # the ANPR reads by itself here
+    g.tick(at(6))
+    g.number(at(7), SPA)
+    g.face(at(8), "MATCH", AMT)
+    g.checklist(at(9), apd_ok=True, seal_ok=True, qty_ok=None)
+    opening = (g.state, g.flags, g.rereads_plate(), g.plate(at(9.5), SKID.plate, SKID))
+    g.opened(at(10), uuid.uuid4())
+
+    assert not identifying
+    assert opening == (State.OPENING, ["ANPR_MISS"], False, [])
+    assert (g.state, g.rereads_plate(), g.plate(at(11), SKID.plate, SKID)) == (
+        State.PASSING,
+        False,
+        [],
+    )
+    assert g.flags == ["ANPR_MISS"]

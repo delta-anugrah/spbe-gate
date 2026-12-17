@@ -62,10 +62,11 @@ describe("lengths count code points, as the cloud's len() does (an emoji is one)
     expect(() => parse(staffIn, { ...pin, name: emoji(101) })).toThrow(invalid);
   });
 
-  it("judges a reason's minimum of 10 by code points: 9 emoji are unclear", () => {
-    expect(() => clearReason(`${emoji(4)}abcde`)).toThrow(
-      expect.objectContaining({ reason: "REASON_UNCLEAR" }),
-    );
-    expect(clearReason(`${emoji(5)}abcde`)).toBe(`${emoji(5)}abcde`);
+  it("judges a reason's minimum of 2 by code points: one emoji is unclear", () => {
+    for (const r of [emoji(1), "x", "aa"])
+      // 1 code point (2 UTF-16 units), 1 letter, 1 repeated
+      expect(() => clearReason(r)).toThrow(expect.objectContaining({ reason: "REASON_UNCLEAR" }));
+    expect(clearReason("ok")).toBe("ok");
+    expect(clearReason(`${emoji(1)}a`)).toBe(`${emoji(1)}a`);
   });
 });

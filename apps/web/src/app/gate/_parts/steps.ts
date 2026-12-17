@@ -1,9 +1,14 @@
 import type { Lane, LaneState } from "@/lib/api";
 
-// the edge's lane_in.FACE_HOLDS: the only holds it checks the face again for
-const RETRY_FACE_HOLDS = ["FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"];
-// LICENSE_EXPIRED stops at the face step too, but the face matched: only the licence is wrong
-const FACE_HOLDS = [...RETRY_FACE_HOLDS, "LICENSE_EXPIRED"];
+// the edge's lane_in.FACE_HOLDS, CREW_SUBSTITUTE and LICENSE_EXPIRED: the holds at the face step
+const FACE_HOLDS = [
+  "FACE_MISMATCH",
+  "FACE_TIMEOUT",
+  "LIVENESS_FAIL",
+  "NO_ENROLLED_CREW",
+  "CREW_SUBSTITUTE",
+  "LICENSE_EXPIRED",
+];
 export const IDENTITY_HOLDS = [
   "VEHICLE_UNKNOWN",
   "VEHICLE_BLOCKED",
@@ -75,8 +80,6 @@ export function toneOf(lane: ToneLane, k: number): Tone {
   return "todo";
 }
 
-export const canRetryFace = (hold: string): boolean => RETRY_FACE_HOLDS.includes(hold);
-
 /** The face check's outcome, flashed over the camera: none while it runs or before it ran. */
 export function faceResult(lane: Pick<Lane, "state" | "face" | "crew">): "ok" | "bad" | null {
   if (lane.state === "FACE_CHECK" || !lane.face) return null;
@@ -105,6 +108,10 @@ export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
 /** A pass that opens the barrier despite failed checks needs the gate keeper's note; the edge refuses it without one (NOTES_REQUIRED). */
 export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: string): boolean =>
   opens && failedChecks(lane).length > 0 && notes.trim() === "";
+
+/** Whether this change of the APD box tells the edge, so "APD lengkap" is heard at once: a tick at the checklist, never an untick (Abel 2026-12-17). */
+export const apdTickSent = (state: string, was: boolean, on: boolean): boolean =>
+  on && !was && state === "CHECKLIST";
 
 /** The lane's colour class: IN green, OUT red (its tab and its panel). */
 export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");

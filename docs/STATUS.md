@@ -5,14 +5,16 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate langsung,
+- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
   Dokumen, Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Kamera ANPR, Palang), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
+  sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
-- **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP), sinkron ke pusat,
+- **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP, dan relay USB HID atau ESP32 WiFi untuk palang saja), sinkron ke pusat,
   dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
   Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
@@ -27,18 +29,48 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 | M3 Orchestrator     | selesai  | lajur IN dan OUT di atas bus (`edge/spbe_edge/orchestrator/controller.py`): satu event = satu transaksi dengan outbox; snapshot `state` dan alert di bus; 18 skenario YAML lulus (coverage orchestrator 92%); `tools/sim.py run <skenario>`                                 |
 | M4 Edge API + web   | sebagian | API proses edge (wajah, plat, lane gate); data (kendaraan, dokumen, visit bongkar/QC, logbook) dan 18 halaman di web app Next.js; login petugas. Belum: Idempotency-Key, WebSocket, lane board, panel aksi                                                                  |
 | M5 Face             | selesai  | termasuk service face lewat bus (face/request, `face`). Latensi 24 ms per frame (batas DoD 150 ms)                                                                                                                                                                          |
-| M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, publish `anpr` per pass. Belum: mode `camera_http`, model deteksi plat (YOLOX)                                                                                                                                              |
+| M6 ANPR             | sebagian | aturan plat Indonesia, OCR, voting multi-frame, baca ulang selama IDENTIFYING lalu publish `anpr` sekali per pass, stream plat dibuka saat start, frame basi ditolak (2 s). Belum: mode `camera_http`, model deteksi plat (YOLOX)                                           |
 | M7–M11              | belum    | driver hardware, sync, API pusat, dashboard, deploy (M11 sebagian: installer PC SPBE `deploy/pc-spbe`, T-51)                                                                                                                                                                |
 
 ## Yang sudah jalan
 
-### Gate dan Gate langsung
+### Gate (demo) dan Gate
 
-- Gate (/gate/): lajur dikerjakan dari halaman Gate, perangkatnya disimulasikan di panel di bawah lajur sampai alat asli
+Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yang dengan alat asli "Gate" (dulu "Gate langsung").
+
+- Gate demo (/gate/): lajur dikerjakan dari halaman Gate, perangkatnya disimulasikan di panel di bawah lajur sampai alat asli
   terpasang (M7).
-- Gate langsung (/gate-langsung/): lajur yang sama tanpa panel simulasi, seperti nanti dengan alat asli; gate
+- Gate (/gate-langsung/): lajur yang sama tanpa panel simulasi, untuk alat asli; gate
   keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, untuk semua role termasuk Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
+- Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/lanes/{lane}/plate.mjpg, 5 fps, tanpa analisis).
+- Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
+- Dropdown kosong tidak buntu: perusahaan dibuat lewat modal "Buat baru" dari form Kendaraan dan Daftar wajah; kendaraan dan perusahaan kosong di Dokumen dan Tag RFID memberi tautan ke halamannya (T-67).
+- Setelah wajah driver cocok (dan 3 detik), kamera wajah diganti kartu "Face ID driver cocok" dengan nama dan kode driver, misal Driver tester [AMT-001].
+  Gambar kamera (`Picture`) menyambung ulang sendiri setelah error dan saat layar tablet kembali aktif.
+- Langkah Identifikasi menulis jumlah bacaan yang masuk, "Identifikasi 1/2" sampai "2/2" (lajur keluar dengan Cek plat di gate keluar mati: "1/1", RFID saja). Begitu SPA/LO diminta,
+  kolom nomornya langsung aktif (kursor di sana); jenis SPA/LO seperempat lebar, nomornya tiga perempat.
+- Wajah cocok: kamera wajah tetap di atas 3 detik dengan centang hijau dan bingkai berdenyut, baru turun lagi.
+- Di bawah langkah, hasil identifikasi per bacaan (Abel 2026-12-16): RFID dan Kamera plat masing-masing centang hijau
+  begitu terbaca (EPC atau plat tampil), kuning "Menunggu…" selama identifikasi, merah "Tidak terbaca" bila HOLD atau
+  sudah lewat tanpa bacaan itu. Baris Kamera plat tidak tampil di lajur keluar bila `exit_plate_check` mati.
+- Tombol Reset di kepala panel selama lajur tidak kosong: setelah konfirmasi, lintasan selesai seperti loop kosong
+  (percobaan ABANDONED, alasan RESET di logbook) dan lajur kosong lagi. Untuk gate yang terpicu tidak sengaja.
+- Tombol Selesai di sebelah Reset (lajur masuk, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
+  lintasan seperti loop.
+- Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
+  di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 2 huruf). Kunjungan jadi
+  Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.
 - Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar merah (tema terang dan gelap).
+- Suara gate (Abel 2026-12-16): klip Indonesia saat RFID, plat, dokumen dan Face ID lolos atau gagal, dan saat
+  palang terbuka dan tertutup, "APD lengkap" begitu kotak APD dicentang (tablet lama: saat checklist disimpan; hapus centang diam), dan
+  "Fasilitas bongkar siap" untuk skid tank begitu Manager menandainya siap (atau saat checklist lolos bila sudah siap
+  sebelum truk datang); edge yang memutuskan klipnya (snapshot `voice`), tablet dan speaker mini PC hanya
+  memutar. Delapan saklar Suara (tujuh nyala bawaan, termasuk `voice_apd` dan `voice_facility`; `voice_plate_spell` mati bawaan) dan Keluaran suara (Tablet,
+  Speaker gate, Keduanya) di Setelan Gate, dengan tombol "Tes suara" (satu klip ke keluaran yang dipilih).
+  Browser yang menolak suara memunculkan tombol "Aktifkan suara". Speaker gate perlu `speaker` di config edge.
+- Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0021, mati bawaan; Abel 2026-12-17): bacaan plat
+  pertama dari kamera dieja huruf demi huruf (37 klip `eja_*`, suara Ardi) sebelum suara RFID dan plat, sekali per truk,
+  tidak untuk plat yang diketik atau gate keluar. Plat terbaca tapi tidak terdaftar: klip baru "Plat tidak terdaftar".
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
   konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
   wajib (Abel 2026-12-14): "Buka palang" mati sampai catatan diisi, petunjuk di bawah kolom (merah setelah
@@ -47,7 +79,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Tampilan lajur: tab lajur (IN-1, OUT-1) selebar halaman, kendaraan selebar halaman, langkah satu baris dengan
   ikon (hijau centang selesai, kuning sedang, merah silang tertahan, abu-abu belum; di layar sempit ikon di atas
   nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang);
-  empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID Driver). Lajur keluar: Identifikasi,
+  empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID Driver). Lajur keluar: Identifikasi (tag RFID saja bila `exit_plate_check` mati, bawaan),
   Kunjungan ("Cek data masuk"), Cek keluar (hanya bila `exit_check` nyala), Gerbang ("Palang buka").
   Langkah Face ID Driver hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
@@ -61,33 +93,40 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - **Fokus gate (2026-12-07, Mas Samuel):** pemeriksaan di luar gate (dokumen, segel / jumlah tabung di checklist,
   cek keluar, masa berlaku KIR) dimatikan lewat saklar di Developer > **Setelan Gate** (`gate_settings`, migrasi 0006; keempatnya mati
-  bawaan). Alur aktif: RFID + plat → wajah → APD → palang; keluar: RFID + plat → kunjungan terbuka → palang, jam
+  bawaan). Alur aktif: RFID + plat → wajah → APD → palang; keluar: RFID (plat hanya bila saklar Cek plat di gate keluar nyala) → kunjungan terbuka → palang, jam
   masuk dan keluar tercatat. Menu Dokumen dan Proses disembunyikan selama saklarnya mati. Alur lengkap di bawah ini
   tetap ada dan jalan lagi begitu saklarnya dinyalakan (`docs/FLOW-GATE.md`).
 - Alur lengkap sesuai SPEC-EDGE §4.1 dan slide usulan klien: kenali kendaraan dari tag RFID + plat →
   cari SPA (skid tank) atau LO (truk agen) yang aktif → cek wajah awak (kandidat: AMT
   transportir / driver agen) → checklist gate keeper (APD; segel untuk skid tank, jumlah tabung
-  sesuai LO untuk truk agen) → palang terbuka → kendaraan lewat.
+  sesuai LO untuk truk agen; LO tanpa jumlah: tidak ditanya) → palang terbuka → kendaraan lewat.
 - Masalah (kendaraan tidak dikenal, plat ≠ tag, dokumen tidak ada, wajah tidak cocok, …) jadi
-  HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 10 huruf, lewat modal), atau
-  _Ulangi cek wajah_. Mode `enforcement: warn` mengubah masalah ringan jadi catatan dan lanjut.
+  HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 2 huruf, lewat modal). Mode `enforcement: warn`
+  mengubah masalah ringan jadi catatan dan lanjut.
+- **Scan ulang Face ID dan Baca plat lagi (2026-12-17):** wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau flag
+  wajah di checklist mode warn): kamera wajah kecil di baris kamera di samping Kamera plat dengan tombol _Scan ulang
+  Face ID_ (lajur kembali ke cek wajah, kamera besar tampil lagi; tombol lama _Ulangi cek wajah_ di kotak HOLD dihapus).
+  Plat belum terbaca (HOLD identitas, atau lanjut dengan tag saja `ANPR_MISS` sampai checklist): _Baca plat lagi_ di
+  bawah Kamera plat membaca kamera plat sekali lagi (SPEC-EDGE §4.1). Wajah kru truk lain (`crew_check`) berbunyi
+  "Wajah tidak cocok"; klip suara dipangkas ~1 detik supaya APD, fasilitas dan palang terdengar saat itu juga.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).
 - **Reader RFID** (menu Developer > Perangkat, tab Reader RFID): reader UHF gate (`driver: uhf_tcp`, mode TCP Server + Active) dan
   antenanya diatur di halaman web, bukan di config. Antena diikat ke lajur, atau tanpa lajur = meja
-  pendaftaran. Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
+  pendaftaran. Reader wajib punya minimal 1 antena; reader baru langsung terisi Antena 1 di lajur pertama
+  (tanpa antena berlajur, tag tidak memicu gate). Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
   dan tag yang terbaca 30 detik terakhir tampil langsung. Reader `sim` menerima tag ketikan untuk uji.
 - **Tag RFID** (Kendaraan, tab Tag RFID, fitur `tag-rfid`; dulu menu sendiri): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
   Panel **Cek tag**: ketik atau scan EPC untuk melihat kendaraan pemilik tag (plat, jenis, perusahaan); jalan tanpa reader.
-  Di tab Kendaraan, aksi baris **Pasang tag** / Ganti tag membuka dialog: bacaan reader meja (tombol Pakai) atau
+  Di tab Kendaraan, aksi baris **Pasang tag** / Ganti tag membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, RSSI, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
   reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
   tetapi punya kapasitas.
 - **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
-- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP): diganti tombol simulasi di halaman
+- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, atau relay USB HID / ESP32 WiFi untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
 - Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya
@@ -96,17 +135,26 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   "Belum ada awak terdaftar".
 - Kamera wajah bawaan = kamera depan tablet gate keeper (driver `tablet`): web mengirim frame JPEG
   640 px ke edge selama layar tampil, untuk Gate dan tab Daftar di Face ID. Butuh HTTPS di LAN
-  (`https://<IP PC>:8443`, sertifikat CA dari `http://<IP PC>:8009`). Hanya RGB tanpa IR, jadi
+  (`https://10.42.0.1:8443` lewat hotspot PC, sertifikat CA dari `http://10.42.0.1:8009`). Hanya RGB tanpa IR, jadi
   anti-spoofing bergantung pada MiniFASNet saja (T-56).
+
+### Alur SOP-OPS-002 (2026-12-17, di balik 5 saklar Setelan Gate, mati bawaan)
+
+- Checklist per kendaraan di tablet (Lolos, Manual + siapa, Menunggu, Gagal, Diizinkan + Manager); HOLD dijawab
+  Manager SPBE dengan kode + PIN; fasilitas siap (Manager); BAST skid tank (Petugas Administrasi, foto atau manual);
+  verifikasi Kepala Regu, hitung tabung, Good Issue (manual bila cloud belum ada); bon 80 mm ke printer USB + layar;
+  kendaraan OWNER; peran tambahan per petugas. Detail: FLOW-GATE.md, Alur SOP. Belum: tahan truk MOR lain, kirim
+  field SOP ke cloud (OQ #24-#26). Isian kode atasan memakai tombol nama petugas + cari
+  (`GET /api/sop/staff?role=`); PIN atasan salah = 403 `WRONG_PIN` (tablet tidak logout); form BAST terbuka sendiri.
 
 ### Gate keluar (lane OUT-1)
 
-- Kendaraan dikenali seperti di gate masuk, lalu dicari kunjungannya (visit `IN_SITE`).
+- Kendaraan dikenali dari tag RFID saja, langsung (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
 - Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
   yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
 - Truk agen: QC sampling harus sudah dicatat; jumlah tabung isi wajib diisi dan harus sama dengan
   LO → **Good Issue**. Beda jumlah jadi HOLD (juga di mode warn): _Hitung ulang_, _Izinkan_ dengan
-  alasan, atau _Tolak_.
+  alasan, atau _Tolak_. LO tanpa jumlah (qty 0): jumlah tidak diminta dan tidak dibandingkan, selisih kosong (SPEC-EDGE §4.2).
 - Belum lengkap / tidak ada catatan masuk → HOLD dengan tombol _Cek ulang_ dan _Buka Proses_.
 - Lewat: visit `COMPLETED`, dokumen jadi `CONSUMED` (selesai), palang terbuka (simulasi).
 
@@ -129,6 +177,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   selama palang terbuka dan loop belum kosong) dan tanda "Izin manual" bila gate keeper mengizinkan HOLD saat
   masuk atau keluar (Abel 2026-12-14). Judulnya "X kunjungan · Y di dalam · Z selesai". Kolom Dokumen hilang bila
   `doc_check` mati, GR/GI bila `exit_check` mati (`apps/web/src/app/logbook/_parts/log-columns.ts`).
+- Urutan "Terbaru" (bawaan) atau "Terlama" di samping tanggal, diurutkan server (`GET /api/logbook?order=newest|oldest`,
+  menurut jam masuk kunjungan dan jam mulai attempt). Pilihan tanggal dan urutan tidak disimpan di URL.
 - Di bawahnya "Tidak jadi masuk atau keluar": attempt yang tidak membuka atau menutup kunjungan (ditolak, mundur,
   masih di gate) dengan jam, plat, lajur, hasil dan HOLD-nya.
 - _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
@@ -136,11 +186,12 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ### Face ID
 
-- Satu menu **Face ID** (`/`, halaman awal) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, /?tab=daftar;
+- Aplikasi dibuka dan masuk langsung ke **Gate** (/mulai: Gate, atau Gate demo selama saklar Gate alat asli mati; Face ID bila role tanpa gate; 2026-12-16).
+- Satu menu **Face ID** (`/`) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, /?tab=daftar;
   /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Uji.
 - **Uji Face ID** (tab Uji, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
-- Kamera wajah (Uji Face ID, Gate, Gate langsung): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
+- Kamera wajah (Uji Face ID, Gate, Gate (alat asli)): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
 - **Daftar** (tab Daftar): wajah dulu, lalu data crew.
@@ -163,7 +214,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   kamera); pilihannya disimpan per perangkat. Tablet menampilkan videonya sendiri (kamera depan dicerminkan),
   mengirim sekitar 6 frame/detik ke edge, dan menggambar kotak wajah yang dilihat edge. Satu perangkat per lajur:
   perangkat lain mendapat "Kamera lajur ini sedang dipakai perangkat lain". PC SPBE menyajikan HTTPS untuk tablet
-  (`https://<PC>:8443/`); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (docs/DEVELOPMENT.md).
+  (`https://10.42.0.1:8443/` lewat hotspot PC); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (docs/DEVELOPMENT.md).
 - Kamera edge (webcam, `driver: webcam`) hanya menyala selama ada yang membaca frame dan mati 5 detik
   sesudahnya; tombolnya mematikannya langsung di edge, untuk semua halaman.
 - **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,
@@ -226,17 +277,20 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Ubah hanya untuk
   dokumen yang belum dipakai; Batalkan hanya untuk dokumen buatan gate yang belum dipakai, dengan
   alasan (dokumen dari cloud dibatalkan di BPT Auto). Aturannya sama dengan yang dipakai gate.
+- Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
+- Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
+- Tombol "Tarik sekarang" (di samping "Data dokumen terakhir diperbarui") menarik SPA/LO dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat); daftar dan jamnya dibaca ulang sendiri tiap 5 detik (2026-12-16).
 
 ### Login petugas
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
   (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada supervisor.
-- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca,
-  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate langsung, Proses (dua ini tertutup selama saklarnya mati), Logbook (lihat),
+- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull),
+  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate (alat asli), Proses (dua ini tertutup selama saklarnya mati), Logbook (lihat),
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 1 menit; PIN benar menghapus hitungan kodenya.
-- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
+- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode boleh diketik: huruf/angka/`-`, 2-20, unik termasuk akun nonaktif, 409 `STAFF_CODE_TAKEN`; kosong: otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
   Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
   `ROLE_NOT_ALLOWED` saat memberi role, `STAFF_ABOVE_YOU` saat PIN atau nonaktif); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
@@ -246,20 +300,37 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   untuk Developer; Ganti PIN dan Nonaktifkan tidak ditawarkan pada akun Developer bila yang melihat bukan Developer.
 - Menu Developer (hanya Developer): **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
-  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`); kolom Developer dan baris Hak Akses, Peran, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`); kolom Developer dan baris Hak Akses, Peran, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
-- **Setelan Gate** (/developer/setelan-gate, hanya Developer): enam saklar "Cek dokumen SPA / LO" (`doc_check`),
+- **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
+  (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)"; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol
+  Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
+  POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
+  Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
+  dengan cara yang sama (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); GET menambah `close_coils`.
+- **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (Palang 1,
+  Palang 2; bukan kiri/kanan, karena kiri truk masuk = kanan truk keluar) untuk lajur IN dan OUT; relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2 (`barrier_coils: [1, 3]`,
+  `close_coils: [2, 4]`, sama persis di kedua lajur; relay lain yang dipakai dua lajur tetap ditolak config). Kendaraan
+  yang dibukakan palang lalu lewat (tablet) menurunkan palang (barrier/cmd `close`, reason `LEFT`); lajur tanpa loop
+  tidak lagi menolak `close` dengan `IO_UNREACHABLE`. `io_check --close LAJUR [--which 1|2|keduanya]` (`kiri`/`kanan` tetap diterima).
+- **Palang per jenis kendaraan** (Developer > Setelan Gate, Abel 2026-12-16): lajur boleh punya dua palang
+  berdampingan (`io.barrier_coils: [palang 1, palang 2]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
+  Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
+  `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
+  selalu membuka palangnya.
+- **Setelan Gate** (/developer/setelan-gate, hanya Developer): tujuh saklar "Cek dokumen SPA / LO" (`doc_check`),
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
-  KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Alat gate
-  sudah terpasang" (`live_gate`, menampilkan menu Gate langsung), mati bawaan kecuali tukar tag (nyala, migrasi 0009); API
+  KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
+  di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
+  sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), mati bawaan kecuali tukar tag (nyala, migrasi 0009); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,
   GR/GI di Logbook, KIR di Kendaraan. **Halaman** (2026-12-15, sejak 2026-12-16 tab di Peran & Akses; migrasi 0012 `disabled_features`, GET/PUT
   /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per fitur non-Developer (halaman gabungan: satu per tab); halaman yang dimatikan ditolak untuk
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
-  Dokumen, Proses dan Gate langsung terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate`, yang
+  Dokumen, Proses dan Gate (alat asli) terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate`, yang
   kini juga menutup URL dan API-nya, untuk Developer juga (sejak 2026-12-16: menu hilang, URL dialihkan ke halaman pertama yang boleh).
   Uji Face ID tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
   terlihat oleh Developer di menu dengan tanda "Nonaktif".
@@ -270,7 +341,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
   polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
   lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke tim nexio."
-  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat; jalur lain 502 `PROCESS_DOWN`).
+  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
 - Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
   (tersembunyi, 4-8 angka, hanya dari terminal) lalu membuat `DEV-001` (atau kode berikutnya) dan mencatat `DEVELOPER_CREATED`
   di `audit_akses` (`by` kosong, `via: setup`). Bila sudah ada Developer aktif: "Developer sudah ada. Tambah Developer berikutnya
@@ -304,18 +375,21 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   di-bundle sehingga jalan tanpa internet.
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci:
-  Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul modbus_tcp, tanpa lampu kamera wajah (Cloud merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox` di /api/health). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati (Cloud ikut) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
+  Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul selain sim (modbus_tcp, usb_hid, esp32_http), tanpa lampu kamera wajah (Cloud merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox` di /api/health). Header menempel saat scroll (juga di tablet) dengan titik merah bila ada alat mati (Cloud ikut) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.
-- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID dan perusahaan membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya)
+- Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID, perusahaan dan dokumen membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya; daftar dokumen cuma Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status, klik membuka detail semua kolom dengan Riwayat, Batalkan, Ubah; baris yang ditekan berwarna sesaat, tanpa sorotan yang tertinggal di layar sentuh)
   dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
   di ponsel tabel bergulir di dalam panelnya. Form tambah dan
-  ubah (data master, Proses) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
-  form tertutup lewat Batal/Tutup atau Esc saja, klik di luar tidak membuang isian. Tombol modal satu baris
+  ubah (data master, Proses) terbuka sebagai modal, pesan gagal simpan tampil di modal pesan sendiri di atas form (`Notice`, tertutup lewat Tutup), pesan sukses menutup sendiri setelah 3 detik. Modal
+  form tertutup lewat Batal, tombol X atau Esc saja, klik di luar tidak membuang isian. Semua modal punya kepala yang sama (judul, baris kecil, tombol X; `DialogHead`/`InfoDialog` di `apps/web/src/components/dialog.tsx`), isi panjang bergulir di dalam modal, daftar kosong tampil sebagai kotak ikon + teks redup (`DialogEmpty`), satu tombol sendirian tidak melebar penuh. Tombol modal satu baris
   dibagi rata: Batal merah di kiri, Simpan di kanan (`FormDialog` memegang keduanya); di modal konfirmasi
   yang aksinya merah (hapus, tolak), Batal tetap polos. Semua dropdown memakai panah sendiri yang berjarak
   dari tepi kanan.
+  Kepala dan tombol modal menempel, isi yang bergulir memudar di bawahnya tanpa garis; modal pesan gagal berbingkai
+  merah. Isian tanggal dan tanggal-jam punya tombol Sekarang. Menu samping terbuka mengunci gulir halaman di
+  belakangnya, dan tidak ada halaman yang bisa digeser ke samping.
 
 ## Angka terukur (laptop dev, CPU)
 
@@ -339,7 +413,7 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 | Bagian  | Isi                                                                                                               | Status                                                                                      |
 | ------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | edge    | ruff, mypy `--strict`, pytest (371 test)                                                                          | hijau                                                                                       |
-| web     | eslint, tsc, `make test` (324 test), `make test-web-db` (79 test), `next build`, `make e2e` (51 test, 2026-12-16) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
+| web     | eslint, tsc, `make test` (324 test), `make test-web-db` (79 test), `next build`, `make e2e` (59 test, 2026-12-17) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
 | central | baru scaffold M0                                                                                                  | —                                                                                           |
 
 ## Cara menjalankan (tanpa Docker)

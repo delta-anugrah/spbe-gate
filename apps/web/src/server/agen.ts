@@ -151,3 +151,28 @@ export async function agenAktivasi(
   }
   throw down();
 }
+
+const giIn = z.object({ gi_number: z.string().regex(/^[A-Za-z0-9._/-]{1,64}$/) });
+export type GiAnswer = z.output<typeof giIn>;
+
+/** The cloud's Good Issue for a counted agent truck (bpt.spbe.gi, through the agent): its number, or AGEN_DOWN on anything else. Called only with Setelan Gate's gi_cloud on: the agent's relay is not built yet. */
+export async function agenGi(body: object, timeoutMs: number): Promise<GiAnswer> {
+  const { status, json } = await ask("/gi", { method: "POST", body }, timeoutMs);
+  if (status !== HTTP.OK) throw down();
+  return expectShape(giIn, json);
+}
+
+const PULL_TIMEOUT_MS = 20_000; // the agent waits up to 15 s for its round to finish
+const pulledIn = z.object({ done: z.boolean() });
+
+/** The tablet's "Tarik sekarang": the agent pulls SPA/LO from the cloud now; `done` false while that round still runs. Its 409/429 text goes to the person. */
+export async function agenTarikDokumen(
+  timeoutMs: number = PULL_TIMEOUT_MS,
+): Promise<{ done: boolean }> {
+  const { status, json } = await ask("/dokumen/tarik", { method: "POST" }, timeoutMs);
+  if (status === HTTP.OK) return expectShape(pulledIn, json);
+  if (status === HTTP.CONFLICT || status === HTTP.TOO_MANY) {
+    throw new Problem(status, "PULL_REFUSED", { message: expectShape(refusal, json).message });
+  }
+  throw down();
+}

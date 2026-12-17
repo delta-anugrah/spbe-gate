@@ -29,6 +29,233 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, web · Scan ulang Face ID, Baca plat lagi, "Wajah tidak cocok", klip dipangkas (branch feat/rescan-face-plate)
+
+**1. Result**
+
+- Wajah gagal: kamera wajah tidak lagi besar di depan; kamera wajah kecil ("Kamera wajah") di baris kamera di samping Kamera plat dengan tombol "Scan ulang Face ID" (`POST /lanes/{lane}/retry-face` → FACE_CHECK, kamera besar tampil lagi). Edge menerimanya dari HOLD wajah (kini juga `CREW_SUBSTITUTE`) dan dari CHECKLIST dengan flag wajah (mode warn); flag wajah dihapus, OVERRIDE tetap. Tombol "Ulangi cek wajah" di kotak HOLD dihapus. Snapshot `face_rescan`.
+- "Baca plat lagi" di bawah Kamera plat (snapshot `plate_reread`): `POST /lanes/{lane}/reread-plate` membaca kamera ANPR lajur paling lama `timeouts.identify_s`, di HOLD identitas atau setelah `ANPR_MISS` (DOC_CHECK, FACE_CHECK, CHECKLIST). Plat truk ini: `ANPR_MISS` hilang, "Plat valid"; plat kendaraan lain: "Plat tidak terbaca" lalu `PLATE_RFID_MISMATCH` (flag di mode warn tanpa `tag_check`, selain itu HOLD yang kembali ke langkahnya); tidak terbaca: "Plat tidak terbaca" lagi, 422 `NO_PLATE_READ`. 409 `NOT_REREADING`, 503 `NO_ANPR_MODELS`.
+- Klip baru `wajah_tidak_cocok`: wajah kru terdaftar yang bukan kru truk ini (`crew_check` nyala) berbunyi itu, bukan "Wajah valid", lalu HOLD `CREW_SUBSTITUTE`. Web: `CREW_SUBSTITUTE` menyalakan langkah wajah.
+- Suara terlambat: event sudah keluar saat itu juga; penyebabnya hening di klip (~0,25 s depan, ~1 s belakang) karena tablet dan speaker memutar satu klip sekali jalan. 14 klip kata (mp3 + wav) dipangkas ke 0,05 s / 0,15 s, tiap klip ~1 s lebih pendek (`apd_lengkap` 2,0 → 0,95 s); urutan APD, fasilitas, gerbang terbuka sampai ~2 s lebih cepat.
+- Docs: FLOW-GATE (Suara gate, Masuk langkah 2), SPEC-EDGE §4.1/§4.4/§4.5/§7, spec suara gate (addendum), STATUS, TODO (T-80).
+
+**2. Tests**
+
+| Check                                                        | Result                                                                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`                                | lulus: 773, 11 skipped                                                                                        |
+| `uv run ruff check`, `ruff format --check`, `mypy spbe_edge` | lulus                                                                                                         |
+| `pnpm lint`, `pnpm typecheck`                                | lulus                                                                                                         |
+| `pnpm test`                                                  | 466 lulus, 1 gagal: `packages/core` ssrf rebind (tidak disentuh branch ini, gagal juga di Mac ini sebelumnya) |
+| `make test-web-db`                                           | lulus: 147                                                                                                    |
+| Playwright `E2E_DB=1 --workers=1`                            | lulus: 59 (termasuk `e2e/tablet.spec.ts`)                                                                     |
+| di tablet A11 / pc-spbe-01                                   | belum dites: T-80, setelah Abel memasang                                                                      |
+
+**3. Needed from you**
+
+- [ ] Pasang di pc-spbe-01 setelah merge, lalu uji T-80.
+
+**4. Next**
+
+- T-80 setelah merge ke `dev`.
+- Klip `wajah_tidak_cocok` ikut dibuat ulang lewat Azure sebelum rollout (T-73).
+
+## 2026-12-17 · edge, web · plat dieja di gate masuk (`voice_plate_spell`) dan "Plat tidak terdaftar"
+
+**1. Result**
+
+- Saklar baru Setelan Gate "Bacakan plat nomor (gate masuk)" (migrasi 0021, key `voice_plate_spell`, tanpa baris = mati; downgrade menghapus barisnya).
+- Nyala: lajur IN mengeja bacaan plat pertama dari ANPR (juga foto truk) huruf demi huruf, jeda pendek antar kelompok, sebelum klip RFID dan plat; sekali per truk, plat diketik dan gate keluar tidak pernah.
+- 37 klip baru `eja_a`..`eja_z`, `eja_0`..`eja_9`, `eja_jeda` (Ardi, dipotong heningnya, 0,3-0,7 s) dan `plat_tidak_terdaftar` (plat terbaca tapi tidak di register; dulu "tidak terbaca"), mp3 di `apps/web/public/suara/`, wav di `edge/spbe_edge/assets/suara/`.
+- Antrean tablet dan speaker 8 → 24 klip, snapshot `voice` 20 → 40 klip, supaya ejaan tidak menggeser klip lain.
+- Docs: FLOW-GATE, SPEC-EDGE §4.2/§4.5, SPEC-DATA, STATUS, TODO (T-78), DEVELOPMENT, spec suara gate.
+
+**2. Tests**
+
+| Check                                                                         | Result                                                                    |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .` (edge) | pass                                                                      |
+| `uv run pytest -q` (edge)                                                     | pass: 730, 11 skipped                                                     |
+| `pnpm --dir apps/web run typecheck`, `pnpm run lint`                          | pass                                                                      |
+| `pnpm run test`                                                               | 467 pass, 1 fail: `packages/core` ssrf.test.ts (DNS lokal, sudah dikenal) |
+| `make check-docs`, `make check-comments`                                      | pass                                                                      |
+| `make test-web-db`                                                            | pass: 146                                                                 |
+| di tablet A11 / speaker pc-spbe-01                                            | belum dites: T-78                                                         |
+
+**3. Needed from you**
+
+- [ ] Dengarkan ejaan di alat asli (T-78); nomor migrasi jadi 0021 setelah 0019 BAST dan 0020 alasan.
+
+**4. Next**
+
+- T-78 setelah merge ke `dev`.
+
+## 2026-12-17 · edge · kamera plat andal: frame basi ditolak, baca ulang, stream dibuka saat start
+
+**1. Result**
+
+- Frame basi: `CaptureSource` (`edge/spbe_edge/devices/camera.py`) membuang frame terakhir begitu stream putus, dan tidak memberi frame kamera live yang lebih tua dari `FRAME_MAX_AGE_S` (2 s, stream macet). Selama reconnect (backoff sampai 30 s) baca plat tidak dapat frame, jadi tidak ada plat, bukan plat truk sebelumnya. Video uji yang di-pause tetap memegang frame-nya.
+- Baca ulang: `AnprService` (`edge/spbe_edge/vision/anpr/service.py`) mengulang baca plat selama attempt masih IDENTIFYING (jeda `RETRY_GAP_S` 0,3 s, paling lama `identify_s`), lalu mengirim plat pertama sekali. Attempt keluar dari IDENTIFYING: baca dibatalkan, tidak ada yang dikirim.
+- Stream plat dibuka saat start: tiap lajur membuka kamera platnya begitu baris Kamera ANPR termuat (event `loaded` di `AnprCameras`), tanpa menunggu truk atau tablet, dan kamera yang diganti di halaman dibuka dalam `KEEP_OPEN_S` (5 s). `reload()` kini mengganti daftar kamera sebelum menutup stream lama, supaya stream lama tidak dibuka lagi.
+- Health edge (GET /api/health) kamera plat: hidup bila ada frame segar (konstanta `STALE` 5 s dihapus; stream putus langsung merah).
+- Docs: SPEC-EDGE.md (§5 ANPR), STATUS.md (M6), TODO.md (T-79 uji lapangan), ADR 0004 (stream dibuka saat start).
+
+**2. Tests**
+
+| Check                          | Result                                                                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `uv run pytest -q` (edge)      | pass: 730 passed, 11 skipped (6 tes baru: stream macet, stream putus, reconnect, baca ulang, berhenti saat attempt, startup) |
+| `uv run ruff check .`          | pass                                                                                                                         |
+| `uv run ruff format --check .` | pass                                                                                                                         |
+| `uv run mypy .`                | pass: 174 files                                                                                                              |
+| `make check-docs`              | pass                                                                                                                         |
+| `make check-comments`          | pass: 675 files                                                                                                              |
+
+**3. Needed from you**
+
+- [ ] Uji lapangan T-79 di pc-spbe-01 setelah merge.
+
+**4. Next**
+
+- Uji lapangan T-79 (cabut kamera di tengah shift, truk pertama sesudah restart).
+- Baca ulang juga saat HOLD identitas (`VEHICLE_UNKNOWN`), bila lapangan butuh.
+
+## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
+
+**1. Result**
+
+- Saklar baru di Setelan Gate "Cek plat di gate keluar" (migrasi 0018 menambah key `exit_plate_check`, tanpa baris = mati bawaan; downgrade menghapus barisnya).
+- Mati (bawaan): lajur OUT mengenali kendaraan dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: HOLD `RFID_MISSING` bila plat (ANPR atau diketik gate keeper) menunjuk kendaraan, juga di mode warn, bisa diizinkan dengan alasan; tidak ada: `VEHICLE_UNKNOWN`. Lalu cek kunjungan terbuka seperti biasa (`NO_OPEN_VISIT`).
+- Nyala: perilaku lama (tag dan plat harus cocok). Lajur IN tidak berubah.
+- Tablet: snapshot lajur membawa `exit_plate_check`; lajur OUT tanpa cek plat menampilkan baris RFID saja ("Identifikasi 1/1"), tanpa baris plat merah "Tidak terbaca".
+- Kolom Alasan (textarea) di Dokumen sekarang bergaris dan berpadding seperti kolom lain: gaya bersama `button, input` di `apps/web/src/app/globals.css` kini juga untuk `textarea` (lebar penuh, tinggi bisa ditarik).
+- Logbook: pilihan urutan "Terbaru" (bawaan, seperti sebelumnya) atau "Terlama" di samping tanggal; diurutkan di server (`GET /api/logbook?order=newest|oldest`), jadi halaman tabel tetap benar.
+- Suara SOP lebih awal (Abel, uji tablet): "APD lengkap" terdengar begitu kotak APD dicentang (tablet mengirim `POST /lanes/{id}/apd`, edge `LaneIn.apd()`), bukan saat Buka palang; hapus centang tidak bersuara; tablet lama tetap bersuara saat checklist disimpan.
+- "Fasilitas bongkar siap" terdengar begitu Manager mengonfirmasi selagi skid tank belum sampai palang (`facility_ready` mati → hidup di `LaneIn.facility()`); lajur tablet itu melihatnya saat itu juga (refresh sesudah simpan), lajur lain paling lambat ~2,5 detik. Fasilitas yang sudah siap sebelum truk datang: tetap saat checklist lolos. Kedua klip tidak terulang saat checklist disimpan (sekali per attempt).
+- Kode petugas di form BAST (dan HOLD, Fasilitas, Verifikasi) sudah memakai pemilih nama yang sama; kalau belum ada petugas dengan peran itu, sekarang tertulis "Belum ada petugas dengan peran ..." (dulu pemilihnya hilang tanpa keterangan).
+- Kode yang tidak memegang peran aksi SOP: server mengirim `roles` (kode peran yang boleh, tanpa data petugas) bersama 403 `ROLE_NOT_ALLOWED`; tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager SPBE." Teks halaman Petugas tidak berubah.
+- Alasan minimal 2 huruf, bukan 10 (Abel 2026-12-17), di semua kolom alasan: HOLD Izinkan/Tolak, Batalkan kunjungan, dokumen manual, edit dan batal dokumen, BAST tanpa foto. Satu konstanta per sisi: `apps/web/src/lib/reason-min.ts` dan `edge/spbe_edge/text.py` `REASON_MIN`; migrasi 0020 melonggarkan `ck_documents_gate_reason` (downgrade: cek 10 dipasang lagi sebagai NOT VALID, baris pendek tetap). Dokumen tetap menolak satu huruf diulang ("aa"); cloud (bpt) ikut 2.
+- Foto BAST boleh lebih dari 1 (Abel 2026-12-17): satu foto per halaman, paling banyak 10 (total di bawah 9 MB, batas body proxy 10 MB), tiap foto bisa dihapus sebelum Simpan; `POST /api/sop/visits/{id}/bast` menerima `photos_jpeg` (array, tiap foto dicek JPEG + 2 MB seperti dulu); migrasi 0019 mengganti `visits.bast_photo` jadi `bast_photos text[]` (foto lama ikut pindah; downgrade menyimpan foto pertama). Tanpa foto tetap form manual. Tidak dikirim ke cloud.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`; alasan 2 huruf: STATUS.md, SPEC-DATA.md, SPEC-SYNC-BPT.md, OPEN_QUESTIONS.md; foto BAST banyak: FLOW-GATE.md, SPEC-DATA.md (`visits`), DEVELOPMENT.md (`PhotoCapture`).
+
+**2. Tests**
+
+| Check                                                                     | Result                                                                                                                                                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                                                    | pass: 724 passed, 11 skipped (sesudah suara SOP lebih awal)                                                                                              |
+| `uv run mypy .` (edge)                                                    | pass                                                                                                                                                     |
+| `uv run ruff check .`                                                     | pass                                                                                                                                                     |
+| `pnpm run typecheck`, `pnpm run lint`                                     | pass                                                                                                                                                     |
+| `make test-web-db`                                                        | pass: 146 (termasuk urutan Terlama di logbook)                                                                                                           |
+| `playwright test logbook dokumen-gate --workers=1` (E2E_DB=1)             | pass: 3 (urutan Logbook, garis kolom Alasan sama dengan kolom Nomor)                                                                                     |
+| `pnpm exec vitest run`                                                    | 466 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (DNS jaringan lokal; `packages/core` tidak disentuh)                                              |
+| `playwright test tablet setelan-gate dokumen-gate --workers=1` (E2E_DB=1) | pass: 8 (termasuk tes baru lajur keluar tanpa plat); paralel: `setelan-gate` kadang gagal karena desktop dan mobile mengubah saklar yang sama di satu DB |
+| `playwright test --workers=1` (E2E_DB=1, semua spec, sesudah gabung)      | pass: 59                                                                                                                                                 |
+
+**3. Needed from you**
+
+- [ ] Tes di gate asli: keluar dengan tag saja, dan tanpa tag (plat diketik, izinkan dengan alasan).
+- [ ] Tes suara di tablet (alur SOP): centang APD langsung "APD lengkap"; Manager konfirmasi fasilitas langsung "Fasilitas bongkar siap"; Buka palang tidak mengulang keduanya.
+
+**4. Next**
+
+- Pasang di pc-spbe-01 setelah disetujui.
+
+**Decisions**
+
+- Abel 2026-12-17: gate keluar cukup RFID secara bawaan; cek plat di gate keluar jadi saklar, mati bawaan.
+
+## 2026-12-17 · edge+web · Perbaikan alur SOP dari uji tablet (branch fix/sop-tablet-uji)
+
+**1. Result**
+
+- PIN atasan salah dijawab 403 `WRONG_PIN` (dulu 401, yang dibaca tablet sebagai sesi habis lalu logout); batas salah PIN tetap.
+- Baris APD dan Fasilitas siap langsung tercentang tiap aksi (edge membaca ulang saklar fasilitas tiap langkah sebelum palang).
+- Kode petugas boleh diketik sendiri saat tambah (kosong: otomatis), unik (409 `STAFF_CODE_TAKEN`).
+- Isian kode atasan: tombol nama petugas per peran + cari (`GET /api/sop/staff?role=`); tombol Selesai demo bila lajur tanpa sensor loop (`loop_sensor`).
+- `Notice`: gagal dan sukses jadi satu modal di tengah, latar blur; gagal sampai ditutup, sukses tertutup sendiri 3 detik. Dialog SOP, BAST dan bon di `FormDialog`/`InfoDialog`; form BAST terbuka sendiri sekali per kunjungan; foto BAST Ulangi / Pakai foto ini (`PhotoCapture`).
+- Tombol Sekarang di semua isian tanggal (`DateInput`, `DateTimeInput` baru); panah dropdown berjarak sama dengan kiri; menu samping terbuka mengunci gulir halaman; tidak ada halaman yang bisa digeser ke samping.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md, DEVELOPMENT.md, STATUS.md.
+
+**2. Tests**
+
+| Check                              | Result                                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `make lint typecheck`              | pass                                                                               |
+| `make test`                        | 463 pass, 1 fail: ssrf.test.ts (gagal juga di origin/dev, jaringan Mac ini)        |
+| `make test-web-db`                 | pass: 145                                                                          |
+| `make test-edge`                   | pass: 709                                                                          |
+| `make e2e`                         | 57 pass, 1 fail: swipe.spec.ts (gagal 1 dari 5 juga di origin/dev)                 |
+| Screenshot tablet 533x837, 893x477 | dialog atasan, PIN salah (tetap login), BAST otomatis, foto, bon, menu: overflow 0 |
+
+**3. Needed from you**
+
+- [ ] Tes di tablet asli: PIN atasan benar dan salah, centang APD/Fasilitas, BAST otomatis, foto, tombol Sekarang, Selesai.
+
+**4. Next**
+
+- Pasang di pc-spbe-01 setelah disetujui.
+
+## 2026-12-17 · edge+web · Suara APD lengkap dan fasilitas siap (branch feat/suara-apd-fasilitas)
+
+**1. Result**
+
+- Dua klip baru, `apd_lengkap` dan `fasilitas_bongkar_siap` (wav di `edge/spbe_edge/assets/suara/`), dua saklar `voice_apd` dan `voice_facility` (nyala bawaan) di Setelan Gate.
+- `apd_lengkap`: checklist lajur IN disimpan dengan APD benar (juga bila segel gagal; APD salah: diam). `fasilitas_bongkar_siap`: skid tank dengan `facility_check`, saat checklist lolos dan fasilitas siap, atau saat Manager menandai siap selagi `FACILITY_WAIT`; urutan `apd_lengkap`, `fasilitas_bongkar_siap`, `gerbang_terbuka`. Sekali per attempt; izinkan dari wait tidak bersuara.
+- Tombol "Tes suara" di panel Keluaran suara (Setelan Gate): klip dari dropdown diputar di tablet, speaker gate (`POST /speaker/test`) atau keduanya.
+- Migrasi 0017 (bukan 0016: nomor itu sudah dipakai alur SOP): melebarkan `ck_gate_settings_key` dan mengisi dua saklar hidup; downgrade menghapus dua baris itu dan memulihkan constraint 0016.
+- Batas klip basi di antrean (tablet dan speaker gate) naik dari 15 s ke 20 s: satu truk kini bisa sampai 8 klip.
+- Docs: SPEC-EDGE.md (§4.5, daftar saklar), SPEC-DATA.md (`gate_settings`), FLOW-GATE.md, STATUS.md, DEVELOPMENT.md, TODO.md (T-73), deploy/pc-spbe/README.md, skill `setup-pc-spbe`, spec desain suara gate.
+
+**2. Tests**
+
+| Check                                 | Result                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `make -k check` (Node 26.12.1)        | pass: 463 tests                                                          |
+| `make test-edge` (ruff, mypy, pytest) | pass: 721 passed, 2 skipped                                              |
+| `make test-web-db`                    | pass: 142 passed                                                         |
+| `make e2e`                            | 56 passed, 2 flaky (setelan-gate, swipe), lulus 8/8 dengan `--workers=1` |
+| Simulasi browser (speaker sim)        | pass                                                                     |
+
+**3. Needed from you**
+
+- [ ] Dengar kedua klip lewat tombol "Tes suara" di tablet dan speaker USB pc-spbe-01 (T-73).
+
+**4. Next**
+
+- Pasang di pc-spbe-01 (migrasi 0017) lalu tes T-73.
+
+**Decisions**
+
+- Migrasi bernomor 0017, karena 0016 sudah milik alur SOP.
+- `apd_lengkap` disuarakan juga saat segel gagal: itu hasil APD sendiri, dan layar menunjukkan penolakannya.
+
+## 2026-12-17 · edge+web · Alur gate SOP-OPS-002 (branch feat/alur-sop)
+
+**1. Result**
+
+- Migrasi 0016: role Kepala Regu (KR) dan Petugas Administrasi (PA), Supervisor tampil "Manager SPBE", `users.extra_roles`, 5 saklar SOP + `facility_ready`, kendaraan/flow `OWNER`, kolom SOP di `visits`, tabel `nonconformities`.
+- Edge: HOLD hanya dijawab Manager (`manager_hold`), `FACILITY_WAIT`, `CREW_SUBSTITUTE`, keluar SOP (BAST / verifikasi, hitung, GI), checklist di snapshot, basis palang, bon 80 mm ESC/POS ke printer USB.
+- Web: `/api/sop/*` dengan kode + PIN per aksi, checklist di tablet, dialog PIN Manager, BAST foto/manual, bon, saklar di Setelan Gate, peran tambahan di Petugas.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md §4.6, SPEC-DATA.md, DEVELOPMENT.md, STATUS.md, TODO.md (T-74), OPEN_QUESTIONS.md (#24-#26).
+
+**2. Tests**
+
+| Check                       | Result                                                                    |
+| --------------------------- | ------------------------------------------------------------------------- |
+| edge `uv run pytest -q`     | pass: 708                                                                 |
+| `make test-web-db`          | pass: 141                                                                 |
+| `make e2e`                  | 56 passed, 2 failed: swipe (flaky, lulus di run sebelumnya, tidak diubah) |
+| `make check` (minus `test`) | pass; `make test`: 1 fail di packages/core ssrf.test.ts (tidak diubah)    |
+
+**3. Needed from you**
+
+- [ ] T-74: tes di tablet dengan saklar SOP nyala, printer bon USB.
+
+**4. Next**
+
+- Kirim field SOP ke cloud setelah bpt + agen-lokasi siap (OQ #24).
+
 ## 2026-12-16 · e2e · Edge palsu untuk e2e, spec dokumen-gate (PR #54)
 
 **1. Result**
@@ -44,6 +271,377 @@ Newest first. Every entry follows this format:
 | ----------------- | -------- |
 | `make e2e` 3 kali | pass: 51 |
 | CI PR #54         | pass     |
+
+## 2026-12-16 · edge+web · Suara gate (PR #85, branch feat/suara-gate)
+
+**1. Result**
+
+- Klip Indonesia saat RFID, plat, dokumen, Face ID lolos atau gagal, dan palang terbuka/tertutup: edge mengisi snapshot `voice` (plus `voice_epoch`, `audio_output`); tablet memutar lewat `apps/web/src/lib/voice-player.ts` (tombol "Aktifkan suara" bila browser menolak), mini PC lewat `edge/spbe_edge/devices/speaker.py` (`speaker` di config edge, bawaan mati).
+- Migrasi 0015: saklar `voice_*` (nyala bawaan) dan tabel `audio_output`; /api/audio-output; Setelan Gate grup Suara dan Keluaran suara. Installer: `alsa-utils`, grup audio.
+- Docs: SPEC-EDGE.md, SPEC-DATA.md, FLOW-GATE.md, STATUS.md, DEVELOPMENT.md, README.md, TODO.md, deploy/pc-spbe/README.md, setup-pc-spbe skill, .claude/README.md.
+
+**2. Tests**
+
+| Check                          | Result                                          |
+| ------------------------------ | ----------------------------------------------- |
+| `make check` (Node 26.12.1)    | pass                                            |
+| `make test-edge`               | pass: 678 passed, 11 skipped                    |
+| `make test-web-db`, `make e2e` | pass: 134; 56 (swipe flaky, lulus saat diulang) |
+| Simulasi browser, 11 skenario  | pass                                            |
+
+**3. Needed from you**
+
+- [ ] T-73: tes suara di tablet asli dan speaker USB di pc-spbe-01.
+
+**4. Next**
+
+- Klip lewat Azure Speech resmi sebelum rollout (lisensi edge-tts belum jelas).
+
+## 2026-12-16 · edge+web · Tag truk yang masih di dalam: tampil dan bisa dibatalkan (PR #83, #84)
+
+**1. Result**
+
+- Lajur IN: tag kendaraan dengan kunjungan IN_SITE tetap tidak memulai lintasan, tapi snapshot membawa `inside {visit_id, plate, gate_in_at}` 30 detik dan tablet menampilkannya (`apps/web/src/app/gate/_parts/inside-box.tsx`).
+- `POST /api/lanes/{lane}/cancel-visit {visit_id, reason}`: kunjungan CANCELLED + flag CANCELLED_AT_GATE, `gate_events` OVERRIDE `cancel_visit`; visit_id harus yang sedang tampil (409 bila tag lain terbaca di antaranya). Dokumen tidak diturunkan (kontrak 4.8).
+- Docs: SPEC-EDGE.md, SPEC-DATA.md, STATUS.md, FLOW-GATE.md, PROGRESS.md.
+
+**2. Tests**
+
+| Check                                      | Result                                                        |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`              | pass: 650 passed, 11 skipped (PR #83)                         |
+| `uv run pytest -q tests/test_api_lanes.py` | pass: 32 passed (PR #84)                                      |
+| `pnpm run typecheck`, `make web-build`     | pass                                                          |
+| `pnpm exec vitest run`                     | 1 fail: `packages/core` ssrf.test.ts, sama di dev (DNS lokal) |
+
+**3. Needed from you**
+
+- [ ] Tes di tablet: tag truk yang masih di dalam, Batalkan kunjungan, tag lagi.
+
+**4. Next**
+
+- Tampilkan kunjungan yang masih di dalam di halaman Proses dengan tombol yang sama.
+
+## 2026-12-16 · web · Tombol "Tarik sekarang" dan daftar Dokumen refresh sendiri (branch feat/tarik-sekarang)
+
+**1. Result**
+
+- Halaman Dokumen: tombol "Tarik sekarang" di samping "Data dokumen terakhir diperbarui": agen-lokasi menarik SPA/LO dari cloud saat itu juga (dulu tunggu putaran berikutnya, sampai 60 detik).
+- Daftar Dokumen dan jam tarik terakhir dibaca ulang sendiri tiap 5 detik (baca lokal saja, cloud tidak ditanya); dulu cuma saat halaman dibuka.
+- Route `POST /api/documents/pull`, cukup fitur `dokumen` VIEW (field baru `refresh` di `apps/web/src/lib/features.ts`). Butuh agen-lokasi dengan `POST /v1/agent/dokumen/tarik`; agen lama menjawab 404, tampil sebagai `AGEN_DOWN`.
+- Docs: ARCHITECTURE.md (downlink dokumen), SPEC-EDGE.md (route), PROGRESS.md.
+
+**2. Tests**
+
+| Check                  | Result                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`            | pass                                                                                                                        |
+| `pnpm typecheck`       | pass                                                                                                                        |
+| `pnpm exec vitest run` | 439 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind ke loopback, gagal juga tanpa perubahan ini (lingkungan Mac) |
+| Tablet di PC SPBE      | belum dites                                                                                                                 |
+
+**3. Needed from you**
+
+- [ ] Tes di tablet setelah PC SPBE di-update (spbe-gate + agen-lokasi).
+
+**4. Next**
+
+- Update pc-spbe-01 dengan installer baru.
+
+## 2026-12-16 · web · Buka aplikasi dan masuk langsung ke Gate (branch feat/mulai-di-gate)
+
+**1. Result**
+
+- Alamat /mulai (tanpa halaman): proxy mengalihkan ke Gate (/gate-langsung), Gate demo (/gate) selama saklar `live_gate` mati, atau Face ID (/) bila role tanpa gate (`startPage`).
+- Login tanpa `next` dan `start_url` PWA ke /mulai; / dan /mulai tanpa sesi ke /login tanpa `next` (dulu /login?next=%2F, jadi masuk kembali ke Face ID).
+- Docs: SPEC-EDGE.md (Auth), STATUS.md.
+
+**2. Tests**
+
+| Check                                                                                             | Result   |
+| ------------------------------------------------------------------------------------------------- | -------- |
+| `vitest run apps/web/src/server/access.test.ts`                                                   | pass: 17 |
+| `vitest --config vitest.int.config.ts apps/web/src/server/auth-gate.int.test.ts` (Postgres lokal) | pass: 4  |
+| `pnpm typecheck`, `eslint`                                                                        | pass     |
+
+**3. Needed from you**
+
+- [ ] Di tablet: buka ulang aplikasi terpasang (PWA). Chrome memperbarui `start_url` sendiri setelah beberapa waktu; kalau masih ke Face ID, pasang ulang aplikasinya.
+
+**4. Next**
+
+- Pasang di pc-spbe-01 bersama perbaikan installer berikutnya.
+
+## 2026-12-16 · web, edge · Palang 1 / Palang 2, satu baris per portal (branch feat/palang-1-2)
+
+**1. Result**
+
+- Label kiri/kanan jadi Palang 1 / Palang 2 di mana pun orang membacanya (kiri truk masuk = kanan truk keluar): tab Palang "Palang 1 naik/turun, Palang 2 naik/turun", Setelan Gate "Dua-duanya / Palang 1 saja / Palang 2 saja". Nilai tersimpan tetap `both`/`left`/`right`.
+- Tab Palang: lajur dengan modul dan relay naik/turun sama (IN-1, OUT-1) tampil satu baris "Gate 1 (masuk & keluar)"; tombolnya memakai lajur pertama (`portals`, `portalNumber` di `apps/web/src/lib/barrier.ts`).
+- `io_check --which 1|2|keduanya`; `kiri`/`kanan` tetap diterima.
+- Docs: SPEC-EDGE.md, FLOW-GATE.md, STATUS.md, deploy/pc-spbe/README.md, edge/config.example.yaml.
+
+**2. Tests**
+
+| Check                                                                                 | Result                                                                                                          |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `.venv/bin/python -m pytest -q tests/test_io_esp32.py tests/test_io_modbus.py` (edge) | pass: 16                                                                                                        |
+| `pnpm typecheck`, `eslint` pada berkas yang berubah                                   | pass                                                                                                            |
+| `pnpm test`                                                                           | 432 pass, 1 gagal: `packages/core/src/http/ssrf.test.ts` (DNS rebinding, jaringan lokal; berkas tidak disentuh) |
+
+**3. Needed from you**
+
+- [ ] Pasang installer baru di pc-spbe-01, lalu cek tab Palang dan Setelan Gate di tablet.
+
+**4. Next**
+
+- Tes tombol fisik Palang 1/2 naik dan turun.
+
+## 2026-12-16 · edge · Palang turun: relay naik dan turun, dua portal bersama IN dan OUT (branch feat/palang-turun)
+
+**1. Result**
+
+- Config `io.close_coils` ([kiri, kanan], relay turun): sepanjang `barrier_coils`, beda semua. IN dan OUT boleh berbagi portal hanya bila `(module, barrier_coils, close_coils)` persis sama; relay lain yang dipakai dua lajur tetap ditolak.
+- `LaneIo.close(which)` mem-pulse relay turun pilihan; lajur tanpa loop (relay USB/ESP32) tidak lagi menolak `close` dengan `IO_UNREACHABLE` (bug). Tanpa `close_coils`: tetap `set_coil` off.
+- Kendaraan yang dibukakan palang lalu lewat (state PASSING) menurunkan palang (barrier/cmd `close`, reason `LEFT`); mundur sebelum palang dibuka tidak menurunkan apa pun.
+- `POST /io/barriers/{lane}/close?which=` (409 `NO_CLOSE_RELAY` bila lajur tanpa relay turun); `io_check --close LAJUR`; ringkasan `deploy/pc-spbe/pasang.sh` menulis `relay naik 1+3, turun 2+4`.
+- Docs: SPEC-EDGE.md, FLOW-GATE.md, STATUS.md, DEVELOPMENT.md, deploy/pc-spbe/README.md, edge/config.example.yaml.
+
+**2. Tests**
+
+| Check                               | Result                         |
+| ----------------------------------- | ------------------------------ |
+| `cd edge && uv run pytest -q`       | pass: 623                      |
+| `uv run mypy`                       | pass                           |
+| `uv run ruff check`, `ruff format`  | pass                           |
+| `make check-docs`, `check-comments` | pass                           |
+| Relay ESP32 asli di gate            | belum dites: butuh papan Vicki |
+
+**3. Needed from you**
+
+- [ ] Web: regex fitur `palang` di `apps/web/src/lib/features.ts` ikut `close`, lalu tombol turun di tab Palang.
+- [ ] Tes di PC SPBE dengan papan ESP32 Vicki: `io_check --open IN-1` lalu `--close IN-1`.
+
+**4. Next**
+
+- Config PC: kedua lajur `barrier_coils: [1, 3]`, `close_coils: [2, 4]`.
+
+## 2026-12-16 · deploy · PC SPBE: jaringan tahan ganti modem, kunci dari orang iseng, pencari alat (branch feat/kunci-pc-spbe, T-69)
+
+**1. Result**
+
+- `deploy/pc-spbe/jaringan.sh` (installer): 10.43.0.1 for the devices on the LAN port beside the modem's DHCP (networkd drop-in), the tablet hotspot `SPBE-GATE-<kode>` 10.42.0.1 (hostapd, `ap_isolate`, DHCP + NAT, `spbe-hotspot-fw` keeps the tablet off the client's and the devices' networks). Topology: modem -> one cable -> switch with the PC and all devices; nothing to set in the modem.
+- `deploy/pc-spbe/kunci.sh` (installer): ufw by address (gate 8443/8009 from the hotspot only, SSH `limit`), strict `rp_filter`, SSH root off and passwords off once a key exists, power key and Ctrl+Alt+Del ignored, GRUB password with unrestricted normal entries and no recovery entries.
+- `deploy/pc-spbe/tls.sh` always names 10.42.0.1; `spbe-web` listens on 127.0.0.1 only; `deploy/pc-spbe/cek.sh` checks device network, hotspot, firewall, SSH, GRUB, and with a hotspot only 10.42.0.1 in the certificate.
+- Edge device finder (`edge/spbe_edge/devices/finder.py`): learns each RFID reader's, plate camera's and Modbus module's MAC; one unreachable for 30 s is looked for by MAC on the PC's networks (UDP sweep, one a minute) and followed (DB host, or an override for config.yaml's modules). Two real-Linux bugs fixed after the VM test: `ip -j -4` drops `link_type`, one socket's buffer filled after a few hundred silent addresses.
+- Docs: deploy/pc-spbe/README.md ("Network", "Locked down"), docs/SPEC-EDGE.md (pencari perangkat), skill setup-pc-spbe, TODO T-69.
+
+**2. Tests**
+
+| Check                                                                              | Result                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `shellcheck deploy/pc-spbe/*.sh`                                                   | pass                                                                                                                                                               |
+| `make test-edge`                                                                   | pass: 566 passed, 11 skipped                                                                                                                                       |
+| VM pc-spbe-paket with a virtual Wi-Fi (`mac80211_hwsim`), a fake tablet in a netns | pass: DHCP 10.42.0.195, gate https 307, CA page 200, internet and DNS, 8010 / client LAN / devices refused, no tablet packet out of the LAN port, LAN refused 8443 |
+| VM reboot                                                                          | pass: firewall, rp_filter, device address, hotspot, GRUB boot unattended                                                                                           |
+| Finder on the VM's real network                                                    | pass: learnt the tablet's MAC, found it after it moved .195 -> .90                                                                                                 |
+| Spoofed 10.42.x from the client LAN                                                | not tested: no second host on the VM's LAN; `rp_filter` 1 checked on every card                                                                                    |
+| Real mini PC (pc-spbe-01)                                                          | not tested                                                                                                                                                         |
+
+**3. Needed from you**
+
+- [ ] Before installing on pc-spbe-01: add the office Windows laptop's SSH key, and wait for PR #66 (esp32_http, two barriers): this branch alone does not know `esp32_http`.
+- [ ] At the office: set cameras and readers to 10.43.0.x without gateway and change their admin passwords.
+
+**4. Next**
+
+- BIOS password + USB boot off, LUKS with TPM: per-PC steps in the install template.
+- esp32_http relay into the finder once PR #66 is merged.
+
+## 2026-12-16 · web · Gestur geser: kembali dan maju di riwayat (branch feat/gestur-geser)
+
+**1. Result**
+
+- Geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju (hanya kalau sebelumnya kembali); panah kecil menunjukkan arah.
+- Tidak jalan dari field, canvas (tanda tangan), video, kamera (`Viewer`, `data-no-swipe`), tabel yang bisa digeser, saat dialog/popover/drawer terbuka, atau dari 24 px tepi layar (gestur back Android).
+- Tidak pernah keluar dari app (Navigation API canGoBack/canGoForward).
+- Docs: DEVELOPMENT.md (Web), STATUS.md.
+
+**2. Tests**
+
+| Check                                                    | Result                                                                                       |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm exec vitest run apps/web/src/lib/swipe.test.ts`    | pass: 6 tests                                                                                |
+| `make check`                                             | fail: hanya `packages/core/src/http/ssrf.test.ts` "rebinds to loopback" (sudah gagal di dev) |
+| `E2E_WEB_PORT=3141 pnpm exec playwright test` (tanpa DB) | pass: 26 tests, termasuk `e2e/swipe.spec.ts`                                                 |
+| Geser di tablet Tab A11 asli                             | belum dites                                                                                  |
+
+**3. Needs from you**
+
+- [ ] Coba geser di tablet (PWA terpasang), termasuk di halaman Gate dan form tanda tangan.
+
+**4. Next**
+
+- Kalau nanti ada form panjang, tambah penjaga "perubahan belum disimpan" dan hormati di gestur.
+
+## 2026-12-16 · edge+web · Pesan gangguan perangkat tanpa teks teknis (branch feat/pesan-galat-perangkat)
+
+**1. Result**
+
+- Edge: `edge/spbe_edge/devices/fault.py` memetakan exception perangkat ke kode `DISCONNECTED|UNREACHABLE|TIMEOUT|FAILED`; reader RFID (GET /rfid/readers, field `error`) dan `RELAY_FAILED` (`fault`) mengirim kode itu, bukan teks exception; teks asli hanya di log edge.
+- Web: `apps/web/src/lib/device-fault.ts` + useReasonText().fault jadi satu peta kode ke teks (`faults` di messages): "RFID terputus", "Palang tidak merespons. Coba lagi."; kode tak dikenal jadi "... terganggu".
+- Teks teknis diganti: `PROCESS_DOWN`/`unreachable` "Server tidak terhubung. Coba lagi.", `unknown` "Terjadi gangguan. Coba lagi.", `CAMERA_NEEDS_HTTPS`, `NO_ANPR_MODELS`, `TEMPLATE_KEY_MISMATCH`, `NO_LANE` tanpa URL, nama env atau perintah.
+- Docs: SPEC-EDGE (GET /rfid/readers, POST /io/barriers/{lane}/open), OPEN_QUESTIONS #19.
+
+**2. Tests**
+
+| Check                                                                                | Result                                                                                 |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `make test-edge`                                                                     | pass: 600 passed, 11 skipped                                                           |
+| `make check`                                                                         | fail: 416/417, hanya `packages/core/src/http/ssrf.test.ts` rebind (sudah gagal di dev) |
+| `make dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                                   |
+| Cabut reader RFID / relay palang sungguhan                                           | belum dites: tidak ada perangkat di mesin ini                                          |
+
+**3. Needed from you**
+
+- [ ] Cabut kabel reader RFID dan relay palang di PC SPBE, pastikan tablet menampilkan teks baru.
+
+**4. Next**
+
+- Putuskan OPEN_QUESTIONS #19 (`giveId`, `AGEN_DOWN` masih "tim nexio").
+
+## 2026-12-16 · web, edge · Detail dokumen dalam modal, modal seragam (branch feat/detail-dokumen-modal)
+
+**1. Result**
+
+- Daftar dokumen ringkas (Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status); klik baris membuka detail semua kolom dengan Riwayat, Batalkan, Ubah. Menu ⋯ tetap (ditambah "Lihat detail").
+- Sorotan biru terbelah saat baris disentuh hilang: hover hanya untuk mouse, baris yang ditekan berwarna sesaat (kartu utuh di layar sempit).
+- Semua modal: kepala judul + X (`DialogHead`), `InfoDialog` untuk detail/riwayat, kosong = `DialogEmpty`, satu tombol tidak melebar penuh, isi panjang bergulir.
+- Riwayat: "Jumlah: 0" tampil "Tanpa jumlah"; checklist truk agen tidak menanyakan jumlah tabung untuk LO tanpa jumlah (edge `cargo_asked`).
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-DATA.md.
+
+**2. Tests**
+
+| Check              | Result                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| `make check`       | fail: 1, tes ssrf rebind (sudah gagal di dev), sisanya pass |
+| `make test-web-db` | pass: 128                                                   |
+| `make test-edge`   | pass: 587                                                   |
+| `make e2e`         | pass: 53                                                    |
+
+**3. Needed from you**
+
+- Coba di tablet: sentuh baris dokumen, modal detail, Riwayat.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-16 · edge, web · Dokumen SPA/LO tanpa jumlah (branch feat/dokumen-tanpa-jumlah)
+
+**1. Result**
+
+- qty 0 pada dokumen = "tanpa jumlah": tarikan cloud tetap diterima, lajur OUT tidak memberi `QTY_MISMATCH`, GR/GI tanpa `qty_document`/`variance`, skid tank tanpa angka tidak membuat GR 0 kg.
+- Web: tampil "Tanpa jumlah" (detail gate, daftar dokumen), label checklist/keluar tanpa angka LO/SPA; form buat/ubah dokumen boleh kosong (disimpan 0).
+- Docs: SPEC-DATA, SPEC-EDGE §4.2, SPEC-SYNC-BPT.
+
+**2. Tests**
+
+| Check                  | Result                                           |
+| ---------------------- | ------------------------------------------------ |
+| `make test-edge`       | pass: 574 passed, 11 skipped                     |
+| `make test-web-db`     | pass: 128                                        |
+| `make test`            | fail: 1, tes ssrf rebind (tidak disentuh, lokal) |
+| `make web-build`, lint | pass                                             |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Cloud bpt menerima qty 0 di spbe.kirim sebelum dokumen tanpa jumlah dibuat di gate.
+
+## 2026-12-16 · edge+web · Palang ganda: dua palang per lajur, dibuka per jenis kendaraan (branch feat/palang-ganda)
+
+**1. Result**
+
+- Config lajur `io.barrier_coils: [kiri, kanan]` (1 atau 2 relay; `barrier_coil` lama tetap diterima); satu relay tidak boleh dipakai dua lajur.
+- Tabel `barrier_rules` (migrasi 0014): per jenis kendaraan Keduanya / Kiri saja / Kanan saja, diatur di Developer > Setelan Gate (API GET/PUT /api/barrier-rules, audit `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya.
+- Edge: field `which` di BarrierCmd, controller memilih dari aturan saat palang dibuka (IN dan OUT), `LaneIo` memulse relay terpilih bersamaan.
+- Tab Palang: Buka kiri / Buka kanan / Buka keduanya (`?which=`), 409 `NO_SUCH_BARRIER`; `io_check --open LAJUR --which kiri|kanan|keduanya`.
+- Docs: STATUS.md, SPEC-EDGE.md, SPEC-DATA.md, FLOW-GATE.md, deploy/pc-spbe/README.md.
+
+**2. Tests**
+
+| Check                                        | Result           |
+| -------------------------------------------- | ---------------- |
+| `uv run pytest -q` (edge)                    | pass: 599 passed |
+| `uv run mypy`, `uv run ruff check`           | pass             |
+| `pnpm run lint`, typecheck, prettier         | pass             |
+| `make test-web-db`                           | pass: 128 tests  |
+| Dua palang asli di PC SPBE, layar di browser | belum dites      |
+
+**3. Needs from you**
+
+- [ ] Pasang di pc-spbe-01, isi `barrier_coils`, tes per jenis kendaraan.
+
+**4. Next**
+
+- Tes lintasan OUT dengan dua palang (controller teruji di lajur IN).
+
+## 2026-12-16 · edge · Driver relay USB HID dan ESP32 WiFi untuk palang (branch feat/io-usb-hid)
+
+**1. Result**
+
+- `driver: usb_hid` (`edge/spbe_edge/devices/io_usb.py`): papan relay USB HID 16c0:05df (Vicki) membuka palang dengan pulse `barrier_pulse_ms` (500 ms) lewat Linux hidraw; channel dari 1; tanpa input, jadi loop tetap datang/lewat dari tablet.
+- `driver: esp32_http` (`edge/spbe_edge/devices/io_esp32.py`): papan relay ESP32 Vicki lewat WiFi, `POST /cmd` form `c=pulse <relay> <ms>` (ESP32 sendiri yang mematikan relay), kunci opsional di header `X-Key` dari env var `key_env`, status ditanya tiap 5 s; tab Palang menampilkan relay 1-4.
+- `LaneIo(watch_loop=False)` untuk lajur di usb_hid dan esp32_http; GET /api/health dan `io_check --open` ikut usb_hid dan esp32_http.
+- `deploy/pc-spbe/install.sh` menulis udev rule 70-spbe-relay-usb.rules supaya `spbegate` boleh memakai relay.
+- Developer > Perangkat, tab Palang (fitur `palang`, Developer saja): relay tiap lajur, statusnya, dan tombol Buka palang (pulse 500 ms tanpa cek truk; `GET /api/io/barriers`, `POST /api/io/barriers/{lane}/open`, dicatat di log edge dengan id petugas).
+- Docs: deploy/pc-spbe/README.md, SPEC-EDGE.md, STATUS.md, DEVELOPMENT.md, TASKS.md, TODO.md, config.example.yaml.
+
+**2. Tests**
+
+| Check                                                | Result                                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| `uv run pytest -q` (edge)                            | pass: 472 passed, 11 skipped                                                |
+| `uv run mypy`, `uv run ruff check`                   | pass                                                                        |
+| `pnpm run lint`, `pnpm --dir apps/web run typecheck` | pass                                                                        |
+| `pnpm exec vitest run`                               | 396 pass, 1 gagal: ssrf.test.ts (DNS lokal, gagal juga tanpa perubahan ini) |
+| Tab Palang di browser, papan relay asli di PC SPBE   | belum dites                                                                 |
+
+**3. Needs from you**
+
+- [ ] Colok relay ke PC SPBE, isi config, jalankan `io_check --open IN-1`.
+- [ ] Vicki: upload perintah pulse, tambah API key (header `X-Key`), kunci IP ESP32.
+
+**4. Next**
+
+- Pilihan "Relay USB" di menu `deploy/pc-spbe/pasang.sh` kalau relay ini dipakai di lapangan.
+
+## 2026-12-16 · web · Baris kamera Gate, kartu driver cocok, dropdown kosong (PR #63, #64, T-67)
+
+**1. Result**
+
+- Gate: preview kamera plat, foto plat dan foto wajah dalam satu baris; setelah wajah cocok dan 3 detik, kamera wajah diganti kartu "Face ID driver cocok" dengan `Nama [KODE]` (pesan gate crewLine).
+- T-67 selesai: perusahaan kosong di form Kendaraan dan Daftar wajah menawarkan "Buat baru" (modal, jenis terisi, `CompanySelect`); Dokumen dan Tag RFID yang kosong memberi tautan ke halamannya (`EmptyHint`); `FormDialog` tidak lagi meneruskan submit ke form luar.
+- Docs: TODO T-67, STATUS, DEVELOPMENT, FLOW-GATE, PROGRESS.
+
+**2. Tests**
+
+| Cek                                                                                                      | Hasil          |
+| -------------------------------------------------------------------------------------------------------- | -------------- |
+| `pnpm lint`, `pnpm --filter web typecheck`, vitest web                                                   | pass: 228 test |
+| CI e2e (tes baru di `e2e/kendaraan.spec.ts`: perusahaan dibuat di modal, form kendaraan tidak tersubmit) | pass           |
+
+**3. Needed from you**
+
+- Tes di tablet: install bundel dev 6ea07ae di mini PC.
+
+**4. Next**
+
+- T-68 Reset mencatat petugas.
 
 ## 2026-12-16 · web · SPA/LO dari cloud: nomor diketik di gate, dokumen manual dengan alasan (branch feat/dokumen-cloud, T-54)
 
@@ -72,6 +670,39 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Merge bersama PR bpt T-54 (pintu `dokumen` dan `cek`).
+
+## 2026-12-16 · web · Identifikasi 1/2, kolom SPA/LO, wajah cocok 3 detik, preview plat menyambung ulang (branch feat/gate-id-face-preview)
+
+**1. Result**
+
+- Langkah Identifikasi: "Identifikasi 1/2" lalu "2/2" sesuai bacaan RFID dan plat yang masuk.
+- SPA/LO: jenis 1/4 lebar, nomor 3/4, Periksa di bawahnya; kursor langsung di kolom nomor begitu identifikasi selesai.
+- Wajah cocok: kamera wajah tetap di atas 3 detik, centang hijau dan bingkai berdenyut, lalu turun (juga bila langsung ke palang).
+- Preview kamera plat suka blank di tablet: stream di PC jalan (39 gambar dalam 8 detik, 5 fps), jadi `Picture` kini menyambung ulang setelah error dan saat layar kembali aktif.
+- Foto bukti plat dan wajah per lintasan (T-66): JPEG terkompres di folder frames PC, 90 hari, tampil di Gate dan Logbook; wajah perlu DPIA sebelum pilot.
+- TODO: T-67 pintasan dropdown kosong (selesai, PR #64), T-68 Reset mencatat petugas.
+- Docs: STATUS.md, TODO.md, PROGRESS.md.
+
+## 2026-12-16 · web+edge · Gate: ceklis RFID dan plat, tombol Reset; error jadi popup; login tidak bergeser; daftar tag ringkas (branch feat/gate-steps-reset-popup)
+
+**1. Result**
+
+- Halaman Gate: di bawah langkah, RFID dan Kamera plat masing-masing dicentang begitu terbaca, jadi kelihatan mana yang belum.
+- Tombol Reset (konfirmasi dulu) mengosongkan lajur yang terpicu tidak sengaja: POST /api/lanes/{lane}/reset di edge, selesai seperti loop kosong dengan alasan RESET.
+- Semua pesan gagal (`Notice` teks) muncul sebagai popup merah di atas layar sampai ditutup, di halaman mana pun dan di dalam dialog (`apps/web/src/components/notice.tsx`).
+- Halaman login tidak bisa di-scroll atau digeser lagi di tablet.
+- Pasang tag RFID: tag di depan reader tampil sebagai daftar ringkas (EPC, antena, RSSI, kapan), tombol Pakai jadi "Dipakai" hijau pada tag yang dipilih.
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, PROGRESS.md.
+
+## 2026-12-16 · web+edge · Login di tengah, preview kamera plat, Gate (demo) dan Gate (branch feat/gate-preview-login-center)
+
+**1. Result**
+
+- Form login di tengah layar (tegak dan miring).
+- Preview kecil kamera plat lajur di halaman Gate, di atas data kendaraan: GET /api/lanes/{lane}/plate.mjpg (edge, 5 fps, tanpa deteksi plat, jadi ringan); stream ditutup saat halaman ditinggal (`Picture`).
+- Nama menu: "Gate langsung" jadi "Gate", Gate simulasi tetap "Gate" dengan badge "demo"; subjudul lajur demo "Lajur IN-1 · demo (simulasi)". Rute tidak berubah.
+- Reader RFID wajib punya minimal 1 antena (form dan server); reader baru langsung terisi Antena 1 di lajur pertama. Tes di mini PC: reader tanpa antena membaca tag tapi gate diam (Abel 2026-12-16).
+- Docs: STATUS.md, FLOW-GATE.md, SPEC-EDGE.md, DEVELOPMENT.md, PROGRESS.md.
 
 ## 2026-12-16 · web+edge · PIN 1 menit, lampu status tetap, Ulangi PIN, tombol mata PIN (branch fix/pin-tunggu-1-menit)
 

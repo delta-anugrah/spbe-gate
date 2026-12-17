@@ -1,86 +1,113 @@
 ---
 name: setup-pc-spbe
-description: Builds the one-file installer, then installs, activates and checks a PC SPBE (the mini PC with spbe-gate and agen-lokasi) and its gate tablet. Use when preparing a PC SPBE for a site, reinstalling or updating one, checking one on site, or testing the tablet camera before a mini PC is there.
+description: Installs a PC SPBE from zero (BIOS, Ubuntu Server, the one-file installer, activation, tablet, check) or reinstalls or updates one, by walking the checklist in deploy/pc-spbe/README.md. Use when preparing a PC SPBE for a site, reinstalling or updating one, checking one on site, or testing the tablet camera before a mini PC is there.
 disable-model-invocation: true
 ---
 
 # Set up a PC SPBE
 
 A PC SPBE is the mini PC at the SPBE: spbe-gate (edge, web, HTTPS for the tablet) and agen-lokasi on one machine. The
-gate tablet is only a browser that opens it over the LAN. The full reference is `deploy/pc-spbe/README.md`; the
-office runbook for activation, labels and site alarms is agen-lokasi's docs/runbook-aktivasi.md. Do not repeat them
-here; follow them when a step needs detail.
+gate tablet is only a browser on the PC's own hotspot. The steps are the checklist **"From zero: the checklist"** at
+the top of `deploy/pc-spbe/README.md` (sections A to G, plus "Reinstalling a PC that already runs"). Walk it in order
+and tick each step with the person at the PC; do not copy it here. The office runbook for activation and alarms is
+agen-lokasi's docs/runbook-aktivasi.md.
 
-## Build the installer
+## What Claude does, what the person does
 
-1. Update both repos: this one at `dev`, agen-lokasi at origin/main (a separate worktree is fine).
-2. From this repo's root (it needs the model edge/models/minifasnet_fused.onnx; run `make models` once):
+- Claude: build the bundle (A3), prepare the reinstall backup commands, read the output of the installer and `spbe-gate cek` and
+  explain each GAGAL line.
+- The person at the PC: BIOS, the Ubuntu installer, every password and PIN (activation code, Developer PIN, Wi-Fi,
+  GRUB, BIOS). Never ask them to paste a password or PIN into chat.
+
+## Build the bundle (checklist A3)
+
+1. This repo at the dev branch (a clean worktree), agen-lokasi with a fresh `git fetch` (the bundle takes its main
+   branch from origin).
+2. From this repo's root, once the model edge/models/minifasnet_fused.onnx exists (`make models`):
    `deploy/pc-spbe/bundle.sh <agen-lokasi checkout> setup-pc-spbe.run`.
-3. Note the version line it prints (`setup-pc-spbe-<sha>`) and the SHA-256.
+3. Give the person the version line (`setup-pc-spbe-<sha>`), the SHA-256 and the file's absolute path.
 
-## Install on the PC
+## SSH after the install
 
-1. Get an activation code just before installing: the cloud's Bengkel page, section PC SPBE, **Tambah PC SPBE**, pick
-   the SPBE, **Buat kode**. It works once, for 30 minutes.
-2. Copy setup-pc-spbe.run to the PC (USB or scp). The PC needs internet during the install.
-3. Run `sudo bash setup-pc-spbe.run` and answer the menus: server (default), lanes, then per lane the
-   IO module ("Belum ada alat (simulasi)" when absent), the plate camera, and the face camera ("Kamera tablet" is the
-   default). Confirm with "Ya, pasang sekarang".
-4. Type the activation code when asked. A wrong or expired code is asked again; get a fresh one from the Bengkel page.
-5. Create the first Developer (name and PIN) when asked. Hand the PIN to the gate team by hand, never in chat.
-   The RFID readers are not asked here: sign in as that Developer and add them on Developer > Perangkat, tab Reader RFID.
-6. Check: `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh`. Every line must say OK. Each GAGAL line says what
-   to do.
-7. In the router, give the PC a fixed address (DHCP reservation): the HTTPS certificate names the PC's address. After
-   an address change run `sudo systemctl restart spbe-tls`, then the check again.
-8. On the Bengkel page the PC shows **Aktif** and a fresh "lapor" within 2 minutes.
+The installer turns SSH passwords off and allows only the keys in `deploy/pc-spbe/ssh-tim.pub`. A machine whose key
+is not in that file (a Mac Claude runs on included) can no longer reach the PC: add its public key to the file in a PR
+and build the bundle again before the install, or work at the PC's keyboard.
 
-## Tablet, once per tablet
+## Update an installed PC (no reinstall)
 
-1. On the tablet (same Wi-Fi), open `http://<PC address>:8009/` and tap **Unduh sertifikat**.
-2. Install it: Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat >
-   Sertifikat CA, then pick spbe-gate-ca.crt.
-3. Open `https://<PC address>:8443/`, sign in, tap **Izinkan** for the camera.
-   Then Chrome menu > **Tambahkan ke layar utama** > **Instal**: the gate opens full screen from its icon. Pin it
-   (Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Sematkan aplikasi).
-4. Walk the flow: **Face ID**, tab Daftar (tick consent, capture), one truck through **Gate** to the barrier, then
-   **Logbook**, in landscape and portrait.
-5. The check cannot see the tablet camera (it always reads OK for a tablet), so step 4 is the camera test: the
-   capture in step 4 must save a face.
-
-## Update an installed PC
-
-1. Build a new setup-pc-spbe.run from `dev` (above).
-2. Run it on the PC. It shows the installed lanes and offers to keep them; an activated PC is not activated again.
-3. Run the check.
+1. Build a new bundle from `dev` (above).
+2. Copy it to the PC (`scp`) and run `spbe-gate update <file.run>` there (older install: `sudo bash <file.run>`). It
+   shows both versions, asks, and over SSH runs inside tmux (`tmux attach -t spbe-gate-update` after a drop). It
+   shows the installed lanes and offers to keep them; an activated PC is not activated again. The PC needs internet
+   while it builds, and the gate is closed about 5 minutes: outside operating hours.
+3. Run the check (`spbe-gate update` ends with it).
 
 ## Test the tablet before a mini PC is there
 
 A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forward to it:
 
-1. Install the bundle in the VM as above (a VM gets its own test code; `printf` the menu answers when there is no
-   terminal, see the README).
-2. Add the Mac's Wi-Fi address to the VM's certificate with a systemd drop-in in
-   /etc/systemd/system/spbe-tls.service.d/mac.conf:
-   `[Service]` then `Environment="TLS_IPS=<VM address> <Mac address> 127.0.0.1"`; then
+1. Install the bundle in the VM (its own test code; `printf` the menu answers when there is no terminal, see the
+   README).
+2. Add the Mac's Wi-Fi address to the VM's certificate with a drop-in
+   /etc/systemd/system/spbe-tls.service.d/mac.conf: `[Service]` then
+   `Environment="TLS_IPS=<VM address> <Mac address> 127.0.0.1"`; then
    `sudo systemctl daemon-reload && sudo systemctl restart spbe-tls`.
-3. On the Mac: `node apps/web/tools/teruskan-port.mjs <VM address>` (forwards ports 8443 and 8009; allow
-   node when macOS asks).
-4. Follow "Tablet, once per tablet" with the Mac's address.
+3. On the Mac: `node apps/web/tools/teruskan-port.mjs <VM address>` (ports 8443 and 8009; allow node when macOS asks).
+4. Checklist F with the Mac's address instead of 10.42.0.1.
 5. When done: stop the forwarder and delete the drop-in. Anyone on that Wi-Fi reaches the VM's login page while it
    runs.
 
 ## Common problems
 
-- The tablet reaches nothing through the Mac: the Mac's Wi-Fi address changed (check `ipconfig getifaddr en0`); put
-  the new one in the drop-in and restart `spbe-tls`.
-- VM clock behind after the Mac slept (agent alarm `jam-salah`): `sudo systemctl restart systemd-timesyncd`.
-- The tablet camera stays black or the browser blocks it: the page is not HTTPS, or the CA is not installed.
+- After a reboot or power cut: every service starts by itself and restarts after a crash (spbe-edge, spbe-web,
+  spbe-tls, agen-lokasi `Restart=always`; PostgreSQL by the installer's drop-in; hostapd `on-failure`). Check with
+  `spbe-gate status`, then `spbe-gate cek`. No internet does not stop the gate: only the sync waits in the queue.
+- The hotspot is hostapd plus systemd-networkd (`deploy/pc-spbe/jaringan.sh`), not NetworkManager: `nmcli` is not
+  installed. Down: `sudo systemctl enable --now hostapd spbe-hotspot-fw && sudo systemctl restart systemd-networkd`.
+- The tablet sees `SPBE-GATE-<kode>` but "gagal mendapatkan IP" (pc-spbe-01, 2026-12-17):
+  - Cause: another .network file in /etc/systemd/network matches the Wi-Fi card ahead of 20-hotspot.network. On
+    pc-spbe-01 it was 10-wifi.network, made when the card was used as a Wi-Fi client without LAN. networkd uses the
+    first file that matches by name, so the card waits for DHCP: `networkctl list` shows it "configuring", with no
+    10.42.0.1 and no DHCP server. hostapd still shows the SSID.
+  - Check: `grep -ls <wifi> /etc/systemd/network/*.network /run/systemd/network/*.network` must list only
+    20-hotspot.network.
+  - Fix: move the other file into root's home (do not delete it), then run
+    `networkctl reload; networkctl reconfigure <wifi>; systemctl restart hostapd`. The card must become
+    "configured" with 10.42.0.1.
+  - Also check that `wpa_supplicant@<wifi>` is not enabled.
+- Never use the hotspot's Wi-Fi card as the PC's internet:
+  - The client mode and the hotspot fight over the card. Ping passes, but HTTPS and DNS fail, and the PC's DHCP
+    server can answer on someone else's network.
+  - An update over Wi-Fi also cuts itself off, because `deploy/pc-spbe/jaringan.sh` puts the hotspot back on that
+    card.
+  - With no LAN cable, use USB tethering from a phone or a USB LAN or Wi-Fi dongle.
+- No hotspot after the install ("NetworkManager aktif" or "tidak ada Wi-Fi"): Ubuntu Desktop or a Wi-Fi joined in
+  the Ubuntu installer. Use Ubuntu Server without Wi-Fi (checklist C1).
+- GAGAL "sertifikat tidak mencakup <LAN address>" after a boot without the LAN cable: `spbe-gate sertifikat`. The
+  tablet on 10.42.0.1 is not affected.
+- Plate camera "tidak ada gambar": `spbe-gate cari-kamera` lists every host with RTSP 554 open on the LAN port (the
+  modem's network and 10.43.0.x); none means power or cable (a Hikvision camera's factory address is 192.168.1.64).
+  Another address: fix it on Perangkat, tab Kamera ANPR.
+- The ESP32 relay is "tidak tersambung": `spbe-gate ip` lists what joined the hotspot; it must be at the config's
+  address (10.42.0.37 on pc-spbe-01). After a reinstall also check the hotspot password was kept (the old
+  hostapd.conf put back, README "Reinstalling a PC that already runs").
+- No voice from the gate speaker with Setelan Gate's output on gate or both: press "Tes suara" (Setelan Gate, panel
+  "Keluaran suara"). "Speaker gate belum diaktifkan": config.yaml needs
+  `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge. Reported as sent but
+  silent: `journalctl -u spbe-edge`; README "Gate speaker".
+- The tablet reaches nothing: with a hotspot the gate opens only there, so the tablet must be on
+  `SPBE-GATE-<kode>`, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again.
+- `spbe-gate cek` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was
+  added; run it again with `sudo`.
 - "Kode aktivasi tidak sah": the code expired, was used, or was made for a PC BPT. Make a new one.
+- The tablet camera stays black: the page is not HTTPS, or the CA is not installed (after a reinstall: the new CA).
+- The tablet reaches nothing through the Mac: the Mac's Wi-Fi address changed (`ipconfig getifaddr en0`); put the
+  new one in the drop-in and restart `spbe-tls`.
+- VM clock behind after the Mac slept (agent alarm `jam-salah`): `sudo systemctl restart systemd-timesyncd`.
 - A face check that should pass fails on the tablet: the tablet camera is RGB only (no infrared), so spoof protection
-  rests on the liveness model; test it with real faces and a phone photo on site.
+  rests on the liveness model; test with real faces and a phone photo on site.
 
 ## Done means
 
-The check prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, and the tablet flow above worked once.
-Quote the check's output in the report.
+`spbe-gate cek` (`deploy/pc-spbe/cek.sh`) prints "Semua cek lulus.", the Bengkel page shows the PC Aktif, the tablet flow (checklist F5) worked once,
+and the person confirmed the BIOS lock (G1) or noted it as left open. Quote its output in the report.

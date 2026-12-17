@@ -8,7 +8,7 @@ import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
-import { useAmount } from "./amount";
+import { useDocAmount } from "./amount";
 import type { Run } from "./run";
 import { failedChecks, notesMissing } from "./steps";
 
@@ -33,12 +33,19 @@ function Check({ name, checked, onChange, label }: CheckProps) {
   );
 }
 
+interface ChecklistFormProps {
+  lane: Lane;
+  laneId: string;
+  run: Run;
+  apd: boolean; // held by the lane panel, so the SOP checklist row ticks with the box
+  onApd: (apd: boolean) => void;
+}
+
 /** The checklist's state and its save; anything not ticked rejects the vehicle, after a confirmation, and a pass with failed checks opens only with a note and after one. */
-function useChecklist(lane: Lane, laneId: string, run: Run) {
+function useChecklist({ lane, laneId, run, apd }: ChecklistFormProps) {
   const t = useTranslations("gate");
   const { hold: holdText } = useReasonText();
   const { confirm, modal } = useModal();
-  const [apd, setApd] = useState(false);
   const [second, setSecond] = useState(false);
   const [notes, setNotes] = useState("");
   const receiving = lane.flow === "RECEIVING";
@@ -71,7 +78,7 @@ function useChecklist(lane: Lane, laneId: string, run: Run) {
     );
   }
 
-  return { apd, setApd, second, setSecond, notes, setNotes, receiving, ok, missing, save, modal };
+  return { second, setSecond, notes, setNotes, receiving, ok, missing, save, modal };
 }
 
 /** The gate keeper's note: optional, but `needed` (red once left empty) when the barrier opens with failed checks. */
@@ -111,12 +118,12 @@ function Notes({
 }
 
 /** The gate keeper's checklist: APD always; with the cargo check on, the seal for a skid tank or the LO's cylinder count for an agent truck. */
-export function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+export function ChecklistForm(props: ChecklistFormProps) {
+  const { lane, apd, onApd } = props;
   const t = useTranslations("gate");
-  const amount = useAmount();
-  const c = useChecklist(lane, laneId, run);
-  const d = lane.document;
-  const cylinders = d ? t("cylindersLo", { amount: amount(d.qty, d.uom) }) : t("cylinders");
+  const c = useChecklist(props);
+  const docAmount = useDocAmount(lane.document);
+  const cylinders = docAmount ? t("cylindersLo", { amount: docAmount }) : t("cylinders");
   return (
     <>
       <form
@@ -125,7 +132,7 @@ export function ChecklistForm({ lane, laneId, run }: { lane: Lane; laneId: strin
           void c.save();
         }}
       >
-        <Check name="apd_ok" checked={c.apd} onChange={c.setApd} label={t("apd")} />
+        <Check name="apd_ok" checked={apd} onChange={onApd} label={t("apd")} />
         {lane.cargo_check && (
           <Check
             name={c.receiving ? "seal_ok" : "qty_ok"}

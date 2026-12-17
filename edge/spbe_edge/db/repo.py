@@ -3,12 +3,17 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, case, func, or_, select
+from sqlalchemy import ColumnElement, case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
+    AUDIO_OUTPUTS,
+    FACILITY_READY,
     GATE_SWITCHES,
+    SOP_SWITCHES,
     AnprCamera,
+    AudioOutput,
+    BarrierRule,
     Crew,
     CrewVehicleLink,
     Document,
@@ -67,6 +72,18 @@ async def anpr_setup(s: AsyncSession) -> list[tuple[str, AnprCamera]]:
         .order_by(AnprCamera.code)
     )
     return [(lane, cam) for lane, cam in rows]
+
+
+async def move_device(
+    s: AsyncSession, table: type[RfidReader] | type[AnprCamera], code: str, old: str, new: str
+) -> None:
+    """The device finder found it at new: only while the row still says old (the page may have
+    changed it meanwhile); updated_by None, as the edge made the change."""
+    await s.execute(
+        update(table)
+        .where(table.code == code, table.host == old, table.deleted_at.is_(None))
+        .values(host=new, updated_by=None)
+    )
 
 
 async def site_by_code(s: AsyncSession, code: str) -> Site | None:
@@ -140,6 +157,20 @@ async def candidate_crews(s: AsyncSession, *, vehicle: Vehicle) -> list[Crew]:
     return list(await s.scalars(q.order_by(Crew.code)))
 
 
+async def linked_crews(s: AsyncSession, vehicle_id: uuid.UUID) -> set[uuid.UUID]:
+    """The crews linked to this truck (crew_vehicle_links); empty: no 1 truck = 1 crew check."""
+    q = select(CrewVehicleLink.crew_id).where(
+        CrewVehicleLink.vehicle_id == vehicle_id, CrewVehicleLink.deleted_at.is_(None)
+    )
+    return set(await s.scalars(q))
+
+
+async def facility_ready(s: AsyncSession) -> bool:
+    """The Manager's facility switch (SOP 6.1.5); never set reads as not ready."""
+    q = select(GateSetting.enabled).where(GateSetting.key == FACILITY_READY)
+    return bool(await s.scalar(q))
+
+
 async def open_visit(s: AsyncSession, vehicle_id: uuid.UUID) -> Visit | None:
     return await s.scalar(
         select(Visit)
@@ -152,4 +183,16 @@ async def open_visit(s: AsyncSession, vehicle_id: uuid.UUID) -> Visit | None:
 async def gate_switches(s: AsyncSession) -> dict[str, bool]:
     """The optional gate checks the Developer switched on; a missing row is off."""
     on = set(await s.scalars(select(GateSetting.key).where(GateSetting.enabled)))
-    return {key: key in on for key in GATE_SWITCHES}
+    return {key: key in on for key in (*GATE_SWITCHES, *SOP_SWITCHES)}
+
+
+async def barrier_rules(s: AsyncSession) -> dict[str, str]:
+    """Which barriers open per vehicle type, as the Developer set them; a missing type is both."""
+    rows = await s.execute(select(BarrierRule.vehicle_type, BarrierRule.barriers))
+    return {vehicle_type: barriers for vehicle_type, barriers in rows}
+
+
+async def audio_output(s: AsyncSession) -> str:
+    """Where the voice clips play: 'tablet', 'gate' or 'both'; no row or a bad value: tablet."""
+    output = await s.scalar(select(AudioOutput.output))
+    return output if output in AUDIO_OUTPUTS else "tablet"

@@ -2,6 +2,7 @@
 
 import asyncio
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -12,8 +13,13 @@ from spbe_edge.clock import Clock, SystemClock
 from spbe_edge.config import Settings
 from spbe_edge.devices.anpr_cameras import AnprCameras
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.finder import Finder
+from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
+from spbe_edge.devices.io_usb import UsbHidRelay
+from spbe_edge.devices.printer import Printer, UsbLpPrinter
 from spbe_edge.devices.rfid_readers import RfidReaders
+from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
@@ -21,6 +27,8 @@ from spbe_edge.vision.face.base import FaceEngine
 from spbe_edge.vision.face.drafts import FaceDrafts
 from spbe_edge.vision.face.guide import Progress
 from spbe_edge.vision.face.preview import FaceSeen
+
+FINDER_STATE = "device-finder.json"  # the learned MACs, beside the evidence photos' folder
 
 
 @dataclass(frozen=True)
@@ -36,16 +44,25 @@ class Services:
     captures: dict[str, Progress] = field(default_factory=dict)  # guided enrollments, by lane
     seen: dict[str, tuple[float, FaceSeen]] = field(default_factory=dict)  # open previews, by lane
     bus: Bus = field(default_factory=Bus)
+    printer: Printer = field(default_factory=UsbLpPrinter)  # the bon printer on USB
     clock: Clock = field(default_factory=SystemClock)
     lanes: dict[str, LaneController] = field(default_factory=dict)  # by lane id, once started
     tasks: list[asyncio.Task[None]] = field(default_factory=list)  # the lanes and their services
-    io: dict[str, ModbusTcpIoModule] = field(default_factory=dict)  # by module id, once started
+    speakers: list[GateSpeaker] = field(default_factory=list)  # one for every lane, once started
+    io: dict[str, ModbusTcpIoModule | UsbHidRelay | Esp32HttpRelay] = field(
+        default_factory=dict
+    )  # by module id, once started
+    finder: Finder = field(init=False)  # finds a device again by its MAC when its IP changed
     rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
     anpr_cameras: AnprCameras = field(init=False)  # the Kamera ANPR page's, run by start_lanes
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "rfid", RfidReaders(self.sessions, self.bus, self.clock))
-        cams = AnprCameras(self.sessions, self.face_key, self.cameras)
+        folder = self.cfg.evidence.dir  # its parent is the edge's data folder on a PC SPBE
+        finder = Finder(Path(folder).parent / FINDER_STATE if folder else None, self.clock)
+        object.__setattr__(self, "finder", finder)
+        readers = RfidReaders(self.sessions, self.bus, self.clock, finder=finder)
+        object.__setattr__(self, "rfid", readers)
+        cams = AnprCameras(self.sessions, self.face_key, self.cameras, finder)
         object.__setattr__(self, "anpr_cameras", cams)
 
 

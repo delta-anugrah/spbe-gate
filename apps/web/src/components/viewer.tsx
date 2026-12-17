@@ -37,7 +37,7 @@ export function Viewer({
   const t = useTranslations("camera");
   const showing = Boolean(media) || src !== null;
   return (
-    <div className={big ? "viewer tall" : "viewer"}>
+    <div className={big ? "viewer tall" : "viewer"} data-no-swipe>
       {media || <Screen src={src} alt={label} empty={empty} />}
       {marks}
       <div className="overlay-top">
@@ -62,15 +62,37 @@ function Screen({ src, alt, empty }: { src: string | null; alt: string | null; e
   );
 }
 
-/** A plain <img> (a live MJPEG stream: nothing for next/image to optimize). Once React removes it, an MJPEG <img> streams on until garbage collected, so its src is dropped on removal. Set in an effect, so the src comes back after a dev-mode remount. */
+const RETRY_MS = 2000; // a broken stream asks again after this
+
+/** A plain <img> (a live MJPEG stream: nothing for next/image to optimize). It connects again after an error and when the screen comes back (a tablet that slept or left the app kept a dead stream: the plate preview went blank, Abel 2026-12-16). Once React removes it, an MJPEG <img> streams on until garbage collected, so its src is dropped on removal. Set in an effect, so the src comes back after a dev-mode remount. */
 export function Picture({ src, alt }: { src: string; alt: string }) {
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
-    if (ref.current) ref.current.src = src;
-  }, [src]);
-  useEffect(() => {
     const img = ref.current;
-    return () => img?.removeAttribute("src");
-  }, []);
+    if (!img) return;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // a new address each time, so the browser opens a new stream instead of keeping the old one
+    const connect = () => {
+      img.src = tries === 0 ? src : `${src}${src.includes("?") ? "&" : "?"}try=${tries}`;
+      tries += 1;
+    };
+    const retry = () => {
+      clearTimeout(timer);
+      timer = setTimeout(connect, RETRY_MS);
+    };
+    const back = () => {
+      if (document.visibilityState === "visible") connect();
+    };
+    img.addEventListener("error", retry);
+    document.addEventListener("visibilitychange", back);
+    connect();
+    return () => {
+      clearTimeout(timer);
+      img.removeEventListener("error", retry);
+      document.removeEventListener("visibilitychange", back);
+      img.removeAttribute("src");
+    };
+  }, [src]);
   return <img ref={ref} alt={alt} />;
 }

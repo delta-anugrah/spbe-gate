@@ -17,6 +17,7 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     Numeric,
+    SmallInteger,
     Text,
     UniqueConstraint,
     func,
@@ -26,6 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from spbe_edge.ids import uuid7
+from spbe_edge.text import REASON_MIN
 
 
 class Base(DeclarativeBase):
@@ -107,7 +109,7 @@ class Company(Entity):
 class Vehicle(Entity):
     __tablename__ = "vehicles"
     __table_args__ = (
-        one_of("type", "SKID_TANK", "AGENT_TRUCK"),
+        one_of("type", "SKID_TANK", "AGENT_TRUCK", "OWNER"),  # OWNER: migration 0016
         one_of("status", "ACTIVE", "BLOCKED"),
     )
 
@@ -213,17 +215,72 @@ class AuditAkses(Base):
     detail: Mapped[dict[str, Any]] = mapped_column(server_default=EMPTY)
 
 
-GATE_SWITCHES = ("doc_check", "cargo_check", "exit_check", "kir_check", "live_gate", "tag_check")
+VOICE_SWITCHES = (
+    "voice_rfid",
+    "voice_plate",
+    "voice_doc",
+    "voice_face",
+    "voice_gate",
+    "voice_apd",  # migration 0017
+    "voice_facility",
+    "voice_plate_spell",  # migration 0021, off by default
+)
+GATE_SWITCHES = (
+    "doc_check",
+    "cargo_check",
+    "exit_check",
+    "kir_check",
+    "live_gate",
+    "tag_check",
+    "exit_plate_check",  # migration 0018
+    *VOICE_SWITCHES,
+)
+# SOP-OPS-002 gate flow (migration 0016), all off until a Developer switches them on
+SOP_SWITCHES = ("manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud")
+FACILITY_READY = "facility_ready"  # the Manager's facility switch: a gate_settings row, not a check
+AUDIO_OUTPUTS = ("tablet", "gate", "both")
 
 
 class GateSetting(Base):
     """A Developer's switch for an optional gate check; no row reads as off (migration 0006)."""
 
     __tablename__ = "gate_settings"
-    __table_args__ = (one_of("key", *GATE_SWITCHES),)
+    __table_args__ = (one_of("key", *GATE_SWITCHES, *SOP_SWITCHES, FACILITY_READY),)
 
     key: Mapped[str] = mapped_column(primary_key=True)
     enabled: Mapped[bool]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
+class BarrierRule(Base):
+    """Which barriers of a two-barrier lane open for a vehicle type; no row reads as 'both'
+    (migration 0014)."""
+
+    __tablename__ = "barrier_rules"
+    __table_args__ = (
+        one_of("vehicle_type", "SKID_TANK", "AGENT_TRUCK"),
+        one_of("barriers", "both", "left", "right"),
+    )
+
+    vehicle_type: Mapped[str] = mapped_column(primary_key=True)
+    barriers: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
+class AudioOutput(Base):
+    """Where the gate's voice clips play, one row (id 1); no row reads as 'tablet'
+    (migration 0015)."""
+
+    __tablename__ = "audio_output"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="one_row"),
+        one_of("output", *AUDIO_OUTPUTS),
+    )
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default=text("1"))
+    output: Mapped[str] = mapped_column(server_default=text("'tablet'"))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_by: Mapped[uuid.UUID | None]
 
@@ -281,6 +338,16 @@ class User(Entity):
     role: Mapped[str] = mapped_column(ForeignKey("roles.code"))
     site_id: Mapped[uuid.UUID | None] = fk("sites")
     pin_hash: Mapped[str]  # argon2
+    # roles held besides `role`, for the PIN actions on the gate keeper's tablet (migration 0016)
+    extra_roles: Mapped[list[str]] = mapped_column(server_default=EMPTY)
+
+    @property
+    def label(self) -> str:
+        """Code and name, e.g. GK-001 Marco Abel: how a person is named wherever it is logged."""
+        return f"{self.code} {self.name}"
+
+    def holds(self, role: str) -> bool:
+        return self.role == role or role in self.extra_roles
 
 
 # --- documents (ERP -> central -> edge) ------------------------------------------------------
@@ -292,7 +359,8 @@ class Document(Entity):
         one_of("type", "SPA", "LO", "DO", "SPP", "BPPK"),
         one_of("source", "CLOUD", "GATE"),
         CheckConstraint(
-            "source <> 'GATE' OR (reason IS NOT NULL AND char_length(btrim(reason)) >= 10)",
+            "source <> 'GATE' OR (reason IS NOT NULL AND "
+            f"char_length(btrim(reason)) >= {REASON_MIN})",  # migration 0020
             name="gate_reason",
         ),
         # migration 0013: one live number per type + folded number, unless marked a conflict
@@ -372,8 +440,11 @@ class Attempt(Entity):
 class Visit(Entity):
     __tablename__ = "visits"
     __table_args__ = (
-        one_of("flow", "RECEIVING", "DISPATCH"),
+        one_of("flow", "RECEIVING", "DISPATCH", "OWNER"),
         one_of("state", "IN_SITE", "COMPLETED", "CANCELLED"),
+        CheckConstraint(
+            "gi_state IS NULL OR gi_state IN ('PENDING', 'POSTED', 'QUEUED')", name="gi_state"
+        ),
         Index("ix_visits_site_state", "site_id", "state"),
         Index("ix_visits_vehicle_state", "vehicle_id", "state"),
     )
@@ -389,6 +460,28 @@ class Visit(Entity):
     gate_out_at: Mapped[datetime | None]
     state: Mapped[str]
     flags: Mapped[list[str]] = mapped_column(server_default=EMPTY)
+    # SOP-OPS-002 gate out (migration 0016); *_by_name is "CODE Nama"
+    bast_number: Mapped[str | None]
+    bast_at: Mapped[datetime | None]  # unloading finished, as on the BAST
+    bast_kg: Mapped[Decimal | None]
+    bast_signers: Mapped[str | None]
+    # paths under the web data dir (migration 0019); empty: the manual form or no BAST yet
+    bast_photos: Mapped[list[str]] = mapped_column(server_default=EMPTY)
+    bast_manual: Mapped[bool | None]
+    bast_reason: Mapped[str | None]
+    bast_by: Mapped[uuid.UUID | None]
+    bast_by_name: Mapped[str | None]
+    bast_recorded_at: Mapped[datetime | None]
+    verified_by: Mapped[uuid.UUID | None]
+    verified_by_name: Mapped[str | None]
+    verified_at: Mapped[datetime | None]
+    cylinders_out: Mapped[int | None]
+    counted_by_name: Mapped[str | None]
+    counted_at: Mapped[datetime | None]
+    gi_number: Mapped[str | None]
+    gi_state: Mapped[str | None]  # PENDING (cloud asked) | POSTED | QUEUED (manual)
+    gi_by_name: Mapped[str | None]
+    gi_at: Mapped[datetime | None]
 
 
 class GateEvent(Entity):
@@ -431,6 +524,31 @@ class Override(Entity):
     action: Mapped[str]
     reason: Mapped[str]
     photo_ref: Mapped[str | None]
+
+
+class Nonconformity(Entity):
+    """Ketidaksesuaian (migration 0016): one row per HOLD, the decision filled by its override."""
+
+    __tablename__ = "nonconformities"
+    __table_args__ = (
+        one_of("gate", "IN", "OUT"),
+        one_of("decision", "ALLOW", "REJECT"),
+        Index("ix_nonconformities_attempt", "attempt_id", "created_at"),
+    )
+
+    attempt_id: Mapped[uuid.UUID] = fk("attempts")
+    visit_id: Mapped[uuid.UUID | None] = fk("visits")
+    lane_id: Mapped[uuid.UUID] = fk("lanes")
+    gate: Mapped[str]
+    vehicle_id: Mapped[uuid.UUID | None] = fk("vehicles")
+    check_code: Mapped[str]
+    reported_to: Mapped[str | None]
+    decision: Mapped[str | None]
+    decided_by: Mapped[uuid.UUID | None]
+    decided_by_code: Mapped[str | None]
+    decided_by_name: Mapped[str | None]
+    decided_at: Mapped[datetime | None]
+    reason: Mapped[str | None]
 
 
 class UnloadingParam(Entity):

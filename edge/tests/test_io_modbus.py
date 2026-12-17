@@ -233,7 +233,7 @@ async def test_the_lane_opens_the_barrier_on_the_device_and_never_closes_onto_th
             passing = await gate.post(
                 "checklist", {"apd_ok": True, "qty_ok": True, "notes": "sopir belum rekam wajah"}
             )
-            coil = in_lane.barrier_coil
+            (coil,) = in_lane.barrier_coils
             await until(lambda: device.writes == [(coil, True), (coil, False)])
             health = (await http.get("/api/health")).json()
 
@@ -243,13 +243,15 @@ async def test_the_lane_opens_the_barrier_on_the_device_and_never_closes_onto_th
                 blocked = alerts.get_nowait().code
             device.inputs[in_lane.loop_input] = False  # the truck passed
             idle = await gate.until("IDLE")
+            await until(lambda: len(device.writes) == 3)  # the pass's close, the loop now clear
     finally:
         await lanes_api.stop_lanes(svc)
 
     assert arrived["state"] == "IDENTIFYING"
     assert (passing["state"], passing["barrier"]) == ("PASSING", "open")
     assert blocked == "BARRIER_CLOSE_BLOCKED"
-    assert device.writes == [(coil, True), (coil, False)]  # no close written onto the truck
+    # no close written onto the truck; the one after it passed: set_coil off, no lowering relay
+    assert device.writes == [(coil, True), (coil, False), (coil, False)]
     assert (idle["state"], idle["barrier"]) == ("IDLE", "closed")
     assert health["io"] == {"io-1": True}
     assert svc.io == {}  # closed at stop

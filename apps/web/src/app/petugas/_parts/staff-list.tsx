@@ -44,7 +44,14 @@ function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
       <td>
         <strong>{s.name}</strong>
       </td>
-      <td>{s.roleName}</td>
+      <td>
+        {s.roleName}
+        {(s.extraRoles ?? []).map((code) => (
+          <span key={code} className="tag info">
+            {t(`extraRole.${code}`)}
+          </span>
+        ))}
+      </td>
       <td className="actions">
         {items.length > 0 && <RowMenu name={s.name} disabled={!idle} items={items} />}
       </td>

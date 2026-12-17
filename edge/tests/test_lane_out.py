@@ -2,16 +2,20 @@
 recorded before it leaves, the amount for the Good Received / Good Issue."""
 
 import uuid
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from spbe_edge.orchestrator.controller import _transaction
 from spbe_edge.orchestrator.lane_in import (
     CloseVisit,
     DocRef,
     EndAttempt,
     LoadVisit,
     Rules,
+    Say,
     State,
     VehicleRef,
 )
@@ -127,6 +131,37 @@ def test_a_skid_tank_without_a_measured_amount_is_received_as_its_spa_says() -> 
     assert CloseVisit(UNLOADED, 15000, ()) in g.exit(at(5), None)
 
 
+LO_NO_QTY = DocRef(uuid.uuid4(), "LO", "LO-2026-000789", 0, "CYL")  # "tanpa jumlah"
+SPA_NO_QTY = DocRef(uuid.uuid4(), "SPA", "SPA-2026-000789", 0, "KG")
+
+
+def test_an_lo_without_a_quantity_takes_any_count_without_a_mismatch() -> None:
+    g = lane()
+    identified(g, TRUCK)
+    filled = VisitRef(FILLED.id, "DISPATCH", LO_NO_QTY, unloading_done=False, qc_done=True)
+    g.visit_found(at(1), filled)
+
+    assert CloseVisit(filled, 550, ()) in g.exit(at(5), 550)
+    assert g.hold is None
+
+
+def test_a_skid_tank_on_an_spa_without_a_quantity_records_no_amount_of_its_own() -> None:
+    g = lane()
+    identified(g)
+    unloaded = VisitRef(UNLOADED.id, "RECEIVING", SPA_NO_QTY, unloading_done=True, qc_done=False)
+    g.visit_found(at(1), unloaded)
+
+    assert CloseVisit(unloaded, None, ()) in g.exit(at(5), None)  # never a GR of 0 kg
+
+
+def test_a_transaction_against_a_document_without_a_quantity_has_no_variance() -> None:
+    no_qty = VisitRef(FILLED.id, "DISPATCH", LO_NO_QTY, unloading_done=False, qc_done=True)
+
+    tx = _transaction(no_qty, 550)
+    assert tx.qty == 550 and tx.qty_document is None and tx.variance is None
+    assert _transaction(FILLED, 550).variance == -10
+
+
 def test_a_miscount_can_be_counted_again() -> None:
     g = lane()
     identified(g, TRUCK)
@@ -152,3 +187,76 @@ def test_with_the_exit_check_off_a_visit_closes_without_readings_or_amount() -> 
 
     assert CloseVisit(bare, None, ()) in g.visit_found(at(1), bare)
     assert state(g) is State.OPENING and g.hold is None
+
+
+# --- exit_plate_check (migration 0018): off, the tag alone ------------------------------------
+
+TAG_ONLY = Rules("block", False, 6, 300, 15, exit_check=False, exit_plate_check=False)
+
+
+def said(effects: Sequence[object]) -> list[str]:
+    return [e.clip for e in effects if isinstance(e, Say)]
+
+
+def test_with_the_plate_check_off_the_tag_alone_decides_at_once() -> None:
+    g = LaneOut(TAG_ONLY)
+    g.arrive(at(0))
+    out = g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+
+    assert LoadVisit(SKID) in out and state(g) is State.VISIT_CHECK  # no wait for the plate
+    assert said(out) == ["rfid_valid"]  # nothing said about the plate
+    assert g.plate(at(0.8), "D 8123 ABC", TRUCK) == []  # a later plate is not looked at
+    assert (g.vehicle, g.flags) == (SKID, [])
+
+
+def test_with_the_plate_check_off_another_vehicles_plate_is_no_mismatch() -> None:
+    g = LaneOut(TAG_ONLY)
+    g.arrive(at(0))
+    g.plate(at(0.1), TRUCK.plate, TRUCK)  # the plate first: no decision yet
+    assert state(g) is State.IDENTIFYING
+
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    assert (state(g), g.vehicle, g.hold) == (State.VISIT_CHECK, SKID, None)
+
+
+@pytest.mark.parametrize("enforcement", ["block", "warn"])
+def test_with_the_plate_check_off_no_tag_is_held_even_in_warn_mode(enforcement: str) -> None:
+    g = LaneOut(replace(TAG_ONLY, enforcement=enforcement))
+    g.arrive(at(0))
+    g.plate(at(0.5), SKID.plate, SKID)
+    out = g.tick(at(6))
+
+    assert (state(g), g.hold, g.vehicle) == (State.HOLD, "RFID_MISSING", SKID)
+    assert said(out) == ["rfid_tidak_valid"]
+    assert LoadVisit(SKID) in g.override(at(9), "allow", "stiker RFID rusak")  # with a reason
+    assert g.flags == ["RFID_MISSING", "OVERRIDE"]
+
+
+def test_with_the_plate_check_off_a_late_tag_ends_the_hold() -> None:
+    g = LaneOut(TAG_ONLY)
+    g.arrive(at(0))
+    g.plate(at(0.5), SKID.plate, SKID)
+    g.tick(at(6))
+    g.rfid(at(8), "E28011700000020A1B2C3D01", SKID)
+
+    assert (state(g), g.hold) == (State.VISIT_CHECK, None)
+
+
+def test_with_the_plate_check_off_nothing_known_cannot_be_allowed() -> None:
+    g = LaneOut(TAG_ONLY)
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E2801170000002FFFFFFFFFF", None)  # a tag of no vehicle
+    out = g.tick(at(6))
+
+    assert (state(g), g.hold, g.resume) == (State.HOLD, "VEHICLE_UNKNOWN", None)
+    assert said(out) == ["rfid_tidak_valid"]
+
+
+def test_with_the_plate_check_on_the_plate_is_still_compared() -> None:
+    g = LaneOut(replace(TAG_ONLY, exit_plate_check=True))
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    assert state(g) is State.IDENTIFYING  # waits for the plate
+
+    out = g.plate(at(0.8), SKID.plate, SKID)
+    assert said(out) == ["rfid_valid", "plat_valid"] and state(g) is State.VISIT_CHECK

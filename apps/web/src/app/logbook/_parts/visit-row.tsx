@@ -11,7 +11,7 @@ import { useSwitches } from "@/lib/use-switches";
 import { useTable } from "@/lib/use-table";
 
 import { type VisitColumn, visitColumns } from "./log-columns";
-import type { Shown } from "./steps-dialog";
+import type { Pass, Shown } from "./steps-dialog";
 import {
   durationMinutes,
   STATUS_TONE,
@@ -138,9 +138,19 @@ export function VisitTable({
     text: visitText,
   });
   const steps = (v: LogVisit) => {
-    const passes = [{ label: t("laneIn", { lane: v.lane_in ?? DASH }), attempt: v.in_attempt_id }];
+    const passes: Pass[] = [
+      {
+        label: t("laneIn", { lane: v.lane_in ?? DASH }),
+        attempt: v.in_attempt_id,
+        lane: v.lane_in,
+      },
+    ];
     if (v.out_attempt_id)
-      passes.push({ label: t("laneOut", { lane: v.lane_out ?? DASH }), attempt: v.out_attempt_id });
+      passes.push({
+        label: t("laneOut", { lane: v.lane_out ?? DASH }),
+        attempt: v.out_attempt_id,
+        lane: v.lane_out,
+      });
     onSteps({ title: t("stepsOf", { plate: v.plate }), passes });
   };
   return (

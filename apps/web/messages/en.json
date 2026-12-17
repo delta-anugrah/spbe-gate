@@ -49,6 +49,7 @@
     "downWhich": "offline: {codes}",
     "someDown": "A device is offline, see the menu",
     "simulated": "simulated",
+    "demo": "demo",
     "showPin": "Show PIN",
     "hidePin": "Hide PIN",
     "version": "Version {version}",
@@ -73,7 +74,7 @@
       "staff": "Staff",
       "tank": "Skid tank",
       "truck": "Agent truck",
-      "gateLive": "Live gate",
+      "gateLive": "Gate",
       "devAccess": "Roles & Access",
       "devDevices": "Devices",
       "devPcs": "PC activation",
@@ -86,8 +87,8 @@
     "off": "Off"
   },
   "features": {
-    "gate": "Gate",
-    "gate-langsung": "Live gate",
+    "gate": "Gate (demo)",
+    "gate-langsung": "Gate",
     "proses": "Process",
     "logbook": "Logbook",
     "skid-tank": "Skid tank",
@@ -104,6 +105,7 @@
     "tag-rfid": "RFID tags",
     "reader-rfid": "RFID readers",
     "kamera-anpr": "ANPR cameras",
+    "palang": "Barriers",
     "setelan-gate": "Gate Settings",
     "aktivasi-pc": "PC activation"
   },
@@ -126,11 +128,48 @@
   },
   "devicesPage": {
     "title": "Devices",
-    "subtitle": "The RFID readers and ANPR cameras the edge uses",
+    "subtitle": "The RFID readers, ANPR cameras and barrier relays the edge uses",
     "tabs": {
       "rfid": "RFID readers",
-      "anpr": "ANPR cameras"
+      "anpr": "ANPR cameras",
+      "barrier": "Barrier"
     }
+  },
+  "barriers": {
+    "subtitle": "Each lane's barrier relay from the edge config. Up and Down click the relay once (like pressing its button) with no truck check, so make sure the lane is clear.",
+    "listTitle": "Barrier relays",
+    "count": "{count} lanes",
+    "empty": "No lanes in the edge config yet.",
+    "col": {
+      "lane": "Lane",
+      "relay": "Relay",
+      "status": "Status"
+    },
+    "drivers": {
+      "modbus_tcp": "Modbus TCP",
+      "usb_hid": "USB relay",
+      "esp32_http": "ESP32 WiFi relay",
+      "sim": "Simulated"
+    },
+    "left": "Barrier 1",
+    "right": "Barrier 2",
+    "relay_up": "up {up}",
+    "relay_up_down": "up {up}, down {down}",
+    "relays": "Relays 1-4: {states} (1 = on)",
+    "ok": "Connected",
+    "down": "Not connected",
+    "sim": "Simulated",
+    "raise": "Up",
+    "lower": "Down",
+    "shared": "Gate {n} (in & out)",
+    "left_up": "Barrier 1 up",
+    "left_down": "Barrier 1 down",
+    "right_up": "Barrier 2 up",
+    "right_down": "Barrier 2 down",
+    "opening": "Raising...",
+    "closing": "Lowering...",
+    "opened": "Barrier {lane} raised.",
+    "closed": "Barrier {lane} lowered."
   },
   "camera": {
     "camera": "Camera",
@@ -149,7 +188,17 @@
   },
   "modal": {
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "failed": "Failed",
+    "success": "Done"
+  },
+  "photo": {
+    "take": "Take photo",
+    "takeMore": "Add photo",
+    "retake": "Retake",
+    "use": "Use this photo",
+    "remove": "Remove photo",
+    "full": "{max} photos taken, the most allowed."
   },
   "plateField": {
     "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
@@ -175,7 +224,8 @@
     "title": "Staff",
     "subtitle": "The accounts that may sign in, and their roles",
     "formTitle": "Add a staff member",
-    "formHint": "The code is made automatically from the role's prefix (GK-001, SPV-001, …). A PIN of 4–8 digits; tell it to the staff member in person.",
+    "formHint": "Type a code (letters, digits, -) or leave it empty: it is made from the role's prefix (GK-001, SPV-001, …). A PIN of 4–8 digits; tell it to the staff member in person.",
+    "code": "Staff code (empty: automatic)",
     "name": "Staff name",
     "role": "Role",
     "pin": "PIN (4–8 digits)",
@@ -203,6 +253,13 @@
       "code": "Code",
       "name": "Name",
       "role": "Role"
+    },
+    "extraRoles": "Extra roles (gate SOP)",
+    "extraRole": {
+      "GATE_KEEPER": "Gate Keeper",
+      "KEPALA_REGU": "Kepala Regu",
+      "SITE_SUPERVISOR": "Manager SPBE",
+      "PETUGAS_ADMINISTRASI": "Petugas Administrasi"
     }
   },
   "rolesPage": {
@@ -309,9 +366,49 @@
       "label": "Block swapped RFID tags",
       "hint": "When the RFID tag belongs to another vehicle than the plate read, the vehicle is held first (it can be allowed with a reason). Off: the vehicle goes on with a flag only."
     },
+    "exit_plate_check": {
+      "label": "Check the plate at the exit gate",
+      "hint": "The exit gate reads the plate too, and it must match the RFID tag. Off: the exit gate needs the RFID tag alone (at once, without waiting for the plate); without a tag the vehicle is held first, the gate keeper types the plate or allows it with a reason."
+    },
     "live_gate": {
       "label": "Gate devices installed",
-      "hint": "Opens the Live gate page (the gate without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu keeps its simulation."
+      "hint": "Opens the Gate page (without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu marked demo keeps its simulation."
+    },
+    "voice": {
+      "title": "Voice",
+      "hint": "Short clips for the gate keeper at each check, played where Audio output says."
+    },
+    "voice_rfid": {
+      "label": "RFID voice",
+      "hint": "Plays \"RFID valid\" / \"RFID not valid\" at the gate."
+    },
+    "voice_plate": {
+      "label": "Plate voice",
+      "hint": "Plays \"Plate valid\" / \"Plate not read\" at the gate."
+    },
+    "voice_doc": {
+      "label": "Document voice",
+      "hint": "Plays \"Document valid\" / \"Document not valid\" at the gate (only while the SPA / LO document check is on)."
+    },
+    "voice_face": {
+      "label": "Face ID voice",
+      "hint": "Plays \"Face valid\" / \"Face not registered\" at the gate."
+    },
+    "voice_gate": {
+      "label": "Barrier voice",
+      "hint": "Plays \"Gate open\" / \"Gate closed\" when the barrier opens and closes."
+    },
+    "voice_apd": {
+      "label": "PPE voice",
+      "hint": "Plays \"PPE complete\" when the checklist is saved with PPE ticked."
+    },
+    "voice_facility": {
+      "label": "Facility voice",
+      "hint": "Plays \"Unloading facility ready\" for a skid tank once its unloading facility is ready."
+    },
+    "voice_plate_spell": {
+      "label": "Read the plate aloud (gate in)",
+      "hint": "Spells the plate the camera read, one character at a time (\"B 9123 KXA\": B, 9, 1, ...), once per vehicle, before the RFID and plate clips. Gate in only; a typed plate is not read aloud."
     },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
@@ -323,6 +420,71 @@
       "locked": "Follows the \"{setting}\" switch above.",
       "save": "Save pages",
       "saved": "Pages saved"
+    },
+    "barriers": {
+      "title": "Barrier per vehicle type",
+      "hint": "A lane with one barrier always opens its barrier.",
+      "both": "Both",
+      "left": "Barrier 1 only",
+      "right": "Barrier 2 only",
+      "save": "Save barriers",
+      "saved": "Barrier settings saved"
+    },
+    "audio": {
+      "title": "Audio output",
+      "hint": "The tablet can't choose its own speaker: a Bluetooth speaker paired to the tablet is used automatically.",
+      "tablet": "Tablet",
+      "gate": "Gate speaker (mini PC)",
+      "both": "Both",
+      "save": "Save audio output",
+      "saved": "Audio output saved",
+      "clip": "Voice clip to test",
+      "clips": {
+        "rfid_valid": "RFID valid",
+        "rfid_tidak_valid": "RFID not valid",
+        "plat_valid": "Plate valid",
+        "plat_tidak_terbaca": "Plate not read",
+        "plat_tidak_terdaftar": "Plate not registered",
+        "dokumen_valid": "Document valid",
+        "dokumen_tidak_valid": "Document not valid",
+        "wajah_valid": "Face valid",
+        "wajah_tidak_terdaftar": "Face not registered",
+        "wajah_tidak_cocok": "Face does not match",
+        "gerbang_terbuka": "Gate opened",
+        "gerbang_tertutup": "Gate closed",
+        "apd_lengkap": "PPE complete",
+        "fasilitas_bongkar_siap": "Unloading facility ready"
+      },
+      "test": "Test audio",
+      "tested": {
+        "tablet": "Clip played on this tablet",
+        "gate": "Clip sent to the gate speaker",
+        "both": "Clip played on this tablet and sent to the gate speaker"
+      }
+    },
+    "sop": {
+      "title": "SOP-OPS-002",
+      "hint": "The SOP gate flow. All off: the gate as before."
+    },
+    "manager_hold": {
+      "label": "Only the Manager SPBE decides",
+      "hint": "A held vehicle is allowed or rejected by the Manager SPBE with their code and PIN. The gate keeper only reports. Each hold is recorded as a nonconformity."
+    },
+    "facility_check": {
+      "label": "Facility ready check (skid tank)",
+      "hint": "A skid tank waits until the Manager SPBE marks the unloading facility ready."
+    },
+    "crew_check": {
+      "label": "Substitute driver check",
+      "hint": "A face that matches a crew not registered to that truck holds the vehicle (1 truck, 1 crew)."
+    },
+    "sop_exit": {
+      "label": "SOP exit check (BAST, verification, count, GI)",
+      "hint": "A skid tank leaves once the Petugas Administrasi records its BAST. An agent truck leaves after the Kepala Regu's verification, the count and the Good Issue."
+    },
+    "gi_cloud": {
+      "label": "Send the Good Issue to the cloud",
+      "hint": "Switch on once agen-lokasi relays the GI. Off: the GI is recorded as manual and sent later."
     }
   },
   "companyKind": {
@@ -342,7 +504,8 @@
   },
   "unit": {
     "KG": "kg",
-    "CYL": "cylinders"
+    "CYL": "cylinders",
+    "none": "No quantity"
   },
   "holds": {
     "VEHICLE_UNKNOWN": "Unknown vehicle: neither tag nor plate is registered",
@@ -371,9 +534,23 @@
     "UNLOADING_INCOMPLETE": "Unloading readings (start and end) not entered on the Process page",
     "QC_MISSING": "QC sampling not recorded on the Process page",
     "QTY_MISMATCH": "The filled cylinder count differs from the LO",
+    "FACILITY_WAIT": "Waiting for the facility to be ready (Manager SPBE)",
+    "CREW_SUBSTITUTE": "Substitute driver: not this truck's registered crew",
     "other": "Held, check the visit's details"
   },
+  "faults": {
+    "DISCONNECTED": "{device} disconnected",
+    "UNREACHABLE": "{device} not connected",
+    "TIMEOUT": "{device} not responding",
+    "FAILED": "{device} has a problem",
+    "retry": "{text}. Try again.",
+    "devices": {
+      "rfid": "RFID",
+      "barrier": "Barrier"
+    }
+  },
   "reasons": {
+    "NO_SUCH_BARRIER": "This lane has no such barrier (it has one barrier only)",
     "MATCH": "Match",
     "NO_MATCH": "The face does not match any registered crew",
     "NOT_LIVE": "Not a live face (a photo or a screen?)",
@@ -394,7 +571,7 @@
     "NO_FACE_CAMERA": "No face camera found",
     "CAMERA_OFF": "The face camera is switched off, switch it on first",
     "CAMERA_NOT_SWITCHABLE": "This camera cannot be switched off",
-    "CAMERA_NEEDS_HTTPS": "The device camera needs HTTPS: open the app at https://(PC address):8443/ once the certificate is installed (see http://(PC address):8009/); a dev laptop: allow this address in chrome://flags (see README)",
+    "CAMERA_NEEDS_HTTPS": "The camera cannot be opened from this address. Contact a technician.",
     "CAMERA_DENIED": "The browser was refused the camera, allow the camera for this site",
     "CAMERA_NOT_FOUND": "No camera found on this device",
     "CAMERA_BUSY": "Another app on this device is using the camera",
@@ -410,7 +587,7 @@
     "CAPTURE_BUSY": "This camera is already taking a face, wait until it is done",
     "CREW_NOT_FOUND": "Crew not found",
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (AMT at a transporter, driver at an agent)",
-    "TEMPLATE_KEY_MISMATCH": "Face template key does not match (FACE_TEMPLATE_KEY)",
+    "TEMPLATE_KEY_MISMATCH": "The face data cannot be read. Contact a technician.",
     "INVALID_INPUT": "Incomplete or invalid input",
     "UNSAFE_TEXT": "Text holds a character that is not allowed, such as < > or a line break.",
     "NOT_SIGNED_IN": "Please sign in first",
@@ -418,9 +595,10 @@
     "WRONG_PIN": "Wrong staff code or PIN",
     "TOO_MANY_TRIES": "Too many wrong tries, wait 1 minute",
     "STAFF_NOT_FOUND": "Staff member not found",
+    "STAFF_CODE_TAKEN": "This staff code is already in use.",
     "STAFF_IS_YOU": "You cannot switch off your own account",
     "UNKNOWN_SOURCE": "Unknown camera or video source",
-    "NO_ANPR_MODELS": "ANPR models missing (run make models)",
+    "NO_ANPR_MODELS": "The plate reader is not ready. Contact a technician.",
     "NOT_A_VIDEO": "This source is a live camera, it cannot be paused",
     "BAD_PLATE": "The plate does not fit the Indonesian plate format",
     "COMPANY_TYPE_MISMATCH": "Type does not fit the company (skid tank at a transporter, agent truck at an agent)",
@@ -448,7 +626,7 @@
     "DOCUMENT_CANCELLED": "The document has been cancelled",
     "DOCUMENT_CLOUD_CANCEL": "A document from Pertamina can only be cancelled in the BPT Auto cloud.",
     "REASON_REQUIRED": "Fill in the reason first",
-    "REASON_UNCLEAR": "The reason is unclear: write at least 10 letters in real words",
+    "REASON_UNCLEAR": "The reason is unclear: write at least 2 different letters",
     "NO_CHANGE": "Nothing was changed",
     "ACTION_NEEDS_VIEW": "Give the View right before this action",
     "BAD_TYPE": "Choose the document type: SPA or LO",
@@ -461,7 +639,9 @@
     "NOTHING_TO_ALLOW": "An unknown vehicle cannot be allowed: read its tag or type its plate, or reject it",
     "NOT_AT_CHECKLIST": "The lane is not at the checklist",
     "NOTES_REQUIRED": "Some checks failed: write a note before the barrier opens",
-    "NOT_A_FACE_HOLD": "The face check can only be repeated after a face problem",
+    "NOT_A_FACE_HOLD": "Face ID can only be scanned again after the face failed",
+    "NOT_REREADING": "The plate can only be read again while it is missing or the vehicle is unknown",
+    "NO_PLATE_READ": "The plate camera still read no plate. Try again or type the plate.",
     "NOT_AN_OUT_LANE": "Only for an exit lane",
     "NOT_AT_EXIT_CHECK": "The lane is not waiting for the exit amount",
     "NOT_A_VISIT_HOLD": "Recheck is only for an incomplete visit",
@@ -472,12 +652,13 @@
     "NOT_DISPATCH": "QC sampling is for agent trucks only",
     "START_FIRST": "Enter the unloading start first",
     "ALREADY_RECORDED": "Already recorded",
+    "GI_IN_PROGRESS": "Good Issue is being posted, wait a moment",
     "BAD_SIGNATURE": "Unreadable signature, sign again",
     "NO_PLATE_IN_PHOTO": "No plate could be read in this photo",
     "NOT_IDENTIFYING": "The lane is not identifying a vehicle (press Vehicle passed first)",
-    "PROCESS_DOWN": "The edge's processing service (cameras, ANPR, face, lanes) cannot be reached",
-    "unknown": "Something went wrong. Try again; if it still fails, contact the nexio team.",
-    "unreachable": "The edge cannot be reached",
+    "PROCESS_DOWN": "The server is not connected. Try again.",
+    "unknown": "Something went wrong. Try again.",
+    "unreachable": "The server is not connected. Try again.",
     "CURRENT_PIN_WRONG": "The current PIN is wrong",
     "ROLE_PREFIX_TAKEN": "The code prefix is already used by another role.",
     "ROLE_NAME_TAKEN": "The role name is already used by another role.",
@@ -488,19 +669,33 @@
     "ROLE_LOCKED": "The Developer's rights cannot be changed.",
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
+    "ACTOR_NOT_ALLOWED": "This code may not do this. Who may: {roles}. Contact the {roles}.",
     "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
     "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
+    "PULL_REFUSED": "{message}",
     "ACTIVATION_BUSY_RETRY": "An activation is running or was tried too often. Wait a moment, then try again.",
     "UNKNOWN_CAMERA": "ANPR camera not found; save the camera first",
     "RFID_READER_NOT_FOUND": "Reader not found",
     "NO_SIM_READER": "The simulated reader is not running; switch it on and wait a few seconds",
     "ANPR_CAMERA_NOT_FOUND": "ANPR camera not found",
     "LANE_HAS_CAMERA": "This lane already has an ANPR camera",
-    "DETECTING": "Detecting..."
+    "DETECTING": "Detecting...",
+    "NO_LANE": "Unknown gate lane",
+    "NO_RELAY": "This lane uses a simulated IO module: no relay",
+    "NO_CLOSE_RELAY": "This lane has no lower relay",
+    "RELAY_FAILED": "The barrier is not responding. Try again.",
+    "SPEAKER_OFF": "The gate speaker is not turned on in the mini PC's config",
+    "AUDIO_FAILED": "This device can't play the sound",
+    "MANAGER_ONLY": "Only the Manager SPBE may decide.",
+    "VERIFY_FIRST": "The Kepala Regu must verify first.",
+    "COUNT_FIRST": "Count the cylinders first.",
+    "NOT_COUNTED": "A skid tank leaves on its BAST, not a count.",
+    "BAD_PHOTO": "The BAST photo could not be read. Take it again.",
+    "NO_PRINTER": "No bon printer is connected. The bon can still be viewed on screen."
   },
   "check": {
     "title": "Driver Face ID test",
@@ -631,7 +826,6 @@
     "detailNoVehicles": "No vehicles yet.",
     "detailNoCrews": "No crews yet.",
     "detailDocuments": "{count} active documents",
-    "close": "Close",
     "blocked": "Blocked",
     "col": {
       "code": "Code",
@@ -640,7 +834,9 @@
       "vehicles": "Vehicles",
       "crews": "Crews",
       "documents": "Active documents"
-    }
+    },
+    "noneOfKind": "No {kind} company yet.",
+    "addNew": "Make one"
   },
   "vehicles": {
     "title": "Vehicles",
@@ -676,6 +872,7 @@
     "tagHint": "Hold the tag up to the desk reader and choose Use, or scan it with a USB reader into the code field.",
     "tagReads": "Tags in front of the reader",
     "useTag": "Use",
+    "tagPicked": "In use",
     "tagReplaced": "The old tag is revoked and the gate no longer knows it.",
     "saveTag": "Save tag",
     "tagSaved": "{plate}'s RFID tag saved",
@@ -727,13 +924,13 @@
     },
     "number": "Document number",
     "skidTank": "Skid tank",
-    "noSkidTank": "No skid tank registered yet",
+    "noSkidTank": "No skid tank registered yet.",
     "skidOption": "{plate} · {company}",
     "company": "Company",
     "vehicle": "Vehicle",
     "allVehicles": "All of this company's vehicles",
     "product": "Product",
-    "qtyPlaceholder": "Quantity ({unit})",
+    "qtyPlaceholder": "Quantity ({unit}), leave empty if none",
     "qtyLabel": "Quantity in {unit}",
     "validFrom": "Valid from",
     "validTo": "Valid to",
@@ -743,7 +940,8 @@
     "count": "{count} documents",
     "empty": "No documents yet.",
     "allTrucks": "All trucks",
-    "amountLine": "{qty} {unit} {product}",
+    "amountLine": "{amount} {product}",
+    "amountLineNone": "{amount} · {product}",
     "state": {
       "CANCELLED": "Cancelled",
       "CONSUMED": "Done",
@@ -789,6 +987,12 @@
     "savedOffline": "Saved. Not checked by the cloud: no internet connection.",
     "pulledAt": "Document data last updated {time}",
     "neverPulled": "Never updated",
+    "pullNow": "Pull now",
+    "pullingButton": "Pulling...",
+    "pulling": "Pulling documents from the cloud...",
+    "pulled": "Documents pulled from the cloud.",
+    "pullSlow": "Still pulling from the cloud. The list updates by itself once the documents arrive.",
+    "detail": "View details",
     "history": "History",
     "historyTitle": "History of {type} {number}",
     "historyEmpty": "Never changed.",
@@ -812,13 +1016,21 @@
       "createdBy": "Made by",
       "reason": "Reason",
       "check": "Check"
-    }
+    },
+    "noCompany": "No company yet.",
+    "goCompanies": "Make one on Companies",
+    "goVehicles": "Make one on Vehicles"
   },
   "logbook": {
     "title": "Logbook",
     "subtitle": "Every vehicle through the gates",
     "summary": "{visits} visits · {inside} inside · {done} done",
     "day": "Date",
+    "order": "Order",
+    "orderLabel": {
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
     "reload": "Reload",
     "empty": "No visits on this date yet.",
     "attemptsTitle": "Did not get in or out",
@@ -835,6 +1047,8 @@
     "hours": "{h} h {m} min",
     "stepsOf": "History of {plate}",
     "noSteps": "No steps recorded.",
+    "photoPlate": "Plate photo",
+    "photoFace": "Face photo",
     "unknownVehicle": "Unknown vehicle",
     "laneIn": "In {lane}",
     "laneOut": "Out {lane}",
@@ -853,7 +1067,6 @@
       "AT_GATE": "Still at the gate"
     },
     "steps": "History",
-    "close": "Close",
     "state": {
       "IDLE": "Done",
       "IDENTIFYING": "Identifying",
@@ -960,13 +1173,36 @@
       "OUT": "Exit gate",
       "none": "Gate"
     },
-    "laneSubtitle": "Lane {lane}",
+    "laneSubtitle": "Lane {lane} · demo (simulated)",
     "docType": "Document type",
     "docNumber": "SPA/LO number",
     "docCheck": "Check",
     "manualMake": "Make a manual document",
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
+    "platePreview": "Plate camera",
+    "faceCamera": "Face camera",
+    "rescanFace": "Scan Face ID again",
+    "rereadPlate": "Read the plate again",
+    "rereading": "Reading the plate…",
+    "photoPlate": "Plate photo",
+    "photoFace": "Face photo",
+    "idChecks": "Identification",
+    "idCount": "{n}/{total}",
+    "idCheck": {
+      "rfid": "RFID",
+      "plate": "Plate camera"
+    },
+    "idWaiting": "Waiting…",
+    "idMissing": "Not read",
+    "reset": "Reset",
+    "done": "Done",
+    "resetTitle": "Reset lane {lane}?",
+    "resetMessage": "The vehicle being processed is dropped and the lane is empty again. Use it when the gate was set off by mistake.",
+    "stillInside": "Tag read, but {plate} is recorded inside since {since} WIB, so it is not processed. If this truck left without the exit gate, cancel its old visit.",
+    "cancelVisit": "Cancel visit",
+    "cancelVisitTitle": "Cancel the visit of {plate}?",
+    "cancelVisitMessage": "The old visit is closed as Cancelled and the reason goes to the logbook. Its document stays used: coming in again needs a new SPA/LO.",
     "laneGeneric": "Gate lane",
     "lanes": "Lanes",
     "laneChoice": "{lane} · {direction}",
@@ -992,11 +1228,13 @@
       "PASSING": "Checklist and barrier",
       "VISIT_CHECK": "Entry record check",
       "EXIT_CHECK": "Unloading, QC, amount",
+      "IDENTIFYING_RFID": "Vehicle RFID tag",
       "PASSING_OUT": "Barrier opens"
     },
     "state": {
       "IDLE": "Waiting for a vehicle",
       "IDENTIFYING": "Identifying the vehicle from its RFID tag and plate",
+      "IDENTIFYING_RFID": "Identifying the vehicle from its RFID tag",
       "DOC_CHECK": "Looking for the vehicle's SPA/LO",
       "FACE_CHECK": "Face check: ask the crew to look at the camera",
       "CHECKLIST": "Gate keeper's checklist",
@@ -1014,10 +1252,9 @@
     "rejectTitle": "Reject the vehicle?",
     "decideMessage": "{hold}. The reason goes into the logbook.",
     "reason": "Reason",
-    "reasonPlaceholder": "Reason, at least 10 characters",
+    "reasonPlaceholder": "Reason, at least 2 characters",
     "allow": "Allow",
     "reject": "Reject",
-    "retryFace": "Check the face again",
     "recheck": "Check again",
     "recount": "Count again",
     "openProcess": "Open Process",
@@ -1032,7 +1269,8 @@
     "document": "Document",
     "documentLine": "{document} · {amount}",
     "crew": "Crew",
-    "crewLine": "{name} ({code})",
+    "crewLine": "{name} [{code}]",
+    "faceDone": "Driver face matched",
     "addFace": "Register driver face",
     "notes": "Notes",
     "notOk": "Something is not right",
@@ -1076,7 +1314,11 @@
     "platePlaceholder": "Plate, if the camera does not read it",
     "plateLabel": "Manual plate",
     "usePlate": "Use plate",
-    "liveSubtitle": "Lane {lane} · no simulation"
+    "liveSubtitle": "Lane {lane}",
+    "managerMessage": "Only the Manager SPBE decides. Enter the Manager's code and PIN."
+  },
+  "gateVoice": {
+    "unlock": "Turn on sound"
   },
   "table": {
     "actions": "Actions for {name}",
@@ -1094,6 +1336,7 @@
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "today": "Today",
+    "now": "Now",
     "clear": "Clear"
   },
   "load": {
@@ -1171,6 +1414,7 @@
     "addAntenna": "Add antenna",
     "removeAntenna": "Remove antenna {n}",
     "repeated": "Antenna {list} is set more than once",
+    "noAntenna": "Add at least 1 antenna, then pick its lane.",
     "save": "Save",
     "saving": "Saving…",
     "saved": "{code} saved",
@@ -1189,8 +1433,7 @@
     "status": {
       "connected": "Connected",
       "off": "Off",
-      "starting": "Connecting…",
-      "error": "Not connected: {error}"
+      "starting": "Connecting…"
     },
     "antennaTo": "Ant {n} → {to}",
     "liveTitle": "Tags read now",
@@ -1211,7 +1454,9 @@
     "lookupHint": "Hold the tag to the desk reader (keyboard mode) or type its code to see its vehicle.",
     "lookupLabel": "Tag code (EPC)",
     "notRegistered": "This tag is not registered to any vehicle.",
-    "readsTitle": "Tags at the reader"
+    "readsTitle": "Tags at the reader",
+    "noVehicles": "No vehicle yet.",
+    "goVehicles": "Make one on Vehicles"
   },
   "rfidReads": {
     "epc": "EPC",
@@ -1220,6 +1465,7 @@
     "count": "Count",
     "last": "Last",
     "ago": "{s} s ago",
+    "line": "Antenna {antenna} · {rssi} dBm · {s} s ago",
     "empty": "No tag read in the last 30 seconds."
   },
   "anprCameras": {
@@ -1270,5 +1516,61 @@
     "previewTitle": "Live view",
     "previewEmpty": "Waiting for a picture from the camera…",
     "previewHint": "Plates read show on the Plate page."
+  },
+  "sop": {
+    "checklist": "SOP checklist",
+    "pickTitle": "Pick the staff member",
+    "pickSearch": "Search by name or code",
+    "pickNone": "No staff member matches",
+    "pickEmpty": "No staff member holds the {role} role yet. Add one on the Staff page, or type the code.",
+    "stepName": {
+      "identity": "Identity (RFID and plate)",
+      "document": "SPA/LO document",
+      "face": "Driver Face ID",
+      "checklist": "PPE checklist",
+      "facility": "Facility ready",
+      "visit": "Visit",
+      "bast": "BAST",
+      "verify": "Kepala Regu verification",
+      "count": "Cylinder count",
+      "gi": "Good Issue",
+      "exit": "Exit check",
+      "barrier": "Barrier"
+    },
+    "mark": {
+      "ok": "Passed",
+      "manual": "Manual",
+      "wait": "Waiting",
+      "fail": "Failed",
+      "override": "Allowed"
+    },
+    "code": "Staff code",
+    "pin": "PIN",
+    "save": "Save",
+    "managerMessage": "Only the Manager SPBE decides. Enter the Manager's code and PIN.",
+    "facility": "Unloading facility",
+    "facilityReady": "Ready",
+    "facilityNotReady": "Not ready",
+    "facilityOpen": "Mark ready",
+    "facilityClose": "Mark not ready",
+    "bast": "Record BAST",
+    "bastTitle": "Skid tank BAST",
+    "bastMessage": "By the Petugas Administrasi: a photo of the BAST, or the manual form when it cannot be photographed. Then the Petugas Administrasi's code and PIN.",
+    "bastField": {
+      "number": "BAST number",
+      "finished": "Unloading finished",
+      "kg": "Amount (kg)",
+      "photo": "BAST photos (one per page)",
+      "signers": "Signed by",
+      "reason": "Why no photo (at least 2 letters)"
+    },
+    "bastManualHint": "No photo: enter who signed and why. Recorded as manual.",
+    "verify": "Kepala Regu verification",
+    "verifyMessage": "The Kepala Regu checks the agent truck's load, then enters their code and PIN.",
+    "verifyConfirm": "Verify",
+    "gi": "Make Good Issue",
+    "bonPreview": "View bon",
+    "bonPrint": "Print bon",
+    "bonTitle": "Exit bon"
   }
 }

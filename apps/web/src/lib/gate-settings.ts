@@ -1,8 +1,26 @@
 import { call, send } from "./call";
 
+/** SOP-OPS-002's switches (docs/FLOW-GATE.md, Alur SOP): the Manager answers a HOLD, the facility, the crew, the exit records, GI to the cloud. */
+export type SopSwitch = "manager_hold" | "facility_check" | "crew_check" | "sop_exit" | "gi_cloud";
+
 /** The Developer's switches for the optional gate checks (Setelan Gate); off: the gate alone. */
 export type GateSwitches = Record<
-  "doc_check" | "cargo_check" | "exit_check" | "kir_check" | "tag_check" | "live_gate",
+  | "doc_check"
+  | "cargo_check"
+  | "exit_check"
+  | "kir_check"
+  | "tag_check"
+  | "exit_plate_check"
+  | "live_gate"
+  | "voice_rfid"
+  | "voice_plate"
+  | "voice_doc"
+  | "voice_face"
+  | "voice_gate"
+  | "voice_apd"
+  | "voice_facility"
+  | "voice_plate_spell"
+  | SopSwitch,
   boolean
 >;
 

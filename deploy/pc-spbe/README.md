@@ -1,5 +1,83 @@
 # Installing a PC SPBE (production)
 
+## From zero: the checklist
+
+One pass, top to bottom, for a new mini PC or a reinstall. Every step below links to its detail further down. The
+`setup-pc-spbe` skill walks the same list.
+
+**A. At the office, before the PC**
+
+1. Activation code later (step D3), but an SPBE must exist on the cloud's Bengkel page (SPBE Baru or Daftar SPBE).
+2. Every plate camera, RFID reader and IO module: a fixed address with no gateway, and its factory admin password
+   changed ("Network": cameras 10.43.0.11-19, readers .21-29, IO modules .31-39). A device still on the old network
+   is set from its own web page before it moves.
+3. Build `setup-pc-spbe.run` from `dev` ("One command (bundle)") and note its SHA-256. Copy it to a USB stick.
+4. A second USB stick with Ubuntu Server 24.04 LTS (amd64), its ISO checked against Ubuntu's `SHA256SUMS`, written
+   with balenaEtcher.
+
+**B. BIOS** (BMax B3 Pro; other mini PCs have the same items under other names)
+
+1. Enter the BIOS: from Windows, an admin `cmd` and `shutdown /r /fw /t 0` (BMax's Smart Recovery takes Shift+Restart
+   and the Del/F11 keys do nothing); from Ubuntu, `sudo systemctl reboot --firmware-setup`.
+2. Chipset > Auto Power On = **Power On**: the PC starts by itself after a power cut.
+3. Boot order: the Ubuntu stick first, save, boot it.
+
+**C. Ubuntu Server 24.04**
+
+1. The PC on the modem by LAN cable (internet by DHCP). Do not join a Wi-Fi network: the Wi-Fi card becomes the
+   tablet's hotspot.
+2. Installer: no proxy, the whole disk **without LVM**, host name `pc-spbe-NN`, user `spbe-NN`, **Install OpenSSH
+   server** ticked (no key import), no snaps.
+3. After the first boot: `sudo timedatectl set-timezone Asia/Jakarta` (WITA/WIT sites: `Asia/Makassar`,
+   `Asia/Jayapura`).
+
+**D. The installer**
+
+1. Copy `setup-pc-spbe.run` from the stick (or `scp` while SSH still takes a password) and check
+   `sha256sum setup-pc-spbe.run` against step A3.
+2. `sudo bash setup-pc-spbe.run` (through `sudo`, never as root: the team's SSH keys go to the user who ran sudo).
+   Answer the menus ("One command (bundle)"): server (default), lanes, per lane the IO module, plate camera and face
+   camera ("Kamera tablet").
+3. When it asks the activation code: Bengkel page, section PC SPBE, **Tambah PC SPBE**, the SPBE, **Buat kode** (one
+   use, 30 minutes).
+4. The first Developer's name and PIN. Hand the PIN over in person, never in chat.
+5. Note the hotspot's Wi-Fi password, printed once ("Network").
+6. The GRUB password (at least 12 characters), kept at the office, never on the PC ("Locked down"). From here SSH
+   takes only the keys in `ssh-tim.pub`.
+7. By hand, when the site has one: an ESP32 Wi-Fi barrier relay ("Barrier on an ESP32 WiFi relay board"), then
+   `sudo systemctl restart spbe-edge`.
+
+**E. Check**
+
+1. `spbe-gate cek` prints "Semua cek lulus." ("Check an installed PC").
+2. The Bengkel page shows the PC **Aktif** with a "lapor" from the last 2 minutes.
+
+**F. Tablet** (Samsung Galaxy Tab A11, once per tablet; "Tablet camera and HTTPS")
+
+1. Join Wi-Fi `SPBE-GATE-<kode SPBE>` with the password from D5.
+2. `http://10.42.0.1:8009/`, **Unduh sertifikat**, install it as a CA certificate.
+3. `https://10.42.0.1:8443/`, sign in as the Developer, allow the camera; install the app (Tambahkan ke layar utama)
+   and pin it.
+4. Developer > Perangkat: add the RFID readers (tab Reader RFID); every device answers.
+5. Walk the flow once: Face ID (tab Daftar: consent, capture), one truck through Gate to the barrier, Logbook.
+
+**G. Lock-down left by hand** ("Locked down")
+
+1. BIOS: a password, USB boot off, the internal disk first.
+2. The PC in the locked panel box; the GRUB and BIOS passwords in the office's password store.
+
+**Reinstalling a PC that already runs** (same SPBE, fresh Ubuntu)
+
+- Before wiping: copy off `/etc/hostapd/hostapd.conf` (the hotspot password the ESP32 relay and tablets know),
+  `/etc/spbe-gate/config.yaml` (the ESP32 relay lines) and, if set, `SPBE_RELAY_KEY` from `/etc/spbe-gate/edge.env`.
+  The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`spbe-gate cek`, "antrian 0").
+- After C3, before D2: `sudo install -d /etc/hostapd` and
+  `sudo install -m 0600 hostapd.conf /etc/hostapd/hostapd.conf`. The installer keeps an existing file, so the SSID and
+  password stay and nothing on the hotspot has to be set again.
+- A new activation code (D3): an activated identity never moves to a new install. Then **Cabut** the old PC's row on
+  the Bengkel page (agen-lokasi's runbook-aktivasi.md, section 6).
+- Every tablet: the PC's CA is new, so redo F2 (remove the old "spbe-gate" CA first).
+
 ## One command (bundle)
 
 On a build machine with both repos and `edge/models/minifasnet_fused.onnx` (`make models`):
@@ -38,7 +116,7 @@ with the default in square brackets.
      default (Abel 2026-12-14): the gate keeper's tablet sends its front camera's frames to the edge (`driver:
 tablet`, see "Tablet camera and HTTPS" below). An RTSP URL must start with `rtsp://` and gets the same TCP check
      (port 554 unless the URL names one).
-3. Check: the server and a plain summary per lane (barrier and loop, plate camera, face camera; camera
+3. Check: the server and a plain summary per lane (barrier and loop, both relays of a lane with two barriers as `relay 1+3`, plate camera, face camera; camera
    passwords hidden), then "Ya, pasang sekarang" / "Batal".
 4. Install: agen-lokasi, then spbe-gate.
 
@@ -91,7 +169,7 @@ gate closed): update outside operating hours.
    a code the server refuses (at most 5 times, then it stops with the server's message) and, on Enter, after the
    server could not be reached; any other refusal stops the installer. Without a terminal it stops before asking.
 
-The tablet opens `https://<PC address>:8443/` (or `http://<PC address>:8010/`, without the tablet camera).
+The tablet opens `https://<PC address>:8443/`. The web app itself (8010) listens on the PC only, behind that proxy.
 
 ## Tablet camera and HTTPS
 
@@ -103,7 +181,7 @@ Chrome on Android opens the camera only on a secure page, so the installer also 
   runs needs `sudo systemctl restart spbe-tls`: give the PC a fixed address or a DHCP reservation.
 - `apps/web/tools/tls-proxy.ts` (Node, standard library only) serves `https://<PC>:8443/` in front of the web app on
   8010, telling it `x-forwarded-proto: https` and the client address (the session cookie is then marked Secure), and a
-  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 stays open over http.
+  plain page on `http://<PC>:8009/` with the CA (`/spbe-gate-ca.crt`) and these steps. Port 8010 listens on 127.0.0.1 only.
 
 Once per tablet (Samsung Galaxy Tab A11, Chrome):
 
@@ -111,8 +189,7 @@ Once per tablet (Samsung Galaxy Tab A11, Chrome):
 2. Setelan > Keamanan dan privasi > Setelan keamanan lainnya > Pasang dari penyimpanan perangkat > Sertifikat CA
    (other Android: Setelan > Keamanan > Enkripsi & kredensial > Pasang sertifikat > Sertifikat CA), "Tetap pasang",
    the screen PIN, then `spbe-gate-ca.crt` from Downloads.
-3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks. Use only this address from then
-   on: Chrome keeps the https session cookie, so signing in again over http:8010 fails until it ends (8 hours).
+3. Open `https://<PC address>:8443/`, sign in, and allow the camera when Chrome asks.
 4. Install it as an app: Chrome menu > "Tambahkan ke layar utama" > Instal. The gate then opens full screen from its
    own icon, upright (portrait), after a 3 s PERTA PAS splash (only when it opens) (the web app's manifest, `apps/web/src/app/manifest.ts`, and
    `components/splash.tsx`, shown only in the installed app). It needs step 3's https; over http Chrome only
@@ -127,10 +204,31 @@ face terminal).
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
 check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
 the edge's database, face cameras, IO modules, real RFID readers (sim ones are not listed) and plate cameras (`/api/health`; a plate camera not opened yet counts as up), the HTTPS certificate covering each IPv4 address,
-`https://<PC>:8443/` and the CA page, the NTP clock, and the root disk under 90 %. Each GAGAL line says what to do. It
+`https://<PC>:8443/` and the CA page, the NTP clock, the lock-down (firewall on, SSH by key only, GRUB password; below), and the root disk under 90 %. Each GAGAL line says what to do. It
 exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
 open), so the tablet's own camera is checked by walking the flow on the tablet. The
 installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
+
+## Short commands (`spbe-gate`)
+
+The installer puts `deploy/pc-spbe/spbe-gate` at `/usr/local/bin/spbe-gate`. Typed alone it lists its commands
+(Indonesian); those that need root ask the sudo password themselves.
+
+| Command                                                 | What                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `spbe-gate cek`                                         | `cek.sh` above                                                                                                                                                                                                                                               |
+| `spbe-gate status`                                      | each service active or not (gate, agen-lokasi, PostgreSQL, hotspot)                                                                                                                                                                                          |
+| `spbe-gate restart [edge\|web\|tls\|agen\|db\|hotspot]` | all four gate services, or one                                                                                                                                                                                                                               |
+| `spbe-gate log <name>`                                  | `journalctl -f` of one service (same names)                                                                                                                                                                                                                  |
+| `spbe-gate sertifikat`                                  | `systemctl restart spbe-tls`: a new certificate after the PC's address changed                                                                                                                                                                               |
+| `spbe-gate ip`                                          | the LAN and hotspot addresses, and what is joined to the hotspot (tablet, ESP32)                                                                                                                                                                             |
+| `spbe-gate cari-kamera`                                 | pings each /24 on the LAN port (the modem's network and the devices' 10.43.0.x) and lists every host with RTSP port 554 open                                                                                                                                 |
+| `spbe-gate palang <lane> [1\|2\|keduanya]`              | `io_check --open` with `edge.env` loaded (the ESP32 key)                                                                                                                                                                                                     |
+| `spbe-gate versi`                                       | the installed spbe-gate (`/opt/spbe-gate/app/.versi`, written by the installer) and agen-lokasi                                                                                                                                                              |
+| `spbe-gate update <setup-pc-spbe-*.run>`                | shows both versions, warns the gate closes about 5 minutes, asks, runs the bundle, then `cek.sh`; over SSH it runs inside tmux session `spbe-gate-update`, so a dropped connection does not stop the install (`tmux attach -t spbe-gate-update` to get back) |
+
+It checks for no update online: the bundle is copied to the PC (USB, `scp`, later over the VPN) and still needs
+internet on the PC while it installs.
 
 ## Barrier and loop (IO module, Modbus TCP)
 
@@ -143,7 +241,9 @@ the barrier and reads one discrete input (function 02) for the loop detector.
 2. In `/etc/spbe-gate/config.yaml`: the module under `devices.io_modules` with `driver: modbus_tcp`, its `host`,
    `port` (502) and `unit`; per lane `io: { module: <id>, barrier_coil: <relay>, loop_input: <input> }`. Numbers are
    Modbus addresses from 0: a module whose labels start at 1 ("Relay 1", "DI1") means 0. The relay is pulsed for
-   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself.
+   `timeouts.barrier_pulse_ms` (500 ms), so the barrier controller must open on a pulse and close by itself. Two
+   barriers side by side: `barrier_coils: [<left>, <right>]` instead, which ones open per vehicle type is set in
+   Developer > Setelan Gate.
 3. Check it before trucks come (`spbe-edge` may keep running; stand on or drive over the loop while `--watch` runs):
 
    ```bash
@@ -159,25 +259,172 @@ While the module is unreachable the tablet's header shows a red dot and its menu
 the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
 IO module keeps `driver: sim`: the lane is then driven by hand only.
 
+## Barrier on a USB relay board (no loop)
+
+A USB HID relay board (VID 16c0, PID 05df, "USBRelay1/2/4/8", Linux `hidraw`) plugged into the PC SPBE can open the
+barrier instead. It has no inputs, so the lane has no loop: the gate keeper taps Kendaraan datang / lewat on the
+tablet, as with `driver: sim`.
+
+1. Wire the barrier controller's "open" contact to a relay channel (NO/COM) and plug the board into the PC SPBE.
+   The installer's udev rule (`/etc/udev/rules.d/70-spbe-relay-usb.rules`) lets `spbegate` use it; a board plugged
+   in before that rule existed needs unplugging once.
+2. In `/etc/spbe-gate/config.yaml`: `- { id: relay-usb, driver: usb_hid, host: usb, port: 1, unit: 1 }` under
+   `devices.io_modules` (`host`, `port` and `unit` are unused) and per lane `io: { module: relay-usb,
+barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts from 1, as printed on the board.
+   Only the first board found is used.
+3. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
+   (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Palang 1 naik (or Naik on a one-barrier lane). Two barriers
+   (`barrier_coils`) and `io_check --which`: see the ESP32 section below.
+
+## Barrier on an ESP32 WiFi relay board (no loop)
+
+An ESP32 relay board (4 relays) on the PC SPBE's hotspot can open the barrier instead. The edge calls
+`POST http://<host>:<port>/cmd` with the form field `c=pulse <relay> <barrier_pulse_ms>`; the ESP32 turns the relay off itself, so a WiFi
+drop halfway never leaves the barrier open. Like the USB board it has no inputs: the gate keeper taps Kendaraan
+datang / lewat on the tablet.
+
+1. Give the ESP32 a fixed address on the hotspot (set in its firmware, or reserved on the hotspot): the config
+   names it.
+2. If its firmware checks a key, put it in `/etc/spbe-gate/edge.env` as `SPBE_RELAY_KEY=<key>` (0600 root; the installer keeps it when run again); the edge
+   sends it in the `X-Key` header. Without a key the edge logs a warning on start. The key travels in plain HTTP, so anyone who
+   knows the WiFi password can capture it: keep that password to the PC SPBE and the tablets (an HMAC of each command
+   instead of a fixed key needs a firmware change). Without a key, anyone on the gate WiFi, a tablet included, can open the barrier.
+3. In `/etc/spbe-gate/config.yaml`: `- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0,
+key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `key_env` out for no key) and per
+   lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }`. A lane with two
+   barriers side by side lists both relays, left first: `barrier_coils: [1, 3]`; which of them opens for each vehicle
+   type is set in Developer > Setelan Gate (both by default).
+   Barriers with their own lowering relay list those too, in the same order: `close_coils`. Vicki's gate board has
+   two portals (left, right) shared by the IN and the OUT lane, relay 1 raises the left, 2 lowers it, 3 raises the
+   right, 4 lowers it; both lanes then name the same portal (only an identical `module`, `barrier_coils` and
+   `close_coils` may be shared, any other reuse of a relay is refused):
+
+   ```yaml
+   lanes:
+     - id: IN-1 # ...
+       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
+     - id: OUT-1 # ...
+       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 2 }
+   ```
+
+   The barriers go down once the vehicle that was let through passes (Kendaraan lewat on the tablet). A vehicle that
+   backs out before the barrier opened lowers nothing, so the other lane's truck is never under a falling barrier.
+   Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
+
+4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
+   (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
+   relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
+   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)".
+
+## Gate speaker (voice clips on the mini PC)
+
+When Developer > Setelan Gate sends the voice clips to the gate (or both), the edge plays them on the PC's own
+speaker with `aplay` (docs/SPEC-EDGE.md §4.5). The installer installs `alsa-utils`, and the edge service runs with
+`SupplementaryGroups=audio`, so it can open `/dev/snd`.
+
+1. Plug in the USB speaker / sound card and list it: `aplay -L` (e.g. `plughw:CARD=Device`).
+2. In `/etc/spbe-gate/config.yaml`: `speaker: { driver: aplay, device: "plughw:CARD=Device" }` (empty `device`:
+   ALSA's default). A config written before this has no `speaker` line, which is `driver: off`: nothing plays at
+   the gate until it is added.
+3. `sudo systemctl restart spbe-edge`, then in Developer > Setelan Gate, panel "Keluaran suara", pick "Speaker gate"
+   and a clip and press "Tes suara" (it plays to the output picked, saved or not). Success means the clip is queued,
+   not heard, so listen at the gate. "Speaker gate belum diaktifkan di config mini PC": step 2 is missing or the edge
+   was not restarted. Nothing heard: `journalctl -u spbe-edge` (`speaker: ... not played`, at most once a minute), or
+   try aplay directly: `sudo -u spbegate aplay -q -D plughw:CARD=Device /opt/spbe-gate/app/edge/spbe_edge/assets/suara/gerbang_terbuka.wav`.
+   The gate itself never waits for the speaker.
+
 ## What it sets up
 
-| Where                                     | What                                                                                                                                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                      |
-| `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                |
-| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (0.0.0.0:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                              |
-| `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                    |
-| PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere                                                                                                                       |
-| `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG` |
-| `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                           |
-| `/etc/spbe-gate/serah-token`              | 0600 `spbegate`, a copy of agen-lokasi's `/etc/perta-pas/serah-token` for the hand-off and the Aktivasi PC screen; run the installer again after rotating it                                                 |
-| `/var/lib/spbe-gate/data`                 | QC signatures                                                                                                                                                                                                |
+| Where                                     | What                                                                                                                                                                                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/opt/spbe-gate/app`                      | the app, root-owned, built on the PC (`pnpm install`, `next build`, `uv sync --no-dev`)                                                                                                                                                                                             |
+| `/opt/spbe-gate/node`, `bin/uv`, `python` | Node (`.nvmrc`), pnpm (`packageManager`) and uv, pinned and checksum-verified                                                                                                                                                                                                       |
+| user `spbegate`                           | runs `spbe-edge` (127.0.0.1:8011, hand-off 127.0.0.1:8471), `spbe-web` (127.0.0.1:8010) and `spbe-tls` (https 0.0.0.0:8443, CA page 0.0.0.0:8009)                                                                                                                                   |
+| `/etc/spbe-gate/tls`                      | the PC's own CA (`ca.key` 0600 root, made once) and the HTTPS certificate (`server.key` 0640 root:spbegate), from `deploy/pc-spbe/tls.sh`                                                                                                                                           |
+| PostgreSQL                                | role `spbegate`, DB `spbe_edge`, peer auth over the local socket: no password anywhere; restarted 5 s after a crash (drop-in `postgresql@.service.d/spbe-restart.conf`)                                                                                                             |
+| `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG`, `SPBE_EVIDENCE__DIR`; by hand `SPBE_RELAY_KEY` (optional, esp32_http) |
+| `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                                                                                                  |
+| `/etc/spbe-gate/serah-token`              | 0600 `spbegate`, a copy of agen-lokasi's `/etc/perta-pas/serah-token` for the hand-off and the Aktivasi PC screen; run the installer again after rotating it                                                                                                                        |
+| `/usr/local/bin/spbe-gate`                | the short commands above                                                                                                                                                                                                                                                            |
+| `/var/lib/spbe-gate/data`                 | QC signatures; `frames/`: the evidence photos (plate and face per pass, deleted after 90 days; face photos need a DPIA before the pilot)                                                                                                                                            |
 
 The Site and lanes come from `python -m spbe_edge.provision` (edge/spbe_edge/provision.py): a rerun updates the Site,
 soft-deletes a lane taken out of the config and restores one put back; a DB holding another SPBE is refused, and so is
 a PC already installed for another SPBE. An unfilled config (still the template), the activation and the SPBE are
 checked before the running services are stopped, so such a refusal leaves the gate as it was; an invalid config, a
 failed build or a failed migration leaves it stopped.
+
+## Network
+
+The PC works on any client modem with no setting there. One LAN cable goes from the modem to a switch; the PC, the
+plate cameras, the RFID readers and the IO modules all sit on that switch. `install.sh` runs
+`deploy/pc-spbe/jaringan.sh` (safe to rerun) before the services start:
+
+- **Internet**: the LAN port takes its address from the modem by DHCP, as Ubuntu set it up. A client network that
+  needs a static address or a proxy is the one case set by hand (netplan).
+- **Devices**: the LAN port also holds the fixed address 10.43.0.1/24 (a systemd-networkd drop-in
+  `spbe-alat.conf` beside the port's own network file, whatever netplan named it), and every device gets a fixed
+  address in 10.43.0.0/24 with no gateway, set once at the office. They are then found the same way at every SPBE and
+  cannot reach the internet. A modem that itself uses 10.43.0.x is refused with a warning.
+- **Tablet**: its own Wi-Fi hotspot on the PC, 10.42.0.1/24, SSID `SPBE-GATE-<kode SPBE>` (hostapd, WPA2,
+  `ap_isolate=1` so Wi-Fi clients cannot reach each other; DHCP and NAT by systemd-networkd's
+  `/etc/systemd/network/20-hotspot.network`). The first install makes a random Wi-Fi password and prints it once
+  (later: `sudo grep wpa_passphrase /etc/hostapd/hostapd.conf`); a rerun keeps an existing hostapd.conf. The tablet
+  reaches the gate and the internet only: `spbe-hotspot-fw` (`/etc/spbe-hotspot.nft`) drops its traffic to the
+  client's network and the devices'. The HTTPS certificate always names 10.42.0.1 (`tls.sh`), so a new modem never
+  breaks the tablet. A PC without Wi-Fi, or with NetworkManager, gets no hotspot: the tablet then joins the client's
+  LAN. The hotspot's Wi-Fi card is never the PC's internet. Joining it to a Wi-Fi network by hand leaves another
+  `.network` file that matches the card ahead of `20-hotspot.network`, so the tablet gets no address afterwards
+  (pc-spbe-01, 2026-12-17; the fix is in the setup-pc-spbe skill, "Common problems"). With no LAN cable, use USB
+  tethering or a USB dongle.
+- **A device that moved**: the edge learns each network device's MAC and, when one stays unreachable, looks for that
+  MAC on the PC's networks and follows it to its new address (`docs/SPEC-EDGE.md`, device finder).
+
+Device addresses (the same at every SPBE; the installer's examples use them):
+
+| Device                 | Address          |
+| ---------------------- | ---------------- |
+| PC SPBE                | 10.43.0.1        |
+| Plate (ANPR) cameras   | 10.43.0.11-19    |
+| RFID readers           | 10.43.0.21-29    |
+| IO modules             | 10.43.0.31-39    |
+| Barrier relay on Wi-Fi | hotspot, by DHCP |
+
+Risk: the devices share the switch with the modem, so someone on the client's network who sets a 10.43.0.x address
+by hand reaches them. Change every camera's and reader's admin password from the factory one. A USB-LAN adapter later
+moves the switch off the modem with the same addresses.
+
+## Locked down
+
+The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunci.sh` (safe to rerun; also on its own:
+`sudo bash /opt/spbe-gate/app/deploy/pc-spbe/kunci.sh`):
+
+- **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
+  from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009.
+  With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP and
+  forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
+  are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict
+  reverse-path filtering (`/etc/sysctl.d/60-spbe-gate.conf`, `rp_filter` 1 on every card) drops a packet that claims a
+  hotspot address but comes in on the LAN cable. Outgoing stays open: cameras, RFID readers and IO modules are all
+  called by the PC. Rules others added stay.
+- **SSH**: the team's public keys in `deploy/pc-spbe/ssh-tim.pub` (one per line; today the office Windows laptop) are
+  added to the installing user's `~/.ssh/authorized_keys`. `/etc/ssh/sshd_config.d/10-spbe-gate.conf` then refuses
+  root and passwords: only a laptop with a listed key gets in over SSH. Lose that laptop and the PC is reachable only
+  at its keyboard, so add a second key (another team laptop) to `ssh-tim.pub`. A key leaves the PCs only when it is
+  removed from the file and the installer runs again on each PC (by hand from `authorized_keys` until then).
+- **Power button and Ctrl+Alt+Del** do nothing (logind and system.conf drop-ins, `ctrl-alt-del.target` masked). A
+  long press on the power button still cuts the power.
+- **GRUB**: a password (typed at the install, at least 12 characters, kept at the office, never on the PC) for editing
+  a boot entry or opening GRUB's console, so `init=/bin/bash` no longer gives a root shell; the normal entries boot
+  without it (`--unrestricted` in `/etc/grub.d/10_linux`) and the recovery entries are gone. Without a terminal it
+  is skipped and `cek.sh` fails on it. If a Linux entry would still ask for the password, it puts everything back.
+  A grub-common upgrade that restores `10_linux` leaves the PC bootable without the password (`01_spbe-gate` emits
+  nothing then) until the next apt run, whose hook `/usr/local/sbin/spbe-grub-pulih` (`/etc/apt/apt.conf.d/99spbe-grub`)
+  puts `--unrestricted` back and runs `update-grub`.
+
+Not done by the installer (by hand, per PC): a BIOS password with USB boot off (else a USB stick bypasses all of the
+above), disk encryption (LUKS with TPM, needs a reinstall; until then a removed disk exposes the faces and
+`FACE_TEMPLATE_KEY`), and the locked panel box.
 
 ## Back up
 

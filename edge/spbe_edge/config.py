@@ -76,8 +76,40 @@ class CameraConfig(_Section):
 
 class IoBinding(_Section):
     module: str
-    barrier_coil: NonNegativeInt
+    barrier_coils: list[NonNegativeInt] = Field(min_length=1, max_length=2)  # [left, right]
+    # the lowering relays, [left, right]; empty: the barrier closes by itself (or set_coil off)
+    close_coils: list[NonNegativeInt] = []
     loop_input: NonNegativeInt
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_coil_form(cls, data: Any) -> Any:
+        """A config written before the double barrier still loads: `barrier_coil: 0`."""
+        if isinstance(data, dict) and "barrier_coil" in data:
+            if "barrier_coils" in data:
+                raise ValueError("give barrier_coil or barrier_coils, not both")
+            data = {k: v for k, v in data.items() if k != "barrier_coil"} | {
+                "barrier_coils": [data["barrier_coil"]]
+            }
+        return data
+
+    @field_validator("barrier_coils")
+    @classmethod
+    def _distinct_coils(cls, v: list[int]) -> list[int]:
+        if len(set(v)) != len(v):
+            raise ValueError(f"barrier_coils must differ, got {v}")
+        return v
+
+    @model_validator(mode="after")
+    def _close_coils_pair_up(self) -> Self:
+        c = self.close_coils
+        if not c:
+            return self
+        if len(c) != len(self.barrier_coils):
+            raise ValueError(f"close_coils must match barrier_coils one to one, got {c}")
+        if len(set(c)) != len(c) or set(c) & set(self.barrier_coils):
+            raise ValueError(f"close_coils must differ from each other and barrier_coils, got {c}")
+        return self
 
 
 def _drop_moved(data: Any, key: str) -> Any:
@@ -111,10 +143,11 @@ class LaneConfig(_Section):
 
 class IoModuleConfig(_Section):
     id: str
-    driver: Literal["modbus_tcp", "sim"]
+    driver: Literal["modbus_tcp", "usb_hid", "esp32_http", "sim"]  # usb_hid: host/port/unit unused
     host: str
     port: Port
-    unit: NonNegativeInt
+    unit: NonNegativeInt  # modbus_tcp only
+    key_env: str | None = None  # esp32_http: the env var holding its key, never the key itself
 
 
 class DevicesConfig(_Section):
@@ -153,6 +186,23 @@ class AnprConfig(_Section):
     vote_frames: PositiveInt
 
 
+class EvidenceConfig(_Section):
+    """The pass's evidence photos (edge/spbe_edge/evidence.py); no dir: none kept."""
+
+    dir: str | None = None
+    retention_days: PositiveInt = 90
+    max_width: PositiveInt = 640
+    quality: int = Field(default=70, ge=30, le=95)
+
+
+class SpeakerConfig(_Section):
+    """The gate speaker on the mini PC (devices/speaker.py), used when Setelan Gate's audio output
+    is gate or both: aplay on a PC SPBE, sim logs the clips, off plays nothing."""
+
+    driver: Literal["aplay", "sim", "off"] = "off"
+    device: str = ""  # ALSA device, e.g. plughw:CARD=Device (`aplay -L`); empty: the default
+
+
 class FaceConfig(_Section):
     detector: Literal["yunet"]
     embedder: Literal["sface", "arcface_onnx"]
@@ -185,6 +235,8 @@ class Settings(BaseSettings):
     timeouts: TimeoutsConfig
     anpr: AnprConfig
     face: FaceConfig
+    evidence: EvidenceConfig = EvidenceConfig()
+    speaker: SpeakerConfig = SpeakerConfig()
 
     @classmethod
     def settings_customise_sources(
@@ -205,9 +257,18 @@ class Settings(BaseSettings):
                 raise ValueError(f"lane {lane.id}: unknown io module {lane.io.module!r}")
         _unique("io module id", modules)
         _unique("lane id", [lane.id for lane in self.lanes])
-        # one lane per antenna/coil/loop: a shared coil would let one lane open another's barrier
+        # IN and OUT may share a whole raise-and-lower portal; any other shared coil is refused
+        portals = {
+            (ln.io.module, tuple(ln.io.barrier_coils), tuple(ln.io.close_coils) or ln.id): ln.io
+            for ln in self.lanes
+        }
         _unique(
-            "lane (module, barrier_coil)", [(ln.io.module, ln.io.barrier_coil) for ln in self.lanes]
+            "lane (module, barrier_coil)",
+            [
+                (io.module, c)
+                for io in portals.values()
+                for c in [*io.barrier_coils, *io.close_coils]
+            ],
         )
         _unique(
             "lane (module, loop_input)", [(ln.io.module, ln.io.loop_input) for ln in self.lanes]

@@ -3,6 +3,9 @@ import { TEXT } from "./i18n.ts";
 import { type Account, signIn } from "./session.ts";
 
 const L = TEXT.logbook;
+// a 1x1 JPEG
+const JPEG =
+  "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
 const IN_AT = "2026-12-14T01:00:00Z"; // 08.00 WIB
 const OUT_AT = "2026-12-14T02:30:00Z"; // 09.30 WIB
 
@@ -77,9 +80,13 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   const made = await request.post("/test-only/developer", { data: { clearRole: "LOGBOOK_UJI" } });
   expect(made.ok()).toBe(true);
   // the day's data is the edge's; here the answer is fixed, so the page is what is tested
+  const orders: (string | null)[] = [];
   await page.route(
     (url) => url.pathname === "/api/logbook",
-    (route) => route.fulfill({ json: BOOK }),
+    (route) => {
+      orders.push(new URL(route.request().url()).searchParams.get("order"));
+      return route.fulfill({ json: BOOK });
+    },
   );
   await page.route(
     (url) => url.pathname.startsWith("/api/logbook/"),
@@ -87,6 +94,12 @@ test("the logbook shows one row per visit and the passes that did not get in apa
       const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop() ?? "");
       return route.fulfill({ json: STEPS[id] ?? [] });
     },
+  );
+
+  // the evidence photos are the edge's too: a tiny JPEG stands in for each one
+  await page.route(
+    (url) => /^\/api\/lanes\/[^/]+\/photo\//.test(url.pathname),
+    (route) => route.fulfill({ contentType: "image/jpeg", body: Buffer.from(JPEG, "base64") }),
   );
 
   await signIn(page, (await made.json()) as Account, "/logbook");
@@ -117,6 +130,12 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   ).toBeVisible();
   await expect(dialog).toContainText(L.barrierOpen);
   await expect(dialog).toContainText(L.barrierClose);
-  await dialog.getByRole("button", { name: L.close }).click();
+  await dialog.getByRole("button", { name: TEXT.modal.close }).click();
   await expect(dialog).toHaveCount(0);
+
+  // newest first by default; Terlama asks the server for the day oldest first
+  expect(orders).toContain("newest");
+  await page.getByRole("combobox", { name: L.order }).click();
+  await page.getByRole("option", { name: L.orderLabel.oldest }).click();
+  await expect.poll(() => orders).toContain("oldest");
 });

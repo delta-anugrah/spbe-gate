@@ -22,5 +22,9 @@ export const WEEKDAY = new Intl.DateTimeFormat("id-ID", { timeZone: WIB, weekday
 export const NUM = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 export const INT = new Intl.NumberFormat("id-ID");
 
+/** A document's quantity with its unit; qty 0 is a document without one ("tanpa jumlah"), shown as `none`. */
+export const amountText = (qty: number, unit: string, none: string): string =>
+  qty === 0 ? none : `${INT.format(qty)} ${unit}`;
+
 /** A UTC ISO-8601 timestamp as HH.MM WIB. */
 export const timeOf = (iso: string): string => TIME.format(new Date(iso));

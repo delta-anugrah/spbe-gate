@@ -199,7 +199,7 @@ export function GrantTable({ matrix, onSaved, onError }: GrantTableProps) {
         </div>
       </div>
       <div className="table-wrap">
-        <table className="table cards">
+        <table className="table cards grants">
           <thead>
             <tr>
               <th>{t("feature")}</th>

@@ -12,22 +12,56 @@ import { useMe } from "@/lib/use-switches";
 
 import { AddDocument } from "./_parts/add-document";
 import { DocumentList } from "./_parts/document-list";
-import { EditDocument, HistoryDialog } from "./_parts/edit-document";
+import { HistoryDialog } from "./_parts/document-history";
+import { EditDocument } from "./_parts/edit-document";
+
+const REFRESH_MS = 5_000; // the list's own refresh: local reads only, the cloud is not asked
 
 type Open = { kind: "add" } | { kind: "edit" | "history"; d: Document } | null;
 
-/** When the documents last came down from the cloud (BPT Auto issues SPA/LO). */
-function PulledAt() {
+/** When the documents last came down from the cloud (BPT Auto issues SPA/LO), and "Tarik sekarang": agen-lokasi pulls now instead of at its next minute. */
+function PullBar({
+  at,
+  onPulled,
+  onNotice,
+}: {
+  at: string | null | undefined;
+  onPulled: () => Promise<void>;
+  onNotice: (text: NoticeText) => void;
+}) {
   const t = useTranslations("documents");
-  const [at, setAt] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    edge
-      .documentsPulledAt()
-      .then((r) => setAt(r.at))
-      .catch(() => setAt(undefined));
-  }, []);
-  if (at === undefined) return null;
-  return <p className="muted pulled-at">{at ? t("pulledAt", { time: at }) : t("neverPulled")}</p>;
+  const { errorText } = useReasonText();
+  const [pulling, setPulling] = useState(false);
+
+  async function pull() {
+    setPulling(true);
+    onNotice(info(t("pulling")));
+    try {
+      const { done } = await edge.pullDocuments();
+      await onPulled();
+      onNotice(done ? ok(t("pulled")) : info(t("pullSlow")));
+    } catch (e) {
+      onNotice(errorText(e));
+    } finally {
+      setPulling(false);
+    }
+  }
+
+  return (
+    <div className="pulled-at">
+      {at !== undefined && (
+        <p className="muted">{at ? t("pulledAt", { time: at }) : t("neverPulled")}</p>
+      )}
+      <button type="button" disabled={pulling} onClick={() => void pull()}>
+        {pulling ? t("pullingButton") : t("pullNow")}
+      </button>
+    </div>
+  );
+}
+
+/** The documents and when they last came down; that time is undefined when it cannot be read. */
+function loadDocuments() {
+  return Promise.all([edge.documents(), edge.documentsPulledAt().catch(() => undefined)]);
 }
 
 /** The documents, and the companies and vehicles a form picks from; a failed load goes to the notice. */
@@ -36,17 +70,27 @@ function useDocuments(onError: (text: string) => void) {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const reload = useCallback(async () => setDocuments(await edge.documents()), []);
+  const [pulledAt, setPulledAt] = useState<string | null | undefined>(undefined); // undefined: unknown, hidden
+  const show = useCallback(([docs, pulled]: Awaited<ReturnType<typeof loadDocuments>>) => {
+    setDocuments(docs);
+    setPulledAt(pulled === undefined ? undefined : pulled.at);
+  }, []);
+  const reload = useCallback(async () => show(await loadDocuments()), [show]);
   useEffect(() => {
-    Promise.all([edge.documents(), edge.companies(), edge.vehicles()])
+    Promise.all([loadDocuments(), edge.companies(), edge.vehicles()])
       .then(([docs, companyList, vehicleList]) => {
-        setDocuments(docs);
+        show(docs);
         setCompanies(companyList);
         setVehicles(vehicleList);
       })
       .catch((e: unknown) => onError(errorText(e)));
-  }, [errorText, onError]);
-  return { documents, companies, vehicles, reload };
+  }, [errorText, onError, show]);
+  useEffect(() => {
+    // what agen-lokasi hands over shows up by itself; a failed refresh stays quiet, the next one tries again
+    const id = setInterval(() => void reload().catch(() => undefined), REFRESH_MS);
+    return () => clearInterval(id);
+  }, [reload]);
+  return { documents, companies, vehicles, pulledAt, reload };
 }
 
 /** Dokumen: the SPA (skid tank, penerimaan) and LO (agen, penyaluran) the gate checks a vehicle against, plus DO/SPP/BPPK. */
@@ -56,7 +100,7 @@ export default function DocumentsPage() {
   const me = useMe();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [open, setOpen] = useState<Open>(null);
-  const { documents, companies, vehicles, reload } = useDocuments(setNotice);
+  const { documents, companies, vehicles, pulledAt, reload } = useDocuments(setNotice);
   const may = (action: string) => me !== null && mayDo(me, "dokumen", action);
   const can = { buat: may("buat_manual"), ubah: may("ubah"), batal: may("batal") };
 
@@ -83,7 +127,7 @@ export default function DocumentsPage() {
 
   return (
     <Shell view="documents" title={t("title")} subtitle={t("subtitle")}>
-      <PulledAt />
+      <PullBar at={pulledAt} onPulled={reload} onNotice={setNotice} />
       <Notice text={notice} />
       <DocumentList
         documents={documents}

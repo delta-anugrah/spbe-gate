@@ -99,6 +99,15 @@ async def test_insert_keeps_the_cloud_clock_and_queues_nothing(
     assert await outbox_count(db) == before
 
 
+async def test_a_document_without_a_quantity_is_stored_as_qty_zero(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    it = item(await company_id(db), qty="0.000")  # "tanpa jumlah", as the cloud sends it
+
+    assert (await kirim(http, [it])).json() == {"diterima": 1}
+    assert (await row(db, it["id"])).qty == 0
+
+
 async def test_reapply_is_idempotent_and_still_counts(
     db: Sessions, http: httpx.AsyncClient
 ) -> None:
@@ -393,7 +402,7 @@ async def test_bad_item_is_skipped_not_blocking(
     "bad",
     [
         {"id": "bukan-uuid"},
-        {"source": "GATE", "reason": "pendek"},
+        {"source": "GATE", "reason": " p "},  # under 2 characters once trimmed
         {"number": "SPA\x00X"},
         {"created_by_name": "a\x00b"},
         {

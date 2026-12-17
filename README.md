@@ -24,26 +24,26 @@ memakainya dari **tablet** (Samsung Galaxy Tab A11) sebagai aplikasi web.
 
 ## Fitur
 
-| Fitur             | Isi                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| Gate masuk/keluar | Truk dikenali dari tag RFID dan plat, palang dibuka otomatis kalau cocok, HOLD kalau ada yang salah    |
-| Face ID awak      | Wajah pengemudi dicocokkan ke awak kendaraan itu saja (1:few), dengan cek wajah asli (anti foto/video) |
-| Logbook digital   | Setiap kunjungan (jam masuk, keluar, riwayat langkah) tercatat dan bisa dicari                         |
-| Data master       | Perusahaan, kendaraan, tag RFID, dokumen SPA/LO, awak, petugas                                         |
-| Hak akses         | Peran dan fitur per petugas diatur dari web (Developer > Peran & Akses)                                |
-| Setelan Gate      | Pemeriksaan tambahan (dokumen, muatan, KIR, cek keluar) dinyalakan atau dimatikan tanpa ubah kode      |
-| Sinkron ke cloud  | Perubahan data masuk antrian (outbox) dan dikirim ke cloud BPT oleh agen-lokasi                        |
-| Jalan tanpa alat  | Semua perangkat (RFID, kamera, palang) punya versi simulasi, jadi bisa dikembangkan di laptop          |
+| Fitur             | Isi                                                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Gate masuk/keluar | Truk dikenali dari tag RFID dan plat, palang dibuka otomatis kalau cocok, HOLD kalau ada yang salah                                       |
+| Face ID awak      | Wajah pengemudi dicocokkan ke awak kendaraan itu saja (1:few), dengan cek wajah asli (anti foto/video)                                    |
+| Logbook digital   | Setiap kunjungan (jam masuk, keluar, riwayat langkah) tercatat dan bisa dicari                                                            |
+| Data master       | Perusahaan, kendaraan, tag RFID, dokumen SPA/LO, awak, petugas                                                                            |
+| Hak akses         | Peran dan fitur per petugas diatur dari web (Developer > Peran & Akses)                                                                   |
+| Setelan Gate      | Pemeriksaan tambahan (dokumen, muatan, KIR, cek keluar, cek plat di gate keluar) dan suara gate dinyalakan atau dimatikan tanpa ubah kode |
+| Sinkron ke cloud  | Perubahan data masuk antrian (outbox) dan dikirim ke cloud BPT oleh agen-lokasi                                                           |
+| Jalan tanpa alat  | Semua perangkat (RFID, kamera, palang) punya versi simulasi, jadi bisa dikembangkan di laptop                                             |
 
 Status lengkap per fitur: [docs/STATUS.md](docs/STATUS.md).
 
 ## Arsitektur singkat
 
-| Lapis     | Isi                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------- |
-| Lapangan  | Kamera plat (RTSP), reader RFID UHF, loop detector dan palang (modul IO Modbus TCP), tablet gate keeper |
-| PC SPBE   | `edge/` (Python, proses gate), `apps/web` (Next.js, tampilan tablet), PostgreSQL lokal, agen-lokasi     |
-| Cloud BPT | bptauto menerima data dari agen-lokasi; `central/` di repo ini baru kerangka                            |
+| Lapis     | Isi                                                                                                                                                        |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lapangan  | Kamera plat (RTSP), reader RFID UHF, loop detector dan palang (modul IO Modbus TCP, atau relay USB HID / ESP32 WiFi untuk palang saja), tablet gate keeper |
+| PC SPBE   | `edge/` (Python, proses gate), `apps/web` (Next.js, tampilan tablet), PostgreSQL lokal, agen-lokasi                                                        |
+| Cloud BPT | bptauto menerima data dari agen-lokasi; `central/` di repo ini baru kerangka                                                                               |
 
 Tech stack: Next.js 16 + TypeScript (web), Python 3.11 + FastAPI + SQLAlchemy 2 + Alembic (edge), PostgreSQL,
 model ONNX (YuNet, SFace, MiniFASNet) untuk wajah. Penjelasan lengkap dan alasan desainnya:
@@ -126,7 +126,8 @@ edge/.venv/bin/python tools/sim.py run edge/tests/scenarios/receiving_happy.yaml
 ## Pasang di PC SPBE
 
 PC SPBE produksi dipasang dengan satu berkas installer, `sudo bash setup-pc-spbe.run`. Installer menanyakan lajur
-dan perangkat, memasang agen-lokasi, lalu menyalakan service-nya. Langkah lengkap, HTTPS untuk kamera tablet, dan
+dan perangkat, memasang agen-lokasi, jaringan alat (10.43.0.x) dan hotspot tablet, menyalakan service-nya, lalu
+mengunci PC (firewall, SSH, sandi GRUB). Di modem tidak ada yang perlu disetel. Langkah lengkap, HTTPS untuk kamera tablet, dan
 cek modul IO: [deploy/pc-spbe/README.md](deploy/pc-spbe/README.md).
 
 ## Dokumentasi

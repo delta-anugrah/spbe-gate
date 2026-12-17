@@ -12,12 +12,18 @@ import { type Actions, DEVELOPER, type Grants } from "./permissions";
 const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/icon.svg", "/manifest.webmanifest"]);
 const PUBLIC_PREFIXES = ["/_next/", "/__nextjs", "/test-only/", "/icons/"]; // test-only answers 404 outside APP_ENV=test
 const HOME = "/";
+/** Where the app opens and a sign-in lands (no page of its own): the gate, see startPage. */
+export const START = "/mulai";
+const GATES = ["/gate-langsung", "/gate"]; // the live gate first, the demo one while live_gate is off
 
 export function isPublic(path: string): boolean {
   return PUBLIC_PATHS.has(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
-/** Whether a feature held at this level covers the request: its pages and reads on VIEW, its writes on EDIT too, an action's write only when that action is held. */
+/** The POSTs VIEW covers: refreshes, and those that ask their own code and PIN. */
+const viewPosts = (f: Feature): RegExp[] => [...(f.refresh ?? []), ...(f.pinned ?? [])];
+
+/** Whether a feature held at this level covers the request: its pages, reads and refreshes on VIEW, its writes on EDIT too, an action's write only when that action is held. */
 function covers(
   feature: Feature,
   level: Level,
@@ -26,6 +32,7 @@ function covers(
 ): boolean {
   if (!path.startsWith("/api/")) return feature.pages.includes(path);
   if (method === "GET" || method === "HEAD") return feature.read.some((rule) => rule.test(path));
+  if (method === "POST" && viewPosts(feature).some((rule) => rule.test(path))) return true;
   const action = Object.entries(feature.actions ?? {}).find(([, rules]) =>
     rules.some((rule) => rule.test(path)),
   );
@@ -62,6 +69,11 @@ export function allowed(holder: Holder, grants: Grants, method: string, path: st
 /** The grants without the features switched off: their pages, and the APIs no other held feature covers, are refused. */
 export function heldGrants(grants: Grants, off: ReadonlySet<string>): Grants {
   return Object.fromEntries(Object.entries(grants).filter(([code]) => !off.has(code)));
+}
+
+/** Where START sends the staff: the first gate page it may open, else the home page (Face ID). */
+export function startPage(role: string, grants: Grants): string {
+  return GATES.find((page) => allowed(role, grants, "GET", page)) ?? HOME;
 }
 
 /** Where a refused page sends the staff: the first feature page it may open, else the home page. */

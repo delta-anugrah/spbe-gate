@@ -40,6 +40,8 @@ devices:
   io_modules:
     - { id: io-sim, driver: sim, host: 127.0.0.1, port: 1, unit: 1 }
 
+speaker: { driver: sim } # logs each clip as a WARNING on stderr; aplay on a PC SPBE
+
 timeouts:
   identify_s: 6
   face_s: 15

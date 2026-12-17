@@ -2,6 +2,7 @@
 the web forms refuse all six characters, so the edge does the same before a row is written."""
 
 TIDAK_AMAN = frozenset("<>\"'&`")
+REASON_MIN = 2  # every typed reason, as the cloud asks (Abel 2026-12-17)
 
 
 def aman(s: str) -> bool:

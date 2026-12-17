@@ -92,6 +92,9 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
   `conflict` field: the cloud sees only a newer row and flags clashes itself (`spbe.tandai_bentrok`, by
   `nomor_kunci` across SPBEs). Pulled writes queue no outbox row. A company the PC does not know yet is stored as a
   stub dated 2000-01-01 (never queued by `outbox_isi_awal`, overwritten by the real master row).
+- 2026-12-16 (Abel): a `dokumen` may carry no quantity: `qty` `"0.000"` means "tanpa jumlah", both ways (the cloud
+  sends it from `tarik_dokumen` and accepts 0 from spbe.kirim). The gate stores 0, shows "Tanpa jumlah", raises no
+  `QTY_MISMATCH` against it, and its GR/GI gets `qty_document` and `variance` null.
 
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`, `driver_name`; `override` `lane_code`, `plate`, `user_code`; `kendaraan`/`dokumen`
@@ -287,7 +290,7 @@ Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `com
         "user_id": { "$ref": "#/$defs/uuid_n" },
         "hold_code": { "type": "string", "pattern": "^[A-Z0-9_]{1,40}$" },
         "action": { "enum": ["ALLOW", "REJECT"] },
-        "reason": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 10, "maxLength": 500 }] },
+        "reason": { "allOf": [{ "$ref": "#/$defs/aman" }, { "minLength": 2, "maxLength": 500 }] },
         "lane_code": { "$ref": "#/$defs/kode" },
         "plate": { "$ref": "#/$defs/plat_n" },
         "user_code": { "$ref": "#/$defs/kode_n" }
