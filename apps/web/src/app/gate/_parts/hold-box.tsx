@@ -5,14 +5,13 @@ import { useState } from "react";
 
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
+import { REASON_MIN } from "@/lib/reason-min";
 import { useReasonText } from "@/lib/reasons";
 import { sop } from "@/lib/sop";
 
 import type { Run } from "./run";
 import { ActorDialog } from "./sop-card";
 import { canRetryFace, VISIT_HOLDS } from "./steps";
-
-const REASON_MIN = 10;
 
 interface HoldProps {
   lane: Lane;

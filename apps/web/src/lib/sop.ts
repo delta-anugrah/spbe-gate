@@ -34,11 +34,13 @@ export function matching(all: Holder[], query: string): Holder[] {
   );
 }
 
+export const BAST_PHOTOS_MAX = 10; // a BAST of several pages, each its own photo
+
 export type BastInput = {
   number: string;
   finished_at: string; // ISO-8601 with its offset
   kg: string; // "8000.5": at most 3 decimals
-  photo_jpeg?: string; // data:image/jpeg;base64,...
+  photos_jpeg: string[]; // data:image/jpeg;base64,... each, one per page; empty: the manual form
   signers?: string; // the manual form: who signed
   reason?: string; // the manual form: why no scan
 };

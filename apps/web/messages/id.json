@@ -194,9 +194,11 @@
   },
   "photo": {
     "take": "Ambil foto",
+    "takeMore": "Tambah foto",
     "retake": "Ulangi",
     "use": "Pakai foto ini",
-    "remove": "Hapus foto"
+    "remove": "Hapus foto",
+    "full": "Sudah {max} foto, paling banyak {max}."
   },
   "plateField": {
     "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
@@ -623,7 +625,7 @@
     "DOCUMENT_CANCELLED": "Dokumen sudah dibatalkan",
     "DOCUMENT_CLOUD_CANCEL": "Dokumen dari Pertamina hanya bisa dibatalkan di BPT Auto cloud.",
     "REASON_REQUIRED": "Isi alasan dulu",
-    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 10 huruf dengan kata yang bermakna",
+    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 2 huruf yang berbeda",
     "NO_CHANGE": "Tidak ada yang diubah",
     "ACTION_NEEDS_VIEW": "Beri hak Lihat dulu sebelum aksi ini",
     "BAD_TYPE": "Pilih jenis dokumen: SPA atau LO",
@@ -1243,7 +1245,7 @@
     "rejectTitle": "Tolak kendaraan?",
     "decideMessage": "{hold}. Alasannya dicatat di logbook.",
     "reason": "Alasan",
-    "reasonPlaceholder": "Alasan, minimal 10 huruf",
+    "reasonPlaceholder": "Alasan, minimal 2 huruf",
     "allow": "Izinkan",
     "reject": "Tolak",
     "retryFace": "Ulangi cek wajah",
@@ -1552,9 +1554,9 @@
       "number": "Nomor BAST",
       "finished": "Selesai bongkar",
       "kg": "Jumlah (kg)",
-      "photo": "Foto BAST",
+      "photo": "Foto BAST (satu foto per halaman)",
       "signers": "Nama penandatangan",
-      "reason": "Alasan tidak difoto (minimal 10 huruf)"
+      "reason": "Alasan tidak difoto (minimal 2 huruf)"
     },
     "bastManualHint": "Tanpa foto: isi nama penandatangan dan alasannya. Tercatat sebagai manual.",
     "verify": "Verifikasi Kepala Regu",

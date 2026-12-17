@@ -194,9 +194,11 @@
   },
   "photo": {
     "take": "Take photo",
+    "takeMore": "Add photo",
     "retake": "Retake",
     "use": "Use this photo",
-    "remove": "Remove photo"
+    "remove": "Remove photo",
+    "full": "{max} photos taken, the most allowed."
   },
   "plateField": {
     "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
@@ -623,7 +625,7 @@
     "DOCUMENT_CANCELLED": "The document has been cancelled",
     "DOCUMENT_CLOUD_CANCEL": "A document from Pertamina can only be cancelled in the BPT Auto cloud.",
     "REASON_REQUIRED": "Fill in the reason first",
-    "REASON_UNCLEAR": "The reason is unclear: write at least 10 letters in real words",
+    "REASON_UNCLEAR": "The reason is unclear: write at least 2 different letters",
     "NO_CHANGE": "Nothing was changed",
     "ACTION_NEEDS_VIEW": "Give the View right before this action",
     "BAD_TYPE": "Choose the document type: SPA or LO",
@@ -1243,7 +1245,7 @@
     "rejectTitle": "Reject the vehicle?",
     "decideMessage": "{hold}. The reason goes into the logbook.",
     "reason": "Reason",
-    "reasonPlaceholder": "Reason, at least 10 characters",
+    "reasonPlaceholder": "Reason, at least 2 characters",
     "allow": "Allow",
     "reject": "Reject",
     "retryFace": "Check the face again",
@@ -1552,9 +1554,9 @@
       "number": "BAST number",
       "finished": "Unloading finished",
       "kg": "Amount (kg)",
-      "photo": "BAST photo",
+      "photo": "BAST photos (one per page)",
       "signers": "Signed by",
-      "reason": "Why no photo (at least 10 letters)"
+      "reason": "Why no photo (at least 2 letters)"
     },
     "bastManualHint": "No photo: enter who signed and why. Recorded as manual.",
     "verify": "Kepala Regu verification",

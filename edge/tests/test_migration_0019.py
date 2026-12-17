@@ -1,38 +1,53 @@
-"""Migration 0019: voice_plate_spell is a key (no row: off), other keys stay, downgrade is clean."""
+"""Migration 0019: a visit's one BAST photo moves into bast_photos; downgrade keeps the first."""
 
 import asyncio
+from typing import Any
 
-import pytest
 from alembic import command
 from conftest import _admin
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 from test_migration_0004 import _sql
 from test_migration_0013 import _db
 
-KEY = "voice_plate_spell"
-ROW = "SELECT enabled FROM gate_settings WHERE key = :k"
-INSERT = "INSERT INTO gate_settings (key, enabled) VALUES (:k, :e)"
+VISIT = (  # foreign keys off for this row only: the visit's site, vehicle and attempt do not matter
+    "INSERT INTO visits (id, site_id, flow, vehicle_id, in_attempt_id, gate_in_at, state{col}) "
+    "VALUES (:id, gen_random_uuid(), 'RECEIVING', gen_random_uuid(), gen_random_uuid(), now(), "
+    "'IN_SITE'{val})"
+)
+PHOTO = "00000000-0000-7000-8000-000000000001"
+MANUAL = "00000000-0000-7000-8000-000000000002"
 
 
-def test_0019_voice_plate_spell() -> None:
+async def _visit(url: str, sql: str, params: dict[str, Any]) -> None:
+    engine = create_async_engine(url, poolclass=NullPool)
+    async with engine.begin() as conn:
+        await conn.execute(text("SET LOCAL session_replication_role = replica"))
+        await conn.execute(text(sql), params)
+    await engine.dispose()
+
+
+def _photos(url: str, column: str) -> dict[str, Any]:
+    rows = asyncio.run(_sql(url, f"SELECT id::text AS id, {column} AS p FROM visits"))
+    return {r.id: r.p for r in rows}
+
+
+def test_0019_bast_photos() -> None:
     server, name, url, cfg = _db()
     try:
         command.upgrade(cfg, "0018")
-        with pytest.raises(DBAPIError):  # not a key yet
-            asyncio.run(_sql(url, INSERT, {"k": KEY, "e": True}))
+        old = VISIT.format(col=", bast_photo", val=", :p")
+        asyncio.run(_visit(url, old, {"id": PHOTO, "p": "bast/2026/12/17/a.jpg"}))
+        asyncio.run(_visit(url, old, {"id": MANUAL, "p": None}))
 
         command.upgrade(cfg, "0019")
-        assert list(asyncio.run(_sql(url, ROW, {"k": KEY}))) == []  # no row: off
-        asyncio.run(_sql(url, INSERT, {"k": KEY, "e": True}))
-        asyncio.run(_sql(url, INSERT, {"k": "exit_plate_check", "e": True}))  # 0018's key stays
-        with pytest.raises(DBAPIError):
-            asyncio.run(_sql(url, INSERT, {"k": "voice_x", "e": True}))
+        assert _photos(url, "bast_photos") == {PHOTO: ["bast/2026/12/17/a.jpg"], MANUAL: []}
+        two = ["bast/2026/12/17/a.jpg", "bast/2026/12/17/b.jpg"]
+        update = "UPDATE visits SET bast_photos = :p WHERE id = :id"
+        asyncio.run(_sql(url, update, {"p": two, "id": PHOTO}))
 
         command.downgrade(cfg, "0018")
-        assert list(asyncio.run(_sql(url, ROW, {"k": KEY}))) == []  # the row goes
-        left = {r.key for r in asyncio.run(_sql(url, "SELECT key FROM gate_settings"))}
-        assert {"voice_apd", "exit_plate_check"} <= left  # the 0018 keys stay
-        with pytest.raises(DBAPIError):  # the 0018 constraint is back
-            asyncio.run(_sql(url, INSERT, {"k": KEY, "e": True}))
+        assert _photos(url, "bast_photo") == {PHOTO: "bast/2026/12/17/a.jpg", MANUAL: None}
     finally:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))

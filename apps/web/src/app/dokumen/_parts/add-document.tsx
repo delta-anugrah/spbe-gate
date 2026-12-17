@@ -4,9 +4,10 @@ import { useTranslations } from "next-intl";
 
 import { FormDialog } from "@/components/form-dialog";
 import { type Company, type Document, type DocumentType, edge, type Vehicle } from "@/lib/api";
+import { REASON_MIN } from "@/lib/reason-min";
 import { useSubmit } from "@/lib/use-submit";
 
-import { type DocumentForm, type FormInitial, REASON_MIN, useDocumentForm } from "./document-form";
+import { type DocumentForm, type FormInitial, useDocumentForm } from "./document-form";
 import type { NoticeText } from "@/components/notice";
 import { EmptyHint } from "@/components/empty-hint";
 import { DateInput, Select } from "@/components/inputs";
@@ -151,7 +152,7 @@ function Validity({ f }: { f: DocumentForm }) {
   );
 }
 
-/** Why it is made here and not issued in the cloud: required, 10 characters or more. */
+/** Why it is made here and not issued in the cloud: required, REASON_MIN characters or more. */
 export function ReasonField({
   value,
   onChange,

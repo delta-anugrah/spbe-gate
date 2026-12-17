@@ -7,16 +7,16 @@ import { PhotoCapture } from "@/components/photo-capture";
 import type { Lane } from "@/lib/api";
 import { DateTimeInput } from "@/components/inputs";
 import { localMinute } from "@/lib/clock";
-import { type BastInput, sop } from "@/lib/sop";
+import { REASON_MIN } from "@/lib/reason-min";
+import { BAST_PHOTOS_MAX, type BastInput, sop } from "@/lib/sop";
 
 import { ExitForm } from "./exit-form";
 import type { Run } from "./run";
 import { ActorDialog } from "./sop-card";
 
 type Act = (work: () => Promise<unknown>) => Promise<boolean>;
-const REASON_MIN = 10;
 
-/** The BAST fields: its number, when unloading finished, the kg, then a photo or the manual form's signers and reason. */
+/** The BAST fields: its number, when unloading finished, the kg, then its photos (one per page) or the manual form's signers and reason. */
 function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastInput) => void }) {
   const t = useTranslations("sop");
   const set = (patch: Partial<BastInput>) => onChange({ ...value, ...patch });
@@ -46,10 +46,11 @@ function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastI
       {text("kg", "decimal")}
       <PhotoCapture
         label={t("bastField.photo")}
-        value={value.photo_jpeg}
-        onChange={(photo_jpeg) => set({ photo_jpeg })}
+        value={value.photos_jpeg}
+        max={BAST_PHOTOS_MAX}
+        onChange={(photos_jpeg) => set({ photos_jpeg })}
       />
-      {value.photo_jpeg === undefined && (
+      {value.photos_jpeg.length === 0 && (
         <>
           <p className="muted photo-hint">{t("bastManualHint")}</p>
           {text("signers")}
@@ -64,10 +65,15 @@ const filled = (b: BastInput): boolean =>
   b.number.trim() !== "" &&
   b.finished_at !== "" &&
   Number(b.kg) > 0 &&
-  (b.photo_jpeg !== undefined ||
+  (b.photos_jpeg.length > 0 ||
     ((b.signers ?? "").trim() !== "" && (b.reason ?? "").trim().length >= REASON_MIN));
 
-const blankBast = (): BastInput => ({ number: "", finished_at: localMinute(), kg: "" });
+const blankBast = (): BastInput => ({
+  number: "",
+  finished_at: localMinute(),
+  kg: "",
+  photos_jpeg: [],
+});
 const bastOpened = new Set<string>(); // visits whose BAST form already opened by itself
 
 /** A skid tank's BAST by the Petugas Administrasi (its code and PIN): the form opens by itself once per visit, the button opens it again. */

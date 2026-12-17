@@ -33,11 +33,11 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Saklar baru Setelan Gate "Bacakan plat nomor (gate masuk)" (migrasi 0019, key `voice_plate_spell`, tanpa baris = mati; downgrade menghapus barisnya).
+- Saklar baru Setelan Gate "Bacakan plat nomor (gate masuk)" (migrasi 0021, key `voice_plate_spell`, tanpa baris = mati; downgrade menghapus barisnya).
 - Nyala: lajur IN mengeja bacaan plat pertama dari ANPR (juga foto truk) huruf demi huruf, jeda pendek antar kelompok, sebelum klip RFID dan plat; sekali per truk, plat diketik dan gate keluar tidak pernah.
 - 37 klip baru `eja_a`..`eja_z`, `eja_0`..`eja_9`, `eja_jeda` (Ardi, dipotong heningnya, 0,3-0,7 s) dan `plat_tidak_terdaftar` (plat terbaca tapi tidak di register; dulu "tidak terbaca"), mp3 di `apps/web/public/suara/`, wav di `edge/spbe_edge/assets/suara/`.
 - Antrean tablet dan speaker 8 → 24 klip, snapshot `voice` 20 → 40 klip, supaya ejaan tidak menggeser klip lain.
-- Docs: FLOW-GATE, SPEC-EDGE §4.2/§4.5, SPEC-DATA, STATUS, TODO (T-77), DEVELOPMENT, spec suara gate.
+- Docs: FLOW-GATE, SPEC-EDGE §4.2/§4.5, SPEC-DATA, STATUS, TODO (T-78), DEVELOPMENT, spec suara gate.
 
 **2. Tests**
 
@@ -49,15 +49,15 @@ Newest first. Every entry follows this format:
 | `pnpm run test`                                                               | 467 pass, 1 fail: `packages/core` ssrf.test.ts (DNS lokal, sudah dikenal) |
 | `make check-docs`, `make check-comments`                                      | pass                                                                      |
 | `make test-web-db`                                                            | pass: 146                                                                 |
-| di tablet A11 / speaker pc-spbe-01                                            | belum dites: T-77                                                         |
+| di tablet A11 / speaker pc-spbe-01                                            | belum dites: T-78                                                         |
 
 **3. Needed from you**
 
-- [ ] Dengarkan ejaan di alat asli (T-77); nomor migrasi 0019 dicek ulang saat merge.
+- [ ] Dengarkan ejaan di alat asli (T-78); nomor migrasi jadi 0021 setelah 0019 BAST dan 0020 alasan.
 
 **4. Next**
 
-- T-77 setelah merge ke `dev`.
+- T-78 setelah merge ke `dev`.
 
 ## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
 
@@ -73,7 +73,9 @@ Newest first. Every entry follows this format:
 - "Fasilitas bongkar siap" terdengar begitu Manager mengonfirmasi selagi skid tank belum sampai palang (`facility_ready` mati → hidup di `LaneIn.facility()`); lajur tablet itu melihatnya saat itu juga (refresh sesudah simpan), lajur lain paling lambat ~2,5 detik. Fasilitas yang sudah siap sebelum truk datang: tetap saat checklist lolos. Kedua klip tidak terulang saat checklist disimpan (sekali per attempt).
 - Kode petugas di form BAST (dan HOLD, Fasilitas, Verifikasi) sudah memakai pemilih nama yang sama; kalau belum ada petugas dengan peran itu, sekarang tertulis "Belum ada petugas dengan peran ..." (dulu pemilihnya hilang tanpa keterangan).
 - Kode yang tidak memegang peran aksi SOP: server mengirim `roles` (kode peran yang boleh, tanpa data petugas) bersama 403 `ROLE_NOT_ALLOWED`; tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager SPBE." Teks halaman Petugas tidak berubah.
-- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
+- Alasan minimal 2 huruf, bukan 10 (Abel 2026-12-17), di semua kolom alasan: HOLD Izinkan/Tolak, Batalkan kunjungan, dokumen manual, edit dan batal dokumen, BAST tanpa foto. Satu konstanta per sisi: `apps/web/src/lib/reason-min.ts` dan `edge/spbe_edge/text.py` `REASON_MIN`; migrasi 0020 melonggarkan `ck_documents_gate_reason` (downgrade: cek 10 dipasang lagi sebagai NOT VALID, baris pendek tetap). Dokumen tetap menolak satu huruf diulang ("aa"); cloud (bpt) ikut 2.
+- Foto BAST boleh lebih dari 1 (Abel 2026-12-17): satu foto per halaman, paling banyak 10 (total di bawah 9 MB, batas body proxy 10 MB), tiap foto bisa dihapus sebelum Simpan; `POST /api/sop/visits/{id}/bast` menerima `photos_jpeg` (array, tiap foto dicek JPEG + 2 MB seperti dulu); migrasi 0019 mengganti `visits.bast_photo` jadi `bast_photos text[]` (foto lama ikut pindah; downgrade menyimpan foto pertama). Tanpa foto tetap form manual. Tidak dikirim ke cloud.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`; alasan 2 huruf: STATUS.md, SPEC-DATA.md, SPEC-SYNC-BPT.md, OPEN_QUESTIONS.md; foto BAST banyak: FLOW-GATE.md, SPEC-DATA.md (`visits`), DEVELOPMENT.md (`PhotoCapture`).
 
 **2. Tests**
 

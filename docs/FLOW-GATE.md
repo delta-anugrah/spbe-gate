@@ -53,7 +53,7 @@ tidak pernah disuarakan "valid", dan izinkan dari HOLD tidak bersuara. Tiap lang
 di Setelan Gate (nyala bawaan; APD lengkap `voice_apd` dan fasilitas siap `voice_facility` sejak migrasi 0017). Keluaran suara: tablet (bawaan), speaker di mini PC (gate), atau keduanya. Lajur
 keluar hanya menyuarakan RFID, plat dan palang; plat hanya bila Cek plat di gate keluar nyala.
 
-Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0019, mati bawaan; Abel 2026-12-17): begitu kamera
+Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0021, mati bawaan; Abel 2026-12-17): begitu kamera
 pertama kali membaca plat truk di gate masuk, speaker mengejanya huruf demi huruf ("B 9123 KXA": be, sembilan, satu,
 dua, tiga, ka, eks, a, dengan jeda pendek antar kelompok), lalu baru suara RFID dan plat. Sekali per truk: bacaan
 yang lebih baik sesudahnya tidak dieja lagi; plat yang diketik gate keeper tidak dieja; gate keluar tidak pernah.
@@ -108,7 +108,9 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
   Fasilitas siap begitu Manager mengonfirmasi (tablet langsung meminta edge melihat ulang, lajur lain paling lambat
   ~2,5 detik), dengan "Fasilitas bongkar siap" saat itu juga.
 - Gate keluar skid tank: begitu sampai langkah BAST, form BAST terbuka sendiri (sekali per kunjungan selama halaman tidak dimuat ulang; ditutup:
-  tombol BAST membukanya lagi). Foto BAST tampil dulu, dipakai hanya setelah "Pakai foto ini" ("Ulangi" foto lagi).
+  tombol BAST membukanya lagi). Foto BAST satu per halaman, paling banyak 10 (Abel 2026-12-17): tiap foto tampil dulu,
+  ditambahkan hanya setelah "Pakai foto ini" ("Ulangi" foto lagi), lalu "Tambah foto" untuk halaman berikutnya; tiap
+  foto terpakai punya "Hapus foto" sendiri. Tanpa foto sama sekali: form manual (penandatangan + alasan).
 - Isian kode atasan (HOLD, Fasilitas, BAST, Verifikasi) menampilkan tombol nama petugas yang memegang peran itu
   plus kolom cari (nama/kode; `GET /api/sop/staff?role=`, butuh sesi gate, hanya nama + kode + peran); ketuk satu,
   tinggal PIN. Belum ada yang memegang peran itu: tertulis "Belum ada petugas dengan peran ..." dan kode tetap bisa

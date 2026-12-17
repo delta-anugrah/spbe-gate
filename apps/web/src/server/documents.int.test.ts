@@ -137,8 +137,9 @@ describe("documents made at the gate", () => {
   it("needs a clear reason", async () => {
     expect(await refusal(make(lo({ reason: undefined })))).toEqual([400, "REASON_REQUIRED"]);
     expect(await refusal(make(lo({ reason: "   " })))).toEqual([400, "REASON_REQUIRED"]);
-    expect(await refusal(make(lo({ reason: "aaaaaaaaaa" })))).toEqual([422, "REASON_UNCLEAR"]);
-    expect(await refusal(make(lo({ reason: "terlalu" })))).toEqual([422, "REASON_UNCLEAR"]);
+    expect(await refusal(make(lo({ reason: "aa" })))).toEqual([422, "REASON_UNCLEAR"]);
+    expect(await refusal(make(lo({ reason: "x" })))).toEqual([422, "REASON_UNCLEAR"]);
+    expect((await make(lo({ reason: "ok" }))).reason).toBe("ok"); // 2 characters: the table takes it
   });
 
   it("refuses a document the gate could not match", async () => {

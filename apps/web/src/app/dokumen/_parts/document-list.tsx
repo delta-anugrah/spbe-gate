@@ -10,11 +10,11 @@ import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Document } from "@/lib/api";
 import { edge } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
+import { REASON_MIN } from "@/lib/reason-min";
 import { useReasonText } from "@/lib/reasons";
 import { rowOpen } from "@/lib/row-open";
 import { useTable } from "@/lib/use-table";
 
-import { REASON_MIN } from "./document-form";
 import {
   type DocActions,
   DocumentDetail,

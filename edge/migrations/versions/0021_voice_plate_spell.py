@@ -1,7 +1,7 @@
 """plate spelled aloud: gate_settings key voice_plate_spell (off by default)
 
-Revision ID: 0019
-Revises: 0018
+Revision ID: 0021
+Revises: 0020
 Create Date: 2026-12-17 18:00:00
 
 Lane IN spells the plate the ANPR read, one clip per character, when a Developer switches on
@@ -15,8 +15,8 @@ from collections.abc import Sequence
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "0019"
-down_revision: str | Sequence[str] | None = "0018"
+revision: str = "0021"
+down_revision: str | Sequence[str] | None = "0020"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
