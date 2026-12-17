@@ -222,6 +222,30 @@ def test_an_allow_from_the_facility_wait_says_nothing_about_the_facility() -> No
     assert said(allowed) == [] and sop_state(g) is State.OPENING
 
 
+def test_the_apd_tick_is_said_at_the_checklist_only() -> None:
+    early = LaneIn(SOP)
+    sop_identified(early, SOP_SKID)  # at the face check: no box to tick yet
+    g = at_checklist(SOP, SOP_SKID)
+    ticked = g.apd(sop_at(2))
+    g.checklist(sop_at(3), apd_ok=True, seal_ok=None, qty_ok=None)
+
+    assert said(early.apd(sop_at(1))) == [] and said(ticked) == ["apd_lengkap"]
+    assert said(g.apd(sop_at(4))) == [] and sop_state(g) is State.OPENING  # past it: nothing
+
+
+def test_the_facility_is_said_when_the_manager_marks_it_ready_before_the_checklist() -> None:
+    g = at_checklist(SOP_ON, SOP_SKID, facility_ready=False)
+    pressed = g.facility(sop_at(2), ready=True)
+    polled = g.facility(sop_at(3), ready=True)  # read again: no new press
+    already = at_checklist(SOP_ON, SOP_SKID)  # ready before the truck came: said at the checklist
+    no_press = already.facility(sop_at(2), ready=True)
+    truck = at_checklist(SOP_ON, TRUCK, facility_ready=False)
+
+    assert (said(pressed), said(polled), said(no_press)) == (["fasilitas_bongkar_siap"], [], [])
+    assert said(truck.facility(sop_at(2), ready=True)) == []
+    assert sop_state(g) is State.CHECKLIST  # the press alone opens nothing
+
+
 def test_no_facility_clip_for_an_agent_truck_or_with_the_check_off() -> None:
     for rules, vehicle in ((SOP_ON, TRUCK), (SOP, SOP_SKID)):
         g = at_checklist(rules, vehicle, facility_ready=False)
@@ -365,7 +389,11 @@ async def test_a_number_or_face_retried_says_its_failure_again_and_nothing_else_
     def no_match() -> FaceResult:
         assert c.attempt_id is not None
         return FaceResult(
-            ts=clock.now(), attempt_id=c.attempt_id, reason="NO_MATCH", crew_id=None, score=0.1,
+            ts=clock.now(),
+            attempt_id=c.attempt_id,
+            reason="NO_MATCH",
+            crew_id=None,
+            score=0.1,
             live_score=0.9,
         )
 
@@ -470,9 +498,10 @@ async def test_a_refused_checklist_says_nothing_and_the_saved_one_says_the_apd_o
     polled = (await gate.http.get("/api/lanes/IN-1")).json()
 
     assert refused.status_code == 422 and "apd_lengkap" not in heard(waiting)
-    assert heard(saved)[-2:] == ["apd_lengkap", "gerbang_terbuka"] and heard(saved).count(
-        "apd_lengkap"
-    ) == 1
+    assert (
+        heard(saved)[-2:] == ["apd_lengkap", "gerbang_terbuka"]
+        and heard(saved).count("apd_lengkap") == 1
+    )
     assert heard(polled) == heard(saved)
 
 
@@ -525,6 +554,36 @@ async def test_a_skid_tank_hears_the_facility_when_it_is_ready_in_either_path(
         "fasilitas_bongkar_siap",
         "gerbang_terbuka",
     ]
+
+
+async def test_the_apd_tick_and_the_managers_press_are_heard_at_once_and_not_again_at_the_save(
+    gate: Gate,  # noqa: F811 (the fixture)
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    async with db() as s, s.begin():
+        await s.merge(m.GateSetting(key="facility_check", enabled=True))
+        await s.merge(m.GateSetting(key="facility_ready", enabled=False))
+    await enroll(gate, "AMT-001")
+    gate.camera.play(faces(30))
+    await gate.post("arrive")
+    early = await gate.post("apd")  # identifying: no box to tick, nothing said
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    async with db() as s, s.begin():  # the Manager marks it ready (POST /api/sop/facility)
+        await s.merge(m.GateSetting(key="facility_ready", enabled=True))
+    pressed = await gate.post("refresh")  # what the tablet calls right after the press
+    ticked = await gate.post("apd")
+    retick = await gate.post("apd")  # unticked and ticked again: said once
+    saved = await gate.post("checklist", {"apd_ok": True, "seal_ok": True})
+
+    assert "apd_lengkap" not in heard(early)
+    assert (pressed["state"], heard(pressed)[-1]) == ("CHECKLIST", "fasilitas_bongkar_siap")
+    assert heard(ticked)[-1] == "apd_lengkap" and heard(retick) == heard(ticked)
+    assert saved["state"] == "PASSING"
+    assert heard(saved)[-3:] == ["fasilitas_bongkar_siap", "apd_lengkap", "gerbang_terbuka"]
+    assert heard(saved).count("apd_lengkap") == heard(saved).count("fasilitas_bongkar_siap") == 1
 
 
 # --- the gate speaker ----------------------------------------------------------------------------

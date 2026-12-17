@@ -41,9 +41,11 @@ Halaman yang ditutup saklar (Dokumen, Proses, Gate (alat asli)) hilang dari menu
 ## Suara gate
 
 Gate keeper mendengar hasil tiap langkah tanpa melihat layar: RFID dan plat (valid / tidak valid / tidak
-terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar), APD lengkap (checklist disimpan dengan APD
-benar), fasilitas bongkar siap (skid tank dengan cek fasilitas hidup: saat checklist lolos dan fasilitas sudah siap,
-atau saat Manager menandainya siap selagi lajur menunggu; didengar sebelum palang terbuka), palang terbuka dan tertutup. Edge yang
+terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar), APD lengkap (begitu gate keeper mencentang
+kotak APD di checklist, `POST /lanes/{id}/apd`; tablet lama yang tidak mengirimnya: saat checklist disimpan dengan APD
+benar; hapus centang tidak bersuara), fasilitas bongkar siap (skid tank dengan cek fasilitas hidup: begitu Manager
+menandainya siap selama kendaraan belum sampai palang, atau saat checklist lolos bila fasilitas sudah siap sebelum truk
+datang; didengar sebelum palang terbuka), palang terbuka dan tertutup. Edge yang
 menentukan klipnya (SPEC-EDGE §4.5), satu kali per lintasan; tidak ada yang terulang sendiri, hanya klip gagal
 yang boleh terdengar lagi setelah gate keeper sendiri mencoba ulang (ketik ulang nomor, ulang wajah, ketik plat).
 Edge restart terdeteksi tablet lewat `voice_epoch` (id per proses edge), jadi suara tetap jalan sesudahnya. Langkah yang lolos hanya dengan flag (mode warn)
@@ -96,7 +98,9 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
 
 - Tablet menampilkan checklist per kendaraan (Lolos hijau, Manual biru + siapa, Menunggu abu-abu, Gagal merah,
   Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang. Baris langsung ikut tiap aksi: APD
-  tercentang begitu kotaknya dicentang (dikirim saat Buka palang), Fasilitas siap begitu Manager mengonfirmasi.
+  tercentang begitu kotaknya dicentang (hasil APD dikirim saat Buka palang; centangnya langsung memutar "APD lengkap"),
+  Fasilitas siap begitu Manager mengonfirmasi (tablet langsung meminta edge melihat ulang, lajur lain paling lambat
+  ~2,5 detik), dengan "Fasilitas bongkar siap" saat itu juga.
 - Gate keluar skid tank: begitu sampai langkah BAST, form BAST terbuka sendiri (sekali per kunjungan selama halaman tidak dimuat ulang; ditutup:
   tombol BAST membukanya lagi). Foto BAST tampil dulu, dipakai hanya setelah "Pakai foto ini" ("Ulangi" foto lagi).
 - Isian kode atasan (HOLD, Fasilitas, BAST, Verifikasi) menampilkan tombol nama petugas yang memegang peran itu

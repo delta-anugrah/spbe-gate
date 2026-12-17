@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  apdTickSent,
   awaitingNumber,
   canRetryFace,
   DOC_HOLDS,
@@ -26,6 +27,15 @@ describe("faceResult", () => {
     );
     expect(faceResult({ state: "FACE_CHECK", face, crew })).toBeNull();
     expect(faceResult({ state: "DOC_CHECK", face: null, crew: null })).toBeNull();
+  });
+});
+
+describe("apdTickSent", () => {
+  it("tells the edge of a tick at the checklist only, never of an untick", () => {
+    expect(apdTickSent("CHECKLIST", false, true)).toBe(true);
+    expect(apdTickSent("CHECKLIST", true, false)).toBe(false);
+    expect(apdTickSent("CHECKLIST", true, true)).toBe(false);
+    expect(apdTickSent("HOLD", false, true)).toBe(false);
   });
 });
 

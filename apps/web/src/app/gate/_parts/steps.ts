@@ -106,5 +106,9 @@ export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
 export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: string): boolean =>
   opens && failedChecks(lane).length > 0 && notes.trim() === "";
 
+/** Whether this change of the APD box tells the edge, so "APD lengkap" is heard at once: a tick at the checklist, never an untick (Abel 2026-12-17). */
+export const apdTickSent = (state: string, was: boolean, on: boolean): boolean =>
+  on && !was && state === "CHECKLIST";
+
 /** The lane's colour class: IN green, OUT red (its tab and its panel). */
 export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");
