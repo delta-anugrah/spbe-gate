@@ -1,7 +1,9 @@
 """Camera grabber for webcams (device index) and RTSP streams (SPEC-EDGE §3.2).
 
 A thread keeps only the newest frame; when the stream can't open or drops, it is reopened with
-backoff 1 -> 30 s. A webcam is open only while something reads its frames."""
+backoff 1 -> 30 s. A webcam is open only while something reads its frames. A live camera never
+hands out an old frame: a dropped stream clears it, and a stalled one's ages out (FRAME_MAX_AGE_S),
+so a plate read in a reconnect never sees the last vehicle."""
 
 import sys
 import threading
@@ -22,6 +24,8 @@ from spbe_edge.devices.pushed_source import PushedSource
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv"}
 # unread this long, the webcam is closed: its light goes off and other apps can use it
 WEBCAM_IDLE_S = 5.0
+# a live frame older than this is not handed out: the stream stalled (FFmpeg may block for seconds)
+FRAME_MAX_AGE_S = 2.0
 
 
 class Capture(Protocol):  # the slice of cv2.VideoCapture used here
@@ -53,11 +57,15 @@ class CaptureSource:
         realtime: bool = False,
         playing: bool = True,
         idle_s: float | None = None,
+        max_age_s: float = FRAME_MAX_AGE_S,
     ) -> None:
         self.src = src
         self._opener, self._backoff = opener, backoff
         self._realtime = realtime  # a video file: play at its own fps, start over at the end
         self.idle_s = idle_s  # set: opened on the first read, closed after idle_s without one
+        # a test video's paused frame stays as long as it is paused
+        self._max_age_s = None if realtime else max_age_s
+        self._grabbed_at = float("-inf")  # monotonic time of the latest frame
         self.failed = False  # the last open gave no frame (health; reading would open a webcam)
         self._on = True  # False: switched off on the tablet, closed even while read
         self._read_at = float("-inf")
@@ -104,6 +112,11 @@ class CaptureSource:
         self._read_at = time.monotonic()
         self._wanted.set()
         with self._lock:
+            if (
+                self._max_age_s is not None
+                and time.monotonic() - self._grabbed_at > self._max_age_s
+            ):
+                return None
             return self._latest
 
     async def frames(self, n: int, interval_ms: int) -> list[tuple[Image, datetime]]:
@@ -141,14 +154,15 @@ class CaptureSource:
                     frames += 1
                     with self._lock:
                         self._latest = (np.asarray(frame, np.uint8), datetime.now(UTC))
+                        self._grabbed_at = time.monotonic()
                     if period and self._stop.wait(period):
                         break
                     while not self._playing.wait(0.1):
                         if self._stop.is_set():
                             break
-            if unwanted:
-                with self._lock:
-                    self._latest = None  # a reopened webcam must not hand out an old face
+            if unwanted or not self._realtime:  # a test video keeps its frame while it loops
+                with self._lock:  # closed or dropped: no old face, no last vehicle's plate
+                    self._latest = None
             cap.release()
             self.failed = not (frames or unwanted)
             if unwanted or (self._realtime and frames):  # wait for a reader; a video loops now

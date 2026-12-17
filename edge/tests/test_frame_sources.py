@@ -1,5 +1,7 @@
 import threading
 import time
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import cv2
@@ -177,6 +179,67 @@ def test_capture_reconnects_after_failed_open_and_dropped_stream() -> None:
             time.sleep(0.01)
         time.sleep(0.05)
         assert len(opened) >= 3 and source.latest() is not None
+    finally:
+        source.stop()
+
+
+class StallingCapture(FakeCapture):
+    """Yields `frames` frames, then blocks in read() until `go` is set, as FFmpeg may."""
+
+    def __init__(self, frames: int, go: threading.Event) -> None:
+        super().__init__(frames)
+        self.go = go
+
+    def read(self) -> tuple[bool, Image | None]:
+        if self.left <= 0:
+            self.go.wait()
+        return super().read()
+
+
+def test_a_stalled_stream_hands_out_no_old_frame() -> None:
+    go = threading.Event()
+    source = CaptureSource("rtsp://cam", opener=lambda _s: StallingCapture(3, go), max_age_s=0.2)
+    source.start()
+    try:
+        assert _frame_arrives(source)
+        time.sleep(0.3)  # no new frame for longer than max_age_s: the last truck's plate is gone
+        assert source.latest() is None
+    finally:
+        go.set()
+        source.stop()
+
+
+def _wait(done: Callable[[], bool], timeout: float = 2.0) -> None:
+    until = time.monotonic() + timeout
+    while not done() and time.monotonic() < until:
+        time.sleep(0.005)
+
+
+def test_a_dropped_stream_hands_out_no_old_frame_while_it_reconnects() -> None:
+    first = FakeCapture(3)
+    caps = [first]
+    source = CaptureSource(  # the reconnect waits 30 s: well past the drop
+        "rtsp://cam", opener=lambda _s: caps.pop(0), backoff=(30.0, 30.0), max_age_s=60.0
+    )
+    source.start()
+    try:
+        _wait(lambda: first.released)  # 3 frames, then the stream dropped
+        assert source.latest() is None  # far younger than max_age_s, yet gone with the stream
+    finally:
+        source.stop()
+
+
+def test_a_reconnected_stream_hands_out_its_new_frames() -> None:
+    first, second = FakeCapture(3), FakeCapture(10_000)
+    caps = [first, second]
+    source = CaptureSource("rtsp://cam", opener=lambda _s: caps.pop(0), backoff=(0.05, 0.05))
+    source.start()
+    try:
+        _wait(lambda: first.released)
+        dropped_at = datetime.now(UTC)
+        assert _frame_arrives(source)  # reopened after the backoff
+        new = source.latest()
+        assert not caps and new is not None and new[1] > dropped_at
     finally:
         source.stop()
 

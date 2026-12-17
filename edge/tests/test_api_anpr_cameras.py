@@ -4,7 +4,6 @@ answers; the lane's plate source follows at once."""
 
 import asyncio
 from collections.abc import AsyncIterator
-from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -19,7 +18,6 @@ from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
 from spbe_edge.config import load_config
 from spbe_edge.db import models as m
-from spbe_edge.devices import anpr_cameras
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource, open_camera
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
@@ -62,14 +60,14 @@ async def test_a_password_is_sealed_and_the_lane_reads_with_it(
 
 
 async def test_health_never_opens_a_plate_camera_and_a_dropped_one_degrades_it(
-    db: Sessions, face_key: bytes, monkeypatch: pytest.MonkeyPatch
+    db: Sessions, face_key: bytes
 ) -> None:
-    monkeypatch.setattr(anpr_cameras, "STALE", timedelta(seconds=0.3))
     opened: list[int | str] = []
+    live = FakeCapture(10_000)
 
     def opener(src: int | str) -> FakeCapture:
-        opened.append(src)  # one frame, then the stream drops and never opens again
-        return FakeCapture(1) if len(opened) == 1 else FakeCapture(0, opened=False)
+        opened.append(src)  # streams until cut below, then never opens again
+        return live if len(opened) == 1 else FakeCapture(0, opened=False)
 
     svc = Services(
         cfg=CFG,
@@ -93,7 +91,8 @@ async def test_health_never_opens_a_plate_camera_and_a_dropped_one_degrades_it(
             svc.cameras.get(svc.anpr_cameras.for_lane(CFG.lanes[0]))  # a plate read opens it
             await asyncio.sleep(0.1)
             fresh = (await http.get("/api/health")).json()
-            await asyncio.sleep(0.4)  # dropped: its last frame stays, but grows old
+            live.left = 0  # the stream drops: its last frame goes with it
+            await asyncio.sleep(0.1)
             dropped = (await http.get("/api/health")).json()
     finally:
         svc.cameras.stop()

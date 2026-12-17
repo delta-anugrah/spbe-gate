@@ -5,7 +5,6 @@ closes a stream whose address changed; a lane with no camera there keeps its con
 import asyncio
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 
 from cryptography.exceptions import InvalidTag
@@ -20,7 +19,6 @@ from spbe_edge.devices.secrets import device_key, open_secret
 
 log = logging.getLogger(__name__)
 RELOAD_S = 5.0  # how soon a change saved on the page reaches the lanes
-STALE = timedelta(seconds=5)  # no new frame this long: the stream dropped, reconnecting
 
 
 def rtsp_url(host: str, port: int, username: str, password: str | None, channel: int) -> str:
@@ -48,6 +46,7 @@ class AnprCameras:
         self._sessions, self._key, self._cameras = sessions, device_key(face_key), cameras
         self._finder = finder
         self._by_lane: dict[str, tuple[str, CameraConfig, bool]] = {}  # code, camera, password
+        self.loaded = asyncio.Event()  # set by the first reload: for_lane follows the page now
 
     def for_lane(self, lane: LaneConfig) -> CameraConfig:
         found = self._by_lane.get(lane.id)
@@ -67,10 +66,12 @@ class AnprCameras:
             rows = await anpr_setup(s)
         wanted = {lane: self._camera(cam) for lane, cam in rows}
         kept = {cfg.url for _, cfg, _ in wanted.values()}
-        for _, old, _ in self._by_lane.values():
+        # swapped first: the plate read keeping a lane's camera open must not reopen a dropped one
+        before, self._by_lane = self._by_lane, wanted
+        for _, old, _ in before.values():
             if old.url not in kept:
                 await asyncio.to_thread(self._cameras.drop, old)  # its thread may take seconds
-        self._by_lane = wanted
+        self.loaded.set()
         await self._find([(cam, wanted[lane][1]) for lane, cam in rows])
 
     async def _find(self, cams: list[tuple[AnprCamera, CameraConfig]]) -> None:
@@ -99,17 +100,16 @@ class AnprCameras:
         return out
 
     def health(self) -> dict[str, bool]:
-        """code -> live, for /health (polled by every page): never opens a stream. A stream opens at
-        a lane's first plate read or on the Kamera ANPR page; until then it is not known to be down.
-        An open one is live while it gave a frame within STALE (a drop leaves the old frame)."""
+        """code -> live, for /health (polled by every page): never opens a stream. The plate read
+        opens a lane's stream at startup (or the Kamera ANPR page does); until then it is not known
+        to be down. An open one is live while it has a fresh frame (camera.FRAME_MAX_AGE_S)."""
         out: dict[str, bool] = {}
         for code, cfg, _ in self._by_lane.values():
             source = self._cameras.peek(cfg)
             if not isinstance(source, CaptureSource):
                 out[code] = True
                 continue
-            frame = source.latest()  # an RTSP source has no idle_s: reading it opens nothing
-            out[code] = frame is not None and datetime.now(UTC) - frame[1] < STALE
+            out[code] = source.latest() is not None  # RTSP has no idle_s: reading opens nothing
         return out
 
     def _camera(self, cam: AnprCamera) -> tuple[str, CameraConfig, bool]:
