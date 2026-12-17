@@ -169,6 +169,7 @@ function HealthAlert({ health }: { health: Health | null | undefined }) {
   return (
     <span className="health-alert" role="img" aria-label={t("someDown")} title={t("someDown")}>
       <i className="dot" aria-hidden="true" />
+      <span className="health-alert-text">{t("someDownShort")}</span>
     </span>
   );
 }

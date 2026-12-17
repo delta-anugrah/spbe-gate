@@ -86,7 +86,12 @@ function SortHead({ head, table }: { head: TableState["heads"][number]; table: T
   const order = on ? (table.sort?.desc ? "descending" : "ascending") : "none";
   return (
     <th aria-sort={order}>
-      <button type="button" className="th-sort" onClick={() => table.sortBy(head.key)}>
+      {/* h-10 is the tablet tap target; the negative margin lets it spill into the cell's padding, so the row stays as tall as before */}
+      <button
+        type="button"
+        className="th-sort h-10 -my-[11px]"
+        onClick={() => table.sortBy(head.key)}
+      >
         {head.label}
         <svg className="icon sort-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path className="up" d="M8 10l4-4 4 4" />

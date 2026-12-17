@@ -258,7 +258,7 @@ the barrier and reads one discrete input (function 02) for the loop detector.
    A wrong relay or input number shows as the wrong barrier opening or a loop that never changes; fix the config and
    check again. Then `sudo systemctl restart spbe-edge`.
 
-While the module is unreachable the tablet's header shows a red dot and its menu shows "Palang & loop" down, `/api/health` lists it under `io`,
+While the module is unreachable the tablet's header shows a red dot with "Perangkat terputus" (dot only on a phone) and its menu shows "Palang & loop" down, `/api/health` lists it under `io`,
 the barrier shows a fault and the gate keeper drives the lane by hand (Kendaraan datang / lewat). A site without an
 IO module keeps `driver: sim`: the lane is then driven by hand only.
 

@@ -64,7 +64,11 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
   }
   return (
     <figure className="plate-preview">
-      <Picture src={lanePlatePreviewUrl(laneId)} alt={t("platePreview")} />
+      {/* the stream covers the empty text once a frame comes; alt "" so a dead stream shows no broken-image icon (the figcaption names it) */}
+      <div className="plate-frame">
+        <span>{t("plateEmpty")}</span>
+        <Picture src={lanePlatePreviewUrl(laneId)} alt="" />
+      </div>
       <figcaption>{t("platePreview")}</figcaption>
       {lane.plate_reread && (
         <button type="button" disabled={reading} onClick={() => void reread()}>

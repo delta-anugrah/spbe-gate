@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · web · UI layout audit fixes (branch fix/ui-layout-audit)
+
+**1. Result**
+
+- Gate: the SPA/LO type select keeps "SPA" whole on tablet and phone (`.doc-row` min width); the step strip wraps to two columns at 480 px and below, so "Identifikasi 1/2" is no longer cut.
+- Gate: the simulation panel is solid (no truck scene behind it), the idle lane card is compact on the simulation page, the truck photo picker shows "Pilih foto" / "Belum ada file" instead of the browser's English text, the face camera fills its box (no black bars) and the plate camera shows "Belum ada gambar plat" while it has no frame.
+- Face ID: "Cek wajah" stays above the fold on the tablet.
+- Header: the red dot gets the label "Perangkat terputus" (dot only at 600 px and below); the phone eyebrow wraps instead of being cut; the desktop sidebar keeps "Versi" visible at its bottom.
+- Tables: sort buttons have a 40 px hit area without a taller header row.
+- Docs: STATUS.md, DEVELOPMENT.md, TODO.md (T-60) and deploy/pc-spbe/README.md describe the header label.
+
+**2. Tests**
+
+| Check                                             | Result                                                                                                                       |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `make check`                                      | pass except `packages/core/src/http/ssrf.test.ts` "rebinds to loopback" (1 of 467; this change does not touch packages/core) |
+| Playwright audit, 17 pages x desktop/tablet/phone | pass: no new issues; cut header text and 18 px sort buttons gone                                                             |
+
+**3. Needed from you**
+
+- [ ] Check the gate and Face ID on the Tab A11.
+
+**4. Next**
+
+- Look at the ssrf rebind test failure on its own.
+
 ## 2026-12-17 · edge · awak boleh membawa truk mana pun dari PT-nya sendiri (PR #99)
 
 **1. Result**

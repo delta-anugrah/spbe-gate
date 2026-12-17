@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { FaceMark } from "@/components/face-mark";
 import { useBrowserCamera } from "@/components/use-browser-camera";
@@ -97,18 +97,14 @@ const SEEN_POLL_MS = 250;
 const LOW_FACE = 0.7; // a box ending below this share of the frame has its tag above it
 const pct = (share: number) => `${share * PERCENT}%`;
 
-/** Corner marks around the face and what to fix, as sharp text: fitted to the picture, which the viewer letterboxes (object-fit: contain). */
+/** Corner marks around the face and what to fix, as sharp text: fitted to the picture by .face-frame from its ratio (letterboxed, or cropped where the viewer covers, as on the Gate page). */
 function FaceBox({ seen, mirror }: { seen: FaceSeen; mirror: boolean }) {
   const t = useTranslations("camera");
   const { reason } = useReasonText();
   if (!seen.box) return null;
   const [x, y, w, h] = mirror ? mirrored(seen.box) : seen.box;
-  const fit = {
-    width: `min(100cqw, ${seen.ratio * PERCENT}cqh)`,
-    height: `min(100cqh, ${PERCENT / seen.ratio}cqw)`,
-  };
   return (
-    <div className="face-frame" style={fit}>
+    <div className="face-frame" style={{ "--ratio": seen.ratio } as CSSProperties}>
       <div
         className={`face-box ${seen.ok ? "ok" : "warn"}`}
         style={{ left: pct(x), top: pct(y), width: pct(w), height: pct(h) }}

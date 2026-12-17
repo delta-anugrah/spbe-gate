@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { PlateInput } from "@/components/plate-input";
 import { edge, type Lane, type Vehicle } from "@/lib/api";
@@ -64,18 +64,32 @@ function TagForm({ lane, laneId, run, vehicles }: DeviceProps & { vehicles: Vehi
   );
 }
 
-function PhotoPicker({ onPick }: { onPick: (file: File | null) => void }) {
+/** The native file input hidden (its "Choose File" text is the browser's, in English): a button and the file's name instead. */
+function PhotoPicker({ file, onPick }: { file: File | null; onPick: (file: File | null) => void }) {
   const t = useTranslations("gate");
+  const input = useRef<HTMLInputElement>(null);
+  const labelId = useId();
   return (
-    <label className="field">
-      <span className="label">{t("photo")}</span>
+    <div className="field">
+      <span className="label" id={labelId}>
+        {t("photo")}
+      </span>
       <input
+        ref={input}
         type="file"
         name="photo"
         accept="image/*"
+        hidden
+        aria-labelledby={labelId}
         onChange={(e) => onPick(e.target.files?.[0] ?? null)}
       />
-    </label>
+      <span className="file-pick">
+        <button type="button" aria-describedby={labelId} onClick={() => input.current?.click()}>
+          {t("pickPhoto")}
+        </button>
+        <span className="muted">{file?.name ?? t("noFile")}</span>
+      </span>
+    </div>
   );
 }
 
@@ -110,6 +124,7 @@ function PhotoForm({ lane, laneId, run }: DeviceProps) {
   return (
     <form onSubmit={(e) => (photo ? void submit(e, photo) : e.preventDefault())}>
       <PhotoPicker
+        file={photo}
         onPick={(file) => {
           setPhoto(file);
           setRead(null);
@@ -163,7 +178,7 @@ export function DevicePanel({
   const t = useTranslations("gate");
   const idle = lane.state === "IDLE";
   return (
-    <section className="panel">
+    <section className="panel device-panel">
       <div className="panel-head">
         <h2>{t("devices")}</h2>
         <span className="muted">{t("devicesHint")}</span>
