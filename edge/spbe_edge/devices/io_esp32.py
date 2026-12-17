@@ -40,15 +40,15 @@ class Esp32HttpRelay:
     async def set_coil(self, coil: int, on: bool) -> None:
         await self._cmd(f"{'on' if on else 'off'} {self._ch(coil)}")
 
-    async def read_input(self, idx: int) -> bool:
-        """Input idx (1-based, as on the board): True when the loop is occupied."""
+    async def read_input(self, idx: int, fresh: bool = False) -> bool:
+        """Input idx (1-based, as on the board): True when the loop is occupied. Reads within
+        SHARE_S of the last answer share it, unless fresh."""
         if not self.inputs:
             raise NotImplementedError("the ESP32 relay board has no inputs (config inputs: 0)")
         if not 1 <= idx <= self.inputs:
             raise ValueError(f"esp32 input {idx}: must be 1..{self.inputs}")
         async with self._read_lock:
-            now = monotonic()
-            if self._read is None or now - self._read[0] > SHARE_S:
+            if fresh or self._read is None or monotonic() - self._read[0] > SHARE_S:
                 try:
                     answer: str | Exception = await self._send("in", INPUTS)
                 except (httpx.HTTPError, ValueError) as e:
@@ -56,7 +56,7 @@ class Esp32HttpRelay:
                 if isinstance(answer, str) and len(answer) < self.inputs:
                     answer = ValueError(f"esp32 answered {answer!r}, not {self.inputs} inputs")
                     self.ok = False
-                self._read = (now, answer)
+                self._read = (monotonic(), answer)  # timed at the answer, not the ask
             answer = self._read[1]
         if isinstance(answer, Exception):
             raise answer

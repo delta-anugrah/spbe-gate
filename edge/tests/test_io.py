@@ -32,7 +32,7 @@ def at(s: float) -> datetime:
 class DeadModule(SimIoModule):
     """A module that cannot be reached."""
 
-    async def read_input(self, idx: int) -> bool:
+    async def read_input(self, idx: int, fresh: bool = False) -> bool:
         raise OSError("io module unreachable")
 
     async def pulse(self, coil: int, ms: int) -> None:
@@ -217,6 +217,7 @@ async def test_an_unreachable_module_is_a_barrier_fault_and_one_warning(
 
         assert alive
         assert barrier.get_nowait().state == "fault"
+        assert loop.get_nowait().state == "occupied"  # unreadable counts as occupied
         assert loop.empty()
         assert caplog.text.count("loop input unreadable") == 1
 
@@ -258,7 +259,7 @@ PORTAL = LANE.model_copy(
 class NoInputs(SimIoModule):
     """A relay board: no loop input to read."""
 
-    async def read_input(self, idx: int) -> bool:
+    async def read_input(self, idx: int, fresh: bool = False) -> bool:
         raise NotImplementedError
 
 
@@ -347,3 +348,170 @@ async def test_one_loop_under_a_shared_portal_is_one_debounced_loop_for_both_lan
         closing = asyncio.create_task(b.close())
         await clock.advance(0.6)
         assert await closing  # clear and settled
+
+
+class Flaky(SimIoModule):
+    """A module that can drop off the network; it records each loop read and each pulse."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        super().__init__(clock)
+        self.dead: Exception | None = None
+        self.reads: list[bool] = []  # each read's fresh
+        self.pulsed: list[int] = []
+
+    async def read_input(self, idx: int, fresh: bool = False) -> bool:
+        self.reads.append(fresh)
+        if self.dead is not None:
+            raise self.dead
+        return await super().read_input(idx)
+
+    async def pulse(self, coil: int, ms: int) -> None:
+        self.pulsed.append(coil)
+        await super().pulse(coil, ms)
+
+
+def shared_loop() -> tuple[FakeClock, Bus, Flaky, LaneIo, LaneIo]:
+    """IN-1 and OUT-1 under one portal on one loop input, IN-1 watching it for both."""
+    clock, bus = FakeClock(T0), Bus()
+    module = Flaky(clock)
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock)
+    b = LaneIo(PORTAL.model_copy(update={"id": "OUT-1"}), module, PULSE_MS, bus, clock)
+    wire([a, b])
+    return clock, bus, module, a, b
+
+
+def send(bus: Bus, action: Literal["open", "close"]) -> None:
+    bus.publish(LANE.id, BARRIER_CMD, BarrierCmd(action=action, reason="test"))
+
+
+async def test_an_unreadable_loop_is_published_occupied_on_both_lanes_until_it_reads() -> None:
+    clock, bus, module, a, b = shared_loop()
+    with (
+        bus.subscribe(LANE.id, LOOP) as on_in,
+        bus.subscribe("OUT-1", LOOP) as on_out,
+        bus.subscribe("OUT-1", ALERT) as alerts,
+    ):
+        running = [asyncio.create_task(io.run()) for io in (a, b)]
+        await clock.advance(0.05)  # clear at 0
+        module.dead = OSError("wifi down")
+        await clock.advance(0.1)  # poll at 0.1: unreadable, occupied at once
+        module.dead = None
+        await clock.advance(0.3)  # clear from 0.2, settled at 0.4
+        for task in running:
+            task.cancel()
+
+        expected = [("clear", T0), ("occupied", at(0.1)), ("clear", at(0.4))]
+        for loop in (on_in, on_out):
+            assert [(e.state, e.ts) for e in (loop.get_nowait() for _ in range(3))] == expected
+            assert loop.empty()
+        assert alerts.get_nowait().code == "IO_UNREACHABLE"  # the follower hears it too
+
+
+async def test_a_board_back_with_a_vehicle_on_the_loop_says_it_is_known() -> None:
+    clock, bus, module, a, b = shared_loop()
+    with bus.subscribe("OUT-1", LOOP) as on_out:
+        running = [asyncio.create_task(io.run()) for io in (a, b)]
+        await clock.advance(0.05)  # clear at 0
+        module.dead = OSError("wifi down")
+        await clock.advance(0.1)  # unreadable: occupied, unknown
+        module.dead = None
+        module.inputs[PORTAL.io.loop_input] = True  # back, and a truck really is there
+        await clock.advance(0.1)
+        for task in running:
+            task.cancel()
+
+        seen = [(e.state, e.unknown) for e in (on_out.get_nowait() for _ in range(3))]
+        assert seen == [("clear", False), ("occupied", True), ("occupied", False)]
+        assert on_out.empty()
+
+
+async def test_a_close_refused_on_an_unreadable_loop_is_sent_once_the_loop_reads_clear() -> None:
+    clock, bus, module, a, b = shared_loop()
+    with bus.subscribe(LANE.id, ALERT) as alerts:
+        running = [asyncio.create_task(io.run()) for io in (a, b)]
+        await clock.advance(0.05)
+        send(bus, "open")
+        await clock.advance(0.6)  # raised: pulse 1 and 3
+        module.dead = OSError("wifi down")
+        await clock.advance(0.1)
+        send(bus, "close")  # Reset/Selesai while the board is away
+        await clock.advance(0.1)
+        refused = sorted(module.pulsed)
+        module.dead = None
+        await clock.advance(1)  # clear settles at 1.1, then the lowering pulse
+        for task in running:
+            task.cancel()
+
+        assert refused == [1, 3]
+        assert sorted(module.pulsed[2:]) == [2, 4]  # lowered once
+        codes = [alerts.get_nowait().code for _ in range(2)]
+        assert codes == ["IO_UNREACHABLE", "BARRIER_CLOSE_BLOCKED"] and alerts.empty()
+
+
+async def test_a_new_open_drops_a_close_still_waiting_for_the_loop() -> None:
+    clock, bus, module, a, b = shared_loop()
+    running = [asyncio.create_task(io.run()) for io in (a, b)]
+    module.inputs[LOOP_INPUT] = True
+    await clock.advance(0.05)
+    send(bus, "close")  # refused: a truck on the loop
+    await clock.advance(0.05)
+    send(bus, "open")  # the next pass raises them again
+    await clock.advance(0.6)
+    module.inputs[LOOP_INPUT] = False
+    await clock.advance(1)
+    for task in running:
+        task.cancel()
+
+    assert sorted(module.pulsed) == [1, 3]  # never lowered onto the next pass
+
+
+async def test_the_close_reads_the_loop_fresh() -> None:
+    clock, bus, module, a, _ = shared_loop()
+    closing = asyncio.create_task(a.close())
+    await clock.advance(0.6)
+    assert await closing
+    assert module.reads == [True]
+
+
+async def test_the_shared_watcher_outlives_a_failing_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock, bus, module, a, b = shared_loop()
+
+    async def broken(which: Barriers = "both") -> None:
+        raise RuntimeError("a bug in open")
+
+    monkeypatch.setattr(a, "open", broken)
+    with bus.subscribe("OUT-1", LOOP) as loop:
+        running = [asyncio.create_task(io.run()) for io in (a, b)]
+        await clock.advance(0.05)
+        send(bus, "open")
+        await clock.advance(0.1)
+        module.inputs[LOOP_INPUT] = True
+        await clock.advance(0.3)
+        alive = not running[0].done()
+        for task in running:
+            task.cancel()
+
+        assert alive
+        assert [loop.get_nowait().state for _ in range(2)] == ["clear", "occupied"]
+
+
+async def test_the_shared_watcher_outlives_a_failing_poll(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock, bus, module, a, b = shared_loop()
+    real, calls = a._loop_is, []
+
+    def once(occupied: bool, now: datetime) -> None:
+        calls.append(occupied)
+        if len(calls) == 1:
+            raise RuntimeError("publish failed")
+        real(occupied, now)
+
+    monkeypatch.setattr(a, "_loop_is", once)
+    with bus.subscribe("OUT-1", LOOP) as loop:
+        running = [asyncio.create_task(io.run()) for io in (a, b)]
+        await clock.advance(0.15)
+        for task in running:
+            task.cancel()
+
+        assert (loop.get_nowait().state, loop.empty()) == ("clear", True)  # the next poll

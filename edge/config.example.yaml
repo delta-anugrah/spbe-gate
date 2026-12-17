@@ -65,6 +65,9 @@ timeouts:
   crossread_s: 10
   # palang terbuka tanpa kendaraan di loop selama ini: alert GATE_OPEN_NO_VEHICLE, tablet menawarkan Selesai
   pass_wait_s: 300
+  # satu jalur: lintasan yang belum sampai palang (loop kosong) tidak berubah selama ini: alert
+  # GATE_HELD_TIMEOUT; IDENTIFYING/REJECTED direset otomatis (TIMEOUT), yang menunggu gate keeper tidak
+  gate_idle_s: 120
 
 anpr:
   mode: local # local | camera_http (pakai ANPR on-camera)

@@ -42,7 +42,7 @@ class ModbusTcpIoModule:
         if await self._request(pdu, urgent=True) != pdu:  # the answer echoes the request
             raise ModbusError(f"coil {coil}: unexpected answer")
 
-    async def read_input(self, idx: int) -> bool:
+    async def read_input(self, idx: int, fresh: bool = False) -> bool:  # every read is fresh
         answer = await self._request(struct.pack(">BHH", READ_INPUTS, idx, 1))
         if len(answer) < 3 or answer[0] != READ_INPUTS or answer[1] < 1:
             raise ModbusError(f"input {idx}: unexpected answer")

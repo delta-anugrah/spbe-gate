@@ -26,6 +26,7 @@ class RfidRead(_Event):
 
 class LoopState(_Event):
     state: Literal["occupied", "clear"]
+    unknown: bool = False  # occupied only because the IO module cannot be read: no vehicle seen
 
 
 class AnprRead(_Event):

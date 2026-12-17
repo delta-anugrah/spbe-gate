@@ -34,7 +34,8 @@ class IoModule(Protocol):
 
     async def set_coil(self, coil: int, on: bool) -> None: ...
 
-    async def read_input(self, idx: int) -> bool: ...
+    # fresh: ask the module now, never a shared or cached answer (a close's safety read)
+    async def read_input(self, idx: int, fresh: bool = False) -> bool: ...
 
 
 class Speaker(Protocol):

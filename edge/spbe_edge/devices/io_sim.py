@@ -20,5 +20,5 @@ class SimIoModule:
     async def set_coil(self, coil: int, on: bool) -> None:
         self.coils[coil] = on
 
-    async def read_input(self, idx: int) -> bool:
+    async def read_input(self, idx: int, fresh: bool = False) -> bool:
         return self.inputs.get(idx, False)

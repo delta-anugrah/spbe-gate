@@ -193,6 +193,33 @@ async def test_lanes_polling_together_share_one_request(
     assert inputs.seen == ["in", "in"]
 
 
+async def test_a_fresh_read_never_takes_the_shared_answer(inputs: Inputs) -> None:
+    relay = Esp32HttpRelay("10.42.0.37", 80, inputs=1)
+    assert await relay.read_input(1) is True
+    assert await relay.read_input(1, fresh=True) is True  # a close's safety read
+    assert inputs.seen == ["in", "in"]
+
+
+async def test_the_shared_answer_is_timed_when_it_arrives(monkeypatch: pytest.MonkeyPatch) -> None:
+    now, seen = [100.0], []
+    monkeypatch.setattr(io_esp32, "monotonic", lambda: now[0])
+    real = httpx.AsyncClient
+
+    def slow(req: httpx.Request) -> httpx.Response:
+        seen.append(form(req))
+        now[0] += 0.5  # the board took 500 ms to answer
+        return httpx.Response(200, text="1")
+
+    def fake(**kw: object) -> httpx.AsyncClient:
+        return real(transport=httpx.MockTransport(slow))
+
+    monkeypatch.setattr(httpx, "AsyncClient", fake)
+    relay = Esp32HttpRelay("10.42.0.37", 80, inputs=1)
+    assert await relay.read_input(1) is True
+    assert await relay.read_input(1) is True  # right after the answer: shared
+    assert seen == ["in"]
+
+
 @pytest.mark.parametrize("answer", ["1", "<html>login</html>", "", "12", "timeout"])
 async def test_an_odd_or_slow_answer_is_unreadable(inputs: Inputs, answer: str) -> None:
     inputs.answer = answer

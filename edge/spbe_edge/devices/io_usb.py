@@ -59,7 +59,7 @@ class UsbHidRelay:
         async with self._lock:
             self._send(report(ON if on else OFF, coil))
 
-    async def read_input(self, idx: int) -> bool:
+    async def read_input(self, idx: int, fresh: bool = False) -> bool:
         raise NotImplementedError("a USB relay board has no inputs")
 
     def close(self) -> None:

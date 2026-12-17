@@ -38,7 +38,7 @@ Newest first. Every entry follows this format:
 - Loop bersama: di gate bersama loop tidak memulai lintasan (tag yang memutuskan), dan satu perubahan loop hanya dihitung sekali untuk lajur pemegang gate.
 - Lintasan dengan sensor loop baru selesai setelah loop terisi lalu kosong. Truk berhenti di bawah palang untuk cek manual: palang tetap terbuka, tutup begitu loop kosong. Palang terbuka `timeouts.pass_wait_s` (bawaan 300 detik) tanpa kendaraan di loop: alert `GATE_OPEN_NO_VEHICLE`, tablet menampilkan pemberitahuan dengan Reset/Selesai (snapshot `loop_missed`). Lajur tanpa sensor loop tidak berubah.
 - Reset saat PASSING kini juga menutup palang (ditunda selama loop terisi).
-- Docs: FLOW-GATE.md (bagian "Satu jalur masuk dan keluar"), SPEC-EDGE.md (§3.4, §4.1, §4.2, §4.4, §4.7 baru, §9), STATUS.md, `edge/config.example.yaml`.
+- Docs: FLOW-GATE.md (bagian "Satu jalur masuk dan keluar"), SPEC-EDGE.md (§3.4, §4.1, §4.2, §4.4, §4.7 baru, §9), STATUS.md, `edge/config.example.yaml`, deploy/pc-spbe/README.md, `spbe-gate loop`, OQ #27.
 
 **2. Tests**
 
@@ -54,11 +54,10 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] Tes di pc-spbe-01 setelah validasi `loop_input` bersama (pekerjaan IO paralel) masuk: dua truk dari arah berlawanan, truk berhenti di bawah palang.
+- [ ] Tes di pc-spbe-01 (T-77 di TODO): dua truk dari arah berlawanan, truk berhenti di bawah palang.
 
 **4. Next**
 
-- Gabung dengan perubahan IO (ESP32 loop input, validasi config bersama).
 - Setel `crossread_s` dan `pass_wait_s` dari pengamatan lapangan.
 
 **Decisions**
@@ -66,7 +65,7 @@ Newest first. Every entry follows this format:
 - Pilihan aman: palang tidak pernah ditutup selama loop terisi; gate tetap terkunci sampai loop kosong walau lintasan di-reset; kendaraan yang baru masuk tidak membuka palang keluar.
 - `BARRIER_STUCK` hanya bila kendaraan memang sudah di loop (atau lajur tanpa sensor loop).
 
-## 2026-12-17 · edge, deploy · loop detector di ESP32, satu loop untuk IN dan OUT (branch feat/single-lane-io)
+## 2026-12-17 · edge, deploy · loop detector di ESP32, satu loop untuk IN dan OUT (branch feat/single-lane-logic)
 
 **1. Result**
 

@@ -177,6 +177,8 @@ class TimeoutsConfig(_Section):
     crossread_s: PositiveFloat = 10.0
     # barrier open but no vehicle on the loop this long: an alert, the tablet offers Selesai
     pass_wait_s: PositiveFloat = 300.0
+    # one portal: a pass short of the barrier unchanged this long, loop clear: freed, or told
+    gate_idle_s: PositiveFloat = 120.0
 
 
 class AnprDetectorConfig(_Section):
