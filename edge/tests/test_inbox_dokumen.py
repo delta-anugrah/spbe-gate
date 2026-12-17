@@ -402,7 +402,7 @@ async def test_bad_item_is_skipped_not_blocking(
     "bad",
     [
         {"id": "bukan-uuid"},
-        {"source": "GATE", "reason": "pendek"},
+        {"source": "GATE", "reason": " p "},  # under 2 characters once trimmed
         {"number": "SPA\x00X"},
         {"created_by_name": "a\x00b"},
         {

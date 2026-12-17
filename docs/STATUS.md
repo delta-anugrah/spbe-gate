@@ -58,7 +58,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Tombol Selesai di sebelah Reset (lajur masuk, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
   lintasan seperti loop.
 - Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
-  di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 10 huruf). Kunjungan jadi
+  di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 2 huruf). Kunjungan jadi
   Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.
 - Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar merah (tema terang dan gelap).
 - Suara gate (Abel 2026-12-16): klip Indonesia saat RFID, plat, dokumen dan Face ID lolos atau gagal, dan saat
@@ -98,7 +98,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   transportir / driver agen) → checklist gate keeper (APD; segel untuk skid tank, jumlah tabung
   sesuai LO untuk truk agen; LO tanpa jumlah: tidak ditanya) → palang terbuka → kendaraan lewat.
 - Masalah (kendaraan tidak dikenal, plat ≠ tag, dokumen tidak ada, wajah tidak cocok, …) jadi
-  HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 10 huruf, lewat modal), atau
+  HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 2 huruf, lewat modal), atau
   _Ulangi cek wajah_. Mode `enforcement: warn` mengubah masalah ringan jadi catatan dan lanjut.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).

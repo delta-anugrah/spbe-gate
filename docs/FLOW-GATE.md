@@ -102,7 +102,9 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
   Fasilitas siap begitu Manager mengonfirmasi (tablet langsung meminta edge melihat ulang, lajur lain paling lambat
   ~2,5 detik), dengan "Fasilitas bongkar siap" saat itu juga.
 - Gate keluar skid tank: begitu sampai langkah BAST, form BAST terbuka sendiri (sekali per kunjungan selama halaman tidak dimuat ulang; ditutup:
-  tombol BAST membukanya lagi). Foto BAST tampil dulu, dipakai hanya setelah "Pakai foto ini" ("Ulangi" foto lagi).
+  tombol BAST membukanya lagi). Foto BAST satu per halaman, paling banyak 10 (Abel 2026-12-17): tiap foto tampil dulu,
+  ditambahkan hanya setelah "Pakai foto ini" ("Ulangi" foto lagi), lalu "Tambah foto" untuk halaman berikutnya; tiap
+  foto terpakai punya "Hapus foto" sendiri. Tanpa foto sama sekali: form manual (penandatangan + alasan).
 - Isian kode atasan (HOLD, Fasilitas, BAST, Verifikasi) menampilkan tombol nama petugas yang memegang peran itu
   plus kolom cari (nama/kode; `GET /api/sop/staff?role=`, butuh sesi gate, hanya nama + kode + peran); ketuk satu,
   tinggal PIN. Belum ada yang memegang peran itu: tertulis "Belum ada petugas dengan peran ..." dan kode tetap bisa

@@ -3,13 +3,13 @@ import "server-only";
 import type { PoolClient } from "pg";
 
 import { localDate, localTime } from "../lib/days";
+import { isClearReason } from "../lib/reason-min";
 import type { CekDokumen } from "./agen";
 import { companyByCode } from "./companies";
 import type { Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import type { NormalizePlate, Plate } from "./plates";
 
-const REASON_MIN = 10; // ck_documents_gate_reason and the cloud's alasan_jelas
 const YEAR_MIN = 2001;
 const YEAR_MAX = 2099;
 const YEAR_DIGITS = 4; // YYYY of YYYY-MM-DD
@@ -46,13 +46,11 @@ const STORED = `
   FROM documents d JOIN companies c ON c.id = d.company_id LEFT JOIN vehicles v ON v.id = d.vehicle_id
   WHERE d.id = $1 AND d.deleted_at IS NULL FOR UPDATE OF d`;
 
-/** A clear reason, as the cloud's alasan_jelas: at least 10 characters, not one repeated character. */
+/** A clear reason, as the cloud's alasan_jelas and ck_documents_gate_reason (lib/reason-min). */
 export function clearReason(text: string | undefined): string {
   const r = (text ?? "").trim();
   if (r === "") throw new Problem(HTTP.BAD_REQUEST, "REASON_REQUIRED");
-  // code points, as the cloud's len() (an emoji is one); zod's own min/max count them too
-  if ([...r].length < REASON_MIN || new Set(r.toLowerCase()).size === 1)
-    throw new Problem(HTTP.UNPROCESSABLE, "REASON_UNCLEAR");
+  if (!isClearReason(r)) throw new Problem(HTTP.UNPROCESSABLE, "REASON_UNCLEAR");
   return r;
 }
 
