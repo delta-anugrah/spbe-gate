@@ -262,8 +262,10 @@ DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRU
   document_id) pada langkah STATE_CHANGE yang ditimbulkannya.
 
 FACE_CHECK  publish face/request dengan kandidat:
-             RECEIVING → crew aktif yang ter-assign ke vehicle / transportir-nya (role AMT)
-             DISPATCH  → crew aktif milik agent (role DRIVER)
+             RECEIVING → crew aktif milik transportir truk itu (role AMT)
+             DISPATCH  → crew aktif milik agent truk itu (role DRIVER)
+             (Abel 2026-12-17: kru membawa truk mana saja milik PT-nya, tidak ada lagi ikatan kru ke satu truk;
+             kru PT lain bukan kandidat, jadi wajahnya HOLD(FACE_MISMATCH) dan Gate Keeper yang memutuskan)
   match & live          → CHECKLIST
   live_score < th       → HOLD(LIVENESS_FAIL)
   no match              → HOLD(FACE_MISMATCH)
@@ -475,8 +477,9 @@ kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama skid tan
 `FACILITY_WAIT` atau checklist berjalan), bukan hanya saat HOLD.
 
 - IN: skid tank dengan `facility_check` dan fasilitas belum siap: HOLD `FACILITY_WAIT` (lanjut ke OPENING begitu siap,
-  atau Manager mengizinkan). Wajah cocok dengan kru di luar `crew_vehicle_links` truk itu (truk punya link) dan
-  `crew_check`: HOLD `CREW_SUBSTITUTE`, lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu OPENING.
+  atau Manager mengizinkan). Wajah cocok dengan kru dari PT lain dari PT pemilik truk dan
+  `crew_check`: HOLD `CREW_SUBSTITUTE` (2026-12-17: tidak pakai `crew_vehicle_links` lagi; jaga-jaga, karena kandidat
+  sudah hanya kru PT truk itu), lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu OPENING.
 - `manager_hold`: override dari selain Manager SPBE (`SITE_SUPERVISOR`, peran tambahan, atau Developer) ditolak 403
   `MANAGER_ONLY`. Tiap HOLD (kecuali `FACILITY_WAIT`) menulis `nonconformities`; jawaban Manager mengisi keputusannya.
 - OUT dengan `sop_exit`: skid tank tetap EXIT_CHECK sampai `visits.bast_recorded_at` terisi (web, Petugas

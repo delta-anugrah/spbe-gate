@@ -85,7 +85,7 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
      RFID missing / tag mismatch hold or flag → `rfid_tidak_valid`; plate not read (`ANPR_MISS`) or plate↔RFID
      mismatch → `plat_tidak_terbaca`. (RFID clips under `voice_rfid`, plate clips under `voice_plate`.)
    - document accepted → `dokumen_valid`; a `DOC_*` hold → `dokumen_tidak_valid` (none when `doc_check` off).
-   - face MATCH (crew set) → `wajah_valid` (with `crew_check` on and a crew not linked to this truck: `wajah_tidak_cocok`, addendum 2026-12-17); face hold / warn-mode no match → `wajah_tidak_terdaftar`.
+   - face MATCH (crew set) → `wajah_valid` (with `crew_check` on and a crew of another company than the truck's, 2026-12-17: `wajah_tidak_cocok`, addendum 2026-12-17); face hold / warn-mode no match → `wajah_tidak_terdaftar`.
    - checklist saved with `apd_ok` true → `apd_lengkap`; a skid tank with the facility ready →
      `fasilitas_bongkar_siap` (addendum).
    - barrier opened (IN: OpenGate → PASSING; OUT: its own open) → `gerbang_terbuka`; barrier back closed /

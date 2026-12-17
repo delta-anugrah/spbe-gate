@@ -18,7 +18,7 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` dan `rfid_an
 | `vehicles`           | plate_display, plate_key (unique, tanpa spasi), type `SKID_TANK\|AGENT_TRUCK`, company_id, capacity_kg?, capacity_cylinders?, kir_valid_until, status `ACTIVE\|BLOCKED` |
 | `rfid_tags`          | epc (unique), vehicle_id, status `ACTIVE\|LOST\|REVOKED`, issued_at                                                                                                     |
 | `crews`              | code (unique, mis. `AMT-001`), name, role `AMT\|DRIVER`, company_id, license_no, license_valid_until, status, consent_at (persetujuan biometrik)                        |
-| `crew_vehicle_links` | crew_id, vehicle_id (untuk AMT yang ter-assign ke skid tank tertentu; opsional)                                                                                         |
+| `crew_vehicle_links` | crew_id, vehicle_id (tidak dipakai sejak 2026-12-17: kru membawa truk mana saja milik PT-nya)                                                                           |
 | `site_company_links` | site_id, company_id (agent/transportir yang dilayani site → menentukan data yang di-sync)                                                                               |
 | `face_templates`     | crew_id, model_name, embedding_enc bytea (AES-256-GCM: nonce‖ciphertext‖tag), quality, created_at                                                                       |
 | `users`              | code, name, role FK ke kolom `code` di `roles` (bawaan `DEVELOPER\|SITE_SUPERVISOR\|GATE_KEEPER`), site_id?, pin_hash (argon2)                                          |
