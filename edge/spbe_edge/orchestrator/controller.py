@@ -13,7 +13,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Awaitable, Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, TypeVar, cast
@@ -44,6 +44,7 @@ from spbe_edge.db.models import (
 )
 from spbe_edge.devices.base import Speaker
 from spbe_edge.orchestrator import checklist, lane_out
+from spbe_edge.orchestrator.gate import WAIT_FRESH, WAIT_KEPT, Gate
 from spbe_edge.orchestrator.lane_in import (
     FACILITY_WAIT,
     SPELL,
@@ -92,6 +93,7 @@ from spbe_edge.topics import (
     LaneStep,
     LaneVehicle,
     LaneVoice,
+    LaneWaiting,
     LoopState,
 )
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
@@ -103,6 +105,9 @@ CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed 
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
 MANAGER = "SITE_SUPERVISOR"  # shown as Manager SPBE (migration 0016)
 DEVELOPER = "DEVELOPER"
+GATE_BUSY = "GATE_BUSY"  # the other lane of the same barriers has the gate
+# a pass short of the barrier that nobody is asked about: gate_idle_s frees a shared gate of it
+UNATTENDED = frozenset({State.IDENTIFYING, State.REJECTED})
 VOICE_KEPT = 40  # the snapshot's last voice clips (a spelled plate alone is up to 11)
 VOICE_EPOCH = uuid.uuid4().hex  # this edge process: the tablet sees a restart when it changes
 # the failure clips an explicit retry by the gate keeper may say again (successes stay once)
@@ -133,6 +138,15 @@ class Refused(Exception):
     def __init__(self, status: int, reason: str) -> None:
         super().__init__(reason)
         self.status, self.reason = status, reason
+
+
+@dataclass
+class _Waiting:
+    """A vehicle read while the other lane of the gate has one going through."""
+
+    shown: LaneWaiting
+    read_at: datetime  # its last read: the readers repeat a tag in view
+    again: Callable[[], Awaitable[None]]  # the read once more, when the gate frees
 
 
 class LaneController:
@@ -174,6 +188,12 @@ class LaneController:
         self._said: tuple[uuid.UUID | None, set[str]] = (None, set())  # the attempt's clips
         self._refreshed_at: datetime | None = None  # last look at a waiting visit or facility
         self._visit_id: uuid.UUID | None = None  # the visit this pass opened or closed
+        self.gate = Gate([self])  # alone, unless gate.link puts it with a lane on its barriers
+        self.waiting: _Waiting | None = None
+        self._on_loop: datetime | None = None  # when this pass's vehicle reached the loop
+        self._missed_told = False
+        self._held_told = False
+        self._close_on_clear = False  # a pass ended with its vehicle on the loop: close after
 
     @property
     def busy(self) -> bool:
@@ -183,17 +203,22 @@ class LaneController:
     # --- what the tablet and the bus tell the lane ---------------------------------------------
 
     async def arrive(self) -> None:
-        """A vehicle on the loop."""
-        await self.act(lambda m, now: m.arrive(now))
+        """A vehicle on the loop, or the gate keeper's Kendaraan datang; refused while the other
+        lane of the same barriers has one going through."""
+        await self.act(lambda m, now: m.arrive(now), claim=True)
 
-    async def leave(self) -> None:
-        """The loop is clear again: the vehicle passed, or backed out. A pass this lane opened
-        lowers its barriers; one never opened is left alone, as IN and OUT may share them."""
+    async def leave(self, reason: str = "LOOP_CLEAR") -> None:
+        """The loop is clear again: the vehicle passed, or backed out (the tablet's Selesai on a
+        lane with no loop). A pass this lane opened lowers its barriers; one never opened is left
+        alone, as IN and OUT may share them. With the vehicle still on the loop the close waits
+        for the loop to clear."""
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
-            if m.state is State.PASSING:  # LaneIo still refuses it onto an occupied loop
+            if m.state is State.PASSING and self.gate.occupied:
+                self._close_on_clear = True  # hard rule 3; LaneIo refuses it anyway
+            elif m.state is State.PASSING:
                 self._send(BARRIER_CMD, BarrierCmd(action="close", reason="LEFT"))
-            return m.leave(now)
+            return m.leave(now, reason)
 
         async def save(s: AsyncSession) -> None:
             if self.machine.state is State.PASSING:
@@ -203,14 +228,20 @@ class LaneController:
         await self.act(event, save=save)
 
     async def reset(self) -> None:
-        """The gate keeper ends a pass started by mistake (a tag or the loop by accident): the lane
-        goes back to IDLE as on a loop clear, the reason RESET in the logbook."""
-        await self.act(lambda m, now: m.leave(now, "RESET"))
+        """The gate keeper ends a pass started by mistake (a tag or the loop by accident), or one
+        whose vehicle never went through: the lane goes back to IDLE as on a loop clear, the
+        reason RESET in the logbook."""
+        await self.leave("RESET")
 
     async def rfid(self, epc: str) -> None:
         async with self.sessions() as s:
             found = await repo.vehicle_by_epc(s, epc, blocked=True)
             visit = await repo.open_visit(s, found.id) if found is not None else None
+        crossread = timedelta(seconds=self.cfg.timeouts.crossread_s)
+        if self.gate.cross_read(self, epc, found.id if found else None, crossread):
+            # the antennas sit close: the other lane's vehicle starts no pass here
+            log.debug("lane %s: tag %s of the other lane's vehicle, not counted", self.lane.id, epc)
+            return
         wrong_side = found is not None and (visit is not None) == (self.lane.direction == "IN")
         if wrong_side and self.machine.state is State.IDLE:
             # IN and OUT antennas sit side by side: the other lane's truck starts no pass here
@@ -224,7 +255,12 @@ class LaneController:
                     self._show()
             return
         vehicle = self._ref(found)
-        await self.act(lambda m, now: m.rfid(now, epc, vehicle))
+        try:
+            await self.act(lambda m, now: m.rfid(now, epc, vehicle), claim=True)
+        except Refused as e:
+            if e.reason != GATE_BUSY:
+                raise
+            await self._wait(epc, vehicle.plate if vehicle else None, lambda: self.rfid(epc))
 
     async def plate(
         self,
@@ -256,8 +292,14 @@ class LaneController:
                 m.typed_by = user.label  # a manual identity, by this gate keeper
             return out
 
-        retry = typed or arriving or reread
-        await self.act(event, check, again=RETRY_IDENTITY if retry else frozenset())
+        again = RETRY_IDENTITY if typed or arriving or reread else frozenset()
+        try:
+            await self.act(event, check, again=again, claim=arriving)
+        except Refused as e:
+            if not arriving or e.reason != GATE_BUSY:
+                raise
+            shown = vehicle.plate if vehicle else plate.display
+            await self._wait(None, shown, lambda: self.plate(plate, arriving=True))
 
     async def plate_missed(self) -> None:
         """ "Baca plat lagi" read nothing: said again, the lane unchanged."""
@@ -473,20 +515,139 @@ class LaneController:
         await self.act(lambda m, now: _exit(m).recheck(now), check)
 
     async def tick(self) -> None:
-        """Timeouts that came due; BARRIER_STUCK once if the vehicle stays on the loop too long."""
+        """Timeouts that came due; BARRIER_STUCK once if the vehicle stays on the loop too long,
+        GATE_OPEN_NO_VEHICLE once if none reaches it; a waiting vehicle gone or let through."""
+        if self.waiting is not None and self.clock.now() - self.waiting.read_at > WAIT_KEPT:
+            self.waiting = None  # its tag not read again: it went away (act shows it)
         await self.act(lambda m, now: [])
+        await self._resume()  # a wake missed (an event that failed): at the latest now
         await self._idle_switches()
         now = self.clock.now()
         if self._refreshed_at is None or now - self._refreshed_at >= REFRESH_EVERY:
             self._refreshed_at = now
             await self.refresh()
         m = self.machine
+        if m.state is State.PASSING and self._on_loop and not self.gate.occupied:
+            await self.leave()  # the loop's clear came, but its leave failed: end the pass now
+            return
+        if self._gate_held():
+            await self._held(now)
+            return
+        if m.state is not State.PASSING or m.since is None:
+            return
         late = timedelta(seconds=self.cfg.timeouts.passing_s)
-        if m.state is State.PASSING and m.since and now - m.since >= late and not self._stuck_told:
-            self._stuck_told = True
-            stuck = "the vehicle has not cleared the loop"
-            alert = Alert(ts=now, code="BARRIER_STUCK", message=stuck, severity="critical")
+        if self._loop_missed():
+            if not self._missed_told:
+                self._missed_told = True
+                missed = "the barrier is open but no vehicle has reached the loop"
+                alert = Alert(
+                    ts=now, code="GATE_OPEN_NO_VEHICLE", message=missed, severity="warning"
+                )
+                self.bus.publish(self.lane.id, ALERT, alert)
+        elif self._on_loop or not self.loop_sensor:
+            start = max(m.since, self._on_loop or m.since)  # a slow truck: from the loop
+            if now - start >= late and not self._stuck_told:
+                self._stuck_told = True
+                stuck = "the vehicle has not cleared the loop"
+                alert = Alert(ts=now, code="BARRIER_STUCK", message=stuck, severity="critical")
+                self.bus.publish(self.lane.id, ALERT, alert)
+
+    def _loop_missed(self) -> bool:
+        """Barrier open pass_wait_s, and the loop never saw this pass's vehicle (stopped short)."""
+        m = self.machine
+        if m.state is not State.PASSING or m.since is None:
+            return False
+        if not self.loop_sensor or self._on_loop:
+            return False
+        return self.clock.now() - m.since >= timedelta(seconds=self.cfg.timeouts.pass_wait_s)
+
+    def _gate_held(self) -> bool:
+        """A pass on a shared gate that never reached the barrier (a stray tag, a reject, a truck
+        that turned round): unchanged gate_idle_s, the loop readable and clear."""
+        m = self.machine
+        if not self.gate.shared or m.state in (State.IDLE, State.PASSING) or m.since is None:
+            return False
+        if not self.loop_sensor or self.gate.occupied:
+            return False
+        return self.clock.now() - m.since >= timedelta(seconds=self.cfg.timeouts.gate_idle_s)
+
+    async def _held(self, now: datetime) -> None:
+        """Nobody is asked about it: the pass ends (TIMEOUT), the other lane's vehicle goes. A
+        HOLD, a check or a checklist waits for a person: the gate keeper is told, once, while a
+        vehicle waits on the other lane, and decides."""
+        code = "GATE_HELD_TIMEOUT"
+        if self.machine.state in UNATTENDED:
+            freed = "a pass short of the barrier ended by timeout: the gate is free"
+            alert = Alert(ts=now, code=code, message=freed, severity="warning")
             self.bus.publish(self.lane.id, ALERT, alert)
+            await self.leave("TIMEOUT")
+            return
+        others = any(c.waiting for c in self.gate.lanes if c is not self)
+        if others and not self._held_told:
+            self._held_told = True
+            held = "the other lane waits: this pass has not reached the barrier"
+            alert = Alert(ts=now, code=code, message=held, severity="warning")
+            self.bus.publish(self.lane.id, ALERT, alert)
+
+    # --- the gate shared with the other lane of the same barriers ------------------------------
+
+    def _claim(self) -> bool:
+        """The gate for a pass of this lane (synchronous: two lanes never both get it); under
+        the lane's lock (act), so no event ending meanwhile frees it again."""
+        gate = self.gate
+        # a vehicle on the loop is this pass's only if no pass had it: not the previous one's
+        unowned = bool(gate.occupied) and (gate.loop_lane is None or not gate.shared)
+        if not gate.claim(self):
+            return False
+        if self.machine.state is State.IDLE:  # a new pass
+            self._on_loop = self.clock.now() if unowned else None
+            if not gate.occupied:
+                self._close_on_clear = False  # no vehicle there for that close to wait on
+            self.waiting = None
+        return True
+
+    async def _wait(
+        self, epc: str | None, plate: str | None, again: Callable[[], Awaitable[None]]
+    ) -> None:
+        """The other lane has the gate: this vehicle waits, shown on the tablet."""
+        now, w = self.clock.now(), self.waiting
+        same = w is not None and (w.shown.epc, w.shown.plate) == (epc, plate)
+        since = w.shown.since if w is not None and same else now
+        async with self._lock:
+            self.waiting = _Waiting(LaneWaiting(epc=epc, plate=plate, since=since), now, again)
+            self._show()
+
+    async def _resume(self) -> None:
+        """The gate free for this lane: its waiting vehicle starts its pass if it was read just
+        now (else it is forgotten)."""
+        w = self.waiting
+        if w is None or self.gate.busy_for(self):
+            return
+        self.waiting = None
+        try:
+            if self.clock.now() - w.read_at <= WAIT_FRESH:
+                await w.again()
+            else:
+                async with self._lock:
+                    self._show()
+        except Refused:
+            pass  # the lane has no use for it now, as on the bus
+        except Exception:  # the other lane's event must not fail for this one
+            log.exception("lane %s: waiting vehicle failed to start", self.lane.id)
+
+    async def _wake(self) -> None:
+        """The gate freed: each lane's waiting vehicle may go."""
+        for lane in self.gate.lanes:
+            await lane._resume()
+
+    def _idle(self, before: tuple[State, str | None, uuid.UUID | None] | None) -> bool:
+        """After an event: a pass that ended leaves its vehicle noted and the gate free; True if
+        the gate was freed."""
+        if self.machine.state is not State.IDLE:
+            return False
+        if before is not None and before[0] is not State.IDLE:
+            self.gate.passed(self.lane.id, before[1], before[2], self.clock.now())
+        return self.gate.release(self)
 
     # --- the bus -------------------------------------------------------------------------------
 
@@ -533,7 +694,37 @@ class LaneController:
                 self._handling -= 1
 
     async def _loop(self, e: LoopState) -> None:
-        await (self.arrive() if e.state == "occupied" else self.leave())
+        """The loop under the barriers. Lanes on one loop all hear it: the gate takes the change
+        once, for the lane whose vehicle it is. On its own a lane starts a pass on it (as ever);
+        on a shared gate the loop starts none, a tag does. A pass ends on the clear only once its
+        vehicle has been on the loop: a truck stopped short keeps the barrier open."""
+        occupied, gate = e.state == "occupied", self.gate
+        changed = gate.loop(self.lane.id, occupied)
+        if occupied and not e.unknown and gate.unknown:  # the board is back, a vehicle was there
+            gate.unknown, changed = False, True
+        if not changed:
+            return  # the other lane's IO said it first, or nothing changed
+        if occupied and e.unknown:
+            gate.unknown = True  # the board unreadable: busy (no close, no claim), no vehicle
+            return
+        if occupied:
+            lane = gate.holder or (None if gate.shared else self)
+            gate.loop_lane = lane
+            if lane is not None:
+                lane._on_loop = lane.clock.now()
+                if not gate.shared:
+                    await lane.arrive()
+            return
+        gate.unknown = False
+        lane, gate.loop_lane = gate.loop_lane or gate.holder, None
+        if lane is not None and lane._close_on_clear:
+            lane._close_on_clear = False
+            if lane.machine.state is not State.PASSING:  # a new pass opened it: not onto its truck
+                close = BarrierCmd(action="close", reason="LEFT")
+                self.bus.publish(lane.lane.id, BARRIER_CMD, close)
+        if lane is not None and lane._on_loop:
+            await lane.leave()
+        await self._wake()
 
     async def _anpr(self, e: AnprRead) -> None:
         if e.attempt_id is not None and e.attempt_id != self.attempt_id:
@@ -554,14 +745,27 @@ class LaneController:
         check: Check | None = None,
         save: Save | None = None,
         again: frozenset[str] = frozenset(),
+        claim: bool = False,
     ) -> None:
         """Any timeout that came due, then `event`: `check` may refuse it, `save` records what the
         tablet sent in the same transaction as the event's effects. `again`: the failure clips
-        this explicit retry may say again, once it is committed."""
-        async with self._lock:
-            await self._run(lambda m, now: m.tick(now))
-            await self._run(event, check, save, again)
-            self._show()
+        this explicit retry may say again, once it is committed. `claim`: the event may start a
+        pass, so it first takes the gate (Refused GATE_BUSY if the other lane has it). A pass that
+        ends frees the gate for the other lane of the same barriers."""
+        before: tuple[State, str | None, uuid.UUID | None] | None = None
+        try:
+            async with self._lock:
+                m = self.machine
+                v = m.vehicle or m.plate_vehicle  # a plate-only pass is noted by its vehicle too
+                before = m.state, m.rfid_epc, v.id if v else None
+                if claim and not self._claim():
+                    raise Refused(409, GATE_BUSY)
+                await self._run(lambda m, now: m.tick(now))
+                await self._run(event, check, save, again)
+                self._show()
+        finally:
+            if self._idle(before):
+                await self._wake()  # also when the event was refused
 
     async def _run(
         self,
@@ -642,6 +846,7 @@ class LaneController:
             s.add(attempt)
             await s.flush()
             self.attempt_id, self._attempt_vehicle, self._stuck_told = attempt.id, None, False
+            self._missed_told = self._held_told = False
             await self._take_switches(s)  # a change counts from the next vehicle
         if m.vehicle is not None and m.vehicle.id != self._attempt_vehicle:
             known = await s.get(Attempt, self.attempt_id)
@@ -910,6 +1115,8 @@ class LaneController:
             facility_ready=m.facility_ready,
             checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
             loop_sensor=self.loop_sensor,
+            waiting=self.waiting.shown if self.waiting and m.state is State.IDLE else None,
+            loop_missed=self._loop_missed(),
         )
 
     def _shown_inside(self) -> LaneInside | None:

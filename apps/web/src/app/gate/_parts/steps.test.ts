@@ -5,6 +5,7 @@ import {
   awaitingNumber,
   DOC_HOLDS,
   dirClass,
+  doneShown,
   faceResult,
   faceShown,
   failedChecks,
@@ -152,5 +153,26 @@ describe("dirClass", () => {
   it("colours lane IN and lane OUT apart", () => {
     expect(dirClass("IN")).toBe("dir-in");
     expect(dirClass("OUT")).toBe("dir-out");
+  });
+});
+
+describe("doneShown", () => {
+  const passing = {
+    state: "PASSING",
+    direction: "OUT",
+    loop_sensor: true,
+    loop_missed: false,
+  } as const;
+
+  it("offers Selesai once the loop never saw the vehicle, on either lane", () => {
+    expect(doneShown(passing)).toBe(false); // the loop ends it
+    expect(doneShown({ ...passing, loop_missed: true })).toBe(true);
+    expect(doneShown({ ...passing, direction: "IN", loop_missed: true })).toBe(true);
+  });
+
+  it("keeps it on a lane IN with no loop, and only while the barrier is open", () => {
+    expect(doneShown({ ...passing, direction: "IN", loop_sensor: false })).toBe(true);
+    expect(doneShown({ ...passing, direction: "OUT", loop_sensor: false })).toBe(false);
+    expect(doneShown({ ...passing, state: "IDLE", loop_missed: true })).toBe(false);
   });
 });

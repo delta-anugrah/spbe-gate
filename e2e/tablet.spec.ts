@@ -234,3 +234,35 @@ test("the exit lane without the plate check shows the RFID read alone", async ({
   await expect(page.getByText("Tidak terbaca")).toHaveCount(0);
   await expect(page.getByText("Identifikasi 1/1").first()).toBeVisible();
 });
+
+// one lane both ways: the exit's truck read while the skid tank goes in through the shared barriers
+const WAITING_LANE = {
+  ...EXIT_LANE,
+  state: "IDLE",
+  since: null,
+  flow: null,
+  vehicle: null,
+  rfid_epc: null,
+  waiting: {
+    epc: "E28011700000020A1B2C3D11",
+    plate: "D 8123 ABC",
+    since: "2026-12-14T01:00:00Z",
+  },
+};
+
+test("a truck read while the other direction uses the barriers waits for the lane", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
+  expect(made.ok()).toBe(true);
+  await fakeEdge(page, WAITING_LANE);
+  await page.setViewportSize(TABLET[1] ?? { width: 533, height: 837 });
+  await signIn(page, (await made.json()) as Account, "/gate");
+  await hydrated(page);
+  await page.getByRole("button", { name: "OUT-1 · keluar" }).click();
+
+  await expect(page.getByText("Menunggu lajur kosong: D 8123 ABC")).toBeVisible();
+  await expect(page.getByText("Proses mulai sendiri begitu lajur kosong.")).toBeVisible();
+  expect(await overflow(page)).toBe(0);
+});

@@ -44,6 +44,10 @@ devices:
   # sim: tanpa modul IO, loop dilapor manual dari halaman Gate (tombol Kendaraan datang/lewat). unit = Modbus unit/slave id.
   io_modules:
     - { id: io-1, driver: modbus_tcp, host: 10.10.1.6, port: 502, unit: 1 } # driver: sim untuk dev; usb_hid = relay USB; esp32_http = relay WiFi ESP32 (README deploy/pc-spbe)
+    # ESP32 dengan loop detector (usulan firmware `c=in`, belum dikonfirmasi Vicki): inputs = jumlah input,
+    # loop_input mulai 1. Satu lajur dua arah: IN-1 dan OUT-1 berbagi portal DAN loop_input yang sama.
+    # - { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0, key_env: SPBE_RELAY_KEY, inputs: 1 }
+    #   lajur: io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
 
 # Speaker di mini PC (USB audio) untuk suara gate, dipakai bila Setelan Gate "Keluaran suara" = gate
 # atau keduanya. driver: aplay (PC SPBE) | sim (dev, cuma log) | off (bawaan bila tidak diisi).
@@ -56,6 +60,14 @@ timeouts:
   checklist_s: 300
   passing_s: 60
   barrier_pulse_ms: 500
+  # satu jalur dipakai IN dan OUT (palang sama): kendaraan yang baru lewat tidak memulai lintasan arah lain
+  # sampai tag-nya tidak terbaca selama crossread_s (tiap baca memperpanjang, paling lama 6x crossread_s)
+  crossread_s: 10
+  # palang terbuka tanpa kendaraan di loop selama ini: alert GATE_OPEN_NO_VEHICLE, tablet menawarkan Selesai
+  pass_wait_s: 300
+  # satu jalur: lintasan yang belum sampai palang (loop kosong) tidak berubah selama ini: alert
+  # GATE_HELD_TIMEOUT; IDENTIFYING/REJECTED direset otomatis (TIMEOUT), yang menunggu gate keeper tidak
+  gate_idle_s: 120
 
 anpr:
   mode: local # local | camera_http (pakai ANPR on-camera)

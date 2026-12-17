@@ -148,6 +148,14 @@ class IoModuleConfig(_Section):
     port: Port
     unit: NonNegativeInt  # modbus_tcp only
     key_env: str | None = None  # esp32_http: the env var holding its key, never the key itself
+    # esp32_http: how many inputs its firmware answers on `in` (the loop); 0: none, no loop
+    inputs: int = Field(default=0, ge=0, le=16)
+
+    @model_validator(mode="after")
+    def _inputs_only_on_esp32(self) -> Self:
+        if self.inputs and self.driver != "esp32_http":
+            raise ValueError(f"io module {self.id}: inputs is for esp32_http only")
+        return self
 
 
 class DevicesConfig(_Section):
@@ -165,6 +173,12 @@ class TimeoutsConfig(_Section):
     checklist_s: PositiveFloat
     passing_s: PositiveFloat
     barrier_pulse_ms: PositiveInt
+    # one portal for IN and OUT: a vehicle just through starts no pass the other way until unread
+    crossread_s: PositiveFloat = 10.0
+    # barrier open but no vehicle on the loop this long: an alert, the tablet offers Selesai
+    pass_wait_s: PositiveFloat = 300.0
+    # one portal: a pass short of the barrier unchanged this long, loop clear: freed, or told
+    gate_idle_s: PositiveFloat = 120.0
 
 
 class AnprDetectorConfig(_Section):
@@ -251,17 +265,17 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_wiring(self) -> Self:
-        modules = [m.id for m in self.devices.io_modules]
+        modules = {m.id: m for m in self.devices.io_modules}
         for lane in self.lanes:
             if lane.io.module not in modules:
                 raise ValueError(f"lane {lane.id}: unknown io module {lane.io.module!r}")
-        _unique("io module id", modules)
+            n = modules[lane.io.module].inputs
+            if n and not 1 <= lane.io.loop_input <= n:
+                raise ValueError(f"lane {lane.id}: loop_input must be 1..{n} (the module's inputs)")
+        _unique("io module id", [m.id for m in self.devices.io_modules])
         _unique("lane id", [lane.id for lane in self.lanes])
-        # IN and OUT may share a whole raise-and-lower portal; any other shared coil is refused
-        portals = {
-            (ln.io.module, tuple(ln.io.barrier_coils), tuple(ln.io.close_coils) or ln.id): ln.io
-            for ln in self.lanes
-        }
+        # IN and OUT may share a whole raise-and-lower portal, and its loop; nothing else is shared
+        portals = dict(_by_portal(self.lanes))
         _unique(
             "lane (module, barrier_coil)",
             [
@@ -270,10 +284,18 @@ class Settings(BaseSettings):
                 for c in [*io.barrier_coils, *io.close_coils]
             ],
         )
-        _unique(
-            "lane (module, loop_input)", [(ln.io.module, ln.io.loop_input) for ln in self.lanes]
-        )
+        loops = {(portal, io.loop_input): io.module for portal, io in _by_portal(self.lanes)}
+        _unique("lane (module, loop_input)", [(mod, n) for (_, n), mod in loops.items()])
         return self
+
+
+def _by_portal(lanes: list[LaneConfig]) -> list[tuple[tuple[object, ...], IoBinding]]:
+    """Each lane's binding with its portal: lanes share one only with the same raise and lower
+    relays on the same module."""
+    return [
+        ((ln.io.module, tuple(ln.io.barrier_coils), tuple(ln.io.close_coils) or ln.id), ln.io)
+        for ln in lanes
+    ]
 
 
 def _unique(what: str, items: Iterable[Hashable]) -> None:

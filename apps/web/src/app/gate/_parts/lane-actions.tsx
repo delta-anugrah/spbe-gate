@@ -6,6 +6,7 @@ import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
 
 import type { Run } from "./run";
+import { doneShown } from "./steps";
 
 /** Reset: a pass started by mistake (a tag or the loop by accident) ends and the lane is empty again, after a yes. */
 export function ResetButton({ laneId, run }: { laneId: string; run: Run }) {
@@ -30,10 +31,10 @@ export function ResetButton({ laneId, run }: { laneId: string; run: Run }) {
   );
 }
 
-/** Selesai: the vehicle drove through, as a loop would say; only on a lane IN with no loop sensor (the demo), the barrier open. */
+/** Selesai: the vehicle drove through, as a loop would say, or did not come through after all. */
 export function DoneButton({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
-  if (lane.direction !== "IN" || lane.state !== "PASSING" || lane.loop_sensor) return null;
+  if (!doneShown(lane)) return null;
   return (
     <button type="button" onClick={() => void run(() => edge.laneLeave(laneId))}>
       {t("done")}

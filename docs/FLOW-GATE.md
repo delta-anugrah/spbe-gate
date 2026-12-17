@@ -14,10 +14,39 @@ dikenal: keduanya.
 Di lapangan (relay ESP32 Vicki) gate punya dua portal palang, Palang 1 dan Palang 2, yang dipakai bersama lajur IN dan
 OUT. Tiap palang punya relay naik dan relay turun: relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2
 (`barrier_coils: [1, 3]`, `close_coils: [2, 4]`, sama persis di kedua lajur). Setelah kendaraan yang dibukakan
-palang lewat (tombol lewat di tablet), palang diturunkan lagi. Kendaraan yang mundur sebelum palang dibuka tidak
+palang lewat (loop kosong, atau tombol lewat/Selesai di tablet bila lajur tanpa loop), palang diturunkan lagi. Kendaraan yang mundur sebelum palang dibuka tidak
 menurunkan palang, supaya truk di lajur sebelah tidak kejatuhan palang. Selama lajur sebelah masih membuka palang itu (truknya
 belum lewat) atau loop-nya terisi, palang juga tidak diturunkan: lajur yang terakhir selesai yang menurunkannya
 (alert `BARRIER_CLOSE_BLOCKED`).
+
+## Satu jalur masuk dan keluar
+
+Sejak 2026-12-17 (Abel) gate di lapangan adalah satu jalur yang dipakai dua arah. Urutan dari luar ke dalam: antena
+RFID IN, palang (dengan satu loop detector di bawahnya, dipakai bersama kedua lajur), antena RFID OUT. Lajur IN dan
+OUT di config memakai palang yang sama dan loop yang sama (`loop_input` sama, loop detector ESP32 `inputs`), jadi edge menganggapnya satu gate
+(SPEC-EDGE §4.7).
+
+- Masuk tetap lengkap: RFID, plat, Face ID, APD, dan saklar seperti biasa.
+- Keluar: tag RFID (+ kunjungan terbuka; plat bila Cek plat di gate keluar nyala), palang buka, truk maju sedikit dan
+  berhenti di bawah palang selama petugas mengecek manual (di luar sistem). Palang tetap terbuka selama loop mendeteksi
+  kendaraan. Truk jalan, loop kosong, palang turun.
+- Satu kendaraan dalam satu waktu: yang terbaca duluan jalan duluan. Truk dari arah lain menunggu, dan panel lajurnya
+  di tablet menulis "Menunggu lajur kosong: <plat>". Begitu lajur kosong (lintasan lain selesai dan loop kosong),
+  lintasannya mulai sendiri selama tag-nya masih terbaca; tombol Kendaraan datang ditolak selama itu.
+- Antena IN dan OUT berdekatan, jadi satu truk bisa terbaca keduanya. Truk yang baru lewat satu arah tidak memulai
+  lintasan arah lain sampai tag-nya 10 detik tidak terbaca (`timeouts.crossread_s`), paling lama 6x waktu itu (60 detik) sejak lintasannya selesai, jadi truk yang parkir dekat antena tetap bisa jadi kendaraan biasa lagi: truk yang baru masuk tidak
+  membuka gate keluar saat melewati antena OUT.
+- Loop yang terisi tidak memulai lintasan sendiri di jalur ini (tag yang memulai). Lintasan baru selesai setelah truk
+  benar-benar masuk loop lalu keluar dari loop. Truk yang berhenti sebelum loop: palang tetap terbuka; setelah
+  5 menit (`timeouts.pass_wait_s`) tablet memberi peringatan dan tombol Selesai, gate keeper menekan Selesai atau Reset.
+- Lintasan yang tidak pernah sampai palang (tag nyasar, truk ditolak, truk putar balik) tidak menahan jalur
+  selamanya: bila 2 menit (`timeouts.gate_idle_s`) tidak berubah dan loop kosong, lintasan IDENTIFYING atau REJECTED
+  direset sendiri (alasan TIMEOUT, alert `GATE_HELD_TIMEOUT`) dan truk arah lain yang menunggu langsung jalan.
+  Lintasan yang menunggu keputusan orang (HOLD, cek dokumen, wajah, checklist, cek keluar) tidak direset: gate keeper
+  mendapat alert `GATE_HELD_TIMEOUT` bila ada truk menunggu di arah lain, lalu memutuskan atau menekan Reset.
+- Papan loop tidak terbaca (ESP32 mati atau putus): gate dianggap sibuk, lajur lain menunggu dan palang tidak turun
+  sampai papan menjawab lagi.
+- Selesai atau Reset saat truk masih di loop tidak menurunkan palang ke truk: palang turun begitu loop kosong.
 
 ## Saklar (Developer > Setelan Gate)
 
@@ -134,7 +163,7 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
   SPBE." (teks `ROLE_NOT_ALLOWED` di halaman Petugas tetap).
 - Lajur masuk tanpa sensor loop (modul IO bukan Modbus, atau demo): setelah palang buka muncul tombol Selesai di
   samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
-  tidak tampil.
+  hanya tampil bila kendaraan tidak sampai ke loop dalam `pass_wait_s` (`loop_missed`), di lajur mana pun.
 - Kendaraan `OWNER` (milik SPBE, dari master cloud): masuk cukup RFID + plat, keluar RFID (+ plat bila Cek plat di gate keluar nyala).
 - Tiap buka/tutup palang dicatat sebagai `gate_events` BARRIER dengan `basis` AUTO / OVERRIDE / MANUAL.
 - Bon keluar 80 mm (ESC/POS) dicetak PC SPBE ke printer USB (`/dev/usb/lp*`); tanpa printer: `NO_PRINTER`, bon

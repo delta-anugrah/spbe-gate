@@ -10,6 +10,7 @@ import { ChecklistForm } from "./checklist-form";
 import { Details } from "./details";
 import { DocumentInput } from "./document-input";
 import { ExitForm } from "./exit-form";
+import { GateNotices } from "./gate-notices";
 import { HoldBox } from "./hold-box";
 import { InsideBox } from "./inside-box";
 import { DoneButton, ResetButton } from "./lane-actions";
@@ -260,6 +261,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
       <SopExtras lane={lane} act={act} />
       {lane.inside && <InsideBox inside={lane.inside} laneId={laneId} run={run} />}
+      <GateNotices lane={lane} />
       <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
           <CameraRow lane={lane} laneId={laneId} face={face} run={run} />

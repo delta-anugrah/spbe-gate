@@ -29,6 +29,74 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, web · satu jalur masuk dan keluar: kunci gate, cegah baca silang, lintasan selesai lewat loop
+
+**1. Result**
+
+- Lajur yang berbagi palang (modul IO dan coil sama, misal IN-1 dan OUT-1) dikunci satu kendaraan (`edge/spbe_edge/orchestrator/gate.py`). Kendaraan dari arah lain ditahan; tablet menampilkan "Menunggu lajur kosong: <plat>" (snapshot `waiting`) dan bacaannya diputar ulang otomatis begitu gate kosong (bila masih segar, 5 detik; kotak hilang setelah 30 detik). Tombol "Kendaraan tiba" di lajur yang tertahan ditolak `GATE_BUSY`.
+- Cegah baca silang: tag atau plat kendaraan yang sedang atau baru lewat di satu lajur diabaikan di lajur pasangannya selama `timeouts.crossread_s` (bawaan 10 detik, diperpanjang tiap bacaan, paling lama 6x `crossread_s` sejak lintasan selesai; lintasan hanya dengan plat dicatat lewat kendaraannya, plat tak dikenal tidak dicatat), jadi truk masuk tidak terbaca antena OUT.
+- Loop bersama: di gate bersama loop tidak memulai lintasan (tag yang memutuskan), dan satu perubahan loop hanya dihitung sekali untuk lajur pemegang gate.
+- Lintasan dengan sensor loop baru selesai setelah loop terisi lalu kosong. Truk berhenti di bawah palang untuk cek manual: palang tetap terbuka, tutup begitu loop kosong. Palang terbuka `timeouts.pass_wait_s` (bawaan 300 detik) tanpa kendaraan di loop: alert `GATE_OPEN_NO_VEHICLE`, tablet menampilkan pemberitahuan dengan Reset/Selesai (snapshot `loop_missed`). Lajur tanpa sensor loop tidak berubah.
+- Reset saat PASSING kini juga menutup palang (ditunda selama loop terisi).
+- Gate tertahan: lintasan di gate bersama yang belum sampai palang dan loop kosong dibebaskan setelah `timeouts.gate_idle_s` (120 detik); IDENTIFYING/REJECTED direset (alasan TIMEOUT, alert `GATE_HELD_TIMEOUT`), HOLD dan cek-cek hanya diberi alert sekali bila lajur lain menunggu.
+- Klaim gate diambil di dalam kunci lajur; leave yang gagal saat loop clear diulang di tick berikutnya; `close` yang tertinggal tidak menutup ke truk berikutnya.
+- Modul IO tidak terbaca: loop dipublish terisi seketika dengan `unknown` di LoopState; gate sibuk tapi tidak memulai atau mengakhiri lintasan; saat papan kembali dengan kendaraan di loop, status terisi dikenal dipublish ulang.
+- IO: watcher bersama tidak mati karena poll atau perintah gagal; `close` yang ditolak karena loop dikirim ulang saat loop clear; bacaan pengaman `close` selalu baru (`read_input(fresh=True)`).
+- Docs: FLOW-GATE.md (bagian "Satu jalur masuk dan keluar"), SPEC-EDGE.md (§3.4, §4.1, §4.2, §4.4, §4.7 baru, §9), STATUS.md, `edge/config.example.yaml`, deploy/pc-spbe/README.md, `spbe-gate loop`, OQ #27.
+
+**2. Tests**
+
+| Check                                                   | Result                                      |
+| ------------------------------------------------------- | ------------------------------------------- |
+| `cd edge && uv run pytest -q`                           | pass: 774, 11 skipped                       |
+| `cd edge && uv run ruff check . && uv run mypy .`       | pass                                        |
+| `pnpm run typecheck`, `pnpm run lint`                   | pass                                        |
+| `pnpm exec vitest run`                                  | 468 pass, 1 gagal (ssrf.test.ts, DNS lokal) |
+| `make test-web-db`                                      | pass: 146                                   |
+| `E2E_DB=1 pnpm exec playwright test tablet --workers=1` | pass: 4                                     |
+| Gate fisik (dua truk berlawanan, loop bersama di ESP32) | belum dites: perlu hardware                 |
+
+**3. Needed from you**
+
+- [ ] Tes di pc-spbe-01 (T-77 di TODO): dua truk dari arah berlawanan, truk berhenti di bawah palang.
+
+**4. Next**
+
+- Setel `crossread_s` dan `pass_wait_s` dari pengamatan lapangan.
+
+**Decisions**
+
+- Pilihan aman: palang tidak pernah ditutup selama loop terisi; gate tetap terkunci sampai loop kosong walau lintasan di-reset; kendaraan yang baru masuk tidak membuka palang keluar.
+- `BARRIER_STUCK` hanya bila kendaraan memang sudah di loop, dihitung `passing_s` sejak kendaraan masuk loop (atau lajur tanpa sensor loop).
+
+## 2026-12-17 · edge, deploy · loop detector di ESP32, satu loop untuk IN dan OUT (branch feat/single-lane-logic)
+
+**1. Result**
+
+- Driver ESP32 bisa membaca input: modul `esp32_http` dengan `inputs: <n>` menanyai `POST /cmd` `c=in` (usulan firmware, belum dikonfirmasi Vicki); jawaban `0`/`1` per input, input 1 dulu, `1` = ada kendaraan. Lajur yang membaca bersamaan berbagi satu request per 80 ms; jawaban aneh atau tanpa jawaban = loop tidak terbaca (palang tidak turun, `IO_UNREACHABLE`).
+- Tanpa `inputs` (bawaan) tidak ada yang berubah: tanpa request `in`, tablet tetap jadi loop.
+- Lajur ESP32 dengan `inputs` dapat `watch_loop` dan `loop_sensor` seperti Modbus (`has_loop`).
+- Config: lajur yang berbagi satu portal utuh boleh berbagi `loop_input`; di luar itu tetap ditolak. `loop_input` harus 1..`inputs` di modul ESP32 dengan input; `inputs` hanya untuk esp32_http.
+- `wire` di `edge/spbe_edge/devices/io.py`: lajur di satu loop input berbagi satu pembaca, jadi IN-1 dan OUT-1 mendengar loop yang sama dengan waktu yang sama; aturan tidak menutup ke loop terisi tetap. Simulator memakai `wire` juga.
+- `spbe-gate loop [terus]` dan `io_check` menampilkan loop ESP32 tiap lajur.
+- Docs: deploy/pc-spbe/README.md (kontrak `in` untuk Vicki, contoh config), docs/SPEC-EDGE.md §3.2 dan §3.4, edge/config.example.yaml, OQ #27, TODO T-77.
+
+**2. Tests**
+
+| Check                                  | Result                                          |
+| -------------------------------------- | ----------------------------------------------- |
+| `uv run pytest -q` (edge)              | lulus: 739, 11 dilewati (tes DB tanpa Postgres) |
+| `uv run ruff check .`, `uv run mypy .` | lulus                                           |
+| ESP32 asli dengan firmware `in`        | belum dites: firmware belum ada                 |
+
+**3. Needed from you**
+
+- [ ] Vicki: konfirmasi kontrak `c=in` dan jawab OQ #27.
+
+**4. Next**
+
+- T-77: firmware Vicki lalu tes di pc-spbe-01.
+
 ## 2026-12-17 · edge, web · Scan ulang Face ID, Baca plat lagi, "Wajah tidak cocok", klip dipangkas (branch feat/rescan-face-plate)
 
 **1. Result**
