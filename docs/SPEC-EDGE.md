@@ -470,6 +470,16 @@ class PlateOcr(Protocol):
 - `mode: camera_http`: terima event dari kamera ANPR on-camera (endpoint `POST /api/anpr/hook/{lane}`).
 - Pipeline: ambil `vote_frames` frame (interval 150 ms) saat lane IDENTIFYING → detect → crop → OCR →
   normalisasi → voting (string paling sering, tie → conf tertinggi).
+- Baca ulang (`edge/spbe_edge/vision/anpr/service.py`): selama attempt masih IDENTIFYING, pipeline diulang
+  dengan jeda `RETRY_GAP_S` (0,3 s; OCR jalan di CPU) sampai plat terbaca, paling lama `identify_s`. Plat
+  pertama yang terbaca dikirim sekali untuk attempt itu; begitu attempt keluar dari IDENTIFYING, baca
+  berhenti dan tidak ada yang dikirim lagi.
+- Stream kamera plat tiap lajur dibuka saat edge start (setelah baris tabel `anpr_cameras` termuat), tidak
+  menunggu baca plat pertama atau tablet; kamera yang diganti di halaman dibuka dalam `KEEP_OPEN_S` (5 s).
+- Frame basi tidak pernah dibaca (`edge/spbe_edge/devices/camera.py`): stream yang putus langsung membuang
+  frame terakhirnya, dan frame kamera live yang lebih tua dari `FRAME_MAX_AGE_S` (2 s, stream macet)
+  tidak diberikan. Selama reconnect, baca plat tidak dapat frame (tidak ada plat), bukan plat truk
+  sebelumnya. Video uji yang di-pause tetap memegang frame-nya.
 - **Normalisasi plat Indonesia** (plate_rules.py):
   - uppercase, buang non-alfanumerik, format `^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$`
   - kode wilayah harus kode resmi Korlantas (`REGION_CODES`: B, D, L, BK, DK, KT, PY, …); nomor 1–9999

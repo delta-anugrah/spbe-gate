@@ -29,6 +29,36 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge · kamera plat andal: frame basi ditolak, baca ulang, stream dibuka saat start
+
+**1. Result**
+
+- Frame basi: `CaptureSource` (`edge/spbe_edge/devices/camera.py`) membuang frame terakhir begitu stream putus, dan tidak memberi frame kamera live yang lebih tua dari `FRAME_MAX_AGE_S` (2 s, stream macet). Selama reconnect (backoff sampai 30 s) baca plat tidak dapat frame, jadi tidak ada plat, bukan plat truk sebelumnya. Video uji yang di-pause tetap memegang frame-nya.
+- Baca ulang: `AnprService` (`edge/spbe_edge/vision/anpr/service.py`) mengulang baca plat selama attempt masih IDENTIFYING (jeda `RETRY_GAP_S` 0,3 s, paling lama `identify_s`), lalu mengirim plat pertama sekali. Attempt keluar dari IDENTIFYING: baca dibatalkan, tidak ada yang dikirim.
+- Stream plat dibuka saat start: tiap lajur membuka kamera platnya begitu baris Kamera ANPR termuat (event `loaded` di `AnprCameras`), tanpa menunggu truk atau tablet, dan kamera yang diganti di halaman dibuka dalam `KEEP_OPEN_S` (5 s). `reload()` kini mengganti daftar kamera sebelum menutup stream lama, supaya stream lama tidak dibuka lagi.
+- Health edge (GET /api/health) kamera plat: hidup bila ada frame segar (konstanta `STALE` 5 s dihapus; stream putus langsung merah).
+- Docs: SPEC-EDGE.md (§5 ANPR), STATUS.md (M6), TODO.md (T-77 uji lapangan), ADR 0004 (stream dibuka saat start).
+
+**2. Tests**
+
+| Check                          | Result                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `uv run pytest -q` (edge)      | pass: 730 passed, 11 skipped (6 tes baru: stream macet, stream putus, reconnect, baca ulang, berhenti saat attempt, startup) |
+| `uv run ruff check .`          | pass                                                                                                                          |
+| `uv run ruff format --check .` | pass                                                                                                                          |
+| `uv run mypy .`                | pass: 174 files                                                                                                               |
+| `make check-docs`              | pass                                                                                                                          |
+| `make check-comments`          | pass: 675 files                                                                                                               |
+
+**3. Needed from you**
+
+- [ ] Uji lapangan T-77 di pc-spbe-01 setelah merge.
+
+**4. Next**
+
+- Uji lapangan T-77 (cabut kamera di tengah shift, truk pertama sesudah restart).
+- Baca ulang juga saat HOLD identitas (`VEHICLE_UNKNOWN`), bila lapangan butuh.
+
 ## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
 
 **1. Result**
