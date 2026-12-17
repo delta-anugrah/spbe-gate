@@ -188,7 +188,15 @@
   },
   "modal": {
     "cancel": "Batal",
-    "close": "Tutup"
+    "close": "Tutup",
+    "failed": "Gagal",
+    "success": "Berhasil"
+  },
+  "photo": {
+    "take": "Ambil foto",
+    "retake": "Ulangi",
+    "use": "Pakai foto ini",
+    "remove": "Hapus foto"
   },
   "plateField": {
     "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."

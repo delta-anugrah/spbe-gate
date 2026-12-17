@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { PhotoCapture } from "@/components/photo-capture";
 import type { Lane } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { type BastInput, sop } from "@/lib/sop";
@@ -12,23 +13,9 @@ import type { Run } from "./run";
 import { ActorDialog } from "./sop-card";
 
 type Act = (work: () => Promise<unknown>) => Promise<boolean>;
-const PHOTO_MAX_PX = 1600; // a BAST page stays readable; the JPEG stays well under the server's 2 MB
-const JPEG_QUALITY = 0.8;
 const MINUTES = 16; // "YYYY-MM-DDTHH:MM" of an ISO time
 const MS_PER_MINUTE = 60_000;
 const REASON_MIN = 10;
-
-/** The tablet camera's picture as a JPEG data URL, at most 1600 px on its long side. */
-async function toJpeg(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, PHOTO_MAX_PX / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
-}
 
 /** Now, as a datetime-local input shows it (the tablet's own time). */
 function localNow(): string {
@@ -36,27 +23,6 @@ function localNow(): string {
   return new Date(now.getTime() - now.getTimezoneOffset() * MS_PER_MINUTE)
     .toISOString()
     .slice(0, MINUTES);
-}
-
-/** The BAST photo from the tablet's back camera; cleared: the manual form. */
-function PhotoField({ onPhoto }: { onPhoto: (jpeg: string | undefined) => void }) {
-  const t = useTranslations("sop");
-  return (
-    <label className="field">
-      <span className="label">{t("bastField.photo")}</span>
-      <input
-        type="file"
-        name="photo"
-        accept="image/*"
-        capture="environment"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void toJpeg(file).then(onPhoto);
-          else onPhoto(undefined);
-        }}
-      />
-    </label>
-  );
 }
 
 /** The BAST fields: its number, when unloading finished, the kg, then a photo or the manual form's signers and reason. */
@@ -88,7 +54,11 @@ function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastI
         />
       </label>
       {text("kg", "decimal")}
-      <PhotoField onPhoto={(photo_jpeg) => set({ photo_jpeg })} />
+      <PhotoCapture
+        label={t("bastField.photo")}
+        value={value.photo_jpeg}
+        onChange={(photo_jpeg) => set({ photo_jpeg })}
+      />
       {value.photo_jpeg === undefined && (
         <>
           <p className="muted">{t("bastManualHint")}</p>
@@ -107,17 +77,19 @@ const filled = (b: BastInput): boolean =>
   (b.photo_jpeg !== undefined ||
     ((b.signers ?? "").trim() !== "" && (b.reason ?? "").trim().length >= REASON_MIN));
 
-/** A skid tank's BAST by the Petugas Administrasi (its code and PIN). */
+const blankBast = (): BastInput => ({ number: "", finished_at: localNow(), kg: "" });
+const bastOpened = new Set<string>(); // visits whose BAST form already opened by itself
+
+/** A skid tank's BAST by the Petugas Administrasi (its code and PIN): the form opens by itself once per visit, the button opens it again. */
 function BastButton({ visitId, act }: { visitId: string; act: Act }) {
   const t = useTranslations("sop");
-  const [bast, setBast] = useState<BastInput | null>(null);
+  const [bast, setBast] = useState<BastInput | null>(() =>
+    bastOpened.has(visitId) ? null : blankBast(),
+  );
+  useEffect(() => void bastOpened.add(visitId), [visitId]);
   return (
     <>
-      <button
-        type="button"
-        className="primary"
-        onClick={() => setBast({ number: "", finished_at: localNow(), kg: "" })}
-      >
+      <button type="button" className="primary" onClick={() => setBast(blankBast())}>
         {t("bast")}
       </button>
       {bast && (
@@ -185,7 +157,7 @@ export function SopExit({ lane, laneId, run, act }: SopExitProps) {
     );
   return (
     <div className="acts">
-      {waiting("bast") && <BastButton visitId={visitId} act={act} />}
+      {waiting("bast") && <BastButton key={visitId} visitId={visitId} act={act} />}
       {waiting("verify") && <VerifyButton visitId={visitId} act={act} />}
       {!waiting("verify") && waiting("count") && (
         <ExitForm key={visitId} lane={lane} laneId={laneId} run={run} />

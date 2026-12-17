@@ -92,6 +92,8 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
 
 - Tablet menampilkan checklist per kendaraan (Lolos hijau, Manual biru + siapa, Menunggu abu-abu, Gagal merah,
   Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang.
+- Gate keluar skid tank: begitu sampai langkah BAST, form BAST terbuka sendiri (sekali per kunjungan; ditutup:
+  tombol BAST membukanya lagi). Foto BAST tampil dulu, dipakai hanya setelah "Pakai foto ini" ("Ulangi" foto lagi).
 - Kendaraan `OWNER` (milik SPBE, dari master cloud): masuk dan keluar cukup RFID + plat.
 - Tiap buka/tutup palang dicatat sebagai `gate_events` BARRIER dengan `basis` AUTO / OVERRIDE / MANUAL.
 - Bon keluar 80 mm (ESC/POS) dicetak PC SPBE ke printer USB (`/dev/usb/lp*`); tanpa printer: `NO_PRINTER`, bon

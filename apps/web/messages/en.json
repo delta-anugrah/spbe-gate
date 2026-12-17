@@ -188,7 +188,15 @@
   },
   "modal": {
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "failed": "Failed",
+    "success": "Done"
+  },
+  "photo": {
+    "take": "Take photo",
+    "retake": "Retake",
+    "use": "Use this photo",
+    "remove": "Remove photo"
   },
   "plateField": {
     "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."

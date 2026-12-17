@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
-import { type Account, hydrated, signIn } from "./session.ts";
+import { type Account, hydrated, seeSuccess, signIn } from "./session.ts";
 
 const G = TEXT.gate;
 const D = TEXT.documents;
@@ -89,7 +89,7 @@ async function docCheck(page: Page, on: boolean): Promise<void> {
   const S = TEXT.gateSettingsPage;
   await page.getByRole("checkbox", { name: S.doc_check.label }).setChecked(on);
   await page.getByRole("button", { name: S.save, exact: true }).click();
-  await expect(page.getByText(S.saved)).toBeVisible();
+  await seeSuccess(page, S.saved);
 }
 
 test("an unknown number makes a manual LO with a reason, the barrier opens, and Dokumen shows who and why", async ({

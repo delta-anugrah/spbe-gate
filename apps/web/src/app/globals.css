@@ -1054,18 +1054,6 @@ a.button.add-face {
   border: 1px solid var(--line);
   box-shadow: var(--shadow-card);
 }
-/* a failure in red, a success in green (components/notice.tsx) */
-.notice.bad {
-  border-color: var(--danger-line);
-  background: var(--danger-bg);
-  color: var(--danger-fg);
-  font-weight: 600;
-}
-.notice.ok {
-  border-color: var(--ok);
-  color: var(--ok);
-  font-weight: 600;
-}
 .hint {
   margin: 10px 2px 14px;
   color: var(--muted);
@@ -2183,15 +2171,40 @@ label.check input {
   gap: 8px;
   margin: 0 0 12px;
 }
+/* a document photo: the shot, then Ulangi and Pakai foto ini side by side (components/photo-capture.tsx) */
+.photo-capture {
+  display: grid;
+  gap: 8px;
+}
+.photo-capture img {
+  width: 100%;
+  max-height: 40dvh;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.photo-actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+/* the 80 mm bon whole: its 48 columns sized to the dialog, the dialog scrolls its length (Abel 2026-12-17) */
 pre.bon {
+  justify-self: center;
+  max-width: 100%;
   overflow-x: auto;
   margin: 0;
-  padding: 12px;
+  padding: 14px 12px;
+  border: 1px dashed var(--line);
   border-radius: var(--r-md);
   background: #fff;
   color: #000;
-  font-size: 0.8rem;
-  line-height: 1.35;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: min(0.8rem, calc((100vw - 120px) / 29.5));
+  line-height: 1.4;
+  white-space: pre;
 }
 
 /* ---- gate lane: the steps, the state, a HOLD, the vehicle's details ---- */
@@ -3200,53 +3213,19 @@ th[aria-sort="descending"] .sort-icon .down {
   white-space: nowrap;
 }
 
-/* ---- a failure pops up over the page, wherever it is scrolled (components/notice.tsx) ---- */
-.notice.bad.popup {
-  position: fixed;
-  top: 16px;
-  left: 50%;
-  z-index: 60;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: min(560px, calc(100vw - 32px));
-  transform: translateX(-50%);
-  box-shadow:
-    0 1px 2px rgba(10, 18, 32, 0.08),
-    0 18px 48px rgba(10, 18, 32, 0.28);
-  animation: popup-in 0.18s ease-out;
+/* ---- a failure or a success in a modal over everything (components/notice.tsx) ---- */
+.notice-modal > p {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  color: var(--fg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-.notice.bad.popup > span {
-  flex: 1;
-}
-.notice.bad.popup svg {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.notice.bad.popup button {
-  flex: none;
-  min-height: 0;
-  padding: 2px;
-  border: 0;
-  background: none;
-  color: inherit;
-}
-@keyframes popup-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -8px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .notice.bad.popup {
-    animation: none;
-  }
+.modal-icon.ok {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
 }
 
 /* ---- Gate: the SPA/LO type a quarter, its number three quarters, Periksa under them (Abel 2026-12-16) ---- */
