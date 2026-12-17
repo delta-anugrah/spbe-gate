@@ -101,8 +101,11 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
   tombol BAST membukanya lagi). Foto BAST tampil dulu, dipakai hanya setelah "Pakai foto ini" ("Ulangi" foto lagi).
 - Isian kode atasan (HOLD, Fasilitas, BAST, Verifikasi) menampilkan tombol nama petugas yang memegang peran itu
   plus kolom cari (nama/kode; `GET /api/sop/staff?role=`, butuh sesi gate, hanya nama + kode + peran); ketuk satu,
-  tinggal PIN. PIN atasan salah dijawab 403 `WRONG_PIN` (bukan 401), jadi gate keeper tidak ikut keluar; batas salah
-  PIN tetap.
+  tinggal PIN. Belum ada yang memegang peran itu: tertulis "Belum ada petugas dengan peran ..." dan kode tetap bisa
+  diketik. PIN atasan salah dijawab 403 `WRONG_PIN` (bukan 401), jadi gate keeper tidak ikut keluar; batas salah
+  PIN tetap. Kode yang tidak memegang peran itu dijawab 403 `ROLE_NOT_ALLOWED` plus `roles` (kode peran yang boleh,
+  tanpa data petugas); tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager
+  SPBE." (teks `ROLE_NOT_ALLOWED` di halaman Petugas tetap).
 - Lajur masuk tanpa sensor loop (modul IO bukan Modbus, atau demo): setelah palang buka muncul tombol Selesai di
   samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
   tidak tampil.

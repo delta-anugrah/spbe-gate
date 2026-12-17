@@ -659,6 +659,7 @@
     "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
     "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain.",
     "ROLE_NOT_ALLOWED": "Role ini punya hak lebih besar dari Anda. Pilih role lain.",
+    "ACTOR_NOT_ALLOWED": "Kode ini tidak berhak melakukan ini. Yang boleh: {roles}. Hubungi {roles}.",
     "STAFF_ABOVE_YOU": "Akun ini punya hak lebih besar dari Anda.",
     "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
     "ROLE_UNKNOWN": "Role tidak dikenal. Pilih role dari daftar.",
@@ -1503,6 +1504,7 @@
     "pickTitle": "Pilih petugas",
     "pickSearch": "Cari nama atau kode",
     "pickNone": "Tidak ada petugas yang cocok",
+    "pickEmpty": "Belum ada petugas dengan peran {role}. Tambahkan di halaman Petugas, atau ketik kodenya.",
     "stepName": {
       "identity": "Identitas (RFID dan plat)",
       "document": "Dokumen SPA/LO",

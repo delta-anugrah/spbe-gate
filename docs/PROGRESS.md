@@ -37,6 +37,8 @@ Newest first. Every entry follows this format:
 - Mati (bawaan): lajur OUT mengenali kendaraan dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: HOLD `RFID_MISSING` bila plat (ANPR atau diketik gate keeper) menunjuk kendaraan, juga di mode warn, bisa diizinkan dengan alasan; tidak ada: `VEHICLE_UNKNOWN`. Lalu cek kunjungan terbuka seperti biasa (`NO_OPEN_VISIT`).
 - Nyala: perilaku lama (tag dan plat harus cocok). Lajur IN tidak berubah.
 - Tablet: snapshot lajur membawa `exit_plate_check`; lajur OUT tanpa cek plat menampilkan baris RFID saja ("Identifikasi 1/1"), tanpa baris plat merah "Tidak terbaca".
+- Kode petugas di form BAST (dan HOLD, Fasilitas, Verifikasi) sudah memakai pemilih nama yang sama; kalau belum ada petugas dengan peran itu, sekarang tertulis "Belum ada petugas dengan peran ..." (dulu pemilihnya hilang tanpa keterangan).
+- Kode yang tidak memegang peran aksi SOP: server mengirim `roles` (kode peran yang boleh, tanpa data petugas) bersama 403 `ROLE_NOT_ALLOWED`; tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager SPBE." Teks halaman Petugas tidak berubah.
 - Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
 
 **2. Tests**

@@ -63,6 +63,10 @@ describe("who acts by its own code and PIN", () => {
 
     expect((await ask(regu, [KEPALA_REGU])).id).toBe(regu.id);
     expect(await refusal(ask(keeper, [MANAGER]))).toEqual([403, "ROLE_NOT_ALLOWED"]);
+    // the allowed role codes only, never who holds them
+    await expect(ask(keeper, [MANAGER, KEPALA_REGU])).rejects.toHaveProperty("extra", {
+      roles: [MANAGER, KEPALA_REGU],
+    });
     await setExtraRoles(db(), dev.id, keeper.id, [MANAGER]);
     expect((await ask(keeper, [MANAGER])).id).toBe(keeper.id);
     expect((await ask(dev, [PETUGAS_ADMINISTRASI])).id).toBe(dev.id); // a Developer may do any

@@ -147,29 +147,59 @@ test("every page fits the gate tablet without sideways scrolling", async ({ page
   }
 });
 
-test("the SOP checklist shows each step, who did it by hand, and asks the Manager's PIN for a hold", async ({
-  page,
-  request,
-}) => {
-  const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
-  expect(made.ok()).toBe(true);
-  await fakeEdge(page, SOP_LANE);
-  await page.setViewportSize(TABLET[1] ?? { width: 533, height: 837 });
-  await signIn(page, (await made.json()) as Account, "/gate");
-  await hydrated(page);
+test.describe("with the code's refusal", () => {
+  test.use({ allowedConsoleErrors: /status of 403/ });
 
-  const list = page.getByRole("list", { name: "Checklist SOP" });
-  await expect(list.getByRole("listitem")).toHaveCount(6);
-  await expect(list).toContainText("Manual · GK-001 Marco Abel");
-  await expect(list).toContainText("Fasilitas siapGagal");
-  await expect(page.getByText("Belum siap")).toBeVisible();
-  expect(await overflow(page)).toBe(0);
+  test("the SOP checklist shows each step, who did it by hand, and asks the Manager's PIN for a hold", async ({
+    page,
+    request,
+  }) => {
+    const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
+    expect(made.ok()).toBe(true);
+    await fakeEdge(page, SOP_LANE);
+    // the picker offers a staff whose code the server then refuses: not a Manager, so the text names who may decide
+    await page.route(
+      (url) => url.pathname === "/api/sop/staff",
+      (route) =>
+        route.fulfill({
+          json: [{ code: "MGR-001", name: "Sari Manager", role: "SITE_SUPERVISOR" }],
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === "/api/sop/lanes/IN-1/decide",
+      (route) =>
+        route.fulfill({
+          status: 403,
+          json: { detail: { reason: "ROLE_NOT_ALLOWED", roles: ["SITE_SUPERVISOR"] } },
+        }),
+    );
+    await page.setViewportSize(TABLET[1] ?? { width: 533, height: 837 });
+    await signIn(page, (await made.json()) as Account, "/gate");
+    await hydrated(page);
 
-  await page.getByRole("button", { name: "Izinkan" }).click();
-  await page.getByRole("dialog").getByRole("textbox").fill("Tangki timbun sudah dikosongkan");
-  await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
-  await expect(page.getByText("Hanya Manager SPBE yang memutuskan.")).toBeVisible();
-  await expect(page.getByLabel("Kode petugas")).toBeVisible();
+    const list = page.getByRole("list", { name: "Checklist SOP" });
+    await expect(list.getByRole("listitem")).toHaveCount(6);
+    await expect(list).toContainText("Manual · GK-001 Marco Abel");
+    await expect(list).toContainText("Fasilitas siapGagal");
+    await expect(page.getByText("Belum siap")).toBeVisible();
+    expect(await overflow(page)).toBe(0);
+
+    await page.getByRole("button", { name: "Izinkan" }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill("Tangki timbun sudah dikosongkan");
+    await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
+    await expect(page.getByText("Hanya Manager SPBE yang memutuskan.")).toBeVisible();
+    await expect(page.getByLabel("Kode petugas")).toBeVisible();
+
+    await page.getByRole("button", { name: "Sari Manager · MGR-001" }).click();
+    await expect(page.getByLabel("Kode petugas")).toHaveValue("MGR-001");
+    await page.getByRole("textbox", { name: "PIN", exact: false }).fill("135792");
+    await page.getByRole("dialog").getByRole("button", { name: "Izinkan" }).click();
+    await expect(
+      page.getByText(
+        "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager SPBE.",
+      ),
+    ).toBeVisible();
+  });
 });
 
 // lane OUT with "Cek plat di gate keluar" off (the default): the tag alone, so no plate row to sit red
