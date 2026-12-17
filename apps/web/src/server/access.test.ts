@@ -128,6 +128,8 @@ describe("who may do what", () => {
     expect(allowed("DEVELOPER", {}, "PUT", "/api/barrier-rules")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", greedy, "PUT", "/api/audio-output")).toBe(false);
     expect(allowed("DEVELOPER", {}, "PUT", "/api/audio-output")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/speaker/test")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/speaker/test")).toBe(true);
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/open")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/barriers/IN-1/close")).toBe(false);
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/close")).toBe(true);
@@ -250,6 +252,12 @@ describe("SOP-OPS-002 on the gate tablet", () => {
       expect(allowed("KEPALA_REGU", viewer, method, path)).toBe(true);
     expect(allowed("KEPALA_REGU", viewer, "GET", "/api/sop/facility")).toBe(true);
     expect(allowed("KEPALA_REGU", viewer, "GET", `/api/receipts/${ID}`)).toBe(true);
+  });
+
+  it("lets the gate read the code picker's list, and nobody without the gate", () => {
+    expect(gateKeeper("GET", "/api/sop/staff")).toBe(true);
+    expect(allowed("KEPALA_REGU", { logbook: "VIEW" }, "GET", "/api/sop/staff")).toBe(false);
+    expect(gateKeeper("POST", "/api/sop/staff")).toBe(false);
   });
 
   it("keeps the Good Issue and the print to gate EDIT, the gate keeper's", () => {

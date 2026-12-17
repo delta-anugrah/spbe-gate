@@ -188,7 +188,17 @@
   },
   "modal": {
     "cancel": "Batal",
-    "close": "Tutup"
+    "close": "Tutup",
+    "failed": "Gagal",
+    "success": "Berhasil"
+  },
+  "photo": {
+    "take": "Ambil foto",
+    "takeMore": "Tambah foto",
+    "retake": "Ulangi",
+    "use": "Pakai foto ini",
+    "remove": "Hapus foto",
+    "full": "Sudah {max} foto, paling banyak {max}."
   },
   "plateField": {
     "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
@@ -214,7 +224,8 @@
     "title": "Petugas",
     "subtitle": "Akun yang boleh masuk dan role-nya",
     "formTitle": "Tambah petugas",
-    "formHint": "Kode dibuat otomatis dari awalan role-nya (GK-001, SPV-001, …). PIN 4–8 angka, berikan langsung ke petugasnya.",
+    "formHint": "Kode boleh diketik sendiri (huruf, angka, tanda -). Kosongkan: dibuat otomatis dari awalan role-nya (GK-001, SPV-001, …). PIN 4–8 angka, berikan langsung ke petugasnya.",
+    "code": "Kode petugas (kosongkan: otomatis)",
     "name": "Nama petugas",
     "role": "Peran",
     "pin": "PIN (4–8 angka)",
@@ -355,6 +366,10 @@
       "label": "Blokir tukar tag RFID",
       "hint": "Kalau tag RFID milik kendaraan lain dari plat yang terbaca, kendaraan ditahan dulu (bisa diizinkan dengan alasan). Mati: kendaraan tetap lanjut dan hanya diberi tanda."
     },
+    "exit_plate_check": {
+      "label": "Cek plat di gate keluar",
+      "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (langsung, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
+    },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
       "hint": "Membuka halaman Gate (tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate dengan tanda demo tetap memakai simulasi."
@@ -383,6 +398,18 @@
       "label": "Suara palang",
       "hint": "Putar \"Gerbang terbuka\" / \"Gerbang tertutup\" saat palang membuka dan menutup."
     },
+    "voice_apd": {
+      "label": "Suara APD",
+      "hint": "Putar \"APD lengkap\" saat checklist disimpan dengan APD tercentang."
+    },
+    "voice_facility": {
+      "label": "Suara fasilitas",
+      "hint": "Putar \"Fasilitas bongkar siap\" untuk skid tank saat fasilitas bongkarnya sudah siap."
+    },
+    "voice_plate_spell": {
+      "label": "Bacakan plat nomor (gate masuk)",
+      "hint": "Eja plat yang dibaca kamera, huruf demi huruf (\"B 9123 KXA\": be, sembilan, satu, ...), sekali per kendaraan, sebelum suara RFID dan plat. Hanya gate masuk; plat yang diketik tidak dibacakan."
+    },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
     "saving": "Menyimpan…",
@@ -410,7 +437,30 @@
       "gate": "Speaker gate (mini PC)",
       "both": "Keduanya",
       "save": "Simpan keluaran suara",
-      "saved": "Keluaran suara disimpan"
+      "saved": "Keluaran suara disimpan",
+      "clip": "Klip suara untuk dites",
+      "clips": {
+        "rfid_valid": "RFID valid",
+        "rfid_tidak_valid": "RFID tidak valid",
+        "plat_valid": "Plat valid",
+        "plat_tidak_terbaca": "Plat tidak terbaca",
+        "plat_tidak_terdaftar": "Plat tidak terdaftar",
+        "dokumen_valid": "Dokumen valid",
+        "dokumen_tidak_valid": "Dokumen tidak valid",
+        "wajah_valid": "Wajah valid",
+        "wajah_tidak_terdaftar": "Wajah tidak terdaftar",
+        "wajah_tidak_cocok": "Wajah tidak cocok",
+        "gerbang_terbuka": "Gerbang terbuka",
+        "gerbang_tertutup": "Gerbang tertutup",
+        "apd_lengkap": "APD lengkap",
+        "fasilitas_bongkar_siap": "Fasilitas bongkar siap"
+      },
+      "test": "Tes suara",
+      "tested": {
+        "tablet": "Klip diputar di tablet ini",
+        "gate": "Klip dikirim ke speaker gate",
+        "both": "Klip diputar di tablet ini dan dikirim ke speaker gate"
+      }
     },
     "sop": {
       "title": "SOP-OPS-002",
@@ -545,6 +595,7 @@
     "WRONG_PIN": "Kode petugas atau PIN salah",
     "TOO_MANY_TRIES": "Terlalu banyak percobaan salah, tunggu 1 menit",
     "STAFF_NOT_FOUND": "Petugas tidak ditemukan",
+    "STAFF_CODE_TAKEN": "Kode petugas sudah dipakai.",
     "STAFF_IS_YOU": "Anda tidak bisa menonaktifkan akun sendiri",
     "UNKNOWN_SOURCE": "Sumber kamera/video tidak dikenal",
     "NO_ANPR_MODELS": "Pembaca plat belum siap. Hubungi teknisi.",
@@ -575,7 +626,7 @@
     "DOCUMENT_CANCELLED": "Dokumen sudah dibatalkan",
     "DOCUMENT_CLOUD_CANCEL": "Dokumen dari Pertamina hanya bisa dibatalkan di BPT Auto cloud.",
     "REASON_REQUIRED": "Isi alasan dulu",
-    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 10 huruf dengan kata yang bermakna",
+    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 2 huruf yang berbeda",
     "NO_CHANGE": "Tidak ada yang diubah",
     "ACTION_NEEDS_VIEW": "Beri hak Lihat dulu sebelum aksi ini",
     "BAD_TYPE": "Pilih jenis dokumen: SPA atau LO",
@@ -588,7 +639,9 @@
     "NOTHING_TO_ALLOW": "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
     "NOT_AT_CHECKLIST": "Lajur tidak sedang di checklist",
     "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
-    "NOT_A_FACE_HOLD": "Cek wajah hanya bisa diulang saat wajah bermasalah",
+    "NOT_A_FACE_HOLD": "Face ID hanya bisa di-scan ulang setelah wajah gagal",
+    "NOT_REREADING": "Plat hanya bisa dibaca ulang saat plat belum terbaca atau kendaraan belum dikenali",
+    "NO_PLATE_READ": "Kamera plat tetap tidak membaca plat. Coba lagi atau ketik platnya.",
     "NOT_AN_OUT_LANE": "Hanya untuk lajur keluar",
     "NOT_AT_EXIT_CHECK": "Lajur tidak sedang menunggu jumlah keluar",
     "NOT_A_VISIT_HOLD": "Cek ulang hanya untuk kunjungan yang belum lengkap",
@@ -616,6 +669,7 @@
     "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
     "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain.",
     "ROLE_NOT_ALLOWED": "Role ini punya hak lebih besar dari Anda. Pilih role lain.",
+    "ACTOR_NOT_ALLOWED": "Kode ini tidak berhak melakukan ini. Yang boleh: {roles}. Hubungi {roles}.",
     "STAFF_ABOVE_YOU": "Akun ini punya hak lebih besar dari Anda.",
     "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
     "ROLE_UNKNOWN": "Role tidak dikenal. Pilih role dari daftar.",
@@ -634,6 +688,8 @@
     "NO_RELAY": "Lajur ini memakai IO simulasi, tidak ada relay",
     "NO_CLOSE_RELAY": "Jalur ini belum punya relay turun",
     "RELAY_FAILED": "Palang tidak merespons. Coba lagi.",
+    "SPEAKER_OFF": "Speaker gate belum diaktifkan di config mini PC",
+    "AUDIO_FAILED": "Suara tidak bisa diputar di perangkat ini",
     "MANAGER_ONLY": "Hanya Manager SPBE yang boleh memutuskan.",
     "VERIFY_FIRST": "Kepala Regu harus verifikasi dulu.",
     "COUNT_FIRST": "Hitung tabung dulu.",
@@ -970,6 +1026,11 @@
     "subtitle": "Semua kendaraan yang lewat gate",
     "summary": "{visits} kunjungan · {inside} di dalam · {done} selesai",
     "day": "Tanggal",
+    "order": "Urutan",
+    "orderLabel": {
+      "newest": "Terbaru",
+      "oldest": "Terlama"
+    },
     "reload": "Muat ulang",
     "empty": "Belum ada kunjungan di tanggal ini.",
     "attemptsTitle": "Tidak jadi masuk atau keluar",
@@ -1120,10 +1181,14 @@
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "platePreview": "Kamera plat",
+    "faceCamera": "Kamera wajah",
+    "rescanFace": "Scan ulang Face ID",
+    "rereadPlate": "Baca plat lagi",
+    "rereading": "Membaca plat…",
     "photoPlate": "Foto plat",
     "photoFace": "Foto wajah",
     "idChecks": "Hasil identifikasi",
-    "idCount": "{n}/2",
+    "idCount": "{n}/{total}",
     "idCheck": {
       "rfid": "RFID",
       "plate": "Kamera plat"
@@ -1131,6 +1196,7 @@
     "idWaiting": "Menunggu…",
     "idMissing": "Tidak terbaca",
     "reset": "Reset",
+    "done": "Selesai",
     "resetTitle": "Reset lajur {lane}?",
     "resetMessage": "Kendaraan yang sedang diproses dibatalkan dan lajur kosong lagi. Pakai kalau gate terpicu tidak sengaja.",
     "stillInside": "Tag terbaca, tapi {plate} tercatat masih di dalam sejak {since} WIB, jadi tidak diproses. Kalau truk ini sudah keluar tanpa lewat gate keluar, batalkan kunjungan lamanya.",
@@ -1162,11 +1228,13 @@
       "PASSING": "Checklist dan palang",
       "VISIT_CHECK": "Cek data masuk",
       "EXIT_CHECK": "Bongkar, QC, jumlah",
+      "IDENTIFYING_RFID": "Tag RFID kendaraan",
       "PASSING_OUT": "Palang buka"
     },
     "state": {
       "IDLE": "Menunggu kendaraan",
       "IDENTIFYING": "Mengenali kendaraan dari tag RFID dan plat",
+      "IDENTIFYING_RFID": "Mengenali kendaraan dari tag RFID",
       "DOC_CHECK": "Mencari SPA/LO kendaraan",
       "FACE_CHECK": "Cek wajah: minta awak melihat ke kamera",
       "CHECKLIST": "Checklist gate keeper",
@@ -1184,10 +1252,9 @@
     "rejectTitle": "Tolak kendaraan?",
     "decideMessage": "{hold}. Alasannya dicatat di logbook.",
     "reason": "Alasan",
-    "reasonPlaceholder": "Alasan, minimal 10 huruf",
+    "reasonPlaceholder": "Alasan, minimal 2 huruf",
     "allow": "Izinkan",
     "reject": "Tolak",
-    "retryFace": "Ulangi cek wajah",
     "recheck": "Cek ulang",
     "recount": "Hitung ulang",
     "openProcess": "Buka Proses",
@@ -1269,6 +1336,7 @@
     "prevMonth": "Bulan sebelumnya",
     "nextMonth": "Bulan berikutnya",
     "today": "Hari ini",
+    "now": "Sekarang",
     "clear": "Kosongkan"
   },
   "load": {
@@ -1451,6 +1519,10 @@
   },
   "sop": {
     "checklist": "Checklist SOP",
+    "pickTitle": "Pilih petugas",
+    "pickSearch": "Cari nama atau kode",
+    "pickNone": "Tidak ada petugas yang cocok",
+    "pickEmpty": "Belum ada petugas dengan peran {role}. Tambahkan di halaman Petugas, atau ketik kodenya.",
     "stepName": {
       "identity": "Identitas (RFID dan plat)",
       "document": "Dokumen SPA/LO",
@@ -1488,9 +1560,9 @@
       "number": "Nomor BAST",
       "finished": "Selesai bongkar",
       "kg": "Jumlah (kg)",
-      "photo": "Foto BAST",
+      "photo": "Foto BAST (satu foto per halaman)",
       "signers": "Nama penandatangan",
-      "reason": "Alasan tidak difoto (minimal 10 huruf)"
+      "reason": "Alasan tidak difoto (minimal 2 huruf)"
     },
     "bastManualHint": "Tanpa foto: isi nama penandatangan dan alasannya. Tercatat sebagai manual.",
     "verify": "Verifikasi Kepala Regu",

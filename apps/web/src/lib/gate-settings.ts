@@ -10,12 +10,16 @@ export type GateSwitches = Record<
   | "exit_check"
   | "kir_check"
   | "tag_check"
+  | "exit_plate_check"
   | "live_gate"
   | "voice_rfid"
   | "voice_plate"
   | "voice_doc"
   | "voice_face"
   | "voice_gate"
+  | "voice_apd"
+  | "voice_facility"
+  | "voice_plate_spell"
   | SopSwitch,
   boolean
 >;

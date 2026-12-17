@@ -10,7 +10,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import type { Health, Me } from "@/lib/api";
+import type { Me } from "@/lib/api";
+import type { Health } from "@/lib/health";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { useMe } from "@/lib/use-switches";
 

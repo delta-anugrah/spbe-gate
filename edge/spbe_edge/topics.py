@@ -146,6 +146,8 @@ class LaneSnapshot(_Payload):
     face: LaneFace | None
     hold: str | None
     can_allow: bool  # the HOLD can be allowed (not for an unknown vehicle)
+    plate_reread: bool = False  # "Baca plat lagi": POST /lanes/{lane}/reread-plate is taken
+    face_rescan: bool = False  # "Scan ulang Face ID": POST /lanes/{lane}/retry-face is taken
     flags: list[str]
     barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
@@ -154,6 +156,7 @@ class LaneSnapshot(_Payload):
     doc_check: bool = True
     cargo_check: bool = True  # the checklist asks the seal / cylinders too (LO qty 0: no)
     exit_check: bool = True
+    exit_plate_check: bool = True  # lane OUT reads the plate too; off: the tag alone (no plate row)
     kir_check: bool = True  # an expired KIR holds the vehicle
     voice: list[LaneVoice] = []  # the last VOICE_KEPT clips, oldest first
     voice_epoch: str  # uuid4 hex per edge process, all lanes; changed: the tablet resets its seq
@@ -162,6 +165,7 @@ class LaneSnapshot(_Payload):
     manager_hold: bool = False  # only the Manager SPBE answers a HOLD, with its PIN
     facility_ready: bool = True  # the Manager's facility switch
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
+    loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does
 
 
 RFID = Topic("rfid", RfidRead)

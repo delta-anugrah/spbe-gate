@@ -8,12 +8,15 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import type { Staff } from "../lib/api";
+import { REASON_MIN } from "../lib/reason-min";
+import { BAST_PHOTOS_MAX, type Holder } from "../lib/sop";
 import { agenGi, type GiAnswer } from "./agen";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import { DEVELOPER } from "./permissions";
 import { audit } from "./roles";
 import { loginIn, signIn } from "./sign-in";
+import { IN_SERVICE } from "./staff";
 import { cloudText } from "./text";
 import type { Files } from "./visits";
 
@@ -28,11 +31,13 @@ export const EXTRA_ROLES = [GATE_KEEPER, KEPALA_REGU, MANAGER, PETUGAS_ADMINISTR
 const LIMIT = {
   number: 64,
   signers: 140,
-  reasonMin: 10,
+  reasonMin: REASON_MIN,
   reasonMax: 500,
   kg: 100_000, // a skid tank carries ~15 t: anything past this is a typo
   photoBytes: 2_000_000, // a tablet JPEG at 0.8 quality is ~200-600 kB
   photoChars: 2_700_000,
+  photos: BAST_PHOTOS_MAX,
+  photosChars: 9_000_000, // all of them: the proxy cuts a request body at 10 MB (proxy.ts)
   qty: 100_000,
   giDocument: 50, // bpt.spbe.gi's document_number
   giPlate: 20,
@@ -56,12 +61,19 @@ export const bastIn = actorIn
     number: cloudText(z.string().trim().min(1).max(LIMIT.number)),
     finished_at: z.iso.datetime({ offset: true }),
     kg: z.string().trim().regex(KG),
-    photo_jpeg: z.string().max(LIMIT.photoChars).optional(), // data:image/jpeg;base64,...
+    // data:image/jpeg;base64,... each; none (or empty): the manual form
+    photos_jpeg: z.array(z.string().max(LIMIT.photoChars)).max(LIMIT.photos).optional(),
     signers: cloudText(z.string().trim().min(1).max(LIMIT.signers)).optional(),
     reason: reason.optional(), // why no scan
   })
   .refine((b) => Number(b.kg) > 0 && Number(b.kg) <= LIMIT.kg, "INVALID_INPUT")
-  .refine((b) => b.photo_jpeg !== undefined || (b.signers && b.reason), "INVALID_INPUT");
+  .refine(
+    (b) => (b.photos_jpeg ?? []).reduce((n, p) => n + p.length, 0) <= LIMIT.photosChars,
+    "INVALID_INPUT",
+  )
+  .refine((b) => (b.photos_jpeg ?? []).length > 0 || (b.signers && b.reason), "INVALID_INPUT");
+/** The roles a step asks the code and PIN of, each its own picker on the tablet. */
+export const holdersIn = z.object({ role: z.enum([MANAGER, KEPALA_REGU, PETUGAS_ADMINISTRASI]) });
 export const extraRolesIn = z.object({
   roles: z.array(z.enum(EXTRA_ROLES)).max(EXTRA_ROLES.length),
 });
@@ -69,20 +81,33 @@ export const extraRolesIn = z.object({
 /** "CODE Nama", how the checklist and the logbook name who did a step. */
 export const label = (s: { code: string; name: string }): string => `${s.code} ${s.name}`;
 
-/** The staff typing its code and PIN now, if it holds one of `roles` (its own or an extra one; a Developer any), else 403 ROLE_NOT_ALLOWED; the PIN check is sign-in's, with its limits. */
+/** The staff typing its code and PIN now, if it holds one of `roles` (its own or an extra one; a Developer any), else 403 ROLE_NOT_ALLOWED with the allowed role codes (never staff data), so the tablet names who to call; the PIN check is sign-in's, with its limits, but a wrong PIN is 403: a 401 tells the tablet its own session ended and signs the gate keeper out (lib/call.ts). */
 export async function actor(
   pool: Pool,
   input: z.infer<typeof actorIn>,
   roles: readonly string[],
   ip?: string,
 ): Promise<Staff> {
-  const staff = await signIn(pool, { code: input.code, pin: input.pin }, ip);
+  const staff = await signIn(pool, { code: input.code, pin: input.pin }, ip).catch(
+    (error: unknown) => {
+      if (error instanceof Problem && error.status === HTTP.UNAUTHORIZED)
+        throw new Problem(HTTP.FORBIDDEN, error.reason);
+      throw error;
+    },
+  );
   const sql = "SELECT extra_roles FROM users WHERE id = $1";
   const extra = (await pool.query<{ extra_roles: string[] }>(sql, [staff.id])).rows[0];
   const held = [staff.role, ...(extra?.extra_roles ?? [])];
   if (staff.role !== DEVELOPER && !held.some((role) => roles.includes(role)))
-    throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED");
+    throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED", { roles: [...roles] });
   return staff;
+}
+
+/** Who may act as `role` (its own role or an extra one), in service, by code: name, code and role only, never a PIN hash; the picker that fills the code field. */
+export async function holders(q: Queryable, role: string): Promise<Holder[]> {
+  const sql = `SELECT code, name, $1::text AS role FROM users
+    WHERE ${IN_SERVICE} AND (role = $1 OR $1 = ANY(extra_roles::text[])) ORDER BY code`;
+  return (await q.query<Holder>(sql, [role])).rows;
 }
 
 /** The Manager's facility switch: unset is not ready, so a skid tank waits until the Manager says so. */
@@ -144,7 +169,7 @@ async function savePhoto(files: Files, bytes: Buffer): Promise<string> {
   return ref;
 }
 
-/** A skid tank's BAST, by the Petugas Administrasi: its photo, or the manual form (signers and why no scan); once per visit. */
+/** A skid tank's BAST, by the Petugas Administrasi: its photos (one per page), or the manual form (signers and why no scan); once per visit. */
 export async function recordBast(
   pool: Pool,
   id: string,
@@ -152,22 +177,23 @@ export async function recordBast(
   files: Files,
 ): Promise<void> {
   const { by } = input;
-  const photo = input.photo_jpeg === undefined ? null : jpeg(input.photo_jpeg);
+  const photos = (input.photos_jpeg ?? []).map(jpeg); // every one checked before anything is written
   await inTx(pool, async (tx) => {
     const visit = await open(tx, id, "RECEIVING");
     if (visit.bast_recorded_at !== null) throw new Problem(HTTP.CONFLICT, "ALREADY_RECORDED");
-    const ref = photo === null ? null : await savePhoto(files, photo);
+    const refs: string[] = [];
+    for (const photo of photos) refs.push(await savePhoto(files, photo));
     const sql = `UPDATE visits SET bast_number = $2, bast_at = $3, bast_kg = $4, bast_signers = $5,
-      bast_photo = $6, bast_manual = $7, bast_reason = $8, bast_by = $9, bast_by_name = $10,
+      bast_photos = $6, bast_manual = $7, bast_reason = $8, bast_by = $9, bast_by_name = $10,
       bast_recorded_at = now(), updated_at = now() WHERE id = $1`;
-    const manual = photo === null;
+    const manual = photos.length === 0;
     await tx.query(sql, [
       id,
       input.number,
       input.finished_at,
       input.kg,
       input.signers ?? null,
-      ref,
+      refs,
       manual,
       manual ? (input.reason ?? null) : null,
       by.id,

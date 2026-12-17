@@ -326,9 +326,12 @@ speaker with `aplay` (docs/SPEC-EDGE.md §4.5). The installer installs `alsa-uti
 2. In `/etc/spbe-gate/config.yaml`: `speaker: { driver: aplay, device: "plughw:CARD=Device" }` (empty `device`:
    ALSA's default). A config written before this has no `speaker` line, which is `driver: off`: nothing plays at
    the gate until it is added.
-3. Test it: `sudo -u spbegate aplay -q -D plughw:CARD=Device /opt/spbe-gate/app/edge/spbe_edge/assets/suara/gerbang_terbuka.wav`,
-   then `sudo systemctl restart spbe-edge`. A failing aplay shows in `journalctl -u spbe-edge` (`speaker: ... not
-played`, at most once a minute); the gate itself never waits for it.
+3. `sudo systemctl restart spbe-edge`, then in Developer > Setelan Gate, panel "Keluaran suara", pick "Speaker gate"
+   and a clip and press "Tes suara" (it plays to the output picked, saved or not). Success means the clip is queued,
+   not heard, so listen at the gate. "Speaker gate belum diaktifkan di config mini PC": step 2 is missing or the edge
+   was not restarted. Nothing heard: `journalctl -u spbe-edge` (`speaker: ... not played`, at most once a minute), or
+   try aplay directly: `sudo -u spbegate aplay -q -D plughw:CARD=Device /opt/spbe-gate/app/edge/spbe_edge/assets/suara/gerbang_terbuka.wav`.
+   The gate itself never waits for the speaker.
 
 ## What it sets up
 
@@ -370,7 +373,10 @@ plate cameras, the RFID readers and the IO modules all sit on that switch. `inst
   reaches the gate and the internet only: `spbe-hotspot-fw` (`/etc/spbe-hotspot.nft`) drops its traffic to the
   client's network and the devices'. The HTTPS certificate always names 10.42.0.1 (`tls.sh`), so a new modem never
   breaks the tablet. A PC without Wi-Fi, or with NetworkManager, gets no hotspot: the tablet then joins the client's
-  LAN.
+  LAN. The hotspot's Wi-Fi card is never the PC's internet. Joining it to a Wi-Fi network by hand leaves another
+  `.network` file that matches the card ahead of `20-hotspot.network`, so the tablet gets no address afterwards
+  (pc-spbe-01, 2026-12-17; the fix is in the setup-pc-spbe skill, "Common problems"). With no LAN cable, use USB
+  tethering or a USB dongle.
 - **A device that moved**: the edge learns each network device's MAC and, when one stays unreachable, looks for that
   MAC on the PC's networks and follows it to its new address (`docs/SPEC-EDGE.md`, device finder).
 

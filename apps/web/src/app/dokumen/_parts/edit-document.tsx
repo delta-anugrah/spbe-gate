@@ -7,10 +7,11 @@ import { FormDialog } from "@/components/form-dialog";
 import { DateInput, Select } from "@/components/inputs";
 import type { NoticeText } from "@/components/notice";
 import { type Company, type Document, type DocumentChanges, edge, type Vehicle } from "@/lib/api";
+import { isClearReason } from "@/lib/reason-min";
 import { useSubmit } from "@/lib/use-submit";
 
 import { ReasonField } from "./add-document";
-import { clearReason, qtyOk, useSiteDays } from "./document-form";
+import { qtyOk, useSiteDays } from "./document-form";
 
 type Days = ReturnType<typeof useSiteDays>;
 
@@ -48,7 +49,7 @@ function useEditForm(d: Document) {
   const days = useSiteDays(d.valid_from, d.valid_to); // as stored until typed
   const [reason, setReason] = useState("");
   const changes = days.valid ? changesOf(d, { company, plate, qty }, days) : {};
-  const ready = Object.keys(changes).length > 0 && qtyOk(qty) && clearReason(reason);
+  const ready = Object.keys(changes).length > 0 && qtyOk(qty) && isClearReason(reason);
   return {
     company,
     setCompany,

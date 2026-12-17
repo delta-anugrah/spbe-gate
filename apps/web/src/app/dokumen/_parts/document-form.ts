@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Company, DocumentType, Vehicle } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { localDate, wholeDays } from "@/lib/days";
+import { isClearReason } from "@/lib/reason-min";
 import { useSiteZone } from "@/lib/use-switches";
 
 const CYLINDERS = ["LPG_3KG", "LPG_5_5KG", "LPG_12KG", "LPG_50KG"];
@@ -44,14 +45,6 @@ export function choices(picked: Picked, companies: Company[], vehicles: Vehicle[
   return { spa, fittingCompanies, company, fittingVehicles, vehicle, productList, product };
 }
 
-export const REASON_MIN = 10; // as the server and the cloud ask (alasan_jelas)
-
-/** A reason the server will take: 10 characters or more, not one character repeated. */
-export function clearReason(text: string): boolean {
-  const r = text.trim();
-  return [...r].length >= REASON_MIN && new Set(r.toLowerCase()).size > 1; // code points, as the server
-}
-
 export type FormInitial = Partial<Omit<Picked, "product"> & { number: string }>;
 
 /** Two date fields in the site's time zone, from the days of `start`/`end` (today when none) until typed; `span` gives them as instants once valid. */
@@ -76,7 +69,7 @@ export function qtyOk(qty: string): boolean {
 
 /** Every other field filled as the server will take it. */
 function filled(f: { number: string; qty: string; reason: string }) {
-  return f.number.trim() !== "" && qtyOk(f.qty) && clearReason(f.reason);
+  return f.number.trim() !== "" && qtyOk(f.qty) && isClearReason(f.reason);
 }
 
 /** The form's state; the dates start at today on the site's clock; `initial` prefills it (the gate's truck and typed number). */

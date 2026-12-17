@@ -5,14 +5,13 @@ import { useState } from "react";
 
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
+import { REASON_MIN } from "@/lib/reason-min";
 import { useReasonText } from "@/lib/reasons";
 import { sop } from "@/lib/sop";
 
 import type { Run } from "./run";
 import { ActorDialog } from "./sop-card";
-import { canRetryFace, VISIT_HOLDS } from "./steps";
-
-const REASON_MIN = 10;
+import { VISIT_HOLDS } from "./steps";
 
 interface HoldProps {
   lane: Lane;
@@ -21,14 +20,11 @@ interface HoldProps {
   run: Run;
 }
 
-/** The ways out of a HOLD besides allow and reject: check the face, the visit or the count again, or go record what is missing. */
+/** The ways out of a HOLD besides allow and reject: check the visit or the count again, or go record what is missing ("Scan ulang Face ID" sits by the cameras). */
 function SecondChances({ hold, laneId, run }: Omit<HoldProps, "lane">) {
   const t = useTranslations("gate");
   return (
     <>
-      {canRetryFace(hold) && (
-        <button onClick={() => void run(() => edge.laneRetryFace(laneId))}>{t("retryFace")}</button>
-      )}
       {VISIT_HOLDS.includes(hold) && (
         <button onClick={() => void run(() => edge.laneRecheck(laneId))}>{t("recheck")}</button>
       )}
@@ -84,6 +80,7 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
       {modal}
       {manager && (
         <ActorDialog
+          role="SITE_SUPERVISOR"
           title={manager.action === "allow" ? t("allowTitle") : t("rejectTitle")}
           message={t("managerMessage")}
           confirmLabel={manager.action === "allow" ? t("allow") : t("reject")}

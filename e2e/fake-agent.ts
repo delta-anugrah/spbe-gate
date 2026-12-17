@@ -29,7 +29,7 @@ const PC = { name: "PL-00012", certificate_expires_at: "2027-02-16T00:00:00Z" };
 
 type Answer = [number, unknown];
 
-// the test drives this through POST /test/mode: reset (not activated, up) or down (every agent call fails)
+// the test drives this through POST /test/mode: reset (not activated, up) or down (every agent call but the document check fails)
 const state = { active: false, down: false };
 
 function status(): Answer {
@@ -64,14 +64,14 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
 
 async function agentCall(req: IncomingMessage): Promise<Answer> {
   if (req.headers.authorization !== `Bearer ${AGEN_TOKEN}`) return [UNAUTHORIZED, {}];
+  // the cloud's SPA/LO register, before `down`: that mode is aktivasi-pc's, and dokumen-gate runs beside it
+  if (req.url === `${AGENT}/dokumen/cek` && req.method === "POST") {
+    return [OK, { online: true, ada: false, di_spbe_ini: false, status: null, spbe_nama: null }];
+  }
   if (state.down) return [SERVER_ERROR, {}];
   if (req.url === `${AGENT}/status`) return status();
   if (req.url === `${AGENT}/activation` && req.method === "POST") {
     return activate((await readJson(req)).code);
-  }
-  // the cloud's SPA/LO register: online, and no other SPBE holds the number
-  if (req.url === `${AGENT}/dokumen/cek` && req.method === "POST") {
-    return [OK, { online: true, ada: false, di_spbe_ini: false, status: null, spbe_nama: null }];
   }
   return [NOT_FOUND, {}];
 }

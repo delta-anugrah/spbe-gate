@@ -8,19 +8,23 @@ import { inTx, type Queryable } from "./db";
 import { clearGrantsCache } from "./permissions";
 import { audit } from "./roles";
 
-// gate_settings' keys (migrations 0006, 0007, 0015, 0016); the edge reads them at each vehicle's arrival
+// gate_settings' keys (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",
   "exit_check",
   "kir_check",
   "tag_check",
+  "exit_plate_check",
   "live_gate",
   "voice_rfid",
   "voice_plate",
   "voice_doc",
   "voice_face",
   "voice_gate",
+  "voice_apd",
+  "voice_facility",
+  "voice_plate_spell",
   // SOP-OPS-002 (migration 0016), each off until the Developer switches it on
   "manager_hold",
   "facility_check",
@@ -35,12 +39,16 @@ export const switchesIn = z.object({
   exit_check: z.boolean(),
   kir_check: z.boolean(),
   tag_check: z.boolean(),
+  exit_plate_check: z.boolean(),
   live_gate: z.boolean(),
   voice_rfid: z.boolean(),
   voice_plate: z.boolean(),
   voice_doc: z.boolean(),
   voice_face: z.boolean(),
   voice_gate: z.boolean(),
+  voice_apd: z.boolean(),
+  voice_facility: z.boolean(),
+  voice_plate_spell: z.boolean(),
   manager_hold: z.boolean(),
   facility_check: z.boolean(),
   crew_check: z.boolean(),

@@ -40,7 +40,8 @@ const PERAN_AKSES = "/developer/peran-akses";
 const PERANGKAT = "/developer/perangkat";
 const RECEIPT = /^\/api\/receipts\/[^/]+$/; // the bon's preview (edge)
 const GATE = {
-  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/facility$/, RECEIPT],
+  // sop/staff: who may act as a step's role, for its code picker
+  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/(facility|staff)$/, RECEIPT],
   write: [
     LANES,
     FACE_SWITCH,
@@ -191,7 +192,11 @@ export const FEATURES: readonly Feature[] = [
     pages: ["/developer/setelan-gate"],
     // gate switches, pages switched off, barrier per vehicle type, where voice plays (tablet reads it from the lane)
     read: [/^\/api\/(gate|page)-settings$/, /^\/api\/(barrier-rules|audio-output)$/],
-    write: [/^\/api\/(gate|page)-settings$/, /^\/api\/(barrier-rules|audio-output)$/],
+    write: [
+      /^\/api\/(gate|page)-settings$/,
+      /^\/api\/(barrier-rules|audio-output)$/,
+      /^\/api\/speaker\/test$/, // "Tes suara" (edge)
+    ],
     developerOnly: true,
   },
   {

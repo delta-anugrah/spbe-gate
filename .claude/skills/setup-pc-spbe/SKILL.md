@@ -64,6 +64,23 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   `spbe-gate status`, then `spbe-gate cek`. No internet does not stop the gate: only the sync waits in the queue.
 - The hotspot is hostapd plus systemd-networkd (`deploy/pc-spbe/jaringan.sh`), not NetworkManager: `nmcli` is not
   installed. Down: `sudo systemctl enable --now hostapd spbe-hotspot-fw && sudo systemctl restart systemd-networkd`.
+- The tablet sees `SPBE-GATE-<kode>` but "gagal mendapatkan IP" (pc-spbe-01, 2026-12-17):
+  - Cause: another .network file in /etc/systemd/network matches the Wi-Fi card ahead of 20-hotspot.network. On
+    pc-spbe-01 it was 10-wifi.network, made when the card was used as a Wi-Fi client without LAN. networkd uses the
+    first file that matches by name, so the card waits for DHCP: `networkctl list` shows it "configuring", with no
+    10.42.0.1 and no DHCP server. hostapd still shows the SSID.
+  - Check: `grep -ls <wifi> /etc/systemd/network/*.network /run/systemd/network/*.network` must list only
+    20-hotspot.network.
+  - Fix: move the other file into root's home (do not delete it), then run
+    `networkctl reload; networkctl reconfigure <wifi>; systemctl restart hostapd`. The card must become
+    "configured" with 10.42.0.1.
+  - Also check that `wpa_supplicant@<wifi>` is not enabled.
+- Never use the hotspot's Wi-Fi card as the PC's internet:
+  - The client mode and the hotspot fight over the card. Ping passes, but HTTPS and DNS fail, and the PC's DHCP
+    server can answer on someone else's network.
+  - An update over Wi-Fi also cuts itself off, because `deploy/pc-spbe/jaringan.sh` puts the hotspot back on that
+    card.
+  - With no LAN cable, use USB tethering from a phone or a USB LAN or Wi-Fi dongle.
 - No hotspot after the install ("NetworkManager aktif" or "tidak ada Wi-Fi"): Ubuntu Desktop or a Wi-Fi joined in
   the Ubuntu installer. Use Ubuntu Server without Wi-Fi (checklist C1).
 - GAGAL "sertifikat tidak mencakup <LAN address>" after a boot without the LAN cable: `spbe-gate sertifikat`. The
@@ -74,8 +91,10 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 - The ESP32 relay is "tidak tersambung": `spbe-gate ip` lists what joined the hotspot; it must be at the config's
   address (10.42.0.37 on pc-spbe-01). After a reinstall also check the hotspot password was kept (the old
   hostapd.conf put back, README "Reinstalling a PC that already runs").
-- No voice from the gate speaker with Setelan Gate's output on gate or both: config.yaml needs
-  `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge; README "Gate speaker".
+- No voice from the gate speaker with Setelan Gate's output on gate or both: press "Tes suara" (Setelan Gate, panel
+  "Keluaran suara"). "Speaker gate belum diaktifkan": config.yaml needs
+  `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge. Reported as sent but
+  silent: `journalctl -u spbe-edge`; README "Gate speaker".
 - The tablet reaches nothing: with a hotspot the gate opens only there, so the tablet must be on
   `SPBE-GATE-<kode>`, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again.
 - `spbe-gate cek` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was

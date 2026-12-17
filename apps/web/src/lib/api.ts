@@ -10,8 +10,10 @@ import type {
   DocumentType,
 } from "./documents";
 import type { Level } from "./features";
-import type { Logbook, LogStep } from "./logbook";
+import type { Health } from "./health";
+import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
+import type { LaneRetry } from "./lane-retry";
 import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
 
@@ -152,7 +154,9 @@ export type Lane = LaneVoice & {
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
   inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
-} & LaneSop; // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
+  loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
+} & LaneSop & // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
+  LaneRetry; // the retries by the cameras the edge takes now
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 
@@ -199,13 +203,6 @@ export type PlateCapture = {
   vehicle: { plate: string; type: string; company: string } | null;
 };
 
-// The status row's /api/health: io modules (all but sim) by id, rfid readers and anpr cameras by code.
-export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boolean>>> & {
-  db: boolean;
-  cameras: Record<string, boolean>;
-  outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
-};
-
 // a lane action with no body: the lane as it stands after it
 const laneUrl = (id: string, action: string) => `/lanes/${encodeURIComponent(id)}/${action}`;
 const lanePost = (id: string, action: string) =>
@@ -218,7 +215,7 @@ export const edge = {
   changeOwnPin: (current: string, pin: string) =>
     call<void>("/auth/pin", send("PUT", { current, pin })),
   staff: () => call<StaffListed[]>("/staff"),
-  createStaff: (body: { name: string; role: StaffRole; pin: string }) =>
+  createStaff: (body: { name: string; role: StaffRole; pin: string; code?: string }) =>
     call<Staff>("/staff", send("POST", body)),
   setStaffPin: (id: string, pin: string) => call<void>(`/staff/${id}/pin`, send("PUT", { pin })),
   deactivateStaff: (id: string) => call<void>(`/staff/${id}`, { method: "DELETE" }),
@@ -292,8 +289,7 @@ export const edge = {
   laneArrive: (id: string) => lanePost(id, "arrive"),
   laneLeave: (id: string) => lanePost(id, "leave"),
   laneReset: (id: string) => lanePost(id, "reset"),
-  laneRfid: (id: string, epc: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
+  laneRfid: (id: string, epc: string) => call<Lane>(laneUrl(id, "rfid"), send("POST", { epc })),
   lanePlate: (id: string, plate: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/plate`, send("POST", { plate })),
   lanePlatePhoto: (id: string, photo: File) => {
@@ -308,9 +304,9 @@ export const edge = {
     id: string,
     body: { apd_ok: boolean; seal_ok?: boolean; qty_ok?: boolean; notes?: string },
   ) => call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
+  laneApd: (id: string) => lanePost(id, "apd"), // the APD box ticked: its clip at once
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
-  laneRetryFace: (id: string) => lanePost(id, "retry-face"),
   laneExitQty: (id: string, qty: number | null) =>
     call<Lane>(laneUrl(id, "exit-qty"), send("POST", qty === null ? {} : { qty })),
   laneRecheck: (id: string) => lanePost(id, "recheck"),
@@ -321,7 +317,7 @@ export const edge = {
     id: string,
     body: { samples: QcSample[]; agent_rep_name: string; signature_png: string },
   ) => call<Visit>(`/visits/${id}/qc`, send("POST", body)),
-  logbook: (day: string) => call<Logbook>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
+  logbook: (day: string, order: LogOrder) => call<Logbook>(`/logbook?day=${day}&order=${order}`), // day YYYY-MM-DD, WIB
   logbookSteps: (attempt: string) => call<LogStep[]>(`/logbook/${attempt}`),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) =>

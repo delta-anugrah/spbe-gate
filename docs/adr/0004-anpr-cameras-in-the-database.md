@@ -24,7 +24,7 @@ The password goes from the page to the web server's route `PUT /api/anpr-cameras
 
 - A PC SPBE whose `FACE_TEMPLATE_KEY` changes must have its camera passwords set again; the edge logs which camera's password no longer opens.
 - The edge keeps working offline from the centre: the cameras are in its own database.
-- The status endpoint opens each enabled camera's stream, which then stays open as it would after the first plate read.
+- The status endpoint opens each enabled camera's stream, which then stays open; since 2026-12-17 the plate read opens every lane's stream at startup anyway.
 
 ## Enforced by
 

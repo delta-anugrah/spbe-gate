@@ -3,13 +3,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { fixedClock, newId } from "@spbe-gate/core";
+import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Staff } from "../lib/api";
+import { authorize } from "./auth-gate";
 import { db } from "./db";
+import { parse } from "./http";
+import { SESSION_COOKIE, sign } from "./session";
 import {
   actor,
+  bastIn,
   facilityReady,
+  GATE_KEEPER,
+  holders,
+  holdersIn,
   KEPALA_REGU,
   MANAGER,
   PETUGAS_ADMINISTRASI,
@@ -20,6 +28,9 @@ import {
   verifyLoad,
 } from "./sop";
 import { newStaff, nowIso, passIn, refusal, unique } from "./testing";
+
+// pages switched off are one setting for the whole test DB, flipped by other files running beside this one
+vi.mock("./page-settings", () => ({ disabledFeatures: () => Promise.resolve(new Set<string>()) }));
 
 const PIN = "135792";
 const JPEG = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]).toString("base64")}`;
@@ -53,14 +64,59 @@ describe("who acts by its own code and PIN", () => {
 
     expect((await ask(regu, [KEPALA_REGU])).id).toBe(regu.id);
     expect(await refusal(ask(keeper, [MANAGER]))).toEqual([403, "ROLE_NOT_ALLOWED"]);
+    // the allowed role codes only, never who holds them
+    await expect(ask(keeper, [MANAGER, KEPALA_REGU])).rejects.toHaveProperty("extra", {
+      roles: [MANAGER, KEPALA_REGU],
+    });
     await setExtraRoles(db(), dev.id, keeper.id, [MANAGER]);
     expect((await ask(keeper, [MANAGER])).id).toBe(keeper.id);
     expect((await ask(dev, [PETUGAS_ADMINISTRASI])).id).toBe(dev.id); // a Developer may do any
     expect(await refusal(actor(db(), { code: regu.code, pin: "000000" }, [KEPALA_REGU]))).toEqual([
-      401,
+      403,
       "WRONG_PIN",
     ]);
     await setExtraRoles(db(), dev.id, keeper.id, []);
+  });
+
+  it("never signs the gate keeper out: a wrong PIN is 403, the keeper's session still passes, the limit holds", async () => {
+    const manager = await newStaff(MANAGER, PIN);
+    const session = sign(keeper.id, GATE_KEEPER);
+    const ask = (pin: string) =>
+      actor(db(), { code: manager.code, pin }, [MANAGER], "198.51.100.7");
+    const passes = async () => {
+      const request = new NextRequest("http://localhost/api/sop/facility", {
+        method: "POST",
+        headers: { cookie: `${SESSION_COOKIE}=${session}` },
+      });
+      return authorize(request);
+    };
+
+    expect((await ask(PIN)).id).toBe(manager.id);
+    expect(await passes()).toBe(keeper.id);
+    for (let i = 0; i < 5; i += 1) expect(await refusal(ask("000000"))).toEqual([403, "WRONG_PIN"]);
+    expect(await refusal(ask(PIN))).toEqual([429, "TOO_MANY_TRIES"]); // the sign-in's lockout, per code
+    expect(await passes()).toBe(keeper.id);
+  });
+
+  it("lists who may act as a role, by its own or an extra role, with name, code and role only", async () => {
+    const admin = await newStaff(PETUGAS_ADMINISTRASI, PIN);
+    const helper = await newStaff("GATE_KEEPER", PIN);
+    const gone = await newStaff(PETUGAS_ADMINISTRASI, PIN);
+    await setExtraRoles(db(), dev.id, helper.id, [PETUGAS_ADMINISTRASI]);
+    await db().query("UPDATE users SET deleted_at = now() WHERE id = $1", [gone.id]);
+
+    const list = await holders(db(), PETUGAS_ADMINISTRASI);
+    const codes = list.map((h) => h.code);
+
+    expect(codes).toEqual(expect.arrayContaining([admin.code, helper.code]));
+    expect(codes).not.toContain(gone.code);
+    expect(codes).not.toContain(keeper.code);
+    expect(list.find((h) => h.code === helper.code)).toEqual({
+      code: helper.code,
+      name: helper.name,
+      role: PETUGAS_ADMINISTRASI,
+    });
+    expect(() => parse(holdersIn, { role: "DEVELOPER" })).toThrow();
   });
 
   it("lets only a Developer give extra roles, and audits it", async () => {
@@ -86,18 +142,16 @@ describe("the facility switch", () => {
 });
 
 describe("the BAST", () => {
-  it("keeps a photo under the data dir, once, for a skid tank only", async () => {
+  it("keeps every photo under the data dir, once, for a skid tank only", async () => {
     const { visit } = await passIn("RECEIVING", nowIso());
     const agent = await passIn("DISPATCH", nowIso());
+    const two = { photos_jpeg: [JPEG, JPEG] };
 
-    await recordBast(db(), visit, { ...bast({ photo_jpeg: JPEG }), by: keeper }, files);
+    await recordBast(db(), visit, { ...bast(two), by: keeper }, files);
     const row = await visitRow(visit);
-    const twice = await refusal(
-      recordBast(db(), visit, { ...bast({ photo_jpeg: JPEG }), by: keeper }, files),
-    );
-    const wrong = await refusal(
-      recordBast(db(), agent.visit, { ...bast({ photo_jpeg: JPEG }), by: keeper }, files),
-    );
+    const twice = await refusal(recordBast(db(), visit, { ...bast(two), by: keeper }, files));
+    const wrong = await refusal(recordBast(db(), agent.visit, { ...bast(two), by: keeper }, files));
+    const photos = row?.bast_photos as string[];
 
     expect(row).toMatchObject({
       bast_number: "BAST-0007",
@@ -105,26 +159,37 @@ describe("the BAST", () => {
       bast_manual: false,
     });
     expect(row?.bast_by_name).toBe(`${keeper.code} ${keeper.name}`);
-    expect(await readFile(join(files.dataDir, String(row?.bast_photo)))).toHaveLength(6);
+    expect(photos).toHaveLength(2);
+    expect(new Set(photos).size).toBe(2); // each page its own file
+    for (const ref of photos) expect(await readFile(join(files.dataDir, ref))).toHaveLength(6);
     expect(twice).toEqual([409, "ALREADY_RECORDED"]);
     expect(wrong).toEqual([409, "NOT_RECEIVING"]);
   });
 
-  it("records the manual form with its signers and reason, and refuses a non-JPEG photo", async () => {
+  it("records the manual form with its signers and reason, and refuses a non-JPEG among the photos", async () => {
     const { visit } = await passIn("RECEIVING", nowIso());
     const manual = { signers: "Budi, Sari", reason: "Kertas BAST basah, tidak bisa difoto" };
-    const png = { photo_jpeg: "data:image/jpeg;base64,iVBORw0KGgo=" };
+    const png = { photos_jpeg: [JPEG, "data:image/jpeg;base64,iVBORw0KGgo="] };
 
     expect(await refusal(recordBast(db(), visit, { ...bast(png), by: keeper }, files))).toEqual([
       422,
       "BAD_PHOTO",
     ]);
-    await recordBast(db(), visit, { ...bast(manual), by: keeper }, files);
+    await recordBast(db(), visit, { ...bast({ ...manual, photos_jpeg: [] }), by: keeper }, files);
     expect(await visitRow(visit)).toMatchObject({
       bast_manual: true,
-      bast_photo: null,
+      bast_photos: [],
       ...{ bast_signers: manual.signers, bast_reason: manual.reason },
     });
+  });
+
+  it("takes at most 10 photos, and no photo only with the manual form", () => {
+    const many = (n: number, photo = JPEG) =>
+      bast({ code: "PA-001", photos_jpeg: Array.from({ length: n }, () => photo) });
+    expect(parse(bastIn, many(10)).photos_jpeg).toHaveLength(10);
+    expect(() => parse(bastIn, many(11))).toThrow();
+    expect(() => parse(bastIn, many(0))).toThrow();
+    expect(() => parse(bastIn, many(5, "x".repeat(2_000_000)))).toThrow(); // 10 MB in all: past the proxy's cut
   });
 });
 

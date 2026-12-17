@@ -12,9 +12,19 @@ const KEYS = [
   "exit_check",
   "kir_check",
   "tag_check",
+  "exit_plate_check",
   "live_gate",
 ] as const;
-const VOICE_KEYS = ["voice_rfid", "voice_plate", "voice_doc", "voice_face", "voice_gate"] as const;
+const VOICE_KEYS = [
+  "voice_rfid",
+  "voice_plate",
+  "voice_doc",
+  "voice_face",
+  "voice_gate",
+  "voice_apd",
+  "voice_facility",
+  "voice_plate_spell",
+] as const;
 const SOP_KEYS = ["manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud"] as const;
 
 interface SwitchFormProps {

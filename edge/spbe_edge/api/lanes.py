@@ -6,6 +6,7 @@ sim module or a relay board). Tags come from the readers set on the Reader RFID 
 (devices/rfid_readers.py); the tablet can still report one, and the plate if the ANPR misses."""
 
 import asyncio
+import logging
 import re
 import uuid
 from collections.abc import Awaitable
@@ -27,13 +28,14 @@ from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
-from spbe_edge.text import aman
+from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import LaneSnapshot
-from spbe_edge.vision.anpr.pipeline import read_frame
+from spbe_edge.vision.anpr.pipeline import read_frame, read_plate
 from spbe_edge.vision.anpr.plate_rules import normalize
-from spbe_edge.vision.anpr.service import AnprService
+from spbe_edge.vision.anpr.service import RETRY_GAP_S, AnprService
 from spbe_edge.vision.face.service import FaceService
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/lanes")
 EPC = re.compile(r"[0-9A-F]{8,64}")  # hex; a Gen2 tag's EPC is usually 96 bits, 24 characters
 IO_KEY = "io"  # the device finder's key prefix for an IO module
@@ -55,6 +57,7 @@ def start_lanes(svc: Services) -> None:
     if svc.lanes:
         return
     speaker = GateSpeaker(svc.cfg.speaker)  # one for every lane: its clips never overlap
+    svc.speakers.append(speaker)
     for lane in svc.cfg.lanes:
         svc.lanes[lane.id] = LaneController(
             lane, svc.cfg, svc.sessions, svc.bus, svc.clock, speaker
@@ -73,7 +76,14 @@ def start_lanes(svc: Services) -> None:
     if svc.anpr is not None:
         detector, ocr = svc.anpr
         plates = AnprService(
-            svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock, svc.anpr_cameras.for_lane
+            svc.cfg,
+            detector,
+            ocr,
+            svc.cameras,
+            svc.bus,
+            svc.clock,
+            svc.anpr_cameras.for_lane,
+            svc.anpr_cameras.loaded,  # opens each lane's plate camera once the page's rows are in
         )
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
@@ -94,6 +104,7 @@ def start_lanes(svc: Services) -> None:
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
             loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
+            svc.lanes[lane.id].loop_sensor = loop  # the tablet's Selesai shows only without it
             io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
             portals.setdefault((lane.io.module, tuple(lane.io.barrier_coils)), []).append(io)
             jobs.append(io.run())
@@ -111,6 +122,7 @@ async def stop_lanes(svc: Services) -> None:
     await asyncio.gather(*svc.tasks, return_exceptions=True)
     svc.tasks.clear()
     svc.lanes.clear()
+    svc.speakers.clear()
     for module in svc.io.values():
         module.close()
     svc.io.clear()
@@ -158,7 +170,7 @@ class ExitQtyIn(BaseModel):
 
 class OverrideIn(BaseModel):
     action: Literal["allow", "reject"]
-    reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
+    reason: str = Field(min_length=REASON_MIN, max_length=500)  # says why, for the logbook
 
 
 def _lane(svc: Services, lane_id: str) -> LaneController:
@@ -266,6 +278,36 @@ async def plate_photo(
     return PlatePhotoOut(**snap.model_dump(), plate_read=read)
 
 
+@router.post("/{lane_id}/reread-plate")
+async def reread_plate(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """ "Baca plat lagi" (Abel 2026-12-17): the lane's ANPR camera read again, as while IDENTIFYING,
+    for up to identify_s; the ANPR reads by itself only then. Nothing read: "plat tidak terbaca"
+    said again and 422 NO_PLATE_READ."""
+    lane = _lane(svc, lane_id)
+    if not lane.machine.rereads_plate():  # before the camera's seconds, not after
+        raise HTTPException(409, {"reason": "NOT_REREADING"})
+    if svc.anpr is None:
+        raise HTTPException(503, {"reason": "NO_ANPR_MODELS"})
+    detector, ocr = svc.anpr
+    camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane.lane))
+    found = None
+    try:
+        async with asyncio.timeout(svc.cfg.timeouts.identify_s):
+            while True:
+                if (r := await read_plate(camera, detector, ocr, svc.cfg.anpr)) is not None:
+                    found = normalize(r.plate)
+                    break
+                await asyncio.sleep(RETRY_GAP_S)
+    except TimeoutError:
+        pass
+    except Exception as e:  # a camera away: the same answer as an empty read, and logged
+        log.warning("plate reread failed on lane %s: %s", lane_id, e)
+    if found is None:
+        await _answer(lane, lane.plate_missed())
+        raise HTTPException(422, {"reason": "NO_PLATE_READ"})
+    return await _answer(lane, lane.plate(found, reread=True))
+
+
 @router.post("/{lane_id}/document")
 async def document(
     lane_id: str,
@@ -292,6 +334,14 @@ async def checklist(lane_id: str, body: ChecklistIn, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, done)
 
 
+@router.post("/{lane_id}/apd")
+async def apd(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """The gate keeper ticked the APD box at the checklist: "APD lengkap" is heard at once, before
+    the checklist is saved; anywhere else it changes nothing."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.apd())
+
+
 @router.post("/{lane_id}/override")
 async def override(
     lane_id: str,
@@ -309,7 +359,7 @@ async def override(
 
 class CancelVisitIn(BaseModel):
     visit_id: uuid.UUID  # the visit the tablet showed: a newer read must not swap it
-    reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
+    reason: str = Field(min_length=REASON_MIN, max_length=500)  # says why, for the logbook
 
 
 @router.post("/{lane_id}/cancel-visit")

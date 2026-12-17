@@ -7,18 +7,18 @@ import { Notice, type NoticeText } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge } from "@/lib/api";
 import { todayWib } from "@/lib/clock";
-import type { Logbook } from "@/lib/logbook";
+import { LOG_ORDERS, type Logbook, type LogOrder } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
 
 import { AttemptTable } from "./_parts/attempt-row";
 import { type Shown, StepsDialog } from "./_parts/steps-dialog";
 import { VisitTable } from "./_parts/visit-row";
-import { DateInput } from "@/components/inputs";
+import { DateInput, Select } from "@/components/inputs";
 
 const EMPTY: Logbook = { visits: [], attempts: [] };
 
-/** The day's visits and passes, asked again on reload(); a failure goes to onNotice. */
-function useLogbook(day: string, onNotice: (text: NoticeText) => void) {
+/** The day's visits and passes in `order`, asked again on reload(); a failure goes to onNotice. */
+function useLogbook(day: string, order: LogOrder, onNotice: (text: NoticeText) => void) {
   const { errorText } = useReasonText();
   const [book, setBook] = useState<Logbook>(EMPTY);
   const [version, setVersion] = useState(0);
@@ -26,7 +26,7 @@ function useLogbook(day: string, onNotice: (text: NoticeText) => void) {
   useEffect(() => {
     let active = true;
     edge
-      .logbook(day)
+      .logbook(day, order)
       .then((b) => {
         if (!active) return;
         setBook(b);
@@ -36,7 +36,7 @@ function useLogbook(day: string, onNotice: (text: NoticeText) => void) {
     return () => {
       active = false;
     };
-  }, [day, version, onNotice, errorText]);
+  }, [day, order, version, onNotice, errorText]);
 
   return { book, reload: () => setVersion((n) => n + 1) };
 }
@@ -48,10 +48,23 @@ export default function LogbookPage() {
   const [day, setDay] = useState(() => todayWib());
   const [shown, setShown] = useState<Shown | null>(null);
   const close = useCallback(() => setShown(null), []);
-  const { book, reload } = useLogbook(day, setNotice);
+  const [order, setOrder] = useState<LogOrder>("newest");
+  const { book, reload } = useLogbook(day, order, setNotice);
   const tools = (
     <>
       <DateInput name="day" aria-label={t("day")} value={day} onValue={setDay} required />
+      <Select
+        name="order"
+        aria-label={t("order")}
+        value={order}
+        onValue={(v) => setOrder(v as LogOrder)}
+      >
+        {LOG_ORDERS.map((o) => (
+          <option key={o} value={o}>
+            {t(`orderLabel.${o}`)}
+          </option>
+        ))}
+      </Select>
       <button onClick={reload}>{t("reload")}</button>
     </>
   );

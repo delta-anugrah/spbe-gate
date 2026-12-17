@@ -188,7 +188,17 @@
   },
   "modal": {
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "failed": "Failed",
+    "success": "Done"
+  },
+  "photo": {
+    "take": "Take photo",
+    "takeMore": "Add photo",
+    "retake": "Retake",
+    "use": "Use this photo",
+    "remove": "Remove photo",
+    "full": "{max} photos taken, the most allowed."
   },
   "plateField": {
     "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
@@ -214,7 +224,8 @@
     "title": "Staff",
     "subtitle": "The accounts that may sign in, and their roles",
     "formTitle": "Add a staff member",
-    "formHint": "The code is made automatically from the role's prefix (GK-001, SPV-001, …). A PIN of 4–8 digits; tell it to the staff member in person.",
+    "formHint": "Type a code (letters, digits, -) or leave it empty: it is made from the role's prefix (GK-001, SPV-001, …). A PIN of 4–8 digits; tell it to the staff member in person.",
+    "code": "Staff code (empty: automatic)",
     "name": "Staff name",
     "role": "Role",
     "pin": "PIN (4–8 digits)",
@@ -355,6 +366,10 @@
       "label": "Block swapped RFID tags",
       "hint": "When the RFID tag belongs to another vehicle than the plate read, the vehicle is held first (it can be allowed with a reason). Off: the vehicle goes on with a flag only."
     },
+    "exit_plate_check": {
+      "label": "Check the plate at the exit gate",
+      "hint": "The exit gate reads the plate too, and it must match the RFID tag. Off: the exit gate needs the RFID tag alone (at once, without waiting for the plate); without a tag the vehicle is held first, the gate keeper types the plate or allows it with a reason."
+    },
     "live_gate": {
       "label": "Gate devices installed",
       "hint": "Opens the Gate page (without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu marked demo keeps its simulation."
@@ -383,6 +398,18 @@
       "label": "Barrier voice",
       "hint": "Plays \"Gate open\" / \"Gate closed\" when the barrier opens and closes."
     },
+    "voice_apd": {
+      "label": "PPE voice",
+      "hint": "Plays \"PPE complete\" when the checklist is saved with PPE ticked."
+    },
+    "voice_facility": {
+      "label": "Facility voice",
+      "hint": "Plays \"Unloading facility ready\" for a skid tank once its unloading facility is ready."
+    },
+    "voice_plate_spell": {
+      "label": "Read the plate aloud (gate in)",
+      "hint": "Spells the plate the camera read, one character at a time (\"B 9123 KXA\": B, 9, 1, ...), once per vehicle, before the RFID and plate clips. Gate in only; a typed plate is not read aloud."
+    },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
     "saving": "Saving…",
@@ -410,7 +437,30 @@
       "gate": "Gate speaker (mini PC)",
       "both": "Both",
       "save": "Save audio output",
-      "saved": "Audio output saved"
+      "saved": "Audio output saved",
+      "clip": "Voice clip to test",
+      "clips": {
+        "rfid_valid": "RFID valid",
+        "rfid_tidak_valid": "RFID not valid",
+        "plat_valid": "Plate valid",
+        "plat_tidak_terbaca": "Plate not read",
+        "plat_tidak_terdaftar": "Plate not registered",
+        "dokumen_valid": "Document valid",
+        "dokumen_tidak_valid": "Document not valid",
+        "wajah_valid": "Face valid",
+        "wajah_tidak_terdaftar": "Face not registered",
+        "wajah_tidak_cocok": "Face does not match",
+        "gerbang_terbuka": "Gate opened",
+        "gerbang_tertutup": "Gate closed",
+        "apd_lengkap": "PPE complete",
+        "fasilitas_bongkar_siap": "Unloading facility ready"
+      },
+      "test": "Test audio",
+      "tested": {
+        "tablet": "Clip played on this tablet",
+        "gate": "Clip sent to the gate speaker",
+        "both": "Clip played on this tablet and sent to the gate speaker"
+      }
     },
     "sop": {
       "title": "SOP-OPS-002",
@@ -545,6 +595,7 @@
     "WRONG_PIN": "Wrong staff code or PIN",
     "TOO_MANY_TRIES": "Too many wrong tries, wait 1 minute",
     "STAFF_NOT_FOUND": "Staff member not found",
+    "STAFF_CODE_TAKEN": "This staff code is already in use.",
     "STAFF_IS_YOU": "You cannot switch off your own account",
     "UNKNOWN_SOURCE": "Unknown camera or video source",
     "NO_ANPR_MODELS": "The plate reader is not ready. Contact a technician.",
@@ -575,7 +626,7 @@
     "DOCUMENT_CANCELLED": "The document has been cancelled",
     "DOCUMENT_CLOUD_CANCEL": "A document from Pertamina can only be cancelled in the BPT Auto cloud.",
     "REASON_REQUIRED": "Fill in the reason first",
-    "REASON_UNCLEAR": "The reason is unclear: write at least 10 letters in real words",
+    "REASON_UNCLEAR": "The reason is unclear: write at least 2 different letters",
     "NO_CHANGE": "Nothing was changed",
     "ACTION_NEEDS_VIEW": "Give the View right before this action",
     "BAD_TYPE": "Choose the document type: SPA or LO",
@@ -588,7 +639,9 @@
     "NOTHING_TO_ALLOW": "An unknown vehicle cannot be allowed: read its tag or type its plate, or reject it",
     "NOT_AT_CHECKLIST": "The lane is not at the checklist",
     "NOTES_REQUIRED": "Some checks failed: write a note before the barrier opens",
-    "NOT_A_FACE_HOLD": "The face check can only be repeated after a face problem",
+    "NOT_A_FACE_HOLD": "Face ID can only be scanned again after the face failed",
+    "NOT_REREADING": "The plate can only be read again while it is missing or the vehicle is unknown",
+    "NO_PLATE_READ": "The plate camera still read no plate. Try again or type the plate.",
     "NOT_AN_OUT_LANE": "Only for an exit lane",
     "NOT_AT_EXIT_CHECK": "The lane is not waiting for the exit amount",
     "NOT_A_VISIT_HOLD": "Recheck is only for an incomplete visit",
@@ -616,6 +669,7 @@
     "ROLE_LOCKED": "The Developer's rights cannot be changed.",
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
+    "ACTOR_NOT_ALLOWED": "This code may not do this. Who may: {roles}. Contact the {roles}.",
     "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
@@ -634,6 +688,8 @@
     "NO_RELAY": "This lane uses a simulated IO module: no relay",
     "NO_CLOSE_RELAY": "This lane has no lower relay",
     "RELAY_FAILED": "The barrier is not responding. Try again.",
+    "SPEAKER_OFF": "The gate speaker is not turned on in the mini PC's config",
+    "AUDIO_FAILED": "This device can't play the sound",
     "MANAGER_ONLY": "Only the Manager SPBE may decide.",
     "VERIFY_FIRST": "The Kepala Regu must verify first.",
     "COUNT_FIRST": "Count the cylinders first.",
@@ -970,6 +1026,11 @@
     "subtitle": "Every vehicle through the gates",
     "summary": "{visits} visits · {inside} inside · {done} done",
     "day": "Date",
+    "order": "Order",
+    "orderLabel": {
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
     "reload": "Reload",
     "empty": "No visits on this date yet.",
     "attemptsTitle": "Did not get in or out",
@@ -1120,10 +1181,14 @@
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
     "platePreview": "Plate camera",
+    "faceCamera": "Face camera",
+    "rescanFace": "Scan Face ID again",
+    "rereadPlate": "Read the plate again",
+    "rereading": "Reading the plate…",
     "photoPlate": "Plate photo",
     "photoFace": "Face photo",
     "idChecks": "Identification",
-    "idCount": "{n}/2",
+    "idCount": "{n}/{total}",
     "idCheck": {
       "rfid": "RFID",
       "plate": "Plate camera"
@@ -1131,6 +1196,7 @@
     "idWaiting": "Waiting…",
     "idMissing": "Not read",
     "reset": "Reset",
+    "done": "Done",
     "resetTitle": "Reset lane {lane}?",
     "resetMessage": "The vehicle being processed is dropped and the lane is empty again. Use it when the gate was set off by mistake.",
     "stillInside": "Tag read, but {plate} is recorded inside since {since} WIB, so it is not processed. If this truck left without the exit gate, cancel its old visit.",
@@ -1162,11 +1228,13 @@
       "PASSING": "Checklist and barrier",
       "VISIT_CHECK": "Entry record check",
       "EXIT_CHECK": "Unloading, QC, amount",
+      "IDENTIFYING_RFID": "Vehicle RFID tag",
       "PASSING_OUT": "Barrier opens"
     },
     "state": {
       "IDLE": "Waiting for a vehicle",
       "IDENTIFYING": "Identifying the vehicle from its RFID tag and plate",
+      "IDENTIFYING_RFID": "Identifying the vehicle from its RFID tag",
       "DOC_CHECK": "Looking for the vehicle's SPA/LO",
       "FACE_CHECK": "Face check: ask the crew to look at the camera",
       "CHECKLIST": "Gate keeper's checklist",
@@ -1184,10 +1252,9 @@
     "rejectTitle": "Reject the vehicle?",
     "decideMessage": "{hold}. The reason goes into the logbook.",
     "reason": "Reason",
-    "reasonPlaceholder": "Reason, at least 10 characters",
+    "reasonPlaceholder": "Reason, at least 2 characters",
     "allow": "Allow",
     "reject": "Reject",
-    "retryFace": "Check the face again",
     "recheck": "Check again",
     "recount": "Count again",
     "openProcess": "Open Process",
@@ -1269,6 +1336,7 @@
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "today": "Today",
+    "now": "Now",
     "clear": "Clear"
   },
   "load": {
@@ -1451,6 +1519,10 @@
   },
   "sop": {
     "checklist": "SOP checklist",
+    "pickTitle": "Pick the staff member",
+    "pickSearch": "Search by name or code",
+    "pickNone": "No staff member matches",
+    "pickEmpty": "No staff member holds the {role} role yet. Add one on the Staff page, or type the code.",
     "stepName": {
       "identity": "Identity (RFID and plate)",
       "document": "SPA/LO document",
@@ -1488,9 +1560,9 @@
       "number": "BAST number",
       "finished": "Unloading finished",
       "kg": "Amount (kg)",
-      "photo": "BAST photo",
+      "photo": "BAST photos (one per page)",
       "signers": "Signed by",
-      "reason": "Why no photo (at least 10 letters)"
+      "reason": "Why no photo (at least 2 letters)"
     },
     "bastManualHint": "No photo: enter who signed and why. Recorded as manual.",
     "verify": "Kepala Regu verification",

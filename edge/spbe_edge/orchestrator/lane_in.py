@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import ClassVar
 
 
 class State(StrEnum):
@@ -37,6 +38,9 @@ IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
 FACILITY_WAIT = "FACILITY_WAIT"  # a skid tank waits for the facility (a wait, not a failure)
 CREW_SUBSTITUTE = "CREW_SUBSTITUTE"  # the face matched a crew not linked to this truck
+RESCAN_FACE = FACE_HOLDS | {CREW_SUBSTITUTE}  # what "Scan ulang Face ID" may clear
+# past identity on the tag alone (ANPR_MISS): the gate keeper may still have the plate read
+LATE_PLATE = frozenset({"DOC_CHECK", "FACE_CHECK", "CHECKLIST"})
 FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be checked
     "NO_MATCH": "FACE_MISMATCH",
     "NOT_LIVE": "LIVENESS_FAIL",
@@ -72,11 +76,33 @@ class DocRef:
     conflict: bool = False  # the cloud and this gate each made one with this number
 
 
-def _said_identity(tag_ok: bool, plate_ok: bool) -> list["Effect"]:
-    return [
-        Say("rfid_valid" if tag_ok else "rfid_tidak_valid"),
-        Say("plat_valid" if plate_ok else "plat_tidak_terbaca"),
-    ]
+def _said_identity(
+    tag_ok: bool, plate_ok: bool | None, unregistered: bool = False
+) -> list["Effect"]:
+    """The tag's and the plate's clips; plate_ok None: the plate was not looked at (lane OUT with
+    the exit plate check off), so nothing is said about it. `unregistered`: a plate was read but
+    names no vehicle, "plat tidak terdaftar" (never "tidak terbaca" after it was spelled aloud)."""
+    tag: list[Effect] = [Say("rfid_valid" if tag_ok else "rfid_tidak_valid")]
+    if plate_ok is None:
+        return tag
+    bad = "plat_tidak_terdaftar" if unregistered else "plat_tidak_terbaca"
+    return [*tag, Say("plat_valid" if plate_ok else bad)]
+
+
+SPELL = "eja"  # the plate-spelling clips' first word: eja_a..eja_z, eja_0..eja_9, eja_jeda
+SPELLABLE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+
+
+def _spelled(display: str) -> list["Effect"]:
+    """The plate read aloud one character at a time ('B 9123 KXA': B, 9, 1, 2, 3, K, X, A), a
+    short pause between its groups; anything outside A-Z and 0-9 is skipped."""
+    clips: list[str] = []
+    for group in display.upper().split():
+        chars = [f"{SPELL}_{c.lower()}" for c in group if c in SPELLABLE]
+        if chars and clips:
+            clips.append(f"{SPELL}_jeda")
+        clips += chars
+    return [Say(c) for c in clips]
 
 
 def doc_amount(d: DocRef | None) -> float | None:
@@ -207,6 +233,8 @@ class Rules:
     exit_check: bool = True  # lane OUT: unloading / QC recorded and the amount entered
     kir_check: bool = True  # a vehicle whose KIR is past its date is held (allowed with a reason)
     tag_check: bool = False  # a tag of another vehicle holds it even in warn mode (a swapped tag)
+    # lane OUT: the plate is read too, and must agree with the tag; off: the tag alone (0018)
+    exit_plate_check: bool = True
     # SOP-OPS-002 (migration 0016), off by default
     manager_hold: bool = False  # only the Manager SPBE answers a HOLD (the controller checks who)
     facility_check: bool = False  # a skid tank waits until the Manager says the facility is ready
@@ -244,6 +272,8 @@ class LaneIn:
     facility_ready: bool = True  # the Manager's switch, as the controller last read it
     typed_by: str | None = None  # who typed the plate (a manual identity), "GK-001 Nama"
     approvers: dict[str, str] = field(default_factory=dict)  # hold code -> who allowed it
+    plate_spelled: bool = False  # this attempt's plate read was spelled aloud (voice_plate_spell)
+    spells_plate: ClassVar[bool] = True  # lane OUT never spells a plate
 
     @property
     def flow(self) -> str | None:
@@ -267,12 +297,50 @@ class LaneIn:
         self.rfid_epc, self.rfid_vehicle = epc, vehicle
         return out + self._identify(now, final=self.state is State.HOLD)
 
-    def plate(self, now: datetime, text: str, vehicle: VehicleRef | None) -> list[Effect]:
-        """A plate the ANPR read, or one the gate keeper typed."""
-        if not self._identifying():
+    def plate(
+        self, now: datetime, text: str, vehicle: VehicleRef | None, read: bool = True
+    ) -> list[Effect]:
+        """A plate the ANPR read (`read`: also a truck photo), or one the gate keeper typed. Lane IN
+        spells the attempt's first read aloud, before the tag's and the plate's clips; a later,
+        better read is not spelled again."""
+        late = self._late_plate()
+        if not self._identifying() and not late:
             return []
         self.plate_text, self.plate_vehicle = text, vehicle
-        return self._identify(now, final=self.state is State.HOLD)
+        spell: list[Effect] = []
+        if read and self.spells_plate and not self.plate_spelled:
+            self.plate_spelled = True
+            spell = _spelled(text)
+        if late:
+            return [*spell, *self._plate_after(now)]
+        return [*spell, *self._identify(now, final=self.state is State.HOLD)]
+
+    def rereads_plate(self) -> bool:
+        """ "Baca plat lagi": held on the identity, or gone on with the tag alone (ANPR_MISS) and
+        not at the barrier yet. While IDENTIFYING the ANPR reads by itself."""
+        held = self.state is State.HOLD and self.hold in IDENTITY_HOLDS
+        return held or self._late_plate()
+
+    def _late_plate(self) -> bool:
+        return "ANPR_MISS" in self.flags and self.state in LATE_PLATE
+
+    def _plate_after(self, now: datetime) -> list[Effect]:
+        """A plate read after the lane went on with the tag alone (Abel 2026-12-17): the truck's
+        own clears ANPR_MISS where the lane stands; another vehicle's is PLATE_RFID_MISMATCH, as
+        at arrival, held at this step; an unregistered one changes nothing."""
+        plate, v = self.plate_vehicle, self.vehicle
+        if plate is None:
+            return [Say("plat_tidak_terdaftar")]
+        self.flags.remove("ANPR_MISS")
+        if v is not None and plate.id == v.id:
+            return [Say("plat_valid")]
+        said: list[Effect] = [Say("plat_tidak_terbaca")]
+        code = "PLATE_RFID_MISMATCH"
+        if self.rules.enforcement == "warn" and not self._strict(code):
+            self._flag(code)  # noted; the lane stays at its step (no second face request)
+            return said
+        self.hold, self.resume = code, self.state
+        return [*said, *self._go(now, State.HOLD, code)]
 
     def documents(self, now: datetime) -> list[Effect]:
         """Entering DOC_CHECK: the KIR first; then, with the document check off, on at once, else
@@ -335,7 +403,9 @@ class LaneIn:
         self.face_result = FaceResult(reason, score, live)
         if reason == "MATCH":
             self.crew = crew
-            said = [Say("wajah_valid")] if crew is not None else []  # no crew row: nobody to name
+            other = substitute and self.rules.crew_check  # a known face, not this truck's driver
+            clip = "wajah_tidak_cocok" if other else "wajah_valid"
+            said = [Say(clip)] if crew is not None else []  # no crew row: nobody to name
             if crew is not None and crew.license_expired:
                 return [*said, *self._stop(now, "LICENSE_EXPIRED", State.CHECKLIST)]
             if substitute and self.rules.crew_check:
@@ -344,10 +414,20 @@ class LaneIn:
         code = FACE_CODES.get(reason, "FACE_MISMATCH")
         return [Say("wajah_tidak_terdaftar"), *self._stop(now, code, State.CHECKLIST)]
 
+    def can_rescan_face(self) -> bool:
+        """A failed face check the gate keeper may run again: held on it, or let on to the
+        checklist with it flagged (warn mode, or allowed) before the barrier (Abel 2026-12-17)."""
+        if self.state is State.HOLD:
+            return self.hold in RESCAN_FACE
+        return self.state is State.CHECKLIST and any(f in RESCAN_FACE for f in self.flags)
+
     def retry_face(self, now: datetime) -> list[Effect]:
-        if self.state is not State.HOLD or self.hold not in FACE_HOLDS:
+        """ "Scan ulang Face ID": back to the face step, its failure forgotten."""
+        if not self.can_rescan_face():
             return []
         self.hold = self.resume = None
+        self.crew = self.face_result = None
+        self.flags = [f for f in self.flags if f not in RESCAN_FACE]
         return self._go(now, State.FACE_CHECK, "RETRY")
 
     def checklist(
@@ -357,24 +437,39 @@ class LaneIn:
         LO for an agent truck."""
         if self.state is not State.CHECKLIST:
             return []
+        apd = [Say("apd_lengkap")] if apd_ok else []  # the APD's own result, whatever else failed
         if not self.checklist_opens(apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok):
             self.outcome = "REJECTED"
-            return self._go(now, State.REJECTED, "CHECKLIST_FAIL")
+            return [*apd, *self._go(now, State.REJECTED, "CHECKLIST_FAIL")]
         if self.waits_for_facility():
-            return self._stop(now, FACILITY_WAIT, State.OPENING)
-        return self._go(now, State.OPENING)
+            return [*apd, *self._stop(now, FACILITY_WAIT, State.OPENING)]
+        ready = self.flow == "RECEIVING" and self.rules.facility_check  # known ready: say so
+        facility = [Say("fasilitas_bongkar_siap")] if ready else []
+        return [*apd, *facility, *self._go(now, State.OPENING)]
+
+    def apd(self, now: datetime) -> list[Effect]:
+        """The gate keeper ticked the APD box (not saved yet): heard at once, at the checklist
+        only (Abel 2026-12-17). The save says it again only if this never came (an old tablet)."""
+        return [Say("apd_lengkap")] if self.state is State.CHECKLIST else []
 
     def waits_for_facility(self) -> bool:
         """A skid tank, with the facility check on, while the facility is not ready (6.1.5)."""
         return self.flow == "RECEIVING" and self.rules.facility_check and not self.facility_ready
 
+    def facility_pending(self) -> bool:
+        """A skid tank, with the facility check on, not yet past the facility step."""
+        before = self.state not in (State.IDLE, State.OPENING, State.PASSING, State.REJECTED)
+        return self.flow == "RECEIVING" and self.rules.facility_check and before
+
     def facility(self, now: datetime, ready: bool) -> list[Effect]:
-        """The Manager's switch as read now: a skid tank waiting for it goes on once ready."""
+        """The Manager's switch as read now: a skid tank waiting for it goes on once ready; one
+        not there yet hears it the moment the Manager marks it ready (Abel 2026-12-17)."""
+        pressed = ready and not self.facility_ready and self.facility_pending()
         self.facility_ready = ready
         if ready and self.state is State.HOLD and self.hold == FACILITY_WAIT:
             self.hold = self.resume = None
-            return self._go(now, State.OPENING, "FACILITY_READY")
-        return []
+            return [Say("fasilitas_bongkar_siap"), *self._go(now, State.OPENING, "FACILITY_READY")]
+        return [Say("fasilitas_bongkar_siap")] if pressed else []
 
     def checklist_opens(self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None) -> bool:
         """Whether this checklist lets the vehicle through rather than rejecting it."""
@@ -462,7 +557,12 @@ class LaneIn:
             return self._identified(now, plate, "RFID_MISSING", said=(False, True))
         if self.state is State.HOLD:
             return []  # still nobody known: stay in the same HOLD
-        return [*_said_identity(False, False), *self._stop(now, "VEHICLE_UNKNOWN", None)]
+        voice = _said_identity(False, False, self._plate_unregistered())
+        return [*voice, *self._stop(now, "VEHICLE_UNKNOWN", None)]
+
+    def _plate_unregistered(self) -> bool:
+        """A plate was read (or typed) but names no vehicle in the register."""
+        return self.plate_text is not None and self.plate_vehicle is None
 
     def _identified(
         self,
@@ -470,14 +570,17 @@ class LaneIn:
         vehicle: VehicleRef,
         doubt: str | None = None,
         *,
-        said: tuple[bool, bool],  # the tag's and the plate's result, for the voice clips
+        said: tuple[bool, bool | None],  # the tag's and the plate's result, for the voice clips
     ) -> list[Effect]:
-        self.vehicle = vehicle
+        prior, self.vehicle = self.vehicle, vehicle
+        # a late-plate hold resumes at its step, same vehicle only (never an OWNER's OPENING)
+        same = prior is not None and prior.id == vehicle.id
+        held = self.resume if self.state is State.HOLD and same else None
         self.hold = self.resume = None
         if (refused := self._refused(vehicle)) is not None:
             return self._stop(now, refused, None)  # no "valid" clip for a vehicle never let in
-        after = self._after_identity()
-        voice = _said_identity(*said)
+        after = held or self._after_identity()
+        voice = _said_identity(*said, self._plate_unregistered())
         if doubt is not None:
             return [*voice, *self._stop(now, doubt, after)]
         return [*voice, *self._go(now, after)]
@@ -493,12 +596,16 @@ class LaneIn:
 
     def _stop(self, now: datetime, code: str, resume: State | None) -> list[Effect]:
         """A problem: a HOLD for the gate keeper, or in warn mode a flag and on to `resume`."""
-        strict = code == "PLATE_RFID_MISMATCH" and self.rules.tag_check
+        strict = self._strict(code)
         if self.rules.enforcement == "warn" and code in SOFT and resume is not None and not strict:
             self._flag(code)
             return self._go(now, resume, code)
         self.hold, self.resume = code, resume
         return self._go(now, State.HOLD, code)
+
+    def _strict(self, code: str) -> bool:
+        """A SOFT code that holds the lane even in warn mode."""
+        return code == "PLATE_RFID_MISMATCH" and self.rules.tag_check
 
     def _go(self, now: datetime, to: State, reason: str | None = None) -> list[Effect]:
         before, self.state, self.since = self.state, to, now
@@ -527,3 +634,4 @@ class LaneIn:
         self.flags = []
         self.typed_by = None
         self.approvers = {}
+        self.plate_spelled = False
