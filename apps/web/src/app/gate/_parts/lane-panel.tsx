@@ -7,7 +7,7 @@ import { CameraSwitch, FaceView } from "@/components/face-camera";
 import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
 import { FaceMark } from "@/components/face-mark";
 import { Picture } from "@/components/viewer";
-import type { FaceCamera, Lane } from "@/lib/api";
+import { edge, type FaceCamera, type Lane } from "@/lib/api";
 
 import { ChecklistForm } from "./checklist-form";
 import { Details } from "./details";
@@ -21,6 +21,7 @@ import type { Run } from "./run";
 import { type Act, ChecklistCard, SopExtras, useAct } from "./sop-card";
 import { SopExit } from "./sop-exit";
 import {
+  apdTickSent,
   awaitingNumber,
   dirClass,
   faceResult,
@@ -313,7 +314,10 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
   // the APD box, per pass: the next vehicle starts unticked
   const [ticked, setTicked] = useState({ attempt: lane.attempt_id, on: false });
   const apd = ticked.on && ticked.attempt === lane.attempt_id;
-  const onApd = (on: boolean) => setTicked({ attempt: lane.attempt_id, on });
+  const onApd = (on: boolean) => {
+    if (apdTickSent(lane.state, apd, on)) void run(() => edge.laneApd(laneId));
+    setTicked({ attempt: lane.attempt_id, on });
+  };
   return (
     <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
       <LaneHead lane={lane} laneId={laneId} run={run} />

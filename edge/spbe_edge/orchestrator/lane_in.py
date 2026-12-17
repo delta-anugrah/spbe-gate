@@ -371,17 +371,29 @@ class LaneIn:
         facility = [Say("fasilitas_bongkar_siap")] if ready else []
         return [*apd, *facility, *self._go(now, State.OPENING)]
 
+    def apd(self, now: datetime) -> list[Effect]:
+        """The gate keeper ticked the APD box (not saved yet): heard at once, at the checklist
+        only (Abel 2026-12-17). The save says it again only if this never came (an old tablet)."""
+        return [Say("apd_lengkap")] if self.state is State.CHECKLIST else []
+
     def waits_for_facility(self) -> bool:
         """A skid tank, with the facility check on, while the facility is not ready (6.1.5)."""
         return self.flow == "RECEIVING" and self.rules.facility_check and not self.facility_ready
 
+    def facility_pending(self) -> bool:
+        """A skid tank, with the facility check on, not yet past the facility step."""
+        before = self.state not in (State.IDLE, State.OPENING, State.PASSING, State.REJECTED)
+        return self.flow == "RECEIVING" and self.rules.facility_check and before
+
     def facility(self, now: datetime, ready: bool) -> list[Effect]:
-        """The Manager's switch as read now: a skid tank waiting for it goes on once ready."""
+        """The Manager's switch as read now: a skid tank waiting for it goes on once ready; one
+        not there yet hears it the moment the Manager marks it ready (Abel 2026-12-17)."""
+        pressed = ready and not self.facility_ready and self.facility_pending()
         self.facility_ready = ready
         if ready and self.state is State.HOLD and self.hold == FACILITY_WAIT:
             self.hold = self.resume = None
             return [Say("fasilitas_bongkar_siap"), *self._go(now, State.OPENING, "FACILITY_READY")]
-        return []
+        return [Say("fasilitas_bongkar_siap")] if pressed else []
 
     def checklist_opens(self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None) -> bool:
         """Whether this checklist lets the vehicle through rather than rejecting it."""

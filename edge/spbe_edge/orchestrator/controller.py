@@ -323,6 +323,10 @@ class LaneController:
             save,
         )
 
+    async def apd(self) -> None:
+        """The gate keeper ticked the APD box: "APD lengkap" at once; elsewhere nothing."""
+        await self.act(lambda m, now: m.apd(now))
+
     async def override(self, action: str, reason: str, user_id: uuid.UUID | None = None) -> None:
         """The gate keeper's answer to a HOLD (SPEC-EDGE §4.1): allow or reject, with the reason."""
 
@@ -1006,13 +1010,7 @@ def _sop_on(m: LaneIn) -> bool:
 def _facility_pending(m: LaneIn) -> bool:
     """A skid tank at lane IN that has not gone past the facility step: its row follows the
     Manager's switch at once, not only after the checklist (Abel 2026-12-17)."""
-    before = m.state not in (State.IDLE, State.OPENING, State.PASSING, State.REJECTED)
-    return (
-        not isinstance(m, lane_out.LaneOut)
-        and m.flow == "RECEIVING"
-        and m.rules.facility_check
-        and before
-    )
+    return not isinstance(m, lane_out.LaneOut) and m.facility_pending()
 
 
 def _in(state: State, reason: str) -> Check:

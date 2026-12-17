@@ -37,13 +37,15 @@ Newest first. Every entry follows this format:
 - Mati (bawaan): lajur OUT mengenali kendaraan dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: HOLD `RFID_MISSING` bila plat (ANPR atau diketik gate keeper) menunjuk kendaraan, juga di mode warn, bisa diizinkan dengan alasan; tidak ada: `VEHICLE_UNKNOWN`. Lalu cek kunjungan terbuka seperti biasa (`NO_OPEN_VISIT`).
 - Nyala: perilaku lama (tag dan plat harus cocok). Lajur IN tidak berubah.
 - Tablet: snapshot lajur membawa `exit_plate_check`; lajur OUT tanpa cek plat menampilkan baris RFID saja ("Identifikasi 1/1"), tanpa baris plat merah "Tidak terbaca".
-- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
+- Suara SOP lebih awal (Abel, uji tablet): "APD lengkap" terdengar begitu kotak APD dicentang (tablet mengirim `POST /lanes/{id}/apd`, edge `LaneIn.apd()`), bukan saat Buka palang; hapus centang tidak bersuara; tablet lama tetap bersuara saat checklist disimpan.
+- "Fasilitas bongkar siap" terdengar begitu Manager mengonfirmasi selagi skid tank belum sampai palang (`facility_ready` mati → hidup di `LaneIn.facility()`); lajur tablet itu melihatnya saat itu juga (refresh sesudah simpan), lajur lain paling lambat ~2,5 detik. Fasilitas yang sudah siap sebelum truk datang: tetap saat checklist lolos. Kedua klip tidak terulang saat checklist disimpan (sekali per attempt).
+- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
 
 **2. Tests**
 
 | Check                                                                     | Result                                                                                                                                                   |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `uv run pytest` (edge)                                                    | pass: 721 passed, 11 skipped                                                                                                                             |
+| `uv run pytest` (edge)                                                    | pass: 724 passed, 11 skipped (sesudah suara SOP lebih awal)                                                                                              |
 | `uv run mypy .` (edge)                                                    | pass                                                                                                                                                     |
 | `uv run ruff check .`                                                     | pass                                                                                                                                                     |
 | `pnpm run typecheck`, `pnpm run lint`                                     | pass                                                                                                                                                     |
@@ -54,6 +56,7 @@ Newest first. Every entry follows this format:
 **3. Needed from you**
 
 - [ ] Tes di gate asli: keluar dengan tag saja, dan tanpa tag (plat diketik, izinkan dengan alasan).
+- [ ] Tes suara di tablet (alur SOP): centang APD langsung "APD lengkap"; Manager konfirmasi fasilitas langsung "Fasilitas bongkar siap"; Buka palang tidak mengulang keduanya.
 
 **4. Next**
 
