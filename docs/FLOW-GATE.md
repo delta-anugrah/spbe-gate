@@ -112,7 +112,7 @@ tampilnya diganti); role baru Kepala Regu (`KR-`) dan Petugas Administrasi (`PA-
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `manager_hold`   | HOLD dijawab Manager SPBE dengan kode + PIN (gate keeper hanya melapor, edge menolak `MANAGER_ONLY`). Tiap HOLD jadi baris `nonconformities` |
 | `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai Manager menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap)     |
-| `crew_check`     | Wajah cocok dengan kru yang bukan kru terdaftar truk itu (`crew_vehicle_links`): HOLD `CREW_SUBSTITUTE`                                      |
+| `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` (2026-12-17; kru PT lain biasanya sudah bukan kandidat)         |
 | `sop_exit`       | Keluar skid tank menunggu BAST (Petugas Administrasi: foto atau form manual); truk agen menunggu verifikasi Kepala Regu, hitung tabung, GI   |
 | `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                  |
 

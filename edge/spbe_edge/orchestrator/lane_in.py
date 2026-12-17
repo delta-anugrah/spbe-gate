@@ -37,7 +37,7 @@ INFO_FLAGS = {"OVERRIDE"}  # note something, no check failed (web: failedChecks)
 IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a new read decides
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
 FACILITY_WAIT = "FACILITY_WAIT"  # a skid tank waits for the facility (a wait, not a failure)
-CREW_SUBSTITUTE = "CREW_SUBSTITUTE"  # the face matched a crew not linked to this truck
+CREW_SUBSTITUTE = "CREW_SUBSTITUTE"  # the face matched a crew of another PT than the truck's
 RESCAN_FACE = FACE_HOLDS | {CREW_SUBSTITUTE}  # what "Scan ulang Face ID" may clear
 # past identity on the tag alone (ANPR_MISS): the gate keeper may still have the plate read
 LATE_PLATE = frozenset({"DOC_CHECK", "FACE_CHECK", "CHECKLIST"})
@@ -139,6 +139,7 @@ class CrewRef:
     code: str
     name: str
     license_expired: bool = False  # driving licence (SIM) past its date
+    company_id: uuid.UUID | None = None  # its PT: it drives any truck of that PT (2026-12-17)
 
 
 @dataclass(frozen=True)
@@ -238,7 +239,7 @@ class Rules:
     # SOP-OPS-002 (migration 0016), off by default
     manager_hold: bool = False  # only the Manager SPBE answers a HOLD (the controller checks who)
     facility_check: bool = False  # a skid tank waits until the Manager says the facility is ready
-    crew_check: bool = False  # 1 truck = 1 crew: another linked crew is a substitute, held
+    crew_check: bool = False  # a crew of another PT than the truck's is held (2026-12-17)
     sop_exit: bool = False  # lane OUT: BAST (skid tank); Kepala Regu, count, GI (agent truck)
 
 
@@ -396,14 +397,14 @@ class LaneIn:
         crew: CrewRef | None,
         score: float = 0.0,
         live: float = 0.0,
-        substitute: bool = False,  # the crew is not the one linked to this truck
+        substitute: bool = False,  # the crew belongs to another PT than the truck
     ) -> list[Effect]:
         if self.state is not State.FACE_CHECK:
             return []
         self.face_result = FaceResult(reason, score, live)
         if reason == "MATCH":
             self.crew = crew
-            other = substitute and self.rules.crew_check  # a known face, not this truck's driver
+            other = substitute and self.rules.crew_check  # a known face of another PT
             clip = "wajah_tidak_cocok" if other else "wajah_valid"
             said = [Say(clip)] if crew is not None else []  # no crew row: nobody to name
             if crew is not None and crew.license_expired:

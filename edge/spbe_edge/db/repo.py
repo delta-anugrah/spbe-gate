@@ -3,7 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, case, func, or_, select, update
+from sqlalchemy import ColumnElement, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
@@ -15,7 +15,6 @@ from spbe_edge.db.models import (
     AudioOutput,
     BarrierRule,
     Crew,
-    CrewVehicleLink,
     Document,
     GateSetting,
     Lane,
@@ -142,27 +141,17 @@ async def document_by_number(
 
 
 async def candidate_crews(s: AsyncSession, *, vehicle: Vehicle) -> list[Crew]:
-    """Who may drive it: AMTs linked to the skid tank or employed by its transporter; drivers of
-    the agent for an agent truck."""
-    q = select(Crew).where(Crew.status == "ACTIVE", Crew.deleted_at.is_(None))
-    if vehicle.type == "SKID_TANK":
-        linked = select(CrewVehicleLink.crew_id).where(
-            CrewVehicleLink.vehicle_id == vehicle.id, CrewVehicleLink.deleted_at.is_(None)
-        )
-        q = q.where(
-            Crew.role == "AMT", or_(Crew.company_id == vehicle.company_id, Crew.id.in_(linked))
-        )
-    else:
-        q = q.where(Crew.role == "DRIVER", Crew.company_id == vehicle.company_id)
-    return list(await s.scalars(q.order_by(Crew.code)))
-
-
-async def linked_crews(s: AsyncSession, vehicle_id: uuid.UUID) -> set[uuid.UUID]:
-    """The crews linked to this truck (crew_vehicle_links); empty: no 1 truck = 1 crew check."""
-    q = select(CrewVehicleLink.crew_id).where(
-        CrewVehicleLink.vehicle_id == vehicle_id, CrewVehicleLink.deleted_at.is_(None)
+    """Who may drive it: the active crews of its own company, AMTs for a skid tank, drivers
+    otherwise. A crew drives any truck of its company and no other (Abel 2026-12-17: no truck
+    links any more, a crew of another company is not a candidate, so its face holds the truck)."""
+    role = "AMT" if vehicle.type == "SKID_TANK" else "DRIVER"
+    q = select(Crew).where(
+        Crew.status == "ACTIVE",
+        Crew.deleted_at.is_(None),
+        Crew.role == role,
+        Crew.company_id == vehicle.company_id,
     )
-    return set(await s.scalars(q))
+    return list(await s.scalars(q.order_by(Crew.code)))
 
 
 async def facility_ready(s: AsyncSession) -> bool:

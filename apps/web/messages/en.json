@@ -475,8 +475,8 @@
       "hint": "A skid tank waits until the Manager SPBE marks the unloading facility ready."
     },
     "crew_check": {
-      "label": "Substitute driver check",
-      "hint": "A face that matches a crew not registered to that truck holds the vehicle (1 truck, 1 crew)."
+      "label": "Other-company crew check",
+      "hint": "A crew may drive any truck of its company. A face that matches a crew of another company holds the vehicle."
     },
     "sop_exit": {
       "label": "SOP exit check (BAST, verification, count, GI)",
@@ -535,7 +535,7 @@
     "QC_MISSING": "QC sampling not recorded on the Process page",
     "QTY_MISMATCH": "The filled cylinder count differs from the LO",
     "FACILITY_WAIT": "Waiting for the facility to be ready (Manager SPBE)",
-    "CREW_SUBSTITUTE": "Substitute driver: not this truck's registered crew",
+    "CREW_SUBSTITUTE": "Crew of another company: not a crew of this truck's company",
     "other": "Held, check the visit's details"
   },
   "faults": {

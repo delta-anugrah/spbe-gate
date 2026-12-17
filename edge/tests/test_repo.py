@@ -149,7 +149,8 @@ async def test_receiving_candidates_are_active_amts_of_vehicle_or_transporter(db
         assert {c.code for c in await repo.candidate_crews(s, vehicle=tank)} == {"AMT-001"}
 
 
-async def test_amt_linked_to_vehicle_counts_even_from_another_transporter(db: Sessions) -> None:
+async def test_a_linked_amt_of_another_transporter_is_no_candidate(db: Sessions) -> None:
+    """2026-12-17: a crew drives only its own company's trucks; an old link counts for nothing."""
     async with db() as s, s.begin():
         other = m.Company(code="TRP-009", name="PT Lain", kind="TRANSPORTER")
         s.add(other)
@@ -162,7 +163,7 @@ async def test_amt_linked_to_vehicle_counts_even_from_another_transporter(db: Se
     async with db() as s:
         tank = await _vehicle(s, "B9124KXA")
         codes = {c.code for c in await repo.candidate_crews(s, vehicle=tank)}
-        assert codes == {"AMT-001", "AMT-002", "AMT-009"}
+        assert codes == {"AMT-001", "AMT-002"}
 
 
 async def test_any_driver_of_the_agent_may_drive_any_of_its_trucks(db: Sessions) -> None:
