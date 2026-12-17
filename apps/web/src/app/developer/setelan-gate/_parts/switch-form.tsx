@@ -25,7 +25,8 @@ const VOICE_KEYS = [
   "voice_facility",
   "voice_plate_spell",
 ] as const;
-const SOP_KEYS = ["manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud"] as const;
+// manager_hold is not offered: the gate keeper answers every HOLD since migration 0022
+const SOP_KEYS = ["facility_check", "crew_check", "sop_exit", "gi_cloud"] as const;
 
 interface SwitchFormProps {
   saved: GateSwitches;

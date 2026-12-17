@@ -237,7 +237,7 @@ class Rules:
     # lane OUT: the plate is read too, and must agree with the tag; off: the tag alone (0018)
     exit_plate_check: bool = True
     # SOP-OPS-002 (migration 0016), off by default
-    manager_hold: bool = False  # only the Manager SPBE answers a HOLD (the controller checks who)
+    manager_hold: bool = False  # not offered since migration 0022 (the controller checks who)
     facility_check: bool = False  # a skid tank waits until the Manager says the facility is ready
     crew_check: bool = False  # a crew of another PT than the truck's is held (2026-12-17)
     sop_exit: bool = False  # lane OUT: BAST (skid tank); Kepala Regu, count, GI (agent truck)

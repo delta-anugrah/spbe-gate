@@ -41,7 +41,7 @@ export const staffIn = pinIn.extend({
 });
 export const roleChangeIn = z.object({ role: roleCode });
 
-export type StaffListed = Staff & { roleName: string; extraRoles?: string[] };
+export type StaffListed = Staff & { roleName: string };
 
 const RANK: Record<Level, number> = { VIEW: 1, EDIT: 2 };
 const rankOf = (level: Level | undefined): number => (level === undefined ? 0 : RANK[level]);
@@ -53,7 +53,7 @@ const ROLE_NAME = "SELECT code_prefix AS prefix FROM roles WHERE code = $1 FOR S
 
 /** The staff in service, supervisors first, by code. */
 export async function listStaff(q: Queryable): Promise<StaffListed[]> {
-  const sql = `SELECT u.id, u.code, u.name, u.role, r.name AS "roleName", u.extra_roles AS "extraRoles"
+  const sql = `SELECT u.id, u.code, u.name, u.role, r.name AS "roleName"
     FROM users u JOIN roles r ON r.code = u.role WHERE u.deleted_at IS NULL ORDER BY u.role DESC, u.code`;
   return (await q.query<StaffListed>(sql)).rows;
 }

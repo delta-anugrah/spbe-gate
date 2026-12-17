@@ -53,7 +53,7 @@ describe("a role's grants", () => {
   it("are the seeded ones for the built-in roles, and every feature for a Developer", async () => {
     clearGrantsCache();
     expect((await grantsOf(db(), "GATE_KEEPER")).gate).toBe("EDIT");
-    expect((await grantsOf(db(), "SITE_SUPERVISOR"))["hak-akses"]).toBeUndefined();
+    expect((await grantsOf(db(), "GATE_KEEPER"))["hak-akses"]).toBeUndefined();
     expect((await grantsOf(db(), "DEVELOPER"))["hak-akses"]).toBe("EDIT");
   });
 });
@@ -74,20 +74,9 @@ describe("a role's actions", () => {
     expect(await actionsOf(db(), role)).toEqual({ dokumen: ["buat_manual"] });
   });
 
-  it("are every action for a Developer, and all three for a role that held Dokumen at EDIT", async () => {
+  it("are every action for a Developer, and the gate keeper's own manual document only", async () => {
     expect(await actionsOf(db(), "DEVELOPER")).toEqual(ALL_ACTIONS);
-    const editors = await db().query<{ role: string }>(
-      `SELECT p.role FROM role_permissions p JOIN roles r ON r.code = p.role
-        WHERE p.feature = 'dokumen' AND p.level = 'EDIT' AND r.built_in AND p.role <> 'DEVELOPER'`,
-    );
-    expect(editors.rowCount).toBeGreaterThan(0);
-    for (const { role } of editors.rows) {
-      clearGrantsCache();
-      expect((await actionsOf(db(), role)).dokumen?.sort()).toEqual([
-        "batal",
-        "buat_manual",
-        "ubah",
-      ]);
-    }
+    clearGrantsCache();
+    expect((await actionsOf(db(), "GATE_KEEPER")).dokumen).toEqual(["buat_manual"]);
   });
 });

@@ -60,7 +60,7 @@ describe("creating a role", () => {
   });
 
   it("refuses a prefix or a name another role has, in any case", async () => {
-    const prefix = () => createRole(db(), BY, { name: randomName(), codePrefix: "spv" });
+    const prefix = () => createRole(db(), BY, { name: randomName(), codePrefix: "gk" });
     const name = () => createRole(db(), BY, { name: "petugas  gate", codePrefix: randomPrefix() });
 
     expect(await refusal(prefix())).toEqual([409, "ROLE_PREFIX_TAKEN"]);
@@ -103,7 +103,7 @@ describe("renaming and deleting a role", () => {
     const renamed = randomName();
 
     expect((await renameRole(db(), BY, role.code, renamed)).name).toBe(renamed);
-    expect(await refusal(renameRole(db(), BY, role.code, "Manager SPBE"))).toEqual([
+    expect(await refusal(renameRole(db(), BY, role.code, "Petugas Gate"))).toEqual([
       409,
       "ROLE_NAME_TAKEN",
     ]);
@@ -147,7 +147,7 @@ describe("the permission matrix", () => {
     expect(roles.find((r) => r.code === "DEVELOPER")?.locked).toBe(true);
     expect(roles.find((r) => r.code === "GATE_KEEPER")?.locked).toBe(false);
     expect(grants.DEVELOPER?.["hak-akses"]).toBe("EDIT");
-    expect(grants.GATE_KEEPER?.logbook).toBe("VIEW");
+    expect(grants.GATE_KEEPER?.dokumen).toBe("VIEW"); // migration 0022: the Supervisor's rights, dokumen view only
   });
 
   it("saves nothing when one change touches Developer or a Developer-only feature", async () => {

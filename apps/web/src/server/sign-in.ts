@@ -17,7 +17,7 @@ const IP_FAILS = 20;
 const FAIL_WINDOW_MS = 60_000; // 1 minute
 const IP_MAX = 64;
 const NO_IP = "";
-const FIRST_SUPERVISOR = "SPV-001";
+const FIRST_KEEPER = "SPV-001"; // the code it always had: issued before the two roles (migration 0022)
 
 export const loginIn = z.object({
   code: z.string().trim().toUpperCase().min(1).max(CODE_MAX),
@@ -31,18 +31,18 @@ const ipFails = createFailureLimit({ limit: IP_FAILS, ...window });
 let decoy: Promise<string> | undefined; // an unknown code costs as much time as a wrong PIN
 
 const FIRST = `INSERT INTO users (id, code, name, role, pin_hash)
-  VALUES ($1, $2, 'Supervisor', 'SITE_SUPERVISOR', $3)
-  ON CONFLICT (code) DO UPDATE SET role = 'SITE_SUPERVISOR', pin_hash = EXCLUDED.pin_hash,
+  VALUES ($1, $2, 'Gate Keeper', 'GATE_KEEPER', $3)
+  ON CONFLICT (code) DO UPDATE SET role = 'GATE_KEEPER', pin_hash = EXCLUDED.pin_hash,
     deleted_at = NULL, updated_at = now()
-  WHERE users.role = 'SITE_SUPERVISOR'`; // an SPV-001 moved to another role is never touched
+  WHERE users.role = 'GATE_KEEPER'`; // an SPV-001 moved to another role is never touched
 
-/** The first supervisor (SPV-001) from SUPERVISOR_PIN, while the edge has no supervisor in service. */
-async function ensureSupervisor(pool: Pool): Promise<void> {
+/** The first gate keeper (SPV-001) from SUPERVISOR_PIN, while the edge has no gate keeper in service. */
+async function ensureKeeper(pool: Pool): Promise<void> {
   const pin = loadProcessConfig().SUPERVISOR_PIN;
   if (!pin) return;
-  const sql = "SELECT 1 FROM users WHERE role = 'SITE_SUPERVISOR' AND deleted_at IS NULL LIMIT 1";
+  const sql = "SELECT 1 FROM users WHERE role = 'GATE_KEEPER' AND deleted_at IS NULL LIMIT 1";
   if ((await pool.query(sql)).rowCount) return;
-  await pool.query(FIRST, [newId(), FIRST_SUPERVISOR, await hash(pin)]);
+  await pool.query(FIRST, [newId(), FIRST_KEEPER, await hash(pin)]);
 }
 
 /** The client address the reverse proxy appended last; undefined without a proxy, where the header is the client's own. */
@@ -72,7 +72,7 @@ export async function signIn(pool: Pool, input: LoginIn, ip?: string): Promise<S
 }
 
 async function check(pool: Pool, input: LoginIn): Promise<Staff | undefined> {
-  await ensureSupervisor(pool);
+  await ensureKeeper(pool);
   const sql = `SELECT ${STAFF_FIELDS}, pin_hash FROM users WHERE code = $1 AND ${IN_SERVICE}`;
   const [row] = (await pool.query<Staff & { pin_hash: string }>(sql, [input.code])).rows;
   decoy ??= hash("decoy-pin");

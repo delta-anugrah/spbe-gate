@@ -175,7 +175,7 @@ class FaceTemplate(Entity):
 class Role(Base):
     __tablename__ = "roles"
 
-    code: Mapped[str] = mapped_column(primary_key=True)  # e.g. SITE_SUPERVISOR
+    code: Mapped[str] = mapped_column(primary_key=True)  # e.g. GATE_KEEPER
     name: Mapped[str]
     built_in: Mapped[bool]
     code_prefix: Mapped[str] = mapped_column(unique=True)  # staff code prefix, e.g. SPV
@@ -338,16 +338,13 @@ class User(Entity):
     role: Mapped[str] = mapped_column(ForeignKey("roles.code"))
     site_id: Mapped[uuid.UUID | None] = fk("sites")
     pin_hash: Mapped[str]  # argon2
-    # roles held besides `role`, for the PIN actions on the gate keeper's tablet (migration 0016)
+    # unused since migration 0022 (two roles), kept empty; Alembic owns the column
     extra_roles: Mapped[list[str]] = mapped_column(server_default=EMPTY)
 
     @property
     def label(self) -> str:
         """Code and name, e.g. GK-001 Marco Abel: how a person is named wherever it is logged."""
         return f"{self.code} {self.name}"
-
-    def holds(self, role: str) -> bool:
-        return self.role == role or role in self.extra_roles
 
 
 # --- documents (ERP -> central -> edge) ------------------------------------------------------
