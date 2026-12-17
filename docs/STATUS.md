@@ -224,7 +224,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   spanduk hijau AGEN LPG 3 KG, tanda gas 2, rel pengaman kuning. Tabung 3 kg yang terlihat dari samping
   bertambah sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
 - Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
-- Dibuka oleh role yang punya hak Skid tank / Truk agen (awal: Supervisor; Petugas Gate tidak).
+- Dibuka oleh role yang punya hak Skid tank / Truk agen (awal: Manager SPBE; Petugas Gate tidak).
 
 ### Perusahaan
 
@@ -266,11 +266,11 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Login petugas
 
-- Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Supervisor pertama
-  (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada supervisor.
+- Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Manager SPBE pertama
+  (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada Manager SPBE.
 - Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull),
   Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate (alat asli), Proses (dua ini tertutup selama saklarnya mati), Logbook (lihat),
-  Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
+  Uji Face ID, Plat, Akun. Manager SPBE: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 1 menit; PIN benar menghapus hitungan kodenya.
 - API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
