@@ -1,9 +1,10 @@
 """The gate lanes for the tablet (SPEC-EDGE §7): each lane's LaneController
 (orchestrator/controller.py) behind HTTP, its snapshot as the answer. A lane on a modbus_tcp IO
-module reads its loop and opens its barrier there; on a usb_hid or esp32_http relay board it only
-opens its barrier there. The tablet's arrive/leave stay as the manual way (and the only one on a
-sim module or a relay board). Tags come from the readers set on the Reader RFID page
-(devices/rfid_readers.py); the tablet can still report one, and the plate if the ANPR misses."""
+module (or an esp32_http board with `inputs`) reads its loop and opens its barrier there; on a
+usb_hid or input-less esp32_http relay board it only opens its barrier there. The tablet's
+arrive/leave stay as the manual way (and the only one on a sim module or a relay board). Tags
+come from the readers set on the Reader RFID page (devices/rfid_readers.py); the tablet can still
+report one, and the plate if the ANPR misses."""
 
 import asyncio
 import re
@@ -20,7 +21,7 @@ from spbe_edge.api import face as face_api
 from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.devices.finder import follow
-from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io import LaneIo, wire
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
@@ -50,9 +51,9 @@ def _epc(raw: str) -> str:
 
 def start_lanes(svc: Services) -> None:
     """A controller per configured lane on the bus, with the face check and the plate read that
-    answer it, and the loop and barrier of a lane on a modbus_tcp IO module (the barrier only on
-    a usb_hid or esp32_http relay board; a sim module stays the tablet's arrive/leave); once per
-    process."""
+    answer it, and the loop and barrier of a lane on a modbus_tcp IO module or an esp32_http board
+    with inputs (the barrier only on a relay board without; a sim module stays the tablet's
+    arrive/leave); once per process."""
     if svc.lanes:
         return
     speaker = GateSpeaker(svc.cfg.speaker)  # one for every lane: its clips never overlap
@@ -93,17 +94,14 @@ def start_lanes(svc: Services) -> None:
     if modbus:
         jobs.append(follow(svc.finder, modbus, IO_KEY))
     pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
-    portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
+    ios: list[LaneIo] = []
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
-            loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
+            loop = has_loop(module)  # a relay board without inputs: the tablet stays the loop
             svc.lanes[lane.id].loop_sensor = loop  # the tablet's Selesai shows only without it
-            io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
-            portals.setdefault(gate.portal(lane), []).append(io)
-            jobs.append(io.run())
-    for members in portals.values():  # config allows a shared portal only with the same relays
-        for io in members:
-            io.sharing = [o for o in members if o is not io]
+            ios.append(LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop))
+    wire(ios)
+    jobs += [io.run() for io in ios]
     svc.tasks.extend(asyncio.create_task(job) for job in jobs)
 
 

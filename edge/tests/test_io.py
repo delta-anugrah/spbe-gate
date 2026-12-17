@@ -14,7 +14,7 @@ import pytest
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
 from spbe_edge.config import LaneConfig, load_config
-from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io import LaneIo, wire
 from spbe_edge.devices.io_sim import SimIoModule
 from spbe_edge.topics import ALERT, BARRIER_CMD, BARRIER_STATE, LOOP, BarrierCmd, Barriers
 
@@ -318,3 +318,32 @@ async def test_a_shared_portal_stays_up_while_the_other_lane_still_uses_it() -> 
         assert await done(a.close()) is False
         assert "OUT-1" in alerts.get_nowait().message
         assert await done(b.close()) is True
+
+
+async def test_one_loop_under_a_shared_portal_is_one_debounced_loop_for_both_lanes() -> None:
+    """IN-1 and OUT-1 on one loop input (one detector under the portal): one watcher publishes
+    the same loop on both lanes, and neither closes onto the truck."""
+    clock, bus = FakeClock(T0), Bus()
+    module = SimIoModule(clock)
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock)
+    b = LaneIo(PORTAL.model_copy(update={"id": "OUT-1"}), module, PULSE_MS, bus, clock)
+    wire([a, b])
+    with bus.subscribe(LANE.id, LOOP) as on_in, bus.subscribe("OUT-1", LOOP) as on_out:
+        running = [asyncio.create_task(io.run()) for io in (a, b)]
+        await clock.advance(0.05)
+        module.inputs[LOOP_INPUT] = True
+        await clock.advance(0.3)
+        refused = not await b.close()  # the follower reads the loop itself too
+        module.inputs[LOOP_INPUT] = False
+        await clock.advance(0.3)
+        for task in running:
+            task.cancel()
+
+        seen_in = [(e.state, e.ts) for e in (on_in.get_nowait() for _ in range(3))]
+        seen_out = [(e.state, e.ts) for e in (on_out.get_nowait() for _ in range(3))]
+        assert seen_in == seen_out == [("clear", T0), ("occupied", at(0.3)), ("clear", at(0.6))]
+        assert on_in.empty() and on_out.empty()
+        assert refused and (a.loop_peers, b.loop_peers) == ([b], [])
+        closing = asyncio.create_task(b.close())
+        await clock.advance(0.6)
+        assert await closing  # clear and settled

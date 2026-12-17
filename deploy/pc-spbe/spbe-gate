@@ -20,6 +20,7 @@ Penggunaan: spbe-gate <perintah>
   ip                       Alamat PC (LAN dan hotspot) dan alat yang tersambung ke hotspot
   cari-kamera              Cari kamera di LAN (alat yang membuka port RTSP 554)
   palang <lajur> [sisi]    Tes buka palang, mis. spbe-gate palang IN-1 (sisi: 1, 2, keduanya)
+  loop [terus]             Baca loop detector tiap lajur sekali, atau terus tiap 0,5 detik sampai Ctrl+C
   versi                    Versi spbe-gate dan agen-lokasi yang terpasang
   update <berkas.run>      Pasang versi baru dari berkas setup-pc-spbe-*.run (gate tutup sekitar 5 menit)
 TEKS
@@ -101,13 +102,25 @@ update() {
   sudo bash "$APP/deploy/pc-spbe/cek.sh"
 }
 
+io_check() {  # io_check <argumen io_check...>
+  # edge.env holds SPBE_RELAY_KEY for an esp32_http relay
+  sudo bash -c 'set -a; . "$1/edge.env"; set +a; cfg="$1/config.yaml"; cd "$2/edge" && shift 2 &&
+    exec .venv/bin/python -m spbe_edge.devices.io_check --config "$cfg" "$@"' _ "$ETC" "$APP" "$@"
+}
+
 palang() {
   local lajur="${1:-}" sisi="${2:-}"
   [ -n "$lajur" ] || { echo "Penggunaan: spbe-gate palang <lajur> [1|2|keduanya]" >&2; return 2; }
   case "$sisi" in ''|1|2|keduanya|kiri|kanan) ;; *) echo "Sisi: 1, 2 atau keduanya." >&2; return 2 ;; esac
-  # edge.env holds SPBE_RELAY_KEY for an esp32_http relay
-  sudo bash -c 'set -a; . "$1/edge.env"; set +a; cd "$2/edge" && exec .venv/bin/python -m spbe_edge.devices.io_check \
-    --config "$1/config.yaml" --open "$3" ${4:+--which "$4"}' _ "$ETC" "$APP" "$lajur" "$sisi"
+  io_check --open "$lajur" ${sisi:+--which "$sisi"}
+}
+
+loop_baca() {
+  case "${1:-}" in
+    '') io_check ;;
+    terus) io_check --watch ;;
+    *) echo "Penggunaan: spbe-gate loop [terus]" >&2; return 2 ;;
+  esac
 }
 
 perintah="${1:-}"
@@ -129,6 +142,7 @@ case "$perintah" in
   ip) ip_pc ;;
   cari-kamera) cari_kamera ;;
   palang) palang "$@" ;;
+  loop) loop_baca "$@" ;;
   versi) versi ;;
   update) update "$@" ;;
   *) echo "Perintah tidak dikenal: $perintah" >&2; bantuan >&2; exit 2 ;;

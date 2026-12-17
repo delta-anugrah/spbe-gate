@@ -224,6 +224,7 @@ The installer puts `deploy/pc-spbe/spbe-gate` at `/usr/local/bin/spbe-gate`. Typ
 | `spbe-gate ip`                                          | the LAN and hotspot addresses, and what is joined to the hotspot (tablet, ESP32)                                                                                                                                                                             |
 | `spbe-gate cari-kamera`                                 | pings each /24 on the LAN port (the modem's network and the devices' 10.43.0.x) and lists every host with RTSP port 554 open                                                                                                                                 |
 | `spbe-gate palang <lane> [1\|2\|keduanya]`              | `io_check --open` with `edge.env` loaded (the ESP32 key)                                                                                                                                                                                                     |
+| `spbe-gate loop [terus]`                                | each lane's loop input once, or every 0.5 s (`io_check`, `--watch`)                                                                                                                                                                                          |
 | `spbe-gate versi`                                       | the installed spbe-gate (`/opt/spbe-gate/app/.versi`, written by the installer) and agen-lokasi                                                                                                                                                              |
 | `spbe-gate update <setup-pc-spbe-*.run>`                | shows both versions, warns the gate closes about 5 minutes, asks, runs the bundle, then `cek.sh`; over SSH it runs inside tmux session `spbe-gate-update`, so a dropped connection does not stop the install (`tmux attach -t spbe-gate-update` to get back) |
 
@@ -276,12 +277,12 @@ barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts 
    (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Palang 1 naik (or Naik on a one-barrier lane). Two barriers
    (`barrier_coils`) and `io_check --which`: see the ESP32 section below.
 
-## Barrier on an ESP32 WiFi relay board (no loop)
+## Barrier on an ESP32 WiFi relay board (loop optional)
 
 An ESP32 relay board (4 relays) on the PC SPBE's hotspot can open the barrier instead. The edge calls
 `POST http://<host>:<port>/cmd` with the form field `c=pulse <relay> <barrier_pulse_ms>`; the ESP32 turns the relay off itself, so a WiFi
-drop halfway never leaves the barrier open. Like the USB board it has no inputs: the gate keeper taps Kendaraan
-datang / lewat on the tablet.
+drop halfway never leaves the barrier open. Like the USB board it has no inputs today: the gate keeper taps Kendaraan
+datang / lewat on the tablet. With the loop input below (`inputs`, firmware not built yet) the loop detector does it.
 
 1. Give the ESP32 a fixed address on the hotspot (set in its firmware, or reserved on the hotspot): the config
    names it.
@@ -315,6 +316,45 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
    (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)".
+
+### Loop detector on the ESP32 (usulan, perlu konfirmasi Vicki)
+
+One lane used both ways has one loop detector under the barriers, shared by IN-1 and OUT-1. Proposed firmware
+contract (2026-12-17), on the same endpoint and key as the relays:
+
+- Request: `POST /cmd` with the form field `c=in` (and `X-Key` when a key is set).
+- Answer: the digital inputs as `0`/`1` characters, input 1 first, nothing else (a trailing newline is fine), e.g.
+  `10`. `1` = a vehicle on the loop (the detector's output closed), `0` = clear. Inputs count from 1, like the relays.
+- Wiring: the loop detector's relay output (dry contact, NO/COM) between an ESP32 GPIO with pull-up and GND; contact
+  closed (vehicle) reads LOW, which the firmware answers as `1`.
+- The edge asks every 100 ms (two lanes on one input share one request) and counts a value once it held 200 ms. No
+  answer, or an odd one, counts as occupied: the barrier never closes and the lane gets `IO_UNREACHABLE`.
+
+Turn it on only once the firmware answers `c=in`: `inputs: <number of inputs>` on the module and the detector's
+input as both lanes' `loop_input` (only lanes sharing a whole portal may share a loop input):
+
+```yaml
+devices:
+  io_modules:
+    - {
+        id: relay-wifi,
+        driver: esp32_http,
+        host: 10.42.0.37,
+        port: 80,
+        unit: 0,
+        key_env: SPBE_RELAY_KEY,
+        inputs: 1,
+      }
+lanes:
+  - id: IN-1 # ...
+    io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
+  - id: OUT-1 # ...
+    io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
+```
+
+Without `inputs` (or `inputs: 0`) nothing changes: no `in` request, the tablet stays the loop. Check it with
+`spbe-gate loop` (once) or `spbe-gate loop terus` (every 0.5 s): each lane's line says `ADA kendaraan` or `kosong`.
+Open questions for Vicki: docs/OPEN_QUESTIONS.md.
 
 ## Gate speaker (voice clips on the mini PC)
 

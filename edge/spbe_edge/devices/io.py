@@ -2,7 +2,8 @@
 loop input is polled every 100 ms and published on `loop` once a new value held for 200 ms. The
 barrier opens with a pulse and closes by itself once the loop is clear (OQ #4), or with a pulse on
 its lowering relay (close_coils). A close is refused while the loop is occupied, still settling,
-or unreadable: hard rule 3, checked here again after the orchestrator."""
+or unreadable: hard rule 3, checked here again after the orchestrator. Lanes on one loop input
+(IN and OUT under one portal) share one watcher, so both hear the same debounced loop."""
 
 import asyncio
 import logging
@@ -53,13 +54,15 @@ class LaneIo:
         self._barrier = "closed"
         self._unreadable = False  # the last read of the loop failed
         self._holds = False  # this lane raised the barriers and has not let them go yet
-        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (start_lanes)
+        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (wire)
+        self.loop_peers: list[LaneIo] = []  # lanes whose loop this one watches for them (wire)
+        self._follows = False  # another lane watches this one's loop input
 
     async def run(self) -> None:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""
         with self._bus.subscribe(self._lane.id, BARRIER_CMD) as commands:
             async with asyncio.TaskGroup() as tasks:
-                if self._watch_loop:
+                if self._watch_loop and not self._follows:
                     tasks.create_task(self._watch())
                 async for cmd in commands:
                     if cmd.action == "open":
@@ -133,7 +136,8 @@ class LaneIo:
                     message=f"io module {self._lane.io.module} unreachable: loop unknown",
                     severity="critical",
                 )
-                self._bus.publish(self._lane.id, ALERT, alert)
+                for io in (self, *self.loop_peers):
+                    self._bus.publish(io._lane.id, ALERT, alert)
             self._unreadable = True
             return None
         self._unreadable = False
@@ -153,9 +157,29 @@ class LaneIo:
             await self._clock.sleep(POLL_S)
 
     def _loop_is(self, occupied: bool, now: datetime) -> None:
-        self._occupied = occupied
         state: Literal["occupied", "clear"] = "occupied" if occupied else "clear"
-        self._bus.publish(self._lane.id, LOOP, LoopState(ts=now, state=state))
-        if not occupied and self._barrier == "open":
-            self._holds = False
-            self._state("closed")  # it closes by itself once the loop is clear (§3.4, OQ #4)
+        for io in (self, *self.loop_peers):
+            io._occupied = occupied
+            self._bus.publish(io._lane.id, LOOP, LoopState(ts=now, state=state))
+            if not occupied and io._barrier == "open":
+                io._holds = False
+                io._state("closed")  # it closes by itself once the loop is clear (§3.4, OQ #4)
+
+
+def wire(ios: list[LaneIo]) -> None:
+    """Tell lanes on one portal about each other (close() checks them), and let the first lane
+    on a loop input watch it for the others (config allows both only on a shared portal)."""
+    portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
+    loops: dict[tuple[str, int], list[LaneIo]] = {}
+    for io in ios:
+        b = io._lane.io
+        portals.setdefault((b.module, tuple(b.barrier_coils)), []).append(io)
+        if io._watch_loop:
+            loops.setdefault((b.module, b.loop_input), []).append(io)
+    for members in portals.values():
+        for io in members:
+            io.sharing = [o for o in members if o is not io]
+    for first, *rest in loops.values():
+        first.loop_peers = rest
+        for io in rest:
+            io._follows = True
