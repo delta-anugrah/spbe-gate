@@ -273,7 +273,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 1 menit; PIN benar menghapus hitungan kodenya.
-- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
+- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode boleh diketik: huruf/angka/`-`, 2-20, unik termasuk akun nonaktif, 409 `STAFF_CODE_TAKEN`; kosong: otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
   Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
   `ROLE_NOT_ALLOWED` saat memberi role, `STAFF_ABOVE_YOU` saat PIN atau nonaktif); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,

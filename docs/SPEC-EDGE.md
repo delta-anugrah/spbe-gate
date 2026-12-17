@@ -397,7 +397,8 @@ service `SupplementaryGroups=audio` (installer).
 ### 4.6 SOP-OPS-002 (migrasi 0016, `docs/FLOW-GATE.md` Alur SOP)
 
 Saklar `manager_hold`, `facility_check`, `crew_check`, `sop_exit`, `gi_cloud` (Setelan Gate, mati bawaan) dibaca saat
-kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama `FACILITY_WAIT`.
+kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama skid tank di lajur IN belum lewat langkah fasilitas (HOLD
+`FACILITY_WAIT` atau checklist berjalan), bukan hanya saat HOLD.
 
 - IN: skid tank dengan `facility_check` dan fasilitas belum siap: HOLD `FACILITY_WAIT` (lanjut ke OPENING begitu siap,
   atau Manager mengizinkan). Wajah cocok dengan kru di luar `crew_vehicle_links` truk itu (truk punya link) dan
@@ -410,6 +411,12 @@ kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama `FACILIT
   dan pada `POST /lanes/{lane}/refresh`.
 - Snapshot lajur: `sop`, `manager_hold`, `facility_ready`, `checklist [{key, mark ok|manual|wait|fail|override, by}]`
   (`edge/spbe_edge/orchestrator/checklist.py`). BARRIER `gate_events` membawa `basis` AUTO/OVERRIDE/MANUAL.
+  Baris `facility` langsung ok begitu Manager menandai fasilitas siap, di langkah apa pun. `loop_sensor` (bool): modul IO
+  lajur punya input loop; tanpa itu tablet menampilkan tombol Selesai di lajur IN saat PASSING (`/lanes/{lane}/leave`).
+- Web `GET /api/sop/staff?role=` (fitur `gate`, Lihat): `role` Manager SPBE, Kepala Regu atau Petugas Administrasi;
+  petugas aktif pemegang role itu (sendiri atau tambahan), hanya `code`, `name`, `role`, tidak pernah PIN; pengisi kode
+  atasan di tablet. PIN atasan salah di `/api/sop/*` dijawab 403 `WRONG_PIN` (bukan 401 seperti /auth/login), supaya
+  tablet tidak mengira sesinya habis lalu logout; batas salah PIN sama.
 - Bon 80 mm (`edge/spbe_edge/receipt.py`, ESC/POS, 48 kolom, ASCII): `GET /receipts/{visit}` `{lines}`, `POST /receipts/{visit}/print`
   ke `/dev/usb/lp*` (`edge/spbe_edge/devices/printer.py`, sim di tes), 503 `NO_PRINTER` bila tidak ada.
 
