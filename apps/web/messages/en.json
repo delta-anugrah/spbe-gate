@@ -392,6 +392,14 @@
       "label": "Barrier voice",
       "hint": "Plays \"Gate open\" / \"Gate closed\" when the barrier opens and closes."
     },
+    "voice_apd": {
+      "label": "PPE voice",
+      "hint": "Plays \"PPE complete\" when the checklist is saved with PPE ticked."
+    },
+    "voice_facility": {
+      "label": "Facility voice",
+      "hint": "Plays \"Unloading facility ready\" for a skid tank once its unloading facility is ready."
+    },
     "note": "Changes apply to the next vehicle that reaches the gate.",
     "save": "Save",
     "saving": "Saving…",
@@ -419,7 +427,28 @@
       "gate": "Gate speaker (mini PC)",
       "both": "Both",
       "save": "Save audio output",
-      "saved": "Audio output saved"
+      "saved": "Audio output saved",
+      "clip": "Voice clip to test",
+      "clips": {
+        "rfid_valid": "RFID valid",
+        "rfid_tidak_valid": "RFID not valid",
+        "plat_valid": "Plate valid",
+        "plat_tidak_terbaca": "Plate not read",
+        "dokumen_valid": "Document valid",
+        "dokumen_tidak_valid": "Document not valid",
+        "wajah_valid": "Face valid",
+        "wajah_tidak_terdaftar": "Face not registered",
+        "gerbang_terbuka": "Gate opened",
+        "gerbang_tertutup": "Gate closed",
+        "apd_lengkap": "PPE complete",
+        "fasilitas_bongkar_siap": "Unloading facility ready"
+      },
+      "test": "Test audio",
+      "tested": {
+        "tablet": "Clip played on this tablet",
+        "gate": "Clip sent to the gate speaker",
+        "both": "Clip played on this tablet and sent to the gate speaker"
+      }
     },
     "sop": {
       "title": "SOP-OPS-002",
@@ -644,6 +673,8 @@
     "NO_RELAY": "This lane uses a simulated IO module: no relay",
     "NO_CLOSE_RELAY": "This lane has no lower relay",
     "RELAY_FAILED": "The barrier is not responding. Try again.",
+    "SPEAKER_OFF": "The gate speaker is not turned on in the mini PC's config",
+    "AUDIO_FAILED": "This device can't play the sound",
     "MANAGER_ONLY": "Only the Manager SPBE may decide.",
     "VERIFY_FIRST": "The Kepala Regu must verify first.",
     "COUNT_FIRST": "Count the cylinders first.",

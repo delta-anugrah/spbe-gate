@@ -21,6 +21,8 @@ export const SWITCHES = [
   "voice_doc",
   "voice_face",
   "voice_gate",
+  "voice_apd",
+  "voice_facility",
   // SOP-OPS-002 (migration 0016), each off until the Developer switches it on
   "manager_hold",
   "facility_check",
@@ -41,6 +43,8 @@ export const switchesIn = z.object({
   voice_doc: z.boolean(),
   voice_face: z.boolean(),
   voice_gate: z.boolean(),
+  voice_apd: z.boolean(),
+  voice_facility: z.boolean(),
   manager_hold: z.boolean(),
   facility_check: z.boolean(),
   crew_check: z.boolean(),

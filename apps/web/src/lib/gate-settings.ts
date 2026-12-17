@@ -16,6 +16,8 @@ export type GateSwitches = Record<
   | "voice_doc"
   | "voice_face"
   | "voice_gate"
+  | "voice_apd"
+  | "voice_facility"
   | SopSwitch,
   boolean
 >;

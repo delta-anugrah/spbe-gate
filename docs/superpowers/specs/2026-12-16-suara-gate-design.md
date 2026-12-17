@@ -10,22 +10,38 @@ waits for a clip.
 
 ## Goals
 
-- 10 clips (Abel's own files, edge-tts voice id-ID-ArdiNeural, used as they are for now):
-  `rfid_valid`, `rfid_tidak_valid`, `plat_valid`, `plat_tidak_terbaca`, `dokumen_valid`, `dokumen_tidak_valid`,
-  `wajah_valid`, `wajah_tidak_terdaftar`, `gerbang_terbuka`, `gerbang_tertutup`.
+- 12 clips (Abel's own files, edge-tts voice id-ID-ArdiNeural, used as they are for now; the last two added
+  2026-12-17, see the addendum): `rfid_valid`, `rfid_tidak_valid`, `plat_valid`, `plat_tidak_terbaca`,
+  `dokumen_valid`, `dokumen_tidak_valid`, `wajah_valid`, `wajah_tidak_terdaftar`, `gerbang_terbuka`,
+  `gerbang_tertutup`, `apd_lengkap`, `fasilitas_bongkar_siap`.
   - Tablet copy: `apps/web/public/suara/<clip>.mp3`.
   - Mini PC copy: `edge/spbe_edge/assets/suara/<clip>.wav` (mono, 22.05 kHz, 16-bit, for `aplay`).
-- Setelan Gate: five switches, default on, each covers its step's pass and fail clip:
-  `voice_rfid`, `voice_plate`, `voice_doc`, `voice_face`, `voice_gate`.
+- Setelan Gate: seven switches, default on, each covers its step's pass and fail clip:
+  `voice_rfid`, `voice_plate`, `voice_doc`, `voice_face`, `voice_gate`, and (0017) `voice_apd`,
+  `voice_facility`.
 - Setelan Gate: audio output `audio_output` = `tablet` | `gate` | `both`, default `tablet`.
   `gate` = a speaker on the mini PC (USB audio, ALSA `aplay`); the tablet can't pick its own speaker
   (Chrome Android has no setSinkId; Android routes to a paired Bluetooth speaker by itself).
+
+### Addendum 2026-12-17 (Abel): two more clips, two more switches
+
+- Clips `apd_lengkap` and `fasilitas_bongkar_siap` (12 clips in all; same tablet and mini PC copies).
+- Switches `voice_apd` and `voice_facility`, default on (migration `0017`, since 0016 was taken by the SOP flow).
+- `apd_lengkap`: lane IN, said when the gate keeper's checklist is saved with `apd_ok` true (also when the seal
+  then fails: the APD's own result; `apd_ok` false says nothing). Lane OUT has no checklist.
+- `fasilitas_bongkar_siap`: a skid tank (flow RECEIVING) with `facility_check` on, when the facility is known
+  ready: ready when the checklist passes, or the Manager marks it ready during the `FACILITY_WAIT` hold
+  (`facility()` to OPENING). Not for other flows or with the check off; an override allow out of the wait says nothing.
+- Order of a passing checklist: `apd_lengkap`, `fasilitas_bongkar_siap`, `gerbang_terbuka`. Once per attempt, like
+  every success clip; a refused checklist (422 `NOTES_REQUIRED`) says nothing.
+- "Tes suara" button (panel audio output, Developer only): plays one chosen clip to the output in the dropdown, saved
+  or not; the gate speaker through `POST /speaker/test {clip}` (204 queued, 422 `UNKNOWN_CLIP`, 409 `SPEAKER_OFF`).
 
 ## Non-goals
 
 - No speech synthesis in the browser, no online TTS at run time.
 - No per-tablet output choice. No volume setting (the device's own volume).
-- No new clips beyond the ten.
+- No new clips beyond the twelve.
 
 ## Anti-goals (a failure even if it "works")
 
@@ -43,7 +59,7 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
 
 1. **Edge events** (`edge/spbe_edge/orchestrator/`): at each transition the lane appends
    `{seq, clip}` to a per-lane event list in the snapshot field `voice` (attempt-scoped: `attempt_id` + `seq`,
-   `seq` increasing per lane, list capped at the last ~20). Filtered by the five switches at emit time.
+   `seq` increasing per lane, list capped at the last ~20). Filtered by the seven switches at emit time.
    Mapping:
    - leaving IDENTIFYING with the vehicle identified and no RFID/plate hold or flag → `rfid_valid`, then
      `plat_valid`;
@@ -51,6 +67,8 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
      mismatch → `plat_tidak_terbaca`. (RFID clips under `voice_rfid`, plate clips under `voice_plate`.)
    - document accepted → `dokumen_valid`; a `DOC_*` hold → `dokumen_tidak_valid` (none when `doc_check` off).
    - face MATCH (crew set) → `wajah_valid`; face hold / warn-mode no match → `wajah_tidak_terdaftar`.
+   - checklist saved with `apd_ok` true → `apd_lengkap`; a skid tank with the facility ready →
+     `fasilitas_bongkar_siap` (addendum).
    - barrier opened (IN: OpenGate → PASSING; OUT: its own open) → `gerbang_terbuka`; barrier back closed /
      lane back to IDLE after passing → `gerbang_tertutup`.
    - Nothing repeats on its own: a poll, a re-applied event or a repeated ANPR read never says a clip again.
@@ -62,7 +80,7 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
      lanes. On an epoch change the tablet resets its per-lane last seq and plays the events in the new list.
 2. **Gate speaker** (`edge/spbe_edge/devices/speaker.py`): when `audio_output` is `gate` or `both`, the
    controller hands each emitted clip to a speaker with one background worker and a bounded queue of 8
-   (drop the oldest when full; skip clips queued over 15 s), `aplay -q -D <device> <wav>` with a 10 s
+   (drop the oldest when full; skip clips queued over 20 s), `aplay -q -D <device> <wav>` with a 10 s
    timeout; a killed aplay (timeout or the edge stopping) is waited for at most 2 s. Device from edge config
    (the `device` key under `speaker`, e.g. `plughw:CARD=Device`; empty = default; a `sim` driver logs each
    clip as a WARNING, `off` plays nothing and warns once a minute when the output asks for the gate). Any
@@ -71,7 +89,7 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
    played (the highest `seq` seen per lane, reset on a `voice_epoch` change), only when `audio_output` is
    `tablet` or `both`. On first snapshot after
    mount (and after a lane switch) every event already present is marked played, so nothing old replays. One
-   `HTMLAudioElement` queue (at most 8), one clip at a time, clips queued over 15 s dropped. If `play()`
+   `HTMLAudioElement` queue (at most 8), one clip at a time, clips queued over 20 s dropped. If `play()`
    rejects with NotAllowedError, show an "Aktifkan suara" button; one tap unlocks and the queue goes on.
 4. **Settings**: migration `0015` widens `ck_gate_settings_key` with the five keys and seeds them `true`
    (like 0007 + 0009), and stores `audio_output` (own small table or row, like `barrier_rules`, default

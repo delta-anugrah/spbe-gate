@@ -116,6 +116,8 @@ VOICE_SWITCH = {
     "dokumen": "voice_doc",
     "wajah": "voice_face",
     "gerbang": "voice_gate",
+    "apd": "voice_apd",
+    "fasilitas": "voice_facility",
 }
 log = logging.getLogger(__name__)
 Event = Callable[[LaneIn, datetime], list[Effect]]

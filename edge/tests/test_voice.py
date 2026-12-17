@@ -10,10 +10,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
+import httpx
 import pytest
+from helpers import ListSource, Scripted
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_api_lanes import (  # noqa: F401 (fixture)
     CFG,
+    SCRIPT,
     SEED_DAY,
     SKID_TAG,
     Gate,
@@ -24,13 +27,23 @@ from test_api_lanes import (  # noqa: F401 (fixture)
 from test_lane_in import AMT, SKID, SPA, at, identified, lane
 from test_lane_out import UNLOADED
 from test_lane_out import lane as lane_out
+from test_lane_sop import AMT as SOP_AMT
+from test_lane_sop import ON as SOP_ON
+from test_lane_sop import SKID as SOP_SKID
+from test_lane_sop import SOP, TRUCK
+from test_lane_sop import at as sop_at
+from test_lane_sop import identified as sop_identified
+from test_lane_sop import state as sop_state
 
 from spbe_edge.api import lanes as lanes_api
+from spbe_edge.api.app import create_app
+from spbe_edge.api.deps import Services
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
 from spbe_edge.config import SpeakerConfig
 from spbe_edge.db import models as m
 from spbe_edge.devices import speaker as speaker_mod
+from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.orchestrator.controller import (
     RETRY_DOC,
@@ -38,7 +51,7 @@ from spbe_edge.orchestrator.controller import (
     RETRY_IDENTITY,
     LaneController,
 )
-from spbe_edge.orchestrator.lane_in import Effect, Say
+from spbe_edge.orchestrator.lane_in import Effect, LaneIn, Rules, Say, State, VehicleRef
 from spbe_edge.topics import FaceResult
 from spbe_edge.vision.anpr.plate_rules import normalize
 
@@ -64,6 +77,7 @@ def test_a_clean_pass_says_every_step_valid_then_the_gate() -> None:
         "plat_valid",
         "dokumen_valid",
         "wajah_valid",
+        "apd_lengkap",
         "gerbang_terbuka",
         "gerbang_tertutup",
     ]
@@ -151,6 +165,70 @@ def test_lane_out_says_the_identity_and_the_gate() -> None:
     ]
 
 
+def at_checklist(rules: Rules, vehicle: VehicleRef, facility_ready: bool = True) -> LaneIn:
+    g = LaneIn(rules)
+    g.facility_ready = facility_ready
+    sop_identified(g, vehicle)
+    g.face(sop_at(1), "MATCH", SOP_AMT)
+    assert sop_state(g) is State.CHECKLIST
+    return g
+
+
+def test_apd_is_said_when_the_checklist_passes_it_and_before_the_gate_opens() -> None:
+    g = at_checklist(SOP, SOP_SKID)
+    passed = g.checklist(sop_at(2), apd_ok=True, seal_ok=None, qty_ok=None)
+    opened = g.opened(sop_at(3), uuid.uuid4())
+
+    assert said(passed, opened) == ["apd_lengkap", "gerbang_terbuka"]
+
+
+def test_a_failed_apd_says_nothing_and_a_failed_seal_still_says_the_apd_was_complete() -> None:
+    bad_apd = at_checklist(SOP, SOP_SKID)
+    nothing = bad_apd.checklist(sop_at(2), apd_ok=False, seal_ok=None, qty_ok=None)
+    bad_seal = at_checklist(replace(SOP, cargo_check=True), SOP_SKID)
+    apd_only = bad_seal.checklist(sop_at(2), apd_ok=True, seal_ok=False, qty_ok=None)
+
+    assert (said(nothing), sop_state(bad_apd)) == ([], State.REJECTED)
+    assert (said(apd_only), sop_state(bad_seal)) == (["apd_lengkap"], State.REJECTED)
+
+
+def test_the_facility_is_said_when_it_is_ready_at_the_checklist_between_apd_and_gate() -> None:
+    g = at_checklist(SOP_ON, SOP_SKID)  # facility_check on, the Manager's switch ready
+    passed = g.checklist(sop_at(2), apd_ok=True, seal_ok=None, qty_ok=None)
+    opened = g.opened(sop_at(3), uuid.uuid4())
+
+    assert said(passed, opened) == ["apd_lengkap", "fasilitas_bongkar_siap", "gerbang_terbuka"]
+
+
+def test_the_facility_is_said_once_when_the_manager_marks_it_ready_during_the_wait() -> None:
+    g = at_checklist(SOP_ON, SOP_SKID, facility_ready=False)
+    waiting = g.checklist(sop_at(2), apd_ok=True, seal_ok=None, qty_ok=None)
+    still = g.facility(sop_at(3), ready=False)
+    ready = g.facility(sop_at(4), ready=True)
+    opened = g.opened(sop_at(5), uuid.uuid4())
+    polled = g.facility(sop_at(6), ready=True)  # the lane looks again: nothing left to say
+
+    assert (g.hold, sop_state(g)) == (None, State.PASSING)
+    assert said(waiting) == ["apd_lengkap"] and said(still) == []  # waiting says no facility clip
+    assert said(ready, opened) == ["fasilitas_bongkar_siap", "gerbang_terbuka"]
+    assert said(polled) == []
+
+
+def test_an_allow_from_the_facility_wait_says_nothing_about_the_facility() -> None:
+    g = at_checklist(SOP_ON, SOP_SKID, facility_ready=False)
+    g.checklist(sop_at(2), apd_ok=True, seal_ok=None, qty_ok=None)
+    allowed = g.override(sop_at(3), "allow", "fasilitas dicek manual")
+
+    assert said(allowed) == [] and sop_state(g) is State.OPENING
+
+
+def test_no_facility_clip_for_an_agent_truck_or_with_the_check_off() -> None:
+    for rules, vehicle in ((SOP_ON, TRUCK), (SOP, SOP_SKID)):
+        g = at_checklist(rules, vehicle, facility_ready=False)
+        passed = g.checklist(sop_at(2), apd_ok=True, seal_ok=None, qty_ok=None)
+        assert said(passed) == ["apd_lengkap"] and sop_state(g) is State.OPENING
+
+
 # --- once per attempt, behind its switch, to the right player (the controller) -------------------
 
 
@@ -211,6 +289,24 @@ def test_a_switch_off_says_nothing_of_its_step() -> None:
         c._speak(attempt, clip)
 
     assert [v.clip for v in c.snapshot().voice] == ["plat_valid", "dokumen_valid"]
+
+
+def test_the_apd_and_facility_switches_silence_only_their_own_clip() -> None:
+    attempt = uuid.uuid4()
+    for off, kept in (
+        ("voice_apd", ["fasilitas_bongkar_siap", "gerbang_terbuka"]),
+        ("voice_facility", ["apd_lengkap", "gerbang_terbuka"]),
+    ):
+        c = controller()
+        c._voice_on = {"voice_apd": off != "voice_apd", "voice_facility": off != "voice_facility"}
+        for clip in ["apd_lengkap", "fasilitas_bongkar_siap", "gerbang_terbuka"]:
+            c._speak(attempt, clip)
+        assert [v.clip for v in c.snapshot().voice] == kept
+
+    unread = controller()  # no switches read yet (or a key missing): on
+    for clip in ["apd_lengkap", "apd_lengkap", "fasilitas_bongkar_siap"]:  # once per attempt
+        unread._speak(attempt, clip)
+    assert [v.clip for v in unread.snapshot().voice] == ["apd_lengkap", "fasilitas_bongkar_siap"]
 
 
 def test_the_voice_epoch_is_one_id_per_edge_process() -> None:
@@ -341,6 +437,7 @@ async def test_a_pass_through_the_api_shows_its_clips_and_plays_them_at_the_gate
         "plat_valid",
         "dokumen_valid",
         "wajah_valid",
+        "apd_lengkap",
         "gerbang_terbuka",
         "gerbang_tertutup",
     ]
@@ -349,6 +446,85 @@ async def test_a_pass_through_the_api_shows_its_clips_and_plays_them_at_the_gate
     assert idle["audio_output"] == "both" and speaker.clips == clips
     assert {v["attempt_id"] for v in idle["voice"]} == {idle["voice"][0]["attempt_id"]}
     assert again["voice"] == idle["voice"] and speaker.clips == clips  # a poll says nothing new
+
+
+def heard(snapshot: dict[str, Any]) -> list[str]:
+    return [v["clip"] for v in snapshot["voice"]]
+
+
+async def test_a_refused_checklist_says_nothing_and_the_saved_one_says_the_apd_once(
+    gate: Gate,  # noqa: F811 (the fixture)
+) -> None:
+    await gate.post("arrive")  # no crew enrolled: warn mode flags it, so the opening needs a note
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    refused = await gate.http.post(
+        "/api/lanes/IN-1/checklist", json={"apd_ok": True, "seal_ok": True}
+    )
+    waiting = (await gate.http.get("/api/lanes/IN-1")).json()
+    saved = await gate.post(
+        "checklist", {"apd_ok": True, "seal_ok": True, "notes": "awak belum rekam wajah"}
+    )
+    polled = (await gate.http.get("/api/lanes/IN-1")).json()
+
+    assert refused.status_code == 422 and "apd_lengkap" not in heard(waiting)
+    assert heard(saved)[-2:] == ["apd_lengkap", "gerbang_terbuka"] and heard(saved).count(
+        "apd_lengkap"
+    ) == 1
+    assert heard(polled) == heard(saved)
+
+
+async def test_a_failed_apd_through_the_api_says_nothing(
+    gate: Gate,  # noqa: F811 (the fixture)
+) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    rejected = await gate.post("checklist", {"apd_ok": False, "seal_ok": True})
+
+    assert rejected["state"] == "REJECTED"
+    assert not {"apd_lengkap", "fasilitas_bongkar_siap", "gerbang_terbuka"} & set(heard(rejected))
+
+
+@pytest.mark.parametrize("ready_first", [True, False])
+async def test_a_skid_tank_hears_the_facility_when_it_is_ready_in_either_path(
+    gate: Gate,  # noqa: F811 (the fixture)
+    db: async_sessionmaker[AsyncSession],
+    ready_first: bool,
+) -> None:
+    async with db() as s, s.begin():
+        await s.merge(m.GateSetting(key="facility_check", enabled=True))
+        await s.merge(m.GateSetting(key="facility_ready", enabled=ready_first))
+    await enroll(gate, "AMT-001")
+    gate.camera.play(faces(30))
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    await gate.until("CHECKLIST")
+    first = await gate.post("checklist", {"apd_ok": True, "seal_ok": True})
+    if not ready_first:  # the Manager's switch is off: a wait, with no facility clip yet
+        assert (first["state"], first["hold"]) == ("HOLD", "FACILITY_WAIT")
+        assert heard(first)[-1] == "apd_lengkap"
+        async with db() as s, s.begin():
+            await s.merge(m.GateSetting(key="facility_ready", enabled=True))
+        await gate.post("refresh")
+        first = await gate.until("PASSING")
+
+    assert first["state"] == "PASSING"
+    assert heard(first) == [
+        "rfid_valid",
+        "plat_valid",
+        "dokumen_valid",
+        "wajah_valid",
+        "apd_lengkap",
+        "fasilitas_bongkar_siap",
+        "gerbang_terbuka",
+    ]
 
 
 # --- the gate speaker ----------------------------------------------------------------------------
@@ -416,12 +592,12 @@ async def test_a_full_queue_drops_the_oldest_and_a_stale_clip_is_skipped(
     calls = aplay_fake(monkeypatch, [FakeProc() for _ in range(12)])
     t = [0.0]
     s = GateSpeaker(SpeakerConfig(driver="aplay"), now=lambda: t[0])
-    s.say("gerbang_terbuka")  # queued at 0, its turn 16 s later: stale
-    t[0] = 16.0
+    s.say("gerbang_terbuka")  # queued at 0, its turn 21 s later: stale
+    t[0] = 21.0
     await drain(s)
     stale = list(calls)
-    s.say("gerbang_tertutup")  # queued at 16, its turn 14 s later: still played
-    t[0] = 30.0
+    s.say("gerbang_tertutup")  # queued at 21, its turn 19 s later: still played
+    t[0] = 40.0
     await drain(s)
     late = [Path(c[-1]).stem for c in calls]
     calls.clear()
@@ -430,7 +606,7 @@ async def test_a_full_queue_drops_the_oldest_and_a_stale_clip_is_skipped(
         s.say(clip)  # 9 into a queue of 8: rfid_tidak_valid drops
     await drain(s)
 
-    assert speaker_mod.STALE_S == 15.0 and speaker_mod.QUEUE_MAX == 8
+    assert speaker_mod.STALE_S == 20.0 and speaker_mod.QUEUE_MAX == 8
     assert stale == [] and late == ["gerbang_tertutup"]
     assert [Path(c[-1]).stem for c in calls] == [
         *visit,
@@ -534,6 +710,42 @@ async def test_the_sim_driver_logs_each_clip_where_dev_sees_it(
     assert shown == [("WARNING", "speaker (sim): wajah_valid")]
 
 
+@pytest.mark.parametrize(
+    ("driver", "clip", "status", "logged"),
+    [
+        ("sim", "apd_lengkap", 204, ["speaker (sim): apd_lengkap"]),
+        ("sim", "../../etc/passwd", 422, []),
+        ("off", "rfid_valid", 409, []),
+    ],
+)
+async def test_tes_suara_queues_only_a_known_clip_on_a_speaker_that_is_on(
+    db: async_sessionmaker[AsyncSession],
+    face_key: bytes,
+    caplog: pytest.LogCaptureFixture,
+    driver: Any,
+    clip: str,
+    status: int,
+    logged: list[str],
+) -> None:
+    svc = Services(
+        cfg=CFG.model_copy(update={"speaker": SpeakerConfig(driver=driver)}),
+        sessions=db,
+        face=Scripted(SCRIPT).engine(),
+        cameras=CameraRegistry(lambda _cfg: ListSource([])),
+        face_key=face_key,
+    )
+    transport = httpx.ASGITransport(app=create_app(svc))
+    async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
+        r = await http.post("/api/speaker/test", json={"clip": clip})
+        await asyncio.sleep(0.05)  # the lanes' speaker task plays it
+    await lanes_api.stop_lanes(svc)
+
+    assert r.status_code == status, r.text
+    assert [x.getMessage() for x in caplog.records if x.name == speaker_mod.__name__] == logged
+    if status == 409:
+        assert r.json()["detail"]["reason"] == "SPEAKER_OFF"
+
+
 def test_every_clip_the_lanes_say_has_its_wav() -> None:
     clips = {
         "rfid_valid",
@@ -546,5 +758,7 @@ def test_every_clip_the_lanes_say_has_its_wav() -> None:
         "wajah_tidak_terdaftar",
         "gerbang_terbuka",
         "gerbang_tertutup",
+        "apd_lengkap",
+        "fasilitas_bongkar_siap",
     }
     assert clips == CLIP_FILES

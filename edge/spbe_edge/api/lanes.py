@@ -55,6 +55,7 @@ def start_lanes(svc: Services) -> None:
     if svc.lanes:
         return
     speaker = GateSpeaker(svc.cfg.speaker)  # one for every lane: its clips never overlap
+    svc.speakers.append(speaker)
     for lane in svc.cfg.lanes:
         svc.lanes[lane.id] = LaneController(
             lane, svc.cfg, svc.sessions, svc.bus, svc.clock, speaker
@@ -112,6 +113,7 @@ async def stop_lanes(svc: Services) -> None:
     await asyncio.gather(*svc.tasks, return_exceptions=True)
     svc.tasks.clear()
     svc.lanes.clear()
+    svc.speakers.clear()
     for module in svc.io.values():
         module.close()
     svc.io.clear()

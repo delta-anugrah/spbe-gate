@@ -326,9 +326,12 @@ speaker with `aplay` (docs/SPEC-EDGE.md §4.5). The installer installs `alsa-uti
 2. In `/etc/spbe-gate/config.yaml`: `speaker: { driver: aplay, device: "plughw:CARD=Device" }` (empty `device`:
    ALSA's default). A config written before this has no `speaker` line, which is `driver: off`: nothing plays at
    the gate until it is added.
-3. Test it: `sudo -u spbegate aplay -q -D plughw:CARD=Device /opt/spbe-gate/app/edge/spbe_edge/assets/suara/gerbang_terbuka.wav`,
-   then `sudo systemctl restart spbe-edge`. A failing aplay shows in `journalctl -u spbe-edge` (`speaker: ... not
-played`, at most once a minute); the gate itself never waits for it.
+3. `sudo systemctl restart spbe-edge`, then in Developer > Setelan Gate, panel "Keluaran suara", pick "Speaker gate"
+   and a clip and press "Tes suara" (it plays to the output picked, saved or not). Success means the clip is queued,
+   not heard, so listen at the gate. "Speaker gate belum diaktifkan di config mini PC": step 2 is missing or the edge
+   was not restarted. Nothing heard: `journalctl -u spbe-edge` (`speaker: ... not played`, at most once a minute), or
+   try aplay directly: `sudo -u spbegate aplay -q -D plughw:CARD=Device /opt/spbe-gate/app/edge/spbe_edge/assets/suara/gerbang_terbuka.wav`.
+   The gate itself never waits for the speaker.
 
 ## What it sets up
 

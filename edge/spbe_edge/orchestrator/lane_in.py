@@ -357,12 +357,15 @@ class LaneIn:
         LO for an agent truck."""
         if self.state is not State.CHECKLIST:
             return []
+        apd = [Say("apd_lengkap")] if apd_ok else []  # the APD's own result, whatever else failed
         if not self.checklist_opens(apd_ok=apd_ok, seal_ok=seal_ok, qty_ok=qty_ok):
             self.outcome = "REJECTED"
-            return self._go(now, State.REJECTED, "CHECKLIST_FAIL")
+            return [*apd, *self._go(now, State.REJECTED, "CHECKLIST_FAIL")]
         if self.waits_for_facility():
-            return self._stop(now, FACILITY_WAIT, State.OPENING)
-        return self._go(now, State.OPENING)
+            return [*apd, *self._stop(now, FACILITY_WAIT, State.OPENING)]
+        ready = self.flow == "RECEIVING" and self.rules.facility_check  # known ready: say so
+        facility = [Say("fasilitas_bongkar_siap")] if ready else []
+        return [*apd, *facility, *self._go(now, State.OPENING)]
 
     def waits_for_facility(self) -> bool:
         """A skid tank, with the facility check on, while the facility is not ready (6.1.5)."""
@@ -373,7 +376,7 @@ class LaneIn:
         self.facility_ready = ready
         if ready and self.state is State.HOLD and self.hold == FACILITY_WAIT:
             self.hold = self.resume = None
-            return self._go(now, State.OPENING, "FACILITY_READY")
+            return [Say("fasilitas_bongkar_siap"), *self._go(now, State.OPENING, "FACILITY_READY")]
         return []
 
     def checklist_opens(self, *, apd_ok: bool, seal_ok: bool | None, qty_ok: bool | None) -> bool:

@@ -13,9 +13,9 @@ from pathlib import Path
 from spbe_edge.config import SpeakerConfig
 
 CLIPS = Path(__file__).resolve().parent.parent / "assets" / "suara"
-# a fast visit says ~8 clips of ~2 s each: rfid, plat, dokumen, wajah, gerbang terbuka/tertutup
+# a fast visit says ~8 clips of ~2 s each: rfid, plat, dokumen, wajah, apd, fasilitas, gerbang
 QUEUE_MAX = 8  # full: the oldest clip drops
-STALE_S = 15.0  # a clip queued longer than this is about a moment already gone
+STALE_S = 20.0  # a clip queued longer than this is about a moment already gone
 PLAY_TIMEOUT_S = 10.0  # each clip is 2-3 s; a hung aplay is killed
 KILL_WAIT_S = 2.0  # a killed aplay that still does not exit is left to the OS
 LOG_EVERY_S = 60.0
@@ -30,7 +30,7 @@ class GateSpeaker:
         self._told_at: float | None = None
 
     def say(self, clip: str) -> None:
-        """Called only when Setelan Gate's audio output is gate or both."""
+        """For the lanes when Setelan Gate's audio output is gate or both, and for "Tes suara"."""
         if self._cfg.driver == "off":
             self._warn("speaker off in config but audio_output=gate/both: %s not played", clip)
             return
