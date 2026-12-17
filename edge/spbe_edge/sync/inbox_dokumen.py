@@ -21,8 +21,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db import models as m
+from spbe_edge.text import REASON_MIN  # same as the table's gate_reason check
 
-GATE_REASON_MIN = 10  # same as the table's gate_reason check
 log = logging.getLogger(__name__)
 KEEP = ("IN_USE", "CONSUMED")
 # the cloud's status rank (contract 4.8): never lowered, a higher one wins even on an older item
@@ -81,7 +81,7 @@ class Item(BaseModel):
     def _validity(self) -> "Item":
         if self.valid_to < self.valid_from:
             raise ValueError("valid_to before valid_from")
-        if self.source == "GATE" and len((self.reason or "").strip()) < GATE_REASON_MIN:
+        if self.source == "GATE" and len((self.reason or "").strip()) < REASON_MIN:
             raise ValueError("a GATE row needs a reason")
         return self
 

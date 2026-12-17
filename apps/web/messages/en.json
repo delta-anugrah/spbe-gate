@@ -194,9 +194,11 @@
   },
   "photo": {
     "take": "Take photo",
+    "takeMore": "Add photo",
     "retake": "Retake",
     "use": "Use this photo",
-    "remove": "Remove photo"
+    "remove": "Remove photo",
+    "full": "{max} photos taken, the most allowed."
   },
   "plateField": {
     "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
@@ -363,6 +365,10 @@
     "tag_check": {
       "label": "Block swapped RFID tags",
       "hint": "When the RFID tag belongs to another vehicle than the plate read, the vehicle is held first (it can be allowed with a reason). Off: the vehicle goes on with a flag only."
+    },
+    "exit_plate_check": {
+      "label": "Check the plate at the exit gate",
+      "hint": "The exit gate reads the plate too, and it must match the RFID tag. Off: the exit gate needs the RFID tag alone (at once, without waiting for the plate); without a tag the vehicle is held first, the gate keeper types the plate or allows it with a reason."
     },
     "live_gate": {
       "label": "Gate devices installed",
@@ -614,7 +620,7 @@
     "DOCUMENT_CANCELLED": "The document has been cancelled",
     "DOCUMENT_CLOUD_CANCEL": "A document from Pertamina can only be cancelled in the BPT Auto cloud.",
     "REASON_REQUIRED": "Fill in the reason first",
-    "REASON_UNCLEAR": "The reason is unclear: write at least 10 letters in real words",
+    "REASON_UNCLEAR": "The reason is unclear: write at least 2 different letters",
     "NO_CHANGE": "Nothing was changed",
     "ACTION_NEEDS_VIEW": "Give the View right before this action",
     "BAD_TYPE": "Choose the document type: SPA or LO",
@@ -655,6 +661,7 @@
     "ROLE_LOCKED": "The Developer's rights cannot be changed.",
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
+    "ACTOR_NOT_ALLOWED": "This code may not do this. Who may: {roles}. Contact the {roles}.",
     "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
@@ -1011,6 +1018,11 @@
     "subtitle": "Every vehicle through the gates",
     "summary": "{visits} visits · {inside} inside · {done} done",
     "day": "Date",
+    "order": "Order",
+    "orderLabel": {
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
     "reload": "Reload",
     "empty": "No visits on this date yet.",
     "attemptsTitle": "Did not get in or out",
@@ -1164,7 +1176,7 @@
     "photoPlate": "Plate photo",
     "photoFace": "Face photo",
     "idChecks": "Identification",
-    "idCount": "{n}/2",
+    "idCount": "{n}/{total}",
     "idCheck": {
       "rfid": "RFID",
       "plate": "Plate camera"
@@ -1204,11 +1216,13 @@
       "PASSING": "Checklist and barrier",
       "VISIT_CHECK": "Entry record check",
       "EXIT_CHECK": "Unloading, QC, amount",
+      "IDENTIFYING_RFID": "Vehicle RFID tag",
       "PASSING_OUT": "Barrier opens"
     },
     "state": {
       "IDLE": "Waiting for a vehicle",
       "IDENTIFYING": "Identifying the vehicle from its RFID tag and plate",
+      "IDENTIFYING_RFID": "Identifying the vehicle from its RFID tag",
       "DOC_CHECK": "Looking for the vehicle's SPA/LO",
       "FACE_CHECK": "Face check: ask the crew to look at the camera",
       "CHECKLIST": "Gate keeper's checklist",
@@ -1226,7 +1240,7 @@
     "rejectTitle": "Reject the vehicle?",
     "decideMessage": "{hold}. The reason goes into the logbook.",
     "reason": "Reason",
-    "reasonPlaceholder": "Reason, at least 10 characters",
+    "reasonPlaceholder": "Reason, at least 2 characters",
     "allow": "Allow",
     "reject": "Reject",
     "retryFace": "Check the face again",
@@ -1497,6 +1511,7 @@
     "pickTitle": "Pick the staff member",
     "pickSearch": "Search by name or code",
     "pickNone": "No staff member matches",
+    "pickEmpty": "No staff member holds the {role} role yet. Add one on the Staff page, or type the code.",
     "stepName": {
       "identity": "Identity (RFID and plate)",
       "document": "SPA/LO document",
@@ -1534,9 +1549,9 @@
       "number": "BAST number",
       "finished": "Unloading finished",
       "kg": "Amount (kg)",
-      "photo": "BAST photo",
+      "photo": "BAST photos (one per page)",
       "signers": "Signed by",
-      "reason": "Why no photo (at least 10 letters)"
+      "reason": "Why no photo (at least 2 letters)"
     },
     "bastManualHint": "No photo: enter who signed and why. Recorded as manual.",
     "verify": "Kepala Regu verification",

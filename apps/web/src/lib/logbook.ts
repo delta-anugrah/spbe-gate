@@ -23,6 +23,10 @@ export type LogAttempt = {
   vehicle_type: string | null;
 };
 
+/** How the Logbook lists a day: newest pass first (the default) or oldest first. */
+export const LOG_ORDERS = ["newest", "oldest"] as const;
+export type LogOrder = (typeof LOG_ORDERS)[number];
+
 /** The Logbook of a day: its visits, and apart the passes that became no visit. */
 export type Logbook = { visits: LogVisit[]; attempts: LogAttempt[] };
 

@@ -355,17 +355,17 @@ async def test_a_failed_checklist_keeps_the_gate_shut(gate: Gate) -> None:
 async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
     lanes = (await gate.http.get("/api/lanes")).json()
     short = await gate.http.post(
-        "/api/lanes/IN-1/override", json={"action": "reject", "reason": "no"}
+        "/api/lanes/IN-1/override", json={"action": "reject", "reason": "x"}
     )
     idle = await gate.http.post(
-        "/api/lanes/IN-1/override", json={"action": "reject", "reason": "tidak ada apa-apa"}
+        "/api/lanes/IN-1/override", json={"action": "reject", "reason": "ok"}
     )
     checklist = await gate.http.post("/api/lanes/IN-1/checklist", json={"apd_ok": True})
     unknown = await gate.http.get("/api/lanes/XX-9")
     no_preview = await gate.http.get("/api/lanes/XX-9/plate.mjpg")
 
     assert [(lane["id"], lane["direction"]) for lane in lanes] == [("IN-1", "IN"), ("OUT-1", "OUT")]
-    assert short.status_code == 422  # an override says why, in at least 10 characters
+    assert short.status_code == 422  # an override says why, in at least 2 characters
     assert (idle.status_code, idle.json()["detail"]["reason"]) == (409, "NOT_IN_HOLD")
     assert (checklist.status_code, checklist.json()["detail"]["reason"]) == (
         409,
@@ -556,7 +556,7 @@ async def test_a_tag_of_a_truck_still_inside_shows_it_and_a_cancel_lets_it_in_ag
     refused = await gate.http.post(url, json={"visit_id": vid, "reason": "uji ulang tag"})
 
     shown = await gate.post("rfid", {"epc": TRUCK_TAG})  # its visit is open: no pass starts
-    short = await gate.http.post(url, json={"visit_id": vid, "reason": "uji"})
+    short = await gate.http.post(url, json={"visit_id": vid, "reason": "u"})  # under 2
     other = await gate.http.post(
         url, json={"visit_id": str(uuid.uuid4()), "reason": "uji ulang tag"}
     )

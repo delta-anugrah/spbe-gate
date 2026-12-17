@@ -194,9 +194,11 @@
   },
   "photo": {
     "take": "Ambil foto",
+    "takeMore": "Tambah foto",
     "retake": "Ulangi",
     "use": "Pakai foto ini",
-    "remove": "Hapus foto"
+    "remove": "Hapus foto",
+    "full": "Sudah {max} foto, paling banyak {max}."
   },
   "plateField": {
     "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
@@ -363,6 +365,10 @@
     "tag_check": {
       "label": "Blokir tukar tag RFID",
       "hint": "Kalau tag RFID milik kendaraan lain dari plat yang terbaca, kendaraan ditahan dulu (bisa diizinkan dengan alasan). Mati: kendaraan tetap lanjut dan hanya diberi tanda."
+    },
+    "exit_plate_check": {
+      "label": "Cek plat di gate keluar",
+      "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (langsung, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
     },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
@@ -614,7 +620,7 @@
     "DOCUMENT_CANCELLED": "Dokumen sudah dibatalkan",
     "DOCUMENT_CLOUD_CANCEL": "Dokumen dari Pertamina hanya bisa dibatalkan di BPT Auto cloud.",
     "REASON_REQUIRED": "Isi alasan dulu",
-    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 10 huruf dengan kata yang bermakna",
+    "REASON_UNCLEAR": "Alasan kurang jelas: tulis minimal 2 huruf yang berbeda",
     "NO_CHANGE": "Tidak ada yang diubah",
     "ACTION_NEEDS_VIEW": "Beri hak Lihat dulu sebelum aksi ini",
     "BAD_TYPE": "Pilih jenis dokumen: SPA atau LO",
@@ -655,6 +661,7 @@
     "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
     "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain.",
     "ROLE_NOT_ALLOWED": "Role ini punya hak lebih besar dari Anda. Pilih role lain.",
+    "ACTOR_NOT_ALLOWED": "Kode ini tidak berhak melakukan ini. Yang boleh: {roles}. Hubungi {roles}.",
     "STAFF_ABOVE_YOU": "Akun ini punya hak lebih besar dari Anda.",
     "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
     "ROLE_UNKNOWN": "Role tidak dikenal. Pilih role dari daftar.",
@@ -1011,6 +1018,11 @@
     "subtitle": "Semua kendaraan yang lewat gate",
     "summary": "{visits} kunjungan · {inside} di dalam · {done} selesai",
     "day": "Tanggal",
+    "order": "Urutan",
+    "orderLabel": {
+      "newest": "Terbaru",
+      "oldest": "Terlama"
+    },
     "reload": "Muat ulang",
     "empty": "Belum ada kunjungan di tanggal ini.",
     "attemptsTitle": "Tidak jadi masuk atau keluar",
@@ -1164,7 +1176,7 @@
     "photoPlate": "Foto plat",
     "photoFace": "Foto wajah",
     "idChecks": "Hasil identifikasi",
-    "idCount": "{n}/2",
+    "idCount": "{n}/{total}",
     "idCheck": {
       "rfid": "RFID",
       "plate": "Kamera plat"
@@ -1204,11 +1216,13 @@
       "PASSING": "Checklist dan palang",
       "VISIT_CHECK": "Cek data masuk",
       "EXIT_CHECK": "Bongkar, QC, jumlah",
+      "IDENTIFYING_RFID": "Tag RFID kendaraan",
       "PASSING_OUT": "Palang buka"
     },
     "state": {
       "IDLE": "Menunggu kendaraan",
       "IDENTIFYING": "Mengenali kendaraan dari tag RFID dan plat",
+      "IDENTIFYING_RFID": "Mengenali kendaraan dari tag RFID",
       "DOC_CHECK": "Mencari SPA/LO kendaraan",
       "FACE_CHECK": "Cek wajah: minta awak melihat ke kamera",
       "CHECKLIST": "Checklist gate keeper",
@@ -1226,7 +1240,7 @@
     "rejectTitle": "Tolak kendaraan?",
     "decideMessage": "{hold}. Alasannya dicatat di logbook.",
     "reason": "Alasan",
-    "reasonPlaceholder": "Alasan, minimal 10 huruf",
+    "reasonPlaceholder": "Alasan, minimal 2 huruf",
     "allow": "Izinkan",
     "reject": "Tolak",
     "retryFace": "Ulangi cek wajah",
@@ -1497,6 +1511,7 @@
     "pickTitle": "Pilih petugas",
     "pickSearch": "Cari nama atau kode",
     "pickNone": "Tidak ada petugas yang cocok",
+    "pickEmpty": "Belum ada petugas dengan peran {role}. Tambahkan di halaman Petugas, atau ketik kodenya.",
     "stepName": {
       "identity": "Identitas (RFID dan plat)",
       "document": "Dokumen SPA/LO",
@@ -1534,9 +1549,9 @@
       "number": "Nomor BAST",
       "finished": "Selesai bongkar",
       "kg": "Jumlah (kg)",
-      "photo": "Foto BAST",
+      "photo": "Foto BAST (satu foto per halaman)",
       "signers": "Nama penandatangan",
-      "reason": "Alasan tidak difoto (minimal 10 huruf)"
+      "reason": "Alasan tidak difoto (minimal 2 huruf)"
     },
     "bastManualHint": "Tanpa foto: isi nama penandatangan dan alasannya. Tercatat sebagai manual.",
     "verify": "Verifikasi Kepala Regu",

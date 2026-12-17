@@ -4,7 +4,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly reason: string,
-    readonly params: Record<string, string | number> = {}, // the reason's details, for its text: ROLE_IN_USE's count
+    readonly params: Record<string, string | number> = {}, // the reason's details, for its text: ROLE_IN_USE's count; a list arrives comma-joined
   ) {
     super(reason);
   }
@@ -15,13 +15,19 @@ const HTTP_UNAUTHORIZED = 401;
 const HTTP_UNPROCESSABLE = 422;
 export const LOGIN = "/auth/login";
 
+/** A list of strings (ROLE_NOT_ALLOWED's roles) as one comma-joined string; anything else as it came. */
+const joined = (value: unknown): unknown =>
+  Array.isArray(value) && value.every((v) => typeof v === "string") ? value.join(",") : value;
+
 function failure(body: unknown, status: number): ApiError {
   const detail = (body as { detail?: unknown } | null)?.detail;
   if (detail && typeof detail === "object" && "reason" in detail) {
-    const params = Object.entries(detail).filter(
-      (entry): entry is [string, string | number] =>
-        typeof entry[1] === "string" || typeof entry[1] === "number",
-    );
+    const params = Object.entries(detail)
+      .map(([key, value]): [string, unknown] => [key, joined(value)])
+      .filter(
+        (entry): entry is [string, string | number] =>
+          typeof entry[1] === "string" || typeof entry[1] === "number",
+      );
     return new ApiError(status, String(detail.reason), Object.fromEntries(params));
   }
   return new ApiError(status, status === HTTP_UNPROCESSABLE ? "INVALID_INPUT" : `HTTP_${status}`);

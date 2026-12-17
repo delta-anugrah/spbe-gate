@@ -12,6 +12,7 @@ const KEYS = [
   "exit_check",
   "kir_check",
   "tag_check",
+  "exit_plate_check",
   "live_gate",
 ] as const;
 const VOICE_KEYS = [

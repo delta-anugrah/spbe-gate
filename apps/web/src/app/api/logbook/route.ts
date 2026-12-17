@@ -5,5 +5,8 @@ import { query, respond } from "@/server/http";
 import { logbook, logbookQuery } from "@/server/logbook";
 
 export function GET(req: Request): Promise<Response> {
-  return respond(async () => logbook(db(), query(req, logbookQuery).day ?? null, systemClock));
+  return respond(async () => {
+    const { day, order } = query(req, logbookQuery);
+    return logbook(db(), day ?? null, systemClock, order);
+  });
 }

@@ -27,6 +27,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from spbe_edge.ids import uuid7
+from spbe_edge.text import REASON_MIN
 
 
 class Base(DeclarativeBase):
@@ -230,6 +231,7 @@ GATE_SWITCHES = (
     "kir_check",
     "live_gate",
     "tag_check",
+    "exit_plate_check",  # migration 0018
     *VOICE_SWITCHES,
 )
 # SOP-OPS-002 gate flow (migration 0016), all off until a Developer switches them on
@@ -356,7 +358,8 @@ class Document(Entity):
         one_of("type", "SPA", "LO", "DO", "SPP", "BPPK"),
         one_of("source", "CLOUD", "GATE"),
         CheckConstraint(
-            "source <> 'GATE' OR (reason IS NOT NULL AND char_length(btrim(reason)) >= 10)",
+            "source <> 'GATE' OR (reason IS NOT NULL AND "
+            f"char_length(btrim(reason)) >= {REASON_MIN})",  # migration 0020
             name="gate_reason",
         ),
         # migration 0013: one live number per type + folded number, unless marked a conflict
@@ -461,7 +464,8 @@ class Visit(Entity):
     bast_at: Mapped[datetime | None]  # unloading finished, as on the BAST
     bast_kg: Mapped[Decimal | None]
     bast_signers: Mapped[str | None]
-    bast_photo: Mapped[str | None]  # path under the web data dir; None: the manual form
+    # paths under the web data dir (migration 0019); empty: the manual form or no BAST yet
+    bast_photos: Mapped[list[str]] = mapped_column(server_default=EMPTY)
     bast_manual: Mapped[bool | None]
     bast_reason: Mapped[str | None]
     bast_by: Mapped[uuid.UUID | None]

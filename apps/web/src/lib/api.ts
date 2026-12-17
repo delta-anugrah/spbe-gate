@@ -10,7 +10,7 @@ import type {
   DocumentType,
 } from "./documents";
 import type { Level } from "./features";
-import type { Logbook, LogStep } from "./logbook";
+import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
 import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
@@ -293,8 +293,7 @@ export const edge = {
   laneArrive: (id: string) => lanePost(id, "arrive"),
   laneLeave: (id: string) => lanePost(id, "leave"),
   laneReset: (id: string) => lanePost(id, "reset"),
-  laneRfid: (id: string, epc: string) =>
-    call<Lane>(`/lanes/${encodeURIComponent(id)}/rfid`, send("POST", { epc })),
+  laneRfid: (id: string, epc: string) => call<Lane>(laneUrl(id, "rfid"), send("POST", { epc })),
   lanePlate: (id: string, plate: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/plate`, send("POST", { plate })),
   lanePlatePhoto: (id: string, photo: File) => {
@@ -309,6 +308,7 @@ export const edge = {
     id: string,
     body: { apd_ok: boolean; seal_ok?: boolean; qty_ok?: boolean; notes?: string },
   ) => call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
+  laneApd: (id: string) => lanePost(id, "apd"), // the APD box ticked: its clip at once
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
   laneRetryFace: (id: string) => lanePost(id, "retry-face"),
@@ -322,7 +322,7 @@ export const edge = {
     id: string,
     body: { samples: QcSample[]; agent_rep_name: string; signature_png: string },
   ) => call<Visit>(`/visits/${id}/qc`, send("POST", body)),
-  logbook: (day: string) => call<Logbook>(`/logbook?day=${encodeURIComponent(day)}`), // YYYY-MM-DD, WIB
+  logbook: (day: string, order: LogOrder) => call<Logbook>(`/logbook?day=${day}&order=${order}`), // day YYYY-MM-DD, WIB
   logbookSteps: (attempt: string) => call<LogStep[]>(`/logbook/${attempt}`),
   anprSources: () => call<AnprSource[]>("/anpr/sources"),
   playback: (source: string) =>

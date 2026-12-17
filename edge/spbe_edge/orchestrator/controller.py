@@ -323,6 +323,10 @@ class LaneController:
             save,
         )
 
+    async def apd(self) -> None:
+        """The gate keeper ticked the APD box: "APD lengkap" at once; elsewhere nothing."""
+        await self.act(lambda m, now: m.apd(now))
+
     async def override(self, action: str, reason: str, user_id: uuid.UUID | None = None) -> None:
         """The gate keeper's answer to a HOLD (SPEC-EDGE §4.1): allow or reject, with the reason."""
 
@@ -651,6 +655,7 @@ class LaneController:
             exit_check=on["exit_check"],
             kir_check=on["kir_check"],
             tag_check=on["tag_check"],
+            exit_plate_check=on["exit_plate_check"],
             manager_hold=on["manager_hold"],
             facility_check=on["facility_check"],
             crew_check=on["crew_check"],
@@ -874,6 +879,7 @@ class LaneController:
             doc_check=m.rules.doc_check,
             cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
+            exit_plate_check=m.rules.exit_plate_check,
             kir_check=m.rules.kir_check,
             voice=list(self._voice),
             voice_epoch=VOICE_EPOCH,
@@ -1004,13 +1010,7 @@ def _sop_on(m: LaneIn) -> bool:
 def _facility_pending(m: LaneIn) -> bool:
     """A skid tank at lane IN that has not gone past the facility step: its row follows the
     Manager's switch at once, not only after the checklist (Abel 2026-12-17)."""
-    before = m.state not in (State.IDLE, State.OPENING, State.PASSING, State.REJECTED)
-    return (
-        not isinstance(m, lane_out.LaneOut)
-        and m.flow == "RECEIVING"
-        and m.rules.facility_check
-        and before
-    )
+    return not isinstance(m, lane_out.LaneOut) and m.facility_pending()
 
 
 def _in(state: State, reason: str) -> Check:

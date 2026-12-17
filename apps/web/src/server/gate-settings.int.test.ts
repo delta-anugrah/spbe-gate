@@ -12,6 +12,7 @@ const ALL = (on: boolean) => ({
   exit_check: on,
   kir_check: on,
   tag_check: on,
+  exit_plate_check: on,
   live_gate: on,
   voice_rfid: on,
   voice_plate: on,

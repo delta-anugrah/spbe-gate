@@ -11,9 +11,9 @@ interface ActorPickerProps {
   onPick: (code: string) => void;
 }
 
-/** Who may act as `role`, from the server; none while loading or when it fails. */
-function useHolders(role: ActorRole): Holder[] {
-  const [all, setAll] = useState<Holder[]>([]);
+/** Who may act as `role`, from the server; null while loading or when it fails. */
+function useHolders(role: ActorRole): Holder[] | null {
+  const [all, setAll] = useState<Holder[] | null>(null);
   useEffect(() => {
     let live = true;
     // no list (offline, refused): the code is typed by hand as before
@@ -32,8 +32,12 @@ function useHolders(role: ActorRole): Holder[] {
 export function ActorPicker({ role, code, onPick }: ActorPickerProps) {
   const t = useTranslations("sop");
   const all = useHolders(role);
+  const roles = useTranslations("staffPage.extraRole");
   const [query, setQuery] = useState("");
-  if (all.length === 0) return null;
+  if (all === null) return null;
+  // nobody holds the role yet: say so, else the step looks like it has no picker
+  if (all.length === 0)
+    return <p className="field muted">{t("pickEmpty", { role: roles(role) })}</p>;
   const shown = matching(all, query);
   const picked = code.trim().toUpperCase();
   return (

@@ -20,16 +20,38 @@ async function toJpeg(file: File): Promise<string> {
 
 interface PhotoCaptureProps {
   label: string;
-  value: string | undefined; // the photo in use
-  onChange: (jpeg: string | undefined) => void;
+  value: string[]; // the photos in use, in order
+  max: number;
+  onChange: (jpegs: string[]) => void;
 }
 
-/** A document photo from the tablet's back camera: the shot is shown first, and only "Pakai foto ini" puts it to use; "Ulangi" takes another. */
-export function PhotoCapture({ label, value, onChange }: PhotoCaptureProps) {
+/** The photos in use as thumbnails, each with its own Hapus foto. */
+function PhotoList({ label, value, onChange }: Omit<PhotoCaptureProps, "max">) {
+  const t = useTranslations("photo");
+  if (value.length === 0) return null;
+  return (
+    <div className="photo-list">
+      {value.map((photo, i) => (
+        <figure key={i}>
+          <img src={photo} alt={`${label} ${String(i + 1)}`} />
+          <button
+            type="button"
+            className="danger"
+            onClick={() => onChange(value.filter((_, j) => j !== i))}
+          >
+            {t("remove")}
+          </button>
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+/** Document photos from the tablet's back camera, one page at a time: each shot is shown first, and only "Pakai foto ini" adds it; "Ulangi" takes another; each photo in use has its own Hapus. */
+export function PhotoCapture({ label, value, max, onChange }: PhotoCaptureProps) {
   const t = useTranslations("photo");
   const input = useRef<HTMLInputElement>(null);
   const [taken, setTaken] = useState<string | null>(null);
-  const shown = taken ?? value;
   const take = () => input.current?.click();
   return (
     <div className="field photo-capture">
@@ -47,29 +69,28 @@ export function PhotoCapture({ label, value, onChange }: PhotoCaptureProps) {
           if (file) void toJpeg(file).then(setTaken);
         }}
       />
-      {shown && <img src={shown} alt={label} />}
+      <PhotoList label={label} value={value} onChange={onChange} />
+      {taken !== null && <img src={taken} alt={label} />}
       <div className="photo-actions">
-        <button type="button" onClick={take}>
-          {t(shown ? "retake" : "take")}
-        </button>
+        {(taken !== null || value.length < max) && (
+          <button type="button" onClick={take}>
+            {t(taken !== null ? "retake" : value.length > 0 ? "takeMore" : "take")}
+          </button>
+        )}
         {taken !== null && (
           <button
             type="button"
             className="primary"
             onClick={() => {
-              onChange(taken);
+              onChange([...value, taken]);
               setTaken(null);
             }}
           >
             {t("use")}
           </button>
         )}
-        {taken === null && value !== undefined && (
-          <button type="button" className="danger" onClick={() => onChange(undefined)}>
-            {t("remove")}
-          </button>
-        )}
       </div>
+      {value.length >= max && <p className="muted">{t("full", { max })}</p>}
     </div>
   );
 }

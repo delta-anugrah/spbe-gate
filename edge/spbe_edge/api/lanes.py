@@ -27,7 +27,7 @@ from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
-from spbe_edge.text import aman
+from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import LaneSnapshot
 from spbe_edge.vision.anpr.pipeline import read_frame
 from spbe_edge.vision.anpr.plate_rules import normalize
@@ -161,7 +161,7 @@ class ExitQtyIn(BaseModel):
 
 class OverrideIn(BaseModel):
     action: Literal["allow", "reject"]
-    reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
+    reason: str = Field(min_length=REASON_MIN, max_length=500)  # says why, for the logbook
 
 
 def _lane(svc: Services, lane_id: str) -> LaneController:
@@ -295,6 +295,14 @@ async def checklist(lane_id: str, body: ChecklistIn, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, done)
 
 
+@router.post("/{lane_id}/apd")
+async def apd(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """The gate keeper ticked the APD box at the checklist: "APD lengkap" is heard at once, before
+    the checklist is saved; anywhere else it changes nothing."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.apd())
+
+
 @router.post("/{lane_id}/override")
 async def override(
     lane_id: str,
@@ -312,7 +320,7 @@ async def override(
 
 class CancelVisitIn(BaseModel):
     visit_id: uuid.UUID  # the visit the tablet showed: a newer read must not swap it
-    reason: str = Field(min_length=10, max_length=500)  # says why, for the logbook
+    reason: str = Field(min_length=REASON_MIN, max_length=500)  # says why, for the logbook
 
 
 @router.post("/{lane_id}/cancel-visit")

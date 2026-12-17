@@ -29,6 +29,51 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
+
+**1. Result**
+
+- Saklar baru di Setelan Gate "Cek plat di gate keluar" (migrasi 0018 menambah key `exit_plate_check`, tanpa baris = mati bawaan; downgrade menghapus barisnya).
+- Mati (bawaan): lajur OUT mengenali kendaraan dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: HOLD `RFID_MISSING` bila plat (ANPR atau diketik gate keeper) menunjuk kendaraan, juga di mode warn, bisa diizinkan dengan alasan; tidak ada: `VEHICLE_UNKNOWN`. Lalu cek kunjungan terbuka seperti biasa (`NO_OPEN_VISIT`).
+- Nyala: perilaku lama (tag dan plat harus cocok). Lajur IN tidak berubah.
+- Tablet: snapshot lajur membawa `exit_plate_check`; lajur OUT tanpa cek plat menampilkan baris RFID saja ("Identifikasi 1/1"), tanpa baris plat merah "Tidak terbaca".
+- Kolom Alasan (textarea) di Dokumen sekarang bergaris dan berpadding seperti kolom lain: gaya bersama `button, input` di `apps/web/src/app/globals.css` kini juga untuk `textarea` (lebar penuh, tinggi bisa ditarik).
+- Logbook: pilihan urutan "Terbaru" (bawaan, seperti sebelumnya) atau "Terlama" di samping tanggal; diurutkan di server (`GET /api/logbook?order=newest|oldest`), jadi halaman tabel tetap benar.
+- Suara SOP lebih awal (Abel, uji tablet): "APD lengkap" terdengar begitu kotak APD dicentang (tablet mengirim `POST /lanes/{id}/apd`, edge `LaneIn.apd()`), bukan saat Buka palang; hapus centang tidak bersuara; tablet lama tetap bersuara saat checklist disimpan.
+- "Fasilitas bongkar siap" terdengar begitu Manager mengonfirmasi selagi skid tank belum sampai palang (`facility_ready` mati → hidup di `LaneIn.facility()`); lajur tablet itu melihatnya saat itu juga (refresh sesudah simpan), lajur lain paling lambat ~2,5 detik. Fasilitas yang sudah siap sebelum truk datang: tetap saat checklist lolos. Kedua klip tidak terulang saat checklist disimpan (sekali per attempt).
+- Kode petugas di form BAST (dan HOLD, Fasilitas, Verifikasi) sudah memakai pemilih nama yang sama; kalau belum ada petugas dengan peran itu, sekarang tertulis "Belum ada petugas dengan peran ..." (dulu pemilihnya hilang tanpa keterangan).
+- Kode yang tidak memegang peran aksi SOP: server mengirim `roles` (kode peran yang boleh, tanpa data petugas) bersama 403 `ROLE_NOT_ALLOWED`; tablet menulis "Kode ini tidak berhak melakukan ini. Yang boleh: Manager SPBE. Hubungi Manager SPBE." Teks halaman Petugas tidak berubah.
+- Alasan minimal 2 huruf, bukan 10 (Abel 2026-12-17), di semua kolom alasan: HOLD Izinkan/Tolak, Batalkan kunjungan, dokumen manual, edit dan batal dokumen, BAST tanpa foto. Satu konstanta per sisi: `apps/web/src/lib/reason-min.ts` dan `edge/spbe_edge/text.py` `REASON_MIN`; migrasi 0020 melonggarkan `ck_documents_gate_reason` (downgrade: cek 10 dipasang lagi sebagai NOT VALID, baris pendek tetap). Dokumen tetap menolak satu huruf diulang ("aa"); cloud (bpt) ikut 2.
+- Foto BAST boleh lebih dari 1 (Abel 2026-12-17): satu foto per halaman, paling banyak 10 (total di bawah 9 MB, batas body proxy 10 MB), tiap foto bisa dihapus sebelum Simpan; `POST /api/sop/visits/{id}/bast` menerima `photos_jpeg` (array, tiap foto dicek JPEG + 2 MB seperti dulu); migrasi 0019 mengganti `visits.bast_photo` jadi `bast_photos text[]` (foto lama ikut pindah; downgrade menyimpan foto pertama). Tanpa foto tetap form manual. Tidak dikirim ke cloud.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5, daftar API lane), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`; alasan 2 huruf: STATUS.md, SPEC-DATA.md, SPEC-SYNC-BPT.md, OPEN_QUESTIONS.md; foto BAST banyak: FLOW-GATE.md, SPEC-DATA.md (`visits`), DEVELOPMENT.md (`PhotoCapture`).
+
+**2. Tests**
+
+| Check                                                                     | Result                                                                                                                                                   |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                                                    | pass: 724 passed, 11 skipped (sesudah suara SOP lebih awal)                                                                                              |
+| `uv run mypy .` (edge)                                                    | pass                                                                                                                                                     |
+| `uv run ruff check .`                                                     | pass                                                                                                                                                     |
+| `pnpm run typecheck`, `pnpm run lint`                                     | pass                                                                                                                                                     |
+| `make test-web-db`                                                        | pass: 146 (termasuk urutan Terlama di logbook)                                                                                                           |
+| `playwright test logbook dokumen-gate --workers=1` (E2E_DB=1)             | pass: 3 (urutan Logbook, garis kolom Alasan sama dengan kolom Nomor)                                                                                     |
+| `pnpm exec vitest run`                                                    | 466 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (DNS jaringan lokal; `packages/core` tidak disentuh)                                              |
+| `playwright test tablet setelan-gate dokumen-gate --workers=1` (E2E_DB=1) | pass: 8 (termasuk tes baru lajur keluar tanpa plat); paralel: `setelan-gate` kadang gagal karena desktop dan mobile mengubah saklar yang sama di satu DB |
+| `playwright test --workers=1` (E2E_DB=1, semua spec, sesudah gabung)      | pass: 59                                                                                                                                                 |
+
+**3. Needed from you**
+
+- [ ] Tes di gate asli: keluar dengan tag saja, dan tanpa tag (plat diketik, izinkan dengan alasan).
+- [ ] Tes suara di tablet (alur SOP): centang APD langsung "APD lengkap"; Manager konfirmasi fasilitas langsung "Fasilitas bongkar siap"; Buka palang tidak mengulang keduanya.
+
+**4. Next**
+
+- Pasang di pc-spbe-01 setelah disetujui.
+
+**Decisions**
+
+- Abel 2026-12-17: gate keluar cukup RFID secara bawaan; cek plat di gate keluar jadi saklar, mati bawaan.
+
 ## 2026-12-17 · edge+web · Perbaikan alur SOP dari uji tablet (branch fix/sop-tablet-uji)
 
 **1. Result**

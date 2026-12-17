@@ -44,6 +44,7 @@ function laneAt(vehicle: { id: string; plate: string }): Lane {
     cargo_check: false,
     exit_check: false,
     kir_check: false,
+    exit_plate_check: true,
     tag_check: true,
     sop: false,
     manager_hold: false,
@@ -131,7 +132,14 @@ test("an unknown number makes a manual LO with a reason, the barrier opens, and 
   await form.getByLabel(fill(D.qtyLabel, { unit: TEXT.unit.CYL })).fill("560");
   const save = form.getByRole("button", { name: D.save });
   await expect(save).toBeDisabled(); // no reason yet
-  await form.getByLabel(D.reason, { exact: true }).fill(REASON);
+  const reason = form.getByLabel(D.reason, { exact: true });
+  // drawn like the other fields: their border and corners, not the browser's bare box
+  const look = (e: Element) => [
+    getComputedStyle(e).borderTopColor,
+    getComputedStyle(e).borderRadius,
+  ];
+  expect(await reason.evaluate(look)).toEqual(await form.getByLabel(D.number).evaluate(look));
+  await reason.fill(REASON);
   saved = number;
   await save.click();
   await expect(page.getByText(G.barrierOpen, { exact: true })).toBeVisible();

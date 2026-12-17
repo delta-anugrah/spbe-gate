@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { ApiError } from "./api";
@@ -20,7 +20,21 @@ export function useReasonText(): ReasonText {
   const t = useTranslations("reasons");
   const holds = useTranslations("holds");
   const faults = useTranslations("faults");
+  const roles = useTranslations("staffPage.extraRole");
+  const locale = useLocale();
   return useMemo(() => {
+    // a SOP step's code without the role: name who may do it (staff admin's ROLE_NOT_ALLOWED has no roles and keeps its text)
+    const notAllowed = (code: string, params: Params): string | null => {
+      if (code !== "ROLE_NOT_ALLOWED" || params.roles === undefined) return null;
+      const known = String(params.roles)
+        .split(",")
+        .filter((role) => roles.has(role));
+      if (known.length === 0) return null;
+      const names = new Intl.ListFormat(locale, { type: "disjunction" }).format(
+        known.map((role) => roles(role)),
+      );
+      return t("ACTOR_NOT_ALLOWED", { roles: names });
+    };
     // "RFID terputus": the device and how it failed, never the edge's exception text
     const fault = (device: Device, code: unknown): string =>
       faults(faultKey(code), { device: faults(`devices.${device}`) });
@@ -28,6 +42,8 @@ export function useReasonText(): ReasonText {
       const device = Object.hasOwn(FAULT_DEVICE, code) ? FAULT_DEVICE[code] : undefined;
       if (device && params.fault !== undefined)
         return faults("retry", { text: fault(device, params.fault) });
+      const refused = notAllowed(code, params);
+      if (refused !== null) return refused;
       // a reason sent without its details (DOCUMENT_IN_USE with no truck known) has a plainer text, <code>_ANY
       const plain = `${code}_ANY`;
       if (Object.keys(params).length === 0 && t.has(plain)) return t(plain);
@@ -41,5 +57,5 @@ export function useReasonText(): ReasonText {
       errorText: (e: unknown): string =>
         e instanceof ApiError ? reason(e.reason, e.params) : t("unreachable"),
     };
-  }, [t, holds, faults]);
+  }, [t, holds, faults, roles, locale]);
 }
