@@ -228,7 +228,7 @@ The installer puts `deploy/pc-spbe/spbe-gate` at `/usr/local/bin/spbe-gate`. Typ
 | `spbe-gate update <setup-pc-spbe-*.run>`                | shows both versions, warns the gate closes about 5 minutes, asks, runs the bundle, then `cek.sh`; over SSH it runs inside tmux session `spbe-gate-update`, so a dropped connection does not stop the install (`tmux attach -t spbe-gate-update` to get back) |
 
 It checks for no update online: the bundle is copied to the PC (USB, `scp`, later over the VPN) and still needs
-internet on the PC while it installs.
+internet on the PC while it installs (no LAN cable: "Update over Wi-Fi" under Network).
 
 ## Barrier and loop (IO module, Modbus TCP)
 

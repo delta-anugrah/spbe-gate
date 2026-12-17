@@ -29,6 +29,14 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · deploy · Update PC SPBE lewat Wi-Fi (PR #93)
+
+- `deploy/pc-spbe/jaringan.sh` keluar lebih awal tanpa mengubah apa pun selama `wpa_supplicant@<kartu>` jalan di
+  kartu Wi-Fi, supaya PC tanpa kabel LAN bisa memakai kartu hotspotnya sebagai klien Wi-Fi untuk unduhan
+  `spbe-gate update`. Cara pindah dan kembali ke hotspot: deploy/pc-spbe/README.md, "Update over Wi-Fi".
+- Tes: `bash -n`, shellcheck, check-docs/comments lulus. Belum dicoba di mini PC asli (installer
+  `setup-pc-spbe-ef56e37.run`).
+
 ## 2026-12-17 · edge+web · Perbaikan alur SOP dari uji tablet (branch fix/sop-tablet-uji)
 
 **1. Result**

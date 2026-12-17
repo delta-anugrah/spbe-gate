@@ -39,7 +39,7 @@ and build the bundle again before the install, or work at the PC's keyboard.
 2. Copy it to the PC (`scp`) and run `spbe-gate update <file.run>` there (older install: `sudo bash <file.run>`). It
    shows both versions, asks, and over SSH runs inside tmux (`tmux attach -t spbe-gate-update` after a drop). It
    shows the installed lanes and offers to keep them; an activated PC is not activated again. The PC needs internet
-   while it builds, and the gate is closed about 5 minutes: outside operating hours.
+   while it builds (no LAN cable: deploy/pc-spbe/README.md, "Update over Wi-Fi"), and the gate is closed about 5 minutes: outside operating hours.
 3. Run the check (`spbe-gate update` ends with it).
 
 ## Test the tablet before a mini PC is there
