@@ -29,6 +29,36 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, web · plat dieja di gate masuk (`voice_plate_spell`) dan "Plat tidak terdaftar"
+
+**1. Result**
+
+- Saklar baru Setelan Gate "Bacakan plat nomor (gate masuk)" (migrasi 0019, key `voice_plate_spell`, tanpa baris = mati; downgrade menghapus barisnya).
+- Nyala: lajur IN mengeja bacaan plat pertama dari ANPR (juga foto truk) huruf demi huruf, jeda pendek antar kelompok, sebelum klip RFID dan plat; sekali per truk, plat diketik dan gate keluar tidak pernah.
+- 37 klip baru `eja_a`..`eja_z`, `eja_0`..`eja_9`, `eja_jeda` (Ardi, dipotong heningnya, 0,3-0,7 s) dan `plat_tidak_terdaftar` (plat terbaca tapi tidak di register; dulu "tidak terbaca"), mp3 di `apps/web/public/suara/`, wav di `edge/spbe_edge/assets/suara/`.
+- Antrean tablet dan speaker 8 → 24 klip, snapshot `voice` 20 → 40 klip, supaya ejaan tidak menggeser klip lain.
+- Docs: FLOW-GATE, SPEC-EDGE §4.2/§4.5, SPEC-DATA, STATUS, TODO (T-77), DEVELOPMENT, spec suara gate.
+
+**2. Tests**
+
+| Check                                                                         | Result                                                                    |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy .` (edge) | pass                                                                      |
+| `uv run pytest -q` (edge)                                                     | pass: 730, 11 skipped                                                     |
+| `pnpm --dir apps/web run typecheck`, `pnpm run lint`                          | pass                                                                      |
+| `pnpm run test`                                                               | 467 pass, 1 fail: `packages/core` ssrf.test.ts (DNS lokal, sudah dikenal) |
+| `make check-docs`, `make check-comments`                                      | pass                                                                      |
+| `make test-web-db`                                                            | pass: 146                                                                 |
+| di tablet A11 / speaker pc-spbe-01                                            | belum dites: T-77                                                         |
+
+**3. Needed from you**
+
+- [ ] Dengarkan ejaan di alat asli (T-77); nomor migrasi 0019 dicek ulang saat merge.
+
+**4. Next**
+
+- T-77 setelah merge ke `dev`.
+
 ## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
 
 **1. Result**

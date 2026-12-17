@@ -68,6 +68,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   memutar. Tujuh saklar Suara (nyala bawaan, termasuk `voice_apd` dan `voice_facility`) dan Keluaran suara (Tablet,
   Speaker gate, Keduanya) di Setelan Gate, dengan tombol "Tes suara" (satu klip ke keluaran yang dipilih).
   Browser yang menolak suara memunculkan tombol "Aktifkan suara". Speaker gate perlu `speaker` di config edge.
+- Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0019, mati bawaan; Abel 2026-12-17): bacaan plat
+  pertama dari kamera dieja huruf demi huruf (37 klip `eja_*`, suara Ardi) sebelum suara RFID dan plat, sekali per truk,
+  tidak untuk plat yang diketik atau gate keluar. Plat terbaca tapi tidak terdaftar: klip baru "Plat tidak terdaftar".
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
   konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
   wajib (Abel 2026-12-14): "Buka palang" mati sampai catatan diisi, petunjuk di bawah kolom (merah setelah

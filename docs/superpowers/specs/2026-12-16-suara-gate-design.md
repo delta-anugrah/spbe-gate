@@ -23,6 +23,15 @@ waits for a clip.
   `gate` = a speaker on the mini PC (USB audio, ALSA `aplay`); the tablet can't pick its own speaker
   (Chrome Android has no setSinkId; Android routes to a paired Bluetooth speaker by itself).
 
+### Addendum 2026-12-17 (Abel): the plate spelled aloud
+
+- Switch `voice_plate_spell` (migration `0019`), default off: lane IN spells the attempt's first ANPR read (also a
+  truck photo; never a typed plate, never lane OUT) one character at a time before the identity clips.
+- 37 clips `eja_a`..`eja_z`, `eja_0`..`eja_9`, `eja_jeda` (0.3 s silence between groups), trimmed of silence, same
+  voice and formats; plus `plat_tidak_terdaftar` (a plate read but in no register). 13 named clips in all.
+- The spelling is once per attempt by the lane (`plate_spelled`), not by `_said`, so repeated characters all play.
+  Queues grow to 24 (tablet, speaker) and the snapshot's `voice` to 40. Detail: SPEC-EDGE §4.5.
+
 ### Addendum 2026-12-17 (Abel): two more clips, two more switches
 
 - Clips `apd_lengkap` and `fasilitas_bongkar_siap` (12 clips in all; same tablet and mini PC copies).
@@ -41,7 +50,7 @@ waits for a clip.
 
 - No speech synthesis in the browser, no online TTS at run time.
 - No per-tablet output choice. No volume setting (the device's own volume).
-- No new clips beyond the twelve.
+- No new clips beyond the twelve (the plate-spelling addendum adds 38).
 
 ## Anti-goals (a failure even if it "works")
 

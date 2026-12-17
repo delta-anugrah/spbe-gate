@@ -292,7 +292,7 @@ Halaman yang sama juga memuat **palang per jenis kendaraan** (`barrier_rules`, m
 
 **Saklar `gate_settings`** (migrasi 0006, `tag_check` 0007, Developer > Setelan Gate; tidak ada baris = mati, bawaan sejak
 2026-12-07; migrasi 0009 menulis baris `tag_check` hidup, jadi tukar tag diblokir bawaan sejak 2026-12-14, dan
-pilihan Developer yang sudah tersimpan tidak ditimpa; migrasi 0015 menulis kelima `voice_*` hidup dan 0017 menambah `voice_apd` dan `voice_facility` hidup, lihat §4.5; migrasi 0018 menambah key `exit_plate_check` tanpa baris, jadi mati). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
+pilihan Developer yang sudah tersimpan tidak ditimpa; migrasi 0015 menulis kelima `voice_*` hidup dan 0017 menambah `voice_apd` dan `voice_facility` hidup, lihat §4.5; migrasi 0018 menambah key `exit_plate_check` tanpa baris, jadi mati; 0019 sama untuk `voice_plate_spell`). Controller membacanya saat kendaraan tiba (transisi dari IDLE) ke `Rules`, jadi perubahan berlaku
 untuk kendaraan berikutnya; lajur yang IDLE membacanya ulang tiap 5 detik (`SWITCHES_EVERY`), jadi langkah di tablet
 langsung ikut sebelum kendaraan datang:
 
@@ -306,6 +306,7 @@ langsung ikut sebelum kendaraan datang:
 - `exit_plate_check` mati (lane OUT, bawaan, Abel 2026-12-17): kendaraan dikenali dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: plat (ANPR atau diketik gate keeper) yang menunjuk kendaraan → HOLD `RFID_MISSING` walau mode warn (bisa diizinkan dengan alasan); tidak ada → `VEHICLE_UNKNOWN`. Hidup: seperti lane IN (tag dan plat harus cocok). Lane IN tidak terpengaruh.
 - `live_gate` mati: hanya web, halaman Gate (alat asli) dan API-nya ditutup untuk semua role, Developer juga (menu hilang, URL dialihkan, API 403; demo memakai simulasi di Gate); edge tidak membacanya.
 - `voice_rfid` / `voice_plate` / `voice_doc` / `voice_face` / `voice_gate` / `voice_apd` / `voice_facility` mati: klip langkah itu tidak dimasukkan ke `voice` (§4.5); nyala bawaan sejak 0015 (lima pertama) dan 0017 (`voice_apd`, `voice_facility`).
+- `voice_plate_spell` hidup (lane IN, 0019, mati bawaan): bacaan plat pertama dari ANPR dieja huruf demi huruf (§4.5).
 
 Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `exit_plate_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati (`exit_plate_check` mati: lajur OUT tanpa baris plat di Identifikasi, "n/1", petunjuk dan status `IDENTIFYING_RFID`).
 Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.ts`): Logbook tanpa kolom Dokumen (`doc_check` mati) dan GR/GI
@@ -358,7 +359,7 @@ Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya di
 
 `inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`.
 
-`voice`: `[{seq, clip, attempt_id}]`, 20 klip suara terakhir lajur itu (lama dulu); `audio_output`: `tablet` | `gate` | `both`
+`voice`: `[{seq, clip, attempt_id}]`, 40 klip suara terakhir lajur itu (lama dulu); `audio_output`: `tablet` | `gate` | `both`
 (Setelan Gate, selalu ada, bawaan `tablet`); `voice_epoch`: uuid4 hex (32 karakter), dibuat sekali tiap proses edge
 mulai, sama untuk semua lajur. Lihat §4.5.
 
@@ -366,23 +367,24 @@ mulai, sama untuk semua lajur. Lihat §4.5.
 
 State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller menyimpannya setelah commit:
 
-| Keputusan                                                                          | Klip                                                                  |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Tag dan plat cocok                                                                 | `rfid_valid`, `plat_valid`                                            |
-| Tag saja (`ANPR_MISS`)                                                             | `rfid_valid`, `plat_tidak_terbaca`                                    |
-| Plat saja (`RFID_MISSING`, HOLD atau flag)                                         | `rfid_tidak_valid`, `plat_valid`                                      |
-| Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                | `rfid_tidak_valid`, `plat_tidak_terbaca`                              |
-| Tidak dikenal (`VEHICLE_UNKNOWN`)                                                  | `rfid_tidak_valid`, `plat_tidak_terbaca`                              |
-| Kendaraan diblokir (`VEHICLE_BLOCKED`)                                             | tidak ada                                                             |
-| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                        | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati: tidak ada) |
-| Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                      | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada  |
-| Kotak APD dicentang di CHECKLIST (`POST /lanes/{id}/apd`, `apd()`)                 | `apd_lengkap` (state lain atau hapus centang: tidak ada)              |
-| Checklist disimpan dengan `apd_ok` benar (lajur IN)                                | `apd_lengkap` (juga bila segel gagal; `apd_ok` salah: tidak ada)      |
-| Skid tank sebelum OPENING, Manager menandai siap (`facility_ready` mati → hidup)   | `fasilitas_bongkar_siap` saat itu juga (`facility()`)                 |
-| Skid tank, `facility_check` hidup, fasilitas siap saat checklist lolos             | `fasilitas_bongkar_siap`, tepat sesudah `apd_lengkap`                 |
-| Skid tank menunggu `FACILITY_WAIT`, Manager menandai siap (`facility()` → OPENING) | `fasilitas_bongkar_siap` (izinkan dari wait: tidak ada)               |
-| OPENING → PASSING (IN dan OUT)                                                     | `gerbang_terbuka`                                                     |
-| PASSING → IDLE                                                                     | `gerbang_tertutup`                                                    |
+| Keputusan                                                                            | Klip                                                                                          |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Bacaan plat pertama attempt dari ANPR atau foto truk (lajur IN, `voice_plate_spell`) | `eja_*` per karakter, `eja_jeda` di antara kelompok (lihat bawah)                             |
+| Tag dan plat cocok                                                                   | `rfid_valid`, `plat_valid`                                                                    |
+| Tag saja (`ANPR_MISS`)                                                               | `rfid_valid`, `plat_tidak_terbaca`; plat terbaca tapi tidak terdaftar: `plat_tidak_terdaftar` |
+| Plat saja (`RFID_MISSING`, HOLD atau flag)                                           | `rfid_tidak_valid`, `plat_valid`                                                              |
+| Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                  | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                      |
+| Tidak dikenal (`VEHICLE_UNKNOWN`)                                                    | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)               |
+| Kendaraan diblokir (`VEHICLE_BLOCKED`)                                               | tidak ada                                                                                     |
+| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                          | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati: tidak ada)                         |
+| Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                        | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                          |
+| Kotak APD dicentang di CHECKLIST (`POST /lanes/{id}/apd`, `apd()`)                   | `apd_lengkap` (state lain atau hapus centang: tidak ada)                                      |
+| Checklist disimpan dengan `apd_ok` benar (lajur IN)                                  | `apd_lengkap` (juga bila segel gagal; `apd_ok` salah: tidak ada)                              |
+| Skid tank sebelum OPENING, Manager menandai siap (`facility_ready` mati → hidup)     | `fasilitas_bongkar_siap` saat itu juga (`facility()`)                                         |
+| Skid tank, `facility_check` hidup, fasilitas siap saat checklist lolos               | `fasilitas_bongkar_siap`, tepat sesudah `apd_lengkap`                                         |
+| Skid tank menunggu `FACILITY_WAIT`, Manager menandai siap (`facility()` → OPENING)   | `fasilitas_bongkar_siap` (izinkan dari wait: tidak ada)                                       |
+| OPENING → PASSING (IN dan OUT)                                                       | `gerbang_terbuka`                                                                             |
+| PASSING → IDLE                                                                       | `gerbang_tertutup`                                                                            |
 
 Urutan satu checklist yang lolos: `apd_lengkap`, `fasilitas_bongkar_siap` (hanya skid tank dengan `facility_check`
 hidup dan fasilitas siap), lalu `gerbang_terbuka`. Checklist yang menunggu fasilitas hanya menyuarakan `apd_lengkap`;
@@ -399,18 +401,30 @@ lajur lain melihat sendiri tiap `REFRESH_EVERY` (2 s, dicek tiap tick 0,5 s). Fa
 datang tidak dihitung sebagai tekan: klipnya tetap saat checklist lolos. Klip yang sudah terdengar lebih awal tidak
 terulang saat checklist disimpan (sekali per attempt, `_said`).
 
+Plat dieja (`voice_plate_spell`, migrasi 0019, mati bawaan; Abel 2026-12-17): lajur IN menyuarakan bacaan plat
+pertama attempt itu (ANPR, juga foto truk; plat yang diketik tidak) huruf demi huruf: `eja_a`..`eja_z`,
+`eja_0`..`eja_9`, `eja_jeda` (0,3 s hening) di antara kelompok; "B 9123 KXA" = B, jeda, 9, 1, 2, 3, jeda, K, X, A.
+Karakter selain A-Z dan 0-9 dilewati. Urutan: ejaan dulu (saat bacaan masuk), lalu klip identitas (`rfid_*`,
+`plat_*`) saat kendaraan dikenali; keduanya di satu antrean, jadi tidak saling memotong. Bacaan lebih baik sesudahnya
+tidak dieja lagi (`LaneIn.plate_spelled`), lajur OUT tidak pernah. Ejaan sekali per attempt dijaga lajur, bukan
+`_said`: huruf yang berulang ("B 1121 AA") tetap terdengar semua. Plat yang terbaca tapi tidak ada di register
+berbunyi `plat_tidak_terdaftar`, bukan `plat_tidak_terbaca`. Antrean tablet dan speaker 24 klip, `voice` 40 klip,
+supaya ejaan (paling banyak 11 klip) tidak menggeser klip lain.
+
 Lane OUT: klip identitas dan gerbang saja (tidak punya checklist APD atau fasilitas); dengan `exit_plate_check` mati (bawaan) klip identitasnya hanya RFID, tanpa klip plat. Izinkan (override) tidak bersuara. Satu klip sekali per attempt; tidak
 ada yang terulang sendiri (poll, event yang sama datang lagi, bacaan ANPR berulang). Hanya coba ulang eksplisit gate
 keeper boleh menyuarakan lagi klip gagal langkah itu: ketik ulang nomor dokumen (`dokumen_tidak_valid`), ulang wajah
-(`wajah_tidak_terdaftar`), plat diketik atau foto truk (`rfid_tidak_valid`, `plat_tidak_terbaca`). Klip lolos tetap
+(`wajah_tidak_terdaftar`), plat diketik atau foto truk (`rfid_tidak_valid`, `plat_tidak_terbaca`,
+`plat_tidak_terdaftar`). Klip lolos tetap
 paling banyak sekali per attempt. Saklar `voice_rfid`, `voice_plate`, `voice_doc`, `voice_face`, `voice_gate`,
-`voice_apd` (`apd_lengkap`), `voice_facility` (`fasilitas_bongkar_siap`; keduanya migrasi 0017, hidup bawaan) dibaca
+`voice_apd` (`apd_lengkap`), `voice_facility` (`fasilitas_bongkar_siap`; keduanya migrasi 0017, hidup bawaan),
+`voice_plate_spell` (`eja_*`; migrasi 0019, mati bawaan, juga sebelum saklar pertama terbaca) dibaca
 bersama saklar lain; yang mati tidak masuk `voice`. `seq` naik terus per lajur, minimal Unix ms saat itu. Tablet
 memutar seq di atas yang terakhir per lajur; bila `voice_epoch` berubah (edge restart), tablet mengosongkan seq
 terakhirnya per lajur dan memutar event di daftar baru.
 
 Speaker gate (`edge/spbe_edge/devices/speaker.py`, config `speaker: {driver: aplay|sim|off, device}`, bawaan off):
-bila `audio_output` `gate` atau `both`, tiap klip baru diantre ke satu task latar (antrean 8, yang tertua dibuang;
+bila `audio_output` `gate` atau `both`, tiap klip baru diantre ke satu task latar (antrean 24, yang tertua dibuang;
 klip lebih dari 20 s di antrean dilewati), `aplay -q [-D device] <wav>` dengan timeout 10 s; aplay yang dibunuh
 (timeout atau edge berhenti) ditunggu paling lama 2 s. Gagal dicatat log sekali per menit, tidak pernah menahan
 lajur. Driver `off` padahal `audio_output` `gate`/`both`: WARNING sekali per menit. Driver `sim` mencatat tiap klip

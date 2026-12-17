@@ -53,6 +53,12 @@ tidak pernah disuarakan "valid", dan izinkan dari HOLD tidak bersuara. Tiap lang
 di Setelan Gate (nyala bawaan; APD lengkap `voice_apd` dan fasilitas siap `voice_facility` sejak migrasi 0017). Keluaran suara: tablet (bawaan), speaker di mini PC (gate), atau keduanya. Lajur
 keluar hanya menyuarakan RFID, plat dan palang; plat hanya bila Cek plat di gate keluar nyala.
 
+Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0019, mati bawaan; Abel 2026-12-17): begitu kamera
+pertama kali membaca plat truk di gate masuk, speaker mengejanya huruf demi huruf ("B 9123 KXA": be, sembilan, satu,
+dua, tiga, ka, eks, a, dengan jeda pendek antar kelompok), lalu baru suara RFID dan plat. Sekali per truk: bacaan
+yang lebih baik sesudahnya tidak dieja lagi; plat yang diketik gate keeper tidak dieja; gate keluar tidak pernah.
+Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaftar", bukan "Plat tidak terbaca".
+
 ## Alur aktif (fokus gate)
 
 ### Masuk
