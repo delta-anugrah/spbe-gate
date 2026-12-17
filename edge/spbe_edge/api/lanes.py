@@ -6,6 +6,7 @@ sim module or a relay board). Tags come from the readers set on the Reader RFID 
 (devices/rfid_readers.py); the tablet can still report one, and the plate if the ANPR misses."""
 
 import asyncio
+import logging
 import re
 import uuid
 from collections.abc import Awaitable
@@ -29,11 +30,12 @@ from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import LaneSnapshot
-from spbe_edge.vision.anpr.pipeline import read_frame
+from spbe_edge.vision.anpr.pipeline import read_frame, read_plate
 from spbe_edge.vision.anpr.plate_rules import normalize
-from spbe_edge.vision.anpr.service import AnprService
+from spbe_edge.vision.anpr.service import RETRY_GAP_S, AnprService
 from spbe_edge.vision.face.service import FaceService
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/lanes")
 EPC = re.compile(r"[0-9A-F]{8,64}")  # hex; a Gen2 tag's EPC is usually 96 bits, 24 characters
 IO_KEY = "io"  # the device finder's key prefix for an IO module
@@ -274,6 +276,36 @@ async def plate_photo(
     snap = await _answer(lane, lane.plate(r.plate, arriving=True))
     read = PlateReadOut(conf=r.conf, raw_text=r.raw_text)
     return PlatePhotoOut(**snap.model_dump(), plate_read=read)
+
+
+@router.post("/{lane_id}/reread-plate")
+async def reread_plate(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """ "Baca plat lagi" (Abel 2026-12-17): the lane's ANPR camera read again, as while IDENTIFYING,
+    for up to identify_s; the ANPR reads by itself only then. Nothing read: "plat tidak terbaca"
+    said again and 422 NO_PLATE_READ."""
+    lane = _lane(svc, lane_id)
+    if not lane.machine.rereads_plate():  # before the camera's seconds, not after
+        raise HTTPException(409, {"reason": "NOT_REREADING"})
+    if svc.anpr is None:
+        raise HTTPException(503, {"reason": "NO_ANPR_MODELS"})
+    detector, ocr = svc.anpr
+    camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane.lane))
+    found = None
+    try:
+        async with asyncio.timeout(svc.cfg.timeouts.identify_s):
+            while True:
+                if (r := await read_plate(camera, detector, ocr, svc.cfg.anpr)) is not None:
+                    found = normalize(r.plate)
+                    break
+                await asyncio.sleep(RETRY_GAP_S)
+    except TimeoutError:
+        pass
+    except Exception as e:  # a camera away: the same answer as an empty read, and logged
+        log.warning("plate reread failed on lane %s: %s", lane_id, e)
+    if found is None:
+        await _answer(lane, lane.plate_missed())
+        raise HTTPException(422, {"reason": "NO_PLATE_READ"})
+    return await _answer(lane, lane.plate(found, reread=True))
 
 
 @router.post("/{lane_id}/document")

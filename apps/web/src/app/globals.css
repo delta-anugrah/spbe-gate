@@ -3396,6 +3396,15 @@ th[aria-sort="descending"] .sort-icon .down {
 .camera-row img {
   aspect-ratio: 4 / 3;
 }
+/* a failed face beside the plate camera, small, and the camera row's retry buttons (Abel 2026-12-17) */
+.camera-row .face-retry .gate-face .viewer {
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.camera-row figure > button {
+  width: 100%;
+  margin-top: 6px;
+}
 .face-done {
   display: flex;
   align-items: center;

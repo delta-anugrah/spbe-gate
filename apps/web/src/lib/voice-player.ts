@@ -9,6 +9,7 @@ export const VOICE_CLIPS = [
   "dokumen_tidak_valid",
   "wajah_valid",
   "wajah_tidak_terdaftar",
+  "wajah_tidak_cocok",
   "gerbang_terbuka",
   "gerbang_tertutup",
   "apd_lengkap",

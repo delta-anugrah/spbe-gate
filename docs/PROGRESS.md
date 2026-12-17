@@ -29,6 +29,37 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, web · Scan ulang Face ID, Baca plat lagi, "Wajah tidak cocok", klip dipangkas (branch feat/rescan-face-plate)
+
+**1. Result**
+
+- Wajah gagal: kamera wajah tidak lagi besar di depan; kamera wajah kecil ("Kamera wajah") di baris kamera di samping Kamera plat dengan tombol "Scan ulang Face ID" (`POST /lanes/{lane}/retry-face` → FACE_CHECK, kamera besar tampil lagi). Edge menerimanya dari HOLD wajah (kini juga `CREW_SUBSTITUTE`) dan dari CHECKLIST dengan flag wajah (mode warn); flag wajah dihapus, OVERRIDE tetap. Tombol "Ulangi cek wajah" di kotak HOLD dihapus. Snapshot `face_rescan`.
+- "Baca plat lagi" di bawah Kamera plat (snapshot `plate_reread`): `POST /lanes/{lane}/reread-plate` membaca kamera ANPR lajur paling lama `timeouts.identify_s`, di HOLD identitas atau setelah `ANPR_MISS` (DOC_CHECK, FACE_CHECK, CHECKLIST). Plat truk ini: `ANPR_MISS` hilang, "Plat valid"; plat kendaraan lain: "Plat tidak terbaca" lalu `PLATE_RFID_MISMATCH` (flag di mode warn tanpa `tag_check`, selain itu HOLD yang kembali ke langkahnya); tidak terbaca: "Plat tidak terbaca" lagi, 422 `NO_PLATE_READ`. 409 `NOT_REREADING`, 503 `NO_ANPR_MODELS`.
+- Klip baru `wajah_tidak_cocok`: wajah kru terdaftar yang bukan kru truk ini (`crew_check` nyala) berbunyi itu, bukan "Wajah valid", lalu HOLD `CREW_SUBSTITUTE`. Web: `CREW_SUBSTITUTE` menyalakan langkah wajah.
+- Suara terlambat: event sudah keluar saat itu juga; penyebabnya hening di klip (~0,25 s depan, ~1 s belakang) karena tablet dan speaker memutar satu klip sekali jalan. 14 klip kata (mp3 + wav) dipangkas ke 0,05 s / 0,15 s, tiap klip ~1 s lebih pendek (`apd_lengkap` 2,0 → 0,95 s); urutan APD, fasilitas, gerbang terbuka sampai ~2 s lebih cepat.
+- Docs: FLOW-GATE (Suara gate, Masuk langkah 2), SPEC-EDGE §4.1/§4.4/§4.5/§7, spec suara gate (addendum), STATUS, TODO (T-80).
+
+**2. Tests**
+
+| Check                                                        | Result                                                                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`                                | lulus: 773, 11 skipped                                                                                        |
+| `uv run ruff check`, `ruff format --check`, `mypy spbe_edge` | lulus                                                                                                         |
+| `pnpm lint`, `pnpm typecheck`                                | lulus                                                                                                         |
+| `pnpm test`                                                  | 466 lulus, 1 gagal: `packages/core` ssrf rebind (tidak disentuh branch ini, gagal juga di Mac ini sebelumnya) |
+| `make test-web-db`                                           | lulus: 147                                                                                                    |
+| Playwright `E2E_DB=1 --workers=1`                            | lulus: 59 (termasuk `e2e/tablet.spec.ts`)                                                                     |
+| di tablet A11 / pc-spbe-01                                   | belum dites: T-80, setelah Abel memasang                                                                      |
+
+**3. Needed from you**
+
+- [ ] Pasang di pc-spbe-01 setelah merge, lalu uji T-80.
+
+**4. Next**
+
+- T-80 setelah merge ke `dev`.
+- Klip `wajah_tidak_cocok` ikut dibuat ulang lewat Azure sebelum rollout (T-73).
+
 ## 2026-12-17 · edge, web · plat dieja di gate masuk (`voice_plate_spell`) dan "Plat tidak terdaftar"
 
 **1. Result**
