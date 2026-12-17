@@ -20,7 +20,7 @@ from spbe_edge.clock import FakeClock
 from spbe_edge.config import LaneConfig, Settings
 from spbe_edge.db import models as m
 from spbe_edge.db import repo
-from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io import LaneIo, wire
 from spbe_edge.devices.io_sim import SimIoModule
 from spbe_edge.devices.rfid import Binding, TagRules, route
 from spbe_edge.devices.rfid_sim import SimRfidReader
@@ -232,6 +232,7 @@ class _Run:
             LaneIo(ln, self.modules[ln.io.module], pulse, self.bus, self.clock)
             for ln in self.cfg.lanes
         ]
+        wire(ios)  # a loop input shared by IN and OUT: one watcher for both
         return [
             route(self.readers, TagRules(_bindings(self.cfg.lanes)), self.bus, self.clock),
             *(io.run() for io in ios),

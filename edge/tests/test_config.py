@@ -93,6 +93,39 @@ def test_in_and_out_may_share_one_whole_portal() -> None:
     assert Settings(**example()).lanes[0].io.close_coils == []  # no lowering relays: as before
 
 
+def _one_loop(c: dict[str, Any]) -> None:
+    """OUT-1 on IN-1's loop input."""
+    c["lanes"][1]["io"]["loop_input"] = c["lanes"][0]["io"]["loop_input"]
+
+
+def _esp32(c: dict[str, Any], inputs: int) -> None:
+    c["devices"]["io_modules"][0].update(driver="esp32_http", inputs=inputs)
+
+
+def _one_loop_two_portals(c: dict[str, Any]) -> None:
+    _beside_portal(c, [5, 6], [7, 8])
+    _one_loop(c)
+
+
+def _loop_past_the_inputs(c: dict[str, Any]) -> None:
+    _esp32(c, 1)
+    c["lanes"][0]["io"]["loop_input"] = 2
+
+
+def test_lanes_under_one_portal_may_share_its_loop() -> None:
+    data = example()
+    _portal(data, 0, [1, 3], [2, 4])
+    _portal(data, 1, [1, 3], [2, 4])
+    _esp32(data, 1)
+    data["lanes"][0]["io"]["loop_input"] = 1
+    _one_loop(data)
+    cfg = Settings(**data)
+
+    assert [ln.io.loop_input for ln in cfg.lanes] == [1, 1]
+    assert cfg.devices.io_modules[0].inputs == 1
+    assert Settings(**example()).devices.io_modules[0].inputs == 0  # no inputs: as before
+
+
 @pytest.mark.parametrize("content", ["", "- just\n- a list\n"], ids=["empty-file", "list"])
 def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
     path = tmp_path / "config.yaml"
@@ -157,6 +190,21 @@ def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
             lambda c: c["lanes"][1]["io"].update(loop_input=0),
             "loop_input",
             id="two-lanes-one-loop",
+        ),
+        pytest.param(
+            _one_loop_two_portals,
+            "loop_input",
+            id="one-loop-two-portals",
+        ),
+        pytest.param(
+            lambda c: c["devices"]["io_modules"][0].update(inputs=1),
+            "esp32_http only",
+            id="inputs-on-modbus",
+        ),
+        pytest.param(
+            _loop_past_the_inputs,
+            r"1\.\.1",
+            id="loop-input-past-the-esp32-inputs",
         ),
         pytest.param(
             lambda c: c["lanes"][0].update(face_camera=None),

@@ -1,5 +1,7 @@
 """The ESP32 relay board on the gate WiFi (devices/io_esp32.py), its HTTP faked."""
 
+import asyncio
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -143,3 +145,96 @@ def test_io_check_which_names_barrier_1_and_2_and_keeps_kiri_kanan() -> None:
     assert io_check.WHICH["1"] == io_check.WHICH["kiri"] == "left"
     assert io_check.WHICH["2"] == io_check.WHICH["kanan"] == "right"
     assert io_check.WHICH["keduanya"] == "both"
+
+
+@dataclass
+class Inputs:
+    seen: list[str]  # the commands sent
+    answer: str = "10\r\n"  # to `in`: input 1 occupied, input 2 clear; "timeout": none
+
+
+@pytest.fixture
+def inputs(monkeypatch: pytest.MonkeyPatch) -> Inputs:
+    board = Inputs([])
+    real = httpx.AsyncClient
+
+    def answer(req: httpx.Request) -> httpx.Response:
+        board.seen.append(form(req))
+        if board.seen[-1] != "in":
+            return httpx.Response(200, text="0000")
+        if board.answer == "timeout":
+            raise httpx.ReadTimeout("board too slow")
+        return httpx.Response(200, text=board.answer)
+
+    def fake(**kw: object) -> httpx.AsyncClient:
+        return real(transport=httpx.MockTransport(answer))
+
+    monkeypatch.setattr(httpx, "AsyncClient", fake)
+    return board
+
+
+async def test_read_input_reads_the_loop_input_1_first(inputs: Inputs) -> None:
+    relay = Esp32HttpRelay("10.42.0.37", 80, inputs=2)
+    assert await relay.read_input(1) is True
+    assert await relay.read_input(2) is False
+    assert inputs.seen == ["in"] and relay.ok  # one request for both, within SHARE_S
+
+
+async def test_lanes_polling_together_share_one_request(
+    inputs: Inputs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [100.0]
+    monkeypatch.setattr(io_esp32, "monotonic", lambda: now[0])
+    relay = Esp32HttpRelay("10.42.0.37", 80, inputs=1)
+    got = await asyncio.gather(relay.read_input(1), relay.read_input(1))
+    now[0] += io_esp32.SHARE_S + 0.01  # the next poll window
+    again = await relay.read_input(1)
+    assert list(got) == [True, True] and again is True
+    assert inputs.seen == ["in", "in"]
+
+
+@pytest.mark.parametrize("answer", ["1", "<html>login</html>", "", "12", "timeout"])
+async def test_an_odd_or_slow_answer_is_unreadable(inputs: Inputs, answer: str) -> None:
+    inputs.answer = answer
+    relay = Esp32HttpRelay("10.42.0.37", 80, inputs=2)
+    relay.ok = True
+    with pytest.raises((ValueError, httpx.HTTPError)):
+        await relay.read_input(1)
+    with pytest.raises((ValueError, httpx.HTTPError)):
+        await relay.read_input(2)  # the same failure, shared: no second request
+    assert relay.ok is False and inputs.seen == ["in"]
+
+
+async def test_read_input_refuses_an_input_the_board_lacks(inputs: Inputs) -> None:
+    relay = Esp32HttpRelay("10.42.0.37", 80, inputs=2)
+    for idx in (0, 3):
+        with pytest.raises(ValueError):
+            await relay.read_input(idx)
+    with pytest.raises(NotImplementedError):
+        await Esp32HttpRelay("10.42.0.37", 80).read_input(1)  # no inputs: today's firmware
+    assert inputs.seen == []
+
+
+def test_build_with_inputs_gives_the_lane_a_loop() -> None:
+    mod = IoModuleConfig(id="r", driver="esp32_http", host="10.42.0.37", port=80, unit=0, inputs=1)
+    relay = build(mod)
+    assert isinstance(relay, Esp32HttpRelay) and relay.inputs == 1 and has_loop(relay)
+
+
+def shared_loop_config(tmp_path: Path) -> str:
+    """portal_config with one loop under the portal (ESP32 input 1), for IN-1 and OUT-1."""
+    path = Path(portal_config(tmp_path))
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["devices"]["io_modules"][0]["inputs"] = 1
+    for lane in data["lanes"]:
+        lane["io"]["loop_input"] = 1
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return str(path)
+
+
+async def test_io_check_prints_the_shared_esp32_loop(
+    inputs: Inputs, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert await io_check.check(shared_loop_config(tmp_path), None, watch=False) == 0
+    out = capsys.readouterr().out
+    assert "IN-1: loop input 1 ADA kendaraan" in out and "OUT-1: loop input 1 ADA kendaraan" in out

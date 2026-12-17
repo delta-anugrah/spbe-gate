@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge, deploy · loop detector di ESP32, satu loop untuk IN dan OUT (branch feat/single-lane-io)
+
+**1. Result**
+
+- Driver ESP32 bisa membaca input: modul `esp32_http` dengan `inputs: <n>` menanyai `POST /cmd` `c=in` (usulan firmware, belum dikonfirmasi Vicki); jawaban `0`/`1` per input, input 1 dulu, `1` = ada kendaraan. Lajur yang membaca bersamaan berbagi satu request per 80 ms; jawaban aneh atau tanpa jawaban = loop tidak terbaca (palang tidak turun, `IO_UNREACHABLE`).
+- Tanpa `inputs` (bawaan) tidak ada yang berubah: tanpa request `in`, tablet tetap jadi loop.
+- Lajur ESP32 dengan `inputs` dapat `watch_loop` dan `loop_sensor` seperti Modbus (`has_loop`).
+- Config: lajur yang berbagi satu portal utuh boleh berbagi `loop_input`; di luar itu tetap ditolak. `loop_input` harus 1..`inputs` di modul ESP32 dengan input; `inputs` hanya untuk esp32_http.
+- `wire` di `edge/spbe_edge/devices/io.py`: lajur di satu loop input berbagi satu pembaca, jadi IN-1 dan OUT-1 mendengar loop yang sama dengan waktu yang sama; aturan tidak menutup ke loop terisi tetap. Simulator memakai `wire` juga.
+- `spbe-gate loop [terus]` dan `io_check` menampilkan loop ESP32 tiap lajur.
+- Docs: deploy/pc-spbe/README.md (kontrak `in` untuk Vicki, contoh config), docs/SPEC-EDGE.md §3.2 dan §3.4, edge/config.example.yaml, OQ #27, TODO T-77.
+
+**2. Tests**
+
+| Check                                  | Result                                          |
+| -------------------------------------- | ----------------------------------------------- |
+| `uv run pytest -q` (edge)              | lulus: 739, 11 dilewati (tes DB tanpa Postgres) |
+| `uv run ruff check .`, `uv run mypy .` | lulus                                           |
+| ESP32 asli dengan firmware `in`        | belum dites: firmware belum ada                 |
+
+**3. Needed from you**
+
+- [ ] Vicki: konfirmasi kontrak `c=in` dan jawab OQ #27.
+
+**4. Next**
+
+- T-77: firmware Vicki lalu tes di pc-spbe-01.
+
 ## 2026-12-17 · edge, web · saklar Cek plat di gate keluar (`exit_plate_check`), suara SOP lebih awal, urutan Logbook, penolakan kode SOP
 
 **1. Result**

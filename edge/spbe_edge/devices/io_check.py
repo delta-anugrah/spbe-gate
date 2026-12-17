@@ -1,5 +1,6 @@
 """A technician's check of the modbus_tcp IO modules and the usb_hid or esp32_http relay boards
-before trucks come, on the PC SPBE (a relay board has no loop: --open and --close only):
+before trucks come, on the PC SPBE (a relay board without inputs has no loop: --open and
+--close only; an ESP32 with `inputs` set shows its loop input too):
 
     python -m spbe_edge.devices.io_check                 # each lane's loop, once
     python -m spbe_edge.devices.io_check --watch         # the loops every 0.5 s, until Ctrl+C
