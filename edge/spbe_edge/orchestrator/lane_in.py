@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import ClassVar
 
 
 class State(StrEnum):
@@ -72,13 +73,33 @@ class DocRef:
     conflict: bool = False  # the cloud and this gate each made one with this number
 
 
-def _said_identity(tag_ok: bool, plate_ok: bool | None) -> list["Effect"]:
+def _said_identity(
+    tag_ok: bool, plate_ok: bool | None, unregistered: bool = False
+) -> list["Effect"]:
     """The tag's and the plate's clips; plate_ok None: the plate was not looked at (lane OUT with
-    the exit plate check off), so nothing is said about it."""
+    the exit plate check off), so nothing is said about it. `unregistered`: a plate was read but
+    names no vehicle, "plat tidak terdaftar" (never "tidak terbaca" after it was spelled aloud)."""
     tag: list[Effect] = [Say("rfid_valid" if tag_ok else "rfid_tidak_valid")]
     if plate_ok is None:
         return tag
-    return [*tag, Say("plat_valid" if plate_ok else "plat_tidak_terbaca")]
+    bad = "plat_tidak_terdaftar" if unregistered else "plat_tidak_terbaca"
+    return [*tag, Say("plat_valid" if plate_ok else bad)]
+
+
+SPELL = "eja"  # the plate-spelling clips' first word: eja_a..eja_z, eja_0..eja_9, eja_jeda
+SPELLABLE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+
+
+def _spelled(display: str) -> list["Effect"]:
+    """The plate read aloud one character at a time ('B 9123 KXA': B, 9, 1, 2, 3, K, X, A), a
+    short pause between its groups; anything outside A-Z and 0-9 is skipped."""
+    clips: list[str] = []
+    for group in display.upper().split():
+        chars = [f"{SPELL}_{c.lower()}" for c in group if c in SPELLABLE]
+        if chars and clips:
+            clips.append(f"{SPELL}_jeda")
+        clips += chars
+    return [Say(c) for c in clips]
 
 
 def doc_amount(d: DocRef | None) -> float | None:
@@ -248,6 +269,8 @@ class LaneIn:
     facility_ready: bool = True  # the Manager's switch, as the controller last read it
     typed_by: str | None = None  # who typed the plate (a manual identity), "GK-001 Nama"
     approvers: dict[str, str] = field(default_factory=dict)  # hold code -> who allowed it
+    plate_spelled: bool = False  # this attempt's plate read was spelled aloud (voice_plate_spell)
+    spells_plate: ClassVar[bool] = True  # lane OUT never spells a plate
 
     @property
     def flow(self) -> str | None:
@@ -271,12 +294,20 @@ class LaneIn:
         self.rfid_epc, self.rfid_vehicle = epc, vehicle
         return out + self._identify(now, final=self.state is State.HOLD)
 
-    def plate(self, now: datetime, text: str, vehicle: VehicleRef | None) -> list[Effect]:
-        """A plate the ANPR read, or one the gate keeper typed."""
+    def plate(
+        self, now: datetime, text: str, vehicle: VehicleRef | None, read: bool = True
+    ) -> list[Effect]:
+        """A plate the ANPR read (`read`: also a truck photo), or one the gate keeper typed. Lane IN
+        spells the attempt's first read aloud, before the tag's and the plate's clips; a later,
+        better read is not spelled again."""
         if not self._identifying():
             return []
         self.plate_text, self.plate_vehicle = text, vehicle
-        return self._identify(now, final=self.state is State.HOLD)
+        spell: list[Effect] = []
+        if read and self.spells_plate and not self.plate_spelled:
+            self.plate_spelled = True
+            spell = _spelled(text)
+        return [*spell, *self._identify(now, final=self.state is State.HOLD)]
 
     def documents(self, now: datetime) -> list[Effect]:
         """Entering DOC_CHECK: the KIR first; then, with the document check off, on at once, else
@@ -481,7 +512,12 @@ class LaneIn:
             return self._identified(now, plate, "RFID_MISSING", said=(False, True))
         if self.state is State.HOLD:
             return []  # still nobody known: stay in the same HOLD
-        return [*_said_identity(False, False), *self._stop(now, "VEHICLE_UNKNOWN", None)]
+        voice = _said_identity(False, False, self._plate_unregistered())
+        return [*voice, *self._stop(now, "VEHICLE_UNKNOWN", None)]
+
+    def _plate_unregistered(self) -> bool:
+        """A plate was read (or typed) but names no vehicle in the register."""
+        return self.plate_text is not None and self.plate_vehicle is None
 
     def _identified(
         self,
@@ -496,7 +532,7 @@ class LaneIn:
         if (refused := self._refused(vehicle)) is not None:
             return self._stop(now, refused, None)  # no "valid" clip for a vehicle never let in
         after = self._after_identity()
-        voice = _said_identity(*said)
+        voice = _said_identity(*said, self._plate_unregistered())
         if doubt is not None:
             return [*voice, *self._stop(now, doubt, after)]
         return [*voice, *self._go(now, after)]
@@ -550,3 +586,4 @@ class LaneIn:
         self.flags = []
         self.typed_by = None
         self.approvers = {}
+        self.plate_spelled = False

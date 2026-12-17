@@ -406,6 +406,10 @@
       "label": "Suara fasilitas",
       "hint": "Putar \"Fasilitas bongkar siap\" untuk skid tank saat fasilitas bongkarnya sudah siap."
     },
+    "voice_plate_spell": {
+      "label": "Bacakan plat nomor (gate masuk)",
+      "hint": "Eja plat yang dibaca kamera, huruf demi huruf (\"B 9123 KXA\": be, sembilan, satu, ...), sekali per kendaraan, sebelum suara RFID dan plat. Hanya gate masuk; plat yang diketik tidak dibacakan."
+    },
     "note": "Perubahan berlaku untuk kendaraan berikutnya yang tiba di gate.",
     "save": "Simpan",
     "saving": "Menyimpan…",
@@ -440,6 +444,7 @@
         "rfid_tidak_valid": "RFID tidak valid",
         "plat_valid": "Plat valid",
         "plat_tidak_terbaca": "Plat tidak terbaca",
+        "plat_tidak_terdaftar": "Plat tidak terdaftar",
         "dokumen_valid": "Dokumen valid",
         "dokumen_tidak_valid": "Dokumen tidak valid",
         "wajah_valid": "Wajah valid",

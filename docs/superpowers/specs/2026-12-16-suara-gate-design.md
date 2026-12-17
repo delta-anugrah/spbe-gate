@@ -23,6 +23,15 @@ waits for a clip.
   `gate` = a speaker on the mini PC (USB audio, ALSA `aplay`); the tablet can't pick its own speaker
   (Chrome Android has no setSinkId; Android routes to a paired Bluetooth speaker by itself).
 
+### Addendum 2026-12-17 (Abel): the plate spelled aloud
+
+- Switch `voice_plate_spell` (migration `0021`), default off: lane IN spells the attempt's first ANPR read (also a
+  truck photo; never a typed plate, never lane OUT) one character at a time before the identity clips.
+- 37 clips `eja_a`..`eja_z`, `eja_0`..`eja_9`, `eja_jeda` (0.3 s silence between groups), trimmed of silence, same
+  voice and formats; plus `plat_tidak_terdaftar` (a plate read but in no register). 13 named clips in all.
+- The spelling is once per attempt by the lane (`plate_spelled`), not by `_said`, so repeated characters all play.
+  Queues grow to 24 (tablet, speaker) and the snapshot's `voice` to 40. Detail: SPEC-EDGE §4.5.
+
 ### Addendum 2026-12-17 (Abel): two more clips, two more switches
 
 - Clips `apd_lengkap` and `fasilitas_bongkar_siap` (12 clips in all; same tablet and mini PC copies).
@@ -41,7 +50,7 @@ waits for a clip.
 
 - No speech synthesis in the browser, no online TTS at run time.
 - No per-tablet output choice. No volume setting (the device's own volume).
-- No new clips beyond the twelve.
+- No new clips beyond the twelve (the plate-spelling addendum adds 38).
 
 ## Anti-goals (a failure even if it "works")
 
@@ -59,7 +68,7 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
 
 1. **Edge events** (`edge/spbe_edge/orchestrator/`): at each transition the lane appends
    `{seq, clip}` to a per-lane event list in the snapshot field `voice` (attempt-scoped: `attempt_id` + `seq`,
-   `seq` increasing per lane, list capped at the last ~20). Filtered by the seven switches at emit time.
+   `seq` increasing per lane, list capped at the last 40 since the 2026-12-17 addendum). Filtered by the voice switches at emit time.
    Mapping:
    - leaving IDENTIFYING with the vehicle identified and no RFID/plate hold or flag → `rfid_valid`, then
      `plat_valid`;
@@ -79,7 +88,7 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
    - The snapshot also carries `voice_epoch`: a uuid4 hex made once per edge process start, the same for all
      lanes. On an epoch change the tablet resets its per-lane last seq and plays the events in the new list.
 2. **Gate speaker** (`edge/spbe_edge/devices/speaker.py`): when `audio_output` is `gate` or `both`, the
-   controller hands each emitted clip to a speaker with one background worker and a bounded queue of 8
+   controller hands each emitted clip to a speaker with one background worker and a bounded queue of 24 (8 before the 2026-12-17 addendum)
    (drop the oldest when full; skip clips queued over 20 s), `aplay -q -D <device> <wav>` with a 10 s
    timeout; a killed aplay (timeout or the edge stopping) is waited for at most 2 s. Device from edge config
    (the `device` key under `speaker`, e.g. `plughw:CARD=Device`; empty = default; a `sim` driver logs each
@@ -89,7 +98,7 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
    played (the highest `seq` seen per lane, reset on a `voice_epoch` change), only when `audio_output` is
    `tablet` or `both`. On first snapshot after
    mount (and after a lane switch) every event already present is marked played, so nothing old replays. One
-   `HTMLAudioElement` queue (at most 8), one clip at a time, clips queued over 20 s dropped. If `play()`
+   `HTMLAudioElement` queue (at most 24, 8 before the 2026-12-17 addendum), one clip at a time, clips queued over 20 s dropped. If `play()`
    rejects with NotAllowedError, show an "Aktifkan suara" button; one tap unlocks and the queue goes on.
 4. **Settings**: migration `0015` widens `ck_gate_settings_key` with the five keys and seeds them `true`
    (like 0007 + 0009), and stores `audio_output` (own small table or row, like `barrier_rules`, default

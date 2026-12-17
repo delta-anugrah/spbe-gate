@@ -38,6 +38,7 @@ RECHECKS = VISIT_HOLDS | {"QTY_MISMATCH"}  # holds `recheck` answers
 class LaneOut(LaneIn):
     visit: VisitRef | None = None
     exit_qty: float | None = None
+    spells_plate = False  # the plate is spelled at the gate in only (voice_plate_spell)
 
     @property
     def flow(self) -> str | None:

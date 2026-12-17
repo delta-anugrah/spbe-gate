@@ -74,7 +74,14 @@ def start_lanes(svc: Services) -> None:
     if svc.anpr is not None:
         detector, ocr = svc.anpr
         plates = AnprService(
-            svc.cfg, detector, ocr, svc.cameras, svc.bus, svc.clock, svc.anpr_cameras.for_lane
+            svc.cfg,
+            detector,
+            ocr,
+            svc.cameras,
+            svc.bus,
+            svc.clock,
+            svc.anpr_cameras.for_lane,
+            svc.anpr_cameras.loaded,  # opens each lane's plate camera once the page's rows are in
         )
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:

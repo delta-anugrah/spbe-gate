@@ -51,7 +51,7 @@ from spbe_edge.orchestrator.controller import (
     RETRY_IDENTITY,
     LaneController,
 )
-from spbe_edge.orchestrator.lane_in import Effect, LaneIn, Rules, Say, State, VehicleRef
+from spbe_edge.orchestrator.lane_in import SPELL, Effect, LaneIn, Rules, Say, State, VehicleRef
 from spbe_edge.topics import FaceResult
 from spbe_edge.vision.anpr.plate_rules import normalize
 
@@ -59,7 +59,16 @@ CLIP_FILES = {p.stem for p in speaker_mod.CLIPS.glob("*.wav")}
 
 
 def said(*effects: Iterable[Effect]) -> list[str]:
+    """The step clips; a spelled plate (eja_*) is `spelled`'s."""
+    return [c for c in clips(*effects) if not c.startswith(f"{SPELL}_")]
+
+
+def clips(*effects: Iterable[Effect]) -> list[str]:
     return [e.clip for batch in effects for e in batch if isinstance(e, Say)]
+
+
+def spelled(*effects: Iterable[Effect]) -> list[str]:
+    return [c for c in clips(*effects) if c.startswith(f"{SPELL}_")]
 
 
 # --- what each decision says (the state machine) ------------------------------------------------
@@ -296,13 +305,13 @@ def test_a_clip_is_said_once_per_attempt_and_seq_never_repeats() -> None:
     assert c.snapshot().voice == voice  # a poll changes nothing
 
 
-def test_the_snapshot_keeps_the_last_twenty_clips() -> None:
+def test_the_snapshot_keeps_the_last_forty_clips() -> None:
     c = controller()
-    for _ in range(25):
+    for _ in range(45):
         c._speak(uuid.uuid4(), "gerbang_terbuka")
 
     seqs = [v.seq for v in c.snapshot().voice]
-    assert len(seqs) == 20 and seqs == sorted(set(seqs)) and seqs[-1] - seqs[0] >= 19
+    assert len(seqs) == 40 and seqs == sorted(set(seqs)) and seqs[-1] - seqs[0] >= 39
 
 
 def test_a_switch_off_says_nothing_of_its_step() -> None:
@@ -354,14 +363,16 @@ async def test_a_typed_plate_says_a_failed_identity_again_an_anpr_read_does_not(
 
     await c.arrive()
     await c.rfid(SKID_TAG)
-    await c.plate(unknown)  # another vehicle's plate, or none known
+    await c.plate(unknown)  # another vehicle's plate, or none known: spelled (voice_plate_spell)
     await clock.advance(2)
     await c.tick()  # identify_s gone: PLATE_RFID_MISMATCH
     await c.plate(unknown)  # the ANPR again: not the gate keeper, nothing said again
-    await c.plate(unknown, typed=True)  # the gate keeper's own retry: heard again
+    await c.plate(unknown, typed=True)  # the gate keeper's own retry: heard again, not spelled
 
     assert (c.machine.state.name, c.machine.hold) == ("HOLD", "PLATE_RFID_MISMATCH")
     assert [v.clip for v in c.snapshot().voice] == [
+        *("eja_d", "eja_jeda", "eja_8", "eja_1", "eja_2", "eja_3"),
+        *("eja_jeda", "eja_a", "eja_b", "eja_c"),
         "rfid_tidak_valid",
         "plat_tidak_terbaca",
         "rfid_tidak_valid",
@@ -379,7 +390,8 @@ async def test_a_number_or_face_retried_says_its_failure_again_and_nothing_else_
     db: async_sessionmaker[AsyncSession],
 ) -> None:
     async with db() as s, s.begin():  # every optional check on, as the API tests run
-        s.add_all(m.GateSetting(key=k, enabled=True) for k in m.GATE_SWITCHES)
+        on = (k for k in m.GATE_SWITCHES if k != "voice_plate_spell")  # the steps, no spelling
+        s.add_all(m.GateSetting(key=k, enabled=True) for k in on)
     cfg = CFG.model_copy(update={"site": CFG.site.model_copy(update={"enforcement": "block"})})
     clock = FakeClock(SEED_DAY)
     c = LaneController(cfg.lanes[0], cfg, db, Bus(), clock)
@@ -648,7 +660,7 @@ async def test_aplay_plays_each_clip_in_order_on_its_device(
 async def test_a_full_queue_drops_the_oldest_and_a_stale_clip_is_skipped(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls = aplay_fake(monkeypatch, [FakeProc() for _ in range(12)])
+    calls = aplay_fake(monkeypatch, [FakeProc() for _ in range(30)])
     t = [0.0]
     s = GateSpeaker(SpeakerConfig(driver="aplay"), now=lambda: t[0])
     s.say("gerbang_terbuka")  # queued at 0, its turn 21 s later: stale
@@ -661,17 +673,18 @@ async def test_a_full_queue_drops_the_oldest_and_a_stale_clip_is_skipped(
     late = [Path(c[-1]).stem for c in calls]
     calls.clear()
     visit = ["rfid_valid", "plat_valid", "dokumen_valid", "wajah_valid", "gerbang_terbuka"]
-    for clip in ["rfid_tidak_valid", *visit, "gerbang_tertutup", "rfid_valid", "plat_valid"]:
-        s.say(clip)  # 9 into a queue of 8: rfid_tidak_valid drops
+    plate = ["eja_b", "eja_jeda", *["eja_1"] * 4, "eja_jeda", "eja_a", "eja_a"]  # B 1111 AA
+    for clip in ["rfid_tidak_valid", *plate, *plate, *visit, "gerbang_tertutup"]:
+        s.say(clip)  # 25 into a queue of 24: rfid_tidak_valid drops
     await drain(s)
 
-    assert speaker_mod.STALE_S == 20.0 and speaker_mod.QUEUE_MAX == 8
+    assert speaker_mod.STALE_S == 20.0 and speaker_mod.QUEUE_MAX == 24
     assert stale == [] and late == ["gerbang_tertutup"]
     assert [Path(c[-1]).stem for c in calls] == [
+        *plate,
+        *plate,
         *visit,
         "gerbang_tertutup",
-        "rfid_valid",
-        "plat_valid",
     ]
     assert calls[0][:2] == ("aplay", "-q") and "-D" not in calls[0]  # no device: ALSA's default
 
@@ -811,6 +824,7 @@ def test_every_clip_the_lanes_say_has_its_wav() -> None:
         "rfid_tidak_valid",
         "plat_valid",
         "plat_tidak_terbaca",
+        "plat_tidak_terdaftar",
         "dokumen_valid",
         "dokumen_tidak_valid",
         "wajah_valid",
@@ -820,4 +834,66 @@ def test_every_clip_the_lanes_say_has_its_wav() -> None:
         "apd_lengkap",
         "fasilitas_bongkar_siap",
     }
-    assert clips == CLIP_FILES
+    spelling = {f"{SPELL}_{c}" for c in "abcdefghijklmnopqrstuvwxyz0123456789"} | {"eja_jeda"}
+    assert len(spelling) == 37
+    assert clips | spelling == CLIP_FILES
+    tablet = Path(__file__).parents[2] / "apps" / "web" / "public" / "suara"
+    assert {p.stem for p in tablet.glob("*.mp3")} == CLIP_FILES  # the tablet's copy of each
+
+
+# --- the plate spelled aloud (voice_plate_spell, migration 0021) ---------------------------------
+
+
+def test_lane_in_spells_its_first_plate_read_once_before_the_identity_clips() -> None:
+    g = lane()
+    g.arrive(at(0))
+    first = g.plate(at(0.3), "B 1121 AA", None)  # repeated characters all said
+    again = g.plate(at(0.5), "B 1121 AA", None)  # a second, better read: silent
+    out = g.rfid(at(0.8), "E1", SKID)
+
+    assert spelled(first) == [
+        *("eja_b", "eja_jeda", "eja_1", "eja_1", "eja_2", "eja_1"),
+        *("eja_jeda", "eja_a", "eja_a"),
+    ]
+    assert clips(again) == [] and spelled(out) == []
+    # read but in no register: never "tidak terbaca" after it was spelled aloud
+    assert said(g.tick(at(7))) == ["rfid_valid", "plat_tidak_terdaftar"]
+
+
+def test_a_typed_plate_or_a_plate_at_lane_out_is_never_spelled() -> None:
+    typed = lane()
+    typed.arrive(at(0))
+    out_lane = lane_out()
+    out_lane.arrive(at(0))
+
+    assert clips(typed.plate(at(0.3), SKID.plate, None, read=False)) == []
+    assert spelled(out_lane.plate(at(0.3), SKID.plate, SKID)) == []
+
+
+def test_a_character_outside_a_to_z_and_0_to_9_is_skipped() -> None:
+    g = lane()
+    g.arrive(at(0))
+    assert spelled(g.plate(at(0.3), "b 9-1 é", None)) == [
+        *("eja_b", "eja_jeda", "eja_9", "eja_1"),
+    ]
+
+
+def test_an_unread_plate_still_says_tidak_terbaca() -> None:
+    g = lane()
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E1", SKID)
+    assert said(g.tick(at(7))) == ["rfid_valid", "plat_tidak_terbaca"]
+
+
+def test_the_spelling_switch_is_off_until_read_and_repeats_letters_when_on() -> None:
+    attempt = uuid.uuid4()
+    plate = ["eja_b", "eja_jeda", "eja_1", "eja_1", "eja_jeda", "eja_a"]
+    unread = controller()  # no switches read yet: the spelling is off (no row: off)
+    on = controller()
+    on._voice_on = {"voice_plate_spell": True, "voice_plate": True}
+    for c in (unread, on):
+        for clip in [*plate, "plat_valid", "plat_valid"]:
+            c._speak(attempt, clip)
+
+    assert [v.clip for v in unread.snapshot().voice] == ["plat_valid"]
+    assert [v.clip for v in on.snapshot().voice] == [*plate, "plat_valid"]

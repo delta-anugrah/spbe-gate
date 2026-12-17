@@ -223,6 +223,7 @@ VOICE_SWITCHES = (
     "voice_gate",
     "voice_apd",  # migration 0017
     "voice_facility",
+    "voice_plate_spell",  # migration 0021, off by default
 )
 GATE_SWITCHES = (
     "doc_check",

@@ -4,6 +4,7 @@ export const VOICE_CLIPS = [
   "rfid_tidak_valid",
   "plat_valid",
   "plat_tidak_terbaca",
+  "plat_tidak_terdaftar",
   "dokumen_valid",
   "dokumen_tidak_valid",
   "wajah_valid",
@@ -15,9 +16,16 @@ export const VOICE_CLIPS = [
 ] as const;
 export type VoiceClip = (typeof VOICE_CLIPS)[number];
 
-const KNOWN: ReadonlySet<string> = new Set(VOICE_CLIPS);
+/** A plate spelled aloud at the gate in (voice_plate_spell): eja_a..eja_z, eja_0..eja_9, and the pause between its groups. */
+export const SPELL_CLIPS = [
+  ..."abcdefghijklmnopqrstuvwxyz0123456789".split("").map((c) => `eja_${c}`),
+  "eja_jeda",
+];
+
+const ALL = [...VOICE_CLIPS, ...SPELL_CLIPS];
+const KNOWN: ReadonlySet<string> = new Set(ALL);
 const STALE_MS = 20_000; // a clip queued longer is no news any more (a fast visit queues ~9 clips)
-const MAX_QUEUE = 8;
+const MAX_QUEUE = 24; // a spelled plate alone is up to 11 short clips
 const MAX_CLIP_MS = 10_000; // a clip whose end never comes does not hold the queue
 
 /** The part of HTMLAudioElement the player uses (a fake in the tests). */
@@ -79,7 +87,7 @@ export class VoicePlayer {
   private disposed = false;
 
   constructor(private readonly deps: Deps) {
-    for (const clip of VOICE_CLIPS) {
+    for (const clip of ALL) {
       const a = deps.createAudio(`/suara/${clip}.mp3`);
       a.preload = "auto";
       this.audio.set(clip, a);
