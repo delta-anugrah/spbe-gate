@@ -573,8 +573,7 @@ class LaneIn:
         said: tuple[bool, bool | None],  # the tag's and the plate's result, for the voice clips
     ) -> list[Effect]:
         prior, self.vehicle = self.vehicle, vehicle
-        # a hold from a late plate read (_plate_after) goes back to the step it stopped; another
-        # vehicle starts after identity (an OWNER's resume OPENING must never carry over)
+        # a late-plate hold resumes at its step, same vehicle only (never an OWNER's OPENING)
         same = prior is not None and prior.id == vehicle.id
         held = self.resume if self.state is State.HOLD and same else None
         self.hold = self.resume = None
