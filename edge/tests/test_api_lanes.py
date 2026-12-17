@@ -832,6 +832,89 @@ async def test_a_photo_on_an_idle_lane_brings_the_vehicle_to_the_gate(photo_gate
     assert (r.json()["state"], r.json()["plate"]) == ("IDENTIFYING", "B 9123 KXA")  # tag awaited
 
 
+async def _tag_only(g: Gate) -> dict[str, Any]:
+    """Every switch on (the voice too); the skid tank's tag alone: DOC_CHECK with ANPR_MISS."""
+    async with g.db() as s, s.begin():
+        for k in m.GATE_SWITCHES:
+            await s.merge(m.GateSetting(key=k, enabled=True))
+    await g.post("arrive")
+    await g.post("rfid", {"epc": SKID_TAG})
+    return await g.until("DOC_CHECK")
+
+
+def _step_clips(lane: dict[str, Any]) -> list[str]:
+    return [v["clip"] for v in lane["voice"] if not v["clip"].startswith("eja_")]
+
+
+async def test_reread_plate_reads_the_lanes_camera_and_clears_anpr_miss(photo_gate: Gate) -> None:
+    g = photo_gate
+    idle = await g.http.post("/api/lanes/IN-1/reread-plate")
+    lane = await _tag_only(g)
+    g.camera.play([textured()])  # the plate models read B 9123 KXA in it
+
+    r = await g.http.post("/api/lanes/IN-1/reread-plate")
+
+    assert (idle.status_code, idle.json()["detail"]["reason"]) == (409, "NOT_REREADING")
+    assert (lane["flags"], lane["plate_reread"]) == (["ANPR_MISS"], True)
+    assert r.status_code == 200, r.text
+    read = r.json()
+    assert (read["state"], read["plate"], read["flags"]) == ("DOC_CHECK", "B 9123 KXA", [])
+    assert read["plate_reread"] is False
+    assert _step_clips(read) == ["rfid_valid", "plat_tidak_terbaca", "plat_valid"]
+    again = await g.http.post("/api/lanes/IN-1/reread-plate")  # nothing left to read
+    assert (again.status_code, again.json()["detail"]["reason"]) == (409, "NOT_REREADING")
+
+
+async def test_reread_plate_that_reads_nothing_says_so_again(photo_gate: Gate) -> None:
+    await _tag_only(photo_gate)  # the camera has no frame
+
+    r = await photo_gate.http.post("/api/lanes/IN-1/reread-plate")
+    lane = (await photo_gate.http.get("/api/lanes/IN-1")).json()
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (422, "NO_PLATE_READ")
+    assert _step_clips(lane) == ["rfid_valid", "plat_tidak_terbaca", "plat_tidak_terbaca"]
+    assert (lane["state"], lane["flags"], lane["plate_reread"]) == (
+        "DOC_CHECK",
+        ["ANPR_MISS"],
+        True,
+    )
+
+
+async def test_reread_plate_needs_the_plate_models(gate: Gate) -> None:
+    await _tag_only(gate)
+
+    r = await gate.http.post("/api/lanes/IN-1/reread-plate")
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (503, "NO_ANPR_MODELS")
+
+
+async def test_retry_face_is_taken_from_a_flagged_checklist_not_a_clean_one(gate: Gate) -> None:
+    await gate.post("arrive")  # no driver enrolled: warn mode flags NO_ENROLLED_CREW
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
+    flagged = await gate.until("CHECKLIST")
+
+    retried = await gate.post("retry-face")
+    rescanned = await gate.until("CHECKLIST")  # still nobody to check: flagged again
+    await gate.post("reset")
+    await enroll(gate, "AMT-001")
+    gate.camera.play(faces(30))
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.paper(SKID_TAG)
+    clean = await gate.until("CHECKLIST")
+    refused = await gate.http.post("/api/lanes/IN-1/retry-face")
+
+    assert (flagged["flags"], flagged["face_rescan"]) == (["NO_ENROLLED_CREW"], True)
+    assert (retried["state"], retried["flags"], retried["crew"]) == ("FACE_CHECK", [], None)
+    assert (rescanned["state"], rescanned["flags"]) == ("CHECKLIST", ["NO_ENROLLED_CREW"])
+    assert _step_clips(rescanned).count("wajah_tidak_terdaftar") == 2  # an explicit retry
+    assert (clean["flags"], clean["face_rescan"]) == ([], False)
+    assert (refused.status_code, refused.json()["detail"]["reason"]) == (409, "NOT_A_FACE_HOLD")
+
+
 async def test_an_idle_lane_shows_the_switches_as_they_are_now(
     gate: Gate, monkeypatch: pytest.MonkeyPatch
 ) -> None:

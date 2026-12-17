@@ -41,13 +41,17 @@ Halaman yang ditutup saklar (Dokumen, Proses, Gate (alat asli)) hilang dari menu
 ## Suara gate
 
 Gate keeper mendengar hasil tiap langkah tanpa melihat layar: RFID dan plat (valid / tidak valid / tidak
-terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar), APD lengkap (begitu gate keeper mencentang
+terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar / tidak cocok: wajah kru terdaftar yang bukan kru
+truk ini, dengan `crew_check` nyala), APD lengkap (begitu gate keeper mencentang
 kotak APD di checklist, `POST /lanes/{id}/apd`; tablet lama yang tidak mengirimnya: saat checklist disimpan dengan APD
 benar; hapus centang tidak bersuara), fasilitas bongkar siap (skid tank dengan cek fasilitas hidup: begitu Manager
 menandainya siap selama kendaraan belum sampai palang, atau saat checklist lolos bila fasilitas sudah siap sebelum truk
 datang; didengar sebelum palang terbuka), palang terbuka dan tertutup. Edge yang
 menentukan klipnya (SPEC-EDGE §4.5), satu kali per lintasan; tidak ada yang terulang sendiri, hanya klip gagal
-yang boleh terdengar lagi setelah gate keeper sendiri mencoba ulang (ketik ulang nomor, ulang wajah, ketik plat).
+yang boleh terdengar lagi setelah gate keeper sendiri mencoba ulang (ketik ulang nomor, Scan ulang Face ID, ketik plat,
+Baca plat lagi).
+Klip kata dipangkas jadi ~0,05 detik hening sebelum dan ~0,15 detik sesudah ucapan (2026-12-17; sebelumnya ~0,25 dan ~1
+detik), jadi APD lengkap, fasilitas bongkar siap dan gerbang terbuka terdengar begitu kejadiannya, tidak tertahan klip sebelumnya.
 Edge restart terdeteksi tablet lewat `voice_epoch` (id per proses edge), jadi suara tetap jalan sesudahnya. Langkah yang lolos hanya dengan flag (mode warn)
 tidak pernah disuarakan "valid", dan izinkan dari HOLD tidak bersuara. Tiap langkah punya saklar suara sendiri
 di Setelan Gate (nyala bawaan; APD lengkap `voice_apd` dan fasilitas siap `voice_facility` sejak migrasi 0017). Keluaran suara: tablet (bawaan), speaker di mini PC (gate), atau keduanya. Lajur
@@ -67,6 +71,16 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
 
 1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama. Antena IN dan OUT berdekatan: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur masuk yang kosong, dan tag kendaraan di luar tidak memulai lintasan di lajur keluar yang kosong. Tag truk yang masih tercatat di dalam memunculkan kotak "masih di dalam" di tablet; kalau kunjungan lama itu salah catat (truk keluar tanpa lewat gate keluar, atau lintasan uji), gate keeper menekan Batalkan kunjungan dengan alasan, lalu tag-nya bisa masuk lagi. Dokumennya tetap terpakai.
 2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID driver cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
+   Wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau di mode warn lolos ke checklist dengan flag wajah): kamera wajah
+   pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
+   ke cek wajah dan kamera besar tampil lagi (flag wajah dihapus, OVERRIDE tetap).
+   Plat belum terbaca (HOLD identitas `VEHICLE_UNKNOWN` / `RFID_MISSING` / `PLATE_RFID_MISMATCH`, atau lajur lanjut
+   dengan tag saja, flag `ANPR_MISS`, dan masih di dokumen, wajah atau checklist): tombol **Baca plat lagi** di bawah
+   Kamera plat membaca kamera plat sekali lagi (paling lama `timeouts.identify_s`). Dari HOLD identitas, hasilnya
+   diperiksa seperti saat tiba. Setelah `ANPR_MISS`: plat truk itu sendiri: "Plat valid",
+   lajur tetap di langkahnya. Plat tidak terdaftar: "Plat tidak terdaftar", tidak ada yang berubah. Plat kendaraan lain:
+   "Plat tidak terbaca" lalu `PLATE_RFID_MISMATCH` (mode warn tanpa Blokir tukar tag: hanya dicatat; selain itu HOLD
+   yang kembali ke langkah tempat ia berhenti). Tidak terbaca apa pun: "Plat tidak terbaca" lagi.
 3. Gate keeper mencentang APD.
 4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.

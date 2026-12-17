@@ -130,6 +130,20 @@ def test_a_face_that_did_not_match_or_named_nobody_is_never_valid() -> None:
     assert said(no_row) == []
 
 
+def test_a_substitute_crew_is_never_valid_with_the_crew_check_on() -> None:
+    held = at_checklist_or_hold(SOP_ON)
+    free = at_checklist_or_hold(SOP)
+
+    assert said(held) == ["wajah_tidak_cocok"] and "wajah_valid" not in said(held)
+    assert said(free) == ["wajah_valid"]  # crew check off: any known crew may drive
+
+
+def at_checklist_or_hold(rules: Rules) -> list[Effect]:
+    g = LaneIn(rules)
+    sop_identified(g, SOP_SKID)
+    return g.face(sop_at(1), "MATCH", SOP_AMT, substitute=True)
+
+
 def test_document_clips_follow_the_typed_number_and_none_with_the_check_off() -> None:
     g = lane()
     identified(g)
@@ -340,6 +354,27 @@ def test_the_apd_and_facility_switches_silence_only_their_own_clip() -> None:
     for clip in ["apd_lengkap", "apd_lengkap", "fasilitas_bongkar_siap"]:  # once per attempt
         unread._speak(attempt, clip)
     assert [v.clip for v in unread.snapshot().voice] == ["apd_lengkap", "fasilitas_bongkar_siap"]
+
+
+def test_the_snapshot_says_when_a_plate_reread_or_a_face_rescan_is_taken() -> None:
+    c = controller()  # CFG: warn mode
+    g = c.machine
+    idle = c.snapshot()
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E1", SKID)
+    g.tick(at(10))  # the tag alone: ANPR_MISS
+    tag_only = c.snapshot()
+    g.number(at(11), SPA)
+    g.face(at(12), "NO_MATCH", None)  # warn: flagged, on to the checklist
+    both = c.snapshot()
+
+    assert (idle.plate_reread, idle.face_rescan) == (False, False)
+    assert (tag_only.state, tag_only.plate_reread, tag_only.face_rescan) == (
+        State.DOC_CHECK,
+        True,
+        False,
+    )
+    assert (both.state, both.plate_reread, both.face_rescan) == (State.CHECKLIST, True, True)
 
 
 def test_the_voice_epoch_is_one_id_per_edge_process() -> None:
@@ -829,6 +864,7 @@ def test_every_clip_the_lanes_say_has_its_wav() -> None:
         "dokumen_tidak_valid",
         "wajah_valid",
         "wajah_tidak_terdaftar",
+        "wajah_tidak_cocok",
         "gerbang_terbuka",
         "gerbang_tertutup",
         "apd_lengkap",

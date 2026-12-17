@@ -46,11 +46,21 @@ waits for a clip.
 - "Tes suara" button (panel audio output, Developer only): plays one chosen clip to the output in the dropdown, saved
   or not; the gate speaker through `POST /speaker/test {clip}` (204 queued, 422 `UNKNOWN_CLIP`, 409 `SPEAKER_OFF`).
 
+### Addendum 2026-12-17 (Abel): `wajah_tidak_cocok`, rescans, trimmed clips
+
+- Clip `wajah_tidak_cocok` ("Wajah tidak cocok."), under `voice_face`: a face matched to a registered crew that is
+  not this truck's (with `crew_check` on) says it instead of `wajah_valid`, then HOLD `CREW_SUBSTITUTE`. 14 named
+  clips in all.
+- "Scan ulang Face ID" (`retry-face`) may say `wajah_tidak_terdaftar` and `wajah_tidak_cocok` again; "Baca plat lagi"
+  (`reread-plate`) may say the identity failure clips again (`plat_tidak_terbaca` also when it read nothing).
+- All 14 word clips trimmed to 0.05 s of silence before and 0.15 s after the speech (about 1 s shorter each), so
+  queued clips (one at a time on both players) follow the event at once. Detail: SPEC-EDGE §4.5.
+
 ## Non-goals
 
 - No speech synthesis in the browser, no online TTS at run time.
 - No per-tablet output choice. No volume setting (the device's own volume).
-- No new clips beyond the twelve (the plate-spelling addendum adds 38).
+- No new clips beyond the twelve (the addenda add 38 plate-spelling ones and `wajah_tidak_cocok`).
 
 ## Anti-goals (a failure even if it "works")
 
@@ -75,15 +85,15 @@ The edge knows each transition exactly; the browser does not (DOC_CHECK and OPEN
      RFID missing / tag mismatch hold or flag → `rfid_tidak_valid`; plate not read (`ANPR_MISS`) or plate↔RFID
      mismatch → `plat_tidak_terbaca`. (RFID clips under `voice_rfid`, plate clips under `voice_plate`.)
    - document accepted → `dokumen_valid`; a `DOC_*` hold → `dokumen_tidak_valid` (none when `doc_check` off).
-   - face MATCH (crew set) → `wajah_valid`; face hold / warn-mode no match → `wajah_tidak_terdaftar`.
+   - face MATCH (crew set) → `wajah_valid` (with `crew_check` on and a crew not linked to this truck: `wajah_tidak_cocok`, addendum 2026-12-17); face hold / warn-mode no match → `wajah_tidak_terdaftar`.
    - checklist saved with `apd_ok` true → `apd_lengkap`; a skid tank with the facility ready →
      `fasilitas_bongkar_siap` (addendum).
    - barrier opened (IN: OpenGate → PASSING; OUT: its own open) → `gerbang_terbuka`; barrier back closed /
      lane back to IDLE after passing → `gerbang_tertutup`.
    - Nothing repeats on its own: a poll, a re-applied event or a repeated ANPR read never says a clip again.
      Only an explicit retry by the gate keeper may say that step's failure clip again: a document number
-     retyped (`dokumen_tidak_valid`), retry-face (`wajah_tidak_terdaftar`), a typed plate or a truck photo
-     (`rfid_tidak_valid`, `plat_tidak_terbaca`). A success clip is said at most once per attempt; an override
+     retyped (`dokumen_tidak_valid`), retry-face (`wajah_tidak_terdaftar`, `wajah_tidak_cocok`), a typed plate,
+     a truck photo or reread-plate (`rfid_tidak_valid`, `plat_tidak_terbaca`, `plat_tidak_terdaftar`). A success clip is said at most once per attempt; an override
      allow says nothing.
    - The snapshot also carries `voice_epoch`: a uuid4 hex made once per edge process start, the same for all
      lanes. On an epoch change the tablet resets its per-lane last seq and plays the events in the new list.

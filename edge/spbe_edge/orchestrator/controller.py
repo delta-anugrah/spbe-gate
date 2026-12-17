@@ -45,7 +45,6 @@ from spbe_edge.db.models import (
 from spbe_edge.devices.base import Speaker
 from spbe_edge.orchestrator import checklist, lane_out
 from spbe_edge.orchestrator.lane_in import (
-    FACE_HOLDS,
     FACILITY_WAIT,
     SPELL,
     CheckFace,
@@ -109,7 +108,7 @@ VOICE_EPOCH = uuid.uuid4().hex  # this edge process: the tablet sees a restart w
 # the failure clips an explicit retry by the gate keeper may say again (successes stay once)
 RETRY_IDENTITY = frozenset({"rfid_tidak_valid", "plat_tidak_terbaca", "plat_tidak_terdaftar"})
 RETRY_DOC = frozenset({"dokumen_tidak_valid"})
-RETRY_FACE = frozenset({"wajah_tidak_terdaftar"})
+RETRY_FACE = frozenset({"wajah_tidak_terdaftar", "wajah_tidak_cocok"})
 # a clip's first word: the Setelan Gate switch that lets it play
 VOICE_SWITCH = {
     "rfid": "voice_rfid",
@@ -233,11 +232,13 @@ class LaneController:
         *,
         arriving: bool = False,
         typed: bool = False,
+        reread: bool = False,
         staff_id: uuid.UUID | None = None,
     ) -> None:
         """A plate the ANPR read or the gate keeper typed. `arriving` (a truck photo): it brings
-        the vehicle to an idle lane, and is refused once the lane is past identifying. `typed`
-        or `arriving` is the gate keeper's own retry: a failed identity may be said again."""
+        the vehicle to an idle lane, and is refused once the lane is past identifying. `reread`:
+        "Baca plat lagi", refused where the lane takes no plate. `typed`, `arriving` or `reread`
+        is the gate keeper's own retry: a failed identity may be said again."""
         async with self.sessions() as s:
             vehicle = self._ref(await repo.vehicle_by_plate_key(s, plate.key, blocked=True))
             user = await s.get(User, staff_id) if staff_id and (typed or arriving) else None
@@ -245,6 +246,8 @@ class LaneController:
         def check(m: LaneIn) -> None:
             if arriving and m.state is not State.IDLE and not m._identifying():
                 raise Refused(409, "NOT_IDENTIFYING")
+            if reread and not m.rereads_plate():
+                raise Refused(409, "NOT_REREADING")
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             out = m.arrive(now) if arriving else []  # first: arriving resets the lane
@@ -253,7 +256,17 @@ class LaneController:
                 m.typed_by = user.label  # a manual identity, by this gate keeper
             return out
 
-        await self.act(event, check, again=RETRY_IDENTITY if typed or arriving else frozenset())
+        retry = typed or arriving or reread
+        await self.act(event, check, again=RETRY_IDENTITY if retry else frozenset())
+
+    async def plate_missed(self) -> None:
+        """ "Baca plat lagi" read nothing: said again, the lane unchanged."""
+
+        def check(m: LaneIn) -> None:
+            if not m.rereads_plate():
+                raise Refused(409, "NOT_REREADING")
+
+        await self.act(lambda m, now: [Say("plat_tidak_terbaca")], check, again=RETRY_IDENTITY)
 
     async def face(self, r: FaceResult) -> None:
         """The face service's answer, for the pass it was asked for."""
@@ -402,7 +415,7 @@ class LaneController:
 
     async def retry_face(self) -> None:
         def check(m: LaneIn) -> None:
-            if m.state is not State.HOLD or m.hold not in FACE_HOLDS:
+            if not m.can_rescan_face():
                 raise Refused(409, "NOT_A_FACE_HOLD")
 
         await self.act(lambda m, now: m.retry_face(now), check, again=RETRY_FACE)
@@ -878,6 +891,8 @@ class LaneController:
             face=LaneFace(reason=f.reason, score=f.score, live=f.live) if f else None,
             hold=m.hold,
             can_allow=m.state is State.HOLD and m.resume is not None,
+            plate_reread=m.rereads_plate(),
+            face_rescan=m.can_rescan_face(),
             flags=list(m.flags),
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
