@@ -144,6 +144,11 @@ html {
 html {
   overscroll-behavior: none; /* no bounce or pull-to-refresh on the tablet */
 }
+/* a backstop only: each wide part is fixed at its source; nothing on the tablet may drag sideways (Abel 2026-12-17) */
+html,
+body {
+  overflow-x: clip;
+}
 body {
   margin: 0;
   background-color: var(--bg);
@@ -455,6 +460,17 @@ html[data-sidebar="folded"] {
     transform: none;
     visibility: visible;
     transition: transform 0.2s ease;
+  }
+  /* the page behind the open drawer stays put (Abel 2026-12-17); the gutter keeps a desktop scrollbar from shifting it */
+  html {
+    scrollbar-gutter: stable;
+  }
+  html:has(.app[data-menu="open"]),
+  html:has(.app[data-menu="open"]) body {
+    overflow: hidden;
+  }
+  .sidebar {
+    overscroll-behavior: contain;
   }
   .fold {
     display: none;
@@ -880,8 +896,10 @@ input[type="range"] {
 }
 
 /* ---- page body: cards ---- */
+/* minmax(0, 1fr): a wide card scrolls or wraps inside, never widens the page (Abel 2026-12-17) */
 .view {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 0 var(--pad) 24px;
 }
@@ -935,6 +953,7 @@ input[type="range"] {
 /* the vehicle at the gate: details and the form beside the face camera, stacked on a narrow screen */
 .lane-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 @media (min-width: 761px) {
@@ -985,6 +1004,7 @@ input[type="range"] {
 /* the gate: the vehicle full width, the device simulation under it */
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 /* the vehicle panel fills the screen: its body (details beside the camera) takes the height left,
@@ -1457,15 +1477,15 @@ input {
   color: var(--fg);
   font: inherit;
 }
-/* the app's own chevron, inset from the right border: the native one sat flush against it (Abel 2026-12-14) */
-.select > button {
-  padding-right: 40px;
+/* the app's own chevron, as far from the right border as the text from the left (Abel 2026-12-17); [role] outranks `.acts button` */
+.select > button[role="combobox"] {
+  padding-inline: var(--select-x, 14px) calc(var(--select-x, 14px) * 2 + 10px);
   background-image:
     linear-gradient(45deg, transparent 50%, var(--muted) 50%),
     linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position:
-    calc(100% - 21px) 50%,
-    calc(100% - 16px) 50%;
+    right calc(var(--select-x, 14px) + 5px) center,
+    right var(--select-x, 14px) center;
   background-size: 5px 5px;
   background-repeat: no-repeat;
 }
@@ -1605,6 +1625,37 @@ input[type="number"],
   display: inline-block;
   width: 100%;
 }
+/* a long option or label is cut in its field, never widens the form or the modal sideways (Abel 2026-12-17) */
+.select,
+.date-input {
+  contain: inline-size;
+}
+.table-size .select,
+.table-tools .date-input {
+  contain: none; /* sized by their own text */
+}
+/* the field, then Sekarang at its right (Abel 2026-12-17) */
+.date-input {
+  display: flex;
+  gap: 8px;
+}
+.date-input > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.date-input > button.date-now {
+  flex: none;
+  width: auto;
+  padding-inline: 12px;
+  background-color: var(--panel2);
+  color: var(--brand);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+/* two dates side by side only where both keep their whole day beside Sekarang */
+form .row:has(.date-input) {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+}
 .select > button,
 .date-input > button {
   display: flex;
@@ -1632,7 +1683,7 @@ input[type="number"],
 }
 .table-tools .date-input {
   width: auto;
-  min-width: 11rem;
+  min-width: 18rem;
 }
 .date-input .icon {
   color: var(--brand);
@@ -2079,6 +2130,9 @@ label.check input {
   gap: 6px;
   margin-top: 4px;
 }
+.tags > .tag {
+  white-space: normal; /* a tag longer than the row wraps instead of running past it; a table keeps its own nowrap */
+}
 .acts {
   grid-column: 2;
   display: flex;
@@ -2289,7 +2343,7 @@ pre.bon {
 }
 .kv {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 8px 14px;
   align-items: center;
   margin: 0 0 14px;
@@ -2299,8 +2353,10 @@ pre.bon {
   font-size: 0.9rem;
   font-weight: 600;
 }
+/* a long number or code wraps in its cell, never past the card (Abel 2026-12-17) */
 .kv dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .kv dd.tags {
   margin: 0;
@@ -2591,9 +2647,10 @@ body:has(.login) {
   width: auto;
 }
 .table-size .select > button {
+  --select-x: 10px;
   width: auto;
   min-height: 36px;
-  padding: 4px 40px 4px 10px;
+  padding-block: 4px;
   border-radius: 8px;
   font-size: 0.85rem;
 }

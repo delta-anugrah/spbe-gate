@@ -1,6 +1,6 @@
 import type { Clock } from "@spbe-gate/core";
 
-import { localDate } from "./days";
+import { localDate, localTime } from "./days";
 
 /** The browser's wall clock, the Clock of packages/core for client components (core itself is server-only). */
 export const browserClock: Clock = {
@@ -11,4 +11,11 @@ export const browserClock: Clock = {
 /** Today in WIB as YYYY-MM-DD. */
 export function todayWib(clock: Clock = browserClock): string {
   return localDate(clock.now(), "Asia/Jakarta");
+}
+
+/** Now to the minute in the tablet's own zone, as a datetime-local field holds it (YYYY-MM-DDTHH:MM). */
+export function localMinute(clock: Clock = browserClock): string {
+  const now = clock.now();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return `${localDate(now, zone)}T${localTime(now, zone)}`;
 }

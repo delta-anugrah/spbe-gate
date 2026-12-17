@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import type { Lane } from "@/lib/api";
-import { browserClock } from "@/lib/clock";
+import { DateTimeInput } from "@/components/inputs";
+import { localMinute } from "@/lib/clock";
 import { type BastInput, sop } from "@/lib/sop";
 
 import { ExitForm } from "./exit-form";
@@ -14,8 +15,6 @@ import { ActorDialog } from "./sop-card";
 type Act = (work: () => Promise<unknown>) => Promise<boolean>;
 const PHOTO_MAX_PX = 1600; // a BAST page stays readable; the JPEG stays well under the server's 2 MB
 const JPEG_QUALITY = 0.8;
-const MINUTES = 16; // "YYYY-MM-DDTHH:MM" of an ISO time
-const MS_PER_MINUTE = 60_000;
 const REASON_MIN = 10;
 
 /** The tablet camera's picture as a JPEG data URL, at most 1600 px on its long side. */
@@ -28,14 +27,6 @@ async function toJpeg(file: File): Promise<string> {
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
-}
-
-/** Now, as a datetime-local input shows it (the tablet's own time). */
-function localNow(): string {
-  const now = browserClock.now();
-  return new Date(now.getTime() - now.getTimezoneOffset() * MS_PER_MINUTE)
-    .toISOString()
-    .slice(0, MINUTES);
 }
 
 /** The BAST photo from the tablet's back camera; cleared: the manual form. */
@@ -80,11 +71,10 @@ function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastI
       {text("number")}
       <label className="field">
         <span className="label">{t("bastField.finished")}</span>
-        <input
-          type="datetime-local"
+        <DateTimeInput
           name="finished"
           value={value.finished_at}
-          onChange={(e) => set({ finished_at: e.target.value })}
+          onValue={(finished_at) => set({ finished_at })}
         />
       </label>
       {text("kg", "decimal")}
@@ -116,7 +106,7 @@ function BastButton({ visitId, act }: { visitId: string; act: Act }) {
       <button
         type="button"
         className="primary"
-        onClick={() => setBast({ number: "", finished_at: localNow(), kg: "" })}
+        onClick={() => setBast({ number: "", finished_at: localMinute(), kg: "" })}
       >
         {t("bast")}
       </button>
