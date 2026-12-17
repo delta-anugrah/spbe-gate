@@ -173,6 +173,14 @@ describe("VoicePlayer", () => {
     expect(s.played).toEqual([url("rfid_valid"), url("plat_valid")]);
   });
 
+  it("plays the APD and facility clips", () => {
+    const s = setup();
+    s.player.feed(snap([]));
+    s.player.feed(snap(seq1("apd_lengkap", "fasilitas_bongkar_siap")));
+    s.end();
+    expect(s.played).toEqual([url("apd_lengkap"), url("fasilitas_bongkar_siap")]);
+  });
+
   it("never builds a URL from an unknown clip", () => {
     const s = setup();
     s.player.feed(snap([]));
@@ -180,12 +188,12 @@ describe("VoicePlayer", () => {
     expect(s.played).toEqual([]);
   });
 
-  it("drops clips queued over 15 s and caps the queue at 8", () => {
+  it("drops clips queued over 20 s and caps the queue at 8", () => {
     const s = setup();
     s.player.feed(snap([]));
     s.player.feed(snap(seq1("rfid_valid")));
     s.player.feed(snap(seq1("rfid_valid", "plat_valid")));
-    s.tick(16_000);
+    s.tick(21_000);
     s.end();
     expect(s.played).toEqual([url("rfid_valid")]);
     const many = Array.from({ length: 12 }, (_, i): [number, string] => [10 + i, "wajah_valid"]);
@@ -198,7 +206,7 @@ describe("VoicePlayer", () => {
     const s = setup();
     s.player.feed(snap([]));
     s.player.feed(snap(seq1("rfid_valid", "plat_valid")));
-    s.tick(14_000);
+    s.tick(19_000);
     s.end();
     expect(s.played).toEqual([url("rfid_valid"), url("plat_valid")]);
   });

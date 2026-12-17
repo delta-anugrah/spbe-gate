@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge+web · Suara APD lengkap dan fasilitas siap (branch feat/suara-apd-fasilitas)
+
+**1. Result**
+
+- Dua klip baru, `apd_lengkap` dan `fasilitas_bongkar_siap` (wav di `edge/spbe_edge/assets/suara/`), dua saklar `voice_apd` dan `voice_facility` (nyala bawaan) di Setelan Gate.
+- `apd_lengkap`: checklist lajur IN disimpan dengan APD benar (juga bila segel gagal; APD salah: diam). `fasilitas_bongkar_siap`: skid tank dengan `facility_check`, saat checklist lolos dan fasilitas siap, atau saat Manager menandai siap selagi `FACILITY_WAIT`; urutan `apd_lengkap`, `fasilitas_bongkar_siap`, `gerbang_terbuka`. Sekali per attempt; izinkan dari wait tidak bersuara.
+- Tombol "Tes suara" di panel Keluaran suara (Setelan Gate): klip dari dropdown diputar di tablet, speaker gate (`POST /speaker/test`) atau keduanya.
+- Migrasi 0017 (bukan 0016: nomor itu sudah dipakai alur SOP): melebarkan `ck_gate_settings_key` dan mengisi dua saklar hidup; downgrade menghapus dua baris itu dan memulihkan constraint 0016.
+- Batas klip basi di antrean (tablet dan speaker gate) naik dari 15 s ke 20 s: satu truk kini bisa sampai 8 klip.
+- Docs: SPEC-EDGE.md (§4.5, daftar saklar), SPEC-DATA.md (`gate_settings`), FLOW-GATE.md, STATUS.md, DEVELOPMENT.md, TODO.md (T-73), deploy/pc-spbe/README.md, skill `setup-pc-spbe`, spec desain suara gate.
+
+**2. Tests**
+
+| Check                                 | Result                                                                   |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `make -k check` (Node 26.12.1)        | pass: 463 tests                                                          |
+| `make test-edge` (ruff, mypy, pytest) | pass: 721 passed, 2 skipped                                              |
+| `make test-web-db`                    | pass: 142 passed                                                         |
+| `make e2e`                            | 56 passed, 2 flaky (setelan-gate, swipe), lulus 8/8 dengan `--workers=1` |
+| Simulasi browser (speaker sim)        | pass                                                                     |
+
+**3. Needed from you**
+
+- [ ] Dengar kedua klip lewat tombol "Tes suara" di tablet dan speaker USB pc-spbe-01 (T-73).
+
+**4. Next**
+
+- Pasang di pc-spbe-01 (migrasi 0017) lalu tes T-73.
+
+**Decisions**
+
+- Migrasi bernomor 0017, karena 0016 sudah milik alur SOP.
+- `apd_lengkap` disuarakan juga saat segel gagal: itu hasil APD sendiri, dan layar menunjukkan penolakannya.
+
 ## 2026-12-17 · edge+web · Alur gate SOP-OPS-002 (branch feat/alur-sop)
 
 **1. Result**

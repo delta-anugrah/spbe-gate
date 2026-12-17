@@ -14,6 +14,8 @@ const off = {
   voice_doc: false,
   voice_face: false,
   voice_gate: false,
+  voice_apd: false,
+  voice_facility: false,
   manager_hold: false,
   facility_check: false,
   crew_check: false,

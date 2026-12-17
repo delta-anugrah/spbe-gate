@@ -51,7 +51,11 @@ export default function GateSettingsPage() {
           onError={onError}
         />
       )}
-      <AudioForm onSaved={() => setNotice(ok(t("audio.saved")))} onError={onError} />
+      <AudioForm
+        onSaved={() => setNotice(ok(t("audio.saved")))}
+        onError={onError}
+        onNotice={setNotice}
+      />
     </Shell>
   );
 }
