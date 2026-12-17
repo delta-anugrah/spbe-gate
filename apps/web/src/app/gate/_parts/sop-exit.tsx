@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 
 import { PhotoCapture } from "@/components/photo-capture";
 import type { Lane } from "@/lib/api";
-import { browserClock } from "@/lib/clock";
+import { DateTimeInput } from "@/components/inputs";
+import { localMinute } from "@/lib/clock";
 import { type BastInput, sop } from "@/lib/sop";
 
 import { ExitForm } from "./exit-form";
@@ -13,17 +14,7 @@ import type { Run } from "./run";
 import { ActorDialog } from "./sop-card";
 
 type Act = (work: () => Promise<unknown>) => Promise<boolean>;
-const MINUTES = 16; // "YYYY-MM-DDTHH:MM" of an ISO time
-const MS_PER_MINUTE = 60_000;
 const REASON_MIN = 10;
-
-/** Now, as a datetime-local input shows it (the tablet's own time). */
-function localNow(): string {
-  const now = browserClock.now();
-  return new Date(now.getTime() - now.getTimezoneOffset() * MS_PER_MINUTE)
-    .toISOString()
-    .slice(0, MINUTES);
-}
 
 /** The BAST fields: its number, when unloading finished, the kg, then a photo or the manual form's signers and reason. */
 function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastInput) => void }) {
@@ -46,11 +37,10 @@ function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastI
       {text("number")}
       <label className="field">
         <span className="label">{t("bastField.finished")}</span>
-        <input
-          type="datetime-local"
+        <DateTimeInput
           name="finished"
           value={value.finished_at}
-          onChange={(e) => set({ finished_at: e.target.value })}
+          onValue={(finished_at) => set({ finished_at })}
         />
       </label>
       {text("kg", "decimal")}
@@ -77,7 +67,7 @@ const filled = (b: BastInput): boolean =>
   (b.photo_jpeg !== undefined ||
     ((b.signers ?? "").trim() !== "" && (b.reason ?? "").trim().length >= REASON_MIN));
 
-const blankBast = (): BastInput => ({ number: "", finished_at: localNow(), kg: "" });
+const blankBast = (): BastInput => ({ number: "", finished_at: localMinute(), kg: "" });
 const bastOpened = new Set<string>(); // visits whose BAST form already opened by itself
 
 /** A skid tank's BAST by the Petugas Administrasi (its code and PIN): the form opens by itself once per visit, the button opens it again. */
