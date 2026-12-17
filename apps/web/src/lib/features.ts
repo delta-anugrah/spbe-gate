@@ -40,7 +40,8 @@ const PERAN_AKSES = "/developer/peran-akses";
 const PERANGKAT = "/developer/perangkat";
 const RECEIPT = /^\/api\/receipts\/[^/]+$/; // the bon's preview (edge)
 const GATE = {
-  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/facility$/, RECEIPT],
+  // sop/staff: who may act as a step's role, for its code picker
+  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/(facility|staff)$/, RECEIPT],
   write: [
     LANES,
     FACE_SWITCH,

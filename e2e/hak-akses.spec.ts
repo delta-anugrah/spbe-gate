@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
-import { type Account, hydrated, nav, signIn } from "./session.ts";
+import { type Account, hydrated, nav, seeSuccess, signIn } from "./session.ts";
 
 const NOT_FOUND = 404;
 const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
@@ -59,7 +59,7 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
   await page.getByLabel(TEXT.rolesPage.name).fill(r.name);
   await page.getByLabel(TEXT.rolesPage.prefix).fill(r.prefix);
   await page.getByRole("button", { name: TEXT.rolesPage.save }).click();
-  await expect(page.getByText(fill(TEXT.rolesPage.saved, { name: r.name }))).toBeVisible();
+  await seeSuccess(page, fill(TEXT.rolesPage.saved, { name: r.name }));
 
   await page.getByRole("button", { name: TEXT.accessPage.tabs.hakAkses, exact: true }).click();
   const cell = (feature: string, roleName: string) =>
@@ -73,7 +73,7 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
   await expect(cell(TEXT.features["hak-akses"], r.name)).toHaveCount(0);
   await pick(page, cell(TEXT.features.logbook, r.name), TEXT.grantsPage.VIEW);
   await page.getByRole("button", { name: fill(TEXT.grantsPage.save, { count: 1 }) }).click();
-  await expect(page.getByText(TEXT.grantsPage.saved)).toBeVisible();
+  await seeSuccess(page, TEXT.grantsPage.saved);
 
   await open(page, "/petugas");
   await page.getByRole("button", { name: TEXT.staffPage.formTitle }).click();
@@ -83,9 +83,7 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
   await page.getByLabel(TEXT.staffPage.pinAgain).fill(PIN);
   await page.getByRole("button", { name: TEXT.staffPage.save }).click();
   account = { code: `${r.prefix}-001`, pin: PIN };
-  await expect(
-    page.getByText(fill(TEXT.staffPage.saved, { name: STAFF_NAME, code: account.code })),
-  ).toBeVisible();
+  await seeSuccess(page, fill(TEXT.staffPage.saved, { name: STAFF_NAME, code: account.code }));
 
   // a Developer may change an account's role
   await page.getByLabel(TEXT.table.search).fill(account.code);
@@ -119,7 +117,7 @@ test("a Developer ticks a Dokumen action for the role, and it stays after a relo
   );
   await edit.check();
   await page.getByRole("button", { name: fill(TEXT.grantsPage.save, { count: 2 }) }).click();
-  await expect(page.getByText(TEXT.grantsPage.saved)).toBeVisible();
+  await seeSuccess(page, TEXT.grantsPage.saved);
 
   await open(page, "/developer/peran-akses?tab=hak-akses");
   await expect(edit).toBeChecked();

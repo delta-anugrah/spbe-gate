@@ -20,7 +20,7 @@ import {
   monthOf,
   weekEdge,
 } from "@/lib/calendar";
-import { todayWib } from "@/lib/clock";
+import { localMinute, todayWib } from "@/lib/clock";
 import { DAY } from "@/lib/format";
 import { usePopover } from "@/lib/use-popover";
 
@@ -179,6 +179,54 @@ function CalendarPopover({ pop, label, close, leave, children }: CalendarPopover
   );
 }
 
+/** Sekarang beside a date or date-time field: fills it with now. */
+function NowButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  const t = useTranslations("calendar");
+  return (
+    <button type="button" className="date-now" disabled={disabled} onClick={onClick}>
+      {t("now")}
+    </button>
+  );
+}
+
+/** Sekarang for a date: today in WIB, off when today is out of range. */
+function TodayButton(props: {
+  min?: string;
+  max?: string;
+  disabled?: boolean;
+  onPick: (day: string) => void;
+}) {
+  return (
+    <NowButton
+      disabled={props.disabled || !inRange(todayWib(), props.min, props.max)}
+      onClick={() => props.onPick(todayWib())}
+    />
+  );
+}
+
+interface DateTimeInputProps {
+  value: string; // YYYY-MM-DDTHH:MM in the tablet's own zone, empty for none
+  onValue: (value: string) => void;
+  name?: string;
+  required?: boolean;
+  disabled?: boolean;
+}
+
+/** A date and time: the platform's own picker, Sekarang beside it. */
+export function DateTimeInput({ value, onValue, ...rest }: DateTimeInputProps) {
+  return (
+    <span className="date-input">
+      <input
+        type="datetime-local"
+        {...rest}
+        value={value}
+        onChange={(e) => onValue(e.target.value)}
+      />
+      <NowButton disabled={rest.disabled} onClick={() => onValue(localMinute())} />
+    </span>
+  );
+}
+
 interface DateInputProps {
   value: string; // YYYY-MM-DD, empty for none
   onValue: (value: string) => void;
@@ -191,6 +239,13 @@ interface DateInputProps {
   placeholder?: string;
   "aria-label"?: string;
 }
+
+const CALENDAR_ICON = (
+  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </svg>
+);
 
 /** The app's one date field: the day as the gate reads it (16 Des 2026) with a calendar icon; a tap opens the app's own calendar. */
 export function DateInput(props: DateInputProps) {
@@ -215,12 +270,10 @@ export function DateInput(props: DateInputProps) {
         aria-label={label ? `${label}: ${text}` : undefined}
         onClick={() => setOpen(!open)}
       >
-        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
-          <path d="M3.5 10h17M8 3v4M16 3v4" />
-        </svg>
+        {CALENDAR_ICON}
         <span className={value ? undefined : "muted"}>{text}</span>
       </button>
+      <TodayButton min={min} max={max} disabled={rest.disabled} onPick={onValue} />
       <FieldProxy field={field} name={name} value={value} required={required} />
       <CalendarPopover
         pop={pop}

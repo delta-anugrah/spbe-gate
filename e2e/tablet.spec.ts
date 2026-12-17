@@ -117,7 +117,8 @@ async function fakeEdge(page: Page, lane: object = LANE): Promise<void> {
 const overflow = (page: Page) =>
   page.evaluate(() => {
     const boxes = [document.documentElement, ...document.querySelectorAll(".table-wrap")];
-    return Math.max(...boxes.map((el) => el.scrollWidth - el.clientWidth));
+    // 0 at least: with Linux's classic scrollbars (CI) a box can measure narrower than its client, which is no overflow
+    return Math.max(0, ...boxes.map((el) => el.scrollWidth - el.clientWidth));
   });
 
 test.use({ hasTouch: true, deviceScaleFactor: 1.5 });

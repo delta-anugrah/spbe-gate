@@ -11,7 +11,7 @@ import { HTTP, Problem } from "./http";
 import { IN_SERVICE, STAFF_FIELDS } from "./staff";
 
 export const PIN = /^\d{4,8}$/;
-const CODE_MAX = 20;
+export const CODE_MAX = 20;
 const CODE_FAILS = 5;
 const IP_FAILS = 20;
 const FAIL_WINDOW_MS = 60_000; // 1 minute

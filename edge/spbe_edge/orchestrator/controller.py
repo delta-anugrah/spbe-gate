@@ -164,6 +164,7 @@ class LaneController:
         self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
         self.speaker = speaker
         self.audio_output: AudioOutput = "tablet"
+        self.loop_sensor = False  # set by start_lanes when the lane's IO module reads a loop
         self._voice_on: dict[str, bool] = {}  # Setelan Gate's voice switches; none read yet: on
         self._voice: deque[LaneVoice] = deque(maxlen=VOICE_KEPT)
         self._seq = 0
@@ -429,7 +430,7 @@ class LaneController:
         """Look again at what the lane waits for: the visit's SOP records (BAST, verification,
         GI) at lane OUT, the facility switch for a skid tank at lane IN."""
         m = self.machine
-        if m.state is State.HOLD and m.hold == FACILITY_WAIT:
+        if _facility_pending(m):
             async with self.sessions() as s:
                 ready = await repo.facility_ready(s)
             await self.act(lambda m, now: m.facility(now, ready))
@@ -881,6 +882,7 @@ class LaneController:
             manager_hold=m.rules.manager_hold,
             facility_ready=m.facility_ready,
             checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
+            loop_sensor=self.loop_sensor,
         )
 
     def _shown_inside(self) -> LaneInside | None:
@@ -997,6 +999,18 @@ def _sop_on(m: LaneIn) -> bool:
     """Any SOP-OPS-002 switch on: the tablet shows the visit checklist."""
     r = m.rules
     return r.manager_hold or r.facility_check or r.crew_check or r.sop_exit
+
+
+def _facility_pending(m: LaneIn) -> bool:
+    """A skid tank at lane IN that has not gone past the facility step: its row follows the
+    Manager's switch at once, not only after the checklist (Abel 2026-12-17)."""
+    before = m.state not in (State.IDLE, State.OPENING, State.PASSING, State.REJECTED)
+    return (
+        not isinstance(m, lane_out.LaneOut)
+        and m.flow == "RECEIVING"
+        and m.rules.facility_check
+        and before
+    )
 
 
 def _in(state: State, reason: str) -> Check:

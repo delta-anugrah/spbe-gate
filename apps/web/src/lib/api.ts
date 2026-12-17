@@ -152,6 +152,7 @@ export type Lane = LaneVoice & {
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
   inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
+  loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
 } & LaneSop; // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
@@ -218,7 +219,7 @@ export const edge = {
   changeOwnPin: (current: string, pin: string) =>
     call<void>("/auth/pin", send("PUT", { current, pin })),
   staff: () => call<StaffListed[]>("/staff"),
-  createStaff: (body: { name: string; role: StaffRole; pin: string }) =>
+  createStaff: (body: { name: string; role: StaffRole; pin: string; code?: string }) =>
     call<Staff>("/staff", send("POST", body)),
   setStaffPin: (id: string, pin: string) => call<void>(`/staff/${id}/pin`, send("PUT", { pin })),
   deactivateStaff: (id: string) => call<void>(`/staff/${id}`, { method: "DELETE" }),

@@ -29,6 +29,37 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-17 · edge+web · Perbaikan alur SOP dari uji tablet (branch fix/sop-tablet-uji)
+
+**1. Result**
+
+- PIN atasan salah dijawab 403 `WRONG_PIN` (dulu 401, yang dibaca tablet sebagai sesi habis lalu logout); batas salah PIN tetap.
+- Baris APD dan Fasilitas siap langsung tercentang tiap aksi (edge membaca ulang saklar fasilitas tiap langkah sebelum palang).
+- Kode petugas boleh diketik sendiri saat tambah (kosong: otomatis), unik (409 `STAFF_CODE_TAKEN`).
+- Isian kode atasan: tombol nama petugas per peran + cari (`GET /api/sop/staff?role=`); tombol Selesai demo bila lajur tanpa sensor loop (`loop_sensor`).
+- `Notice`: gagal dan sukses jadi satu modal di tengah, latar blur; gagal sampai ditutup, sukses tertutup sendiri 3 detik. Dialog SOP, BAST dan bon di `FormDialog`/`InfoDialog`; form BAST terbuka sendiri sekali per kunjungan; foto BAST Ulangi / Pakai foto ini (`PhotoCapture`).
+- Tombol Sekarang di semua isian tanggal (`DateInput`, `DateTimeInput` baru); panah dropdown berjarak sama dengan kiri; menu samping terbuka mengunci gulir halaman; tidak ada halaman yang bisa digeser ke samping.
+- Docs: FLOW-GATE.md, SPEC-EDGE.md, DEVELOPMENT.md, STATUS.md.
+
+**2. Tests**
+
+| Check                              | Result                                                                             |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `make lint typecheck`              | pass                                                                               |
+| `make test`                        | 463 pass, 1 fail: ssrf.test.ts (gagal juga di origin/dev, jaringan Mac ini)        |
+| `make test-web-db`                 | pass: 145                                                                          |
+| `make test-edge`                   | pass: 709                                                                          |
+| `make e2e`                         | 57 pass, 1 fail: swipe.spec.ts (gagal 1 dari 5 juga di origin/dev)                 |
+| Screenshot tablet 533x837, 893x477 | dialog atasan, PIN salah (tetap login), BAST otomatis, foto, bon, menu: overflow 0 |
+
+**3. Needed from you**
+
+- [ ] Tes di tablet asli: PIN atasan benar dan salah, centang APD/Fasilitas, BAST otomatis, foto, tombol Sekarang, Selesai.
+
+**4. Next**
+
+- Pasang di pc-spbe-01 setelah disetujui.
+
 ## 2026-12-17 · edge+web · Suara APD lengkap dan fasilitas siap (branch feat/suara-apd-fasilitas)
 
 **1. Result**

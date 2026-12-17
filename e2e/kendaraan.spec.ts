@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
-import { type Account, signIn } from "./session.ts";
+import { type Account, seeSuccess, signIn } from "./session.ts";
 
 const V = TEXT.vehicles;
 const PLATE = "B 9123 KXA";
@@ -66,11 +66,12 @@ test("a new vehicle goes straight on to its RFID tag, and Nanti saja leaves it w
   await add.getByRole("button", { name: V.save }).click();
 
   const tag = page.getByRole("dialog", { name: V.tagTitleSet.replace("{plate}", PLATE) });
-  await expect(tag).toContainText(V.savedTagNext.replace("{plate}", PLATE));
+  await seeSuccess(page, V.savedTagNext.replace("{plate}", PLATE));
+  await expect(tag).toBeVisible();
   expect(saved).toHaveLength(1);
   await tag.getByRole("button", { name: V.tagLater }).click();
   await expect(tag).toHaveCount(0);
-  await expect(page.getByText(V.savedNoTag.replace("{plate}", PLATE))).toBeVisible();
+  await seeSuccess(page, V.savedNoTag.replace("{plate}", PLATE));
   await expect(page.getByRole("row", { name: new RegExp(PLATE) })).toBeVisible();
 });
 

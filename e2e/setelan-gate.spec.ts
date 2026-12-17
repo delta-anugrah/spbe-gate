@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
-import { type Account, nav, signIn } from "./session.ts";
+import { type Account, nav, seeSuccess, signIn } from "./session.ts";
 
 // desktop and mobile run side by side on one database, so each flips its own switch (doc_check is dokumen-gate.spec's)
 const SWITCH = {
@@ -22,7 +22,7 @@ test("a Developer switches an optional check on and its menu shows, then off aga
   const save = async (on: boolean) => {
     await box.setChecked(on);
     await page.getByRole("button", { name: TEXT.gateSettingsPage.save, exact: true }).click();
-    await expect(page.getByText(TEXT.gateSettingsPage.saved)).toBeVisible();
+    await seeSuccess(page, TEXT.gateSettingsPage.saved);
     await page.reload(); // the sidebar reads the switches when the page loads
   };
 
@@ -67,7 +67,7 @@ test("a page switched off is refused to a Supervisor by its address, then opens 
     await page.getByRole("button", { name: TEXT.accessPage.tabs.halaman, exact: true }).click();
     await box.setChecked(on);
     await page.getByRole("button", { name: TEXT.gateSettingsPage.pages.save }).click();
-    await expect(page.getByText(TEXT.gateSettingsPage.pages.saved)).toBeVisible();
+    await seeSuccess(page, TEXT.gateSettingsPage.pages.saved);
   };
   const supervisorOpens = async () => {
     await page.context().clearCookies();

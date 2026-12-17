@@ -55,6 +55,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   sudah lewat tanpa bacaan itu.
 - Tombol Reset di kepala panel selama lajur tidak kosong: setelah konfirmasi, lintasan selesai seperti loop kosong
   (percobaan ABANDONED, alasan RESET di logbook) dan lajur kosong lagi. Untuk gate yang terpicu tidak sengaja.
+- Tombol Selesai di sebelah Reset (lajur masuk, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
+  lintasan seperti loop.
 - Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
   di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 10 huruf). Kunjungan jadi
   Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.
@@ -132,7 +134,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Manager SPBE dengan kode + PIN; fasilitas siap (Manager); BAST skid tank (Petugas Administrasi, foto atau manual);
   verifikasi Kepala Regu, hitung tabung, Good Issue (manual bila cloud belum ada); bon 80 mm ke printer USB + layar;
   kendaraan OWNER; peran tambahan per petugas. Detail: FLOW-GATE.md, Alur SOP. Belum: tahan truk MOR lain, kirim
-  field SOP ke cloud (OQ #24-#26).
+  field SOP ke cloud (OQ #24-#26). Isian kode atasan memakai tombol nama petugas + cari
+  (`GET /api/sop/staff?role=`); PIN atasan salah = 403 `WRONG_PIN` (tablet tidak logout); form BAST terbuka sendiri.
 
 ### Gate keluar (lane OUT-1)
 
@@ -275,7 +278,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Uji Face ID, Plat, Akun. Supervisor: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 1 menit; PIN benar menghapus hitungan kodenya.
-- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
+- API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode boleh diketik: huruf/angka/`-`, 2-20, unik termasuk akun nonaktif, 409 `STAFF_CODE_TAKEN`; kosong: otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
   Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
   `ROLE_NOT_ALLOWED` saat memberi role, `STAFF_ABOVE_YOU` saat PIN atau nonaktif); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
@@ -366,11 +369,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Daftar data di semua halaman berupa tabel ringkas (baris sekitar 60 px, aksi per baris di balik tombol ⋯; klik di mana saja pada baris logbook, kendaraan, kamera ANPR, reader RFID, perusahaan dan dokumen membuka detailnya, `apps/web/src/lib/row-open.ts`; klik perusahaan membuka modal berisi kendaraan dan crew-nya; daftar dokumen cuma Jenis, Nomor, Perusahaan, Kendaraan, Jumlah, Status, klik membuka detail semua kolom dengan Riwayat, Batalkan, Ubah; baris yang ditekan berwarna sesaat, tanpa sorotan yang tertinggal di layar sentuh)
   dengan kotak cari, urut per kolom (klik judulnya), halaman, dan pilihan 10/25/50 baris per halaman;
   di ponsel tabel bergulir di dalam panelnya. Form tambah dan
-  ubah (data master, Proses) terbuka sebagai modal, pesan gagal simpan tampil di dalam modal. Modal
+  ubah (data master, Proses) terbuka sebagai modal, pesan gagal simpan tampil di modal pesan sendiri di atas form (`Notice`, tertutup lewat Tutup), pesan sukses menutup sendiri setelah 3 detik. Modal
   form tertutup lewat Batal, tombol X atau Esc saja, klik di luar tidak membuang isian. Semua modal punya kepala yang sama (judul, baris kecil, tombol X; `DialogHead`/`InfoDialog` di `apps/web/src/components/dialog.tsx`), isi panjang bergulir di dalam modal, daftar kosong tampil sebagai kotak ikon + teks redup (`DialogEmpty`), satu tombol sendirian tidak melebar penuh. Tombol modal satu baris
   dibagi rata: Batal merah di kiri, Simpan di kanan (`FormDialog` memegang keduanya); di modal konfirmasi
   yang aksinya merah (hapus, tolak), Batal tetap polos. Semua dropdown memakai panah sendiri yang berjarak
   dari tepi kanan.
+  Kepala dan tombol modal menempel, isi yang bergulir memudar di bawahnya tanpa garis; modal pesan gagal berbingkai
+  merah. Isian tanggal dan tanggal-jam punya tombol Sekarang. Menu samping terbuka mengunci gulir halaman di
+  belakangnya, dan tidak ada halaman yang bisa digeser ke samping.
 
 ## Angka terukur (laptop dev, CPU)
 
