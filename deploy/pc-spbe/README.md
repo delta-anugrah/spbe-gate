@@ -391,6 +391,37 @@ Risk: the devices share the switch with the modem, so someone on the client's ne
 by hand reaches them. Change every camera's and reader's admin password from the factory one. A USB-LAN adapter later
 moves the switch off the modem with the same addresses.
 
+### Update over Wi-Fi
+
+A PC with no LAN cable takes its internet for an update (`spbe-gate update` downloads while it builds) from a Wi-Fi
+instead. Its one Wi-Fi card is the tablet's hotspot, so the hotspot is off meanwhile and the gate cannot be used:
+outside operating hours. `jaringan.sh` leaves the network alone while `wpa_supplicant@<card>` runs, so the
+installer does not take the card back mid-download. At the PC's keyboard (`wlp2s0` on pc-spbe-01; `ip link`):
+
+```bash
+ls /usr/sbin/wpa_supplicant   # Ubuntu Server ships it; without it this way is closed
+sudo systemctl stop hostapd
+printf '[Match]\nName=wlp2s0\n[Network]\nDHCP=yes\n' | sudo tee /etc/systemd/network/10-wifi-sementara.network
+wpa_passphrase "<Wi-Fi name>" | grep -v '#psk' | sudo tee /etc/wpa_supplicant/wpa_supplicant-wlp2s0.conf >/dev/null
+sudo systemctl start wpa_supplicant@wlp2s0
+sudo networkctl reload && sudo networkctl reconfigure wlp2s0
+ping -c 2 1.1.1.1
+```
+
+`wpa_passphrase` reads the Wi-Fi password from the keyboard (type it, then Enter). `10-` sorts before
+`20-hotspot.network`, so DHCP wins while it exists. Then copy the bundle over (the VPN comes up with the internet) and
+run `spbe-gate update <file.run>`; its check ends with the hotspot down, as expected. Then the hotspot back:
+
+```bash
+sudo systemctl stop wpa_supplicant@wlp2s0
+sudo rm /etc/systemd/network/10-wifi-sementara.network /etc/wpa_supplicant/wpa_supplicant-wlp2s0.conf
+sudo networkctl reload
+sudo systemctl start hostapd && sudo networkctl reconfigure wlp2s0
+spbe-gate cek
+```
+
+The tablet joins `SPBE-GATE-<kode>` again; the gate runs offline, and the cloud sync waits for the internet.
+
 ## Locked down
 
 The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunci.sh` (safe to rerun; also on its own:

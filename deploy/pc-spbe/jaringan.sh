@@ -8,6 +8,15 @@ ALAT_IP=10.43.0.1 ALAT_NET=10.43.0.0/24       # the devices: same addresses at e
 HOTSPOT_IP=10.42.0.1 HOTSPOT_NET=10.42.0.0/24  # the tablet
 langkah() { echo "==> $*"; }
 
+# Wi-Fi as the update's internet (README "Update over Wi-Fi"): hostapd would drop it mid-download, so touch nothing
+for d in /sys/class/net/*; do
+  if [ -d "$d/wireless" ] && systemctl is-active --quiet "wpa_supplicant@${d##*/}"; then
+    echo "PERINGATAN: Wi-Fi ${d##*/} sedang dipakai untuk internet; jaringan alat dan hotspot tidak diubah." >&2
+    echo "Setelah selesai, nyalakan hotspot lagi (deploy/pc-spbe/README.md, Update over Wi-Fi)." >&2
+    exit 0
+  fi
+done
+
 # ---------- the devices' address on the LAN cable, beside the modem's DHCP address ----------
 langkah "Jaringan alat ($ALAT_IP)"
 # whole outputs kept in variables: a reader quitting early would kill a writer under pipefail
