@@ -167,6 +167,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   selama palang terbuka dan loop belum kosong) dan tanda "Izin manual" bila gate keeper mengizinkan HOLD saat
   masuk atau keluar (Abel 2026-12-14). Judulnya "X kunjungan · Y di dalam · Z selesai". Kolom Dokumen hilang bila
   `doc_check` mati, GR/GI bila `exit_check` mati (`apps/web/src/app/logbook/_parts/log-columns.ts`).
+- Urutan "Terbaru" (bawaan) atau "Terlama" di samping tanggal, diurutkan server (`GET /api/logbook?order=newest|oldest`,
+  menurut jam masuk kunjungan dan jam mulai attempt). Pilihan tanggal dan urutan tidak disimpan di URL.
 - Di bawahnya "Tidak jadi masuk atau keluar": attempt yang tidak membuka atau menutup kunjungan (ditolak, mundur,
   masih di gate) dengan jam, plat, lajur, hasil dan HOLD-nya.
 - _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,

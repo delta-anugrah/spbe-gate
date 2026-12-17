@@ -80,9 +80,13 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   const made = await request.post("/test-only/developer", { data: { clearRole: "LOGBOOK_UJI" } });
   expect(made.ok()).toBe(true);
   // the day's data is the edge's; here the answer is fixed, so the page is what is tested
+  const orders: (string | null)[] = [];
   await page.route(
     (url) => url.pathname === "/api/logbook",
-    (route) => route.fulfill({ json: BOOK }),
+    (route) => {
+      orders.push(new URL(route.request().url()).searchParams.get("order"));
+      return route.fulfill({ json: BOOK });
+    },
   );
   await page.route(
     (url) => url.pathname.startsWith("/api/logbook/"),
@@ -128,4 +132,10 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   await expect(dialog).toContainText(L.barrierClose);
   await dialog.getByRole("button", { name: TEXT.modal.close }).click();
   await expect(dialog).toHaveCount(0);
+
+  // newest first by default; Terlama asks the server for the day oldest first
+  expect(orders).toContain("newest");
+  await page.getByRole("combobox", { name: L.order }).click();
+  await page.getByRole("option", { name: L.orderLabel.oldest }).click();
+  await expect.poll(() => orders).toContain("oldest");
 });

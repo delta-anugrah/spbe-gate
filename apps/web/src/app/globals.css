@@ -1456,7 +1456,8 @@ video.mirror {
 
 /* ---- controls: one button height, a 1px lift on press ---- */
 button,
-input {
+input,
+textarea {
   min-height: var(--button-h);
   padding: 10px 14px;
   border: 1px solid var(--line-strong);
@@ -1556,7 +1557,7 @@ fieldset {
   padding: 0;
   border: 0;
 }
-:is(a, button, input):focus-visible {
+:is(a, button, input, textarea):focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
@@ -1602,8 +1603,13 @@ fieldset {
 }
 input[type="text"],
 input[type="number"],
+textarea,
 .select {
   width: 100%;
+}
+textarea {
+  display: block;
+  resize: vertical;
 }
 /* components/select.tsx and date-input.tsx: a field that opens the app's own popover, not the platform's
    (that one filled the screen on Mac and Android); the popover sits in the top layer, so a modal never clips it */
@@ -1619,6 +1625,7 @@ input[type="number"],
   contain: inline-size;
 }
 .table-size .select,
+.table-tools .select,
 .table-tools .date-input {
   contain: none; /* sized by their own text */
 }
@@ -2675,7 +2682,8 @@ body:has(.login) {
   color: var(--muted);
   font-size: 0.85rem;
 }
-.table-size .select {
+.table-size .select,
+.table-tools .select {
   width: auto;
 }
 .table-size .select > button {

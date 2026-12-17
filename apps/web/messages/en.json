@@ -1015,6 +1015,11 @@
     "subtitle": "Every vehicle through the gates",
     "summary": "{visits} visits · {inside} inside · {done} done",
     "day": "Date",
+    "order": "Order",
+    "orderLabel": {
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
     "reload": "Reload",
     "empty": "No visits on this date yet.",
     "attemptsTitle": "Did not get in or out",

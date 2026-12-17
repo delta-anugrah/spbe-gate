@@ -1015,6 +1015,11 @@
     "subtitle": "Semua kendaraan yang lewat gate",
     "summary": "{visits} kunjungan · {inside} di dalam · {done} selesai",
     "day": "Tanggal",
+    "order": "Urutan",
+    "orderLabel": {
+      "newest": "Terbaru",
+      "oldest": "Terlama"
+    },
     "reload": "Muat ulang",
     "empty": "Belum ada kunjungan di tanggal ini.",
     "attemptsTitle": "Tidak jadi masuk atau keluar",

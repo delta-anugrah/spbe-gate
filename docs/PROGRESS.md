@@ -37,6 +37,8 @@ Newest first. Every entry follows this format:
 - Mati (bawaan): lajur OUT mengenali kendaraan dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: HOLD `RFID_MISSING` bila plat (ANPR atau diketik gate keeper) menunjuk kendaraan, juga di mode warn, bisa diizinkan dengan alasan; tidak ada: `VEHICLE_UNKNOWN`. Lalu cek kunjungan terbuka seperti biasa (`NO_OPEN_VISIT`).
 - Nyala: perilaku lama (tag dan plat harus cocok). Lajur IN tidak berubah.
 - Tablet: snapshot lajur membawa `exit_plate_check`; lajur OUT tanpa cek plat menampilkan baris RFID saja ("Identifikasi 1/1"), tanpa baris plat merah "Tidak terbaca".
+- Kolom Alasan (textarea) di Dokumen sekarang bergaris dan berpadding seperti kolom lain: gaya bersama `button, input` di `apps/web/src/app/globals.css` kini juga untuk `textarea` (lebar penuh, tinggi bisa ditarik).
+- Logbook: pilihan urutan "Terbaru" (bawaan, seperti sebelumnya) atau "Terlama" di samping tanggal; diurutkan di server (`GET /api/logbook?order=newest|oldest`), jadi halaman tabel tetap benar.
 - Docs: FLOW-GATE.md, SPEC-EDGE.md (daftar saklar, §4.2, §4.5), SPEC-DATA.md (`gate_settings`), STATUS.md, ARCHITECTURE.md, TODO.md (T-76, T-73, T-47), README.md, diagram `docs/img/gate-keluar.drawio.svg`.
 
 **2. Tests**
@@ -47,7 +49,8 @@ Newest first. Every entry follows this format:
 | `uv run mypy .` (edge)                                                    | pass                                                                                                                                                     |
 | `uv run ruff check .`                                                     | pass                                                                                                                                                     |
 | `pnpm run typecheck`, `pnpm run lint`                                     | pass                                                                                                                                                     |
-| `make test-web-db`                                                        | pass: 145                                                                                                                                                |
+| `make test-web-db`                                                        | pass: 146 (termasuk urutan Terlama di logbook)                                                                                                           |
+| `playwright test logbook dokumen-gate --workers=1` (E2E_DB=1)             | pass: 3 (urutan Logbook, garis kolom Alasan sama dengan kolom Nomor)                                                                                     |
 | `pnpm exec vitest run`                                                    | 465 pass, 1 fail `packages/core/src/http/ssrf.test.ts` (DNS jaringan lokal; `packages/core` tidak disentuh)                                              |
 | `playwright test tablet setelan-gate dokumen-gate --workers=1` (E2E_DB=1) | pass: 8 (termasuk tes baru lajur keluar tanpa plat); paralel: `setelan-gate` kadang gagal karena desktop dan mobile mengubah saklar yang sama di satu DB |
 

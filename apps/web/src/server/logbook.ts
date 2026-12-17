@@ -5,12 +5,23 @@ import { z } from "zod";
 
 import type { Visit } from "../lib/api";
 import { dayBounds, localDate } from "../lib/days";
-import type { LogAttempt, Logbook, LogStep, LogVisit } from "../lib/logbook";
+import {
+  type LogAttempt,
+  type Logbook,
+  LOG_ORDERS,
+  type LogOrder,
+  type LogStep,
+  type LogVisit,
+} from "../lib/logbook";
 import type { Queryable } from "./db";
 import { theSite } from "./site";
 import { visitsById } from "./visits";
 
-export const logbookQuery = z.object({ day: z.iso.date().optional() });
+export const logbookQuery = z.object({
+  day: z.iso.date().optional(),
+  order: z.enum(LOG_ORDERS).optional(),
+});
+const DIRECTION: Record<LogOrder, string> = { newest: "DESC", oldest: "ASC" };
 type VisitRow = Omit<LogVisit, keyof Visit> & { id: string };
 
 // a visit belongs to the day it entered or left on; passing: its last pass has not ended yet
@@ -29,7 +40,7 @@ const VISITS = `
   WHERE vi.deleted_at IS NULL
     AND ((vi.gate_in_at >= $1 AND vi.gate_in_at < $2)
          OR (vi.gate_out_at >= $1 AND vi.gate_out_at < $2))
-  ORDER BY vi.gate_in_at DESC`;
+  ORDER BY vi.gate_in_at`;
 const ATTEMPTS = `
   SELECT a.id, l.code AS lane, l.direction, to_json(a.started_at) #>> '{}' AS started_at,
          to_json(a.ended_at) #>> '{}' AS ended_at, a.outcome, a.flags,
@@ -40,15 +51,21 @@ const ATTEMPTS = `
   WHERE a.started_at >= $1 AND a.started_at < $2
     AND NOT EXISTS (SELECT 1 FROM visits vi
                     WHERE vi.in_attempt_id = a.id OR vi.out_attempt_id = a.id)
-  ORDER BY a.started_at DESC`;
+  ORDER BY a.started_at`;
 const STEPS = `SELECT e.type, e.payload, to_json(e.ts) #>> '{}' AS ts
   FROM gate_events e WHERE e.attempt_id = $1 ORDER BY e.ts`;
 
-/** The gates of the site on `day` (midnight to midnight site time, today by default), newest first: each visit that entered or left that day, and the passes that became no visit. */
-export async function logbook(q: Queryable, day: string | null, clock: Clock): Promise<Logbook> {
+/** The gates of the site on `day` (midnight to midnight site time, today by default), newest first unless `order` says oldest: each visit that entered or left that day, and the passes that became no visit. */
+export async function logbook(
+  q: Queryable,
+  day: string | null,
+  clock: Clock,
+  order: LogOrder = "newest",
+): Promise<Logbook> {
   const { timezone } = await theSite(q);
   const bounds = dayBounds(day ?? localDate(clock.now(), timezone), timezone);
-  const rows = (await q.query<VisitRow>(VISITS, bounds)).rows;
+  const dir = DIRECTION[order];
+  const rows = (await q.query<VisitRow>(`${VISITS} ${dir}`, bounds)).rows;
   const found = await visitsById(
     q,
     rows.map((r) => r.id),
@@ -58,7 +75,7 @@ export async function logbook(q: Queryable, day: string | null, clock: Clock): P
     const v = full.get(r.id);
     return v ? [{ ...v, ...r }] : [];
   });
-  const attempts = (await q.query<LogAttempt>(ATTEMPTS, bounds)).rows;
+  const attempts = (await q.query<LogAttempt>(`${ATTEMPTS} ${dir}`, bounds)).rows;
   return { visits, attempts };
 }
 
