@@ -8,7 +8,7 @@ import { inTx, type Queryable } from "./db";
 import { clearGrantsCache } from "./permissions";
 import { audit } from "./roles";
 
-// gate_settings' keys (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0019); the edge reads them at each vehicle's arrival
+// gate_settings' keys (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",

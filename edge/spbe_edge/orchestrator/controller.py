@@ -119,7 +119,7 @@ VOICE_SWITCH = {
     "gerbang": "voice_gate",
     "apd": "voice_apd",
     "fasilitas": "voice_facility",
-    SPELL: "voice_plate_spell",  # migration 0019; no row: off
+    SPELL: "voice_plate_spell",  # migration 0021; no row: off
 }
 log = logging.getLogger(__name__)
 Event = Callable[[LaneIn, datetime], list[Effect]]

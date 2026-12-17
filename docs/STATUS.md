@@ -65,7 +65,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   palang terbuka dan tertutup, "APD lengkap" begitu kotak APD dicentang (tablet lama: saat checklist disimpan; hapus centang diam), dan
   "Fasilitas bongkar siap" untuk skid tank begitu Manager menandainya siap (atau saat checklist lolos bila sudah siap
   sebelum truk datang); edge yang memutuskan klipnya (snapshot `voice`), tablet dan speaker mini PC hanya
-  memutar. Tujuh saklar Suara (nyala bawaan, termasuk `voice_apd` dan `voice_facility`) dan Keluaran suara (Tablet,
+  memutar. Delapan saklar Suara (tujuh nyala bawaan, termasuk `voice_apd` dan `voice_facility`; `voice_plate_spell` mati bawaan) dan Keluaran suara (Tablet,
   Speaker gate, Keduanya) di Setelan Gate, dengan tombol "Tes suara" (satu klip ke keluaran yang dipilih).
   Browser yang menolak suara memunculkan tombol "Aktifkan suara". Speaker gate perlu `speaker` di config edge.
 - Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0021, mati bawaan; Abel 2026-12-17): bacaan plat

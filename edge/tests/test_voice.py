@@ -841,7 +841,7 @@ def test_every_clip_the_lanes_say_has_its_wav() -> None:
     assert {p.stem for p in tablet.glob("*.mp3")} == CLIP_FILES  # the tablet's copy of each
 
 
-# --- the plate spelled aloud (voice_plate_spell, migration 0019) ---------------------------------
+# --- the plate spelled aloud (voice_plate_spell, migration 0021) ---------------------------------
 
 
 def test_lane_in_spells_its_first_plate_read_once_before_the_identity_clips() -> None:
