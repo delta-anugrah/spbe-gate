@@ -47,6 +47,7 @@ from spbe_edge.orchestrator import checklist, lane_out
 from spbe_edge.orchestrator.lane_in import (
     FACE_HOLDS,
     FACILITY_WAIT,
+    SPELL,
     CheckFace,
     CloseVisit,
     CrewRef,
@@ -103,10 +104,10 @@ CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed 
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
 MANAGER = "SITE_SUPERVISOR"  # shown as Manager SPBE (migration 0016)
 DEVELOPER = "DEVELOPER"
-VOICE_KEPT = 20  # the snapshot's last voice clips
+VOICE_KEPT = 40  # the snapshot's last voice clips (a spelled plate alone is up to 11)
 VOICE_EPOCH = uuid.uuid4().hex  # this edge process: the tablet sees a restart when it changes
 # the failure clips an explicit retry by the gate keeper may say again (successes stay once)
-RETRY_IDENTITY = frozenset({"rfid_tidak_valid", "plat_tidak_terbaca"})
+RETRY_IDENTITY = frozenset({"rfid_tidak_valid", "plat_tidak_terbaca", "plat_tidak_terdaftar"})
 RETRY_DOC = frozenset({"dokumen_tidak_valid"})
 RETRY_FACE = frozenset({"wajah_tidak_terdaftar"})
 # a clip's first word: the Setelan Gate switch that lets it play
@@ -118,6 +119,7 @@ VOICE_SWITCH = {
     "gerbang": "voice_gate",
     "apd": "voice_apd",
     "fasilitas": "voice_facility",
+    SPELL: "voice_plate_spell",  # migration 0019; no row: off
 }
 log = logging.getLogger(__name__)
 Event = Callable[[LaneIn, datetime], list[Effect]]
@@ -165,7 +167,8 @@ class LaneController:
         self.speaker = speaker
         self.audio_output: AudioOutput = "tablet"
         self.loop_sensor = False  # set by start_lanes when the lane's IO module reads a loop
-        self._voice_on: dict[str, bool] = {}  # Setelan Gate's voice switches; none read yet: on
+        # Setelan Gate's voice switches; none read yet: on, but the plate spelling (no row: off)
+        self._voice_on: dict[str, bool] = {"voice_plate_spell": False}
         self._voice: deque[LaneVoice] = deque(maxlen=VOICE_KEPT)
         self._seq = 0
         self._voicing: list[tuple[uuid.UUID | None, str]] = []  # this event's clips, until commit
@@ -244,7 +247,8 @@ class LaneController:
                 raise Refused(409, "NOT_IDENTIFYING")
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
-            out = [*(m.arrive(now) if arriving else []), *m.plate(now, plate.display, vehicle)]
+            out = m.arrive(now) if arriving else []  # first: arriving resets the lane
+            out += m.plate(now, plate.display, vehicle, read=not typed)  # typed: never spelled
             if user is not None and m.plate_text == plate.display:
                 m.typed_by = user.label  # a manual identity, by this gate keeper
             return out
@@ -575,13 +579,15 @@ class LaneController:
         """A committed clip, once per attempt, if its switch is on: into the snapshot for the
         tablet, and to the gate speaker. Only an explicit retry (`act`'s `again`) lets a failure
         clip be said again; a poll or a re-applied event never does."""
-        if not self._voice_on.get(VOICE_SWITCH[clip.split("_", 1)[0]], True):
+        first = clip.split("_", 1)[0]
+        if not self._voice_on.get(VOICE_SWITCH[first], True):
             return
         if self._said[0] != attempt:
             self._said = (attempt, set())
         if clip in self._said[1]:
             return
-        self._said[1].add(clip)
+        if first != SPELL:  # a plate's letters repeat ('B 1123'); the lane spells it once
+            self._said[1].add(clip)
         # Unix ms: still increasing after an edge restart, which the tablet relies on
         self._seq = max(self._seq + 1, int(time.time() * 1000))
         self._voice.append(LaneVoice(seq=self._seq, clip=clip, attempt_id=attempt))
