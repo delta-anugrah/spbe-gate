@@ -307,7 +307,7 @@ langsung ikut sebelum kendaraan datang:
 - `live_gate` mati: hanya web, halaman Gate (alat asli) dan API-nya ditutup untuk semua role, Developer juga (menu hilang, URL dialihkan, API 403; demo memakai simulasi di Gate); edge tidak membacanya.
 - `voice_rfid` / `voice_plate` / `voice_doc` / `voice_face` / `voice_gate` / `voice_apd` / `voice_facility` mati: klip langkah itu tidak dimasukkan ke `voice` (§4.5); nyala bawaan sejak 0015 (lima pertama) dan 0017 (`voice_apd`, `voice_facility`).
 
-Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati.
+Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `exit_plate_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati (`exit_plate_check` mati: lajur OUT tanpa baris plat di Identifikasi, "n/1", petunjuk dan status `IDENTIFYING_RFID`).
 Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.ts`): Logbook tanpa kolom Dokumen (`doc_check` mati) dan GR/GI
 (`exit_check` mati), Perusahaan tanpa kolom Dokumen (`doc_check` mati).
 
