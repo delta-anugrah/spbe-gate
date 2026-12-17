@@ -34,7 +34,7 @@ OUT di config memakai palang yang sama dan loop yang sama (`loop_input` sama, lo
   di tablet menulis "Menunggu lajur kosong: <plat>". Begitu lajur kosong (lintasan lain selesai dan loop kosong),
   lintasannya mulai sendiri selama tag-nya masih terbaca; tombol Kendaraan datang ditolak selama itu.
 - Antena IN dan OUT berdekatan, jadi satu truk bisa terbaca keduanya. Truk yang baru lewat satu arah tidak memulai
-  lintasan arah lain sampai tag-nya 10 detik tidak terbaca (`timeouts.crossread_s`): truk yang baru masuk tidak
+  lintasan arah lain sampai tag-nya 10 detik tidak terbaca (`timeouts.crossread_s`), paling lama 6x waktu itu (60 detik) sejak lintasannya selesai, jadi truk yang parkir dekat antena tetap bisa jadi kendaraan biasa lagi: truk yang baru masuk tidak
   membuka gate keluar saat melewati antena OUT.
 - Loop yang terisi tidak memulai lintasan sendiri di jalur ini (tag yang memulai). Lintasan baru selesai setelah truk
   benar-benar masuk loop lalu keluar dari loop. Truk yang berhenti sebelum loop: palang tetap terbuka; setelah
@@ -44,6 +44,8 @@ OUT di config memakai palang yang sama dan loop yang sama (`loop_input` sama, lo
   direset sendiri (alasan TIMEOUT, alert `GATE_HELD_TIMEOUT`) dan truk arah lain yang menunggu langsung jalan.
   Lintasan yang menunggu keputusan orang (HOLD, cek dokumen, wajah, checklist, cek keluar) tidak direset: gate keeper
   mendapat alert `GATE_HELD_TIMEOUT` bila ada truk menunggu di arah lain, lalu memutuskan atau menekan Reset.
+- Papan loop tidak terbaca (ESP32 mati atau putus): gate dianggap sibuk, lajur lain menunggu dan palang tidak turun
+  sampai papan menjawab lagi.
 - Selesai atau Reset saat truk masih di loop tidak menurunkan palang ke truk: palang turun begitu loop kosong.
 
 ## Saklar (Developer > Setelan Gate)

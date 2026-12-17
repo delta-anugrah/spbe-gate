@@ -60,6 +60,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   tanpa kendaraan di loop (alert GATE_OPEN_NO_VEHICLE).
 - Satu jalur masuk dan keluar (Abel 2026-12-17): lajur yang berbagi palang dan loop dikunci satu kendaraan;
   kendaraan dari arah lain ditahan dengan kotak "Menunggu lajur kosong: <plat>" dan jalan sendiri begitu loop kosong.
+  Lintasan yang tidak pernah sampai palang dibebaskan sendiri setelah `timeouts.gate_idle_s` (120 detik, alert
+  GATE_HELD_TIMEOUT); modul IO yang tidak terbaca membuat gate sibuk.
 - Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
   di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 10 huruf). Kunjungan jadi
   Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.

@@ -359,9 +359,13 @@ Without `inputs` (or `inputs: 0`) nothing changes: no `in` request, the tablet s
 `spbe-gate loop` (once) or `spbe-gate loop terus` (every 0.5 s): each lane's line says `ADA kendaraan` or `kosong`.
 Open questions for Vicki: docs/OPEN_QUESTIONS.md.
 
-Two timeouts in `/etc/spbe-gate/config.yaml` tune the shared lane: `timeouts.crossread_s` (10: the tag of a vehicle
-that just passed is ignored on the opposite lane) and `timeouts.pass_wait_s` (300: the barrier open with no vehicle on
-the loop raises alert `GATE_OPEN_NO_VEHICLE` and shows the Selesai button). While a pass runs, the opposite lane's
+Three timeouts in `/etc/spbe-gate/config.yaml` tune the shared lane: `timeouts.crossread_s` (10: the tag of a vehicle
+that just passed is ignored on the opposite lane; every read extends it, at most 6x `crossread_s` after the pass
+ended), `timeouts.pass_wait_s` (300: the barrier open with no vehicle on the loop raises alert `GATE_OPEN_NO_VEHICLE`
+and shows the Selesai button) and `timeouts.gate_idle_s` (120: a pass on the shared lane that never reached the
+barrier, with the loop clear, is freed after this long; IDENTIFYING and REJECTED reset on their own with alert
+`GATE_HELD_TIMEOUT`; HOLD and the checks wait for the gate keeper, who gets that alert once if a vehicle waits on the
+other lane). While a pass runs, the opposite lane's
 arrive answers 409 `GATE_BUSY`. See docs/FLOW-GATE.md "Satu jalur masuk dan keluar".
 
 ## Gate speaker (voice clips on the mini PC)

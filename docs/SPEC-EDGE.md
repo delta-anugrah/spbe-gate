@@ -59,7 +59,7 @@ timeouts:
   checklist_s: 300
   passing_s: 60
   barrier_pulse_ms: 500
-  crossread_s: 10 # satu jalur IN+OUT: kendaraan yang baru lewat tidak memulai lintasan arah lain sampai tag-nya tidak terbaca selama ini
+  crossread_s: 10 # satu jalur IN+OUT: kendaraan yang baru lewat tidak memulai lintasan arah lain sampai tag-nya tidak terbaca selama ini (tiap baca memperpanjang, paling lama 6x crossread_s)
   pass_wait_s: 300 # palang terbuka selama ini tanpa kendaraan di loop: alert GATE_OPEN_NO_VEHICLE, tablet menawarkan Selesai
   gate_idle_s: 120 # satu jalur: lintasan belum sampai palang tidak berubah selama ini: alert GATE_HELD_TIMEOUT, IDENTIFYING/REJECTED direset (§4.7)
 
@@ -130,7 +130,7 @@ class RfidReader(Protocol):
 class IoModule(Protocol):
     async def pulse(self, coil: int, ms: int) -> None: ...
     async def set_coil(self, coil: int, on: bool) -> None: ...
-    async def read_input(self, idx: int) -> bool: ...
+    async def read_input(self, idx: int, fresh: bool = False) -> bool: ...  # fresh: ask the module now, never a shared answer
 
 class FrameSource(Protocol):
     def latest(self) -> tuple[np.ndarray, datetime] | None: ...   # frame terbaru, non-blocking

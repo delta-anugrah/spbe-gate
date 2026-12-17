@@ -61,7 +61,7 @@ timeouts:
   passing_s: 60
   barrier_pulse_ms: 500
   # satu jalur dipakai IN dan OUT (palang sama): kendaraan yang baru lewat tidak memulai lintasan arah lain
-  # sampai tag-nya tidak terbaca selama crossread_s
+  # sampai tag-nya tidak terbaca selama crossread_s (tiap baca memperpanjang, paling lama 6x crossread_s)
   crossread_s: 10
   # palang terbuka tanpa kendaraan di loop selama ini: alert GATE_OPEN_NO_VEHICLE, tablet menawarkan Selesai
   pass_wait_s: 300

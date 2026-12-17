@@ -34,20 +34,24 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Lajur yang berbagi palang (modul IO dan coil sama, misal IN-1 dan OUT-1) dikunci satu kendaraan (`edge/spbe_edge/orchestrator/gate.py`). Kendaraan dari arah lain ditahan; tablet menampilkan "Menunggu lajur kosong: <plat>" (snapshot `waiting`) dan bacaannya diputar ulang otomatis begitu gate kosong (bila masih segar, 5 detik; kotak hilang setelah 30 detik). Tombol "Kendaraan tiba" di lajur yang tertahan ditolak `GATE_BUSY`.
-- Cegah baca silang: tag atau plat kendaraan yang sedang atau baru lewat di satu lajur diabaikan di lajur pasangannya selama `timeouts.crossread_s` (bawaan 10 detik, diperpanjang tiap bacaan), jadi truk masuk tidak terbaca antena OUT.
+- Cegah baca silang: tag atau plat kendaraan yang sedang atau baru lewat di satu lajur diabaikan di lajur pasangannya selama `timeouts.crossread_s` (bawaan 10 detik, diperpanjang tiap bacaan, paling lama 6x `crossread_s` sejak lintasan selesai; lintasan hanya dengan plat dicatat lewat kendaraannya, plat tak dikenal tidak dicatat), jadi truk masuk tidak terbaca antena OUT.
 - Loop bersama: di gate bersama loop tidak memulai lintasan (tag yang memutuskan), dan satu perubahan loop hanya dihitung sekali untuk lajur pemegang gate.
 - Lintasan dengan sensor loop baru selesai setelah loop terisi lalu kosong. Truk berhenti di bawah palang untuk cek manual: palang tetap terbuka, tutup begitu loop kosong. Palang terbuka `timeouts.pass_wait_s` (bawaan 300 detik) tanpa kendaraan di loop: alert `GATE_OPEN_NO_VEHICLE`, tablet menampilkan pemberitahuan dengan Reset/Selesai (snapshot `loop_missed`). Lajur tanpa sensor loop tidak berubah.
 - Reset saat PASSING kini juga menutup palang (ditunda selama loop terisi).
+- Gate tertahan: lintasan di gate bersama yang belum sampai palang dan loop kosong dibebaskan setelah `timeouts.gate_idle_s` (120 detik); IDENTIFYING/REJECTED direset (alasan TIMEOUT, alert `GATE_HELD_TIMEOUT`), HOLD dan cek-cek hanya diberi alert sekali bila lajur lain menunggu.
+- Klaim gate diambil di dalam kunci lajur; leave yang gagal saat loop clear diulang di tick berikutnya; `close` yang tertinggal tidak menutup ke truk berikutnya.
+- Modul IO tidak terbaca: loop dipublish terisi seketika dengan `unknown` di LoopState; gate sibuk tapi tidak memulai atau mengakhiri lintasan; saat papan kembali dengan kendaraan di loop, status terisi dikenal dipublish ulang.
+- IO: watcher bersama tidak mati karena poll atau perintah gagal; `close` yang ditolak karena loop dikirim ulang saat loop clear; bacaan pengaman `close` selalu baru (`read_input(fresh=True)`).
 - Docs: FLOW-GATE.md (bagian "Satu jalur masuk dan keluar"), SPEC-EDGE.md (§3.4, §4.1, §4.2, §4.4, §4.7 baru, §9), STATUS.md, `edge/config.example.yaml`, deploy/pc-spbe/README.md, `spbe-gate loop`, OQ #27.
 
 **2. Tests**
 
 | Check                                                   | Result                                      |
 | ------------------------------------------------------- | ------------------------------------------- |
-| `cd edge && uv run pytest -q`                           | pass: 736, 11 skipped                       |
+| `cd edge && uv run pytest -q`                           | pass: 774, 11 skipped                       |
 | `cd edge && uv run ruff check . && uv run mypy .`       | pass                                        |
 | `pnpm run typecheck`, `pnpm run lint`                   | pass                                        |
-| `pnpm exec vitest run`                                  | 468 pass, 1 fail (ssrf.test.ts, sudah lama) |
+| `pnpm exec vitest run`                                  | 468 pass, 1 gagal (ssrf.test.ts, DNS lokal) |
 | `make test-web-db`                                      | pass: 146                                   |
 | `E2E_DB=1 pnpm exec playwright test tablet --workers=1` | pass: 4                                     |
 | Gate fisik (dua truk berlawanan, loop bersama di ESP32) | belum dites: perlu hardware                 |
@@ -63,7 +67,7 @@ Newest first. Every entry follows this format:
 **Decisions**
 
 - Pilihan aman: palang tidak pernah ditutup selama loop terisi; gate tetap terkunci sampai loop kosong walau lintasan di-reset; kendaraan yang baru masuk tidak membuka palang keluar.
-- `BARRIER_STUCK` hanya bila kendaraan memang sudah di loop (atau lajur tanpa sensor loop).
+- `BARRIER_STUCK` hanya bila kendaraan memang sudah di loop, dihitung `passing_s` sejak kendaraan masuk loop (atau lajur tanpa sensor loop).
 
 ## 2026-12-17 · edge, deploy · loop detector di ESP32, satu loop untuk IN dan OUT (branch feat/single-lane-logic)
 
