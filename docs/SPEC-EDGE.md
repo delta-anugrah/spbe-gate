@@ -723,7 +723,10 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   itu; CHECK `ck_outbox_unsent_kind` (0008) menolak baris belum terkirim di luar daftar saat ditulis; bila tetap ada, `events` menjawab 503 `OUTBOX_KIND`. Token dari file 0600
   (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
   = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (docs/DEVELOPMENT.md).
-- **Downlink**: tidak dipakai: data master dimasukkan di site.
+- **Downlink** (bearer yang sama, maks 2 MB, tanpa baris outbox): `POST /v1/inbox/documents` (SPA/LO dari cloud) dan
+  `POST /v1/inbox/master` (perusahaan, kendaraan, awak, tag RFID buatan MOR di cloud; `sync/inbox_master.py`). Satu
+  baris master salah = 422 `INBOX_ROW` untuk seluruh halaman. Baris cloud yang membawa kode, plat atau EPC milik baris
+  lokal ber-id lain mengambil alihnya (FK dipindah ke id cloud, baris lokal dipensiunkan). Rinci: SPEC-SYNC-BPT.
 - **Site dan lajur** di PC produksi: `python -m spbe_edge.provision --code --name` (dipanggil `deploy/pc-spbe/install.sh`) membuat Site dari kode dan nama SPBE jawaban aktivasi dan lajur dari `lanes` di config; DB berisi SPBE lain ditolak. Tanpa itu lajur menjawab 503 `NO_SITE`.
 - Edge offline → semua validasi pakai data lokal; outbox menumpuk dan terkirim saat agen jalan lagi.
 

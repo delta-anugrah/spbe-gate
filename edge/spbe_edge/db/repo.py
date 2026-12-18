@@ -142,6 +142,17 @@ async def document_by_number(
     return await s.scalar(q.with_for_update() if lock else q)
 
 
+CREW_CODE_PREFIX = {"AMT": "AMT", "DRIVER": "DRV"}
+
+
+async def next_crew_code(s: AsyncSession, role: str) -> str:
+    """The role's next free code, AMT-001 then AMT-002 (a gate enrolment or a cloud crew)."""
+    prefix = CREW_CODE_PREFIX[role]
+    codes = await s.scalars(select(Crew.code).where(Crew.code.like(f"{prefix}-%")))
+    numbers = [int(n) for c in codes if (n := c.rsplit("-", 1)[1]).isdigit()]
+    return f"{prefix}-{max(numbers, default=0) + 1:03d}"
+
+
 async def candidate_crews(s: AsyncSession, *, vehicle: Vehicle) -> list[Crew]:
     """Who may drive it: the active crews of its own company, AMTs for a skid tank, drivers
     otherwise. A crew drives any truck of its company and no other (Abel 2026-12-17: no truck

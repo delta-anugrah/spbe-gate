@@ -39,7 +39,8 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
    `127.0.0.1:8471` dan mengirim batch ke cloud bpt (SPEC-SYNC-BPT).
 5. Downlink dokumen: SPA/LO yang dibuat di cloud ditarik `agen-lokasi` per halaman dan diserahkan ke
    `POST /v1/inbox/documents` di serah yang sama (bearer yang sama, maks 2 MB); edge menyimpannya
-   (`edge/spbe_edge/sync/inbox_dokumen.py`) tanpa membuat baris outbox. Master data lain belum punya downlink.
+   (`edge/spbe_edge/sync/inbox_dokumen.py`) tanpa membuat baris outbox. Master data MOR (perusahaan, kendaraan,
+   awak, tag RFID) turun lewat `POST /v1/inbox/master` (`edge/spbe_edge/sync/inbox_master.py`, SPEC-SYNC-BPT).
    Agen menarik tiap 60 detik; tombol "Tarik sekarang" di halaman Dokumen (`POST /api/documents/pull` →
    agen-lokasi `POST /v1/agent/dokumen/tarik`) menariknya saat itu juga, dan daftar Dokumen membaca ulang sendiri tiap 5 detik.
 6. ERP adapter (GR/GI): belum dibangun.

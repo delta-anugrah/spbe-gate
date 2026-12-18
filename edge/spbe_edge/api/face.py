@@ -26,6 +26,7 @@ from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import CameraConfig, FaceConfig, PreviewConfig
 from spbe_edge.db.models import Company, Crew, FaceTemplate
+from spbe_edge.db.repo import next_crew_code
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
 from spbe_edge.devices.pushed_source import PushedSource
@@ -46,7 +47,6 @@ CAPTURE_TIMEOUT_S = 30.0  # the frontal photos, then the head turns
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_FRAME_BYTES = 2 * 1024 * 1024  # one pushed camera frame; a 1280x720 JPEG is ~0.1 MB
 DEVICE_ID = r"^[A-Za-z0-9-]{8,64}$"  # the pushing page's own random id
-CODE_PREFIX = {"AMT": "AMT", "DRIVER": "DRV"}
 COMPANY_KIND = {"AMT": "TRANSPORTER", "DRIVER": "AGENT"}
 
 
@@ -152,13 +152,6 @@ async def _crew(s: AsyncSession, crew_id: uuid.UUID, lock: bool = False) -> Crew
     if crew is None or crew.deleted_at is not None:
         raise _problem(404, "CREW_NOT_FOUND")
     return crew
-
-
-async def _next_code(s: AsyncSession, role: str) -> str:
-    prefix = CODE_PREFIX[role]
-    codes = await s.scalars(select(Crew.code).where(Crew.code.like(f"{prefix}-%")))
-    numbers = [int(n) for c in codes if (n := c.rsplit("-", 1)[1]).isdigit()]
-    return f"{prefix}-{max(numbers, default=0) + 1:03d}"
 
 
 def _face_camera(svc: Services, lane: str | None) -> tuple[str, CameraConfig]:
@@ -353,7 +346,7 @@ async def create_crew(body: CrewIn, svc: Svc) -> CrewOut:
             if company is None or company.kind != COMPANY_KIND[body.role]:
                 raise _problem(422, "COMPANY_ROLE_MISMATCH")
             crew = Crew(
-                code=await _next_code(s, body.role),
+                code=await next_crew_code(s, body.role),
                 name=body.name.strip(),
                 role=body.role,
                 company_id=company.id,

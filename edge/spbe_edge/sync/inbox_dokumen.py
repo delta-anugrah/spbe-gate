@@ -94,13 +94,13 @@ class Halaman(BaseModel):
     waktu_server: AwareDatetime
 
 
-def _has_nul(v: Any) -> bool:
+def has_nul(v: Any) -> bool:
     if isinstance(v, str):
         return "\x00" in v
     if isinstance(v, list):
-        return any(_has_nul(x) for x in v)
+        return any(has_nul(x) for x in v)
     if isinstance(v, dict):
-        return any(_has_nul(k) or _has_nul(x) for k, x in v.items())
+        return any(has_nul(k) or has_nul(x) for k, x in v.items())
     return False
 
 
@@ -109,7 +109,7 @@ def parse_items(raw: list[Any]) -> list[Item]:
     items = []
     for r in raw:
         try:
-            if _has_nul(r):
+            if has_nul(r):
                 raise ValueError("NUL character")
             items.append(Item.model_validate(r))
         except (ValidationError, ValueError) as e:
@@ -133,27 +133,34 @@ async def _dari_awan(s: AsyncSession, on: bool) -> None:
     )
 
 
-async def _company(s: AsyncSession, it: Item) -> None:
-    """The item's company must exist (FK). A master pull may not have brought it yet: store a stub
-    under the same id, which the master data overwrites later. Its clock is the sentinel STUB_AT:
-    the cloud's newest-wins always prefers the real row, and outbox_isi_awal never queues it."""
-    if await s.get(m.Company, it.company_id):
+async def stub_company(
+    s: AsyncSession, company_id: uuid.UUID, code: str | None, name: str | None, kind: str
+) -> None:
+    """A referenced company must exist (FK). A master pull may not have brought it yet: store a
+    stub under the same id, which the master data overwrites later. Its clock is the sentinel
+    STUB_AT: the cloud's newest-wins always prefers the real row, and outbox_isi_awal never
+    queues it."""
+    if await s.get(m.Company, company_id):
         return
-    hex8 = it.company_id.hex[:8]
-    code = it.company_code or f"CLOUD-{hex8}"
+    code = code or f"CLOUD-{company_id.hex[:8]}"
     if await s.scalar(select(m.Company.id).where(m.Company.code == code)):
-        code = f"CLOUD-{it.company_id.hex[:12]}"
+        code = f"CLOUD-{company_id.hex[:12]}"
     s.add(
         m.Company(
-            id=it.company_id,
+            id=company_id,
             code=code,
-            name=it.company_name or code,
+            name=name or code,
             created_at=STUB_AT,
             updated_at=STUB_AT,
-            kind="AGENT" if it.type == "LO" else "TRANSPORTER",
+            kind=kind,
         )
     )
     await s.flush()
+
+
+async def _company(s: AsyncSession, it: Item) -> None:
+    kind = "AGENT" if it.type == "LO" else "TRANSPORTER"
+    await stub_company(s, it.company_id, it.company_code, it.company_name, kind)
 
 
 async def _clash(

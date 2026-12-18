@@ -20,7 +20,8 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.db import models as m
-from spbe_edge.sync.inbox_dokumen import Halaman, parse_items, terapkan
+from spbe_edge.sync import inbox_master
+from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
 
 # Edge table names (agent maps them to jenis); five since 0004, bpt contract v1 section 11.
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
@@ -132,6 +133,35 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
             # a race with a gate write: rolled back, agen retries; other database errors stay 500
             raise _refuse(503, "INBOX_RETRY") from None
         return {"diterima": len(page.dokumen)}  # received, skipped bad items included
+
+    @inbox.post("/master")
+    async def master(request: Request) -> dict[str, dict[str, int]]:
+        """A page of MOR master data pulled from the cloud; one bad row refuses the page (422),
+        so the agent keeps its cursor and nothing half-applied lands."""
+        body = await request.body()
+        if len(body) > MAX_INBOX_BYTES:
+            raise _refuse(413, "INBOX_TOO_LARGE")
+        try:
+            env = inbox_master.Amplop.model_validate_json(body)
+        except ValidationError:
+            raise _refuse(400, "INBOX_BODY") from None
+        if env.jumlah() > inbox_master.MAX_ROWS:
+            raise _refuse(400, "INBOX_BODY")
+        try:
+            if has_nul(env.model_dump()):
+                raise ValueError("NUL character")
+            page = inbox_master.Halaman.model_validate(env.model_dump())
+        except (ValidationError, ValueError):
+            raise _refuse(422, "INBOX_ROW") from None  # never echoes the row: names, plates
+        try:
+            async with sessions() as s, s.begin():
+                await inbox_master.terapkan(s, page)
+        except LookupError:
+            raise _refuse(503, "INBOX_NO_SITE") from None
+        except (IntegrityError, OperationalError):
+            raise _refuse(503, "INBOX_RETRY") from None
+        jenis = ("perusahaan", "kendaraan", "awak", "tag")
+        return {"diterima": {j: len(getattr(page, j)) for j in jenis}}
 
     app = FastAPI(title="SPBE Gate serah", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(router)
