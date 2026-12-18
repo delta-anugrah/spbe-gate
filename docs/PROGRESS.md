@@ -36,7 +36,7 @@ Newest first. Every entry follows this format:
 - New serah route `POST /v1/inbox/master` (`edge/spbe_edge/sync/inbox_master.py`): agen-lokasi posts each `bpt.spbe.tarik_master` page; companies, vehicles, crews and RFID tags are upserted by cloud id in one transaction, with no outbox row, so the tablet and the gate know MOR-made masters.
 - Inactive, blocked, lost and deleted rows are stored as such; a bad row refuses the page with 422 `INBOX_ROW`.
 - A cloud row whose code, plate or EPC a gate-made row holds takes it over: foreign keys move to the cloud id, the local row is retired (`<key>~<id>`), never swapped back.
-- `next_crew_code` moved from `api/face.py` to `db/repo.py` (cloud crews get `AMT-003` style codes); `stub_company` shared with the documents inbox. No migration.
+- `next_crew_code` moved from `edge/spbe_edge/api/face.py` to `edge/spbe_edge/db/repo.py` (cloud crews get `AMT-003` style codes); `stub_company` shared with the documents inbox. No migration.
 - Docs: SPEC-SYNC-BPT, SPEC-EDGE (Downlink), ARCHITECTURE.
 
 **2. Tests**
