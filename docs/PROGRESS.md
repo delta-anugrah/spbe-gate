@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · edge, web, deploy · ESP32 access from a tablet or laptop (PR #108)
+
+**1. Result**
+
+- Perangkat > Palang: Developer opens a 60-minute bridge, http://10.42.0.1:8037/ to the ESP32 (hotspot keeps `ap_isolate=1`)
+- kunci.sh opens 8037 to the hotspot only; nothing listens while closed
+- Docs: SPEC-EDGE, STATUS, DEVELOPMENT, deploy/pc-spbe/README.md, skill setup-pc-spbe, .claude/README.md
+
+**2. Tests**
+
+| Check            | Result                                                   |
+| ---------------- | -------------------------------------------------------- |
+| `make test-edge` | pass: 784, 11 skipped (new `tests/test_esp32_bridge.py`) |
+| `make check`     | pass except the known `packages/core` `ssrf.test.ts`     |
+| pc-spbe-01       | not run: needs an installer with this commit             |
+
+**3. Needed from you**
+
+- [ ] Install on pc-spbe-01, open access from the tablet, then switch `ap_isolate` back to 1
+
+**4. Next**
+
+- ESP32 firmware: reconnect to Wi-Fi by itself after the hotspot restarts
+
 ## 2026-12-18 · web, deploy · Offline gate: no waiting on the cloud, honest Cloud light (branch fix/offline-cepat)
 
 **1. Result**
