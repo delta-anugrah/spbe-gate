@@ -100,6 +100,8 @@ async def test_health_never_opens_a_plate_camera_and_a_dropped_one_degrades_it(
     assert (before["anpr"], before["status"]) == ({"ANPR-001": True}, "ok")  # not known down
     assert (fresh["anpr"], fresh["status"]) == ({"ANPR-001": True}, "ok")
     assert (dropped["anpr"], dropped["status"]) == ({"ANPR-001": False}, "degraded")
+    assert fresh["last_ok"]["anpr"]["ANPR-001"] is not None
+    assert dropped["last_ok"]["anpr"] == fresh["last_ok"]["anpr"]  # down: keeps when it was last up
 
 
 async def test_only_a_saved_camera_takes_a_password_and_only_a_short_one(

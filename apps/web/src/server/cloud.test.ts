@@ -1,7 +1,7 @@
 import type { Clock } from "@spbe-gate/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CEK_REST_MS, CLOUD_STALE_MS, cloudFresh, cloudOnline, quickCek } from "./cloud";
+import { CEK_REST_MS, CLOUD_STALE_MS, cloudFresh, cloudHealth, quickCek } from "./cloud";
 
 const status = vi.hoisted(() => vi.fn());
 vi.mock("./agen", () => ({ agenStatus: status, cekDokumen: vi.fn() }));
@@ -42,17 +42,32 @@ describe("cloudFresh", () => {
   });
 });
 
-describe("cloudOnline", () => {
+describe("cloudHealth", () => {
   it("follows the agent's heartbeat and asks it with a short limit", async () => {
-    expect(await cloudOnline(clock)).toBe(true);
+    expect((await cloudHealth(clock)).cloud_online).toBe(true);
     expect(status).toHaveBeenCalledWith(1_000);
     reported(CLOUD_STALE_MS + 1_000);
-    expect(await cloudOnline(clock)).toBe(false);
+    expect((await cloudHealth(clock)).cloud_online).toBe(false);
   });
 
-  it("counts an agent that is down as offline", async () => {
+  it("passes on the agent's last report and pulls", async () => {
+    const at = new Date(T0 - 30_000).toISOString();
+    status.mockResolvedValue({
+      activated: true,
+      lastReportAt: at,
+      lastDocumentsPullAt: at,
+      lastMasterPullAt: null,
+    });
+    expect((await cloudHealth(clock)).cloud_sync).toEqual({
+      report_at: at,
+      documents_pull_at: at,
+      master_pull_at: null,
+    });
+  });
+
+  it("counts an agent that is down as offline, with no sync times", async () => {
     status.mockRejectedValue(new Error("AGEN_DOWN"));
-    expect(await cloudOnline(clock)).toBe(false);
+    expect(await cloudHealth(clock)).toEqual({ cloud_online: false, cloud_sync: null });
   });
 });
 

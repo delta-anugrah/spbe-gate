@@ -336,6 +336,25 @@ html[data-sidebar="folded"] {
   padding: 0 10px;
   font-size: 0.8rem;
 }
+/* a light is a button: tap it for when it was last up */
+.statuses button.status {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.statuses button.status.down {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.status-ago {
+  margin-left: auto;
+  font-weight: 600;
+  opacity: 0.75;
+  white-space: nowrap;
+}
 .sidebar-foot {
   display: grid;
   gap: 8px;

@@ -54,6 +54,7 @@ class Services:
         default_factory=dict
     )  # by module id, once started
     esp32_bridge: Esp32Bridge = field(default_factory=Esp32Bridge)  # off until a developer opens it
+    last_ok: dict[str, str] = field(default_factory=dict)  # "kind:code" -> last seen up by /health
     finder: Finder = field(init=False)  # finds a device again by its MAC when its IP changed
     rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
     anpr_cameras: AnprCameras = field(init=False)  # the Kamera ANPR page's, run by start_lanes

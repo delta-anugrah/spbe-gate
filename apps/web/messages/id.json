@@ -55,6 +55,22 @@
     "hidePin": "Sembunyikan PIN",
     "version": "Versi {version}",
     "toTop": "Kembali ke atas",
+    "never": "belum pernah",
+    "ago": {
+      "seconds": "{count} dtk lalu",
+      "minutes": "{count} mnt lalu",
+      "hours": "{count} jam lalu",
+      "days": "{count} hari lalu"
+    },
+    "up": "Tersambung",
+    "lastUp": "Terakhir tersambung",
+    "cloudSync": {
+      "report": "Lapor terakhir ke cloud",
+      "documents": "Tarik SPA/LO terakhir",
+      "master": "Tarik data master terakhir"
+    },
+    "unsentLabel": "Data belum terkirim",
+    "checkedAt": "Dicek",
     "groups": {
       "operations": "Operasional",
       "identify": "Identifikasi",

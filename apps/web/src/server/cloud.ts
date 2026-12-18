@@ -16,12 +16,29 @@ export function cloudFresh(lastReportAt: string | null, now: Date): boolean {
   return Number.isFinite(at) && now.getTime() - at < CLOUD_STALE_MS;
 }
 
-/** The cloud reachable, by the agent's heartbeat; an agent down or silent counts as offline. */
-export async function cloudOnline(clock: Clock = systemClock): Promise<boolean> {
+/** When the agent last reached the cloud for each job (UTC ISO-8601, null: never); null when the agent is down. */
+export type CloudSync = {
+  report_at: string | null;
+  documents_pull_at: string | null;
+  master_pull_at: string | null;
+};
+
+/** The cloud reachable, by the agent's heartbeat (an agent down or silent counts as offline), and its last syncs. */
+export async function cloudHealth(
+  clock: Clock = systemClock,
+): Promise<{ cloud_online: boolean; cloud_sync: CloudSync | null }> {
   try {
-    return cloudFresh((await agenStatus(STATUS_QUICK_MS)).lastReportAt, clock.now());
+    const s = await agenStatus(STATUS_QUICK_MS);
+    return {
+      cloud_online: cloudFresh(s.lastReportAt, clock.now()),
+      cloud_sync: {
+        report_at: s.lastReportAt,
+        documents_pull_at: s.lastDocumentsPullAt,
+        master_pull_at: s.lastMasterPullAt,
+      },
+    };
   } catch {
-    return false;
+    return { cloud_online: false, cloud_sync: null };
   }
 }
 

@@ -25,15 +25,29 @@ const statusIn = z
     server: z.string().max(REASON_MAX),
     certificate_expires_at: when,
     last_report_at: when,
+    // an older agent sends neither: absent reads as never
+    last_documents_pull_at: when.optional(),
+    last_master_pull_at: when.optional(),
     queue_size: z.number().int().nonnegative(),
     alarms: z.array(text).max(ALARMS_MAX),
   })
-  .transform(({ certificate_expires_at, last_report_at, queue_size, ...rest }) => ({
-    ...rest,
-    certificateExpiresAt: certificate_expires_at,
-    lastReportAt: last_report_at,
-    queueSize: queue_size,
-  }));
+  .transform(
+    ({
+      certificate_expires_at,
+      last_report_at,
+      last_documents_pull_at,
+      last_master_pull_at,
+      queue_size,
+      ...rest
+    }) => ({
+      ...rest,
+      certificateExpiresAt: certificate_expires_at,
+      lastReportAt: last_report_at,
+      lastDocumentsPullAt: last_documents_pull_at ?? null,
+      lastMasterPullAt: last_master_pull_at ?? null,
+      queueSize: queue_size,
+    }),
+  );
 
 const activatedIn = z
   .object({ name: text, certificate_expires_at: text })

@@ -58,7 +58,7 @@ test.describe("with the refusal's console error", () => {
   test("a wrong code shows the agent's own words", async ({ page }) => {
     await signIn(page, developer, PATH);
     await page.getByLabel(TEXT.pcPage.code).fill("aaaa bbbb cccc");
-    await page.getByRole("button", { name: TEXT.pcPage.activate }).click();
+    await page.getByRole("button", { name: TEXT.pcPage.activate, exact: true }).click(); // not the Cloud light's "Belum aktivasi"
     await expect(page.getByText(REFUSAL)).toBeVisible();
     await expect(page.getByText(TEXT.pcPage.notActive)).toBeVisible();
   });
@@ -66,7 +66,7 @@ test.describe("with the refusal's console error", () => {
 
 test("a typed code, in any case, activates the PC", async ({ page }) => {
   await signIn(page, developer, PATH);
-  const activate = page.getByRole("button", { name: TEXT.pcPage.activate });
+  const activate = page.getByRole("button", { name: TEXT.pcPage.activate, exact: true });
   await expect(activate).toBeDisabled();
   await page.getByLabel(TEXT.pcPage.code).fill(GOOD_CODE.toLowerCase().replaceAll("-", " "));
   await activate.click();
