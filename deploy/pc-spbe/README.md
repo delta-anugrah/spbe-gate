@@ -319,6 +319,13 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
    (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)"; any other lane is "Palang 1", "Palang 2" by its place in the config; no lane codes are shown.
 
+ESP32 from a tablet or laptop (development): the hotspot keeps its clients apart (`ap_isolate=1`, so someone
+who learnt the WiFi password cannot reach the relay), so only the PC reaches the ESP32. A Developer opens
+Perangkat, tab Palang, **Buka akses 60 menit**: the edge then listens on `http://10.42.0.1:8037/` and passes it
+to the ESP32's host and port from config.yaml, for 60 minutes (or until **Tutup akses**, or an edge restart).
+kunci.sh opens 8037 to the hotspot only; nothing listens there while access is closed. It carries TCP only (the
+ESP32's page and `/cmd`), not an Arduino OTA upload (the ESP32 connects back to the laptop): flash by USB.
+
 ## Gate speaker (voice clips on the mini PC)
 
 When Developer > Setelan Gate sends the voice clips to the gate (or both), the edge plays them on the PC's own
@@ -411,7 +418,8 @@ The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunc
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/kunci.sh`):
 
 - **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
-  from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009.
+  from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009
+  (and 8037 from the hotspot, the ESP32 bridge, listening only while a Developer opened it).
   With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP, DNS
   (port 53, the PC's own resolver) and forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
   are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict

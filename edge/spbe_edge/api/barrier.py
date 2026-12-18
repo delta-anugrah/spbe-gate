@@ -5,12 +5,14 @@ gate keeper's manual open stays the lane's override, with its reason (api/lanes.
 import asyncio
 import logging
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, status
 from pydantic import BaseModel
 
-from spbe_edge.api.deps import Svc
+from spbe_edge.api.deps import Services, Svc
+from spbe_edge.config import IoModuleConfig
 from spbe_edge.devices.fault import fault_code
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.topics import Barriers, chosen_coils
@@ -97,3 +99,56 @@ async def _press(
     except Exception as e:  # the page gets a code only, the log keeps the exception and traceback
         log.exception("lane %s: manual barrier pulse failed", lane.id)
         raise HTTPException(502, {"reason": "RELAY_FAILED", "fault": fault_code(e)}) from e
+
+
+class Esp32Access(BaseModel):
+    """The ESP32 bridge (devices/esp32_bridge.py) as the Palang tab shows it."""
+
+    available: bool  # an esp32_http module is in the config
+    active: bool
+    until: datetime | None  # UTC, when it switches itself off
+    url: str  # what the tablet or laptop opens while active
+
+
+class Esp32AccessSet(BaseModel):
+    on: bool
+
+
+@router.get("/io/esp32-access")
+async def esp32_access(svc: Svc) -> Esp32Access:
+    return _access(svc)
+
+
+@router.post("/io/esp32-access")
+async def set_esp32_access(
+    body: Esp32AccessSet,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> Esp32Access:
+    """Open (or renew) or close the developer's way to the ESP32 from the hotspot."""
+    bridge = svc.esp32_bridge
+    if not body.on:
+        await bridge.stop()
+        log.warning("esp32 access closed from Perangkat (staff %s)", x_staff_id)
+        return _access(svc)
+    target = _esp32(svc)
+    if target is None:
+        raise HTTPException(409, {"reason": "NO_ESP32"})
+    try:
+        await bridge.start(target.host, target.port)
+    except OSError as e:  # no hotspot on this PC, or the port is taken
+        log.exception("esp32 access could not listen")
+        raise HTTPException(502, {"reason": "ESP32_ACCESS_FAILED", "fault": fault_code(e)}) from e
+    log.warning("esp32 access opened from Perangkat (staff %s)", x_staff_id)
+    return _access(svc)
+
+
+def _esp32(svc: Services) -> IoModuleConfig | None:
+    return next((m for m in svc.cfg.devices.io_modules if m.driver == "esp32_http"), None)
+
+
+def _access(svc: Services) -> Esp32Access:
+    s = svc.esp32_bridge.state()
+    return Esp32Access(
+        available=_esp32(svc) is not None, active=s.active, until=s.until, url=f"http://{s.listen}/"
+    )

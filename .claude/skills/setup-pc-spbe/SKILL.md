@@ -102,6 +102,9 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   barrier that does not move: test that relay alone with `spbe-gate palang IN-1 1|2|keduanya`, or straight at the
   ESP32 from the PC: `curl -X POST -H "X-Key: <SPBE_RELAY_KEY>" -d "c=pulse <N> 1500" http://10.42.0.37/cmd`
   (the key is in the PC's edge.env).
+- A tablet or laptop cannot reach the ESP32 (10.42.0.37) though it is on the hotspot: by design (`ap_isolate=1`,
+  jaringan.sh puts it back on every install). Open Perangkat > Palang > **Buka akses 60 menit** and use
+  `http://10.42.0.1:8037/` instead; never switch the isolation off.
 - No voice from the gate speaker with Setelan Gate's output on gate or both: press "Tes suara" (Setelan Gate, panel
   "Keluaran suara"). "Speaker gate belum diaktifkan": config.yaml needs
   `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge. Reported as sent but

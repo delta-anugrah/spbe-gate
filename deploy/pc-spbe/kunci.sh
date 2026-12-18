@@ -21,6 +21,8 @@ if [ -f /etc/systemd/network/20-hotspot.network ]; then
   # the tablet is on the hotspot: only it reaches the gate; DHCP for it, its internet through the PC (NAT)
   ufw allow from "$HOTSPOT_NET" to any port 8443 proto tcp comment "gate https" >/dev/null
   ufw allow from "$HOTSPOT_NET" to any port 8009 proto tcp comment "gate CA" >/dev/null
+  # the ESP32 bridge: nothing listens until a Developer opens it on Perangkat > Palang (edge esp32_bridge.py)
+  ufw allow from "$HOTSPOT_NET" to any port 8037 proto tcp comment "esp32 dev bridge" >/dev/null
   # a client asking for an address has none yet (0.0.0.0); only the hotspot runs a DHCP server
   ufw allow proto udp from any port 68 to any port 67 comment "hotspot DHCP" >/dev/null
   ufw allow from "$HOTSPOT_NET" to any port 53 comment "hotspot DNS" >/dev/null  # the PC's resolver (jaringan.sh)

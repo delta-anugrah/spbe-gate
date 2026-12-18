@@ -172,7 +172,16 @@
     "opening": "Raising...",
     "closing": "Lowering...",
     "opened": "{name} raised.",
-    "closed": "{name} lowered."
+    "closed": "{name} lowered.",
+    "esp32Title": "ESP32 access from a tablet or laptop",
+    "esp32Hint": "For development: a tablet or laptop on the hotspot opens the ESP32's page through the PC. Switches itself off after 60 minutes.",
+    "esp32Off": "Closed",
+    "esp32On": "Open until {until} WIB. Open: ",
+    "esp32Open": "Open for 60 minutes",
+    "esp32Renew": "Renew 60 minutes",
+    "esp32Close": "Close access",
+    "esp32Opened": "ESP32 access opened.",
+    "esp32Closed": "ESP32 access closed."
   },
   "camera": {
     "camera": "Camera",
@@ -693,7 +702,9 @@
     "COUNT_FIRST": "Count the cylinders first.",
     "NOT_COUNTED": "A skid tank leaves on its BAST, not a count.",
     "BAD_PHOTO": "The BAST photo could not be read. Take it again.",
-    "NO_PRINTER": "No bon printer is connected. The bon can still be viewed on screen."
+    "NO_PRINTER": "No bon printer is connected. The bon can still be viewed on screen.",
+    "NO_ESP32": "No ESP32 relay in the edge config",
+    "ESP32_ACCESS_FAILED": "ESP32 access could not open: the PC's hotspot is off or port 8037 is in use"
   },
   "check": {
     "title": "Driver Face ID test",

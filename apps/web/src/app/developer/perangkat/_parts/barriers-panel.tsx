@@ -10,10 +10,12 @@ import {
   type BarrierMove,
   type BarrierPortal,
   type BarrierRelay,
+  type Esp32Access,
   portalNumber,
   portals,
 } from "@/lib/barrier";
 import type { BarrierChoice } from "@/lib/barrier-rules";
+import { timeOf } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
 
@@ -120,8 +122,68 @@ function BarrierRow({ r, nth, busy, onMove }: RowProps) {
   );
 }
 
+/** "Tertutup", or until when it is open and the address to open. */
+function Esp32State({ access }: { access: Esp32Access }) {
+  const t = useTranslations("barriers");
+  if (!access.active || access.until === null) return <p>{t("esp32Off")}</p>;
+  return (
+    <p>
+      {t("esp32On", { until: timeOf(access.until) })}
+      <a href={access.url} target="_blank" rel="noreferrer">
+        {access.url}
+      </a>
+    </p>
+  );
+}
+
+/** The ESP32 bridge: the hotspot keeps its clients apart, so a tablet or laptop reaches the relay board through the PC, for 60 minutes. */
+function Esp32AccessRow() {
+  const t = useTranslations("barriers");
+  const { errorText } = useReasonText();
+  const [access, setAccess] = useState<Esp32Access | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<NoticeText>(null);
+  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+
+  useEffect(() => {
+    barrier.esp32Access().then(setAccess).catch(onError);
+  }, [onError]);
+
+  async function set(on: boolean) {
+    setBusy(true);
+    try {
+      setAccess(await barrier.setEsp32Access(on));
+      setNotice(ok(t(on ? "esp32Opened" : "esp32Closed")));
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!access?.available) return null; // no ESP32 relay on this gate
+  return (
+    <section>
+      <Notice text={notice} />
+      <h3>{t("esp32Title")}</h3>
+      <p className="muted">{t("esp32Hint")}</p>
+      <Esp32State access={access} />
+      <div className="actions">
+        <button className="primary" disabled={busy} onClick={() => void set(true)}>
+          {t(access.active ? "esp32Renew" : "esp32Open")}
+        </button>
+        {access.active && (
+          <button disabled={busy} onClick={() => void set(false)}>
+            {t("esp32Close")}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** Each lane's barrier relays from the edge config, and buttons that click a raise or lower relay once (barrier_pulse_ms) to try it. */
-export function BarriersPanel() {
+function BarrierRelays() {
   const t = useTranslations("barriers");
   const { errorText } = useReasonText();
   const [relays, setRelays] = useState<BarrierPortal[]>([]);
@@ -172,6 +234,15 @@ export function BarriersPanel() {
           <BarrierRow key={r.lane} r={r} nth={relays.indexOf(r) + 1} busy={busy} onMove={move} />
         ))}
       </DataTable>
+    </>
+  );
+}
+
+export function BarriersPanel() {
+  return (
+    <>
+      <BarrierRelays />
+      <Esp32AccessRow />
     </>
   );
 }

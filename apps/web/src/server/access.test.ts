@@ -133,6 +133,9 @@ describe("who may do what", () => {
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/open")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/barriers/IN-1/close")).toBe(false);
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/barriers/IN-1/close")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/io/esp32-access")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/esp32-access")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/io/esp32-access")).toBe(true);
   });
 
   it("gives a Developer everything, whatever its grants", () => {

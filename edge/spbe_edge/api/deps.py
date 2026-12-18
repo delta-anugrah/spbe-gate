@@ -13,6 +13,7 @@ from spbe_edge.clock import Clock, SystemClock
 from spbe_edge.config import Settings
 from spbe_edge.devices.anpr_cameras import AnprCameras
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.esp32_bridge import Esp32Bridge
 from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
@@ -52,6 +53,7 @@ class Services:
     io: dict[str, ModbusTcpIoModule | UsbHidRelay | Esp32HttpRelay] = field(
         default_factory=dict
     )  # by module id, once started
+    esp32_bridge: Esp32Bridge = field(default_factory=Esp32Bridge)  # off until a developer opens it
     finder: Finder = field(init=False)  # finds a device again by its MAC when its IP changed
     rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
     anpr_cameras: AnprCameras = field(init=False)  # the Kamera ANPR page's, run by start_lanes
