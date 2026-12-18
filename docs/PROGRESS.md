@@ -55,6 +55,71 @@ Newest first. Every entry follows this format:
 
 - Look at the ssrf rebind test failure on its own.
 
+## 2026-12-18 · web · PIN, nonaktif dan role akun lain hanya Developer (branch feat/pin-petugas-developer)
+
+**1. Result**
+
+- Celah setelah 0022: Gate Keeper (fitur `petugas` Ubah) bisa me-reset PIN Gate Keeper lain, lalu masuk sebagai dia dan mencatat keputusan SOP atas namanya. Ditutup.
+- Proxy: fitur `petugas` kini hanya mencakup `GET`/`POST /api/staff` (lihat dan tambah); ganti PIN, nonaktifkan dan ganti role akun lain tidak dicakup fitur mana pun, jadi hanya Developer.
+- Server: `setPin` (akun lain) dan `deactivateStaff` menolak selain Developer dengan 403 `DEVELOPER_ONLY` (`STAFF_ABOVE_YOU` dihapus); `changeRole` sudah hanya Developer. PIN sendiri tetap lewat /akun (`PUT /api/auth/pin`). Edge tidak punya rute PIN petugas. Tanpa migrasi.
+- Layar Petugas: menu baris (Ganti PIN, Nonaktifkan, Ganti role) hanya untuk Developer.
+- Rapi: label saklar `manager_hold` dihapus dari `messages/*.json` (tidak dipakai lagi), komentar `StaffRole` di `apps/web/src/lib/api.ts`.
+- Docs: FLOW-GATE, SPEC-DATA, SPEC-EDGE, STATUS, TODO (T-83).
+
+**2. Tests**
+
+| Check                                                       | Result                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`                               | lulus: 774, 11 skipped                                         |
+| `make test-web-db` (Postgres baru)                          | lulus: 147                                                     |
+| `make check`                                                | lulus kecuali `packages/core` ssrf rebind (gagal juga sebelum) |
+| `playwright test hak-akses tablet setelan-gate --workers=1` | lulus: 19                                                      |
+
+**3. Needs from you**
+
+- [ ] Review dan merge PR ini ke `dev`; uji di tablet ikut T-83.
+
+**4. Next**
+
+- Pasang bersama installer gate T-83.
+
+**Decisions**
+
+- Abel 2026-12-18: Gate Keeper hanya lihat dan tambah petugas; reset PIN, nonaktifkan, ganti role akun lain hanya Developer.
+
+## 2026-12-18 · edge, web · Dua peran: Gate Keeper dan Developer, langkah SOP tanpa PIN kedua (branch feat/dua-peran)
+
+**1. Result**
+
+- Migrasi 0022: akun Supervisor (Manager SPBE), Kepala Regu, Petugas Administrasi jadi `GATE_KEEPER` (kode tetap), ketiga role dihapus, `extra_roles` dikosongkan, baris `manager_hold` dihapus; Gate Keeper dapat semua level Supervisor kecuali Dokumen (Lihat + `buat_manual` miliknya). Peran, Hak Akses, Aktivasi PC tetap Developer.
+- Web: BAST, verifikasi muatan, fasilitas, GI dicatat atas nama sesi yang masuk (`signedIn`), tanpa kode + PIN; fitur `gate` Ubah untuk semuanya. Dihapus: rute daftar petugas SOP, rute jawab HOLD SOP dan rute peran tambahan, pemilih petugas, peran tambahan di Ganti role, saklar `manager_hold` di Setelan Gate. HOLD dijawab gate keeper lewat override biasa.
+- Edge: `_decides` menerima `GATE_KEEPER` dan `DEVELOPER`. Gate keeper pertama `SPV-001` dari `SUPERVISOR_PIN`.
+- Docs: FLOW-GATE (Alur SOP), SPEC-EDGE §4.6, SPEC-DATA (0022), STATUS, TODO (T-83).
+
+**2. Tests**
+
+| Check                                                | Result                                                                                       |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`                        | lulus: 774, 11 skipped (termasuk `test_migration_0022`)                                      |
+| `ruff check`, `mypy --strict spbe_edge/orchestrator` | lulus                                                                                        |
+| `make test-web-db`                                   | lulus: 145                                                                                   |
+| `make check`                                         | lulus kecuali `packages/core` ssrf rebind (tidak disentuh, gagal juga sebelumnya di Mac ini) |
+| `make e2e` (paralel)                                 | flaky karena load Mac 48: tiap putaran beda tes yang timeout                                 |
+| `playwright test --workers=1` (e2e DB)               | lulus: 59                                                                                    |
+| Tablet A11 dan pc-spbe-01                            | belum dites: menunggu merge dan installer (T-83)                                             |
+
+**3. Needs from you**
+
+- [ ] Review dan merge PR ini ke `dev`, lalu rilis bpt v0.0.105 dan pasang installer gate (T-83).
+
+**4. Next**
+
+- Rilis bpt v0.0.105 + installer gate bersama (bpt dulu).
+
+**Decisions**
+
+- Abel 2026-12-17: di lapangan satu gate keeper menjalankan semuanya; peran Manager bisa kembali kalau SPBE punya.
+
 ## 2026-12-17 · edge · awak boleh membawa truk mana pun dari PT-nya sendiri (PR #99)
 
 **1. Result**

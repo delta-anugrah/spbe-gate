@@ -4,7 +4,7 @@ import { TEXT } from "./i18n.ts";
 import { type Account, hydrated, nav, seeSuccess, signIn } from "./session.ts";
 
 const NOT_FOUND = 404;
-const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
+const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first gate keeper, SUPERVISOR_PIN's default (migration 0022)
 const PIN = "246810";
 const STAFF_NAME = "Admin Uji";
 // desktop and mobile run side by side on one database, so each makes its own role
@@ -85,10 +85,12 @@ test("a Developer makes a role, grants it Logbook and gives it an account", asyn
   account = { code: `${r.prefix}-001`, pin: PIN };
   await seeSuccess(page, fill(TEXT.staffPage.saved, { name: STAFF_NAME, code: account.code }));
 
-  // a Developer may change an account's role
+  // a Developer may reset an account's PIN, switch it off and change its role
   await page.getByLabel(TEXT.table.search).fill(account.code);
   await expect(page.getByRole("cell", { name: r.name, exact: true })).toBeVisible();
   await openRowMenu(page, STAFF_NAME);
+  await expect(page.getByRole("button", { name: TEXT.staffPage.changePin })).toBeVisible();
+  await expect(page.getByRole("button", { name: TEXT.staffPage.deactivate })).toBeVisible();
   await expect(page.getByRole("button", { name: TEXT.staffPage.changeRole })).toBeVisible();
 });
 
@@ -144,7 +146,10 @@ test.describe("with the refusal's console error", () => {
   });
 });
 
-test("a Supervisor sees no Developer menu and cannot change a role", async ({ page }) => {
+test("the first gate keeper adds staff but never resets, switches off or re-roles another", async ({
+  page,
+  request,
+}) => {
   await signIn(page, SUPERVISOR, "/petugas");
   await expect(
     nav(page).getByRole("link", { includeHidden: true, name: TEXT.shell.nav.staff }),
@@ -152,10 +157,25 @@ test("a Supervisor sees no Developer menu and cannot change a role", async ({ pa
   await expect(
     nav(page).getByRole("group", { includeHidden: true, name: TEXT.shell.groups.developer }),
   ).toHaveCount(0);
-  await page.getByLabel(TEXT.table.search).fill(SUPERVISOR.code);
-  await openRowMenu(page, "Supervisor");
-  await expect(page.getByRole("button", { name: TEXT.staffPage.changePin })).toBeVisible();
-  await expect(page.getByRole("button", { name: TEXT.staffPage.changeRole })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: TEXT.staffPage.formTitle })).toBeVisible();
+  await expect(page.getByRole("cell", { name: SUPERVISOR.code, exact: true })).toBeVisible();
+  // no row menu: another's PIN, switch-off and role are a Developer's
+  await expect(page.getByRole("button", { name: /^Aksi untuk / })).toHaveCount(0);
+
+  const staff = (await (await page.request.get("/api/staff")).json()) as {
+    id: string;
+    code: string;
+  }[];
+  const id = staff.find((s) => s.code === account.code)?.id;
+  expect(id).toBeDefined();
+  const refused = [
+    await page.request.put(`/api/staff/${id}/pin`, { data: { pin: "135790" } }),
+    await page.request.delete(`/api/staff/${id}`),
+    await page.request.put(`/api/staff/${id}/role`, { data: { role: "GATE_KEEPER" } }),
+  ];
+  expect(refused.map((r) => r.status())).toEqual([403, 403, 403]);
+  const login = await request.post("/api/auth/login", { data: account });
+  expect(login.ok()).toBe(true); // its PIN unchanged, still in service
 });
 
 test("the developer test route is absent outside the test env", async ({

@@ -5,7 +5,7 @@ import { TEXT } from "./i18n.ts";
 import { type Account, signIn } from "./session.ts";
 
 const PATH = "/developer/aktivasi-pc";
-const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
+const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first gate keeper, SUPERVISOR_PIN's default (migration 0022)
 const REFUSAL =
   "Kode aktivasi tidak sah atau sudah tidak berlaku. Buat kode baru di halaman Bengkel.";
 const PC_NAME = "PL-00012";

@@ -22,12 +22,12 @@ export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentTy
 
 export type Role = "AMT" | "DRIVER";
 
-export type StaffRole = string; // a roles.code: DEVELOPER, SITE_SUPERVISOR, GATE_KEEPER or one made on Peran
+export type StaffRole = string; // a roles.code: DEVELOPER, GATE_KEEPER or one made on Peran
 
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
 
 /** A staff as the Petugas list shows it, with its role's name. */
-export type StaffListed = Staff & { roleName: string; extraRoles?: string[] };
+export type StaffListed = Staff & { roleName: string };
 
 /** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
 export type Me = StaffListed &

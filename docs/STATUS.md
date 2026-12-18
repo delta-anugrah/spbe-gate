@@ -63,7 +63,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Warna lajur: tab dan panel kendaraan lajur masuk hijau, lajur keluar merah (tema terang dan gelap).
 - Suara gate (Abel 2026-12-16): klip Indonesia saat RFID, plat, dokumen dan Face ID lolos atau gagal, dan saat
   palang terbuka dan tertutup, "APD lengkap" begitu kotak APD dicentang (tablet lama: saat checklist disimpan; hapus centang diam), dan
-  "Fasilitas bongkar siap" untuk skid tank begitu Manager menandainya siap (atau saat checklist lolos bila sudah siap
+  "Fasilitas bongkar siap" untuk skid tank begitu gate keeper menandainya siap (atau saat checklist lolos bila sudah siap
   sebelum truk datang); edge yang memutuskan klipnya (snapshot `voice`), tablet dan speaker mini PC hanya
   memutar. Delapan saklar Suara (tujuh nyala bawaan, termasuk `voice_apd` dan `voice_facility`; `voice_plate_spell` mati bawaan) dan Keluaran suara (Tablet,
   Speaker gate, Keduanya) di Setelan Gate, dengan tombol "Tes suara" (satu klip ke keluaran yang dipilih).
@@ -140,12 +140,11 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Alur SOP-OPS-002 (2026-12-17, di balik 5 saklar Setelan Gate, mati bawaan)
 
-- Checklist per kendaraan di tablet (Lolos, Manual + siapa, Menunggu, Gagal, Diizinkan + Manager); HOLD dijawab
-  Manager SPBE dengan kode + PIN; fasilitas siap (Manager); BAST skid tank (Petugas Administrasi, foto atau manual);
-  verifikasi Kepala Regu, hitung tabung, Good Issue (manual bila cloud belum ada); bon 80 mm ke printer USB + layar;
-  kendaraan OWNER; peran tambahan per petugas. Detail: FLOW-GATE.md, Alur SOP. Belum: tahan truk MOR lain, kirim
-  field SOP ke cloud (OQ #24-#26). Isian kode atasan memakai tombol nama petugas + cari
-  (`GET /api/sop/staff?role=`); PIN atasan salah = 403 `WRONG_PIN` (tablet tidak logout); form BAST terbuka sendiri.
+- Checklist per kendaraan di tablet (Lolos, Manual + siapa, Menunggu, Gagal, Diizinkan + siapa); semua langkah
+  (jawab HOLD, fasilitas siap, BAST skid tank foto atau manual, verifikasi muatan, hitung tabung, Good Issue manual bila
+  cloud belum ada) oleh gate keeper yang masuk, tanpa PIN kedua (migrasi 0022: peran hanya Gate Keeper dan Developer);
+  bon 80 mm ke printer USB + layar; kendaraan OWNER. Detail: FLOW-GATE.md, Alur SOP. Belum: tahan truk MOR lain, kirim
+  field SOP ke cloud (OQ #24-#26). Form BAST terbuka sendiri.
 
 ### Gate keluar (lane OUT-1)
 
@@ -241,7 +240,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   spanduk hijau AGEN LPG 3 KG, tanda gas 2, rel pengaman kuning. Tabung 3 kg yang terlihat dari samping
   bertambah sesuai jumlah yang diisi (maks 560, 4 lapis, dimuat dari sisi kabin).
 - Belum terhubung ke data: angkanya diisi di halaman itu. Logo dan nama Pertamina tidak digambar.
-- Dibuka oleh role yang punya hak Skid tank / Truk agen (awal: Manager SPBE; Petugas Gate tidak).
+- Dibuka oleh role yang punya hak Skid tank / Truk agen (sejak migrasi 0022: Gate Keeper).
 
 ### Perusahaan
 
@@ -283,21 +282,24 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Login petugas
 
-- Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Manager SPBE pertama
-  (SPV-001) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada Manager SPBE.
+- Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Gate keeper pertama
+  (SPV-001, kode lamanya) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada Gate Keeper aktif.
 - Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull),
-  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper: Gate, Gate (alat asli), Proses (dua ini tertutup selama saklarnya mati), Logbook (lihat),
-  Uji Face ID, Plat, Akun. Manager SPBE: semua kecuali menu Developer. Dicek di server pada setiap request; halaman
+  Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper (sejak migrasi 0022): semua kecuali menu Developer, Dokumen hanya lihat
+  (+ buat manual); Gate (alat asli) dan Proses tertutup selama saklarnya mati. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 1 menit; PIN benar menghapus hitungan kodenya.
 - API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode boleh diketik: huruf/angka/`-`, 2-20, unik termasuk akun nonaktif, 409 `STAFF_CODE_TAKEN`; kosong: otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
   nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
-  Aturan: role yang diberikan, dan akun yang di-PIN atau dinonaktifkan, tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
-  `ROLE_NOT_ALLOWED` saat memberi role, `STAFF_ABOVE_YOU` saat PIN atau nonaktif); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
+  Sejak 2026-12-18 ganti PIN akun lain dan nonaktifkan juga hanya Developer (403 `DEVELOPER_ONLY`; proxy sudah menolak
+  PIN, nonaktif dan role akun lain karena fitur `petugas` hanya mencakup `POST /api/staff`): Gate Keeper yang bisa me-reset PIN Gate
+  Keeper lain bisa masuk sebagai dia dan mencatat keputusan SOP atas namanya. PIN sendiri tetap lewat /akun (`PUT /api/auth/pin`).
+  Aturan: role yang diberikan tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
+  `ROLE_NOT_ALLOWED`); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
   dikunci agar dua request bersamaan tidak lolos); role yang tidak ada: `ROLE_UNKNOWN`. Akun Developer dan ganti role masuk `audit_akses`.
 - Layar Petugas (/petugas): kolom Peran menampilkan nama role; pilihan role diambil dari tabel `roles` (Developer hanya
-  muncul untuk Developer; fitur Petugas boleh membaca `GET /api/roles` untuk pilihan ini). Aksi "Ganti role" hanya tampil
-  untuk Developer; Ganti PIN dan Nonaktifkan tidak ditawarkan pada akun Developer bila yang melihat bukan Developer.
+  muncul untuk Developer; fitur Petugas boleh membaca `GET /api/roles` untuk pilihan ini). Menu baris (Ganti PIN,
+  Nonaktifkan, Ganti role) hanya tampil untuk Developer; Gate Keeper melihat daftar dan menambah petugas saja.
 - Menu Developer (hanya Developer): **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
   Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`); kolom Developer dan baris Hak Akses, Peran, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"

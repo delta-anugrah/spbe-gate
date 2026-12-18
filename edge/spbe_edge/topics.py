@@ -162,7 +162,7 @@ class LaneSnapshot(_Payload):
     voice_epoch: str  # uuid4 hex per edge process, all lanes; changed: the tablet resets its seq
     audio_output: AudioOutput = "tablet"  # where they play (Setelan Gate)
     sop: bool = False  # an SOP-OPS-002 switch is on: the tablet shows the checklist
-    manager_hold: bool = False  # only the Manager SPBE answers a HOLD, with its PIN
+    manager_hold: bool = False  # not offered since migration 0022: the gate keeper answers a HOLD
     facility_ready: bool = True  # the Manager's facility switch
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
     loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does

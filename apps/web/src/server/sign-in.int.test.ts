@@ -78,18 +78,18 @@ describe("signing in", () => {
   });
 
   it("makes the first supervisor from SUPERVISOR_PIN while there is none", async () => {
-    const sql = "UPDATE users SET deleted_at = now() WHERE role = 'SITE_SUPERVISOR'";
+    const sql = "UPDATE users SET deleted_at = now() WHERE role = 'GATE_KEEPER'";
     await db().query(`${sql} AND deleted_at IS NULL`);
     vi.stubEnv("SUPERVISOR_PIN", FIRST_PIN);
     const first = await signIn(db(), { code: "SPV-001", pin: FIRST_PIN }).finally(() =>
       vi.unstubAllEnvs(),
     );
 
-    expect(first).toMatchObject({ code: "SPV-001", role: "SITE_SUPERVISOR" });
+    expect(first).toMatchObject({ code: "SPV-001", role: "GATE_KEEPER" });
   });
 
-  it("never turns an SPV-001 that was given another role back into a supervisor", async () => {
-    const supervisors = "UPDATE users SET deleted_at = now() WHERE role = 'SITE_SUPERVISOR'";
+  it("never turns an SPV-001 that was given another role back into a gate keeper", async () => {
+    const supervisors = "UPDATE users SET deleted_at = now() WHERE role = 'GATE_KEEPER'";
     await db().query(`${supervisors} AND deleted_at IS NULL`);
     const spv =
       "INSERT INTO users (id, code, name, role, pin_hash) VALUES ($1, 'SPV-001', 'Dev', 'DEVELOPER', $2) ON CONFLICT (code) DO UPDATE SET role = 'DEVELOPER', deleted_at = NULL, pin_hash = EXCLUDED.pin_hash";
@@ -108,14 +108,14 @@ describe("signing in", () => {
   });
 
   it("makes SPV-001 with PIN 123456 when SUPERVISOR_PIN is not set", async () => {
-    await db().query("DELETE FROM users WHERE code = 'SPV-001' AND role <> 'SITE_SUPERVISOR'");
-    const sql = "UPDATE users SET deleted_at = now() WHERE role = 'SITE_SUPERVISOR'";
+    await db().query("DELETE FROM users WHERE code = 'SPV-001' AND role <> 'GATE_KEEPER'");
+    const sql = "UPDATE users SET deleted_at = now() WHERE role = 'GATE_KEEPER'";
     await db().query(`${sql} AND deleted_at IS NULL`);
     vi.stubEnv("SUPERVISOR_PIN", undefined);
     const first = await signIn(db(), { code: "SPV-001", pin: DEFAULT_PIN }).finally(() =>
       vi.unstubAllEnvs(),
     );
 
-    expect(first).toMatchObject({ code: "SPV-001", role: "SITE_SUPERVISOR" });
+    expect(first).toMatchObject({ code: "SPV-001", role: "GATE_KEEPER" });
   });
 });

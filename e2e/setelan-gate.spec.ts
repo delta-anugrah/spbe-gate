@@ -45,7 +45,7 @@ test("a Developer switches an optional check on and its menu shows, then off aga
   expect(refused.headers().location).not.toContain(path);
 });
 
-const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first supervisor, SUPERVISOR_PIN's default
+const SUPERVISOR: Account = { code: "SPV-001", pin: "123456" }; // the first gate keeper, SUPERVISOR_PIN's default (migration 0022)
 const PAGE = {
   desktop: { path: "/skid-tank", menu: TEXT.shell.nav.tank, name: TEXT.features["skid-tank"] },
   mobile: { path: "/truk-agen", menu: TEXT.shell.nav.truck, name: TEXT.features["truk-agen"] },

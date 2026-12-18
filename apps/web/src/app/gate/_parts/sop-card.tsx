@@ -1,15 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { InfoDialog } from "@/components/dialog";
 import { FormDialog } from "@/components/form-dialog";
-import { PinInput } from "@/components/pin-input";
 import type { Lane } from "@/lib/api";
-import { type Actor, type ActorRole, sop, type SopStep, type StepMark } from "@/lib/sop";
+import { sop, type SopStep, type StepMark } from "@/lib/sop";
 
-import { ActorPicker } from "./actor-picker";
 import type { Run } from "./run";
 
 // how a checklist row looks: Lolos green, Manual blue, Menunggu grey, Gagal red, Override orange
@@ -59,96 +57,45 @@ export function ChecklistCard({ lane, apd }: { lane: Lane; apd: boolean }) {
   );
 }
 
-interface ActorDialogProps {
-  role: ActorRole; // who may act: its staff are offered as pills
+interface StepDialogProps {
   title: string;
   message: string;
   confirmLabel: string;
   ready?: boolean; // the extra fields are filled
   children?: ReactNode;
-  onSubmit: (actor: Actor) => Promise<boolean>; // true: done, the dialog closes
+  onSubmit: () => Promise<boolean>; // true: done, the dialog closes
   onClose: () => void;
 }
 
-interface ActorFieldsProps {
-  role: ActorRole;
-  code: string;
-  pin: string;
-  setCode: (v: string) => void;
-  setPin: (v: string) => void;
-}
-
-function ActorFields({ role, code, pin, setCode, setPin }: ActorFieldsProps) {
-  const t = useTranslations("sop");
-  const pinId = useId();
-  return (
-    <>
-      <ActorPicker
-        role={role}
-        code={code}
-        onPick={(picked) => {
-          setCode(picked);
-          document.getElementById(pinId)?.focus(); // only the PIN is left to type
-        }}
-      />
-      <label className="field">
-        <span className="label">{t("code")}</span>
-        <input
-          name="code"
-          autoComplete="off"
-          autoCapitalize="characters"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
-      </label>
-      <label className="field">
-        <span className="label">{t("pin")}</span>
-        <PinInput
-          id={pinId}
-          name="pin"
-          autoComplete="new-password"
-          value={pin}
-          onChange={(e) => setPin(e.target.value)}
-        />
-      </label>
-    </>
-  );
-}
-
-/** A form that asks the code and PIN of the person acting now (Manager, Kepala Regu, Petugas Administrasi), above any extra fields; the PIN is never kept. */
-export function ActorDialog(props: ActorDialogProps) {
-  const [code, setCode] = useState("");
-  const [pin, setPin] = useState("");
+/** A SOP step's form, recorded under the signed-in gate keeper (no second code and PIN since migration 0022). */
+export function StepDialog(props: StepDialogProps) {
   const [busy, setBusy] = useState(false);
-  const ok = code.trim() !== "" && /^\d{4,8}$/.test(pin) && (props.ready ?? true);
 
   async function submit() {
     setBusy(true);
-    const done = await props.onSubmit({ code: code.trim(), pin });
+    const done = await props.onSubmit();
     setBusy(false);
-    setPin("");
     if (done) props.onClose();
   }
 
-  // a refusal (wrong PIN) shows in the page's notice modal, above this one
+  // a refusal shows in the page's notice modal, above this one
   return (
     <FormDialog
       title={props.title}
       hint={props.message}
       saving={busy}
       submitLabel={props.confirmLabel}
-      canSubmit={ok}
+      canSubmit={props.ready ?? true}
       notice={null}
       onSubmit={() => void submit()}
       onClose={props.onClose}
     >
       {props.children}
-      <ActorFields role={props.role} code={code} pin={pin} setCode={setCode} setPin={setPin} />
     </FormDialog>
   );
 }
 
-/** A SOP record made on the web with its own PIN; the lane shown after it is the edge's, once it looked at the visit again. */
+/** A SOP record made on the web; the lane shown after it is the edge's, once it looked at the visit again. */
 export type Act = (work: () => Promise<unknown>) => Promise<boolean>;
 
 export function useAct(run: Run, laneId: string): Act {
@@ -159,7 +106,7 @@ export function useAct(run: Run, laneId: string): Act {
     });
 }
 
-/** Lane IN: whether the facility is ready for a skid tank; the Manager SPBE switches it with its PIN. */
+/** Lane IN: whether the facility is ready for a skid tank; the gate keeper switches it. */
 export function FacilityBar({ lane, act }: { lane: Lane; act: Act }) {
   const t = useTranslations("sop");
   const [open, setOpen] = useState(false);
@@ -174,12 +121,11 @@ export function FacilityBar({ lane, act }: { lane: Lane; act: Act }) {
         {ready ? t("facilityClose") : t("facilityOpen")}
       </button>
       {open && (
-        <ActorDialog
-          role="SITE_SUPERVISOR"
+        <StepDialog
           title={ready ? t("facilityClose") : t("facilityOpen")}
-          message={t("managerMessage")}
+          message={t("facilityMessage")}
           confirmLabel={t("save")}
-          onSubmit={(actor) => act(() => sop.setFacility({ ...actor, ready: !ready }))}
+          onSubmit={() => act(() => sop.setFacility({ ready: !ready }))}
           onClose={() => setOpen(false)}
         />
       )}

@@ -23,11 +23,10 @@ const NEW_PIN = "445566";
 const NOBODY = "0190f000-0000-7000-8000-000000000000";
 const BY = newId();
 const NOT_ALLOWED = [403, "ROLE_NOT_ALLOWED"];
-const ABOVE_YOU = [403, "STAFF_ABOVE_YOU"];
+const DEV_ONLY = [403, "DEVELOPER_ONLY"];
 const numberOf = (code: string): number => Number(code.split("-")[1]);
 const named = (role: string) => ({ name: `Petugas ${unique()}`, role, pin: PIN });
 const gateKeeper = () => named("GATE_KEEPER");
-const supervisor = () => named("SITE_SUPERVISOR");
 const letters = (n: number): string =>
   Array.from({ length: n }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join(
     "",
@@ -79,27 +78,24 @@ describe("staff", () => {
   });
 
   it("gives a new staff the next code of its role, and it signs in with its PIN", async () => {
-    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+    const boss = await newStaff("GATE_KEEPER", PIN);
     const first = await createStaff(db(), boss.id, gateKeeper());
     const second = await createStaff(db(), boss.id, gateKeeper());
-    const other = await createStaff(db(), boss.id, supervisor());
 
     expect(first.code).toMatch(/^GK-\d{3,}$/);
     expect(numberOf(second.code)).toBe(numberOf(first.code) + 1);
-    expect(other.code).toMatch(/^SPV-\d{3,}$/);
     expect(await signIn(db(), { code: first.code, pin: PIN })).toEqual(first);
     expect(await listStaff(db())).toContainEqual({
       ...first,
       roleName: "Petugas Gate",
-      extraRoles: [],
     });
   });
 
   it("takes a typed code, upper-cased, once; empty is the automatic one; a bad shape is refused", async () => {
-    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+    const boss = await newStaff("GATE_KEEPER", PIN);
     const code = `gk-budi-${unique()}`.slice(0, 20);
     const typed = await createStaff(db(), boss.id, parse(staffIn, { ...gateKeeper(), code }));
-    const again = parse(staffIn, { ...supervisor(), code: ` ${code} ` });
+    const again = parse(staffIn, { ...gateKeeper(), code: ` ${code} ` });
     const empty = await createStaff(db(), boss.id, parse(staffIn, { ...gateKeeper(), code: "" }));
 
     expect(typed.code).toBe(code.toUpperCase());
@@ -130,7 +126,7 @@ describe("staff", () => {
   });
 
   it("switches a staff off, but never oneself", async () => {
-    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+    const boss = await newStaff("DEVELOPER", PIN);
     const staff = await newStaff("GATE_KEEPER", PIN);
     await deactivateStaff(db(), staff.id, boss.id);
 
@@ -147,7 +143,7 @@ describe("staff", () => {
 
 describe("the role a staff may be given", () => {
   it("lets only a Developer make a Developer", async () => {
-    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+    const boss = await newStaff("GATE_KEEPER", PIN);
     const dev = await newStaff("DEVELOPER", PIN);
 
     expect(await refusal(createStaff(db(), boss.id, named("DEVELOPER")))).toEqual(NOT_ALLOWED);
@@ -161,16 +157,14 @@ describe("the role a staff may be given", () => {
     const less = await roleWith({ logbook: "VIEW" });
     const boss = await newStaff(giver, PIN);
 
-    expect(await refusal(createStaff(db(), boss.id, supervisor()))).toEqual(NOT_ALLOWED);
     expect(await refusal(createStaff(db(), boss.id, gateKeeper()))).toEqual(NOT_ALLOWED); // gate
     expect((await createStaff(db(), boss.id, named(less))).role).toBe(less);
     expect((await createStaff(db(), boss.id, named(same))).role).toBe(same);
   });
 
-  it("lets a Supervisor give Supervisor and Petugas Gate", async () => {
-    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+  it("lets a gate keeper give Petugas Gate, its own role", async () => {
+    const boss = await newStaff("GATE_KEEPER", PIN);
 
-    expect((await createStaff(db(), boss.id, supervisor())).role).toBe("SITE_SUPERVISOR");
     expect((await createStaff(db(), boss.id, gateKeeper())).role).toBe("GATE_KEEPER");
   });
 
@@ -210,33 +204,55 @@ describe("the role a staff may be given", () => {
     const { rows } = await db().query<{ users: number; roles: number }>(sql, [role]);
     expect(rows[0]?.users === 0 || rows[0]?.roles === 1).toBe(true); // never an account on a role that is gone
   });
+});
 
-  it("does not let a staff reset the PIN of, or switch off, an account above it", async () => {
-    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+describe("another account's PIN and switch-off", () => {
+  it("are refused to a gate keeper, even for another gate keeper, changing nothing", async () => {
+    const boss = await newStaff("GATE_KEEPER", PIN);
+    const other = await newStaff("GATE_KEEPER", PIN);
+    const dev = await newStaff("DEVELOPER", PIN);
+    const made = await newStaff(await roleWith({ petugas: "EDIT", gate: "EDIT" }), PIN);
+
+    for (const target of [other, dev]) {
+      expect(await refusal(setPin(db(), target.id, { pin: NEW_PIN }, boss.id))).toEqual(DEV_ONLY);
+      expect(await refusal(deactivateStaff(db(), target.id, boss.id))).toEqual(DEV_ONLY);
+    }
+    expect(await refusal(setPin(db(), other.id, { pin: NEW_PIN }, made.id))).toEqual(DEV_ONLY);
+    expect(await refusal(changeRole(db(), boss.id, other.id, "GATE_KEEPER"))).toEqual(NOT_ALLOWED);
+    expect(await signIn(db(), { code: other.code, pin: PIN })).toEqual(other); // PIN unchanged
+    expect(await findStaff(db(), other.id)).not.toBeNull(); // still in service
+  });
+
+  it("are a Developer's: a new PIN and a switch-off of a gate keeper", async () => {
     const dev = await newStaff("DEVELOPER", PIN);
     const keeper = await newStaff("GATE_KEEPER", PIN);
 
-    expect(await refusal(setPin(db(), dev.id, { pin: NEW_PIN }, boss.id))).toEqual(ABOVE_YOU);
-    expect(await refusal(deactivateStaff(db(), dev.id, boss.id))).toEqual(ABOVE_YOU);
-    expect(await refusal(setPin(db(), boss.id, { pin: NEW_PIN }, keeper.id))).toEqual(ABOVE_YOU);
-    await setPin(db(), keeper.id, { pin: NEW_PIN }, boss.id);
+    await setPin(db(), keeper.id, { pin: NEW_PIN }, dev.id);
+    expect(await signIn(db(), { code: keeper.code, pin: NEW_PIN })).toEqual(keeper);
+    await deactivateStaff(db(), keeper.id, dev.id);
+    expect(await findStaff(db(), keeper.id)).toBeNull();
+  });
+
+  it("leave a gate keeper its own PIN", async () => {
+    const keeper = await newStaff("GATE_KEEPER", PIN);
+
+    await changeOwnPin(db(), keeper.id, { current: PIN, pin: NEW_PIN });
+    expect(await signIn(db(), { code: keeper.code, pin: NEW_PIN })).toEqual(keeper);
   });
 });
 
 describe("changing the role of an account", () => {
   it("is for a Developer only, writes an audit line, and holds from the next sign-in", async () => {
-    const boss = await newStaff("SITE_SUPERVISOR", PIN);
+    const boss = await newStaff("GATE_KEEPER", PIN);
     const dev = await newStaff("DEVELOPER", PIN);
     const staff = await newStaff("GATE_KEEPER", PIN);
     const before = await auditCount();
 
-    expect(await refusal(changeRole(db(), boss.id, staff.id, "SITE_SUPERVISOR"))).toEqual(
-      NOT_ALLOWED,
-    );
+    expect(await refusal(changeRole(db(), boss.id, staff.id, "DEVELOPER"))).toEqual(NOT_ALLOWED);
     expect(await auditCount()).toBe(before);
-    const changed = await changeRole(db(), dev.id, staff.id, "SITE_SUPERVISOR");
+    const changed = await changeRole(db(), dev.id, staff.id, "DEVELOPER");
 
-    expect(changed).toEqual({ ...staff, role: "SITE_SUPERVISOR" });
+    expect(changed).toEqual({ ...staff, role: "DEVELOPER" });
     expect(await auditCount()).toBe(before + 1);
     expect(await signIn(db(), { code: staff.code, pin: PIN })).toEqual(changed);
   });
@@ -271,13 +287,13 @@ describe("the last Developer", () => {
   it("cannot be moved to another role, not even by itself", async () => {
     const last = await onlyDeveloper();
 
-    expect(await refusal(changeRole(db(), last.id, last.id, "SITE_SUPERVISOR"))).toEqual([
+    expect(await refusal(changeRole(db(), last.id, last.id, "GATE_KEEPER"))).toEqual([
       409,
       "LAST_DEVELOPER",
     ]);
     expect((await findStaff(db(), last.id))?.role).toBe("DEVELOPER");
     const other = await newStaff("DEVELOPER", PIN);
-    await changeRole(db(), last.id, last.id, "SITE_SUPERVISOR"); // two: one may step down
+    await changeRole(db(), last.id, last.id, "GATE_KEEPER"); // two: one may step down
     expect((await findStaff(db(), other.id))?.role).toBe("DEVELOPER");
   });
 

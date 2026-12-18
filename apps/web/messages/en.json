@@ -254,13 +254,6 @@
       "code": "Code",
       "name": "Name",
       "role": "Role"
-    },
-    "extraRoles": "Extra roles (gate SOP)",
-    "extraRole": {
-      "GATE_KEEPER": "Gate Keeper",
-      "KEPALA_REGU": "Kepala Regu",
-      "SITE_SUPERVISOR": "Manager SPBE",
-      "PETUGAS_ADMINISTRASI": "Petugas Administrasi"
     }
   },
   "rolesPage": {
@@ -467,13 +460,9 @@
       "title": "SOP-OPS-002",
       "hint": "The SOP gate flow. All off: the gate as before."
     },
-    "manager_hold": {
-      "label": "Only the Manager SPBE decides",
-      "hint": "A held vehicle is allowed or rejected by the Manager SPBE with their code and PIN. The gate keeper only reports. Each hold is recorded as a nonconformity."
-    },
     "facility_check": {
       "label": "Facility ready check (skid tank)",
-      "hint": "A skid tank waits until the Manager SPBE marks the unloading facility ready."
+      "hint": "A skid tank waits until the gate keeper marks the unloading facility ready."
     },
     "crew_check": {
       "label": "Other-company crew check",
@@ -481,7 +470,7 @@
     },
     "sop_exit": {
       "label": "SOP exit check (BAST, verification, count, GI)",
-      "hint": "A skid tank leaves once the Petugas Administrasi records its BAST. An agent truck leaves after the Kepala Regu's verification, the count and the Good Issue."
+      "hint": "A skid tank leaves once its BAST is recorded. An agent truck leaves after the load check, the count and the Good Issue."
     },
     "gi_cloud": {
       "label": "Send the Good Issue to the cloud",
@@ -535,7 +524,7 @@
     "UNLOADING_INCOMPLETE": "Unloading readings (start and end) not entered on the Process page",
     "QC_MISSING": "QC sampling not recorded on the Process page",
     "QTY_MISMATCH": "The filled cylinder count differs from the LO",
-    "FACILITY_WAIT": "Waiting for the facility to be ready (Manager SPBE)",
+    "FACILITY_WAIT": "Waiting for the facility to be ready",
     "CREW_SUBSTITUTE": "Crew of another company: not a crew of this truck's company",
     "other": "Held, check the visit's details"
   },
@@ -671,7 +660,7 @@
     "FEATURE_LOCKED": "This feature is for Developers only and cannot be given to another role.",
     "ROLE_NOT_ALLOWED": "That role holds more rights than you do. Pick another role.",
     "ACTOR_NOT_ALLOWED": "This code may not do this. Who may: {roles}. Contact the {roles}.",
-    "STAFF_ABOVE_YOU": "This account holds more rights than you do.",
+    "DEVELOPER_ONLY": "Only a Developer may reset the PIN of, switch off or change the role of another account.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
     "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",
@@ -691,8 +680,8 @@
     "RELAY_FAILED": "The barrier is not responding. Try again.",
     "SPEAKER_OFF": "The gate speaker is not turned on in the mini PC's config",
     "AUDIO_FAILED": "This device can't play the sound",
-    "MANAGER_ONLY": "Only the Manager SPBE may decide.",
-    "VERIFY_FIRST": "The Kepala Regu must verify first.",
+    "MANAGER_ONLY": "Only a Gate Keeper or a Developer may decide.",
+    "VERIFY_FIRST": "Verify the load first.",
     "COUNT_FIRST": "Count the cylinders first.",
     "NOT_COUNTED": "A skid tank leaves on its BAST, not a count.",
     "BAD_PHOTO": "The BAST photo could not be read. Take it again.",
@@ -1318,8 +1307,7 @@
     "platePlaceholder": "Plate, if the camera does not read it",
     "plateLabel": "Manual plate",
     "usePlate": "Use plate",
-    "liveSubtitle": "Lane {lane}",
-    "managerMessage": "Only the Manager SPBE decides. Enter the Manager's code and PIN."
+    "liveSubtitle": "Lane {lane}"
   },
   "gateVoice": {
     "unlock": "Turn on sound"
@@ -1523,10 +1511,6 @@
   },
   "sop": {
     "checklist": "SOP checklist",
-    "pickTitle": "Pick the staff member",
-    "pickSearch": "Search by name or code",
-    "pickNone": "No staff member matches",
-    "pickEmpty": "No staff member holds the {role} role yet. Add one on the Staff page, or type the code.",
     "stepName": {
       "identity": "Identity (RFID and plate)",
       "document": "SPA/LO document",
@@ -1535,7 +1519,7 @@
       "facility": "Facility ready",
       "visit": "Visit",
       "bast": "BAST",
-      "verify": "Kepala Regu verification",
+      "verify": "Load verified",
       "count": "Cylinder count",
       "gi": "Good Issue",
       "exit": "Exit check",
@@ -1548,10 +1532,7 @@
       "fail": "Failed",
       "override": "Allowed"
     },
-    "code": "Staff code",
-    "pin": "PIN",
     "save": "Save",
-    "managerMessage": "Only the Manager SPBE decides. Enter the Manager's code and PIN.",
     "facility": "Unloading facility",
     "facilityReady": "Ready",
     "facilityNotReady": "Not ready",
@@ -1559,7 +1540,7 @@
     "facilityClose": "Mark not ready",
     "bast": "Record BAST",
     "bastTitle": "Skid tank BAST",
-    "bastMessage": "By the Petugas Administrasi: a photo of the BAST, or the manual form when it cannot be photographed. Then the Petugas Administrasi's code and PIN.",
+    "bastMessage": "A photo of the BAST, or the manual form when it cannot be photographed. Recorded under the signed-in staff.",
     "bastField": {
       "number": "BAST number",
       "finished": "Unloading finished",
@@ -1569,12 +1550,13 @@
       "reason": "Why no photo (at least 2 letters)"
     },
     "bastManualHint": "No photo: enter who signed and why. Recorded as manual.",
-    "verify": "Kepala Regu verification",
-    "verifyMessage": "The Kepala Regu checks the agent truck's load, then enters their code and PIN.",
+    "verify": "Verify the load",
+    "verifyMessage": "Check the agent truck's load. Recorded under the signed-in staff.",
     "verifyConfirm": "Verify",
     "gi": "Make Good Issue",
     "bonPreview": "View bon",
     "bonPrint": "Print bon",
-    "bonTitle": "Exit bon"
+    "bonTitle": "Exit bon",
+    "facilityMessage": "Recorded under the signed-in staff."
   }
 }

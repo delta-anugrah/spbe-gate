@@ -171,6 +171,21 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", staff, "DELETE", "/api/roles/ADMIN_SPBE")).toBe(false);
   });
 
+  it("lets Petugas list and add staff, and leaves another's PIN, switch-off and role to a Developer", () => {
+    const staff: Grants = { petugas: "EDIT" };
+    expect(allowed("GATE_KEEPER", staff, "GET", "/api/staff")).toBe(true);
+    expect(allowed("GATE_KEEPER", staff, "POST", "/api/staff")).toBe(true);
+    for (const [method, path] of [
+      ["PUT", `/api/staff/${ID}/pin`],
+      ["DELETE", `/api/staff/${ID}`],
+      ["PUT", `/api/staff/${ID}/role`],
+    ] as const) {
+      expect(allowed("GATE_KEEPER", staff, method, path), `${method} ${path}`).toBe(false);
+      expect(allowed("DEVELOPER", {}, method, path), `${method} ${path}`).toBe(true);
+    }
+    expect(allowed("GATE_KEEPER", staff, "PUT", "/api/auth/pin")).toBe(true); // one's own PIN
+  });
+
   it("sends a refused page to the first page the role may open", () => {
     expect(firstPage("GATE_KEEPER", GATE_KEEPER)).toBe("/gate");
     expect(firstPage("AUDITOR", { logbook: "VIEW" })).toBe("/logbook");
@@ -239,32 +254,25 @@ describe("who may do what", () => {
 });
 
 describe("SOP-OPS-002 on the gate tablet", () => {
-  const viewer: Grants = { gate: "VIEW" }; // Kepala Regu, Petugas Administrasi (migration 0016)
-  const pinned = [
-    ["POST", "/api/sop/lanes/IN-1/decide"],
-    ["POST", "/api/sop/facility"],
-    ["POST", `/api/sop/visits/${ID}/bast`],
-    ["POST", `/api/sop/visits/${ID}/verify`],
-  ] as const;
+  const viewer: Grants = { gate: "VIEW" }; // a role made on the tablet that only watches the gate
+  const steps = [
+    `/api/sop/facility`,
+    `/api/sop/visits/${ID}/bast`,
+    `/api/sop/visits/${ID}/verify`,
+    `/api/sop/visits/${ID}/gi`,
+    `/api/receipts/${ID}/print`,
+  ];
 
-  it("lets gate VIEW reach the steps that ask their own code and PIN, and read the facility and the bon", () => {
-    for (const [method, path] of pinned)
-      expect(allowed("KEPALA_REGU", viewer, method, path)).toBe(true);
-    expect(allowed("KEPALA_REGU", viewer, "GET", "/api/sop/facility")).toBe(true);
-    expect(allowed("KEPALA_REGU", viewer, "GET", `/api/receipts/${ID}`)).toBe(true);
-  });
-
-  it("lets the gate read the code picker's list, and nobody without the gate", () => {
-    expect(gateKeeper("GET", "/api/sop/staff")).toBe(true);
-    expect(allowed("KEPALA_REGU", { logbook: "VIEW" }, "GET", "/api/sop/staff")).toBe(false);
-    expect(gateKeeper("POST", "/api/sop/staff")).toBe(false);
-  });
-
-  it("keeps the Good Issue and the print to gate EDIT, the gate keeper's", () => {
-    for (const path of [`/api/sop/visits/${ID}/gi`, `/api/receipts/${ID}/print`]) {
-      expect(allowed("KEPALA_REGU", viewer, "POST", path)).toBe(false);
+  it("keeps every SOP step to gate EDIT, the signed-in gate keeper's (no second code and PIN)", () => {
+    for (const path of steps) {
+      expect(allowed("PENGAMAT", viewer, "POST", path)).toBe(false);
       expect(gateKeeper("POST", path)).toBe(true);
     }
-    expect(allowed("KEPALA_REGU", viewer, "POST", "/api/sop/visits/x/y/bast")).toBe(false);
+    expect(gateKeeper("POST", "/api/sop/visits/x/y/bast")).toBe(false);
+  });
+
+  it("lets gate VIEW read the facility and the bon", () => {
+    expect(allowed("PENGAMAT", viewer, "GET", "/api/sop/facility")).toBe(true);
+    expect(allowed("PENGAMAT", viewer, "GET", `/api/receipts/${ID}`)).toBe(true);
   });
 });

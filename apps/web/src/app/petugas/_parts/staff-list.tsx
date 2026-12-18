@@ -7,7 +7,7 @@ import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { StaffListed } from "@/lib/api";
 import { useTable } from "@/lib/use-table";
 
-import { DEVELOPER, type StaffActions, useStaffActions } from "./staff-actions";
+import { type StaffActions, useStaffActions } from "./staff-actions";
 import type { NoticeText } from "@/components/notice";
 
 const COLUMNS = ["code", "name", "role"] as const;
@@ -28,14 +28,14 @@ interface RowProps {
 function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
   const t = useTranslations("staffPage");
   const idle = actions.busy === null;
-  const items: MenuItem[] = [];
-  // a Developer's account is above everyone else's: the server refuses them, so they are not offered
-  if (isDeveloper || s.role !== DEVELOPER)
-    items.push(
-      { label: t("changePin"), onSelect: () => void actions.changePin(s) },
-      { label: t("deactivate"), danger: true, onSelect: () => void actions.deactivate(s) },
-    );
-  if (isDeveloper) items.push({ label: t("changeRole"), onSelect: () => onChangeRole(s) });
+  // another's PIN, switch-off and role are a Developer's alone (the server refuses the rest); one's own PIN is on Akun
+  const items: MenuItem[] = isDeveloper
+    ? [
+        { label: t("changePin"), onSelect: () => void actions.changePin(s) },
+        { label: t("deactivate"), danger: true, onSelect: () => void actions.deactivate(s) },
+        { label: t("changeRole"), onSelect: () => onChangeRole(s) },
+      ]
+    : [];
   return (
     <tr>
       <td>
@@ -44,14 +44,7 @@ function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
       <td>
         <strong>{s.name}</strong>
       </td>
-      <td>
-        {s.roleName}
-        {(s.extraRoles ?? []).map((code) => (
-          <span key={code} className="tag info">
-            {t(`extraRole.${code}`)}
-          </span>
-        ))}
-      </td>
+      <td>{s.roleName}</td>
       <td className="actions">
         {items.length > 0 && <RowMenu name={s.name} disabled={!idle} items={items} />}
       </td>

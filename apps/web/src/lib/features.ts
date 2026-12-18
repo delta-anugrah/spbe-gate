@@ -11,8 +11,6 @@ export type Feature = {
   actions?: Record<string, RegExp[]>;
   // POSTs that VIEW covers: they only fetch fresh data (the agent's "Tarik sekarang"), never change what the staff made
   refresh?: RegExp[];
-  // POSTs that VIEW covers because the handler asks the code and PIN of the role that may do it (SOP-OPS-002)
-  pinned?: RegExp[];
   developerOnly?: true; // never given to another role, whatever role_permissions holds
 };
 
@@ -40,17 +38,15 @@ const PERAN_AKSES = "/developer/peran-akses";
 const PERANGKAT = "/developer/perangkat";
 const RECEIPT = /^\/api\/receipts\/[^/]+$/; // the bon's preview (edge)
 const GATE = {
-  // sop/staff: who may act as a step's role, for its code picker
-  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/(facility|staff)$/, RECEIPT],
+  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/facility$/, RECEIPT],
   write: [
     LANES,
     FACE_SWITCH,
     FACE_FRAME,
-    /^\/api\/sop\/visits\/[^/]+\/gi$/,
+    // SOP-OPS-002 steps, each under the signed-in staff: the facility, BAST, verification, GI
+    /^\/api\/sop\/(facility|visits\/[^/]+\/(bast|verify|gi))$/,
     /^\/api\/receipts\/[^/]+\/print$/,
   ],
-  // the Manager's answer and facility switch, the BAST, the Kepala Regu's verification
-  pinned: [/^\/api\/sop\/(lanes\/[^/]+\/decide|facility|visits\/[^/]+\/(bast|verify))$/],
 };
 
 export const FEATURES: readonly Feature[] = [
@@ -132,7 +128,7 @@ export const FEATURES: readonly Feature[] = [
     menu: "/petugas",
     pages: ["/petugas"],
     read: [/^\/api\/staff$/, /^\/api\/roles$/], // the roles list: the form's role choices
-    write: [/^\/api\/staff(\/|$)/],
+    write: [/^\/api\/staff$/], // a new account only: another's PIN, switch-off and role stay a Developer's (no feature covers them)
   },
   // Peran & Akses: tab Peran, tab Hak Akses and tab Halaman (setelan-gate's page switches)
   {

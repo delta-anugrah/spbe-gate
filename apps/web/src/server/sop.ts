@@ -9,24 +9,16 @@ import { z } from "zod";
 
 import type { Staff } from "../lib/api";
 import { REASON_MIN } from "../lib/reason-min";
-import { BAST_PHOTOS_MAX, type Holder } from "../lib/sop";
+import { BAST_PHOTOS_MAX } from "../lib/sop";
 import { agenGi, type GiAnswer } from "./agen";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
-import { DEVELOPER } from "./permissions";
 import { audit } from "./roles";
-import { loginIn, signIn } from "./sign-in";
-import { IN_SERVICE } from "./staff";
+import { findStaff } from "./staff";
 import { cloudText } from "./text";
 import type { Files } from "./visits";
 
-// SOP-OPS-002 (docs/FLOW-GATE.md, Alur SOP): who may do what on the one tablet, each by its own code and PIN
-export const MANAGER = "SITE_SUPERVISOR"; // shown as "Manager SPBE" (migration 0016)
-export const KEPALA_REGU = "KEPALA_REGU";
-export const PETUGAS_ADMINISTRASI = "PETUGAS_ADMINISTRASI";
-export const GATE_KEEPER = "GATE_KEEPER";
-/** The roles an account may hold on top of its own (users.extra_roles, its CHECK in migration 0016). */
-export const EXTRA_ROLES = [GATE_KEEPER, KEPALA_REGU, MANAGER, PETUGAS_ADMINISTRASI] as const;
+// SOP-OPS-002 (docs/FLOW-GATE.md, Alur SOP): each step is recorded under the signed-in staff (two roles since migration 0022)
 
 const LIMIT = {
   number: 64,
@@ -53,11 +45,9 @@ const GI_CLAIM_S = 60; // a PENDING GI older than this is a crashed attempt and 
 const GI_PRODUCTS = new Set(["LPG_3KG", "LPG_5_5KG", "LPG_12KG", "LPG_50KG"]);
 
 const reason = cloudText(z.string().trim().min(LIMIT.reasonMin).max(LIMIT.reasonMax));
-export const actorIn = loginIn; // the person acting now: its own code and PIN, whoever is signed in
-export const decideIn = actorIn.extend({ action: z.enum(["allow", "reject"]), reason });
-export const facilityIn = actorIn.extend({ ready: z.boolean() });
-export const bastIn = actorIn
-  .extend({
+export const facilityIn = z.object({ ready: z.boolean() });
+export const bastIn = z
+  .object({
     number: cloudText(z.string().trim().min(1).max(LIMIT.number)),
     finished_at: z.iso.datetime({ offset: true }),
     kg: z.string().trim().regex(KG),
@@ -72,45 +62,17 @@ export const bastIn = actorIn
     "INVALID_INPUT",
   )
   .refine((b) => (b.photos_jpeg ?? []).length > 0 || (b.signers && b.reason), "INVALID_INPUT");
-/** The roles a step asks the code and PIN of, each its own picker on the tablet. */
-export const holdersIn = z.object({ role: z.enum([MANAGER, KEPALA_REGU, PETUGAS_ADMINISTRASI]) });
-export const extraRolesIn = z.object({
-  roles: z.array(z.enum(EXTRA_ROLES)).max(EXTRA_ROLES.length),
-});
+/** The signed-in staff (the session's id, proxy-checked) as a SOP step records it; 401 once its account is gone. */
+export async function signedIn(pool: Pool, id: string): Promise<Staff> {
+  const by = await findStaff(pool, id);
+  if (by === null) throw new Problem(HTTP.UNAUTHORIZED, "NOT_SIGNED_IN");
+  return by;
+}
 
 /** "CODE Nama", how the checklist and the logbook name who did a step. */
 export const label = (s: { code: string; name: string }): string => `${s.code} ${s.name}`;
 
-/** The staff typing its code and PIN now, if it holds one of `roles` (its own or an extra one; a Developer any), else 403 ROLE_NOT_ALLOWED with the allowed role codes (never staff data), so the tablet names who to call; the PIN check is sign-in's, with its limits, but a wrong PIN is 403: a 401 tells the tablet its own session ended and signs the gate keeper out (lib/call.ts). */
-export async function actor(
-  pool: Pool,
-  input: z.infer<typeof actorIn>,
-  roles: readonly string[],
-  ip?: string,
-): Promise<Staff> {
-  const staff = await signIn(pool, { code: input.code, pin: input.pin }, ip).catch(
-    (error: unknown) => {
-      if (error instanceof Problem && error.status === HTTP.UNAUTHORIZED)
-        throw new Problem(HTTP.FORBIDDEN, error.reason);
-      throw error;
-    },
-  );
-  const sql = "SELECT extra_roles FROM users WHERE id = $1";
-  const extra = (await pool.query<{ extra_roles: string[] }>(sql, [staff.id])).rows[0];
-  const held = [staff.role, ...(extra?.extra_roles ?? [])];
-  if (staff.role !== DEVELOPER && !held.some((role) => roles.includes(role)))
-    throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED", { roles: [...roles] });
-  return staff;
-}
-
-/** Who may act as `role` (its own role or an extra one), in service, by code: name, code and role only, never a PIN hash; the picker that fills the code field. */
-export async function holders(q: Queryable, role: string): Promise<Holder[]> {
-  const sql = `SELECT code, name, $1::text AS role FROM users
-    WHERE ${IN_SERVICE} AND (role = $1 OR $1 = ANY(extra_roles::text[])) ORDER BY code`;
-  return (await q.query<Holder>(sql, [role])).rows;
-}
-
-/** The Manager's facility switch: unset is not ready, so a skid tank waits until the Manager says so. */
+/** The facility switch: unset is not ready, so a skid tank waits until the gate keeper says so. */
 export async function facilityReady(q: Queryable): Promise<boolean> {
   const sql = "SELECT enabled FROM gate_settings WHERE key = 'facility_ready'";
   return (await q.query<{ enabled: boolean }>(sql)).rows[0]?.enabled ?? false;
@@ -169,7 +131,7 @@ async function savePhoto(files: Files, bytes: Buffer): Promise<string> {
   return ref;
 }
 
-/** A skid tank's BAST, by the Petugas Administrasi: its photos (one per page), or the manual form (signers and why no scan); once per visit. */
+/** A skid tank's BAST, by the signed-in staff: its photos (one per page), or the manual form (signers and why no scan); once per visit. */
 export async function recordBast(
   pool: Pool,
   id: string,
@@ -202,7 +164,7 @@ export async function recordBast(
   });
 }
 
-/** The Kepala Regu's verification of an agent truck's load, before the gate keeper counts; once. */
+/** The check of an agent truck's load before the count, by the signed-in staff; once. */
 export async function verifyLoad(pool: Pool, id: string, by: Staff): Promise<void> {
   await inTx(pool, async (tx) => {
     const visit = await open(tx, id, "DISPATCH");
@@ -269,23 +231,4 @@ export async function postGi(
   const done = await pool.query(sql, [id, number, state, label(by)]);
   if (done.rowCount !== 1) throw new Problem(HTTP.CONFLICT, "GI_IN_PROGRESS"); // a takeover finished first
   return { gi_number: number, state };
-}
-
-/** The staff's extra roles (SOP-OPS-002: one person may hold several); Developer only, audited. */
-export async function setExtraRoles(
-  pool: Pool,
-  by: string,
-  id: string,
-  roles: readonly string[],
-): Promise<void> {
-  await inTx(pool, async (tx) => {
-    const giver = (await tx.query<{ role: string }>("SELECT role FROM users WHERE id = $1", [by]))
-      .rows[0];
-    if (giver?.role !== DEVELOPER) throw new Problem(HTTP.FORBIDDEN, "ROLE_NOT_ALLOWED");
-    const sql = `UPDATE users SET extra_roles = $2, updated_at = now()
-      WHERE id = $1 AND deleted_at IS NULL RETURNING code`;
-    const [row] = (await tx.query<{ code: string }>(sql, [id, [...new Set(roles)].sort()])).rows;
-    if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "STAFF_NOT_FOUND");
-    await audit(tx, by, "STAFF_EXTRA_ROLES", { id, code: row.code, roles });
-  });
 }
