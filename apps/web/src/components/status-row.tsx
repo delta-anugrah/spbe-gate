@@ -2,15 +2,16 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { Fragment, useState, useSyncExternalStore } from "react";
 
 import { edge, type Me } from "@/lib/api";
-import { cloudLight, type Health } from "@/lib/health";
+import { ago, type Health, type Light, lights } from "@/lib/health";
 import { browserClock } from "@/lib/clock";
-import { DAY, TIME, WEEKDAY } from "@/lib/format";
+import { DAY, INT, SECONDS, TIME, WEEKDAY } from "@/lib/format";
 import { usePoll } from "@/lib/use-poll";
 import { forgetMe } from "@/lib/use-switches";
 
+import { InfoDialog } from "./dialog";
 import { ThemeToggle } from "./theme-toggle";
 
 // The header's right side: a red dot while a device is down; the lights themselves sit in the menu.
@@ -32,23 +33,82 @@ function useNow(): Date | null {
   return ms === null ? null : new Date(ms);
 }
 
-// state: why it is down, in words, so every reader hears it
-function Status({ ok, label, state }: { ok: boolean; label: string; state: string }) {
+/** "12 dtk lalu" against the PC's time of the answer; "belum pernah" for null, nothing when unknown. */
+function useAgo(checkedAt: string | undefined) {
+  const t = useTranslations("shell");
+  return (at: string | null | undefined): string | null => {
+    if (at === undefined || checkedAt === undefined) return null;
+    if (at === null) return t("never");
+    const a = ago(at, checkedAt);
+    return a ? t(`ago.${a.unit}`, { count: a.count }) : null;
+  };
+}
+
+/** A PC time as "18 Des 2026 14.02.05" WIB, the app's zone; "-" when there is none. */
+const stamp = (at: string | null): string => {
+  const ms = at === null ? NaN : Date.parse(at);
+  return Number.isNaN(ms) ? "-" : `${DAY.format(ms)} ${SECONDS.format(ms)}`;
+};
+
+// state: why it is down, in words, so every reader hears it; a tap opens when it was last up
+function Status({
+  light,
+  label,
+  state,
+  since,
+  checkedAt,
+}: {
+  light: Light;
+  label: string;
+  state: string;
+  since: string | null;
+  checkedAt: string | undefined;
+}) {
+  const t = useTranslations("shell");
+  const [open, setOpen] = useState(false);
   return (
-    <span className={`status ${ok ? "ok" : "down"}`} title={label}>
-      <i className="dot" aria-hidden="true" />
-      <span className="status-name">{label}</span>
-      {!ok && <span className="state">{state}</span>}
-    </span>
+    <>
+      <button
+        type="button"
+        className={`status ${light.ok ? "ok" : "down"}`}
+        title={label}
+        onClick={() => setOpen(true)}
+      >
+        <i className="dot" aria-hidden="true" />
+        <span className="status-name">{label}</span>
+        {!light.ok && <span className="state">{state}</span>}
+        {since && <small className="status-ago">{since}</small>}
+      </button>
+      {open && (
+        <InfoDialog title={label} sub={light.ok ? t("up") : state} onClose={() => setOpen(false)}>
+          <StatusTimes light={light} checkedAt={checkedAt} />
+        </InfoDialog>
+      )}
+    </>
   );
 }
 
-// Codes -> connected; null when none is configured, so the light is not shown.
-function devices(byCode: Record<string, boolean> | undefined) {
-  const entries = Object.entries(byCode ?? {});
-  if (entries.length === 0) return null;
-  const down = entries.filter(([, up]) => !up).map(([code]) => code);
-  return { ok: down.length === 0, down };
+/** A light's detail: each device's or cloud job's last time, the unsent count, and when the PC checked. */
+function StatusTimes({ light, checkedAt }: { light: Light; checkedAt: string | undefined }) {
+  const t = useTranslations("shell");
+  const rows: [string, string][] = (light.times ?? []).map(([what, at]) => [
+    light.key === "cloud" ? t(`cloudSync.${what}`) : what,
+    stamp(at),
+  ]);
+  if (light.times === undefined && light.last !== undefined)
+    rows.push([t("lastUp"), stamp(light.last)]);
+  if (light.key === "cloud") rows.push([t("unsentLabel"), INT.format(light.unsent ?? 0)]);
+  if (checkedAt) rows.push([t("checkedAt"), stamp(checkedAt)]);
+  return (
+    <dl className="kv">
+      {rows.map(([name, value]) => (
+        <Fragment key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
 }
 
 function Clock() {
@@ -107,40 +167,10 @@ export function useHealth(): Health | null | undefined {
   return health ?? lastHealth;
 }
 
-type Light = {
-  key: "database" | "ioModule" | "plateCamera" | "rfidReader" | "cloud";
-  ok: boolean;
-  simulated?: boolean; // no real device set up: red, "simulasi"
-  inactive?: boolean; // cloud before activation: red, "Belum aktivasi"
-  down?: string[]; // the codes of the devices that are down
-  unsent?: number; // cloud: the events still waiting
-};
-
-const cloud = (health: Health | null | undefined): Light => ({
-  key: "cloud",
-  ...cloudLight(health),
-});
-
-// Database, RFID, plate camera, cloud always (no face light: the tablet camera is live only on a face view)
-function lights(health: Health | null | undefined): Light[] {
-  const io = Object.values(health?.io ?? {});
-  const device = (key: "plateCamera" | "rfidReader", byCode?: Record<string, boolean>): Light => {
-    const set = devices(byCode);
-    return set ? { key, ...set } : { key, ok: false, simulated: !!health };
-  };
-  const all: (Light | false)[] = [
-    { key: "database", ok: health?.db === true },
-    device("rfidReader", health?.rfid),
-    device("plateCamera", health?.anpr),
-    io.length > 0 && { key: "ioModule", ok: io.every(Boolean) },
-    cloud(health),
-  ];
-  return all.filter((l): l is Light => !!l);
-}
-
-/** Every device's light, in the menu above the pages. */
+/** Every device's light, in the menu above the pages, each with when it was last up. */
 export function DeviceStatuses({ health }: { health: Health | null | undefined }) {
   const t = useTranslations("shell");
+  const since = useAgo(health?.checked_at);
   const state = (l: Light) => {
     if (l.simulated) return t("simulated");
     if (l.inactive) return t("noSite");
@@ -151,7 +181,14 @@ export function DeviceStatuses({ health }: { health: Health | null | undefined }
   return (
     <span className="statuses">
       {lights(health).map((l) => (
-        <Status key={l.key} ok={l.ok} state={state(l)} label={t(l.key)} />
+        <Status
+          key={l.key}
+          light={l}
+          state={state(l)}
+          label={t(l.key)}
+          since={since(l.last)}
+          checkedAt={health?.checked_at}
+        />
       ))}
     </span>
   );

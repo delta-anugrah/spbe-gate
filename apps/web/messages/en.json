@@ -55,6 +55,22 @@
     "hidePin": "Hide PIN",
     "version": "Version {version}",
     "toTop": "Back to top",
+    "never": "never",
+    "ago": {
+      "seconds": "{count} s ago",
+      "minutes": "{count} min ago",
+      "hours": "{count} h ago",
+      "days": "{count, plural, one {# day} other {# days}} ago"
+    },
+    "up": "Connected",
+    "lastUp": "Last connected",
+    "cloudSync": {
+      "report": "Last report to the cloud",
+      "documents": "Last SPA/LO pull",
+      "master": "Last master data pull"
+    },
+    "unsentLabel": "Events not sent",
+    "checkedAt": "Checked",
     "groups": {
       "operations": "Operations",
       "identify": "Identify",

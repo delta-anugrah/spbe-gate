@@ -443,6 +443,9 @@ async def test_face_cameras_and_health(api: Api) -> None:
     ]  # OUT-1 has no face camera
     body = health.json()
     outbox = body.pop("outbox")
+    last_ok = body.pop("last_ok")
+    assert last_ok["db"] and last_ok["cameras"]["IN-1"] == last_ok["db"]  # both seen up just now
+    assert (last_ok["io"], last_ok["rfid"], last_ok["anpr"]) == ({}, {}, {})
     expected = {  # no lanes yet, no reader or plate camera set
         "status": "ok", "db": True, "cameras": {"IN-1": True}, "io": {}, "rfid": {}, "anpr": {},
     }  # fmt: skip

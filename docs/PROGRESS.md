@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · web + edge · Status lights show when each last synced (branch feat/sync-terakhir)
+
+**1. Result**
+
+- Each sidebar light shows when it was last up ("12 dtk lalu", "belum pernah"), counted from the PC's time of the health answer (`checked_at`), never the tablet's.
+- Tapping a light opens a dialog with full WIB times per device; the Cloud light's lists the last report, last SPA/LO pull, last master pull and the unsent count.
+- Edge GET /api/health adds `last_ok` (`{db, cameras, io, rfid, anpr}`, in memory, stamped when a check passes, kept when it fails); existing fields unchanged. No migration, no new polling.
+- Web health adds `cloud_sync` from agen-lokasi's GET /status; `last_documents_pull_at` and `last_master_pull_at` are optional, so an older agent still parses.
+- The Palang & loop light now names the module that is down, like RFID and Kamera plat.
+- Docs: SPEC-EDGE (§7 /health), STATUS.
+
+**2. Tests**
+
+| Check            | Result                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `make test-edge` | pass: 815 passed, 11 skipped                                                                            |
+| `make check`     | pass except the known `packages/core/src/http/ssrf.test.ts` failure on this Mac (490 of 491 tests pass) |
+| `make e2e`       | 58 passed, 1 failed: `e2e/swipe.spec.ts` on /login (no lights there; known flaky)                       |
+
+**3. Needed from you**
+
+- [ ] Check the lights and dialog on the tablet in portrait once deployed.
+
+**4. Next**
+
+- Deploy together with agen-lokasi PR #23 so the pull times show (before it: "belum pernah").
+
 ## 2026-12-18 · edge · Master data from the cloud: `POST /v1/inbox/master` (branch feat/tarik-master)
 
 **1. Result**

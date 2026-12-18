@@ -59,6 +59,14 @@ async def health(svc: Svc) -> dict[str, object]:
     anpr = svc.anpr_cameras.health()  # the Kamera ANPR page's cameras
     up = db_ok and all(io.values()) and all(rfid.values()) and all(anpr.values())
     status = "ok" if up else "degraded"
+    now = svc.clock.now().isoformat()
+    last_ok = {
+        "db": last_seen_ok(svc.last_ok, "db", {"": db_ok}, now)[""],
+        **{
+            kind: last_seen_ok(svc.last_ok, kind, states, now)
+            for kind, states in (("cameras", cameras), ("io", io), ("rfid", rfid), ("anpr", anpr))
+        },
+    }
     return {
         "status": status,
         "db": db_ok,
@@ -67,7 +75,18 @@ async def health(svc: Svc) -> dict[str, object]:
         "rfid": rfid,
         "anpr": anpr,
         "outbox": outbox,
+        "last_ok": last_ok,
     }
+
+
+def last_seen_ok(
+    store: dict[str, str], kind: str, states: dict[str, bool], now: str
+) -> dict[str, str | None]:
+    """Stamp `now` on each device of `kind` that is up; answer each last stamp (None: never)."""
+    for code, ok in states.items():
+        if ok:
+            store[f"{kind}:{code}"] = now
+    return {code: store.get(f"{kind}:{code}") for code in states}
 
 
 def _camera_ok(source: FrameSource) -> bool:

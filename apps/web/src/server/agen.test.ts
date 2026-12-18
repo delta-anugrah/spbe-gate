@@ -88,10 +88,25 @@ describe("agenStatus", () => {
       server: "https://mesin.example.test",
       certificateExpiresAt: "2027-02-16T00:00:00Z",
       lastReportAt: "2026-11-18T07:02:00Z",
+      lastDocumentsPullAt: null, // an older agent without the pull times
+      lastMasterPullAt: null,
       queueSize: 3,
       alarms: ["Sertifikat hampir habis."],
     });
     expect(seen).toMatchObject({ method: "GET", url: "/v1/agent/status", auth: "Bearer tok-123" });
+  });
+
+  it("reads the SPA/LO and master pull times of a newer agent", async () => {
+    handler = (_req, res) =>
+      send(res, HTTP.OK, {
+        ...STATUS,
+        last_documents_pull_at: "2026-11-18T07:01:00Z",
+        last_master_pull_at: null,
+      });
+    expect(await agenStatus()).toMatchObject({
+      lastDocumentsPullAt: "2026-11-18T07:01:00Z",
+      lastMasterPullAt: null,
+    });
   });
 
   it("accepts an agent that is not active yet", async () => {
