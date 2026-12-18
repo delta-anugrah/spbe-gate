@@ -108,6 +108,7 @@ class Esp32Access(BaseModel):
     active: bool
     until: datetime | None  # UTC, when it switches itself off
     url: str  # what the tablet or laptop opens while active
+    target: str | None  # the ESP32's own host:port, which the hotspot keeps the tablet from
 
 
 class Esp32AccessSet(BaseModel):
@@ -148,7 +149,11 @@ def _esp32(svc: Services) -> IoModuleConfig | None:
 
 
 def _access(svc: Services) -> Esp32Access:
-    s = svc.esp32_bridge.state()
+    s, esp32 = svc.esp32_bridge.state(), _esp32(svc)
     return Esp32Access(
-        available=_esp32(svc) is not None, active=s.active, until=s.until, url=f"http://{s.listen}/"
+        available=esp32 is not None,
+        active=s.active,
+        until=s.until,
+        url=f"http://{s.listen}/",
+        target=None if esp32 is None else f"{esp32.host}:{esp32.port}",
     )

@@ -321,7 +321,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   **Akses ESP32 dari tablet/laptop** (Abel 2026-12-18, di bawah tabel, hanya bila ada relay `esp32_http`): hotspot
   memisahkan kliennya (`ap_isolate=1`), jadi tombol **Buka akses 60 menit** membuat edge mendengar di
   `http://10.42.0.1:8037/` dan meneruskan ke ESP32 (`edge/spbe_edge/devices/esp32_bridge.py`), mati sendiri setelah
-  60 menit, lewat **Tutup akses**, atau saat edge restart; **Perpanjang 60 menit** selama terbuka (GET/POST
+  60 menit, lewat **Tutup akses**, atau saat edge restart; **Perpanjang 60 menit** selama terbuka; selama terbuka tampil langkah lengkapnya (sambung ke Wi-Fi hotspot, buka alamat http-nya, alamat ESP32 asli yang tetap diblokir, X-Key dan OTA lewat USB, jam tutup), saat tertutup alamat ESP32 dan alamat yang dipakai setelah dibuka (GET/POST
   /api/io/esp32-access `{on}`; 409 `NO_ESP32`, 502 `ESP32_ACCESS_FAILED` bila hotspot tidak ada atau port terpakai).
 - **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (Palang 1,
   Palang 2; bukan kiri/kanan, karena kiri truk masuk = kanan truk keluar) untuk lajur IN dan OUT; relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2 (`barrier_coils: [1, 3]`,

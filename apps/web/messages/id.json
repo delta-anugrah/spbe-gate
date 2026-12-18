@@ -175,13 +175,18 @@
     "closed": "{name} diturunkan.",
     "esp32Title": "Akses ESP32 dari tablet/laptop",
     "esp32Hint": "Untuk development: tablet atau laptop di hotspot membuka halaman ESP32 lewat PC. Mati sendiri setelah 60 menit.",
-    "esp32Off": "Tertutup",
-    "esp32On": "Terbuka sampai {until} WIB. Buka: ",
+    "esp32Off": "Tertutup. Tablet dan laptop di hotspot tidak bisa membuka ESP32 ({target}) langsung, karena hotspot memisahkan perangkatnya. Buka akses dulu, lalu pakai {url}.",
+    "esp32On": "Terbuka sampai {until} WIB",
     "esp32Open": "Buka akses 60 menit",
     "esp32Renew": "Perpanjang 60 menit",
     "esp32Close": "Tutup akses",
     "esp32Opened": "Akses ESP32 dibuka.",
-    "esp32Closed": "Akses ESP32 ditutup."
+    "esp32Closed": "Akses ESP32 ditutup.",
+    "esp32Step1": "Sambungkan tablet atau laptop ke Wi-Fi hotspot PC SPBE (SPBE-GATE-<kode>).",
+    "esp32Step2": "Buka di browser (http, bukan https): ",
+    "esp32Step3": "Alamat itu diteruskan PC ke ESP32 di {target}. Jangan buka alamat ESP32 langsung: tetap diblokir.",
+    "esp32Step4": "Perintah relay (/cmd) tetap butuh kunci X-Key seperti biasa. Upload firmware lewat Wi-Fi (OTA) tidak bisa lewat sini: pakai USB.",
+    "esp32Step5": "Akses tertutup sendiri jam {until} WIB atau saat edge restart. Selesai? Tekan Tutup akses."
   },
   "camera": {
     "camera": "Kamera",

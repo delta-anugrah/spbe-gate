@@ -122,17 +122,30 @@ function BarrierRow({ r, nth, busy, onMove }: RowProps) {
   );
 }
 
-/** "Tertutup", or until when it is open and the address to open. */
+/** "Tertutup", or until when it is open and step by step how to reach the ESP32 (easy to forget). */
 function Esp32State({ access }: { access: Esp32Access }) {
   const t = useTranslations("barriers");
-  if (!access.active || access.until === null) return <p>{t("esp32Off")}</p>;
+  const target = access.target ?? "-";
+  if (!access.active || access.until === null)
+    return <p>{t("esp32Off", { target, url: access.url })}</p>;
   return (
-    <p>
-      {t("esp32On", { until: timeOf(access.until) })}
-      <a href={access.url} target="_blank" rel="noreferrer">
-        {access.url}
-      </a>
-    </p>
+    <>
+      <p>
+        <strong>{t("esp32On", { until: timeOf(access.until) })}</strong>
+      </p>
+      <ol>
+        <li>{t("esp32Step1")}</li>
+        <li>
+          {t("esp32Step2")}
+          <a href={access.url} target="_blank" rel="noreferrer">
+            {access.url}
+          </a>
+        </li>
+        <li>{t("esp32Step3", { target })}</li>
+        <li>{t("esp32Step4")}</li>
+        <li>{t("esp32Step5", { until: timeOf(access.until) })}</li>
+      </ol>
+    </>
   );
 }
 

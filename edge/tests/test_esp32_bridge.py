@@ -120,6 +120,7 @@ async def test_api_opens_and_closes_the_bridge() -> None:
     async for http in client(cfg, bridge):
         got = (await http.get("/api/io/esp32-access")).json()
         assert got["available"] is True and got["active"] is False
+        assert got["target"] == f"127.0.0.1:{tport}"
         got = (await http.post("/api/io/esp32-access", json={"on": True}, headers=headers)).json()
         assert got["active"] is True and got["until"] and got["url"] == "http://127.0.0.1:0/"
         assert await _ask(_port(bridge)) == b"esp:hi"

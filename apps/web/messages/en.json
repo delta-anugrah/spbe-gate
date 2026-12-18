@@ -175,13 +175,18 @@
     "closed": "{name} lowered.",
     "esp32Title": "ESP32 access from a tablet or laptop",
     "esp32Hint": "For development: a tablet or laptop on the hotspot opens the ESP32's page through the PC. Switches itself off after 60 minutes.",
-    "esp32Off": "Closed",
-    "esp32On": "Open until {until} WIB. Open: ",
+    "esp32Off": "Closed. A tablet or laptop on the hotspot cannot open the ESP32 ({target}) directly: the hotspot keeps its devices apart. Open access first, then use {url}.",
+    "esp32On": "Open until {until} WIB",
     "esp32Open": "Open for 60 minutes",
     "esp32Renew": "Renew 60 minutes",
     "esp32Close": "Close access",
     "esp32Opened": "ESP32 access opened.",
-    "esp32Closed": "ESP32 access closed."
+    "esp32Closed": "ESP32 access closed.",
+    "esp32Step1": "Connect the tablet or laptop to the PC SPBE's Wi-Fi hotspot (SPBE-GATE-<code>).",
+    "esp32Step2": "Open in the browser (http, not https): ",
+    "esp32Step3": "The PC passes that address to the ESP32 at {target}. Do not open the ESP32's address directly: it stays blocked.",
+    "esp32Step4": "Relay commands (/cmd) still need the X-Key as usual. A firmware upload over Wi-Fi (OTA) does not go through here: use USB.",
+    "esp32Step5": "Access closes by itself at {until} WIB or when the edge restarts. Done? Press Close access."
   },
   "camera": {
     "camera": "Camera",

@@ -19,6 +19,7 @@ export type Esp32Access = {
   active: boolean;
   until: string | null; // UTC ISO, when it switches itself off
   url: string; // what the tablet or laptop opens while active
+  target: string | null; // the ESP32's own host:port, unreachable from the hotspot
 };
 
 /** open raises a barrier, close lowers it. */
