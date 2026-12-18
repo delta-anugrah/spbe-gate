@@ -95,6 +95,24 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
 - 2026-12-16 (Abel): a `dokumen` may carry no quantity: `qty` `"0.000"` means "tanpa jumlah", both ways (the cloud
   sends it from `tarik_dokumen` and accepts 0 from spbe.kirim). The gate stores 0, shows "Tanpa jumlah", raises no
   `QTY_MISMATCH` against it, and its GR/GI gets `qty_document` and `variance` null.
+- 2026-12-18 (master data from the cloud, `bpt.spbe.tarik_master`): agen-lokasi posts each page, minus its cursor
+  fields, to the local serah `POST /v1/inbox/master` (same bearer, body cap 2 MB), body
+  `{"mor", "perusahaan": [...], "kendaraan": [...], "awak": [...], "tag": [...], "waktu_server"}` with the cloud wire
+  rows as they come (`id` = the cloud name, a UUID). Answer `200 {"diterima": {"perusahaan": n, "kendaraan": n,
+"awak": n, "tag": n}}`; `400 INBOX_BODY` a bad envelope or over 500 rows in all; `422 INBOX_ROW` any bad row
+  (type, length, enum, pattern, NUL): the whole page is refused, nothing written, the agent keeps its cursor;
+  `413`; `503 INBOX_RETRY`/`INBOX_NO_SITE` as the documents inbox. Applied in one transaction, parents first,
+  upsert by id (rows come in cloud-modified order, so the later wins), no outbox row. Mapping: `nama` → name;
+  company `INACTIVE` → `deleted_at` (the edge company has no status; a deleted company is out of the pick lists);
+  vehicle `BLOCKED` and crew `INACTIVE` as such; tag `REPLACED` → `REVOKED`, `didaftar_pada` → `issued_at`; a capacity
+  of 0 → null; a crew's naive `consent_at` is read in the site's zone; a cloud crew gets the next local code
+  (`AMT-003`, `DRV-003`), kept on later updates; its legacy `vehicle_id` and the tag's `tid` are not stored (the
+  gate keys a truck by its ACTIVE tag's EPC). A vehicle or crew whose company is not here gets the stub company as
+  above; a tag whose truck is not here is skipped (counted, logged by id). A live cloud row whose `code`,
+  `plate_key` or `epc` a local row with another id holds takes it over: every foreign key to the local row moves
+  to the cloud id and the local row is retired (soft-deleted, key renamed `<key>~<id12>`, a tag also `REVOKED`);
+  a retired row the cloud sends again stays retired. A deleted cloud row never takes a live key: it is stored as
+  `<key>#<id12>`. Local rows the cloud does not name stay untouched.
 
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`, `driver_name`; `override` `lane_code`, `plate`, `user_code`; `kendaraan`/`dokumen`

@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · edge · Master data from the cloud: `POST /v1/inbox/master` (branch feat/tarik-master)
+
+**1. Result**
+
+- New serah route `POST /v1/inbox/master` (`edge/spbe_edge/sync/inbox_master.py`): agen-lokasi posts each `bpt.spbe.tarik_master` page; companies, vehicles, crews and RFID tags are upserted by cloud id in one transaction, with no outbox row, so the tablet and the gate know MOR-made masters.
+- Inactive, blocked, lost and deleted rows are stored as such; a bad row refuses the page with 422 `INBOX_ROW`.
+- A cloud row whose code, plate or EPC a gate-made row holds takes it over: foreign keys move to the cloud id, the local row is retired (`<key>~<id>`), never swapped back.
+- `next_crew_code` moved from `edge/spbe_edge/api/face.py` to `edge/spbe_edge/db/repo.py` (cloud crews get `AMT-003` style codes); `stub_company` shared with the documents inbox. No migration.
+- Docs: SPEC-SYNC-BPT, SPEC-EDGE (Downlink), ARCHITECTURE.
+
+**2. Tests**
+
+| Check                                                              | Result                       |
+| ------------------------------------------------------------------ | ---------------------------- |
+| `cd edge && uv run ruff check . && uv run mypy . && uv run pytest` | pass: 813 passed, 11 skipped |
+
+**3. Needed from you**
+
+- [ ] End-to-end master pull test on a dev PC (agen-lokasi PR #20 merged, 4f1cbd6).
+
+**4. Next**
+
+- The agen-lokasi side is done (PR #20, 4f1cbd6); remaining: the end-to-end pull from the cloud on a dev PC.
+
+**Decisions**
+
+- Take-over by repointing foreign keys and retiring the local row: a hard delete is refused on companies and vehicles (0008) and an id map would have to be read by every query.
+- A company's INACTIVE is stored as `deleted_at` (the edge company has no status column; nothing at the gate read one).
+
 ## 2026-12-18 · edge, web, deploy · ESP32 access from a tablet or laptop (PR #108)
 
 **1. Result**

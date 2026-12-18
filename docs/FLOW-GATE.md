@@ -136,7 +136,8 @@ Developer.
 - Tiap buka/tutup palang dicatat sebagai `gate_events` BARRIER dengan `basis` AUTO / OVERRIDE / MANUAL.
 - Bon keluar 80 mm (ESC/POS) dicetak PC SPBE ke printer USB (`/dev/usb/lp*`); tanpa printer: `NO_PRINTER`, bon
   tetap bisa dilihat di layar.
-- Belum dibangun: tahan truk MOR lain (butuh data MOR dari master cloud), kirim ulang GI otomatis (sekarang tombol
+- Belum dibangun: tahan truk MOR lain (data MOR dari master cloud sudah turun lewat `POST /v1/inbox/master`; aturan
+  gatenya yang belum), kirim ulang GI otomatis (sekarang tombol
   ditekan lagi), field SOP baru ke cloud (lihat `docs/OPEN_QUESTIONS.md`).
 
 ## Aturan penting

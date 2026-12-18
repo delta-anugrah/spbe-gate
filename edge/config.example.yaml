@@ -9,8 +9,8 @@ central:
   base_url: https://central.example/api
   api_key_env: CENTRAL_API_KEY
   uplink_interval_s: 5
-  downlink_master_interval_s: 60
-  downlink_docs_interval_s: 15
+  downlink_master_interval_s: 60 # tidak dipakai: tarikan jalan di agen-lokasi (60 s, 2 s selama ada_lagi)
+  downlink_docs_interval_s: 15 # tidak dipakai: idem
 
 # The hand-off to agen-lokasi: 127.0.0.1 only. token_file is a 0600 file with 64 hex characters.
 serah: { port: 8471, token_file: null }

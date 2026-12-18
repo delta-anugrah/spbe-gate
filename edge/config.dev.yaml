@@ -14,8 +14,8 @@ central:
   base_url: http://127.0.0.1:9000/api
   api_key_env: CENTRAL_API_KEY
   uplink_interval_s: 5
-  downlink_master_interval_s: 60
-  downlink_docs_interval_s: 15
+  downlink_master_interval_s: 60 # tidak dipakai: tarikan jalan di agen-lokasi (60 s, 2 s selama ada_lagi)
+  downlink_docs_interval_s: 15 # tidak dipakai: idem
 
 # Relative to the repo root; tools/dev.py writes the file (64 hex, 0600).
 serah: { port: 8471, token_file: .devdata/serah-token }

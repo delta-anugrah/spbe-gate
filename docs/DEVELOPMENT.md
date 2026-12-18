@@ -22,8 +22,9 @@ edge/            Python 3.11: service proses per SPBE (device, vision, orchestra
     vision/face/     detector, embedder, liveness, verifier, enrollment
     orchestrator/    state machine per lajur + controller di atas bus (satu event = satu transaksi + outbox)
     sim/             skenario gate (SPEC-EDGE §9): device sim + jam palsu, untuk test dan tools/sim.py
-    serah.py         hand-off outbox di 127.0.0.1:8471 untuk agen-lokasi (SPEC-EDGE §8)
-    sync/            kirim_bpt.py: pengirim dev dari outbox ke bpt.spbe.kirim (agen asli = agen-lokasi)
+    serah.py         127.0.0.1:8471 untuk agen-lokasi (SPEC-EDGE §8): /v1/outbox/*, /v1/inbox/documents, /v1/inbox/master
+    sync/            kirim_bpt.py: pengirim dev dari outbox ke bpt.spbe.kirim (agen asli = agen-lokasi);
+                     inbox_dokumen.py, inbox_master.py: menyimpan SPA/LO dan master data yang ditarik dari cloud
     api/             FastAPI: kamera, ANPR, wajah, lajur gate
   migrations/      Alembic (pemilik skema DB)
   tests/           pytest; tests/scenarios/*.yaml = skenario end-to-end via simulator

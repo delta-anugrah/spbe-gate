@@ -284,7 +284,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
 - Nomor yang diketik dicek ke cloud lewat agen-lokasi (maks 3,5 detik); langsung dianggap offline, disimpan "Belum dicek cloud" tanpa menunggu, bila agen-lokasi yang sudah aktivasi belum lapor ke cloud dalam 150 s, atau 60 s setelah cek yang tidak menemukan cloud (agen mati atau belum aktivasi tetap ditanya, jawabannya langsung gagal) (`quickCek`, `apps/web/src/server/cloud.ts`, 2026-12-18).
 - Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
-- Tombol "Tarik sekarang" (di samping "Data dokumen terakhir diperbarui") menarik SPA/LO dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat); daftar dan jamnya dibaca ulang sendiri tiap 5 detik (2026-12-16).
+- Tombol "Tarik sekarang" (di samping "Data dokumen terakhir diperbarui") menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat; agen menjawab `{done, master}`, web hanya membaca `done`); daftar dan jamnya dibaca ulang sendiri tiap 5 detik (2026-12-16).
 
 ### Login petugas
 

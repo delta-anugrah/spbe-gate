@@ -632,6 +632,6 @@ class Outbox(Base):
 class SyncState(Base):
     __tablename__ = "sync_state"
 
-    key: Mapped[str] = mapped_column(primary_key=True)  # master_cursor, docs_cursor, docs_pulled_at
+    key: Mapped[str] = mapped_column(primary_key=True)  # docs_pulled_at; cursors: agen-lokasi
     value: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
