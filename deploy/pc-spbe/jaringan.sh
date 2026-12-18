@@ -67,8 +67,11 @@ sed -i "s/^interface=.*/interface=$WIFI/" "$HOSTAPD"  # the Wi-Fi card's name ma
 grep -q '^ap_isolate=1$' "$HOSTAPD" || echo ap_isolate=1 >> "$HOSTAPD"
 
 printf '%s\n' "[Match]" "Name=$WIFI" "[Link]" "RequiredForOnline=no" "[Network]" "Address=$HOTSPOT_IP/24" \
-  "DHCPServer=yes" "IPMasquerade=ipv4" "[DHCPServer]" "PoolOffset=100" "PoolSize=100" "DNS=1.1.1.1 8.8.8.8" \
+  "DHCPServer=yes" "IPMasquerade=ipv4" "[DHCPServer]" "PoolOffset=100" "PoolSize=100" "DNS=$HOTSPOT_IP" \
   > /etc/systemd/network/20-hotspot.network
+# the PC's own resolver: offline it answers from cache or fails at once (1.1.1.1 waited ~5 s, pc-spbe-01 2026-12-18)
+install -d /etc/systemd/resolved.conf.d
+printf '%s\n' "[Resolve]" "DNSStubListenerExtra=$HOTSPOT_IP" > /etc/systemd/resolved.conf.d/spbe-hotspot.conf
 
 # forwarding: the tablet reaches the internet only, never the client's or the devices' networks
 cat > /etc/spbe-hotspot.nft <<NFT
@@ -89,7 +92,7 @@ printf '%s\n' "[Unit]" "Description=Firewall hotspot tablet" "Before=network-pre
 systemctl daemon-reload
 systemctl unmask hostapd >/dev/null 2>&1 || true  # Ubuntu ships it masked
 systemctl enable spbe-hotspot-fw hostapd >/dev/null 2>&1
-systemctl restart spbe-hotspot-fw hostapd
+systemctl restart spbe-hotspot-fw hostapd systemd-resolved
 networkctl reload
 networkctl reconfigure "$WIFI"
 for _ in $(seq 1 15); do ip -o -4 addr show dev "$WIFI" | grep " $HOTSPOT_IP/" >/dev/null && break; sleep 1; done
@@ -97,7 +100,8 @@ if ! ip -o -4 addr show dev "$WIFI" | grep " $HOTSPOT_IP/" >/dev/null; then
   # a card that cannot be an access point: undo, so the firewall and the certificate do not count on a hotspot
   systemctl disable --now hostapd spbe-hotspot-fw >/dev/null 2>&1 || true
   nft delete table inet hotspot 2>/dev/null || true
-  rm -f /etc/systemd/network/20-hotspot.network
+  rm -f /etc/systemd/network/20-hotspot.network /etc/systemd/resolved.conf.d/spbe-hotspot.conf
+  systemctl restart systemd-resolved
   networkctl reload
   echo "PERINGATAN: hotspot tidak jalan di $WIFI (journalctl -u hostapd), dilewati: tablet lewat LAN klien." >&2
   exit 0

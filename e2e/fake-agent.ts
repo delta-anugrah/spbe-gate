@@ -41,7 +41,7 @@ function status(): Answer {
       kind: state.active ? "SPBE" : null,
       server: "mesin.pertapas.id",
       certificate_expires_at: state.active ? PC.certificate_expires_at : null,
-      last_report_at: state.active ? "2026-11-18T07:02:00Z" : null,
+      last_report_at: state.active ? new Date().toISOString() : null, // fresh: the gate's SPA/LO check skips the cloud on an old one
       queue_size: 0,
       alarms: [],
     },

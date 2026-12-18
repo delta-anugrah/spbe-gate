@@ -378,7 +378,8 @@ plate cameras, the RFID readers and the IO modules all sit on that switch. `inst
   cannot reach the internet. A modem that itself uses 10.43.0.x is refused with a warning.
 - **Tablet**: its own Wi-Fi hotspot on the PC, 10.42.0.1/24, SSID `SPBE-GATE-<kode SPBE>` (hostapd, WPA2,
   `ap_isolate=1` so Wi-Fi clients cannot reach each other; DHCP and NAT by systemd-networkd's
-  `/etc/systemd/network/20-hotspot.network`). The first install makes a random Wi-Fi password and prints it once
+  `/etc/systemd/network/20-hotspot.network`; DNS is the PC itself, systemd-resolved listening on 10.42.0.1
+  (`/etc/systemd/resolved.conf.d/spbe-hotspot.conf`), so an offline PC fails a lookup at once instead of a 5 s wait). The first install makes a random Wi-Fi password and prints it once
   (later: `sudo grep wpa_passphrase /etc/hostapd/hostapd.conf`); a rerun keeps an existing hostapd.conf. The tablet
   reaches the gate and the internet only: `spbe-hotspot-fw` (`/etc/spbe-hotspot.nft`) drops its traffic to the
   client's network and the devices'. The HTTPS certificate always names 10.42.0.1 (`tls.sh`), so a new modem never
@@ -411,8 +412,8 @@ The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunc
 
 - **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
   from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009.
-  With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP and
-  forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
+  With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP, DNS
+  (port 53, the PC's own resolver) and forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
   are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict
   reverse-path filtering (`/etc/sysctl.d/60-spbe-gate.conf`, `rp_filter` 1 on every card) drops a packet that claims a
   hotspot address but comes in on the LAN cable. Outgoing stays open: cameras, RFID readers and IO modules are all

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
 import { edge, type Me } from "@/lib/api";
-import type { Health } from "@/lib/health";
+import { cloudLight, type Health } from "@/lib/health";
 import { browserClock } from "@/lib/clock";
 import { DAY, TIME, WEEKDAY } from "@/lib/format";
 import { usePoll } from "@/lib/use-poll";
@@ -116,15 +116,10 @@ type Light = {
   unsent?: number; // cloud: the events still waiting
 };
 
-const CLOUD_LATE_S = 300; // an event waiting longer: agen-lokasi or the link to the cloud is stuck
-
-// What waits for the BPT Auto cloud; red before activation, when nothing is sent yet.
-function cloud(health: Health | null | undefined): Light {
-  const outbox = health?.outbox;
-  if (!outbox) return { key: "cloud", ok: false, inactive: !!health };
-  const ok = outbox.pending === 0 || (outbox.oldest_age_s ?? 0) < CLOUD_LATE_S;
-  return { key: "cloud", ok, unsent: outbox.pending };
-}
+const cloud = (health: Health | null | undefined): Light => ({
+  key: "cloud",
+  ...cloudLight(health),
+});
 
 // Database, RFID, plate camera, cloud always (no face light: the tablet camera is live only on a face view)
 function lights(health: Health | null | undefined): Light[] {

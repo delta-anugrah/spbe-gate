@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · web, deploy · Offline gate: no waiting on the cloud, honest Cloud light (branch fix/offline-cepat)
+
+**1. Result**
+
+- SPA/LO check: with an activated agent's last heartbeat older than 150 s (a down or not-activated agent is still asked: it fails at once), or within a minute of a check that found no cloud, the number is saved as not checked at once instead of after 3.5 s (`apps/web/src/server/cloud.ts`, `quickCek`).
+- Cloud light: red "terputus" when agen-lokasi has not reached the cloud in 150 s; it stayed green offline whenever nothing was queued (pc-spbe-01, 2026-12-18). The web answers the health call itself (`apps/web/src/app/api/health/route.ts`) and adds `cloud_online`.
+- Hotspot DNS: the tablet gets 10.42.0.1 (systemd-resolved's extra stub) instead of 1.1.1.1 / 8.8.8.8, which left every lookup waiting ~5 s offline; ufw opens 53 to the hotspot only.
+- Docs: SPEC-EDGE.md (/health), STATUS.md, DEVELOPMENT.md, deploy/pc-spbe/README.md (firewall, hotspot), setup-pc-spbe skill.
+
+**2. Tests**
+
+| Check                                               | Result                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------- |
+| `make -k check`                                     | pass but 1 known: `packages/core` ssrf.test.ts (Mac DNS); 482 of 483 pass |
+| `make test-web-db`                                  | pass: 147                                                                 |
+| `make e2e`                                          | 57 pass, 2 fail: swipe.spec.ts (known flaky on origin/dev, not touched)   |
+| hotspot DNS on a real PC or the `mac80211_hwsim` VM | not tested: needs the installer on pc-spbe-01 (sudo)                      |
+
+**3. Needed from you**
+
+- [ ] Install on pc-spbe-01, then on the tablet: unplug the PC's internet, type an SPA/LO (saved at once, "Belum dicek cloud"), Cloud light red within ~2.5 minutes.
+
+**4. Next**
+
+- Plug the plate camera and RFID into a switch with the PC, so an internet outage never takes the devices with it.
+
 ## 2026-12-18 · edge, web · Gate: a failed SPA/LO stays visible (branch fix/gate-review-tablet)
 
 **1. Result**
