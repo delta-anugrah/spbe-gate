@@ -459,10 +459,6 @@
       "title": "SOP-OPS-002",
       "hint": "Alur SOP gate. Semua mati: gate seperti sebelumnya."
     },
-    "manager_hold": {
-      "label": "Hanya Manager SPBE yang memutuskan",
-      "hint": "Kendaraan yang tertahan dibuka atau ditolak oleh Manager SPBE dengan kode dan PIN-nya. Gate keeper hanya melapor. Tiap tertahan dicatat sebagai ketidaksesuaian."
-    },
     "facility_check": {
       "label": "Cek fasilitas siap (skid tank)",
       "hint": "Skid tank menunggu sampai gate keeper menandai fasilitas bongkar siap."
@@ -663,7 +659,7 @@
     "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke role lain.",
     "ROLE_NOT_ALLOWED": "Role ini punya hak lebih besar dari Anda. Pilih role lain.",
     "ACTOR_NOT_ALLOWED": "Kode ini tidak berhak melakukan ini. Yang boleh: {roles}. Hubungi {roles}.",
-    "STAFF_ABOVE_YOU": "Akun ini punya hak lebih besar dari Anda.",
+    "DEVELOPER_ONLY": "Hanya Developer yang boleh mengganti PIN, menonaktifkan, atau mengganti role akun lain.",
     "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
     "ROLE_UNKNOWN": "Role tidak dikenal. Pilih role dari daftar.",
     "AGEN_DOWN": "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio.",

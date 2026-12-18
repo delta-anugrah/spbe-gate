@@ -77,13 +77,15 @@ async function lockStaff(tx: PoolClient, id: string): Promise<Staff> {
   return staff;
 }
 
-/** 403 `reason` unless, feature by feature, `role` holds no more than the giver's role: nobody makes or manages an account above itself. */
-async function refuseAbove(
-  tx: PoolClient,
-  giver: string,
-  role: string,
-  reason: "ROLE_NOT_ALLOWED" | "STAFF_ABOVE_YOU",
-): Promise<void> {
+/** 403 DEVELOPER_ONLY unless `by` is a Developer: a gate keeper who reset another's PIN could sign in as them. */
+async function refuseNonDeveloper(tx: PoolClient, by: string): Promise<void> {
+  if ((await roleOfGiver(tx, by)) !== DEVELOPER)
+    throw new Problem(HTTP.FORBIDDEN, "DEVELOPER_ONLY");
+}
+
+/** 403 ROLE_NOT_ALLOWED unless, feature by feature, `role` holds no more than the giver's role: nobody makes an account above itself. */
+async function refuseAbove(tx: PoolClient, giver: string, role: string): Promise<void> {
+  const reason = "ROLE_NOT_ALLOWED";
   if (giver === role) return;
   const mine = await grantsOf(tx, giver);
   const theirs = Object.entries(await grantsOf(tx, role));
@@ -114,7 +116,7 @@ export async function createStaff(
   return inTx(pool, async (tx) => {
     const [role] = (await tx.query<{ prefix: string }>(ROLE_NAME, [input.role])).rows;
     if (role === undefined) throw new Problem(HTTP.UNPROCESSABLE, "ROLE_UNKNOWN");
-    await refuseAbove(tx, await roleOfGiver(tx, by), input.role, "ROLE_NOT_ALLOWED");
+    await refuseAbove(tx, await roleOfGiver(tx, by), input.role);
     const code = input.code
       ? await typedCode(tx, input.code)
       : await nextCode(tx, "users", role.prefix);
@@ -143,7 +145,7 @@ export async function changeRole(pool: Pool, by: string, id: string, role: strin
   });
 }
 
-/** A new PIN for a staff in service, never above `by` (its own is always fine); the old one no longer signs in. */
+/** A new PIN for a staff in service: its own, or another's by a Developer only; the old one no longer signs in. */
 export async function setPin(
   pool: Pool,
   id: string,
@@ -152,8 +154,8 @@ export async function setPin(
 ): Promise<void> {
   const pinHash = await hash(input.pin);
   await inTx(pool, async (tx) => {
-    const staff = await lockStaff(tx, id);
-    if (by !== id) await refuseAbove(tx, await roleOfGiver(tx, by), staff.role, "STAFF_ABOVE_YOU");
+    if (by !== id) await refuseNonDeveloper(tx, by);
+    await lockStaff(tx, id);
     await tx.query("UPDATE users SET pin_hash = $2, updated_at = now() WHERE id = $1", [
       id,
       pinHash,
@@ -176,14 +178,13 @@ export async function changeOwnPin(
   await setPin(pool, id, input, id);
 }
 
-/** Switched off (soft delete): it no longer signs in and its open session stops at once; never oneself, never above oneself, never the last Developer. */
+/** Switched off (soft delete) by a Developer: it no longer signs in and its open session stops at once; never oneself, never the last Developer. */
 export async function deactivateStaff(pool: Pool, id: string, by: string): Promise<void> {
   if (id === by) throw new Problem(HTTP.CONFLICT, "STAFF_IS_YOU");
   await inTx(pool, async (tx) => {
     const developers = await lockDevelopers(tx);
-    const giver = await roleOfGiver(tx, by);
+    await refuseNonDeveloper(tx, by);
     const staff = await lockStaff(tx, id);
-    await refuseAbove(tx, giver, staff.role, "STAFF_ABOVE_YOU");
     if (staff.role === DEVELOPER && developers.every((dev) => dev === id))
       throw new Problem(HTTP.CONFLICT, "LAST_DEVELOPER");
     await tx.query("UPDATE users SET deleted_at = now(), updated_at = now() WHERE id = $1", [id]);

@@ -29,6 +29,38 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · web · PIN, nonaktif dan role akun lain hanya Developer (branch feat/pin-petugas-developer)
+
+**1. Result**
+
+- Celah setelah 0022: Gate Keeper (fitur `petugas` Ubah) bisa me-reset PIN Gate Keeper lain, lalu masuk sebagai dia dan mencatat keputusan SOP atas namanya. Ditutup.
+- Proxy: fitur `petugas` kini hanya mencakup `GET`/`POST /api/staff` (lihat dan tambah); ganti PIN, nonaktifkan dan ganti role akun lain tidak dicakup fitur mana pun, jadi hanya Developer.
+- Server: `setPin` (akun lain) dan `deactivateStaff` menolak selain Developer dengan 403 `DEVELOPER_ONLY` (`STAFF_ABOVE_YOU` dihapus); `changeRole` sudah hanya Developer. PIN sendiri tetap lewat /akun (`PUT /api/auth/pin`). Edge tidak punya rute PIN petugas. Tanpa migrasi.
+- Layar Petugas: menu baris (Ganti PIN, Nonaktifkan, Ganti role) hanya untuk Developer.
+- Rapi: label saklar `manager_hold` dihapus dari `messages/*.json` (tidak dipakai lagi), komentar `StaffRole` di `apps/web/src/lib/api.ts`.
+- Docs: FLOW-GATE, SPEC-DATA, SPEC-EDGE, STATUS, TODO (T-83).
+
+**2. Tests**
+
+| Check                                                       | Result                                                         |
+| ----------------------------------------------------------- | -------------------------------------------------------------- |
+| `cd edge && uv run pytest -q`                               | lulus: 774, 11 skipped                                         |
+| `make test-web-db` (Postgres baru)                          | lulus: 147                                                     |
+| `make check`                                                | lulus kecuali `packages/core` ssrf rebind (gagal juga sebelum) |
+| `playwright test hak-akses tablet setelan-gate --workers=1` | lulus: 19                                                      |
+
+**3. Needs from you**
+
+- [ ] Review dan merge PR ini ke `dev`; uji di tablet ikut T-83.
+
+**4. Next**
+
+- Pasang bersama installer gate T-83.
+
+**Decisions**
+
+- Abel 2026-12-18: Gate Keeper hanya lihat dan tambah petugas; reset PIN, nonaktifkan, ganti role akun lain hanya Developer.
+
 ## 2026-12-18 · edge, web · Dua peran: Gate Keeper dan Developer, langkah SOP tanpa PIN kedua (branch feat/dua-peran)
 
 **1. Result**

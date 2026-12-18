@@ -106,6 +106,8 @@ Desain: repo bpt, docs/superpowers/specs/2026-12-17-alur-gate-sop-design.md. Lim
 bawaan; mati semua: gate seperti di atas. Satu tablet, satu gate keeper yang masuk menjalankan semua langkah
 (migrasi 0022, Abel 2026-12-17): tiap langkah (jawab HOLD, fasilitas, BAST, verifikasi muatan, hitung, GI) tercatat atas
 nama petugas yang sedang masuk, tanpa kode + PIN kedua; alasan tetap wajib. Peran hanya dua: Gate Keeper dan Developer.
+Karena nama itu dari sesi, hanya Developer yang boleh me-reset PIN, menonaktifkan, atau mengganti role akun lain
+(2026-12-18); Gate Keeper hanya melihat dan menambah petugas, dan mengganti PIN sendiri di /akun.
 Manager SPBE, Kepala Regu dan Petugas Administrasi dihapus (akunnya jadi Gate Keeper, kodenya tetap). Gate Keeper
 memegang semua hak Supervisor lama kecuali Dokumen (tetap Lihat + buat manual); Peran, Hak Akses, Aktivasi PC tetap
 Developer.

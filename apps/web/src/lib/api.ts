@@ -22,7 +22,7 @@ export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentTy
 
 export type Role = "AMT" | "DRIVER";
 
-export type StaffRole = string; // a roles.code: DEVELOPER, SITE_SUPERVISOR, GATE_KEEPER or one made on Peran
+export type StaffRole = string; // a roles.code: DEVELOPER, GATE_KEEPER or one made on Peran
 
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
 

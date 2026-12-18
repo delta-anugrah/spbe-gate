@@ -23,7 +23,7 @@ const NEW_PIN = "445566";
 const NOBODY = "0190f000-0000-7000-8000-000000000000";
 const BY = newId();
 const NOT_ALLOWED = [403, "ROLE_NOT_ALLOWED"];
-const ABOVE_YOU = [403, "STAFF_ABOVE_YOU"];
+const DEV_ONLY = [403, "DEVELOPER_ONLY"];
 const numberOf = (code: string): number => Number(code.split("-")[1]);
 const named = (role: string) => ({ name: `Petugas ${unique()}`, role, pin: PIN });
 const gateKeeper = () => named("GATE_KEEPER");
@@ -126,7 +126,7 @@ describe("staff", () => {
   });
 
   it("switches a staff off, but never oneself", async () => {
-    const boss = await newStaff("GATE_KEEPER", PIN);
+    const boss = await newStaff("DEVELOPER", PIN);
     const staff = await newStaff("GATE_KEEPER", PIN);
     await deactivateStaff(db(), staff.id, boss.id);
 
@@ -204,16 +204,40 @@ describe("the role a staff may be given", () => {
     const { rows } = await db().query<{ users: number; roles: number }>(sql, [role]);
     expect(rows[0]?.users === 0 || rows[0]?.roles === 1).toBe(true); // never an account on a role that is gone
   });
+});
 
-  it("does not let a staff reset the PIN of, or switch off, an account above it", async () => {
+describe("another account's PIN and switch-off", () => {
+  it("are refused to a gate keeper, even for another gate keeper, changing nothing", async () => {
     const boss = await newStaff("GATE_KEEPER", PIN);
+    const other = await newStaff("GATE_KEEPER", PIN);
     const dev = await newStaff("DEVELOPER", PIN);
-    const keeper = await newStaff(await roleWith({ gate: "VIEW" }), PIN);
+    const made = await newStaff(await roleWith({ petugas: "EDIT", gate: "EDIT" }), PIN);
 
-    expect(await refusal(setPin(db(), dev.id, { pin: NEW_PIN }, boss.id))).toEqual(ABOVE_YOU);
-    expect(await refusal(deactivateStaff(db(), dev.id, boss.id))).toEqual(ABOVE_YOU);
-    expect(await refusal(setPin(db(), boss.id, { pin: NEW_PIN }, keeper.id))).toEqual(ABOVE_YOU);
-    await setPin(db(), keeper.id, { pin: NEW_PIN }, boss.id);
+    for (const target of [other, dev]) {
+      expect(await refusal(setPin(db(), target.id, { pin: NEW_PIN }, boss.id))).toEqual(DEV_ONLY);
+      expect(await refusal(deactivateStaff(db(), target.id, boss.id))).toEqual(DEV_ONLY);
+    }
+    expect(await refusal(setPin(db(), other.id, { pin: NEW_PIN }, made.id))).toEqual(DEV_ONLY);
+    expect(await refusal(changeRole(db(), boss.id, other.id, "GATE_KEEPER"))).toEqual(NOT_ALLOWED);
+    expect(await signIn(db(), { code: other.code, pin: PIN })).toEqual(other); // PIN unchanged
+    expect(await findStaff(db(), other.id)).not.toBeNull(); // still in service
+  });
+
+  it("are a Developer's: a new PIN and a switch-off of a gate keeper", async () => {
+    const dev = await newStaff("DEVELOPER", PIN);
+    const keeper = await newStaff("GATE_KEEPER", PIN);
+
+    await setPin(db(), keeper.id, { pin: NEW_PIN }, dev.id);
+    expect(await signIn(db(), { code: keeper.code, pin: NEW_PIN })).toEqual(keeper);
+    await deactivateStaff(db(), keeper.id, dev.id);
+    expect(await findStaff(db(), keeper.id)).toBeNull();
+  });
+
+  it("leave a gate keeper its own PIN", async () => {
+    const keeper = await newStaff("GATE_KEEPER", PIN);
+
+    await changeOwnPin(db(), keeper.id, { current: PIN, pin: NEW_PIN });
+    expect(await signIn(db(), { code: keeper.code, pin: NEW_PIN })).toEqual(keeper);
   });
 });
 

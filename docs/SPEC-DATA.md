@@ -73,7 +73,9 @@ Migrasi 0022 (dua peran, Abel 2026-12-17): akun `SITE_SUPERVISOR`, `KEPALA_REGU`
 `GATE_KEEPER` (kode tetap), ketiga role dihapus (role buatan tetap); `GATE_KEEPER` mendapat semua level Supervisor
 kecuali `dokumen` (tetap `VIEW`, aksinya sendiri `buat_manual`); `users.extra_roles` dikosongkan (kolom tetap, tidak
 dipakai); baris `gate_settings` `manager_hold` dihapus. Downgrade mengembalikan ketiga role dengan hak 0016, akun dan hak
-Gate Keeper tetap.
+Gate Keeper tetap. Sejak 2026-12-18 (tanpa migrasi, di kode) `petugas` `EDIT` hanya mencakup tambah petugas: ganti PIN
+akun lain, nonaktifkan dan ganti role hanya `DEVELOPER` (403 `DEVELOPER_ONLY`), agar Gate Keeper tidak bisa me-reset PIN
+Gate Keeper lain lalu masuk dan mencatat keputusan SOP atas namanya.
 
 Hak akses (migrasi 0005, 2026-11-18): role bawaan `DEVELOPER` "Developer" `DEV`, `SITE_SUPERVISOR` "Supervisor" (sejak 0016 tampil "Manager SPBE")
 `SPV`, `GATE_KEEPER` "Petugas Gate" `GK`. Tidak ada baris `role_permissions` = tidak ada akses; `DEVELOPER` tidak
