@@ -213,7 +213,9 @@ async def plate_preview(lane_id: str, svc: Svc) -> StreamingResponse:
     if lane is None:
         raise HTTPException(404, {"reason": "UNKNOWN_LANE"})
     camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane))
-    frames = stream.mjpeg(camera, lambda _img: None, lambda img, _none: img, PLATE_PREVIEW_FPS)
+    preview = svc.cfg.preview
+    fps = min(PLATE_PREVIEW_FPS, preview.fps)
+    frames = stream.mjpeg(camera, lambda _img: None, lambda img, _none: img, preview, fps)
     return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)
 
 

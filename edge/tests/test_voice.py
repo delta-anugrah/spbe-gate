@@ -666,6 +666,7 @@ def aplay_fake(monkeypatch: pytest.MonkeyPatch, procs: list[FakeProc]) -> list[t
         return procs.pop(0)
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(speaker_mod, "GAP_S", 0)  # drain() only yields; the gap has its own test
     return calls
 
 
@@ -722,6 +723,51 @@ async def test_a_full_queue_drops_the_oldest_and_a_stale_clip_is_skipped(
         "gerbang_tertutup",
     ]
     assert calls[0][:2] == ("aplay", "-q") and "-D" not in calls[0]  # no device: ALSA's default
+
+
+async def test_a_clip_already_waiting_is_not_queued_twice_but_spelled_letters_are(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = aplay_fake(monkeypatch, [FakeProc() for _ in range(8)])
+    s = GateSpeaker(SpeakerConfig(driver="aplay"))
+    for clip in ["rfid_tidak_valid", "plat_tidak_terbaca", "rfid_tidak_valid", "eja_1", "eja_1"]:
+        s.say(clip)
+    await drain(s)
+    s.say("rfid_tidak_valid")  # played already, not waiting: said again
+    await drain(s)
+
+    assert [Path(c[-1]).stem for c in calls] == [
+        "rfid_tidak_valid",
+        "plat_tidak_terbaca",
+        "eja_1",
+        "eja_1",
+        "rfid_tidak_valid",
+    ]
+
+
+async def test_each_clip_ends_then_a_short_gap_before_the_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    aplay_fake(monkeypatch, [FakeProc(), FakeProc()])
+    monkeypatch.setattr(speaker_mod, "GAP_S", 0.05)
+    loop = asyncio.get_running_loop()
+    started: list[float] = []
+    spawn = asyncio.create_subprocess_exec
+
+    async def timed(*argv: str, **kw: Any) -> Any:
+        started.append(loop.time())
+        return await spawn(*argv, **kw)
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", timed)
+    s = GateSpeaker(SpeakerConfig(driver="aplay"))
+    s.say("rfid_valid")
+    s.say("plat_valid")
+    task = asyncio.create_task(s.run())
+    await asyncio.sleep(0.2)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+
+    assert len(started) == 2 and started[1] - started[0] >= 0.05
 
 
 async def test_a_failing_or_hung_aplay_is_logged_once_a_minute_and_never_raises(

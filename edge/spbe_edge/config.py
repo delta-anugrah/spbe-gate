@@ -195,6 +195,16 @@ class EvidenceConfig(_Section):
     quality: int = Field(default=70, ge=30, le=95)
 
 
+class PreviewConfig(_Section):
+    """The tablet's live MJPEG previews (api/stream.py): each open one sends about fps x one JPEG
+    a second over the PC's hotspot (8 fps x ~40 kB at 640 px q70; it was 15 fps at 960 px q80,
+    1-2 MB/s)."""
+
+    fps: PositiveFloat = 8.0
+    max_width: PositiveInt = 640
+    quality: int = Field(default=70, ge=30, le=95)
+
+
 class SpeakerConfig(_Section):
     """The gate speaker on the mini PC (devices/speaker.py), used when Setelan Gate's audio output
     is gate or both: aplay on a PC SPBE, sim logs the clips, off plays nothing."""
@@ -236,6 +246,7 @@ class Settings(BaseSettings):
     anpr: AnprConfig
     face: FaceConfig
     evidence: EvidenceConfig = EvidenceConfig()
+    preview: PreviewConfig = PreviewConfig()
     speaker: SpeakerConfig = SpeakerConfig()
 
     @classmethod

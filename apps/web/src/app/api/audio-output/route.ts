@@ -11,7 +11,7 @@ export function GET(): Promise<Response> {
 
 export function PUT(req: Request): Promise<Response> {
   return respond(async () => {
-    await saveAudioOutput(db(), staffOf(req), (await body(req, outputIn)).output);
+    await saveAudioOutput(db(), staffOf(req), await body(req, outputIn));
     return audioOutput(db());
   });
 }

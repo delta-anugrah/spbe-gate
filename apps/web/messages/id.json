@@ -434,6 +434,12 @@
       "both": "Keduanya",
       "save": "Simpan keluaran suara",
       "saved": "Keluaran suara disimpan",
+      "speed": "Kecepatan suara di tablet",
+      "speeds": {
+        "75": "Lambat (0,75x, hanya tablet)",
+        "85": "Agak lambat (0,85x, hanya tablet)",
+        "100": "Normal (1x)"
+      },
       "clip": "Klip suara untuk dites",
       "clips": {
         "rfid_valid": "RFID valid",

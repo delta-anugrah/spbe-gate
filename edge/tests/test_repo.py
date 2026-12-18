@@ -211,9 +211,11 @@ async def test_open_visit_returns_only_in_site_visit(db: Sessions) -> None:
 async def test_audio_output_is_tablet_until_set_and_voice_switches_are_listed(db: Sessions) -> None:
     async with db() as s, s.begin():
         assert await repo.audio_output(s) == "tablet"
-        s.add(m.AudioOutput(output="both"))
+        assert await repo.voice_speed(s) == 85
+        s.add(m.AudioOutput(output="both", speed=75))
         await s.flush()
         assert await repo.audio_output(s) == "both"
+        assert await repo.voice_speed(s) == 75
         assert set(m.VOICE_SWITCHES) <= set(await repo.gate_switches(s))
 
 

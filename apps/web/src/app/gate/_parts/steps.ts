@@ -67,15 +67,21 @@ export function stepOf(lane: Checks & Pick<Lane, "state" | "hold">): number {
 
 export type Tone = "done" | "now" | "stop" | "todo";
 
-type ToneLane = Checks & Pick<Lane, "state" | "hold" | "crew">;
+type ToneLane = Checks & Pick<Lane, "state" | "hold" | "crew" | "flags">;
+
+/** A step passed with its check failed (warn mode or the gate keeper's allow): stays red, never a green tick. */
+function passedFailing(lane: ToneLane, step: LaneState | undefined): boolean {
+  if (step === "FACE_CHECK") return lane.crew === null; // no matched crew
+  if (step === "DOC_CHECK") return lane.flags.some((f) => DOC_HOLDS.includes(f)); // no document linked
+  return false;
+}
 
 /** How step k looks: done before the lit one (the lit gate step too once the barrier is up), red at a HOLD. */
 export function toneOf(lane: ToneLane, k: number): Tone {
   const step = stepOf(lane);
   const opened = lane.state === "OPENING" || lane.state === "PASSING";
-  // a face step passed without a matched crew (warn mode lets it through with a flag) stays red, never a green tick
   if (k < step || (opened && k === step))
-    return stepsOf(lane)[k] === "FACE_CHECK" && lane.crew === null ? "stop" : "done";
+    return passedFailing(lane, stepsOf(lane)[k]) ? "stop" : "done";
   if (k === step) return lane.state === "HOLD" ? "stop" : "now";
   return "todo";
 }

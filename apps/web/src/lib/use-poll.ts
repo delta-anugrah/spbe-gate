@@ -2,7 +2,7 @@
 
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
-/** `load` now and every `everyMs` while mounted (null: paused): the latest answer (null before it and after a failure) and a setter for one that came another way. */
+/** `load` now and every `everyMs` while mounted (null: paused) and the page is visible (a hidden tab asks nothing; back in view it asks at once): the latest answer (null before it and after a failure) and a setter for one that came another way. */
 export function usePoll<T>(
   load: (() => Promise<T>) | null,
   everyMs: number,
@@ -12,6 +12,7 @@ export function usePoll<T>(
     if (!load) return;
     let active = true;
     const poll = (): void => {
+      if (document.hidden) return;
       void load().then(
         (value) => active && setData(value),
         () => active && setData(null),
@@ -19,9 +20,11 @@ export function usePoll<T>(
     };
     poll();
     const id = setInterval(poll, everyMs);
+    document.addEventListener("visibilitychange", poll);
     return () => {
       active = false;
       clearInterval(id);
+      document.removeEventListener("visibilitychange", poll);
     };
   }, [load, everyMs]);
   return [data, setData];

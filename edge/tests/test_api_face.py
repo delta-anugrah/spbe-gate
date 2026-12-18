@@ -546,7 +546,8 @@ async def test_preview_stream_sends_the_picture_as_is_and_its_face_to_the_tablet
 
     parts = [await anext(stream) for _ in range(30) if not seen]
 
-    assert all(p.endswith(jpeg(frame) + b"\r\n") for p in parts)  # nothing drawn over the face
+    shown = jpeg(frame, CFG.preview.max_width, CFG.preview.quality)
+    assert all(p.endswith(shown + b"\r\n") for p in parts)  # nothing drawn over the face
     assert seen and seen[0].box is not None
 
 

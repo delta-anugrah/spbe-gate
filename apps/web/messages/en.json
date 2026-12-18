@@ -434,6 +434,12 @@
       "both": "Both",
       "save": "Save audio output",
       "saved": "Audio output saved",
+      "speed": "Voice speed on the tablet",
+      "speeds": {
+        "75": "Slow (0.75x, tablet only)",
+        "85": "A little slow (0.85x, tablet only)",
+        "100": "Normal (1x)"
+      },
       "clip": "Voice clip to test",
       "clips": {
         "rfid_valid": "RFID valid",

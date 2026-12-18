@@ -79,10 +79,14 @@ export function Picture({ src, alt }: { src: string; alt: string }) {
     };
     const retry = () => {
       clearTimeout(timer);
+      if (document.hidden) return; // back in view connects again
       timer = setTimeout(connect, RETRY_MS);
     };
+    // hidden: the stream closes (a tab in the background kept pulling ~1 MB/s), back: a fresh one
     const back = () => {
+      clearTimeout(timer);
       if (document.visibilityState === "visible") connect();
+      else img.removeAttribute("src");
     };
     img.addEventListener("error", retry);
     document.addEventListener("visibilitychange", back);

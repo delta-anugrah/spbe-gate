@@ -11,6 +11,8 @@ from spbe_edge.db.models import (
     FACILITY_READY,
     GATE_SWITCHES,
     SOP_SWITCHES,
+    VOICE_SPEED,
+    VOICE_SPEEDS,
     AnprCamera,
     AudioOutput,
     BarrierRule,
@@ -185,3 +187,9 @@ async def audio_output(s: AsyncSession) -> str:
     """Where the voice clips play: 'tablet', 'gate' or 'both'; no row or a bad value: tablet."""
     output = await s.scalar(select(AudioOutput.output))
     return output if output in AUDIO_OUTPUTS else "tablet"
+
+
+async def voice_speed(s: AsyncSession) -> int:
+    """The tablet's clip playback speed in percent; no row or a bad value: the default."""
+    speed = await s.scalar(select(AudioOutput.speed))
+    return speed if speed in VOICE_SPEEDS else VOICE_SPEED

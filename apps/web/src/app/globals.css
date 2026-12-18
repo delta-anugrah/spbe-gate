@@ -1013,12 +1013,16 @@ input[type="range"] {
 .kv-item.wide {
   grid-column: 1 / -1;
 }
-/* the plate on the left, the vehicle's type at the right edge */
+/* the plate (or a failed typed SPA/LO) on the left, its tag at the right edge */
 .kv-item dd.vehicle-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+/* SKID TANK (.info) and TRUK AGEN (.alt) told apart at a glance (Abel 2026-12-18) */
+.vehicle-line .vehicle-type {
+  text-transform: uppercase;
 }
 .kv-item dt {
   color: var(--muted);
@@ -3487,6 +3491,11 @@ th[aria-sort="descending"] .sort-icon .down {
 .camera-row .face-retry .gate-face .viewer {
   height: auto;
   aspect-ratio: 4 / 3;
+}
+/* the face last, flush right, mirroring the plate camera on the left (Abel 2026-12-18) */
+.camera-row > .face-retry {
+  order: 1;
+  margin-left: auto;
 }
 .camera-row figure > button {
   width: 100%;

@@ -1,72 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { type AudioLike, type VoiceSnapshot, VoicePlayer } from "./voice-player";
-
-class FakeAudio implements AudioLike {
-  currentTime = 0;
-  preload = "";
-  onended: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  paused = true;
-  constructor(
-    readonly src: string,
-    private readonly log: string[],
-    private readonly answer: () => Promise<void>,
-  ) {}
-  play(): Promise<void> {
-    this.log.push(this.src);
-    this.paused = false;
-    return this.answer();
-  }
-  pause(): void {
-    this.paused = true;
-  }
-  load(): void {}
-  removeAttribute(): void {}
-}
-
-const notAllowed = (): Error => Object.assign(new Error("no gesture"), { name: "NotAllowedError" });
-
-function setup() {
-  const played: string[] = [];
-  const audios = new Map<string, FakeAudio>();
-  const locks: boolean[] = [];
-  let clock = 0;
-  let answer: () => Promise<void> = () => Promise.resolve();
-  const report = vi.fn();
-  const player = new VoicePlayer({
-    report,
-    createAudio: (src) => {
-      const a = new FakeAudio(src, played, () => answer());
-      audios.set(src, a);
-      return a;
-    },
-    now: () => clock,
-    onLocked: (l) => locks.push(l),
-  });
-  const end = (): void => {
-    for (const a of audios.values()) if (a.onended) return a.onended();
-  };
-  return {
-    player,
-    played,
-    report,
-    locks,
-    end,
-    tick: (ms: number) => (clock += ms),
-    answerWith: (f: () => Promise<void>) => (answer = f),
-  };
-}
-
-const snap = (voice: [number, string][], extra: Partial<VoiceSnapshot> = {}): VoiceSnapshot => ({
-  lane: "IN-1",
-  voice: voice.map(([seq, clip]) => ({ seq, clip })),
-  ...extra,
-});
-/** The clips as events seq 1, 2, … */
-const seq1 = (...clips: string[]): [number, string][] => clips.map((c, i) => [i + 1, c]);
-const url = (clip: string): string => `/suara/${clip}.mp3`;
-const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+import type { VoiceSnapshot } from "./voice-player";
+import { flush, notAllowed, seq1, setup, snap, url } from "./voice-player.testing";
 
 describe("VoicePlayer", () => {
   it("plays nothing already there on the first snapshot", () => {
@@ -196,7 +131,7 @@ describe("VoicePlayer", () => {
     s.tick(21_000);
     s.end();
     expect(s.played).toEqual([url("rfid_valid")]);
-    const many = Array.from({ length: 30 }, (_, i): [number, string] => [10 + i, "wajah_valid"]);
+    const many = Array.from({ length: 30 }, (_, i): [number, string] => [10 + i, "eja_a"]); // letters: never deduped
     s.player.feed(snap(many));
     for (let i = 0; i < 30; i++) s.end();
     expect(s.played).toHaveLength(1 + 24);
@@ -289,6 +224,56 @@ describe("VoicePlayer", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("never cuts a clip: the next waits for its end, then a short gap", () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup(200);
+      s.player.feed(snap([]));
+      s.player.feed(snap(seq1("rfid_valid")));
+      s.player.feed(snap(seq1("rfid_valid", "plat_valid"))); // arrives mid-clip: waits
+      expect(s.played).toEqual([url("rfid_valid")]);
+      s.end();
+      s.player.feed(snap(seq1("rfid_valid", "plat_valid", "dokumen_valid"))); // during the gap
+      vi.advanceTimersByTime(199);
+      expect(s.played).toEqual([url("rfid_valid")]);
+      vi.advanceTimersByTime(1);
+      expect(s.played).toEqual([url("rfid_valid"), url("plat_valid")]);
+      s.end();
+      vi.advanceTimersByTime(200);
+      expect(s.played).toEqual([url("rfid_valid"), url("plat_valid"), url("dokumen_valid")]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a clip already waiting, but never a spelled letter", () => {
+    const s = setup();
+    s.player.feed(snap([]));
+    const clips = ["gerbang_terbuka", "rfid_tidak_valid", "rfid_tidak_valid", "eja_1", "eja_1"];
+    s.player.feed(snap(seq1(...clips, "rfid_tidak_valid")));
+    for (let i = 0; i < 6; i++) s.end();
+    expect(s.played).toEqual(["gerbang_terbuka", "rfid_tidak_valid", "eja_1", "eja_1"].map(url));
+    s.player.feed(snap(seq1(...clips, "rfid_tidak_valid", "rfid_tidak_valid")));
+    expect(s.played.at(-1)).toBe(url("rfid_tidak_valid")); // played already, not waiting: again
+  });
+
+  it("plays at the lane's speed with the pitch kept; a missing or odd speed is 1x", () => {
+    const s = setup();
+    const rate = (): [number, boolean] => {
+      const a = s.audios.get(url("rfid_valid"));
+      return [a?.playbackRate ?? 0, a?.preservesPitch ?? false];
+    };
+    s.player.feed(snap([], { voice_speed: 85 }));
+    s.player.feed(snap(seq1("rfid_valid"), { voice_speed: 85 }));
+    expect(rate()).toEqual([0.85, true]);
+    s.end();
+    s.player.feed(snap(seq1("rfid_valid", "rfid_valid"), { voice_speed: 7 }));
+    expect(rate()).toEqual([1, true]);
+    s.end();
+    s.player.feed(snap(seq1("rfid_valid", "rfid_valid", "rfid_valid"), { voice_speed: 75 }));
+    expect(rate()).toEqual([0.75, true]);
   });
 
   it("does nothing after dispose", () => {

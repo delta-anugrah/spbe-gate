@@ -56,6 +56,14 @@ waits for a clip.
 - All 14 word clips trimmed to 0.05 s of silence before and 0.15 s after the speech (about 1 s shorter each), so
   queued clips (one at a time on both players) follow the event at once. Detail: SPEC-EDGE §4.5.
 
+### Addendum 2026-12-18 (Abel, tablet test): no clip cut, a slower voice
+
+- Both players: the next clip waits for the playing one to end, then a 0.2 s gap (back to back the tight clips ran
+  together); a word clip already waiting is not queued again (`eja_*` may repeat). Queue cap 24 and 20 s stay.
+- Setelan Gate "Kecepatan suara di tablet": kolom `speed` di `audio_output`, 75 | 85 | 100 percent (migration `0023`, default
+  85), in the snapshot as `voice_speed`; the tablet plays at `playbackRate` speed / 100 with `preservesPitch`, "Tes
+  suara" too. The gate speaker stays 1x: `aplay` cannot change tempo without sox or ffmpeg (not added).
+
 ## Non-goals
 
 - No speech synthesis in the browser, no online TTS at run time.

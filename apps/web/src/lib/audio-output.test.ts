@@ -11,9 +11,11 @@ describe("Tes suara", () => {
     vi.stubGlobal(
       "Audio",
       class {
+        playbackRate = 1;
+        preservesPitch = false;
         constructor(private readonly src: string) {}
         play() {
-          played.push(this.src);
+          played.push(`${this.src}@${this.playbackRate}${this.preservesPitch ? "" : " pitched"}`);
           return Promise.resolve();
         }
       },
@@ -25,7 +27,7 @@ describe("Tes suara", () => {
     const seen = [];
     for (const output of AUDIO_OUTPUTS) {
       played.length = posted.length = 0;
-      await testClip(output, "rfid_valid");
+      await testClip({ output, speed: 85 }, "rfid_valid");
       seen.push([output, played.length, posted.length]);
     }
 
@@ -34,6 +36,7 @@ describe("Tes suara", () => {
       ["gate", 0, 1],
       ["both", 1, 1],
     ]);
+    expect(played).toEqual(["/suara/rfid_valid.mp3@0.85"]); // the tablet's speed, pitch kept
     expect(posted).toEqual([["/api/speaker/test", '{"clip":"rfid_valid"}']]);
   });
 });

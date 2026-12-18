@@ -239,6 +239,8 @@ GATE_SWITCHES = (
 SOP_SWITCHES = ("manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud")
 FACILITY_READY = "facility_ready"  # the Manager's facility switch: a gate_settings row, not a check
 AUDIO_OUTPUTS = ("tablet", "gate", "both")
+VOICE_SPEEDS = (75, 85, 100)  # percent, the tablet's clip playback speed (migration 0023)
+VOICE_SPEED = 85
 
 
 class GateSetting(Base):
@@ -277,10 +279,13 @@ class AudioOutput(Base):
     __table_args__ = (
         CheckConstraint("id = 1", name="one_row"),
         one_of("output", *AUDIO_OUTPUTS),
+        CheckConstraint(f"speed IN ({', '.join(map(str, VOICE_SPEEDS))})", name="speed"),
     )
 
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default=text("1"))
     output: Mapped[str] = mapped_column(server_default=text("'tablet'"))
+    # the tablet's playback speed in percent (migration 0023); aplay plays at 100
+    speed: Mapped[int] = mapped_column(SmallInteger, server_default=text(str(VOICE_SPEED)))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_by: Mapped[uuid.UUID | None]
 

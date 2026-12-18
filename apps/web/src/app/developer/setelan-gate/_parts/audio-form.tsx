@@ -5,8 +5,14 @@ import { useEffect, useState } from "react";
 
 import { Select } from "@/components/inputs";
 import type { NoticeText } from "@/components/notice";
-import { AUDIO_OUTPUTS, type AudioOutput, audioOutput } from "@/lib/audio-output";
+import {
+  AUDIO_OUTPUTS,
+  type AudioOutput,
+  type AudioSettings,
+  audioOutput,
+} from "@/lib/audio-output";
 import { useSubmit } from "@/lib/use-submit";
+import { VOICE_SPEEDS, type VoiceSpeed } from "@/lib/voice-player";
 
 import { ClipTest } from "./clip-test";
 
@@ -16,17 +22,33 @@ interface AudioFormProps {
   onNotice: (notice: NoticeText) => void;
 }
 
-/** Where the gate's voice clips play: the tablet, the mini PC's speaker or both; loads its own value. */
+/** How fast the tablet plays the clips; the gate speaker (aplay) always plays them at 1x. */
+function SpeedSelect({ speed, onSpeed }: { speed: VoiceSpeed; onSpeed: (s: VoiceSpeed) => void }) {
+  const t = useTranslations("gateSettingsPage");
+  return (
+    <Select
+      name="voice_speed"
+      aria-label={t("audio.speed")}
+      value={speed}
+      onValue={(v) => onSpeed(Number(v) as VoiceSpeed)}
+    >
+      {VOICE_SPEEDS.map((s) => (
+        <option key={s} value={s}>
+          {t(`audio.speeds.${s}`)}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** Where the gate's voice clips play (the tablet, the mini PC's speaker or both) and how fast on the tablet; loads its own value. */
 export function AudioForm({ onSaved, onError, onNotice }: AudioFormProps) {
   const t = useTranslations("gateSettingsPage");
-  const [draft, setDraft] = useState<AudioOutput | null>(null);
+  const [draft, setDraft] = useState<AudioSettings | null>(null);
   const { saving, submit } = useSubmit(onError);
 
   useEffect(() => {
-    audioOutput
-      .get()
-      .then((r) => setDraft(r.output))
-      .catch(onError);
+    audioOutput.get().then(setDraft).catch(onError);
   }, [onError]);
 
   if (draft === null) return null;
@@ -38,7 +60,7 @@ export function AudioForm({ onSaved, onError, onNotice }: AudioFormProps) {
         onSubmit={(e) => {
           e.preventDefault();
           void submit(async () => {
-            setDraft((await audioOutput.save(draft)).output);
+            setDraft(await audioOutput.save(draft));
             onSaved();
           });
         }}
@@ -46,8 +68,8 @@ export function AudioForm({ onSaved, onError, onNotice }: AudioFormProps) {
         <Select
           name="audio_output"
           aria-label={t("audio.title")}
-          value={draft}
-          onValue={(v) => setDraft(v as AudioOutput)}
+          value={draft.output}
+          onValue={(v) => setDraft({ ...draft, output: v as AudioOutput })}
         >
           {AUDIO_OUTPUTS.map((output) => (
             <option key={output} value={output}>
@@ -55,11 +77,12 @@ export function AudioForm({ onSaved, onError, onNotice }: AudioFormProps) {
             </option>
           ))}
         </Select>
+        <SpeedSelect speed={draft.speed} onSpeed={(speed) => setDraft({ ...draft, speed })} />
         <button type="submit" className="primary" disabled={saving}>
           {saving ? t("saving") : t("audio.save")}
         </button>
       </form>
-      <ClipTest output={draft} onError={onError} onNotice={onNotice} />
+      <ClipTest settings={draft} onError={onError} onNotice={onNotice} />
     </section>
   );
 }

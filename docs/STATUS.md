@@ -68,6 +68,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   memutar. Delapan saklar Suara (tujuh nyala bawaan, termasuk `voice_apd` dan `voice_facility`; `voice_plate_spell` mati bawaan) dan Keluaran suara (Tablet,
   Speaker gate, Keduanya) di Setelan Gate, dengan tombol "Tes suara" (satu klip ke keluaran yang dipilih).
   Browser yang menolak suara memunculkan tombol "Aktifkan suara". Speaker gate perlu `speaker` di config edge.
+  Klip tidak saling memotong (2026-12-18): yang berikutnya menunggu yang sedang diputar selesai, lalu jeda 0,2 s;
+  klip yang sudah menunggu tidak diantre dua kali. Kecepatan suara di tablet (0,75x / 0,85x bawaan / 1x, migrasi 0023)
+  di panel yang sama; speaker gate tetap 1x (`aplay` tidak bisa mengubah tempo).
 - Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0021, mati bawaan; Abel 2026-12-17): bacaan plat
   pertama dari kamera dieja huruf demi huruf (37 klip `eja_*`, suara Ardi) sebelum suara RFID dan plat, sekali per truk,
   tidak untuk plat yang diketik atau gate keluar. Plat terbaca tapi tidak terdaftar: klip baru "Plat tidak terdaftar".
@@ -82,6 +85,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID Driver). Lajur keluar: Identifikasi (tag RFID saja bila `exit_plate_check` mati, bawaan),
   Kunjungan ("Cek data masuk"), Cek keluar (hanya bila `exit_check` nyala), Gerbang ("Palang buka").
   Langkah Face ID Driver hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
+  Langkah Dokumen juga tetap merah bila lolos dengan nomor SPA/LO yang gagal dicek (diizinkan gate keeper, catatan DOC_*);
+  baris Dokumen lalu menampilkan nomor yang diketik plus tag merah alasannya (mis. "Dokumen ini sudah dipakai"), tanpa ditautkan ke kunjungan.
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
   catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke Face ID tab Daftar (/?tab=daftar; hanya bagi peran yang boleh
   membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE

@@ -46,7 +46,9 @@ function VehicleRow({ lane }: { lane: Lane }) {
           {v ? (
             <>
               <span className="plate small">{v.plate}</span>
-              <span>{types.has(v.type) ? types(v.type) : v.type}</span>
+              <span className={`tag vehicle-type ${v.type === "SKID_TANK" ? "info" : "alt"}`}>
+                {types.has(v.type) ? types(v.type) : v.type}
+              </span>
             </>
           ) : (
             t("notIdentified")
@@ -58,16 +60,34 @@ function VehicleRow({ lane }: { lane: Lane }) {
   );
 }
 
+// a number that already starts with its type (SPA-2026-…) is not prefixed again
+const docName = (d: { type: string; number: string }) =>
+  d.number.startsWith(d.type) ? d.number : `${d.type} ${d.number}`;
+
 function DocumentRow({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
+  const { hold } = useReasonText();
   const amount = useAmount();
   const d = lane.document;
   if (!lane.doc_check && !d) return null; // Setelan Gate's document check off: nothing to show
-  // a number that already starts with its type (SPA-2026-…) is not prefixed again
-  const name = d && (d.number.startsWith(d.type) ? d.number : `${d.type} ${d.number}`);
+  if (d)
+    return (
+      <Item label={t("document")} wide>
+        {t("documentLine", { document: docName(d), amount: amount(d.qty, d.uom) })}
+      </Item>
+    );
+  // a typed number that failed the check (allowed on, or still held): shown, never linked to the visit
+  const typed = lane.typed_document;
   return (
-    <Item label={t("document")} wide>
-      {d && name ? t("documentLine", { document: name, amount: amount(d.qty, d.uom) }) : DASH}
+    <Item label={t("document")} className={typed ? "vehicle-line" : undefined} wide>
+      {typed ? (
+        <>
+          <span>{docName(typed)}</span>
+          <span className="tag bad">{hold(typed.code)}</span>
+        </>
+      ) : (
+        DASH
+      )}
     </Item>
   );
 }

@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · edge, web · Gate: a failed SPA/LO stays visible (branch fix/gate-review-tablet)
+
+**1. Result**
+
+- Edge: the lane snapshot carries `typed_document` `{type, number, code}`, the typed SPA/LO number that failed the check (or the document unbound at the barrier's recheck); display only, never the visit's document or a cargo amount; cleared when a good number is bound and when the pass ends.
+- Gate: with no linked document the Dokumen row shows that number with a red tag of its reason ("Dokumen ini sudah dipakai"), and the Dokumen step stays red when the pass went on with a DOC\_\* flag.
+- Docs: SPEC-EDGE.md §4.4, STATUS.md (lane screen).
+
+**2. Tests**
+
+| Check                                                   | Result    |
+| ------------------------------------------------------- | --------- |
+| `cd edge && uv run pytest -q`                           | pass: 790 |
+| `pnpm exec vitest run src/app/gate src/i18n src/lib`    | pass: 124 |
+| `pnpm exec tsc --noEmit`, eslint, prettier on the files | pass      |
+
+**3. Needed from you**
+
+- [ ] On the tablet: type a used LO, allow it, and check the Dokumen row and step.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-12-18 · web · UI layout audit fixes (branch fix/ui-layout-audit)
 
 **1. Result**

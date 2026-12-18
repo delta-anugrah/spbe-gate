@@ -146,6 +146,8 @@ export type Lane = LaneVoice & {
   rfid_epc: string | null;
   plate: string | null; // read by the ANPR or typed
   document: { type: string; number: string; qty: number; uom: string } | null;
+  // a typed number that failed the check (code DOC_*): shown only, never the visit's document
+  typed_document?: { type: string; number: string; code: string } | null;
   crew: { code: string; name: string } | null;
   face: { reason: string; score: number; live: number } | null;
   hold: string | null;

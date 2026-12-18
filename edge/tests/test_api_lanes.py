@@ -415,9 +415,15 @@ async def test_a_number_nobody_issued_holds_and_a_reasoned_allow_goes_on(gate: G
     await gate.post("plate", {"plate": "B 9123 KXA"})
     held = await gate.paper(SKID_TAG, "SPA-0000")
     allowed = await gate.post("override", {"action": "allow", "reason": "nomor SPA salah ketik"})
+    typed = {"type": "SPA", "number": "SPA-0000", "code": "DOC_NOT_FOUND"}
 
-    assert (held["hold"], held["document"]) == ("DOC_NOT_FOUND", None)
+    assert (held["hold"], held["document"], held["typed_document"]) == (
+        "DOC_NOT_FOUND",
+        None,
+        typed,
+    )
     assert allowed["state"] in ("FACE_CHECK", "CHECKLIST") and allowed["document"] is None
+    assert allowed["typed_document"] == typed  # shown on the lane, never the visit's document
 
 
 async def test_a_typo_holds_and_the_right_number_typed_again_goes_on(gate: Gate) -> None:
@@ -433,7 +439,9 @@ async def test_a_typo_holds_and_the_right_number_typed_again_goes_on(gate: Gate)
 
     assert (typo["state"], typo["hold"]) == ("HOLD", "DOC_NOT_FOUND")
     assert nothing.status_code == 422
+    assert typo["typed_document"]["number"] == "SPA-2026-00123"
     assert (again["hold"], again["document"]["number"]) == (None, "SPA-2026-000123")
+    assert again["typed_document"] is None  # the right one bound: the failed one gone
     assert lane["document"]["number"] == "SPA-2026-000123"
     async with gate.db() as s:
         visit = await s.scalar(select(m.Visit))
