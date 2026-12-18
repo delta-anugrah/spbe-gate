@@ -74,12 +74,7 @@ function portalLabel(t: BarriersT, lanes: string[], nth: number): string {
 
 function PortalName({ lanes, nth }: { lanes: string[]; nth: number }) {
   const t = useTranslations("barriers");
-  return (
-    <>
-      <strong>{portalLabel(t, lanes, nth)}</strong>
-      <div className="muted">{lanes.join(", ")}</div>
-    </>
-  );
+  return <strong>{portalLabel(t, lanes, nth)}</strong>;
 }
 
 interface RowProps {
