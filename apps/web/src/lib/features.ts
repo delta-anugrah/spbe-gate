@@ -178,8 +178,9 @@ export const FEATURES: readonly Feature[] = [
     code: "palang",
     menu: PERANGKAT,
     pages: [PERANGKAT],
-    read: [/^\/api\/io\/barriers$/],
-    write: [/^\/api\/io\/barriers\/[^/]+\/(?:open|close)$/],
+    // and the ESP32 bridge: the tablet or a laptop reaches the relay board through the PC for a while
+    read: [/^\/api\/io\/barriers$/, /^\/api\/io\/esp32-access$/],
+    write: [/^\/api\/io\/barriers\/[^/]+\/(?:open|close)$/, /^\/api\/io\/esp32-access$/],
     developerOnly: true,
   },
   {

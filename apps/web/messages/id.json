@@ -172,7 +172,21 @@
     "opening": "Menaikkan...",
     "closing": "Menurunkan...",
     "opened": "{name} dinaikkan.",
-    "closed": "{name} diturunkan."
+    "closed": "{name} diturunkan.",
+    "esp32Title": "Akses ESP32 dari tablet/laptop",
+    "esp32Hint": "Untuk development: tablet atau laptop di hotspot membuka halaman ESP32 lewat PC. Mati sendiri setelah 60 menit.",
+    "esp32Off": "Tertutup. Tablet dan laptop di hotspot tidak bisa membuka ESP32 ({target}) langsung, karena hotspot memisahkan perangkatnya. Buka akses dulu, lalu pakai {url}.",
+    "esp32On": "Terbuka sampai {until} WIB",
+    "esp32Open": "Buka akses 60 menit",
+    "esp32Renew": "Perpanjang 60 menit",
+    "esp32Close": "Tutup akses",
+    "esp32Opened": "Akses ESP32 dibuka.",
+    "esp32Closed": "Akses ESP32 ditutup.",
+    "esp32Step1": "Sambungkan tablet atau laptop ke Wi-Fi hotspot PC SPBE (SPBE-GATE-<kode>).",
+    "esp32Step2": "Buka di browser (http, bukan https): ",
+    "esp32Step3": "Alamat itu diteruskan PC ke ESP32 di {target}. Jangan buka alamat ESP32 langsung: tetap diblokir.",
+    "esp32Step4": "Perintah relay (/cmd) tetap butuh kunci X-Key seperti biasa. Upload firmware lewat Wi-Fi (OTA) tidak bisa lewat sini: pakai USB.",
+    "esp32Step5": "Akses tertutup sendiri jam {until} WIB atau saat edge restart. Selesai? Tekan Tutup akses."
   },
   "camera": {
     "camera": "Kamera",
@@ -693,7 +707,9 @@
     "COUNT_FIRST": "Hitung tabung dulu.",
     "NOT_COUNTED": "Skid tank keluar dengan BAST, bukan hitungan.",
     "BAD_PHOTO": "Foto BAST tidak terbaca. Ambil ulang.",
-    "NO_PRINTER": "Printer bon tidak terpasang. Bon tetap bisa dilihat di layar."
+    "NO_PRINTER": "Printer bon tidak terpasang. Bon tetap bisa dilihat di layar.",
+    "NO_ESP32": "Belum ada relay ESP32 di config edge",
+    "ESP32_ACCESS_FAILED": "Akses ESP32 gagal dibuka: hotspot PC tidak aktif atau port 8037 sedang dipakai"
   },
   "check": {
     "title": "Uji Face ID Driver",

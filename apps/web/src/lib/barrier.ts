@@ -1,7 +1,7 @@
 // The barrier relays on the Perangkat page's tab Palang (edge api/barrier.py).
 
 import type { BarrierChoice } from "./barrier-rules";
-import { call } from "./call";
+import { call, send } from "./call";
 
 export type BarrierRelay = {
   lane: string;
@@ -13,6 +13,15 @@ export type BarrierRelay = {
   relays: string | null; // esp32_http: relays 1-4 as it just answered, "1000" = relay 1 on
 };
 
+/** The developer's bridge to the ESP32 relay from the tablet or a laptop (edge devices/esp32_bridge.py). */
+export type Esp32Access = {
+  available: boolean; // an ESP32 relay is in the edge config
+  active: boolean;
+  until: string | null; // UTC ISO, when it switches itself off
+  url: string; // what the tablet or laptop opens while active
+  target: string | null; // the ESP32's own host:port, unreachable from the hotspot
+};
+
 /** open raises a barrier, close lowers it. */
 export type BarrierMove = "open" | "close";
 
@@ -22,6 +31,8 @@ export const barrier = {
     call<void>(`/io/barriers/${encodeURIComponent(lane)}/${move}?which=${which}`, {
       method: "POST",
     }),
+  esp32Access: () => call<Esp32Access>("/io/esp32-access"),
+  setEsp32Access: (on: boolean) => call<Esp32Access>("/io/esp32-access", send("POST", { on })),
 };
 
 /** A row of the Palang tab: one lane, or a portal several lanes share (IN-1 and OUT-1 on the same relays). */

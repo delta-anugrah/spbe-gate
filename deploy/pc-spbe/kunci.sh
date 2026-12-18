@@ -6,7 +6,7 @@ set -euo pipefail
 HOTSPOT_NET=10.42.0.0/24  # the tablet's own Wi-Fi on the PC (jaringan.sh)
 langkah() { echo "==> $*"; }
 
-# ---------- firewall: the tablet's two ports, SSH; nothing else comes in ----------
+# ---------- firewall: the tablet's two ports, the ESP32 bridge (hotspot only), SSH; nothing else comes in ----------
 langkah "Firewall"
 command -v ufw >/dev/null || apt-get install -y -qq ufw >/dev/null
 # rules by address; strict rp_filter drops a faked hotspot address from the LAN (`*`: Ubuntu sets each card to 2)
@@ -21,6 +21,8 @@ if [ -f /etc/systemd/network/20-hotspot.network ]; then
   # the tablet is on the hotspot: only it reaches the gate; DHCP for it, its internet through the PC (NAT)
   ufw allow from "$HOTSPOT_NET" to any port 8443 proto tcp comment "gate https" >/dev/null
   ufw allow from "$HOTSPOT_NET" to any port 8009 proto tcp comment "gate CA" >/dev/null
+  # the ESP32 bridge: nothing listens until a Developer opens it on Perangkat > Palang (edge esp32_bridge.py)
+  ufw allow from "$HOTSPOT_NET" to any port 8037 proto tcp comment "esp32 dev bridge" >/dev/null
   # a client asking for an address has none yet (0.0.0.0); only the hotspot runs a DHCP server
   ufw allow proto udp from any port 68 to any port 67 comment "hotspot DHCP" >/dev/null
   ufw allow from "$HOTSPOT_NET" to any port 53 comment "hotspot DNS" >/dev/null  # the PC's resolver (jaringan.sh)
@@ -28,11 +30,12 @@ if [ -f /etc/systemd/network/20-hotspot.network ]; then
   # an earlier run without the hotspot opened them to every network
   ufw delete allow 8443/tcp >/dev/null 2>&1 || true
   ufw delete allow 8009/tcp >/dev/null 2>&1 || true
-  ASAL="hotspot $HOTSPOT_NET"
+  ASAL="hotspot $HOTSPOT_NET, plus 8037 (jembatan ESP32)"
 else
   # no hotspot: the tablet joins the SPBE's LAN
   ufw allow 8443/tcp comment "gate https" >/dev/null
   ufw allow 8009/tcp comment "gate CA" >/dev/null
+  ufw delete allow from "$HOTSPOT_NET" to any port 8037 proto tcp >/dev/null 2>&1 || true  # a hotspot taken away
   ASAL="semua jaringan"
 fi
 ufw default deny incoming >/dev/null
