@@ -3,7 +3,7 @@ export type Health = Partial<Record<"io" | "rfid" | "anpr", Record<string, boole
   db: boolean;
   cameras: Record<string, boolean>;
   outbox?: { pending: number; oldest_age_s: number | null } | null; // null before activation
-  cloud_online?: boolean; // agen-lokasi reached the cloud lately (the web adds it, server/agen.ts cloudOnline)
+  cloud_online?: boolean; // agen-lokasi reached the cloud lately (the web adds it, server/cloud.ts cloudOnline)
 };
 
 const CLOUD_LATE_S = 300; // an event waiting longer: agen-lokasi or the link to the cloud is stuck

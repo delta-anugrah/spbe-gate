@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- SPA/LO check: with no agen-lokasi heartbeat in 150 s, or within a minute of a check that found no cloud, the number is saved as not checked at once instead of after 3.5 s (`apps/web/src/server/cloud.ts`, `quickCek`).
+- SPA/LO check: with an activated agent's last heartbeat older than 150 s (a down or not-activated agent is still asked: it fails at once), or within a minute of a check that found no cloud, the number is saved as not checked at once instead of after 3.5 s (`apps/web/src/server/cloud.ts`, `quickCek`).
 - Cloud light: red "terputus" when agen-lokasi has not reached the cloud in 150 s; it stayed green offline whenever nothing was queued (pc-spbe-01, 2026-12-18). The web answers the health call itself (`apps/web/src/app/api/health/route.ts`) and adds `cloud_online`.
 - Hotspot DNS: the tablet gets 10.42.0.1 (systemd-resolved's extra stub) instead of 1.1.1.1 / 8.8.8.8, which left every lookup waiting ~5 s offline; ufw opens 53 to the hotspot only.
 - Docs: SPEC-EDGE.md (/health), STATUS.md, DEVELOPMENT.md, deploy/pc-spbe/README.md (firewall, hotspot), setup-pc-spbe skill.
