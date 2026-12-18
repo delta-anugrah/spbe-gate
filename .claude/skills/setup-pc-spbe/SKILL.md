@@ -101,7 +101,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   down = pulse 4. In config.yaml both IN-1 and OUT-1 hold `barrier_coils: [1, 3]` and `close_coils: [2, 4]`. A
   barrier that does not move: test that relay alone with `spbe-gate palang IN-1 1|2|keduanya`, or straight at the
   ESP32 from the PC: `curl -X POST -H "X-Key: <SPBE_RELAY_KEY>" -d "c=pulse <N> 1500" http://10.42.0.37/cmd`
-  (the key from `/etc/spbe-gate/edge.env`).
+  (the key is in the PC's edge.env).
 - No voice from the gate speaker with Setelan Gate's output on gate or both: press "Tes suara" (Setelan Gate, panel
   "Keluaran suara"). "Speaker gate belum diaktifkan": config.yaml needs
   `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge. Reported as sent but
