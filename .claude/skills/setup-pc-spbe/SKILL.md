@@ -64,7 +64,10 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 - After a reboot or power cut: every service starts by itself and restarts after a crash (spbe-edge, spbe-web,
   spbe-tls, agen-lokasi `Restart=always`; PostgreSQL by the installer's drop-in; hostapd `on-failure`). Check with
-  `spbe-gate status`, then `spbe-gate cek`. No internet does not stop the gate: only the sync waits in the queue.
+  `spbe-gate status`, then `spbe-gate cek`. No internet does not stop the gate: only the sync waits in the queue; the Cloud light goes red "terputus" within ~2.5 minutes and an SPA/LO typed by hand is saved at once as "Belum dicek cloud".
+- The tablet's DNS is the PC itself (10.42.0.1, systemd-resolved `DNSStubListenerExtra`, drop-in
+  spbe-hotspot.conf under resolved.conf.d, ufw port 53 from 10.42.0.0/24 only). Names do not resolve on the
+  tablet: check `resolvectl status`, that file, and `sudo ufw status | grep 53`.
 - The hotspot is hostapd plus systemd-networkd (`deploy/pc-spbe/jaringan.sh`), not NetworkManager: `nmcli` is not
   installed. Down: `sudo systemctl enable --now hostapd spbe-hotspot-fw && sudo systemctl restart systemd-networkd`.
 - The tablet sees `SPBE-GATE-<kode>` but "gagal mendapatkan IP" (pc-spbe-01, 2026-12-17):

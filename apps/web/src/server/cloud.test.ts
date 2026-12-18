@@ -17,8 +17,9 @@ const TAKEN = {
 
 let now: number;
 const clock: Clock = { now: () => new Date(now) };
-const reported = (msAgo: number | null): void =>
+const reported = (msAgo: number | null, activated = true): void =>
   void status.mockResolvedValue({
+    activated,
     lastReportAt: msAgo === null ? null : new Date(now - msAgo).toISOString(),
   });
 
@@ -70,6 +71,15 @@ describe("quickCek", () => {
     const ask = vi.fn().mockResolvedValue(TAKEN);
     expect(await quickCek(clock, ask)("LO", "LO/1")).toEqual({ online: false });
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("still asks through an agent that is down or not activated: its own check fails at once", async () => {
+    const ask = vi.fn().mockResolvedValue({ online: false });
+    reported(null, false);
+    await quickCek(clock, ask)("LO", "LO/1");
+    status.mockRejectedValue(new Error("AGEN_DOWN"));
+    await quickCek(clock, ask)("LO", "LO/2");
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it("skips the cloud for a minute after a check that found none, then asks again", async () => {

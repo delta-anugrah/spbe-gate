@@ -25,11 +25,21 @@ export async function cloudOnline(clock: Clock = systemClock): Promise<boolean> 
   }
 }
 
-/** cekDokumen that answers offline at once: no recent heartbeat, or a minute after a check that found no cloud. */
+/** An activated agent whose heartbeat is old; a down or new agent is not: its own check fails at once. */
+async function knownStale(clock: Clock): Promise<boolean> {
+  try {
+    const s = await agenStatus(STATUS_QUICK_MS);
+    return s.activated && !cloudFresh(s.lastReportAt, clock.now());
+  } catch {
+    return false;
+  }
+}
+
+/** cekDokumen that answers offline at once: an old heartbeat, or a minute after a check that found no cloud. */
 export function quickCek(clock: Clock = systemClock, ask: typeof cekDokumen = cekDokumen) {
   let restUntil = 0;
   return async (type: string, number: string): Promise<CekDokumen> => {
-    if (clock.now().getTime() < restUntil || !(await cloudOnline(clock))) return { online: false };
+    if (clock.now().getTime() < restUntil || (await knownStale(clock))) return { online: false };
     const answer = await ask(type, number);
     if (!answer.online) restUntil = clock.now().getTime() + CEK_REST_MS;
     return answer;
