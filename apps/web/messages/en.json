@@ -162,6 +162,7 @@
     "sim": "Simulated",
     "raise": "Up",
     "lower": "Down",
+    "noCloseRelay": "No lowering relay in the edge config (io.close_coils)",
     "single": "Barrier {n}",
     "shared": "Gate {n} (in & out)",
     "left_up": "Barrier 1 up",

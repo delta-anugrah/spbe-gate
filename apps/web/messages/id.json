@@ -162,6 +162,7 @@
     "sim": "Simulasi",
     "raise": "Naik",
     "lower": "Turun",
+    "noCloseRelay": "Relay turun belum diatur di config edge (io.close_coils)",
     "single": "Palang {n}",
     "shared": "Gate {n} (masuk & keluar)",
     "left_up": "Palang 1 naik",

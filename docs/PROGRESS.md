@@ -38,7 +38,7 @@ Newest first. Every entry follows this format:
 - Face ID: "Cek wajah" stays above the fold on the tablet.
 - Header: the red dot gets the label "Perangkat terputus" (dot only at 600 px and below); the phone eyebrow wraps instead of being cut; the desktop sidebar keeps "Versi" visible at its bottom.
 - Tables: sort buttons have a 40 px hit area without a taller header row.
-- Developer > Perangkat, tab Palang: a lane with its own barrier is named "Palang 1", "Palang 2" by config order, with no lane codes (IN-1 / OUT-1); the shared portal stays "Gate 1 (masuk & keluar)".
+- Developer > Perangkat, tab Palang: a lane with its own barrier is named "Palang 1", "Palang 2" by config order, with no lane codes (IN-1 / OUT-1); every raise and lower button shows, greyed out without its relay; the shared portal stays "Gate 1 (masuk & keluar)".
 - Docs: STATUS.md, DEVELOPMENT.md, TODO.md (T-60) and deploy/pc-spbe/README.md describe the header label.
 
 **2. Tests**
