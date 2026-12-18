@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import type { Document } from "../lib/api";
 import { localTime } from "../lib/days";
-import { cekDokumen } from "./agen";
+import { quickCek } from "./cloud";
 import { inTx, type Queryable } from "./db";
 import {
   BULK,
@@ -24,6 +24,7 @@ import { cloudText } from "./text";
 
 export type { CloudCheck, GateHand } from "./document-rules";
 
+const cekCloud = quickCek(); // offline answers at once, so the operator never waits out a timeout
 const NUMBER_MAX = 50;
 const REASON_MAX = 500;
 const QTY_MAX = 99_999_999_999.999; // numeric(14,3), as the cloud keeps it
@@ -109,7 +110,7 @@ function takenHere(error: unknown): boolean {
 async function refuseTaken(q: Queryable, type: string, number: string, hand: GateHand) {
   if ((await q.query(TAKEN, [type, number])).rowCount)
     throw new Problem(HTTP.CONFLICT, "DOCUMENT_TAKEN");
-  const cloud = await (hand.check ?? cekDokumen)(type, number);
+  const cloud = await (hand.check ?? cekCloud)(type, number);
   if (cloud.online && cloud.ada) {
     const where = { spbe_nama: cloud.spbe_nama ?? "-", status: cloud.status ?? "-" };
     throw new Problem(HTTP.CONFLICT, "DOCUMENT_TAKEN_CLOUD", { type, number, ...where });

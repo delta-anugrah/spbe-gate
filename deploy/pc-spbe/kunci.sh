@@ -23,6 +23,7 @@ if [ -f /etc/systemd/network/20-hotspot.network ]; then
   ufw allow from "$HOTSPOT_NET" to any port 8009 proto tcp comment "gate CA" >/dev/null
   # a client asking for an address has none yet (0.0.0.0); only the hotspot runs a DHCP server
   ufw allow proto udp from any port 68 to any port 67 comment "hotspot DHCP" >/dev/null
+  ufw allow from "$HOTSPOT_NET" to any port 53 comment "hotspot DNS" >/dev/null  # the PC's resolver (jaringan.sh)
   ufw route allow from "$HOTSPOT_NET" comment "hotspot internet" >/dev/null
   # an earlier run without the hotspot opened them to every network
   ufw delete allow 8443/tcp >/dev/null 2>&1 || true
