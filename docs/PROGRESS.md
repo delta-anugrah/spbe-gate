@@ -39,11 +39,11 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check            | Result                                                   |
-| ---------------- | -------------------------------------------------------- |
-| `make test-edge` | pass: 784, 11 skipped (new `tests/test_esp32_bridge.py`) |
-| `make check`     | pass except the known `packages/core` `ssrf.test.ts`     |
-| pc-spbe-01       | not run: needs an installer with this commit             |
+| Check            | Result                                                      |
+| ---------------- | ----------------------------------------------------------- |
+| `make test-edge` | pass: 784, 11 skipped (new `tests/test_esp32_bridge.py`)    |
+| `make check`     | pass except the known `packages/core/src/http/ssrf.test.ts` |
+| pc-spbe-01       | not run: needs an installer with this commit                |
 
 **3. Needed from you**
 
