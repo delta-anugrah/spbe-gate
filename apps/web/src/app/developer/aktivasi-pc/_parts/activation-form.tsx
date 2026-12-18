@@ -14,7 +14,7 @@ import { useSubmit } from "@/lib/use-submit";
 import { PhotoButton } from "./photo-button";
 import type { NoticeText } from "@/components/notice";
 
-const REJECTED_WITH_ID = "Ditolak. ID"; // the agent's words for a refusal that carries an ID for the nexio team
+const REJECTED_WITH_ID = "Ditolak. ID"; // the agent's words for a refusal that carries an ID for the Perta Solusi Energi team
 const CODE_MAX = 40; // the cloud reads at most this much of a typed code
 
 interface ActivationFormProps {

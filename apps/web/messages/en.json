@@ -315,7 +315,7 @@
     "qrFailed": "The QR could not be read. Take the photo closer or type the code.",
     "activate": "Activate",
     "activating": "Activating…",
-    "giveId": "Give this ID to the nexio team."
+    "giveId": "Give this ID to the Perta Solusi Energi team."
   },
   "grantsPage": {
     "title": "Permissions",
@@ -665,7 +665,7 @@
     "DEVELOPER_ONLY": "Only a Developer may reset the PIN of, switch off or change the role of another account.",
     "LAST_DEVELOPER": "There must be at least one active Developer.",
     "ROLE_UNKNOWN": "Unknown role. Pick one from the list.",
-    "AGEN_DOWN": "The location agent is not running on this PC. Contact the nexio team.",
+    "AGEN_DOWN": "The location agent is not running on this PC. Contact the Perta Solusi Energi team.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
     "PULL_REFUSED": "{message}",

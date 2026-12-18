@@ -315,7 +315,7 @@
     "qrFailed": "QR tidak terbaca. Coba foto lebih dekat atau ketik kodenya.",
     "activate": "Aktivasi",
     "activating": "Mengaktivasi…",
-    "giveId": "Berikan ID ini ke tim nexio."
+    "giveId": "Berikan ID ini ke Tim Perta Solusi Energi."
   },
   "grantsPage": {
     "title": "Hak Akses",
@@ -665,7 +665,7 @@
     "DEVELOPER_ONLY": "Hanya Developer yang boleh mengganti PIN, menonaktifkan, atau mengganti role akun lain.",
     "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
     "ROLE_UNKNOWN": "Role tidak dikenal. Pilih role dari daftar.",
-    "AGEN_DOWN": "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio.",
+    "AGEN_DOWN": "Agen lokasi tidak berjalan di PC ini. Hubungi Tim Perta Solusi Energi.",
     "ACTIVATION_FAILED": "{message}",
     "ACTIVATION_BUSY": "{message}",
     "PULL_REFUSED": "{message}",

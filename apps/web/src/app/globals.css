@@ -2937,6 +2937,10 @@ th[aria-sort="descending"] .sort-icon .down {
   border-radius: 8px;
   font-size: 0.8rem;
 }
+/* Naik and Turun side by side on the Palang tab: apart, so a finger does not hit the wrong one */
+.table td.actions > button + button {
+  margin-left: 8px;
+}
 .table td.actions > .row-menu-button {
   display: inline-grid;
   place-items: center;

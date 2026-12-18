@@ -107,6 +107,7 @@ function BarrierRow({ r, nth, busy, onMove }: RowProps) {
         {actions.map((a) => (
           <button
             key={key(r.lane, a)}
+            className={a.move === "open" ? "primary" : undefined}
             disabled={r.driver === "sim" || busy !== null || noRelay(a)}
             title={noRelay(a) ? t("noCloseRelay") : undefined}
             onClick={() => void onMove(r, a)}
