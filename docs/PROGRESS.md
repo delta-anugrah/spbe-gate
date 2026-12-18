@@ -47,11 +47,11 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] agen-lokasi must post the pages (built in parallel), then a pull test on a dev PC.
+- [ ] End-to-end master pull test on a dev PC (agen-lokasi PR #20 merged, 4f1cbd6).
 
 **4. Next**
 
-- agen-lokasi side of the master pull, then a dev end-to-end pull from the cloud.
+- The agen-lokasi side is done (PR #20, 4f1cbd6); remaining: the end-to-end pull from the cloud on a dev PC.
 
 **Decisions**
 

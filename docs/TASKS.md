@@ -87,7 +87,7 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 ## M8 — Sync edge
 
 - [ ] Uplink outbox batch + backoff + upload file
-- [ ] Downlink master & dokumen dengan cursor
+- [x] Downlink master & dokumen dengan cursor (tarikan dan cursor di agen-lokasi; edge menerima di `POST /v1/inbox/documents` dan `POST /v1/inbox/master`)
 - [ ] Skenario `offline_then_sync` end-to-end dengan central API mock (respx)
       **DoD**: matikan "pusat" → transaksi tetap jalan → hidupkan → semua event terkirim tanpa duplikat.
 
