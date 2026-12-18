@@ -8,8 +8,14 @@ import {
 } from "../lib/features";
 import { type Actions, DEVELOPER, type Grants } from "./permissions";
 
-// Open without signing in: the login, its icons, the app manifest (installed before sign-in) and the framework's files.
-const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/icon.svg", "/manifest.webmanifest"]);
+// Open without signing in: the login, its icons, the app manifest, the ESP32's loop push (key checked by the edge), framework files.
+const PUBLIC_PATHS = new Set([
+  "/login",
+  "/api/auth/login",
+  "/icon.svg",
+  "/manifest.webmanifest",
+  "/api/devices/loop",
+]);
 const PUBLIC_PREFIXES = ["/_next/", "/__nextjs", "/test-only/", "/icons/"]; // test-only answers 404 outside APP_ENV=test
 const HOME = "/";
 /** Where the app opens and a sign-in lands (no page of its own): the gate, see startPage. */

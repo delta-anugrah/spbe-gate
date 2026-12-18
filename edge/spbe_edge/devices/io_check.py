@@ -69,7 +69,7 @@ async def _check(
         if pressed is None:
             return 1
         failed = failed or not pressed
-    lanes = [ln for ln in lanes if has_loop(modules[ln.io.module])]
+    lanes = [ln for ln in lanes if has_loop(modules[ln.io.module], ln.io.loop_input)]
     if not lanes:  # relay boards only: no loop to read
         return 1 if failed else 0
     while True:

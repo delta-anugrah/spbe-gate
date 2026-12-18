@@ -148,6 +148,7 @@ class IoModuleConfig(_Section):
     port: Port
     unit: NonNegativeInt  # modbus_tcp only
     key_env: str | None = None  # esp32_http: the env var holding its key, never the key itself
+    loops: NonNegativeInt = 0  # esp32_http: loop detectors wired to it, lanes' loop_input 1..loops
 
 
 class DevicesConfig(_Section):
@@ -256,6 +257,10 @@ class Settings(BaseSettings):
             if lane.io.module not in modules:
                 raise ValueError(f"lane {lane.id}: unknown io module {lane.io.module!r}")
         _unique("io module id", modules)
+        boards = {m.id: m.loops for m in self.devices.io_modules if m.driver == "esp32_http"}
+        for lane in self.lanes:
+            if (n := boards.get(lane.io.module)) and not 1 <= lane.io.loop_input <= n:
+                raise ValueError(f"lane {lane.id}: loop_input must be 1..{n} on {lane.io.module}")
         _unique("lane id", [lane.id for lane in self.lanes])
         # IN and OUT may share a whole raise-and-lower portal; any other shared coil is refused
         portals = {

@@ -14,7 +14,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
   keluar dengan Good Received / Good Issue → logbook.
-- **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP, dan relay USB HID atau ESP32 WiFi untuk palang saja), sinkron ke pusat,
+- **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP, ESP32 WiFi dengan loop, dan relay USB HID untuk palang saja), sinkron ke pusat,
   dashboard.
 - **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
   Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
@@ -126,7 +126,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
-- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, atau relay USB HID / ESP32 WiFi untuk palang saja): diganti tombol simulasi di halaman
+- Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, ESP32 WiFi dengan loop, atau relay USB HID untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
 - Kamera wajah tampil sejak kendaraan datang sampai checklist, dengan hasil cek wajah di atasnya

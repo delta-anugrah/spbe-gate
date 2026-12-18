@@ -239,17 +239,20 @@ describe("who may do what", () => {
     expect(firstPage("AUDITOR", heldGrants({ logbook: "VIEW" }, new Set(["logbook"])))).toBe("/");
   });
 
-  it("opens only the login and the framework's own files without a session", () => {
+  it("opens only the login, the framework's own files and the ESP32's loop push without a session", () => {
     expect(
       [
         "/login",
         "/api/auth/login",
+        "/api/devices/loop",
         "/_next/static/chunk.js",
         "/manifest.webmanifest",
         "/icons/icon-192.png",
       ].every(isPublic),
     ).toBe(true);
-    expect(["/gate", "/api/vehicles", "/api/auth/me"].some(isPublic)).toBe(false);
+    expect(["/gate", "/api/vehicles", "/api/auth/me", "/api/devices/other"].some(isPublic)).toBe(
+      false,
+    );
   });
 });
 

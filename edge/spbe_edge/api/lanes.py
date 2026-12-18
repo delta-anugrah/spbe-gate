@@ -103,7 +103,7 @@ def start_lanes(svc: Services) -> None:
     portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
-            loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
+            loop = has_loop(module, lane.io.loop_input)  # none: the tablet stays the loop
             svc.lanes[lane.id].loop_sensor = loop  # the tablet's Selesai shows only without it
             io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
             portals.setdefault((lane.io.module, tuple(lane.io.barrier_coils)), []).append(io)

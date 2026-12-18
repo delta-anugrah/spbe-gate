@@ -21,11 +21,18 @@ def build(mod: IoModuleConfig) -> Module | None:
     if mod.driver == "esp32_http":
         key = os.environ.get(mod.key_env) if mod.key_env else None
         if not key:  # the firmware may not check one yet (2026-12-16); never silently
-            log.warning("io module %s: esp32_http with no key, anyone on its WiFi opens it", mod.id)
-        return Esp32HttpRelay(mod.host, mod.port, key)
+            log.warning(
+                "io module %s: esp32_http with no key, anyone on its WiFi opens it and its loop "
+                "pushes are refused",
+                mod.id,
+            )
+        return Esp32HttpRelay(mod.host, mod.port, key, mod.loops)
     return None
 
 
-def has_loop(module: Module) -> bool:
-    """Only a Modbus module reads a loop; a relay board's lane keeps the tablet as its loop."""
+def has_loop(module: Module, loop_input: int) -> bool:
+    """A Modbus module reads a loop, an ESP32 board the loops wired to it; any other relay board's
+    lane keeps the tablet as its loop."""
+    if isinstance(module, Esp32HttpRelay):
+        return 1 <= loop_input <= module.loops
     return isinstance(module, ModbusTcpIoModule)

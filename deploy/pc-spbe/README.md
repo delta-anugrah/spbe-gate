@@ -314,6 +314,15 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    backs out before the barrier opened lowers nothing, so the other lane's truck is never under a falling barrier.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
 
+   **Loop detectors on the ESP32** (firmware with `GET /loop`, 2026-12-18): add `loops: <how many>` to the module
+   (`- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0, key_env: SPBE_RELAY_KEY, loops: 2 }`)
+   and give each lane the ESP32's loop number as `loop_input` (1 or 2, as wired). The lane then reads its loop: the
+   tablet's Kendaraan datang / lewat give way to it, and a barrier never lowers while the loop is occupied or the ESP32
+   does not answer. The edge asks `GET /loop` at most every 5 s; the ESP32 pushes each change to
+   `http://<PC>:8010/api/devices/loop` (its `SERVER_URL`, or its /settings page) with the same `X-Key`, so the key is
+   required here. The PC must keep that address: on the PC's own hotspot it is 10.42.0.1. Open port 8010 in the
+   firewall for the hotspot if one is on.
+
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays

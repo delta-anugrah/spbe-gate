@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · edge+web · Loop detector dari ESP32 (branch feat/esp32-loop)
+
+**1. Result**
+
+- Relay ESP32 sekarang juga membaca loop: modul `esp32_http` dengan `loops: n`, lajur memakai nomor loop ESP32 sebagai `loop_input`. Edge membaca `GET /loop` paling lama tiap 5 s; ESP32 tidak menjawab = loop tidak terbaca, palang tidak diturunkan.
+- Endpoint `POST /api/devices/loop` `{loop, detected}` untuk kiriman perubahan loop dari ESP32, dibuka tanpa login web, dicek dengan `X-Key` ESP32 itu sendiri; kiriman dobel atau hilang aman.
+- Disepakati langsung dengan sesi firmware ESP32: URL event `http://10.42.0.1:8010/api/devices/loop`, 2 loop (GPIO 33, 13), relay 1 naik kiri, 2 turun kiri, 3 naik kanan, 4 turun kanan, pulse 500 ms.
+- Docs: SPEC-EDGE §3.4 dan §7, SPEC config, README deploy (bagian ESP32), STATUS, OPEN_QUESTIONS #27.
+
+**2. Tests**
+
+| Check                | Result                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| edge: ruff, mypy     | pass; mypy ioctl di `edge/spbe_edge/devices/io_usb.py` hanya di Windows                                            |
+| edge: pytest         | pass: 787; gagal bawaan Windows `test_spbe_gate_cli` (kutip di nama file), `test_voice` lolos saat diulang sendiri |
+| `vitest` access.test | pass: 20                                                                                                           |
+| uji di jaringan gate | not run: laptop dev tidak tersambung ke SPBE-GATE-NT                                                               |
+
+**3. Needed from you**
+
+- [ ] Isi lajur untuk loop 1 dan loop 2 (OQ #27), dan pastikan hotspot SPBE-GATE-NT dinyalakan PC SPBE.
+- [ ] Uji di PC SPBE: `loops: 2` di config, `SPBE_RELAY_KEY` di edge.env, lalu lewatkan kendaraan di atas loop.
+
+**4. Next**
+
+- Uji end-to-end di jaringan gate bersama sesi firmware ESP32.
+
 ## 2026-12-18 · web · UI layout audit fixes (branch fix/ui-layout-audit)
 
 **1. Result**
