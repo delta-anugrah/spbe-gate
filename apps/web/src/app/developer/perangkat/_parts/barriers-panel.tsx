@@ -74,12 +74,7 @@ function portalLabel(t: BarriersT, lanes: string[], nth: number): string {
 
 function PortalName({ lanes, nth }: { lanes: string[]; nth: number }) {
   const t = useTranslations("barriers");
-  return (
-    <>
-      <strong>{portalLabel(t, lanes, nth)}</strong>
-      <div className="muted">{lanes.join(", ")}</div>
-    </>
-  );
+  return <strong>{portalLabel(t, lanes, nth)}</strong>;
 }
 
 interface RowProps {
@@ -92,9 +87,10 @@ interface RowProps {
 /** A lane's (or a shared portal's) relays, whether its module answers, and its buttons (none to click on a sim module). */
 function BarrierRow({ r, nth, busy, onMove }: RowProps) {
   const t = useTranslations("barriers");
-  const actions = (r.coils[1] === undefined ? ONE : TWO).filter(
-    (a) => a.move === "open" || r.close_coils.length > 0,
-  );
+  const actions = r.coils[1] === undefined ? ONE : TWO;
+  // every button shows; one without its relay (a lowering relay not set in io.close_coils) is greyed out
+  const noRelay = (a: Action) =>
+    a.move === "close" && r.close_coils[a.which === "right" ? 1 : 0] === undefined;
   return (
     <tr>
       <td>
@@ -111,7 +107,9 @@ function BarrierRow({ r, nth, busy, onMove }: RowProps) {
         {actions.map((a) => (
           <button
             key={key(r.lane, a)}
-            disabled={r.driver === "sim" || busy !== null}
+            className={a.move === "open" ? "primary" : undefined}
+            disabled={r.driver === "sim" || busy !== null || noRelay(a)}
+            title={noRelay(a) ? t("noCloseRelay") : undefined}
             onClick={() => void onMove(r, a)}
           >
             {busy === key(r.lane, a) ? t(a.move === "open" ? "opening" : "closing") : t(a.label)}

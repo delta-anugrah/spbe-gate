@@ -307,7 +307,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
 - **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
-  (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)", lajur lain "Palang 1", "Palang 2" menurut urutan config dengan kode lajur di bawahnya; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol
+  (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)", lajur lain "Palang 1", "Palang 2" menurut urutan config, tanpa kode lajur; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol
   Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
   POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
   Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
@@ -342,8 +342,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   dirapikan jadi `XXXX-XXXX-XXXX`, 12 huruf/angka, sama dengan kode yang dibuat halaman Bengkel di bpt), tombol **Foto QR** (kamera
   tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
   polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
-  lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke tim nexio."
-  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi tim nexio." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
+  lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke Tim Perta Solusi Energi."
+  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi Tim Perta Solusi Energi." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
 - Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
   (tersembunyi, 4-8 angka, hanya dari terminal) lalu membuat `DEV-001` (atau kode berikutnya) dan mencatat `DEVELOPER_CREATED`
   di `audit_akses` (`by` kosong, `via: setup`). Bila sudah ada Developer aktif: "Developer sudah ada. Tambah Developer berikutnya
