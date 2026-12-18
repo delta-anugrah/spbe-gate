@@ -17,6 +17,7 @@ import { useMe } from "@/lib/use-switches";
 
 import { PageNav } from "./page-nav";
 import { PertaPasMark } from "./perta-pas-mark";
+import { PullData } from "./pull-data";
 import { DeviceStatuses, StaffMenu, StatusRow, useHealth } from "./status-row";
 import { ToTop } from "./to-top";
 import { type View, VIEWS } from "./views";
@@ -111,9 +112,10 @@ interface SidebarProps {
   onClose: () => void;
   staff: Me | null;
   health: Health | null | undefined;
+  onPulled: () => Promise<void>;
 }
 
-function Sidebar({ view, folded, onFold, onClose, staff, health }: SidebarProps) {
+function Sidebar({ view, folded, onFold, onClose, staff, health, onPulled }: SidebarProps) {
   const t = useTranslations("shell");
   const version = useVersion();
   return (
@@ -123,6 +125,7 @@ function Sidebar({ view, folded, onFold, onClose, staff, health }: SidebarProps)
       <div className="side-status">
         <DeviceStatuses health={health} />
       </div>
+      <PullData staff={staff} onPulled={onPulled} />
       <PageNav view={view} folded={folded} onClose={onClose} staff={staff} />
       <div className="sidebar-foot">
         <div className="drawer-staff">
@@ -222,7 +225,7 @@ export function Shell({
 }) {
   const [folded, onFold] = useFold();
   const staff = useMe(); // the proxy has already let only a signed-in staff in
-  const health = useHealth();
+  const [health, refreshHealth] = useHealth();
   const { open, toggle, close, button } = useMenu();
   return (
     <div className="app" data-menu={open ? "open" : undefined}>
@@ -233,6 +236,7 @@ export function Shell({
         onClose={close}
         staff={staff}
         health={health}
+        onPulled={refreshHealth}
       />
       <button type="button" className="scrim" tabIndex={-1} aria-hidden="true" onClick={close} />
       <div className="page">

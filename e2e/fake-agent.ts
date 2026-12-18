@@ -68,6 +68,9 @@ async function agentCall(req: IncomingMessage): Promise<Answer> {
   if (req.url === `${AGENT}/dokumen/cek` && req.method === "POST") {
     return [OK, { online: true, ada: false, di_spbe_ini: false, status: null, spbe_nama: null }];
   }
+  if (req.url === `${AGENT}/dokumen/tarik` && req.method === "POST") {
+    return [OK, { done: true, master: "ok" }]; // the sidebar's "Tarik data"
+  }
   if (state.down) return [SERVER_ERROR, {}];
   if (req.url === `${AGENT}/status`) return status();
   if (req.url === `${AGENT}/activation` && req.method === "POST") {

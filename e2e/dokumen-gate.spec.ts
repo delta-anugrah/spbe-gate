@@ -146,6 +146,12 @@ test("an unknown number makes a manual LO with a reason, the barrier opens, and 
 
   await page.goto("/dokumen");
   await hydrated(page);
+  // "Tarik data" sits under the sidebar's lights, no longer on Dokumen, and names what came down
+  await expect(page.locator("main").getByRole("button", { name: TEXT.shell.pullData })).toHaveCount(
+    0,
+  );
+  await page.locator(".sidebar").getByRole("button", { name: TEXT.shell.pullData }).click();
+  await seeSuccess(page, TEXT.shell.pulled.ok);
   // the row is compact; a tap on it opens the detail with who and why, and the actions
   await page
     .getByRole("row", { name: new RegExp(number) })

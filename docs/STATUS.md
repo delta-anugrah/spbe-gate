@@ -284,13 +284,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
 - Nomor yang diketik dicek ke cloud lewat agen-lokasi (maks 3,5 detik); langsung dianggap offline, disimpan "Belum dicek cloud" tanpa menunggu, bila agen-lokasi yang sudah aktivasi belum lapor ke cloud dalam 150 s, atau 60 s setelah cek yang tidak menemukan cloud (agen mati atau belum aktivasi tetap ditanya, jawabannya langsung gagal) (`quickCek`, `apps/web/src/server/cloud.ts`, 2026-12-18).
 - Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
-- Tombol "Tarik sekarang" (di samping "Data dokumen terakhir diperbarui") menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat; agen menjawab `{done, master}`, web hanya membaca `done`); daftar dan jamnya dibaca ulang sendiri tiap 5 detik (2026-12-16).
+- Tombol "Tarik data" di sidebar, di bawah lampu Cloud (2026-12-18; dulu "Tarik sekarang" di halaman Dokumen, `apps/web/src/components/pull-data.tsx`), menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat, jadi tombolnya hanya tampil bagi yang boleh membuka Dokumen dan selama saklar `doc_check` nyala; agen menjawab `{done, master}`, pesan sukses menyebut dokumen dan hasil master `ok`/`unsupported`/`failed`; 409/429 tampil teks agen). Sesudahnya lampu dibaca ulang ("tarik terakhir"); sidebar dilipat: tinggal ikonnya. Halaman Dokumen tinggal menampilkan "Data dokumen terakhir diperbarui"; daftar dan jamnya dibaca ulang sendiri tiap 5 detik, halaman lain membaca datanya saat dibuka.
 
 ### Login petugas
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Gate keeper pertama
   (SPV-001, kode lamanya) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada Gate Keeper aktif.
-- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull),
+- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull, tombol "Tarik data" di sidebar),
   Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper (sejak migrasi 0022): semua kecuali menu Developer, Dokumen hanya lihat
   (+ buat manual); Gate (alat asli) dan Proses tertutup selama saklarnya mati. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.

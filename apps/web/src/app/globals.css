@@ -349,6 +349,21 @@ html[data-sidebar="folded"] {
   background: var(--bad-bg);
   color: var(--bad);
 }
+/* "Tarik data" under the lights: documents and masters from the cloud now */
+.sidebar .pull-data {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 0.85rem;
+}
+.sidebar .pull-data svg {
+  width: 20px;
+  height: 20px;
+}
 .status-ago {
   margin-left: auto;
   font-weight: 600;
@@ -440,7 +455,13 @@ html[data-sidebar="folded"] {
     justify-content: center;
     padding: 0;
   }
-  html[data-sidebar="folded"] .nav-name {
+  /* the lights hide, "Tarik data" stays as its icon: Dokumen no longer has the button */
+  html[data-sidebar="folded"] .sidebar .pull-data {
+    justify-content: center;
+    padding: 0;
+  }
+  html[data-sidebar="folded"] .nav-name,
+  html[data-sidebar="folded"] .pull-name {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -3579,14 +3600,8 @@ th[aria-sort="descending"] .sort-icon .down {
   color: var(--muted);
 }
 
-/* Dokumen: when the documents last came down, and "Tarik sekarang" beside it */
+/* Dokumen: when the documents last came down (the sidebar's "Tarik data" pulls now) */
 .pulled-at {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.pulled-at p {
   margin: 0;
 }
 

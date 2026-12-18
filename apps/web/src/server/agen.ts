@@ -177,12 +177,15 @@ export async function agenGi(body: object, timeoutMs: number): Promise<GiAnswer>
 }
 
 const PULL_TIMEOUT_MS = 20_000; // the agent waits up to 15 s for its round to finish
-const pulledIn = z.object({ done: z.boolean() });
+const pulledIn = z.object({
+  done: z.boolean(),
+  // the masters' last round (companies, vehicles, crews, tags); an older agent sends none
+  master: z.enum(["ok", "unsupported", "failed"]).nullable().optional(),
+});
+export type Pulled = z.output<typeof pulledIn>;
 
-/** The tablet's "Tarik sekarang": the agent pulls SPA/LO from the cloud now; `done` false while that round still runs. Its 409/429 text goes to the person. */
-export async function agenTarikDokumen(
-  timeoutMs: number = PULL_TIMEOUT_MS,
-): Promise<{ done: boolean }> {
+/** The sidebar's "Tarik data": the agent pulls SPA/LO and the masters from the cloud now; `done` false while that round still runs. Its 409/429 text goes to the person. */
+export async function agenTarikDokumen(timeoutMs: number = PULL_TIMEOUT_MS): Promise<Pulled> {
   const { status, json } = await ask("/dokumen/tarik", { method: "POST" }, timeoutMs);
   if (status === HTTP.OK) return expectShape(pulledIn, json);
   if (status === HTTP.CONFLICT || status === HTTP.TOO_MANY) {

@@ -290,6 +290,13 @@ describe("agenTarikDokumen", () => {
     ]);
   });
 
+  it("passes the masters' outcome on", async () => {
+    handler = (_req, res) => send(res, HTTP.OK, { done: true, master: "failed" });
+    expect(await agenTarikDokumen()).toEqual({ done: true, master: "failed" });
+    handler = (_req, res) => send(res, HTTP.OK, { done: false, master: null });
+    expect(await agenTarikDokumen()).toEqual({ done: false, master: null });
+  });
+
   it.each([HTTP.CONFLICT, HTTP.TOO_MANY])("passes the agent's %s text on", async (status) => {
     handler = (_req, res) => send(res, status, { message: "Baru saja ditarik." });
     const problem = await failure(agenTarikDokumen());
@@ -303,6 +310,7 @@ describe("agenTarikDokumen", () => {
   it.each([
     ["a 500", 500, {}],
     ["an answer outside the contract", HTTP.OK, { done: "ya" }],
+    ["an unknown masters' outcome", HTTP.OK, { done: true, master: "maybe" }],
     ["a 429 without its text", HTTP.TOO_MANY, {}],
   ])("is AGEN_DOWN on %s", async (_name, status, json) => {
     handler = (_req, res) => send(res, status, json);
