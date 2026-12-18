@@ -108,8 +108,17 @@ describe("faceShown and identifying", () => {
 });
 
 describe("toneOf", () => {
-  const lane = { ...FULL, doc_check: false, direction: "IN" as const, hold: null };
+  const lane = { ...FULL, doc_check: false, direction: "IN" as const, hold: null, flags: [] };
   const crew = { code: "AMT-008", name: "ABEL" };
+
+  it("reds the document step passed through a failed SPA/LO check, ticks it otherwise", () => {
+    const doc = { ...lane, doc_check: true, state: "CHECKLIST" as const, crew };
+    expect(toneOf({ ...doc, flags: ["DOC_USED", "OVERRIDE"] }, 1)).toBe("stop");
+    expect(toneOf({ ...doc, flags: ["DOC_NOT_FOUND"] }, 1)).toBe("stop"); // warn mode: flagged only
+    expect(toneOf({ ...doc, flags: ["KIR_EXPIRED", "OVERRIDE"] }, 1)).toBe("done");
+    expect(toneOf({ ...doc, flags: [] }, 1)).toBe("done");
+    expect(toneOf({ ...doc, flags: ["DOC_USED", "OVERRIDE"] }, 2)).toBe("done"); // the face step
+  });
 
   it("ticks the face step only when the face matched a crew", () => {
     expect(toneOf({ ...lane, state: "CHECKLIST", crew }, 1)).toBe("done");

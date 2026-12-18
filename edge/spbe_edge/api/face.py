@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
-from spbe_edge.config import CameraConfig, FaceConfig
+from spbe_edge.config import CameraConfig, FaceConfig, PreviewConfig
 from spbe_edge.db.models import Company, Crew, FaceTemplate
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
@@ -503,19 +503,20 @@ def mjpeg(
     engine: FaceEngine,
     cfg: FaceConfig,
     on_seen: Callable[[FaceSeen], None] | None = None,
-    fps: float = stream.FPS,
+    sent: PreviewConfig = stream.PREVIEW,
 ) -> AsyncIterator[bytes]:
-    """Live preview, nothing drawn over it. With on_seen each frame's face goes there, for the
-    tablet to draw itself (GET /cameras/{lane}/face); without, frames are not analysed at all."""
+    """Live preview, nothing drawn over it, sent as `sent` says. With on_seen each frame's face
+    goes there, for the tablet to draw itself (GET /cameras/{lane}/face); without, frames are not
+    analysed at all."""
     if on_seen is None:
-        return stream.mjpeg(source, lambda _img: None, lambda img, _none: img, fps)
+        return stream.mjpeg(source, lambda _img: None, lambda img, _none: img, sent)
 
     def hand_over(img: Image, a: FrameAnalysis) -> Image:
         on_seen(preview.seen(img, a, cfg))
         return img
 
     analyze = partial(analyze_frame, candidates={}, cfg=cfg, engine=engine)
-    return stream.mjpeg(source, analyze, hand_over, fps)
+    return stream.mjpeg(source, analyze, hand_over, sent)
 
 
 @router.get("/cameras/{lane}/face.mjpg")
@@ -526,7 +527,8 @@ async def face_preview(lane: str, svc: Svc, plain: bool = False) -> StreamingRes
     def keep(face: FaceSeen) -> None:
         svc.seen[lane] = (time.monotonic(), face)
 
-    frames = mjpeg(svc.cameras.get(camera), svc.face, svc.cfg.face, None if plain else keep)
+    source, cfg = svc.cameras.get(camera), svc.cfg
+    frames = mjpeg(source, svc.face, cfg.face, None if plain else keep, cfg.preview)
     return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)
 
 

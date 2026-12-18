@@ -20,6 +20,7 @@ from spbe_edge.orchestrator.lane_in import (
     Say,
     State,
     Transition,
+    TypedDoc,
     VehicleRef,
 )
 
@@ -303,6 +304,31 @@ def test_a_typo_is_typed_again_from_the_hold() -> None:
     assert (g.state, g.hold, g.document, g.flags) == (State.FACE_CHECK, None, SPA, [])
 
 
+def test_a_failed_typed_number_is_shown_but_never_bound() -> None:
+    g = lane(face_required=False)
+    identified(g)
+    g.documents(at(1))
+    g.number(at(2), None, ("SPA", "SPA-2026-999"))  # DOC_NOT_FOUND: only what was typed
+    assert g.typed_document == TypedDoc("SPA", "SPA-2026-999", "DOC_NOT_FOUND")
+    g.number(at(3), replace(SPA, status="IN_USE"))  # without `typed`: the document's own
+    assert g.typed_document == TypedDoc("SPA", SPA.number, "DOC_USED")
+
+    g.override(at(4), "allow", "SPA dipakai truk lain, dicek kantor")
+    opening = g.checklist(at(5), apd_ok=True, seal_ok=True, qty_ok=None)
+
+    assert OpenGate("RECEIVING", SKID, None, None, ("DOC_USED", "OVERRIDE")) in opening
+    assert (g.document, g.typed_document) == (None, TypedDoc("SPA", SPA.number, "DOC_USED"))
+    g.leave(at(9))
+    assert g.typed_document is None  # reset with the attempt
+
+    g2 = lane()
+    identified(g2)
+    g2.documents(at(1))
+    g2.number(at(2), None, ("SPA", "SPA-TYPO"))
+    g2.number(at(3), SPA, ("SPA", SPA.number))  # retyped right: bound, the failed one gone
+    assert (g2.document, g2.typed_document) == (SPA, None)
+
+
 def test_a_document_taken_meanwhile_holds_the_gate_and_can_be_retyped() -> None:
     g = lane(face_required=False)
     identified(g)
@@ -314,6 +340,7 @@ def test_a_document_taken_meanwhile_holds_the_gate_and_can_be_retyped() -> None:
     assert g.recheck_document(at(5), SPA) == []  # still fine: nothing to do
     g.recheck_document(at(5), replace(SPA, status="IN_USE"))
     assert (g.state, g.hold, g.document, g.resume) == (State.HOLD, "DOC_USED", None, State.OPENING)
+    assert g.typed_document == TypedDoc("SPA", SPA.number, "DOC_USED")  # unbound, still shown
     other = replace(SPA, id=uuid.uuid4(), number="SPA-2026-000999")
     retyped = g.number(at(6), other)  # another SPA of its own goes straight to the gate
 

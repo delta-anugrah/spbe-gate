@@ -216,7 +216,7 @@ async def preview(source: str, svc: Svc) -> StreamingResponse:
         cfg=svc.cfg.anpr,
     )
     # a clean live view: the analysis only feeds the capture beside it (drawn there)
-    frames = stream.mjpeg(camera, find, lambda img, _found: img)
+    frames = stream.mjpeg(camera, find, lambda img, _found: img, svc.cfg.preview)
     return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)
 
 

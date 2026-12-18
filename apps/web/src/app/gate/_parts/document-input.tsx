@@ -103,7 +103,9 @@ function NumberFields(props: {
 export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
   const me = useMe();
-  const [type, setType] = useState<DocType>(lane.vehicle?.type === "SKID_TANK" ? "SPA" : "LO");
+  // the vehicle's own type (a skid tank takes only an SPA), LO before it is known, until the gate keeper picks one
+  const [picked, setType] = useState<DocType | null>(null);
+  const type = picked ?? (lane.vehicle?.type === "SKID_TANK" ? "SPA" : "LO");
   const [number, setNumber] = useState("");
   const [manual, setManual] = useState(false);
   const [hint, setHint] = useState<NoticeText>(null);

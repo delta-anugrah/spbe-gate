@@ -18,7 +18,9 @@ QUEUE_MAX = 24  # full: the oldest clip drops
 STALE_S = 20.0  # a clip queued longer than this is about a moment already gone
 PLAY_TIMEOUT_S = 10.0  # each clip is 2-3 s; a hung aplay is killed
 KILL_WAIT_S = 2.0  # a killed aplay that still does not exit is left to the OS
+GAP_S = 0.2  # silence between two clips: trimmed tight, back to back they ran together
 LOG_EVERY_S = 60.0
+SPELL = "eja_"  # a spelled plate repeats letters ('B 1123'): never dropped as a duplicate
 log = logging.getLogger(__name__)
 
 
@@ -34,11 +36,13 @@ class GateSpeaker:
         if self._cfg.driver == "off":
             self._warn("speaker off in config but audio_output=gate/both: %s not played", clip)
             return
+        if not clip.startswith(SPELL) and any(c == clip for c, _ in self._queue):
+            return  # already waiting: saying it twice only makes the queue lag
         self._queue.append((clip, self._now()))
         self._ready.set()
 
     async def run(self) -> None:
-        """Play what `say` queued, oldest first, until cancelled."""
+        """Play what `say` queued, oldest first, each to its end, until cancelled."""
         while True:
             await self._ready.wait()
             self._ready.clear()
@@ -50,6 +54,8 @@ class GateSpeaker:
                     await self._play(clip)
                 except Exception as e:  # the next clip may still play: nothing stops here
                     self._failed(clip, e)
+                if self._queue:
+                    await asyncio.sleep(GAP_S)
 
     async def _play(self, clip: str) -> None:
         if self._cfg.driver == "sim":

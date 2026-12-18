@@ -76,6 +76,15 @@ class DocRef:
     conflict: bool = False  # the cloud and this gate each made one with this number
 
 
+@dataclass(frozen=True)
+class TypedDoc:
+    """A number the gate keeper typed that failed the check: shown on the lane, never bound."""
+
+    type: str
+    number: str
+    code: str  # the DOC_* problem
+
+
 def _said_identity(
     tag_ok: bool, plate_ok: bool | None, unregistered: bool = False
 ) -> list["Effect"]:
@@ -264,6 +273,7 @@ class LaneIn:
     plate_vehicle: VehicleRef | None = None
     vehicle: VehicleRef | None = None
     document: DocRef | None = None
+    typed_document: TypedDoc | None = None  # the last typed number that failed, while unbound
     crew: CrewRef | None = None
     face_result: FaceResult | None = None
     hold: str | None = None
@@ -354,9 +364,12 @@ class LaneIn:
             return self._stop(now, "KIR_EXPIRED", State.DOC_CHECK)  # allowed: flagged, look again
         return [] if self.rules.doc_check else self._go(now, self._after_doc())
 
-    def number(self, now: datetime, doc: DocRef | None) -> list[Effect]:
-        """The document the typed number names (None: no live one). The first check that fails
-        holds the lane (the gate keeper may allow it, with a reason); a good one is bound."""
+    def number(
+        self, now: datetime, doc: DocRef | None, typed: tuple[str, str] | None = None
+    ) -> list[Effect]:
+        """The document the typed number names (None: no live one); `typed`: the (type, number)
+        as typed. The first check that fails holds the lane (the gate keeper may allow it, with a
+        reason) and is kept in `typed_document`; a good one is bound."""
         v = self.vehicle
         if not self.awaiting_number() or v is None:
             return []
@@ -364,8 +377,10 @@ class LaneIn:
         target = self.resume if self.state is State.HOLD and self.resume else self._after_doc()
         self.hold = self.resume = None
         if (code := _doc_problem(doc, v, now)) is not None:
+            shown = typed or ((doc.type, doc.number) if doc else None)
+            self.typed_document = TypedDoc(*shown, code) if shown else None
             return [Say("dokumen_tidak_valid"), *self._stop(now, code, target)]
-        self.document = doc
+        self.document, self.typed_document = doc, None
         return [Say("dokumen_valid"), *self._go(now, target)]
 
     def awaiting_number(self) -> bool:
@@ -384,6 +399,7 @@ class LaneIn:
             return []
         if (code := _doc_problem(fresh, v, now)) is None:
             return []
+        self.typed_document = TypedDoc(self.document.type, self.document.number, code)
         self.document = None
         return [Say("dokumen_tidak_valid"), *self._stop(now, code, State.OPENING)]
 
@@ -631,6 +647,7 @@ class LaneIn:
         self.rfid_epc = self.plate_text = None
         self.rfid_vehicle = self.plate_vehicle = self.vehicle = None
         self.document, self.crew, self.face_result = None, None, None
+        self.typed_document = None
         self.hold = self.resume = self.outcome = None
         self.flags = []
         self.typed_by = None

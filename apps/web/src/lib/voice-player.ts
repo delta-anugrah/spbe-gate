@@ -1,3 +1,10 @@
+const SLOW = 75;
+export const DEFAULT_SPEED = 85; // the edge's default too
+export const NORMAL_SPEED = 100;
+/** The tablet's clip playback speeds in percent (Setelan Gate, edge migration 0023). */
+export const VOICE_SPEEDS = [SLOW, DEFAULT_SPEED, NORMAL_SPEED] as const;
+export type VoiceSpeed = (typeof VOICE_SPEEDS)[number];
+
 /** The gate's voice clips (apps/web/public/suara): the only names a URL is ever built from. */
 export const VOICE_CLIPS = [
   "rfid_valid",
@@ -25,9 +32,11 @@ export const SPELL_CLIPS = [
 
 const ALL = [...VOICE_CLIPS, ...SPELL_CLIPS];
 const KNOWN: ReadonlySet<string> = new Set(ALL);
+const SPELLED: ReadonlySet<string> = new Set(SPELL_CLIPS);
 const STALE_MS = 20_000; // a clip queued longer is no news any more (a fast visit queues ~9 clips)
 const MAX_QUEUE = 24; // a spelled plate alone is up to 11 short clips
 const MAX_CLIP_MS = 10_000; // a clip whose end never comes does not hold the queue
+const GAP_MS = 200; // silence between two clips: the clips are trimmed tight, back to back they ran together
 
 /** The part of HTMLAudioElement the player uses (a fake in the tests). */
 export type AudioLike = {
@@ -37,15 +46,18 @@ export type AudioLike = {
   removeAttribute(name: string): void;
   currentTime: number;
   preload: string;
+  playbackRate: number;
+  preservesPitch: boolean;
   onended: ((ev: never) => unknown) | null; // never: the player sets them and reads no event
   onerror: ((ev: never) => unknown) | null;
 };
 
-/** The lane snapshot's voice fields: its last events (seq increasing per lane and edge process), the edge process's id, where they play (missing: tablet). */
+/** The lane snapshot's voice fields: its last events (seq increasing per lane and edge process), the edge process's id, where they play (missing: tablet), the playback speed in percent (missing: 100). */
 export type LaneVoice = {
   voice?: VoiceEvent[];
   voice_epoch?: string;
   audio_output?: "tablet" | "gate" | "both";
+  voice_speed?: number;
 };
 
 export type VoiceSnapshot = LaneVoice & { lane: string };
@@ -70,9 +82,10 @@ type Deps = {
   now: () => number;
   onLocked: (locked: boolean) => void;
   report: (error: unknown) => void; // a clip that failed for another reason than autoplay, once per player
+  gapMs?: number; // the tests' 0 plays the next clip at once
 };
 
-/** Plays each lane voice event once, one clip at a time; events already there when a lane is first seen never play. */
+/** Plays each lane voice event once, one clip to its end before the next; events already there when a lane is first seen never play. */
 export class VoicePlayer {
   private readonly audio = new Map<string, AudioLike>();
   private lane: string | null = null;
@@ -83,6 +96,8 @@ export class VoicePlayer {
   private current: AudioLike | null = null;
   private playToken = 0; // only the newest play attempt's handlers act
   private watchdog: ReturnType<typeof setTimeout> | null = null;
+  private gap: ReturnType<typeof setTimeout> | null = null;
+  private rate = 1;
   private locked = false;
   private warned = false;
   private disposed = false;
@@ -103,6 +118,8 @@ export class VoicePlayer {
     const events = list.filter(isEvent);
     const top = Math.max(-Infinity, ...events.map((e) => e.seq));
     const epoch = typeof snapshot.voice_epoch === "string" ? snapshot.voice_epoch : undefined;
+    const speed = snapshot.voice_speed ?? NORMAL_SPEED; // an edge from before 0023: as before
+    this.rate = (VOICE_SPEEDS as readonly number[]).includes(speed) ? speed / NORMAL_SPEED : 1;
     if (snapshot.lane !== this.lane) {
       this.lane = snapshot.lane;
       this.lastSeq = top;
@@ -136,7 +153,12 @@ export class VoicePlayer {
   }
 
   private enqueue(clips: string[]): void {
-    for (const clip of clips) if (KNOWN.has(clip)) this.queue.push({ clip, at: this.deps.now() });
+    for (const clip of clips) {
+      if (!KNOWN.has(clip)) continue;
+      // already waiting: saying it twice only makes the queue lag (a spelled plate repeats letters)
+      if (!SPELLED.has(clip) && this.queue.some((q) => q.clip === clip)) continue;
+      this.queue.push({ clip, at: this.deps.now() });
+    }
     if (this.queue.length > MAX_QUEUE) this.queue.splice(0, this.queue.length - MAX_QUEUE);
     this.next();
   }
@@ -151,6 +173,7 @@ export class VoicePlayer {
     this.disposed = true;
     this.queue = [];
     this.stopWatchdog();
+    if (this.gap) clearTimeout(this.gap);
     for (const a of this.audio.values()) {
       unhook(a);
       a.pause();
@@ -162,7 +185,7 @@ export class VoicePlayer {
   }
 
   private next(): void {
-    if (this.current || this.locked || this.disposed) return;
+    if (this.current || this.gap || this.locked || this.disposed) return;
     let item = this.queue.shift();
     while (item && this.deps.now() - item.at > STALE_MS) item = this.queue.shift();
     if (!item) return;
@@ -172,6 +195,8 @@ export class VoicePlayer {
     this.current = a;
     const token = ++this.playToken;
     a.currentTime = 0;
+    a.preservesPitch = true; // slower, not deeper
+    a.playbackRate = this.rate;
     a.onended = () => this.done(token);
     a.onerror = () => this.done(token);
     this.watchdog = setTimeout(() => this.done(token), MAX_CLIP_MS);
@@ -199,7 +224,15 @@ export class VoicePlayer {
     a.pause(); // the watchdog's case: no two clips at once
     this.current = null;
     this.stopWatchdog();
-    this.next();
+    const gapMs = this.deps.gapMs ?? GAP_MS;
+    if (gapMs === 0 || this.queue.length === 0) {
+      this.next();
+      return;
+    }
+    this.gap = setTimeout(() => {
+      this.gap = null;
+      this.next();
+    }, gapMs);
   }
 
   private stopWatchdog(): void {

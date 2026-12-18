@@ -90,6 +90,7 @@ from spbe_edge.topics import (
     LaneInside,
     LaneSnapshot,
     LaneStep,
+    LaneTypedDocument,
     LaneVehicle,
     LaneVoice,
     LoopState,
@@ -164,6 +165,7 @@ class LaneController:
         self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
         self.speaker = speaker
         self.audio_output: AudioOutput = "tablet"
+        self.voice_speed = 85
         self.loop_sensor = False  # set by start_lanes when the lane's IO module reads a loop
         # Setelan Gate's voice switches; none read yet: on, but the plate spelling (no row: off)
         self._voice_on: dict[str, bool] = {"voice_plate_spell": False}
@@ -307,7 +309,10 @@ class LaneController:
             }
 
         try:
-            await self.act(lambda m, now: m.number(now, found[0]), check, save, again=RETRY_DOC)
+            typed = (type_, number)
+            await self.act(
+                lambda m, now: m.number(now, found[0], typed), check, save, again=RETRY_DOC
+            )
         finally:
             self._typed = None
 
@@ -681,6 +686,7 @@ class LaneController:
         m.facility_ready = await repo.facility_ready(s)
         self._voice_on = {k: v for k, v in on.items() if k.startswith("voice_")}
         self.audio_output = cast(AudioOutput, await repo.audio_output(s))
+        self.voice_speed = await repo.voice_speed(s)
         self._switches_at = self.clock.now()
 
     async def _idle_switches(self) -> None:
@@ -885,6 +891,9 @@ class LaneController:
             document=LaneDocument(type=d.type, number=d.number, qty=d.qty, uom=d.uom)
             if d
             else None,
+            typed_document=LaneTypedDocument(type=t.type, number=t.number, code=t.code)
+            if (t := m.typed_document)
+            else None,
             crew=LaneCrew(code=c.code, name=c.name) if c else None,
             face=LaneFace(reason=f.reason, score=f.score, live=f.live) if f else None,
             hold=m.hold,
@@ -903,6 +912,7 @@ class LaneController:
             voice=list(self._voice),
             voice_epoch=VOICE_EPOCH,
             audio_output=self.audio_output,
+            voice_speed=self.voice_speed,
             sop=_sop_on(m),
             manager_hold=m.rules.manager_hold,
             facility_ready=m.facility_ready,

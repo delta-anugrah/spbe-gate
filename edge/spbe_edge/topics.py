@@ -91,6 +91,14 @@ class LaneDocument(_Payload):
     uom: str
 
 
+class LaneTypedDocument(_Payload):
+    """A typed SPA / LO number that failed the check (`code`: DOC_*); never the visit's document."""
+
+    type: str
+    number: str
+    code: str
+
+
 class LaneCrew(_Payload):
     code: str
     name: str
@@ -142,6 +150,7 @@ class LaneSnapshot(_Payload):
     rfid_epc: str | None
     plate: str | None  # read by the ANPR or typed
     document: LaneDocument | None
+    typed_document: LaneTypedDocument | None = None  # shown while `document` is empty
     crew: LaneCrew | None
     face: LaneFace | None
     hold: str | None
@@ -161,6 +170,7 @@ class LaneSnapshot(_Payload):
     voice: list[LaneVoice] = []  # the last VOICE_KEPT clips, oldest first
     voice_epoch: str  # uuid4 hex per edge process, all lanes; changed: the tablet resets its seq
     audio_output: AudioOutput = "tablet"  # where they play (Setelan Gate)
+    voice_speed: int = 85  # the tablet's playback speed in percent (Setelan Gate, migration 0023)
     sop: bool = False  # an SOP-OPS-002 switch is on: the tablet shows the checklist
     manager_hold: bool = False  # not offered since migration 0022: the gate keeper answers a HOLD
     facility_ready: bool = True  # the Manager's facility switch

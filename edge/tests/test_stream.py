@@ -7,6 +7,7 @@ import numpy as np
 from helpers import ListSource
 
 from spbe_edge.api import stream
+from spbe_edge.config import PreviewConfig
 from spbe_edge.devices.base import Image
 
 
@@ -25,7 +26,7 @@ async def test_a_frame_that_did_not_change_is_analysed_once() -> None:  # e.g. a
 
     still = ListSource([np.zeros((48, 64, 3), np.uint8)])  # one frame, one timestamp
     parts = 0
-    async for _ in stream.mjpeg(still, detect, lambda img, _found: img, 100):
+    async for _ in stream.mjpeg(still, detect, lambda img, _found: img, fps=100):
         parts += 1
         if parts == 20:
             break
@@ -46,7 +47,9 @@ async def test_video_keeps_its_frame_rate_while_a_slow_detector_runs() -> None:
 
     parts: list[bytes] = []
     start = time.monotonic()
-    async for part in stream.mjpeg(ListSource([np.zeros((48, 64, 3), np.uint8)]), detect, draw, 50):
+    async for part in stream.mjpeg(
+        ListSource([np.zeros((48, 64, 3), np.uint8)]), detect, draw, fps=50
+    ):
         parts.append(part)
         if time.monotonic() - start > 0.6:
             break
@@ -54,3 +57,19 @@ async def test_video_keeps_its_frame_rate_while_a_slow_detector_runs() -> None:
     assert len(parts) >= 10  # one frame per detection before: 2 in 0.6 s
     assert len(detections) <= 3  # one detection at a time
     assert brightness(parts[0]) < 50 < 200 < brightness(parts[-1])  # boxes show once found
+
+
+async def test_preview_frames_are_shrunk_and_compressed_as_configured() -> None:
+    rng = np.random.default_rng(0)
+    big = np.asarray(rng.integers(0, 255, (720, 1280, 3)), np.uint8)  # a busy 720p frame
+
+    async def first(preview: PreviewConfig) -> bytes:
+        frames = stream.mjpeg(ListSource([big]), lambda _img: None, lambda img, _n: img, preview)
+        return (await anext(frames)).split(b"\r\n\r\n", 1)[1]
+
+    old = await first(PreviewConfig(fps=15, max_width=960, quality=80))  # before 2026-12-18
+    new = await first(PreviewConfig())
+    img = cv2.imdecode(np.frombuffer(new, np.uint8), cv2.IMREAD_COLOR)
+
+    assert img is not None and img.shape[1] == PreviewConfig().max_width
+    assert len(new) < len(old) / 2

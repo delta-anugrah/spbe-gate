@@ -5,18 +5,18 @@ import { useState } from "react";
 
 import { Select } from "@/components/inputs";
 import { type NoticeText, ok } from "@/components/notice";
-import { type AudioOutput, testClip } from "@/lib/audio-output";
+import { type AudioSettings, testClip } from "@/lib/audio-output";
 import { useSubmit } from "@/lib/use-submit";
 import { VOICE_CLIPS, type VoiceClip } from "@/lib/voice-player";
 
 interface ClipTestProps {
-  output: AudioOutput; // the one picked in the panel, saved or not
+  settings: AudioSettings; // the ones picked in the panel, saved or not
   onError: (e: unknown) => void;
   onNotice: (notice: NoticeText) => void;
 }
 
-/** "Tes suara": one voice clip, played where `output` says. */
-export function ClipTest({ output, onError, onNotice }: ClipTestProps) {
+/** "Tes suara": one voice clip, played where and as fast as `settings` say. */
+export function ClipTest({ settings, onError, onNotice }: ClipTestProps) {
   const t = useTranslations("gateSettingsPage");
   const [clip, setClip] = useState<VoiceClip>(VOICE_CLIPS[0]);
   const { saving, submit } = useSubmit(onError);
@@ -27,8 +27,8 @@ export function ClipTest({ output, onError, onNotice }: ClipTestProps) {
         e.preventDefault();
         onNotice(null); // the same failure again pops up again
         void submit(async () => {
-          await testClip(output, clip);
-          onNotice(ok(t(`audio.tested.${output}`)));
+          await testClip(settings, clip);
+          onNotice(ok(t(`audio.tested.${settings.output}`)));
         });
       }}
     >
