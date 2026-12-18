@@ -317,7 +317,7 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
-   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)".
+   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)"; any other lane is "Palang 1", "Palang 2" by its place in the config, its lane code below.
 
 ## Gate speaker (voice clips on the mini PC)
 

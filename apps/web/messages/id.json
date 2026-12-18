@@ -142,7 +142,7 @@
     "count": "{count} lajur",
     "empty": "Belum ada lajur di config edge.",
     "col": {
-      "lane": "Lajur",
+      "lane": "Palang",
       "relay": "Relay",
       "status": "Status"
     },
@@ -162,6 +162,7 @@
     "sim": "Simulasi",
     "raise": "Naik",
     "lower": "Turun",
+    "single": "Palang {n}",
     "shared": "Gate {n} (masuk & keluar)",
     "left_up": "Palang 1 naik",
     "left_down": "Palang 1 turun",
@@ -169,8 +170,8 @@
     "right_down": "Palang 2 turun",
     "opening": "Menaikkan...",
     "closing": "Menurunkan...",
-    "opened": "Palang {lane} dinaikkan.",
-    "closed": "Palang {lane} diturunkan."
+    "opened": "{name} dinaikkan.",
+    "closed": "{name} diturunkan."
   },
   "camera": {
     "camera": "Kamera",
