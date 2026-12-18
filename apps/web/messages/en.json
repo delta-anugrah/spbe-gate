@@ -48,6 +48,7 @@
     "down": "offline",
     "downWhich": "offline: {codes}",
     "someDown": "A device is offline, see the menu",
+    "someDownShort": "Device offline",
     "simulated": "simulated",
     "demo": "demo",
     "showPin": "Show PIN",
@@ -141,7 +142,7 @@
     "count": "{count} lanes",
     "empty": "No lanes in the edge config yet.",
     "col": {
-      "lane": "Lane",
+      "lane": "Barrier",
       "relay": "Relay",
       "status": "Status"
     },
@@ -161,6 +162,7 @@
     "sim": "Simulated",
     "raise": "Up",
     "lower": "Down",
+    "single": "Barrier {n}",
     "shared": "Gate {n} (in & out)",
     "left_up": "Barrier 1 up",
     "left_down": "Barrier 1 down",
@@ -168,8 +170,8 @@
     "right_down": "Barrier 2 down",
     "opening": "Raising...",
     "closing": "Lowering...",
-    "opened": "Barrier {lane} raised.",
-    "closed": "Barrier {lane} lowered."
+    "opened": "{name} raised.",
+    "closed": "{name} lowered."
   },
   "camera": {
     "camera": "Camera",
@@ -1170,6 +1172,7 @@
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
     "platePreview": "Plate camera",
+    "plateEmpty": "No plate picture yet",
     "faceCamera": "Face camera",
     "rescanFace": "Scan Face ID again",
     "rereadPlate": "Read the plate again",
@@ -1296,6 +1299,8 @@
     "readTag": "Read tag",
     "photo": "Truck photo (instead of the ANPR camera, simulated)",
     "photoAlt": "The chosen truck photo",
+    "pickPhoto": "Choose photo",
+    "noFile": "No file yet",
     "photoRead": "Read {plate} ({conf}%, {known})",
     "known": "registered",
     "unknown": "not registered",

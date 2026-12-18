@@ -346,6 +346,16 @@ html[data-sidebar="folded"] {
   color: var(--muted);
   font-size: 0.72rem;
 }
+/* desktop: a long menu scrolls under the foot, so the version is never cut at the window's bottom */
+@media (min-width: 1101px) {
+  .sidebar-foot {
+    position: sticky;
+    bottom: 0;
+    margin-bottom: -16px;
+    padding: 8px 0 16px;
+    background: var(--card);
+  }
+}
 .sidebar a {
   display: flex;
   align-items: center;
@@ -608,10 +618,16 @@ html[data-sidebar="folded"] {
   box-shadow: 0 0 0 4px var(--ok-bg);
 }
 .health-alert {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 24px;
   height: 24px;
+  padding-left: 8px;
+  color: var(--bad);
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 /* back to the top of a long page, bottom right, above the page's own content */
 .to-top {
@@ -798,6 +814,19 @@ html[data-sidebar="folded"] {
   }
   .theme-toggle {
     flex: none;
+  }
+}
+/* a phone: the site and section wrap to a second short line instead of being cut; the down dot keeps only its title */
+@media (max-width: 600px) {
+  .eyebrow {
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .health-alert {
+    padding-left: 0;
+  }
+  .health-alert-text {
+    display: none;
   }
 }
 
@@ -1054,6 +1083,27 @@ a.button.add-face {
 .lane-panel.idle .lane-body {
   display: none;
 }
+/* with the device simulation under it, an empty lane stays short: the simulation's buttons in view */
+.stack > .lane-panel.idle {
+  min-height: 0;
+}
+.stack > .lane-panel.idle .lane-state {
+  padding: 24px 0 8px;
+}
+/* the simulation's form fields on a solid card: the page's skid tank scene does not show through */
+.panel.device-panel {
+  background: var(--card);
+  backdrop-filter: none;
+}
+/* a hidden file input's button and the chosen file's name (gate/_parts/device-panel.tsx) */
+.file-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 @media (min-width: 761px) {
   .lane-body.with-face {
     align-items: stretch;
@@ -1198,7 +1248,8 @@ video.mirror {
 /* the check page: the camera takes the screen, the button stays in view below it */
 .viewer.tall {
   aspect-ratio: auto;
-  height: max(240px, calc(100dvh - 270px));
+  /* Face ID's Cek wajah under it stays in view (header, tabs, panel head, button) */
+  height: max(240px, calc(100dvh - 380px));
 }
 @media (max-width: 760px) {
   .viewer.tall {
@@ -1310,9 +1361,21 @@ video.mirror {
 /* ---- face marks over a camera (FaceView) or the enrollment ring: drawn by the tablet, sharp at any size ---- */
 .face-frame {
   position: absolute;
-  inset: 0;
-  margin: auto; /* the picture's own box inside the letterbox, sized in cq units by FaceView */
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%; /* centred even when larger than the viewer (cover) */
+  /* the picture's own box inside the letterbox (object-fit: contain), --ratio set by FaceView */
+  width: min(100cqw, calc(var(--ratio) * 100cqh));
+  height: min(100cqh, calc(100cqw / var(--ratio)));
   pointer-events: none;
+}
+/* the Gate page's face camera fills its box (no black bars, UI audit 2026-12-18): the picture is cropped, so are its marks */
+.gate-face .viewer :is(img, video) {
+  object-fit: cover;
+}
+.gate-face .face-frame {
+  width: max(100cqw, calc(var(--ratio) * 100cqh));
+  height: max(100cqh, calc(100cqw / var(--ratio)));
 }
 .face-box {
   --c: #4ade80;
@@ -2359,6 +2422,13 @@ pre.bon {
     display: none;
   }
 }
+/* a phone: four steps in one row clipped "Identifikasi", so two per row, still left to right */
+@media (max-width: 480px) {
+  .steps {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .steps li.done {
   background: var(--ok-bg);
   border-color: var(--ok);
@@ -3235,14 +3305,27 @@ th[aria-sort="descending"] .sort-icon .down {
   margin: 0 0 12px;
   max-width: 280px;
 }
-.plate-preview img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
+/* no frame yet: the camera's empty look (.viewer .empty), as tall as the face beside it */
+.plate-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  padding: 8px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: var(--panel2);
+  background: var(--inset);
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.plate-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .plate-preview figcaption {
   margin-top: 4px;
@@ -3361,7 +3444,7 @@ th[aria-sort="descending"] .sort-icon .down {
 /* ---- Gate: the SPA/LO type a quarter, its number three quarters, Periksa under them (Abel 2026-12-16) ---- */
 .doc-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(6.5rem, 1fr) minmax(0, 3fr); /* the type keeps room for "SPA" and its arrow */
   gap: 10px;
 }
 .doc-row > button {

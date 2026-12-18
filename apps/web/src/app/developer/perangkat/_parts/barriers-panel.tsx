@@ -64,14 +64,19 @@ function RelayText({ r }: { r: BarrierRelay }) {
   );
 }
 
-/** "IN-1", or "Gate 1 (masuk & keluar)" for a portal IN-1 and OUT-1 share. */
-function PortalName({ lanes }: { lanes: string[] }) {
-  const t = useTranslations("barriers");
+type BarriersT = ReturnType<typeof useTranslations<"barriers">>;
+
+/** "Gate 1 (masuk & keluar)" for a portal IN-1 and OUT-1 share, else "Palang n" by its place in the edge config. */
+function portalLabel(t: BarriersT, lanes: string[], nth: number): string {
   const n = portalNumber(lanes);
-  if (lanes.length === 1 || n === null) return <strong>{lanes.join(" & ")}</strong>;
+  return lanes.length > 1 && n !== null ? t("shared", { n }) : t("single", { n: nth });
+}
+
+function PortalName({ lanes, nth }: { lanes: string[]; nth: number }) {
+  const t = useTranslations("barriers");
   return (
     <>
-      <strong>{t("shared", { n })}</strong>
+      <strong>{portalLabel(t, lanes, nth)}</strong>
       <div className="muted">{lanes.join(", ")}</div>
     </>
   );
@@ -79,12 +84,13 @@ function PortalName({ lanes }: { lanes: string[] }) {
 
 interface RowProps {
   r: BarrierPortal;
+  nth: number;
   busy: string | null;
-  onMove: (a: Action) => void;
+  onMove: (r: BarrierPortal, a: Action) => Promise<void>;
 }
 
 /** A lane's (or a shared portal's) relays, whether its module answers, and its buttons (none to click on a sim module). */
-function BarrierRow({ r, busy, onMove }: RowProps) {
+function BarrierRow({ r, nth, busy, onMove }: RowProps) {
   const t = useTranslations("barriers");
   const actions = (r.coils[1] === undefined ? ONE : TWO).filter(
     (a) => a.move === "open" || r.close_coils.length > 0,
@@ -92,7 +98,7 @@ function BarrierRow({ r, busy, onMove }: RowProps) {
   return (
     <tr>
       <td>
-        <PortalName lanes={r.lanes} />
+        <PortalName lanes={r.lanes} nth={nth} />
       </td>
       <td>
         {t(`drivers.${r.driver}`)} · {r.module} · <RelayText r={r} />
@@ -106,7 +112,7 @@ function BarrierRow({ r, busy, onMove }: RowProps) {
           <button
             key={key(r.lane, a)}
             disabled={r.driver === "sim" || busy !== null}
-            onClick={() => onMove(a)}
+            onClick={() => void onMove(r, a)}
           >
             {busy === key(r.lane, a) ? t(a.move === "open" ? "opening" : "closing") : t(a.label)}
           </button>
@@ -144,7 +150,8 @@ export function BarriersPanel() {
     setBusy(key(r.lane, a));
     try {
       await barrier.move(r.lane, a.move, a.which);
-      setNotice(ok(t(a.move === "open" ? "opened" : "closed", { lane: r.lanes.join(" & ") })));
+      const name = portalLabel(t, r.lanes, relays.indexOf(r) + 1);
+      setNotice(ok(t(a.move === "open" ? "opened" : "closed", { name })));
     } catch (e) {
       onError(e);
     } finally {
@@ -164,7 +171,7 @@ export function BarriersPanel() {
         empty={relays.length === 0 ? t("empty") : null}
       >
         {table.rows.map((r) => (
-          <BarrierRow key={r.lane} r={r} busy={busy} onMove={(a) => void move(r, a)} />
+          <BarrierRow key={r.lane} r={r} nth={relays.indexOf(r) + 1} busy={busy} onMove={move} />
         ))}
       </DataTable>
     </>
