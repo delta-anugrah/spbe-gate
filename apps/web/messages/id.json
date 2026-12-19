@@ -1241,10 +1241,9 @@
     "cancelVisitMessage": "Kunjungan lama ditutup sebagai Dibatalkan dan alasannya dicatat di logbook. Dokumennya tetap terpakai: masuk lagi perlu SPA/LO baru.",
     "laneGeneric": "Lajur gate",
     "lanes": "Lajur",
-    "laneChoice": "{lane} · {direction}",
-    "direction": {
-      "IN": "masuk",
-      "OUT": "keluar"
+    "laneName": {
+      "IN": "Gate masuk{n}",
+      "OUT": "Gate keluar{n}"
     },
     "loading": "Memuat lajur…",
     "steps": "Tahap",

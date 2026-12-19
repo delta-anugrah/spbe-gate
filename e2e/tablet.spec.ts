@@ -203,7 +203,7 @@ test("the exit lane without the plate check shows the RFID read alone", async ({
   await page.setViewportSize(TABLET[1] ?? { width: 533, height: 837 });
   await signIn(page, (await made.json()) as Account, "/gate");
   await hydrated(page);
-  await page.getByRole("button", { name: "OUT-1 · keluar" }).click();
+  await page.getByRole("button", { name: "Gate keluar" }).click();
 
   const reads = page.getByRole("list", { name: "Hasil identifikasi" }).first();
   await expect(reads.getByRole("listitem")).toHaveCount(1);
