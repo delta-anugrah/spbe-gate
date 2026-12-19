@@ -127,6 +127,12 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Di tab Kendaraan, aksi baris **Pasang tag** / Ganti tag membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, RSSI, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
   reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
   tetapi punya kapasitas.
+  Sejak 2026-12-19 tag lewat cloud dulu dan hanya Developer (fitur `tag-rfid` jadi fitur Developer; Pasang tag dan Tag hilang
+  tidak tampil untuk Gate Keeper): Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
+  hanya bila cloud menerima. Cloud tidak tersambung, tag dipakai truk lain, truk sudah punya tag (lepas dulu di Master SPBE di
+  cloud), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
+  **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22
+  dan bpt v0.0.112.
 - **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
@@ -261,8 +267,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   1-4 angka tanpa 0 di depan, 0-3 huruf, paling banyak 11 karakter, kalau tidak kolomnya merah dengan
   penjelasan, dan server menolak `BAD_PLATE`; disimpan dalam format plat Indonesia, sama seperti hasil
   ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kapasitas (kg skid tank / tabung truk agen); tag
-  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB). Setelah Simpan kendaraan, dialog Pasang
-  tag untuk kendaraan baru itu langsung terbuka; Nanti saja menutupnya dan kendaraan tetap tersimpan tanpa tag.
+  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB; hanya Developer, lewat cloud). Setelah Simpan kendaraan, dialog Pasang
+  tag untuk kendaraan baru itu langsung terbuka bagi Developer; Nanti saja menutupnya dan kendaraan tetap tersimpan tanpa tag.
 - Ganti tag (dialog Pasang tag): tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
 - Ubah data: status (diblokir = ditahan di gate, `VEHICLE_BLOCKED`), KIR berlaku sampai (lewat

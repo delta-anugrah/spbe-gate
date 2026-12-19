@@ -1,4 +1,5 @@
 // Test only: fake agen-lokasi and edge process, so e2e never reaches a dev edge on :8011.
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:http";
@@ -11,10 +12,13 @@ import {
   AGEN_TOKEN_FILE,
   AGEN_URL,
   GOOD_CODE,
+  TAG_OFFLINE,
+  TAG_TAKEN,
 } from "./fake-agent-config.ts";
 
 const OK = 200;
 const CREATED = 201;
+const BAD_REQUEST = 400;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 const UNPROCESSABLE = 422;
@@ -56,21 +60,37 @@ function activate(code: unknown): Answer {
   return [CREATED, PC];
 }
 
+/** The cloud's tag registration, chosen by the EPC's first characters (TAG_OFFLINE, TAG_TAKEN); any other is new. */
+function daftarTag(epc: unknown): Answer {
+  if (typeof epc !== "string") return [BAD_REQUEST, { message: "Badan tidak sah." }];
+  if (epc.startsWith(TAG_OFFLINE)) return [OK, { online: false }];
+  if (epc.startsWith(TAG_TAKEN)) {
+    return [OK, { online: true, hasil: "tolak", alasan: "tag-dipakai" }];
+  }
+  return [OK, { online: true, hasil: "baru", id: randomUUID() }];
+}
+
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   return JSON.parse(Buffer.concat(chunks).toString() || "{}") as Record<string, unknown>;
 }
 
+// the cloud's relays (POST), answered before `down`: that mode is aktivasi-pc's, and dokumen-gate runs beside it
+const RELAYS: Record<string, (req: IncomingMessage) => Answer | Promise<Answer>> = {
+  [`${AGENT}/dokumen/cek`]: () => [
+    OK,
+    { online: true, ada: false, di_spbe_ini: false, status: null, spbe_nama: null },
+  ],
+  [`${AGENT}/dokumen/tarik`]: () => [OK, { done: true, master: "ok" }], // the sidebar's "Tarik data"
+  [`${AGENT}/master/daftar_tag`]: async (req) => daftarTag((await readJson(req)).epc),
+  [`${AGENT}/master/cari`]: () => [OK, { online: false }], // the web app does not look tags up yet
+};
+
 async function agentCall(req: IncomingMessage): Promise<Answer> {
   if (req.headers.authorization !== `Bearer ${AGEN_TOKEN}`) return [UNAUTHORIZED, {}];
-  // the cloud's SPA/LO register, before `down`: that mode is aktivasi-pc's, and dokumen-gate runs beside it
-  if (req.url === `${AGENT}/dokumen/cek` && req.method === "POST") {
-    return [OK, { online: true, ada: false, di_spbe_ini: false, status: null, spbe_nama: null }];
-  }
-  if (req.url === `${AGENT}/dokumen/tarik` && req.method === "POST") {
-    return [OK, { done: true, master: "ok" }]; // the sidebar's "Tarik data"
-  }
+  const relay = req.method === "POST" ? RELAYS[req.url ?? ""] : undefined;
+  if (relay) return relay(req);
   if (state.down) return [SERVER_ERROR, {}];
   if (req.url === `${AGENT}/status`) return status();
   if (req.url === `${AGENT}/activation` && req.method === "POST") {

@@ -131,6 +131,7 @@ class RfidTag(Entity):
     vehicle_id: Mapped[uuid.UUID] = fk("vehicles")
     status: Mapped[str] = mapped_column(server_default="ACTIVE")
     issued_at: Mapped[datetime | None]
+    cloud_confirmed_at: Mapped[datetime | None]  # the cloud accepted it (daftar_tag or the pull)
 
 
 class Crew(Entity):

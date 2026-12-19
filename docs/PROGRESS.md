@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-19 · web + edge · RFID tags go to the cloud first (branch feat/tag-cloud)
+
+**1. Result**
+
+- Pasang tag and the Tag RFID tab register the EPC on the cloud through agen-lokasi (`daftar_tag`) before storing it; stored only on `baru` (the cloud's id kept as the row id) or `sudah`. Offline, tag taken, truck already tagged, truck not on the cloud, or the daily limit: refused with its own text, nothing changes. No offline fallback.
+- `POST /api/vehicles` no longer takes an `epc` (the old bypass).
+- Tag writes (`/api/vehicles/{id}/tag`, `POST /api/rfid-tags/cloud`) are Developer only: `tag-rfid` is a Developer feature, `kendaraan` no longer covers a vehicle's tag; Pasang tag and Tag hilang are hidden from other roles.
+- Tag RFID tab: "Kirim tag lama ke cloud" sends each unconfirmed active tag once, reports each answer, stops at the limit, offline or a down agent.
+- Migration 0024: `rfid_tags.cloud_confirmed_at`; the master pull stamps the tags it brings (TID may be null, the gate still matches by EPC).
+- Docs: `docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md`, `docs/STATUS.md`, `docs/DEVELOPMENT.md`, this entry.
+
+**2. Tests**
+
+| Check                                                                                   | Result                                                                                    |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `make check` (fmt-check, lint, typecheck, test)                                         | pass except the known `packages/core/src/http/ssrf.test.ts` (500 of 501)                  |
+| `make -k dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                                      |
+| `make test-web-db`                                                                      | pass: 158                                                                                 |
+| `make test-edge`                                                                        | pass: 816, 11 skipped                                                                     |
+| `pnpm exec playwright test` (fake agent on 3198 for the run: 3199 was taken)            | 60 of 61; the new kendaraan spec's tab locator fixed, then `e2e/kendaraan.spec.ts` 6 of 6 |
+
+**3. Needed from you**
+
+- [ ] Merge only after agen-lokasi PR #22 and bpt v0.0.112 are live; then on pc-spbe-01, as a Developer, press "Kirim tag lama ke cloud" once.
+
+**4. Next**
+
+- The cloud lookup (`POST /v1/agent/master/cari`) on Cek tag; a TID once the reader reports one.
+
 ## 2026-12-18 · web · "Tarik data" in the sidebar under the Cloud light (branch feat/tarik-sidebar)
 
 **1. Result**

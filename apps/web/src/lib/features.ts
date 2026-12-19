@@ -108,7 +108,7 @@ export const FEATURES: readonly Feature[] = [
     pages: ["/kendaraan"],
     // the readers: the Pasang tag dialog shows what the desk reader reads
     read: [VEHICLES, COMPANIES, RFID_LIVE, RFID_READERS],
-    write: [/^\/api\/vehicles(\/|$)/],
+    write: [/^\/api\/vehicles(\/[^/]+)?$/], // not a vehicle's /tag: tag-rfid's
   },
   {
     code: "dokumen",
@@ -148,12 +148,14 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
-    // Kendaraan's tab Tag RFID: a tag held up to a reader, then given to a vehicle (the desk antenna never reaches a lane)
+    // Kendaraan's tab Tag RFID: a tag held up to a reader, then registered on the cloud and given to a vehicle (the desk antenna never reaches a lane)
     code: "tag-rfid",
     menu: "/kendaraan",
     pages: ["/kendaraan"],
     read: [RFID_LIVE, RFID_READERS, VEHICLES],
-    write: [/^\/api\/vehicles\/[^/]+\/tag$/],
+    // a vehicle's tag (Pasang tag, Tag hilang) and the one-time upload of older tags
+    write: [/^\/api\/vehicles\/[^/]+\/tag$/, /^\/api\/rfid-tags\/cloud$/],
+    developerOnly: true, // the cloud keys a truck by its tag: only our team registers one
   },
   // Perangkat: tab Reader RFID and tab Kamera ANPR
   {

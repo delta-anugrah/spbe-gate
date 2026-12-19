@@ -1,5 +1,8 @@
+import { randomBytes, randomInt } from "node:crypto";
+
 import type { Page } from "@playwright/test";
 
+import { TAG_OFFLINE, TAG_TAKEN } from "./fake-agent-config.ts";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 import { type Account, seeSuccess, signIn } from "./session.ts";
@@ -73,6 +76,49 @@ test("a new vehicle goes straight on to its RFID tag, and Nanti saja leaves it w
   await expect(tag).toHaveCount(0);
   await seeSuccess(page, V.savedNoTag.replace("{plate}", PLATE));
   await expect(page.getByRole("row", { name: new RegExp(PLATE) })).toBeVisible();
+});
+
+test("a tag is stored only once the cloud registered it, and older tags go to the cloud from Tag RFID", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KENDARAAN_UJI" } });
+  expect(made.ok()).toBe(true);
+  await page.route(
+    (url) => url.pathname === "/api/rfid/readers", // the edge's live reads: no edge here
+    (route) => route.fulfill({ json: [] }),
+  );
+  await signIn(page, (await made.json()) as Account, "/kendaraan");
+  const api = page.request; // signed in as that Developer
+  const hex = randomBytes(8).toString("hex").toUpperCase();
+  const company = await api.post("/api/companies", {
+    data: { name: `PT Tag Uji ${hex}`, kind: "TRANSPORTER" },
+  });
+  const digits = String(randomInt(1000, 10_000));
+  const letters = String.fromCharCode(65 + randomInt(26), 65 + randomInt(26), 65 + randomInt(26));
+  const vehicle = await api.post("/api/vehicles", {
+    data: {
+      plate: `B ${digits} ${letters}`,
+      type: "SKID_TANK",
+      company_code: ((await company.json()) as { code: string }).code,
+    },
+  });
+  expect(vehicle.status()).toBe(201);
+  const { id } = (await vehicle.json()) as { id: string };
+  const put = (epc: string) => api.put(`/api/vehicles/${id}/tag`, { data: { epc } });
+
+  expect((await put(`${TAG_OFFLINE}${hex}`)).status()).toBe(503);
+  expect((await put(`${TAG_TAKEN}${hex}`)).status()).toBe(409);
+  const stored = await put(`E2${hex}`);
+  expect(stored.status()).toBe(200);
+  expect(((await stored.json()) as { tags: unknown[] }).tags).toEqual([
+    { epc: `E2${hex}`, status: "ACTIVE" },
+  ]);
+
+  const tabs = page.getByRole("group", { name: V.title }); // the list's column has the same name
+  await tabs.getByRole("button", { name: V.tabs.tag }).click();
+  await page.getByRole("button", { name: TEXT.rfidTags.upload.send }).click();
+  await expect(page.getByRole("status", { name: TEXT.rfidTags.upload.result })).toBeVisible();
 });
 
 test("no company of the fitting kind yet: one is made in a modal and the vehicle form keeps its plate", async ({

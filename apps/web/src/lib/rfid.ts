@@ -46,8 +46,12 @@ export type ReaderLive = {
   reads: SeenTag[];
 };
 
+// one local tag sent to the cloud by the one-time upload: baru, sudah, or the error code it was refused with
+export type TagUpload = { epc: string; plate: string; outcome: string };
+
 export const rfid = {
   setup: () => call<RfidSetup>("/rfid-readers"),
+  uploadTags: () => call<TagUpload[]>("/rfid-tags/cloud", { method: "POST" }),
   create: (reader: RfidReaderIn) => call<RfidReader>("/rfid-readers", send("POST", reader)),
   update: (id: string, reader: RfidReaderIn) =>
     call<RfidReader>(`/rfid-readers/${id}`, send("PUT", reader)),
