@@ -295,7 +295,7 @@ datang / lewat on the tablet.
    instead of a fixed key needs a firmware change). Without a key, anyone on the gate WiFi, a tablet included, can open the barrier.
 3. In `/etc/spbe-gate/config.yaml`: `- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0,
 key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `key_env` out for no key) and per
-   lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }`. A lane with two
+   lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }` (with `loops` on the module: 1..`loops`, IN and OUT of one gate the same). A lane with two
    barriers side by side lists both relays, left first: `barrier_coils: [1, 3]`; which of them opens for each vehicle
    type is set in Developer > Setelan Gate (both by default).
    Barriers with their own lowering relay list those too, in the same order: `close_coils`. Vicki's gate board has
@@ -307,8 +307,8 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    lanes:
      - id: IN-1 # ...
        io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
-     - id: OUT-1 # ...
-       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 2 }
+     - id: OUT-1 # ... the same gate: with loops on the board, the same loop
+       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
    ```
 
    One relay may lower both barriers: give both the same lowering relay, e.g. `barrier_coils: [2, 4]`,

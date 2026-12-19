@@ -71,7 +71,7 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
 
 ![Alur gate masuk](img/gate-masuk.drawio.svg)
 
-1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama. Antena IN dan OUT berdekatan: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur masuk yang kosong, dan tag kendaraan di luar tidak memulai lintasan di lajur keluar yang kosong. Tag truk yang masih tercatat di dalam memunculkan kotak "masih di dalam" di tablet; kalau kunjungan lama itu salah catat (truk keluar tanpa lewat gate keluar, atau lintasan uji), gate keeper menekan Batalkan kunjungan dengan alasan, lalu tag-nya bisa masuk lagi. Dokumennya tetap terpakai.
+1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama. Antena IN dan OUT berdekatan: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur masuk yang kosong, dan tag kendaraan di luar tidak memulai lintasan di lajur keluar yang kosong. Tag truk yang masih tercatat di dalam memunculkan kotak "masih di dalam" di tablet; kalau kunjungan lama itu salah catat (truk keluar tanpa lewat gate keluar, atau lintasan uji), gate keeper menekan Batalkan kunjungan dengan alasan, lalu tag-nya bisa masuk lagi. Dokumennya tetap terpakai. Satu gate dipakai IN dan OUT: satu truk dalam satu waktu (lajur lain mengabaikan tag selama lajur ini masih memegang truk), truk yang baru lewat palang tidak memulai lintasan lagi di gate itu selama 60 detik (Batalkan kunjungan menghapus jeda ini), dan loop bersama tidak memulai lintasan sendiri: tag yang menentukan lajurnya.
 2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru aktif PT kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID driver cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
    Wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau di mode warn lolos ke checklist dengan flag wajah): kamera wajah
    pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
@@ -131,7 +131,7 @@ Developer.
   tombol BAST membukanya lagi). Foto BAST satu per halaman, paling banyak 10 (Abel 2026-12-17): tiap foto tampil dulu,
   ditambahkan hanya setelah "Pakai foto ini" ("Ulangi" foto lagi), lalu "Tambah foto" untuk halaman berikutnya; tiap
   foto terpakai punya "Hapus foto" sendiri. Tanpa foto sama sekali: form manual (penandatangan + alasan).
-- Lajur masuk tanpa sensor loop (modul IO bukan Modbus, atau demo): setelah palang buka muncul tombol Selesai di
+- Lajur masuk tanpa sensor loop (usb_hid, esp32_http tanpa `loops`, sim, atau demo): setelah palang buka muncul tombol Selesai di
   samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
   tidak tampil.
 - Kendaraan `OWNER` (milik SPBE, dari master cloud): masuk cukup RFID + plat, keluar RFID (+ plat bila Cek plat di gate keluar nyala).

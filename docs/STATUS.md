@@ -335,6 +335,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   masuk HTTP di `http://10.42.0.1:8038/` (metode dan path bebas, dijawab `OK`), pesan mentah dicatat dengan alamat
   pengirim dan apakah X-Key cocok; mati sendiri, lewat **Tutup kotak masuk**, atau saat edge restart
   (`edge/spbe_edge/devices/esp32_traffic.py`, GET /api/io/esp32-traffic, POST /api/io/esp32-traffic/inbox `{on}`).
+- **Loop di ESP32, gate bersama** (branch feat/esp32-loop-gate, 2026-12-20, belum diuji di alat): modul `esp32_http` dengan
+  `loops: n` membaca loop lewat `GET /loop` (dibaca ulang tepat sebelum palang turun; makin jarang saat ESP32 mati) dan
+  menerima kiriman ESP32 di `http://10.42.0.1:8039/api/devices/loop` (hotspot saja, X-Key; `edge/spbe_edge/devices/esp32_loop.py`). IN dan OUT
+  satu gate memakai loop yang sama; RFID: satu truk per gate, jeda 60 detik setelah truk lewat.
 - **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (Palang 1,
   Palang 2; bukan kiri/kanan, karena kiri truk masuk = kanan truk keluar) untuk lajur IN dan OUT; relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2 (`barrier_coils: [1, 3]`,
   `close_coils: [2, 4]`, sama persis di kedua lajur; relay lain yang dipakai dua lajur tetap ditolak config). Kendaraan

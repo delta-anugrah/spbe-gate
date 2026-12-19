@@ -214,7 +214,7 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
   printf '%s\n' "${@:2}" > "$isi"
   install -m 0600 -o root -g root "$isi" "$1"
 }
-# set by hand for an esp32_http relay (deploy/pc-spbe/README.md): kept across reruns
+# set by hand for an esp32_http relay and its loop pushes (deploy/pc-spbe/README.md): kept across reruns
 RELAY_KEY="$(nilai "$ETC/edge.env" SPBE_RELAY_KEY)"
 tulis_edge_env() {
   tulis_env "$ETC/edge.env" \
