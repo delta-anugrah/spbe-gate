@@ -167,6 +167,7 @@ class LaneController:
         self.audio_output: AudioOutput = "tablet"
         self.voice_speed = 85
         self.loop_sensor = False  # set by start_lanes when the lane's IO module reads a loop
+        self.held: Callable[[], bool] = lambda: False  # the update hold; start_lanes wires it
         # Setelan Gate's voice switches; none read yet: on, but the plate spelling (no row: off)
         self._voice_on: dict[str, bool] = {"voice_plate_spell": False}
         self._voice: deque[LaneVoice] = deque(maxlen=VOICE_KEPT)
@@ -183,9 +184,14 @@ class LaneController:
 
     # --- what the tablet and the bus tell the lane ---------------------------------------------
 
+    def _no_new_pass(self, m: LaneIn) -> None:
+        """During an update hold an idle lane takes no new vehicle; one mid-visit goes on."""
+        if m.state is State.IDLE and self.held():
+            raise Refused(503, "MAINTENANCE")
+
     async def arrive(self) -> None:
         """A vehicle on the loop."""
-        await self.act(lambda m, now: m.arrive(now))
+        await self.act(lambda m, now: m.arrive(now), self._no_new_pass)
 
     async def leave(self) -> None:
         """The loop is clear again: the vehicle passed, or backed out. A pass this lane opened
@@ -225,7 +231,7 @@ class LaneController:
                     self._show()
             return
         vehicle = self._ref(found)
-        await self.act(lambda m, now: m.rfid(now, epc, vehicle))
+        await self.act(lambda m, now: m.rfid(now, epc, vehicle), self._no_new_pass)
 
     async def plate(
         self,
@@ -245,6 +251,8 @@ class LaneController:
             user = await s.get(User, staff_id) if staff_id and (typed or arriving) else None
 
         def check(m: LaneIn) -> None:
+            if arriving:
+                self._no_new_pass(m)
             if arriving and m.state is not State.IDLE and not m._identifying():
                 raise Refused(409, "NOT_IDENTIFYING")
             if reread and not m.rereads_plate():

@@ -22,6 +22,7 @@ from spbe_edge.devices.printer import Printer, UsbLpPrinter
 from spbe_edge.devices.rfid_readers import RfidReaders
 from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.orchestrator.controller import LaneController
+from spbe_edge.pemeliharaan import Hold
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
 from spbe_edge.vision.face.base import FaceEngine
@@ -55,6 +56,7 @@ class Services:
     )  # by module id, once started
     esp32_bridge: Esp32Bridge = field(default_factory=Esp32Bridge)  # off until a developer opens it
     last_ok: dict[str, str] = field(default_factory=dict)  # "kind:code" -> last seen up by /health
+    hold: Hold = field(default_factory=Hold)  # the updater's lane hold (POST /api/pemeliharaan)
     finder: Finder = field(init=False)  # finds a device again by its MAC when its IP changed
     rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
     anpr_cameras: AnprCameras = field(init=False)  # the Kamera ANPR page's, run by start_lanes
