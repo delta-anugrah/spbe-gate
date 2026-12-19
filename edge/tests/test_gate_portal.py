@@ -1,0 +1,96 @@
+"""IN and OUT through one portal (pc-spbe-01: one gate, its loop and both readers shared): the
+loop starts no pass, one truck at a time, and a tag that just passed rests for TAG_REST so the
+OUT antenna does not take the truck that just went in (orchestrator/controller.py)."""
+
+from datetime import timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from test_api_lanes import CFG, SEED_DAY
+
+from spbe_edge.bus import Bus
+from spbe_edge.clock import FakeClock
+from spbe_edge.orchestrator.controller import TAG_REST, LaneController
+from spbe_edge.orchestrator.lane_in import State
+from spbe_edge.topics import LoopState
+
+OUTSIDE = "E28011700000020A1B2C3D01"  # seeded, no open visit: its direction is IN
+UNKNOWN = "E2801170000000000000FFFF"  # no vehicle: no direction from data
+
+
+def gate(db: async_sessionmaker[AsyncSession]) -> tuple[LaneController, LaneController, FakeClock]:
+    clock, bus = FakeClock(SEED_DAY), Bus()
+    lane_in, lane_out = (LaneController(ln, CFG, db, bus, clock) for ln in CFG.lanes)
+    lane_in.portal, lane_out.portal = [lane_out], [lane_in]
+    for lane in (lane_in, lane_out):
+        lane.loop_sensor = lane.loop_shared = True
+    return lane_in, lane_out, clock
+
+
+async def test_the_shared_loop_starts_no_pass_but_its_clear_ends_one(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, lane_out, clock = gate(db)
+    occupied = LoopState(ts=clock.now(), state="occupied")
+
+    await lane_in._loop(occupied)
+    await lane_out._loop(occupied)
+    idle = (lane_in.machine.state, lane_out.machine.state)
+    await lane_in.rfid(OUTSIDE)  # the tag names the lane
+    named = lane_in.machine.state
+    await lane_in._loop(LoopState(ts=clock.now(), state="clear"))
+
+    assert idle == (State.IDLE, State.IDLE)
+    assert named is State.IDENTIFYING and lane_in.machine.state is State.IDLE
+
+
+async def test_a_lane_of_its_own_still_starts_on_its_loop(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, _, clock = gate(db)
+    lane_in.loop_shared = False
+
+    await lane_in._loop(LoopState(ts=clock.now(), state="occupied"))
+
+    assert lane_in.machine.state is State.IDENTIFYING
+
+
+async def test_one_truck_at_a_time_through_the_portal(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, lane_out, _ = gate(db)
+
+    await lane_in.rfid(OUTSIDE)
+    await lane_out.rfid(UNKNOWN)  # the OUT reader sees a tag while IN has its truck
+
+    assert (lane_in.machine.state, lane_out.machine.state) == (State.IDENTIFYING, State.IDLE)
+
+
+async def test_a_tag_that_just_passed_rests_on_every_lane_of_the_portal(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, lane_out, clock = gate(db)
+    await lane_in.rfid(UNKNOWN)
+    lane_in.machine.state = State.PASSING  # the barrier opened for it
+    await lane_in.leave()  # through: the loop clear
+
+    await clock.advance((TAG_REST - timedelta(seconds=1)).total_seconds())
+    await lane_out.rfid(UNKNOWN)  # still in view of the OUT antenna
+    await lane_in.rfid(UNKNOWN)
+    resting = (lane_in.machine.state, lane_out.machine.state)
+    await clock.advance(1)
+    await lane_out.rfid(UNKNOWN)
+
+    assert resting == (State.IDLE, State.IDLE)
+    assert lane_out.machine.state is State.IDENTIFYING
+
+
+async def test_a_truck_that_backs_out_may_come_again_at_once(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, _, _ = gate(db)
+    await lane_in.rfid(UNKNOWN)
+    await lane_in.leave()  # never opened: backed out
+
+    await lane_in.rfid(UNKNOWN)
+
+    assert lane_in.machine.state is State.IDENTIFYING

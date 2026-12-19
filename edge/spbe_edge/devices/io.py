@@ -13,7 +13,7 @@ from typing import Any, Literal
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
 from spbe_edge.config import LaneConfig
-from spbe_edge.devices.base import IoModule
+from spbe_edge.devices.base import FreshInput, IoModule
 from spbe_edge.topics import (
     ALERT,
     BARRIER_CMD,
@@ -107,8 +107,9 @@ class LaneIo:
         return await self._drive(_all(offs), "closed")
 
     async def _loop_clear(self) -> bool:
-        """The loop read clear now and as last published; else BARRIER_CLOSE_BLOCKED."""
-        raw = await self._loop()
+        """The loop read clear now (afresh, past a module's cache) and as last published; else
+        BARRIER_CLOSE_BLOCKED."""
+        raw = await self._loop(fresh=True)
         if raw is not False or self._occupied:
             self._blocked("barrier close refused: the loop is not clear")
             return False
@@ -136,10 +137,14 @@ class LaneIo:
         now = self._clock.now()
         self._bus.publish(self._lane.id, BARRIER_STATE, BarrierState(ts=now, state=state))
 
-    async def _loop(self) -> bool | None:
+    async def _loop(self, fresh: bool = False) -> bool | None:
         """The loop input now; None if the module cannot be read (one warning per outage)."""
+        idx, module = self._lane.io.loop_input, self._module
         try:
-            raw = await self._module.read_input(self._lane.io.loop_input)
+            if fresh and isinstance(module, FreshInput):
+                raw = await module.read_input_now(idx)
+            else:
+                raw = await module.read_input(idx)
         except Exception:  # unreadable counts as occupied for a close; the watch goes on
             if not self._unreadable:
                 log.warning("lane %s: loop input unreadable", self._lane.id, exc_info=True)

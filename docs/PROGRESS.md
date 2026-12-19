@@ -29,6 +29,36 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-20 · edge, deploy · ESP32 loop at the shared gate, RFID one truck per gate (branch feat/esp32-loop-gate)
+
+**1. Result**
+
+- Vicki's ESP32 loop branch (feat/esp32-loop) on top of PR #112, with: the loop belongs to the gate (IN-1 and OUT-1 may share a `loop_input` on one portal; a shared loop starts no pass, the tag names the lane, its clear still ends the pass).
+- Loop pushes go to a door on the hotspot, `http://10.42.0.1:8039/api/devices/loop` (`edge/spbe_edge/devices/esp32_loop.py`, kunci.sh opens 8039 to the hotspot only), not the web app on 127.0.0.1:8010; the web's unauthenticated path is gone. Each push shows on Lalu lintas ESP32.
+- A barrier close reads `GET /loop` afresh (`read_input_now`); polls back off while the ESP32 is down (5, 10, 20 ... 60 s), two lanes on one loop ask once per 5 s.
+- RFID at a shared gate: direction from the visit (as before), one truck per portal, and a 60 s rest per vehicle after it passed (`TAG_REST`; cancel-visit lifts it).
+- Fake ESP32 for local runs: `python -m spbe_edge.sim.esp32` (POST /cmd, GET /loop, pushes, down/up), and a bench test of the real door on a laptop for Vicki: `python -u -m spbe_edge.devices.esp32_loop --esp32 <ip>` (port 8039).
+- Docs: SPEC-EDGE §3.3, §3.4, §7, deploy/pc-spbe/README (ESP32), OPEN_QUESTIONS #27, TODO T-85.
+
+**2. Tests**
+
+| Check                               | Result                                             |
+| ----------------------------------- | -------------------------------------------------- |
+| `uv run pytest` (edge)              | pass: 851, 11 skipped                              |
+| `ruff check`, `ruff format`, `mypy` | pass                                               |
+| prettier, check-comments, doc links | pass                                               |
+| fake ESP32 CLI with curl            | pass: GET /loop, POST /cmd, 401 without the key    |
+| real ESP32, radar and readers       | not run: needs Vicki's board and pc-spbe-01 (T-85) |
+
+**3. Needed from you**
+
+- [ ] Vicki: firmware event URL to port 8039, test at home (T-85), then restore the gate settings.
+- [ ] Confirm radar loop 1 is under the shared gate (OQ #27).
+
+**4. Next**
+
+- Merge PR #112, then this branch; install on pc-spbe-01 with `loops` and `loop_input: 1` on both lanes.
+
 ## 2026-12-19 · web + edge · ESP32 traffic on the Palang tab (branch feat/palang-pulse-setelan)
 
 **1. Result**
@@ -206,6 +236,33 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Nothing.
+
+## 2026-12-18 · edge+web · Loop detector dari ESP32 (branch feat/esp32-loop)
+
+**1. Result**
+
+- Relay ESP32 sekarang juga membaca loop: modul `esp32_http` dengan `loops: n`, lajur memakai nomor loop ESP32 sebagai `loop_input`. Edge membaca `GET /loop` paling lama tiap 5 s; ESP32 tidak menjawab = loop tidak terbaca, palang tidak diturunkan.
+- Endpoint `POST /api/devices/loop` `{loop, detected}` untuk kiriman perubahan loop dari ESP32, dibuka tanpa login web, dicek dengan `X-Key` ESP32 itu sendiri; kiriman dobel atau hilang aman.
+- Disepakati langsung dengan sesi firmware ESP32: URL event `http://10.42.0.1:8010/api/devices/loop`, 2 loop (GPIO 33, 13), relay 1 naik kiri, 2 turun kiri, 3 naik kanan, 4 turun kanan, pulse 500 ms.
+- Docs: SPEC-EDGE §3.4 dan §7, SPEC config, README deploy (bagian ESP32), STATUS, OPEN_QUESTIONS #27.
+
+**2. Tests**
+
+| Check                | Result                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| edge: ruff, mypy     | pass; mypy ioctl di `edge/spbe_edge/devices/io_usb.py` hanya di Windows                                            |
+| edge: pytest         | pass: 787; gagal bawaan Windows `test_spbe_gate_cli` (kutip di nama file), `test_voice` lolos saat diulang sendiri |
+| `vitest` access.test | pass: 20                                                                                                           |
+| uji di jaringan gate | not run: laptop dev tidak tersambung ke SPBE-GATE-NT                                                               |
+
+**3. Needed from you**
+
+- [ ] Isi lajur untuk loop 1 dan loop 2 (OQ #27), dan pastikan hotspot SPBE-GATE-NT dinyalakan PC SPBE.
+- [ ] Uji di PC SPBE: `loops: 2` di config, `SPBE_RELAY_KEY` di edge.env, lalu lewatkan kendaraan di atas loop.
+
+**4. Next**
+
+- Uji end-to-end di jaringan gate bersama sesi firmware ESP32.
 
 ## 2026-12-18 · web · UI layout audit fixes (branch fix/ui-layout-audit)
 
