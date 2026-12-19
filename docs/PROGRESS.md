@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-19 · web + edge · Barrier relay numbers from the Palang tab, one relay lowers both (branch feat/palang-pulse-setelan)
+
+**1. Result**
+
+- Developer > Perangkat > Palang > Nomor relay: raise and lower relay per barrier, saved for the whole portal (IN-1 and OUT-1 together) without SSH.
+- Edge PUT /api/io/barriers/{lane}/relays validates them as a whole config, keeps them in `barrier_relays` (migration 0024) over config.yaml, uses them at once and again at every start.
+- `close_coils` may repeat one relay (`[3, 3]`): it lowers both barriers, pulsed once; tab Palang then shows Palang 1 naik, Palang 2 naik, Palang 1 & 2 turun. For Vicki's new ESP32 wiring (Abel 2026-12-18): 2 up 1, 3 down both, 4 up 2, 1 unused.
+- Docs: SPEC-EDGE (§1 config, §3.4, §7 barriers), deploy/pc-spbe/README, skill setup-pc-spbe, config.example.yaml.
+
+**2. Tests**
+
+| Check                                   | Result                                                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `make test-edge`                        | pass: 826 passed, 11 skipped (ruff, mypy clean)                                              |
+| `make check`                            | fail: only `packages/core` ssrf.test.ts rebind test (fails alone too, no `packages/` change) |
+| Palang tab on pc-spbe-01 with the ESP32 | not run: ESP32 offline (10.42.0.37 unreachable)                                              |
+
+**3. Needed from you**
+
+- [ ] After install on pc-spbe-01 (migration 0024): set 2/4 up, 3/3 down on the Palang tab and press the three buttons.
+
+**4. Next**
+
+- Confirm with Vicki the ESP32 firmware pulses relay 3 for both motors.
+
 ## 2026-12-18 · web + edge · Status lights show when each last synced (branch feat/sync-terakhir)
 
 **1. Result**

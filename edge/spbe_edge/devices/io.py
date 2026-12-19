@@ -6,7 +6,7 @@ or unreadable: hard rule 3, checked here again after the orchestrator."""
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Coroutine
+from collections.abc import Awaitable, Coroutine, Iterable
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -31,6 +31,18 @@ DEBOUNCE = timedelta(milliseconds=200)
 log = logging.getLogger(__name__)
 
 
+def link_portals(ios: Iterable["LaneIo"]) -> None:
+    """Lanes on the same module and raise relays share one portal (config allows it only with
+    the same relays); each then refuses a close while another still uses it. Again after the
+    Palang tab changes a lane's relays."""
+    portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
+    for io in ios:
+        portals.setdefault((io.lane.io.module, tuple(io.lane.io.barrier_coils)), []).append(io)
+    for members in portals.values():
+        for io in members:
+            io.sharing = [o for o in members if o is not io]
+
+
 async def _all(actions: list[Coroutine[Any, Any, None]]) -> None:
     """Drive the barriers together: two side by side open in the same pulse."""
     await asyncio.gather(*actions)
@@ -53,7 +65,11 @@ class LaneIo:
         self._barrier = "closed"
         self._unreadable = False  # the last read of the loop failed
         self._holds = False  # this lane raised the barriers and has not let them go yet
-        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (start_lanes)
+        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (link_portals)
+
+    @property
+    def lane(self) -> LaneConfig:
+        return self._lane
 
     async def run(self) -> None:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""

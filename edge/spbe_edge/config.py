@@ -77,7 +77,7 @@ class CameraConfig(_Section):
 class IoBinding(_Section):
     module: str
     barrier_coils: list[NonNegativeInt] = Field(min_length=1, max_length=2)  # [left, right]
-    # the lowering relays, [left, right]; empty: the barrier closes by itself (or set_coil off)
+    # lowering relays [left, right]; none: closes by itself; one relay twice lowers both at once
     close_coils: list[NonNegativeInt] = []
     loop_input: NonNegativeInt
 
@@ -107,9 +107,14 @@ class IoBinding(_Section):
             return self
         if len(c) != len(self.barrier_coils):
             raise ValueError(f"close_coils must match barrier_coils one to one, got {c}")
-        if len(set(c)) != len(c) or set(c) & set(self.barrier_coils):
-            raise ValueError(f"close_coils must differ from each other and barrier_coils, got {c}")
+        if set(c) & set(self.barrier_coils):
+            raise ValueError(f"close_coils must differ from barrier_coils, got {c}")
         return self
+
+    @property
+    def shared_close(self) -> bool:
+        """One lowering relay for both barriers: lowering either lowers both."""
+        return len(self.close_coils) == 2 and self.close_coils[0] == self.close_coils[1]
 
 
 def _drop_moved(data: Any, key: str) -> Any:
@@ -278,7 +283,7 @@ class Settings(BaseSettings):
             [
                 (io.module, c)
                 for io in portals.values()
-                for c in [*io.barrier_coils, *io.close_coils]
+                for c in {*io.barrier_coils, *io.close_coils}  # a shared lowering relay once
             ],
         )
         _unique(

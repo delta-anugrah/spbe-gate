@@ -7,17 +7,21 @@ before trucks come, on the PC SPBE (a relay board has no loop: --open and --clos
     python -m spbe_edge.devices.io_check --open IN-1 --which 1   # only barrier 1 (relay left)
     python -m spbe_edge.devices.io_check --close IN-1    # pulse its lowering relays (close_coils)
 
-The config is SPBE_CONFIG's file (the edge's own), else config.yaml; --config names another."""
+The config is SPBE_CONFIG's file (the edge's own), else config.yaml; --config names another. The
+relay numbers saved on the Palang tab (edge DB) win over the file's, as in the edge."""
 
 import argparse
 import asyncio
 import os
 import sys
 
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
 from spbe_edge.config import LaneConfig, Settings, load_config
 from spbe_edge.devices.io_build import Module, build, has_loop
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
+from spbe_edge.devices.relays import with_saved
 from spbe_edge.topics import Barriers, chosen_coils
 
 # Palang 1 / Palang 2 as the screens name them; kiri/kanan stay as old aliases
@@ -37,7 +41,7 @@ async def check(
     which: Barriers = "both",
     close_lane: str | None = None,
 ) -> int:
-    cfg = load_config(config)
+    cfg = await _saved(load_config(config))
     modules: dict[str, Module] = {}
     for m in cfg.devices.io_modules:
         if (built := build(m)) is not None:
@@ -114,6 +118,14 @@ async def _press(
         print(f"{lane.id}: palang GAGAL ({_where(mod)}): {e!r}")
         return False
     return True
+
+
+async def _saved(cfg: Settings) -> Settings:
+    engine = create_async_engine(cfg.db.url)
+    try:
+        return await with_saved(cfg, async_sessionmaker(engine))
+    finally:
+        await engine.dispose()
 
 
 def _where(mod: Module) -> str:
