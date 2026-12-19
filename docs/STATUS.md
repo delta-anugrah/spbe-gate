@@ -353,14 +353,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   kini juga menutup URL dan API-nya, untuk Developer juga (sejak 2026-12-16: menu hilang, URL dialihkan ke halaman pertama yang boleh).
   Uji Face ID tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
   terlihat oleh Developer di menu dengan tanda "Nonaktif".
-- **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
+- **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer; kartu **Pembaruan aplikasi** di bawahnya: versi terpasang dan tujuan dari cloud, langkah/hasil/keterangan pembaru, tombol **Cek pembaruan** yang meminta PC menanyakan cloud sekarang, sekali per 2 menit; selama pembaruan semua layar memasang banner "Sedang pembaruan, tunggu sebentar" dan memuat ulang sendiri saat diam begitu versi berganti; deploy/pc-spbe/README.md "Update from the cloud"): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
   `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;
   dirapikan jadi `XXXX-XXXX-XXXX`, 12 huruf/angka, sama dengan kode yang dibuat halaman Bengkel di bpt), tombol **Foto QR** (kamera
   tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
   polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
   lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke Tim Perta Solusi Energi."
-  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi Tim Perta Solusi Energi." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
+  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi Tim Perta Solusi Energi." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat, kartu pembaruan; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
 - Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
   (tersembunyi, 4-8 angka, hanya dari terminal) lalu membuat `DEV-001` (atau kode berikutnya) dan mencatat `DEVELOPER_CREATED`
   di `audit_akses` (`by` kosong, `via: setup`). Bila sudah ada Developer aktif: "Developer sudah ada. Tambah Developer berikutnya
