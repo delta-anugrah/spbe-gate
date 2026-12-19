@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-19 · web + edge · ESP32 traffic on the Palang tab (branch feat/palang-pulse-setelan)
+
+**1. Result**
+
+- Tab Palang, Lalu lintas ESP32: the last 50 commands the edge sent the ESP32 and its answers (a status poll only when it changed), refreshed every 3 s.
+- Dengarkan 60 menit opens an HTTP inbox on 10.42.0.1:8038 (kunci.sh opens it to the hotspot only); anything sent there is shown raw with its sender and whether its X-Key matched.
+- Docs: SPEC-EDGE §7, STATUS, deploy/pc-spbe/README.
+
+**2. Tests**
+
+| Check                     | Result                                             |
+| ------------------------- | -------------------------------------------------- |
+| `make test-edge`          | see the PR                                         |
+| Inbox from the real ESP32 | not run: ESP32 offline, firmware sends nothing yet |
+
+**3. Needed from you**
+
+- [ ] Ask Vicki to send a test message to http://10.42.0.1:8038/ while the inbox listens.
+
+**4. Next**
+
+- Decide with Vicki what the board should report (loop, button) once it can send.
+
 ## 2026-12-19 · web + edge · Barrier relay numbers from the Palang tab, one relay lowers both (branch feat/palang-pulse-setelan)
 
 **1. Result**

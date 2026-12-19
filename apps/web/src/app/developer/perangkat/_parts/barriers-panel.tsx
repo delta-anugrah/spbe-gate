@@ -20,6 +20,7 @@ import { timeOf } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
 
+import { Esp32TrafficPanel } from "./esp32-traffic";
 import { RelayForms } from "./relay-form";
 
 const COLUMNS = ["lane", "relay", "status"] as const;
@@ -283,6 +284,7 @@ export function BarriersPanel() {
     <>
       <BarrierRelays />
       <Esp32AccessRow />
+      <Esp32TrafficPanel />
     </>
   );
 }

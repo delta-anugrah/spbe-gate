@@ -329,6 +329,12 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   `http://10.42.0.1:8037/` dan meneruskan ke ESP32 (`edge/spbe_edge/devices/esp32_bridge.py`), mati sendiri setelah
   60 menit, lewat **Tutup akses**, atau saat edge restart; **Perpanjang 60 menit** selama terbuka; selama terbuka tampil langkah lengkapnya (sambung ke Wi-Fi hotspot, buka alamat http-nya, alamat ESP32 asli yang tetap diblokir, X-Key dan OTA lewat USB, jam tutup), saat tertutup alamat ESP32 dan alamat yang dipakai setelah dibuka (GET/POST
   /api/io/esp32-access `{on}`; 409 `NO_ESP32`, 502 `ESP32_ACCESS_FAILED` bila hotspot tidak ada atau port terpakai).
+  **Lalu lintas ESP32** (Abel 2026-12-19, di bawah Akses ESP32, hanya bila ada relay `esp32_http`): 50 pesan terakhir
+  di memori edge, segar tiap 3 detik. PC → ESP32: tiap perintah (`pulse 2 500`, `on 1`) dan balasan ESP32 atau
+  error-nya (cek status 5 detik sekali dicatat hanya saat berubah). ESP32 → PC: **Dengarkan 60 menit** membuka kotak
+  masuk HTTP di `http://10.42.0.1:8038/` (metode dan path bebas, dijawab `OK`), pesan mentah dicatat dengan alamat
+  pengirim dan apakah X-Key cocok; mati sendiri, lewat **Tutup kotak masuk**, atau saat edge restart
+  (`edge/spbe_edge/devices/esp32_traffic.py`, GET /api/io/esp32-traffic, POST /api/io/esp32-traffic/inbox `{on}`).
 - **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (Palang 1,
   Palang 2; bukan kiri/kanan, karena kiri truk masuk = kanan truk keluar) untuk lajur IN dan OUT; relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2 (`barrier_coils: [1, 3]`,
   `close_coils: [2, 4]`, sama persis di kedua lajur; relay lain yang dipakai dua lajur tetap ditolak config). Kendaraan

@@ -339,6 +339,12 @@ to the ESP32's host and port from config.yaml, for 60 minutes (or until **Tutup 
 kunci.sh opens 8037 to the hotspot only; nothing listens there while access is closed. It carries TCP only (the
 ESP32's page and `/cmd`), not an Arduino OTA upload (the ESP32 connects back to the laptop): flash by USB.
 
+To see what passes between the PC and the ESP32, the same tab shows **Lalu lintas ESP32**: the last 50 commands
+the edge sent and the board's answers, and, after **Dengarkan 60 menit**, anything the board sends to
+`http://10.42.0.1:8038/` (any method and path, answered `OK`, shown raw with its sender and whether its X-Key
+matched). kunci.sh opens 8038 to the hotspot only; nothing listens there while the inbox is closed. Kept in the
+edge's memory only.
+
 ## Gate speaker (voice clips on the mini PC)
 
 When Developer > Setelan Gate sends the voice clips to the gate (or both), the edge plays them on the PC's own
@@ -432,7 +438,7 @@ The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunc
 
 - **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
   from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009
-  (and 8037 from the hotspot, the ESP32 bridge, listening only while a Developer opened it).
+  (and, from the hotspot only, 8037 the ESP32 bridge and 8038 the ESP32 inbox; each listens only while a Developer opened it on Perangkat > Palang).
   With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP, DNS
   (port 53, the PC's own resolver) and forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
   are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict

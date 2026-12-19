@@ -10,6 +10,8 @@ import re
 
 import httpx
 
+from spbe_edge.devices.esp32_traffic import Traffic
+
 RELAYS = re.compile(r"[01]{4}")
 PULSE_MS = (50, 10000)  # the firmware's range
 POLL_S = 5.0
@@ -19,9 +21,10 @@ TIMEOUT_S = 3.0
 class Esp32HttpRelay:
     def __init__(self, host: str, port: int, key: str | None = None) -> None:
         self.host, self.port = host, port
-        self._key = key
+        self.key = key  # also the inbox's check of what the board sends (esp32_traffic)
         self.ok = False  # the last request was answered: /api/health shows it
         self.relays: str | None = None  # the board's last answer, e.g. "1000"
+        self.traffic = Traffic()  # the Palang tab's log of commands and answers
         self._lock = asyncio.Lock()
 
     async def pulse(self, coil: int, ms: int) -> None:
@@ -59,7 +62,7 @@ class Esp32HttpRelay:
         return coil
 
     async def _cmd(self, c: str) -> str:
-        headers = {"X-Key": self._key} if self._key else {}
+        headers = {"X-Key": self.key} if self.key else {}
         url = f"http://{self.host}:{self.port}/cmd"
         try:
             async with self._lock, httpx.AsyncClient(timeout=TIMEOUT_S) as http:
@@ -68,8 +71,12 @@ class Esp32HttpRelay:
             body = r.text.strip()
             if not RELAYS.fullmatch(body):
                 raise ValueError(f"esp32 answered {body[:40]!r}, not 4 relay states")
-        except Exception:
+        except Exception as e:
+            if c or self.ok:  # a failing status poll once, not every POLL_S
+                self.traffic.sent(c, f"{type(e).__name__}: {e}", ok=False)
             self.ok = False
             raise
+        if c or body != self.relays or not self.ok:  # a status poll only when it changed
+            self.traffic.sent(c, body, ok=True)
         self.ok, self.relays = True, body
         return body

@@ -106,6 +106,11 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 - A tablet or laptop cannot reach the ESP32 (10.42.0.37) though it is on the hotspot: by design (`ap_isolate=1`,
   jaringan.sh puts it back on every install). Open Perangkat > Palang > **Buka akses 60 menit** and use
   `http://10.42.0.1:8037/` instead; never switch the isolation off.
+- To see what passes between the PC and the ESP32 (commands sent, the board's answers, and what the board sends the
+  PC): Perangkat > Palang > "Lalu lintas ESP32" shows the last 50 in the edge's memory. "Dengarkan 60 menit" opens an
+  inbox on http://10.42.0.1:8038/ (any method and path answered OK; kunci.sh opens 8038 to the hotspot only). If the
+  board's messages never show up, check that kunci.sh ran (ufw allows 8038 from 10.42.0.0/24) and that the board
+  posts to 10.42.0.1:8038, not the PC's LAN address.
 - No voice from the gate speaker with Setelan Gate's output on gate or both: press "Tes suara" (Setelan Gate, panel
   "Keluaran suara"). "Speaker gate belum diaktifkan": config.yaml needs
   `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge. Reported as sent but

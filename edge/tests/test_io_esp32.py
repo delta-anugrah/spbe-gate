@@ -94,7 +94,7 @@ def test_build_reads_the_key_from_its_env_var(monkeypatch: pytest.MonkeyPatch) -
         id="r", driver="esp32_http", host="10.42.0.37", port=80, unit=0, key_env="SPBE_RELAY_KEY"
     )
     relay = build(mod)
-    assert isinstance(relay, Esp32HttpRelay) and relay._key == "k1" and not has_loop(relay)
+    assert isinstance(relay, Esp32HttpRelay) and relay.key == "k1" and not has_loop(relay)
 
 
 def portal_config(tmp_path: Path, db_url: str | None = None) -> str:

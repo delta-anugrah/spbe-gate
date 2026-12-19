@@ -22,6 +22,24 @@ export type Esp32Access = {
   target: string | null; // the ESP32's own host:port, unreachable from the hotspot
 };
 
+/** One message between the PC and the ESP32 (edge devices/esp32_traffic.py). */
+export type TrafficEntry = {
+  ts: string; // UTC ISO
+  direction: "out" | "in"; // out: the PC's command; in: what the board sent the PC
+  text: string;
+  answer: string | null; // out: the board's answer or the error
+  ok: boolean; // out: answered; in: its X-Key matched (or none is set)
+  source: string | null; // in: the sender's address
+};
+
+export type Esp32Traffic = {
+  available: boolean; // an ESP32 relay runs on this edge
+  entries: TrafficEntry[]; // newest first, the last 50
+  inbox_active: boolean;
+  inbox_until: string | null; // UTC ISO
+  inbox_url: string; // what the firmware sends to
+};
+
 /** A portal's relay numbers as the edge keeps them over its config.yaml. */
 export type Relays = { coils: number[]; close_coils: number[] };
 
@@ -62,6 +80,8 @@ export const barrier = {
   setRelays: (lane: string, relays: Relays) =>
     call<void>(`/io/barriers/${encodeURIComponent(lane)}/relays`, send("PUT", relays)),
   esp32Access: () => call<Esp32Access>("/io/esp32-access"),
+  traffic: () => call<Esp32Traffic>("/io/esp32-traffic"),
+  setInbox: (on: boolean) => call<Esp32Traffic>("/io/esp32-traffic/inbox", send("POST", { on })),
   setEsp32Access: (on: boolean) => call<Esp32Access>("/io/esp32-access", send("POST", { on })),
 };
 

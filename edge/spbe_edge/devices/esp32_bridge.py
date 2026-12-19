@@ -7,7 +7,9 @@ import asyncio
 import contextlib
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
+
+from spbe_edge.devices.timed_listener import TimedListener
 
 log = logging.getLogger(__name__)
 
@@ -25,15 +27,13 @@ class BridgeState:
     listen: str  # host:port the tablet opens
 
 
-class Esp32Bridge:
+class Esp32Bridge(TimedListener):
+    name = "bridge"
+
     def __init__(self, bind_host: str = BIND_HOST, bind_port: int = BIND_PORT) -> None:
-        self._bind = (bind_host, bind_port)
+        super().__init__(bind_host, bind_port)
         self._target = ("", 0)
-        self._server: asyncio.Server | None = None
-        self._timer: asyncio.Task[None] | None = None
-        self._until: datetime | None = None
         self._pipes: set[asyncio.Task[None]] = set()
-        self._lock = asyncio.Lock()
 
     def state(self) -> BridgeState:
         return BridgeState(
@@ -43,32 +43,13 @@ class Esp32Bridge:
     async def start(self, target_host: str, target_port: int, minutes: float = MINUTES) -> None:
         """Listen (again) and pass connections to target; a second start renews the time."""
         async with self._lock:
-            await self._stop()
             self._target = (target_host, target_port)
-            self._server = await asyncio.start_server(self._serve, *self._bind)
-            self._until = datetime.now(UTC) + timedelta(minutes=minutes)
-            self._timer = asyncio.create_task(self._expire(minutes * 60))
+            await self._open(minutes)
         log.warning("esp32 bridge on %s:%s -> %s:%s", *self._bind, target_host, target_port)
 
-    async def stop(self) -> None:
-        async with self._lock:
-            await self._stop()
-
-    async def _stop(self) -> None:
-        if self._timer is not None and self._timer is not asyncio.current_task():
-            self._timer.cancel()
-        self._timer = None
-        if self._server is not None:
-            self._server.close()
-            for pipe in list(self._pipes):
-                pipe.cancel()
-            await self._server.wait_closed()
-            self._server, self._until = None, None
-            log.warning("esp32 bridge off")
-
-    async def _expire(self, seconds: float) -> None:
-        await asyncio.sleep(seconds)
-        await self.stop()
+    def _closing(self) -> None:
+        for pipe in list(self._pipes):
+            pipe.cancel()
 
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         task = asyncio.current_task()
