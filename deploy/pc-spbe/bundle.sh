@@ -17,6 +17,17 @@ python3 "$REPO/tools/models.py" >/dev/null
 VERSI_SG="$(git -C "$REPO" describe --tags --always)"
 VERSI_AGEN="$(git -C "$AGEN_REPO" rev-parse --short origin/main)"
 NAMA="setup-pc-spbe-$VERSI_SG"
+# a release: HEAD is exactly a vX.Y.Z tag and the output a .tar.gz; it gets manifest.json (contract kontrak-pembaruan-v1 section 1)
+RILIS=""
+TAG="$(git -C "$REPO" describe --tags --exact-match HEAD 2>/dev/null || true)"
+if [[ "$KELUAR" == *.tar.gz ]] && [[ "$TAG" =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
+  RILIS="${TAG#v}"
+  NAMA="setup-pc-spbe-$RILIS"
+  [ "$(basename "$KELUAR")" = "$NAMA.tar.gz" ] || { echo "Bundel rilis harus bernama $NAMA.tar.gz." >&2; exit 1; }
+  git -C "$REPO" merge-base --is-ancestor HEAD origin/dev || { echo "Tag $TAG bukan bagian dari origin/dev: tidak ada manifest rilis." >&2; exit 1; }
+  AGEN_TAG="$(git -C "$AGEN_REPO" describe --tags --exact-match origin/main 2>/dev/null || true)"
+  [[ "$AGEN_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "agen-lokasi origin/main belum punya tag vX.Y.Z: rilis butuh versi agen." >&2; exit 1; }
+fi
 KERJA="$(mktemp -d)"
 trap 'rm -rf "$KERJA"' EXIT
 B="$KERJA/$NAMA"
@@ -57,3 +68,11 @@ KEPALA
 esac
 echo "Bundel: $KELUAR ($NAMA, agen-lokasi $VERSI_AGEN)"
 "${SHA[@]}" "$KELUAR"
+if [ -n "$RILIS" ]; then
+  MANIFEST="$(dirname "$KELUAR")/manifest.json"
+  PY=(uv run --no-project --python 3.12 python)  # manifest.py needs 3.11+ (macOS python3 is 3.9)
+  "${PY[@]}" "$REPO/tools/manifest.py" buat "$KELUAR" "$RILIS" "$(git -C "$REPO" rev-parse HEAD)" dev \
+    "$("${PY[@]}" "$REPO/tools/manifest.py" db-head "$REPO/edge/migrations/versions")" "${AGEN_TAG#v}" > "$MANIFEST"
+  "${PY[@]}" "$REPO/tools/manifest.py" periksa "$MANIFEST" "$KELUAR"
+  echo "Manifest: $MANIFEST (belum ditandatangani: tools/tanda.py sign)"
+fi
