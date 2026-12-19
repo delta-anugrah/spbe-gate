@@ -5,11 +5,16 @@ app (127.0.0.1:8010) stays off the hotspot's reach, so the firmware's event URL 
 http://10.42.0.1:8039/api/devices/loop. A lost or repeated push is harmless: the lanes' GET /loop
 every POLL_S stays the source of truth. Every push shows on the Palang tab's traffic."""
 
+import argparse
 import asyncio
+import contextlib
 import json
 import logging
+import os
 from collections.abc import Iterable
+from datetime import UTC, datetime
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from spbe_edge.devices.esp32_traffic import BIND_HOST, READ_TIMEOUT_S, read_request
@@ -121,3 +126,47 @@ class Esp32LoopDoor:
             pass
         finally:
             writer.close()
+
+
+async def _try(host: str, port: int, key: str, loops: int, listen: str) -> None:
+    """Vicki's bench test with no PC SPBE: the same door on a laptop, the board's loops printed."""
+    board = Esp32HttpRelay(host, port, key, loops)
+    door = Esp32LoopDoor([board], listen, BIND_PORT)
+    task = asyncio.create_task(door.run())
+    print(f"Pintu loop di http://<IP laptop>:{BIND_PORT}{PATH}, ESP32 {host}:{port}; Ctrl+C keluar")
+    last, shown = None, datetime.min.replace(tzinfo=UTC)
+    try:
+        while True:
+            try:
+                await board.read_input_now(1)
+                now = "".join([str(int(await board.read_input(i + 1))) for i in range(loops)])
+            except (OSError, ValueError, httpx.HTTPError) as err:
+                now = f"tidak terbaca ({type(err).__name__})"
+            if now != last:
+                print(f"GET /loop: {now}")
+                last = now
+            pushed = [x for x in board.traffic.entries() if x.direction == "in" and x.ts > shown]
+            for x in reversed(pushed):
+                print(f"kiriman dari {x.source}: {x.text} (kunci {'cocok' if x.ok else 'SALAH'})")
+            shown = pushed[0].ts if pushed else shown
+            await asyncio.sleep(1)
+    finally:
+        task.cancel()
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description="Uji loop ESP32 tanpa PC SPBE (pintu loop di laptop)")
+    p.add_argument("--esp32", required=True, help="alamat ESP32, misal 192.168.18.31")
+    p.add_argument("--port", type=int, default=80)
+    p.add_argument("--loops", type=int, default=2)
+    p.add_argument("--listen", default="0.0.0.0", help="alamat laptop yang didengarkan")  # noqa: S104
+    key = os.environ.get("SPBE_RELAY_KEY")
+    if not key:
+        raise SystemExit("Isi SPBE_RELAY_KEY dulu (kunci yang sama dengan firmware).")
+    a = p.parse_args()
+    with contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(_try(a.esp32, a.port, key, a.loops, a.listen))
+
+
+if __name__ == "__main__":
+    main()

@@ -341,6 +341,12 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    door does not listen and the 5 s reads stay the only source. Each push shows on Perangkat > Palang, Lalu lintas
    ESP32 (a refused key with `X-Key` red).
 
+   Bench test with no PC SPBE (the ESP32 on another WiFi, a laptop on the same one): from `edge/`,
+   `SPBE_RELAY_KEY=<the firmware's key> uv run python -u -m spbe_edge.devices.esp32_loop --esp32 <ESP32 IP>`
+   listens on the laptop's port 8039 with the same door code and prints `GET /loop` and every push; set the
+   firmware's URL to `http://<laptop IP>:8039/api/devices/loop` for it. No ESP32 at all:
+   `python -m spbe_edge.sim.esp32 --key <key> --push <door URL>` fakes one (type 1 or 2 to toggle a loop).
+
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
