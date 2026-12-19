@@ -267,5 +267,6 @@ async def terapkan(s: AsyncSession, page: Halaman) -> None:
             "status": TAG_STATUS[t.status],
             "issued_at": t.didaftar_pada,
             "deleted_at": None,
+            "cloud_confirmed_at": func.now(),  # it came from the cloud: never uploaded again
         }
         await _put(s, m.RfidTag, t.id, "epc", values)

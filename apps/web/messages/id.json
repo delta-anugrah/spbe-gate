@@ -69,6 +69,16 @@
       "documents": "Tarik SPA/LO terakhir",
       "master": "Tarik data master terakhir"
     },
+    "pullData": "Tarik data",
+    "pullingData": "Menarik...",
+    "pullDataHint": "Tarik dokumen SPA/LO dan data master (perusahaan, kendaraan, awak, tag RFID) dari cloud sekarang",
+    "pulled": {
+      "ok": "Dokumen SPA/LO dan data master sudah ditarik dari cloud.",
+      "docs": "Dokumen SPA/LO sudah ditarik dari cloud.",
+      "unsupported": "Dokumen SPA/LO sudah ditarik. Cloud belum mengirim data master.",
+      "failed": "Dokumen SPA/LO sudah ditarik, data master gagal. Dicoba lagi otomatis.",
+      "slow": "Masih menarik dari cloud. Datanya masuk sendiri begitu selesai."
+    },
     "unsentLabel": "Data belum terkirim",
     "checkedAt": "Dicek",
     "groups": {
@@ -670,6 +680,11 @@
     "EPC_TAKEN": "Tag RFID ini sudah dipakai kendaraan lain",
     "VEHICLE_NOT_FOUND": "Kendaraan tidak ditemukan",
     "NO_ACTIVE_TAG": "Kendaraan ini tidak punya tag RFID aktif",
+    "TAG_CLOUD_OFFLINE": "Tidak tersambung ke cloud. Tag belum didaftarkan, coba lagi saat online.",
+    "TAG_CLOUD_TAKEN": "Di cloud, tag ini sudah aktif di kendaraan lain. Tag belum didaftarkan.",
+    "TAG_CLOUD_HAS_TAG": "Di cloud, kendaraan ini sudah punya tag aktif. Lepas dulu tag lamanya di Master SPBE di cloud, lalu coba lagi.",
+    "TAG_CLOUD_NO_VEHICLE": "Kendaraan ini belum ada di cloud. Tunggu data kendaraan tersinkron ke cloud, lalu coba lagi.",
+    "TAG_CLOUD_LIMIT": "Batas pendaftaran tag hari ini dari PC ini sudah tercapai. Coba lagi besok.",
     "BAD_VALIDITY": "Tanggal berlaku sampai harus sesudah tanggal berlaku dari",
     "PRODUCT_MISMATCH": "Produk tidak cocok (SPA untuk LPG curah, LO untuk tabung)",
     "SPA_NEEDS_SKID_TANK": "SPA harus untuk satu skid tank yang terdaftar",
@@ -1054,11 +1069,6 @@
     "savedOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "pulledAt": "Data dokumen terakhir diperbarui {time}",
     "neverPulled": "Belum pernah diperbarui",
-    "pullNow": "Tarik sekarang",
-    "pullingButton": "Menarik...",
-    "pulling": "Menarik dokumen dari cloud...",
-    "pulled": "Dokumen dari cloud sudah ditarik.",
-    "pullSlow": "Masih menarik dari cloud. Daftar akan diperbarui sendiri begitu dokumennya masuk.",
     "detail": "Lihat detail",
     "history": "Riwayat",
     "historyTitle": "Riwayat {type} {number}",
@@ -1273,10 +1283,9 @@
     "cancelVisitMessage": "Kunjungan lama ditutup sebagai Dibatalkan dan alasannya dicatat di logbook. Dokumennya tetap terpakai: masuk lagi perlu SPA/LO baru.",
     "laneGeneric": "Lajur gate",
     "lanes": "Lajur",
-    "laneChoice": "{lane} · {direction}",
-    "direction": {
-      "IN": "masuk",
-      "OUT": "keluar"
+    "laneName": {
+      "IN": "Gate masuk{n}",
+      "OUT": "Gate keluar{n}"
     },
     "loading": "Memuat lajur…",
     "steps": "Tahap",
@@ -1525,7 +1534,17 @@
     "notRegistered": "Tag ini belum terdaftar ke kendaraan mana pun.",
     "readsTitle": "Tag di depan reader",
     "noVehicles": "Belum ada kendaraan.",
-    "goVehicles": "Buat di halaman Kendaraan"
+    "goVehicles": "Buat di halaman Kendaraan",
+    "upload": {
+      "title": "Kirim tag lama ke cloud",
+      "hint": "Sekali saja: tag yang didaftarkan di PC ini sebelum tag lewat cloud dikirim ke cloud satu per satu. Berhenti kalau batas harian tercapai atau cloud tidak tersambung.",
+      "send": "Kirim ke cloud",
+      "sending": "Mengirim...",
+      "result": "Hasil kirim tag",
+      "none": "Semua tag aktif sudah tercatat di cloud.",
+      "baru": "terdaftar di cloud",
+      "sudah": "sudah ada di cloud"
+    }
   },
   "rfidReads": {
     "epc": "EPC",

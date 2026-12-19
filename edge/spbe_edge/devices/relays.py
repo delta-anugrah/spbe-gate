@@ -1,4 +1,4 @@
-"""The barrier relay numbers the Palang tab saved (table barrier_relays, migration 0024) over
+"""The barrier relay numbers the Palang tab saved (table barrier_relays, migration 0025) over
 config.yaml's: one place for the edge at start and the technician's io_check."""
 
 import logging

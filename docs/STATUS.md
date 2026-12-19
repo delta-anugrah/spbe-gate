@@ -79,7 +79,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   wajib (Abel 2026-12-14): "Buka palang" mati sampai catatan diisi, petunjuk di bawah kolom (merah setelah
   ditinggal kosong), dan edge menolak checklist tanpa catatan dengan 422 `NOTES_REQUIRED`. Kendaraan yang lolos
   semua langsung dibuka tanpa modal, catatan boleh kosong.
-- Tampilan lajur: tab lajur (IN-1, OUT-1) selebar halaman, kendaraan selebar halaman, langkah satu baris dengan
+- Tampilan lajur: tab lajur selebar halaman, dengan ikon panah dan nama "Gate masuk" / "Gate keluar" (nomor ditambah, mis. "Gate masuk 2", hanya bila satu arah punya lebih dari satu lajur; kunci pesan gate.laneName), kendaraan selebar halaman, langkah satu baris dengan
   ikon (hijau centang selesai, kuning sedang, merah silang tertahan, abu-abu belum; di layar sempit ikon di atas
   nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang);
   empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID Driver). Lajur keluar: Identifikasi (tag RFID saja bila `exit_plate_check` mati, bawaan),
@@ -127,6 +127,12 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Di tab Kendaraan, aksi baris **Pasang tag** / Ganti tag membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, RSSI, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
   reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
   tetapi punya kapasitas.
+  Sejak 2026-12-19 tag lewat cloud dulu dan hanya Developer (fitur `tag-rfid` jadi fitur Developer; Pasang tag dan Tag hilang
+  tidak tampil untuk Gate Keeper): Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
+  hanya bila cloud menerima. Cloud tidak tersambung, tag dipakai truk lain, truk sudah punya tag (lepas dulu di Master SPBE di
+  cloud), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
+  **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22
+  dan bpt v0.0.112.
 - **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
@@ -261,8 +267,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   1-4 angka tanpa 0 di depan, 0-3 huruf, paling banyak 11 karakter, kalau tidak kolomnya merah dengan
   penjelasan, dan server menolak `BAD_PLATE`; disimpan dalam format plat Indonesia, sama seperti hasil
   ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kapasitas (kg skid tank / tabung truk agen); tag
-  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB). Setelah Simpan kendaraan, dialog Pasang
-  tag untuk kendaraan baru itu langsung terbuka; Nanti saja menutupnya dan kendaraan tetap tersimpan tanpa tag.
+  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB; hanya Developer, lewat cloud). Setelah Simpan kendaraan, dialog Pasang
+  tag untuk kendaraan baru itu langsung terbuka bagi Developer; Nanti saja menutupnya dan kendaraan tetap tersimpan tanpa tag.
 - Ganti tag (dialog Pasang tag): tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
 - Ubah data: status (diblokir = ditahan di gate, `VEHICLE_BLOCKED`), KIR berlaku sampai (lewat
@@ -284,13 +290,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
 - Nomor yang diketik dicek ke cloud lewat agen-lokasi (maks 3,5 detik); langsung dianggap offline, disimpan "Belum dicek cloud" tanpa menunggu, bila agen-lokasi yang sudah aktivasi belum lapor ke cloud dalam 150 s, atau 60 s setelah cek yang tidak menemukan cloud (agen mati atau belum aktivasi tetap ditanya, jawabannya langsung gagal) (`quickCek`, `apps/web/src/server/cloud.ts`, 2026-12-18).
 - Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
-- Tombol "Tarik sekarang" (di samping "Data dokumen terakhir diperbarui") menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat; agen menjawab `{done, master}`, web hanya membaca `done`); daftar dan jamnya dibaca ulang sendiri tiap 5 detik (2026-12-16).
+- Tombol "Tarik data" di sidebar, di bawah lampu Cloud (2026-12-18; dulu "Tarik sekarang" di halaman Dokumen, `apps/web/src/components/pull-data.tsx`), menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat, jadi tombolnya hanya tampil bagi yang boleh membuka Dokumen dan selama saklar `doc_check` nyala; agen menjawab `{done, master}`, pesan sukses menyebut dokumen dan hasil master `ok`/`unsupported`/`failed`; 409/429 tampil teks agen). Sesudahnya lampu dibaca ulang ("tarik terakhir"); sidebar dilipat: tinggal ikonnya. Halaman Dokumen tinggal menampilkan "Data dokumen terakhir diperbarui"; daftar dan jamnya dibaca ulang sendiri tiap 5 detik, halaman lain membaca datanya saat dibuka.
 
 ### Login petugas
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Gate keeper pertama
   (SPV-001, kode lamanya) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada Gate Keeper aktif.
-- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull),
+- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull, tombol "Tarik data" di sidebar),
   Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper (sejak migrasi 0022): semua kecuali menu Developer, Dokumen hanya lihat
   (+ buat manual); Gate (alat asli) dan Proses tertutup selama saklarnya mati. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
@@ -318,7 +324,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
   Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
   dengan cara yang sama (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); GET menambah `close_coils`.
-  Nomor relay (2026-12-19, migrasi 0024): formulir di bawah tabel mengganti relay naik dan turun tiap palang untuk
+  Nomor relay (2026-12-19, migrasi 0025): formulir di bawah tabel mengganti relay naik dan turun tiap palang untuk
   seluruh portal lajur itu (IN dan OUT yang berbagi ikut) lewat PUT /api/io/barriers/{lane}/relays `{coils, close_coils}`;
   dicek seperti config (409 `RELAYS_CLASH`, di luar nomor papan 422 `RELAY_OUT_OF_RANGE`), disimpan di tabel
   `barrier_relays` menimpa config.yaml, langsung dipakai, dipakai lagi saat edge start dan oleh `spbe-gate palang`.
@@ -378,7 +384,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   sendiri (PIN lama dicek, PIN baru dua kali; 5 percobaan per 1 menit).
 - Isian PIN (masuk, Akun, Tambah petugas dengan Ulangi PIN, Ganti PIN petugas) punya tombol mata Lihat/Sembunyikan
   PIN (`apps/web/src/components/pin-input.tsx`, Abel 2026-12-16).
-- Dipasang sebagai aplikasi (PWA) di tablet: layar penuh, splash PERTA PAS sekitar 3 detik saat dibuka (tidak muncul lagi tiap pindah halaman), latar
+- Dipasang sebagai aplikasi (PWA) di tablet: layar penuh, splash PERTA PAS sekitar 3 detik saat dibuka, dengan "Versi <APP_VERSION>" kecil di tengah bawah (tidak muncul lagi tiap pindah halaman), latar
   tidak ikut tergulir (`apps/web/src/app/manifest.ts`, `apps/web/src/components/splash.tsx`).
 - Mode terang dan gelap: tombol matahari/bulan di header, atau Ikuti sistem / Terang / Gelap di Akun.
   Pilihan disimpan per perangkat (cookie `theme`), jadi halaman langsung tampil dalam mode itu; latar
@@ -400,7 +406,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   di-bundle sehingga jalan tanpa internet.
 - Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
   diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci:
-  Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul selain sim (modbus_tcp, usb_hid, esp32_http), tanpa lampu kamera wajah (Cloud merah "terputus" bila agen-lokasi mati atau belum lapor ke cloud dalam 150 s (`cloud_online`, ditambah web di `apps/web/src/app/api/health/route.ts`), atau merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox`). Tiap lampu menampilkan kapan terakhir tersambung ("12 dtk lalu", "belum pernah"; jam PC lewat `last_ok`, `cloud_sync` dan `checked_at` di health, SPEC-EDGE §7) dan bisa diketuk untuk jam lengkap per alat, atau untuk Cloud lapor terakhir, tarik SPA/LO, tarik data master dan data belum terkirim. Header menempel saat scroll (juga di tablet) dengan titik merah dan teks "Perangkat terputus" bila ada alat mati (Cloud ikut; di ≤ 600 px hanya titik) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"). Versi aplikasi (`APP_VERSION`) di bawah Keluar (di desktop menempel di dasar sidebar); tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
+  Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul selain sim (modbus_tcp, usb_hid, esp32_http), tanpa lampu kamera wajah (Cloud merah "terputus" bila agen-lokasi mati atau belum lapor ke cloud dalam 150 s (`cloud_online`, ditambah web di `apps/web/src/app/api/health/route.ts`), atau merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox`). Lampu yang merah menampilkan kapan terakhir tersambung ("12 dtk lalu", "belum pernah"; lampu hijau tanpa waktu; jam PC lewat `last_ok`, `cloud_sync` dan `checked_at` di health, SPEC-EDGE §7) dan bisa diketuk untuk jam lengkap per alat, atau untuk Cloud lapor terakhir, tarik SPA/LO, tarik data master dan data belum terkirim. Header menempel saat scroll (juga di tablet) dengan titik merah dan teks "Perangkat terputus" bila ada alat mati (Cloud ikut; di ≤ 600 px hanya titik) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"; kartu terang di mode terang, plat gelap di mode gelap, Abel 2026-12-19). Judul halaman di header (`.topbar h1`) selalu huruf kapital di semua halaman. Tiap lampu berupa dua baris: titik di tengah, nama (dan jam bila merah) di baris 1, teks keadaan kecil di baris 2. Versi aplikasi (`APP_VERSION`) di bawah Keluar (di desktop menempel di dasar sidebar) dan di splash; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel
   di atasnya semi-transparan seperti kaca dan padat lagi bila sistem meminta transparansi dikurangi.

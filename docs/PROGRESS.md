@@ -57,7 +57,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Developer > Perangkat > Palang > Nomor relay: raise and lower relay per barrier, saved for the whole portal (IN-1 and OUT-1 together) without SSH.
-- Edge PUT /api/io/barriers/{lane}/relays validates them as a whole config, keeps them in `barrier_relays` (migration 0024) over config.yaml, uses them at once and again at every start.
+- Edge PUT /api/io/barriers/{lane}/relays validates them as a whole config, keeps them in `barrier_relays` (migration 0025) over config.yaml, uses them at once and again at every start.
 - `close_coils` may repeat one relay (`[3, 3]`): it lowers both barriers, pulsed once; tab Palang then shows Palang 1 naik, Palang 2 naik, Palang 1 & 2 turun. For Vicki's new ESP32 wiring (Abel 2026-12-18): 2 up 1, 3 down both, 4 up 2, 1 unused.
 - Docs: SPEC-EDGE (§1 config, §3.4, §7 barriers), deploy/pc-spbe/README, skill setup-pc-spbe, config.example.yaml.
 
@@ -71,11 +71,98 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] After install on pc-spbe-01 (migration 0024): set 2/4 up, 3/3 down on the Palang tab and press the three buttons.
+- [ ] After install on pc-spbe-01 (migration 0025): set 2/4 up, 3/3 down on the Palang tab and press the three buttons.
 
 **4. Next**
 
 - Confirm with Vicki the ESP32 firmware pulses relay 3 for both motors.
+
+## 2026-12-19 · web + edge · RFID tags go to the cloud first (branch feat/tag-cloud)
+
+**1. Result**
+
+- Pasang tag and the Tag RFID tab register the EPC on the cloud through agen-lokasi (`daftar_tag`) before storing it; stored only on `baru` (the cloud's id kept as the row id) or `sudah`. Offline, tag taken, truck already tagged, truck not on the cloud, or the daily limit: refused with its own text, nothing changes. No offline fallback.
+- `POST /api/vehicles` no longer takes an `epc` (the old bypass).
+- Tag writes (`/api/vehicles/{id}/tag`, `POST /api/rfid-tags/cloud`) are Developer only: `tag-rfid` is a Developer feature, `kendaraan` no longer covers a vehicle's tag; Pasang tag and Tag hilang are hidden from other roles.
+- Tag RFID tab: "Kirim tag lama ke cloud" sends each unconfirmed active tag once, reports each answer, stops at the limit, offline or a down agent.
+- Migration 0024: `rfid_tags.cloud_confirmed_at`; the master pull stamps the tags it brings (TID may be null, the gate still matches by EPC).
+- Docs: `docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md`, `docs/STATUS.md`, `docs/DEVELOPMENT.md`, this entry.
+
+**2. Tests**
+
+| Check                                                                                   | Result                                                                                    |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `make check` (fmt-check, lint, typecheck, test)                                         | pass except the known `packages/core/src/http/ssrf.test.ts` (500 of 501)                  |
+| `make -k dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                                      |
+| `make test-web-db`                                                                      | pass: 158                                                                                 |
+| `make test-edge`                                                                        | pass: 816, 11 skipped                                                                     |
+| `pnpm exec playwright test` (fake agent on 3198 for the run: 3199 was taken)            | 60 of 61; the new kendaraan spec's tab locator fixed, then `e2e/kendaraan.spec.ts` 6 of 6 |
+
+**3. Needed from you**
+
+- [ ] Merge only after agen-lokasi PR #22 and bpt v0.0.112 are live; then on pc-spbe-01, as a Developer, press "Kirim tag lama ke cloud" once.
+
+**4. Next**
+
+- The cloud lookup (`POST /v1/agent/master/cari`) on Cek tag; a TID once the reader reports one.
+
+## 2026-12-19 · web · Two-line sidebar lights, version on the splash, "Gate masuk/keluar" lane tabs, capital page titles, theme-aware clock (branch fix/web-tampilan)
+
+**1. Result**
+
+- Sidebar lights are a two-line grid: the dot centred on both lines, name (and last-up time) on line 1, the state small on line 2, tight spacing (`apps/web/src/components/status-row.tsx`, `apps/web/src/app/globals.css`).
+- The last-up time ("12 dtk lalu", "belum pernah") shows only on a red light; a green light shows none. A tap still opens the full times.
+- The PWA splash shows "Versi <APP_VERSION>" small at the bottom centre (`apps/web/src/components/splash.tsx`, `apps/web/src/app/layout.tsx`, message shell.version).
+- Gate lane tabs: "IN-1 · masuk" / "OUT-1 · keluar" became an arrow icon plus "Gate masuk" / "Gate keluar", numbered only when one direction has more than one lane (`apps/web/src/app/gate/_parts/gate-view.tsx`); messages gate.laneChoice and gate.direction removed, gate.laneName added; `e2e/tablet.spec.ts` clicks "Gate keluar".
+- The page title in the header (`.topbar h1`) is in capitals on every page.
+- The header clock follows the theme: a light card in light mode, the dark plate in dark mode (always dark before).
+- Web only: no edge, API or migration change.
+- Docs: `docs/STATUS.md`, `docs/DEVELOPMENT.md`, `docs/SPEC-EDGE.md` (§7 /health), this entry.
+
+**2. Tests**
+
+| Check                                                                   | Result                                                                   |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Local stack on a Mac (`make up`, fake agent), checked by Abel in Chrome | pass: lights, splash version, lane tabs, titles, clock in light and dark |
+| `make check`                                                            | see the PR                                                               |
+| Tablet (portrait)                                                       | not tested: needs the next installer                                     |
+
+**3. Needed from you**
+
+- [ ] Check on the tablet after the next installer.
+
+**4. Next**
+
+- Ship with the next installer (v0.1.5).
+
+**Decisions**
+
+- Abel 2026-12-19: last-up time only on red lights; page titles always in capitals; the header clock follows the theme; lane tabs "Gate masuk" / "Gate keluar" with an arrow, no emoji.
+
+## 2026-12-18 · web · "Tarik data" in the sidebar under the Cloud light (branch feat/tarik-sidebar)
+
+**1. Result**
+
+- The pull-now button moved from the Dokumen page to the sidebar, under the Cloud light, renamed "Tarik data": it pulls SPA/LO and the masters (companies, vehicles, crews, RFID tags) through agen-lokasi (`apps/web/src/components/pull-data.tsx`).
+- Same rule as before: shown only to who may open Dokumen; the server check of `POST /api/documents/pull` is unchanged. The success text names the master outcome (`ok`, `unsupported`, `failed`; an older agent: documents only). The lights reload after a pull.
+- The Dokumen page keeps only "Data dokumen terakhir diperbarui".
+- Docs: `docs/STATUS.md`, `docs/SPEC-EDGE.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, this entry.
+
+**2. Tests**
+
+| Check                                                                                   | Result                                                                   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `make check` (fmt-check, lint, typecheck, test)                                         | pass except the known `packages/core/src/http/ssrf.test.ts` (499 of 500) |
+| `make -k dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                     |
+| On the tablet                                                                           | not tested: needs an installer                                           |
+
+**3. Needed from you**
+
+- [ ] Press "Tarik data" on the tablet after the install.
+
+**4. Next**
+
+- Installer, then the tablet check in portrait.
 
 ## 2026-12-18 · web + edge · Status lights show when each last synced (branch feat/sync-terakhir)
 

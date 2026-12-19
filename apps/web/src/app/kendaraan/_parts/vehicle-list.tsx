@@ -42,17 +42,17 @@ interface RowProps {
   kir: boolean;
   actions: VehicleActions;
   onEdit: (v: Vehicle) => void;
-  onTag: (v: Vehicle) => void;
+  onTag?: (v: Vehicle) => void; // absent: tags are not this staff's (Developer only)
 }
 
 function RowActions({ v, actions, onEdit, onTag }: RowProps) {
   const t = useTranslations("vehicles");
   const tag = v.tags.some((x) => x.status === "ACTIVE");
-  const items: MenuItem[] = [
-    { label: t("edit"), onSelect: () => onEdit(v) },
-    { label: tag ? t("changeTag") : t("setTag"), onSelect: () => onTag(v) },
-  ];
-  if (tag) items.push({ label: t("loseTag"), onSelect: () => void actions.loseTag(v) });
+  const items: MenuItem[] = [{ label: t("edit"), onSelect: () => onEdit(v) }];
+  if (onTag) {
+    items.push({ label: tag ? t("changeTag") : t("setTag"), onSelect: () => onTag(v) });
+    if (tag) items.push({ label: t("loseTag"), onSelect: () => void actions.loseTag(v) });
+  }
   items.push({ label: t("remove"), danger: true, onSelect: () => void actions.remove(v) });
   return <RowMenu name={v.plate} items={items} disabled={actions.busy !== null} />;
 }
@@ -105,7 +105,7 @@ interface VehicleListProps {
   reload: () => Promise<void>;
   onNotice: (text: NoticeText) => void;
   onEdit: (v: Vehicle) => void;
-  onTag: (v: Vehicle) => void;
+  onTag?: (v: Vehicle) => void;
   onAdd: () => void;
 }
 

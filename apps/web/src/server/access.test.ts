@@ -84,21 +84,26 @@ describe("who may do what", () => {
   });
 
   it("opens a merged page for either of its features, and each tab's APIs for its own", () => {
-    const tagOnly: Grants = { "tag-rfid": "EDIT" };
-    expect(allowed("SITE_SUPERVISOR", tagOnly, "GET", "/kendaraan")).toBe(true);
-    expect(allowed("SITE_SUPERVISOR", tagOnly, "POST", "/api/vehicles")).toBe(false);
     const vehicles: Grants = { kendaraan: "EDIT" };
-    expect(allowed("SITE_SUPERVISOR", vehicles, "GET", "/api/rfid/readers")).toBe(true); // Pasang tag
-    expect(allowed("SITE_SUPERVISOR", vehicles, "PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", vehicles, "GET", "/kendaraan")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", vehicles, "GET", "/api/rfid/readers")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", vehicles, "PATCH", `/api/vehicles/${ID}`)).toBe(true);
     const register: Grants = { "daftar-wajah": "EDIT" };
     expect(allowed("SITE_SUPERVISOR", register, "GET", "/")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", register, "POST", "/api/face/verify")).toBe(false);
   });
 
-  it("keeps the RFID readers for a Developer, the tag desk for whoever holds Tag RFID", () => {
-    const desk: Grants = { "tag-rfid": "EDIT" };
-    expect(allowed("SITE_SUPERVISOR", desk, "GET", "/api/rfid/readers")).toBe(true);
-    expect(allowed("SITE_SUPERVISOR", desk, "PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
+  it("keeps the RFID readers and every tag write (the cloud's registry) for a Developer", () => {
+    const desk: Grants = { "tag-rfid": "EDIT", kendaraan: "EDIT" };
+    for (const [method, path] of [
+      ["PUT", `/api/vehicles/${ID}/tag`],
+      ["DELETE", `/api/vehicles/${ID}/tag`],
+      ["POST", "/api/rfid-tags/cloud"],
+    ]) {
+      expect(allowed("GATE_KEEPER", desk, method!, path!), `${method} ${path}`).toBe(false);
+      expect(allowed("DEVELOPER", {}, method!, path!), `${method} ${path}`).toBe(true);
+    }
+    expect(allowed("GATE_KEEPER", desk, "GET", "/api/rfid/readers")).toBe(true); // kendaraan's
     expect(allowed("SITE_SUPERVISOR", desk, "POST", "/api/rfid-readers")).toBe(false);
     const greedy: Grants = { "reader-rfid": "EDIT" };
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/developer/perangkat")).toBe(false);

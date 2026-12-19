@@ -5,6 +5,8 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import type { Vehicle } from "../lib/api";
+import type { TagUpload } from "../lib/rfid";
+import type { DaftarTag, TagBody } from "./agen";
 import { companyByCode } from "./companies";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
@@ -17,11 +19,11 @@ const CAPACITY_MAX = 100_000; // kg or cylinders, far above any skid tank or tru
 
 const CAPACITY = z.number().positive().max(CAPACITY_MAX); // kg (skid tank) or cylinders (truck)
 
+// its RFID tag comes after, through setTag: the cloud registers every tag first
 export const vehicleIn = z.object({
   plate: z.string(),
   type: z.enum(["SKID_TANK", "AGENT_TRUCK"]),
   company_code: z.string(),
-  epc: z.string().nullish(), // its RFID tag; can also be set later
   capacity: CAPACITY.nullish(),
 });
 export const tagIn = z.object({ epc: z.string() });
@@ -33,6 +35,15 @@ export const detailsIn = z.object({
 type VehicleIn = z.infer<typeof vehicleIn>;
 type DetailsIn = z.infer<typeof detailsIn>;
 type TagRow = { id: string; vehicle_id: string; status: string; deleted_at: Date | null };
+/** agenDaftarTag, bound to who registers; tests pass a fake cloud. */
+export type RegisterTag = (body: TagBody) => Promise<DaftarTag>;
+
+const CLOUD_REFUSED = {
+  "tag-dipakai": [HTTP.CONFLICT, "TAG_CLOUD_TAKEN"],
+  "tag-ada": [HTTP.CONFLICT, "TAG_CLOUD_HAS_TAG"],
+  "kendaraan-tidak-ada": [HTTP.CONFLICT, "TAG_CLOUD_NO_VEHICLE"],
+  batas: [HTTP.TOO_MANY, "TAG_CLOUD_LIMIT"],
+} as const;
 
 const LIST = `
   SELECT v.id, v.plate_display AS plate, v.plate_key, v.type, c.code AS company_code,
@@ -48,6 +59,9 @@ const REVOKE_OTHERS = `UPDATE rfid_tags SET status = 'REVOKED', updated_at = now
   WHERE vehicle_id = $1 AND status = 'ACTIVE' AND epc <> $2`;
 const TAKE_OVER = `UPDATE rfid_tags SET vehicle_id = $2, status = 'ACTIVE', deleted_at = NULL,
   issued_at = now(), updated_at = now() WHERE id = $1`;
+// the cloud's id too when it made one, so its master pull updates this row instead of taking it over
+const CONFIRM = `UPDATE rfid_tags SET id = COALESCE($2::uuid, id), cloud_confirmed_at = now(),
+  updated_at = now() WHERE epc = $1`;
 
 /** A tag as a reader or its label prints it; the gate reads tags with the same rule (edge lanes._epc). */
 export function epcOf(raw: string): string {
@@ -80,25 +94,52 @@ function inUse(tag: TagRow): boolean {
 }
 
 /** 409 EPC_TAKEN while the tag still opens the gate for another vehicle in use. */
-async function refuseTaken(tx: PoolClient, ownerId: string): Promise<void> {
+async function refuseTaken(q: Queryable, ownerId: string): Promise<void> {
   const sql = "SELECT plate_display AS plate FROM vehicles WHERE id = $1 AND deleted_at IS NULL";
-  const [owner] = (await tx.query<{ plate: string }>(sql, [ownerId])).rows;
+  const [owner] = (await q.query<{ plate: string }>(sql, [ownerId])).rows;
   if (owner) throw new Problem(HTTP.CONFLICT, "EPC_TAKEN", { plate: owner.plate });
 }
 
-/** epc becomes the vehicle's one ACTIVE tag, its others revoked; a row used before (revoked, lost, a deleted vehicle's) is taken over, as epc is unique. */
-async function attach(tx: PoolClient, vehicleId: string, epc: string): Promise<void> {
-  const sql = "SELECT id, vehicle_id, status, deleted_at FROM rfid_tags WHERE epc = $1 FOR UPDATE";
-  const [tag] = (await tx.query<TagRow>(sql, [epc])).rows;
-  if (tag && tag.vehicle_id !== vehicleId && inUse(tag)) await refuseTaken(tx, tag.vehicle_id);
+/** The row holding epc, if any; 409 EPC_TAKEN while it opens the gate for another vehicle. */
+async function freeTag(
+  q: Queryable,
+  vehicleId: string,
+  epc: string,
+  lockIt: boolean,
+): Promise<TagRow | undefined> {
+  const sql = "SELECT id, vehicle_id, status, deleted_at FROM rfid_tags WHERE epc = $1";
+  const [tag] = (await q.query<TagRow>(lockIt ? `${sql} FOR UPDATE` : sql, [epc])).rows;
+  if (tag && tag.vehicle_id !== vehicleId && inUse(tag)) await refuseTaken(q, tag.vehicle_id);
+  return tag;
+}
+
+/** epc, accepted by the cloud (its id when new), becomes the vehicle's one ACTIVE tag, its others revoked; a row used before is taken over, as epc is unique. */
+async function attach(
+  tx: PoolClient,
+  vehicleId: string,
+  epc: string,
+  cloudId: string | null,
+): Promise<void> {
+  const tag = await freeTag(tx, vehicleId, epc, true);
   await tx.query(REVOKE_OTHERS, [vehicleId, epc]);
   if (tag === undefined) {
     const insert = `INSERT INTO rfid_tags (id, epc, vehicle_id, status, issued_at)
       VALUES ($1, $2, $3, 'ACTIVE', now())`;
-    await tx.query(insert, [newId(), epc, vehicleId]);
+    await tx.query(insert, [cloudId ?? newId(), epc, vehicleId]);
   } else if (tag.vehicle_id !== vehicleId || !inUse(tag)) {
     await tx.query(TAKE_OVER, [tag.id, vehicleId]);
   }
+  await tx.query(CONFIRM, [epc, cloudId]);
+}
+
+/** The cloud's id for a new tag (null: it had it already); its refusal, or no cloud, as a Problem. */
+function accepted(answer: DaftarTag): string | null {
+  if (!answer.online) throw new Problem(HTTP.UNAVAILABLE, "TAG_CLOUD_OFFLINE");
+  if (answer.hasil === "tolak") {
+    const [status, reason] = CLOUD_REFUSED[answer.alasan];
+    throw new Problem(status, reason);
+  }
+  return answer.hasil === "baru" ? answer.id : null;
 }
 
 /** [capacity_kg, capacity_cylinders]: a skid tank's in kg, a truck's in whole cylinders (else 422 INVALID_INPUT). */
@@ -139,7 +180,6 @@ export async function createVehicle(
 ): Promise<Vehicle> {
   const plate = await plates(input.plate);
   if (plate === null) throw new Problem(HTTP.UNPROCESSABLE, "BAD_PLATE");
-  const epc = input.epc ? epcOf(input.epc) : null;
   const id = await inTx(pool, async (tx) => {
     const company = await companyByCode(tx, input.company_code);
     if (company === null || company.kind !== COMPANY_KIND[input.type])
@@ -150,20 +190,55 @@ export async function createVehicle(
       const sql = "UPDATE vehicles SET capacity_kg = $2, capacity_cylinders = $3 WHERE id = $1";
       await tx.query(sql, [vehicleId, kg, cylinders]);
     }
-    if (epc !== null) await attach(tx, vehicleId, epc);
     return vehicleId;
   });
   return one(pool, id);
 }
 
-/** The vehicle's RFID tag: a first one, or a new one for a lost tag; the old tag no longer opens the gate. */
-export async function setTag(pool: Pool, id: string, raw: string): Promise<Vehicle> {
+/** The vehicle's RFID tag: a first one, or a new one for a lost tag; the old tag no longer opens the gate. The cloud registers it first: offline or refused, nothing changes here. */
+export async function setTag(
+  pool: Pool,
+  id: string,
+  raw: string,
+  cloud: RegisterTag,
+): Promise<Vehicle> {
   const epc = epcOf(raw);
+  await one(pool, id);
+  await freeTag(pool, id, epc, false); // a local clash is refused before the cloud hears of it
+  const cloudId = accepted(await cloud({ vehicle_id: id, epc }));
   await inTx(pool, async (tx) => {
     await lock(tx, id);
-    await attach(tx, id, epc);
+    await attach(tx, id, epc, cloudId);
   });
   return one(pool, id);
+}
+
+const UNCONFIRMED = `
+  SELECT t.id, t.epc, t.vehicle_id, v.plate_display AS plate FROM rfid_tags t
+  JOIN vehicles v ON v.id = t.vehicle_id
+  WHERE t.status = 'ACTIVE' AND t.deleted_at IS NULL AND v.deleted_at IS NULL
+    AND t.cloud_confirmed_at IS NULL
+  ORDER BY t.issued_at NULLS LAST, t.epc`;
+// past these the next tags would fail the same way: stop and report
+const STOP = new Set(["TAG_CLOUD_LIMIT", "TAG_CLOUD_OFFLINE", "AGEN_DOWN"]);
+
+/** One-time: the active tags made here before the cloud registered tags go to it one by one; each answer per tag, stopping at the daily limit or when the cloud or the agent is gone. */
+export async function uploadTags(pool: Pool, cloud: RegisterTag): Promise<TagUpload[]> {
+  type Row = { id: string; epc: string; vehicle_id: string; plate: string };
+  const out: TagUpload[] = [];
+  for (const t of (await pool.query<Row>(UNCONFIRMED)).rows) {
+    try {
+      // one at a time on purpose: the cloud counts each against the PC's daily limit
+      const cloudId = accepted(await cloud({ vehicle_id: t.vehicle_id, epc: t.epc }));
+      await pool.query(`${CONFIRM} AND id = $3`, [t.epc, cloudId, t.id]);
+      out.push({ epc: t.epc, plate: t.plate, outcome: cloudId ? "baru" : "sudah" });
+    } catch (error) {
+      if (!(error instanceof Problem)) throw error;
+      out.push({ epc: t.epc, plate: t.plate, outcome: error.reason });
+      if (STOP.has(error.reason)) break;
+    }
+  }
+  return out;
 }
 
 /** What the gate checks besides the plate and the tag: BLOCKED is held, so is a KIR past its day. */
