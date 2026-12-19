@@ -69,6 +69,16 @@
       "documents": "Last SPA/LO pull",
       "master": "Last master data pull"
     },
+    "pullData": "Pull data",
+    "pullingData": "Pulling...",
+    "pullDataHint": "Pull SPA/LO documents and master data (companies, vehicles, crews, RFID tags) from the cloud now",
+    "pulled": {
+      "ok": "SPA/LO documents and master data pulled from the cloud.",
+      "docs": "SPA/LO documents pulled from the cloud.",
+      "unsupported": "SPA/LO documents pulled. The cloud does not send master data yet.",
+      "failed": "SPA/LO documents pulled, master data failed. It retries by itself.",
+      "slow": "Still pulling from the cloud. The data arrives by itself once done."
+    },
     "unsentLabel": "Events not sent",
     "checkedAt": "Checked",
     "groups": {
@@ -1017,11 +1027,6 @@
     "savedOffline": "Saved. Not checked by the cloud: no internet connection.",
     "pulledAt": "Document data last updated {time}",
     "neverPulled": "Never updated",
-    "pullNow": "Pull now",
-    "pullingButton": "Pulling...",
-    "pulling": "Pulling documents from the cloud...",
-    "pulled": "Documents pulled from the cloud.",
-    "pullSlow": "Still pulling from the cloud. The list updates by itself once the documents arrive.",
     "detail": "View details",
     "history": "History",
     "historyTitle": "History of {type} {number}",

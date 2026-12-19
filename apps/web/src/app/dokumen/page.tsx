@@ -19,44 +19,11 @@ const REFRESH_MS = 5_000; // the list's own refresh: local reads only, the cloud
 
 type Open = { kind: "add" } | { kind: "edit" | "history"; d: Document } | null;
 
-/** When the documents last came down from the cloud (BPT Auto issues SPA/LO), and "Tarik sekarang": agen-lokasi pulls now instead of at its next minute. */
-function PullBar({
-  at,
-  onPulled,
-  onNotice,
-}: {
-  at: string | null | undefined;
-  onPulled: () => Promise<void>;
-  onNotice: (text: NoticeText) => void;
-}) {
+/** When the documents last came down from the cloud (BPT Auto issues SPA/LO); nothing when unknown. The sidebar's "Tarik data" pulls now. */
+function PulledAt({ at }: { at: string | null | undefined }) {
   const t = useTranslations("documents");
-  const { errorText } = useReasonText();
-  const [pulling, setPulling] = useState(false);
-
-  async function pull() {
-    setPulling(true);
-    onNotice(info(t("pulling")));
-    try {
-      const { done } = await edge.pullDocuments();
-      await onPulled();
-      onNotice(done ? ok(t("pulled")) : info(t("pullSlow")));
-    } catch (e) {
-      onNotice(errorText(e));
-    } finally {
-      setPulling(false);
-    }
-  }
-
-  return (
-    <div className="pulled-at">
-      {at !== undefined && (
-        <p className="muted">{at ? t("pulledAt", { time: at }) : t("neverPulled")}</p>
-      )}
-      <button type="button" disabled={pulling} onClick={() => void pull()}>
-        {pulling ? t("pullingButton") : t("pullNow")}
-      </button>
-    </div>
-  );
+  if (at === undefined) return null;
+  return <p className="muted pulled-at">{at ? t("pulledAt", { time: at }) : t("neverPulled")}</p>;
 }
 
 /** The documents and when they last came down; that time is undefined when it cannot be read. */
@@ -127,7 +94,7 @@ export default function DocumentsPage() {
 
   return (
     <Shell view="documents" title={t("title")} subtitle={t("subtitle")}>
-      <PullBar at={pulledAt} onPulled={reload} onNotice={setNotice} />
+      <PulledAt at={pulledAt} />
       <Notice text={notice} />
       <DocumentList
         documents={documents}

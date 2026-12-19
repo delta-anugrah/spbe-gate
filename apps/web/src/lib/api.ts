@@ -22,6 +22,9 @@ export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentTy
 
 export type Role = "AMT" | "DRIVER";
 
+/** "Tarik data"'s answer: the documents' round finished, and the masters' last outcome (null or absent: unknown). */
+export type Pulled = { done: boolean; master?: "ok" | "unsupported" | "failed" | null };
+
 export type StaffRole = string; // a roles.code: DEVELOPER, GATE_KEEPER or one made on Peran
 
 export type Staff = { id: string; code: string; name: string; role: StaffRole };
@@ -283,7 +286,7 @@ export const edge = {
     call<Document>(`/documents/${id}/edit`, send("POST", body)),
   documentHistory: (id: string) => call<DocumentEdit[]>(`/documents/${id}/history`),
   documentsPulledAt: () => call<{ at: string | null }>("/documents/pulled-at"), // HH:MM, the site's time
-  pullDocuments: () => call<{ done: boolean }>("/documents/pull", { method: "POST" }), // "Tarik sekarang"
+  pullData: () => call<Pulled>("/documents/pull", { method: "POST" }), // the sidebar's "Tarik data"
   laneDocument: (id: string, type: "SPA" | "LO", number: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/document`, send("POST", { type, number })),
   lanes: () => call<LaneInfo[]>("/lanes"),

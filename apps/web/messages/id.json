@@ -69,6 +69,16 @@
       "documents": "Tarik SPA/LO terakhir",
       "master": "Tarik data master terakhir"
     },
+    "pullData": "Tarik data",
+    "pullingData": "Menarik...",
+    "pullDataHint": "Tarik dokumen SPA/LO dan data master (perusahaan, kendaraan, awak, tag RFID) dari cloud sekarang",
+    "pulled": {
+      "ok": "Dokumen SPA/LO dan data master sudah ditarik dari cloud.",
+      "docs": "Dokumen SPA/LO sudah ditarik dari cloud.",
+      "unsupported": "Dokumen SPA/LO sudah ditarik. Cloud belum mengirim data master.",
+      "failed": "Dokumen SPA/LO sudah ditarik, data master gagal. Dicoba lagi otomatis.",
+      "slow": "Masih menarik dari cloud. Datanya masuk sendiri begitu selesai."
+    },
     "unsentLabel": "Data belum terkirim",
     "checkedAt": "Dicek",
     "groups": {
@@ -1017,11 +1027,6 @@
     "savedOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "pulledAt": "Data dokumen terakhir diperbarui {time}",
     "neverPulled": "Belum pernah diperbarui",
-    "pullNow": "Tarik sekarang",
-    "pullingButton": "Menarik...",
-    "pulling": "Menarik dokumen dari cloud...",
-    "pulled": "Dokumen dari cloud sudah ditarik.",
-    "pullSlow": "Masih menarik dari cloud. Daftar akan diperbarui sendiri begitu dokumennya masuk.",
     "detail": "Lihat detail",
     "history": "Riwayat",
     "historyTitle": "Riwayat {type} {number}",

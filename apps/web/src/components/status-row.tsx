@@ -161,10 +161,11 @@ const loadHealth = (): Promise<Health> =>
     },
   );
 
-/** The edge's health, polled while mounted; undefined until the first answer of this page load. */
-export function useHealth(): Health | null | undefined {
-  const [health] = usePoll(loadHealth, HEALTH_POLL_MS);
-  return health ?? lastHealth;
+/** The edge's health, polled while mounted (undefined until the first answer of this page load), and a way to ask again now. */
+export function useHealth(): [Health | null | undefined, () => Promise<void>] {
+  const [health, setHealth] = usePoll(loadHealth, HEALTH_POLL_MS);
+  const refresh = () => loadHealth().then(setHealth, () => setHealth(null));
+  return [health ?? lastHealth, refresh];
 }
 
 /** Every device's light, in the menu above the pages, each with when it was last up. */

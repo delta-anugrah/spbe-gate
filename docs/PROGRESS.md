@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-18 · web · "Tarik data" in the sidebar under the Cloud light (branch feat/tarik-sidebar)
+
+**1. Result**
+
+- The pull-now button moved from the Dokumen page to the sidebar, under the Cloud light, renamed "Tarik data": it pulls SPA/LO and the masters (companies, vehicles, crews, RFID tags) through agen-lokasi (`apps/web/src/components/pull-data.tsx`).
+- Same rule as before: shown only to who may open Dokumen; the server check of `POST /api/documents/pull` is unchanged. The success text names the master outcome (`ok`, `unsupported`, `failed`; an older agent: documents only). The lights reload after a pull.
+- The Dokumen page keeps only "Data dokumen terakhir diperbarui".
+- Docs: `docs/STATUS.md`, `docs/SPEC-EDGE.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, this entry.
+
+**2. Tests**
+
+| Check                                                                                   | Result                                                                   |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `make check` (fmt-check, lint, typecheck, test)                                         | pass except the known `packages/core/src/http/ssrf.test.ts` (499 of 500) |
+| `make -k dup-check check-docs check-comments check-workflows check-env-example ai-lint` | pass                                                                     |
+| On the tablet                                                                           | not tested: needs an installer                                           |
+
+**3. Needed from you**
+
+- [ ] Press "Tarik data" on the tablet after the install.
+
+**4. Next**
+
+- Installer, then the tablet check in portrait.
+
 ## 2026-12-18 · web + edge · Status lights show when each last synced (branch feat/sync-terakhir)
 
 **1. Result**

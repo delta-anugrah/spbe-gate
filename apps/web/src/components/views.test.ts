@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FEATURES } from "../lib/features";
+import { allowed, heldGrants } from "../server/access";
 import { GROUPS, mayOpen, VIEWS } from "./views";
 
 type Who = { role: string; grants: Parameters<typeof mayOpen>[0]["grants"]; disabled?: string[] };
@@ -62,6 +63,24 @@ describe("the sidebar's entries", () => {
 
   it("ignore a developer feature a role holds a row for, as the proxy does", () => {
     expect(ids({ role: "CUSTOM", grants: { "hak-akses": "EDIT" } })).toEqual([]);
+  });
+
+  it("show Tarik data exactly to who the server lets pull", () => {
+    const all = Object.fromEntries(FEATURES.map((f) => [f.code, "EDIT" as const]));
+    const cases: [string, Who["grants"], string[]][] = [
+      ["GATE_KEEPER", { gate: "EDIT", logbook: "VIEW" }, []], // the seed: no Dokumen
+      ["GATE_KEEPER", { gate: "EDIT", dokumen: "VIEW" }, []],
+      ["GATE_KEEPER", { gate: "EDIT", dokumen: "VIEW" }, ["dokumen"]], // doc_check off
+      ["DEVELOPER", all, []],
+      ["DEVELOPER", all, ["dokumen"]],
+    ];
+    const seen = cases.map(([role, grants, disabled]) => {
+      const sidebar = mayOpen({ role, grants, disabled }, { feature: "dokumen" });
+      const held = heldGrants(grants, new Set(disabled));
+      expect(allowed(role, held, "POST", "/api/documents/pull")).toBe(sidebar);
+      return sidebar;
+    });
+    expect(seen).toEqual([false, true, false, true, false]);
   });
 
   it("keep the Developer group from a role that holds no developer feature", () => {
