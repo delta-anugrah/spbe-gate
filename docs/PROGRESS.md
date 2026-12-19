@@ -37,7 +37,7 @@ Newest first. Every entry follows this format:
 - Loop pushes go to a door on the hotspot, `http://10.42.0.1:8039/api/devices/loop` (`edge/spbe_edge/devices/esp32_loop.py`, kunci.sh opens 8039 to the hotspot only), not the web app on 127.0.0.1:8010; the web's unauthenticated path is gone. Each push shows on Lalu lintas ESP32.
 - A barrier close reads `GET /loop` afresh (`read_input_now`); polls back off while the ESP32 is down (5, 10, 20 ... 60 s), two lanes on one loop ask once per 5 s.
 - RFID at a shared gate: direction from the visit (as before), one truck per portal, and a 60 s rest per vehicle after it passed (`TAG_REST`; cancel-visit lifts it).
-- Fake ESP32 for local runs: `python -m spbe_edge.sim.esp32` (POST /cmd, GET /loop, pushes, down/up).
+- Fake ESP32 for local runs: `python -m spbe_edge.sim.esp32` (POST /cmd, GET /loop, pushes, down/up), and a bench test of the real door on a laptop for Vicki: `python -u -m spbe_edge.devices.esp32_loop --esp32 <ip>` (port 8039).
 - Docs: SPEC-EDGE §3.3, §3.4, §7, deploy/pc-spbe/README (ESP32), OPEN_QUESTIONS #27, TODO T-85.
 
 **2. Tests**

@@ -345,7 +345,10 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    `SPBE_RELAY_KEY=<the firmware's key> uv run python -u -m spbe_edge.devices.esp32_loop --esp32 <ESP32 IP>`
    listens on the laptop's port 8039 with the same door code and prints `GET /loop` and every push; set the
    firmware's URL to `http://<laptop IP>:8039/api/devices/loop` for it. No ESP32 at all:
-   `python -m spbe_edge.sim.esp32 --key <key> --push <door URL>` fakes one (type 1 or 2 to toggle a loop).
+   `uv run python -m spbe_edge.sim.esp32 --key k --push http://127.0.0.1:8039/api/devices/loop` fakes one on
+   127.0.0.1:8090 (type `1` or `2` to toggle a loop, `down` / `up` to drop off and back on the WiFi, `q` to quit);
+   point the bench test at it with `SPBE_RELAY_KEY=k ... --esp32 127.0.0.1 --port 8090 --listen 127.0.0.1`.
+   Bench test flags: `--port` (ESP32's, 80), `--loops` (2), `--listen` (0.0.0.0); it exits without `SPBE_RELAY_KEY`.
 
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
