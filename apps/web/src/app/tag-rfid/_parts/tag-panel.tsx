@@ -11,6 +11,7 @@ import { useReasonText } from "@/lib/reasons";
 
 import { TagAction } from "./tag-action";
 import { TagLookup } from "./tag-lookup";
+import { TagUploadPanel } from "./tag-upload";
 
 /** The enabled readers, the one picked and what it read lately; `onError` must be stable (it runs the load). */
 export function useDeskReader(onError: (e: unknown) => void) {
@@ -87,6 +88,7 @@ export function TagPanel() {
           <TagAction read={read} vehicles={vehicles} onRegistered={registered} onError={onError} />
         )}
       />
+      <TagUploadPanel onError={onError} />
     </>
   );
 }

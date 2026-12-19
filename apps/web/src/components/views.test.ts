@@ -21,11 +21,10 @@ describe("the sidebar's entries", () => {
   });
 
   it("open a merged page for any feature it holds", () => {
-    expect(ids({ role: "CUSTOM", grants: { "tag-rfid": "EDIT" } })).toEqual(["vehicles"]);
+    expect(ids({ role: "CUSTOM", grants: { "tag-rfid": "EDIT" } })).toEqual([]); // Developer only
     expect(ids({ role: "CUSTOM", grants: { "daftar-wajah": "VIEW" } })).toEqual(["faceId"]);
-    const both = { kendaraan: "EDIT", "tag-rfid": "EDIT" } as const;
-    expect(ids({ role: "CUSTOM", grants: both, disabled: ["kendaraan"] })).toEqual(["vehicles"]);
-    expect(ids({ role: "CUSTOM", grants: both, disabled: ["kendaraan", "tag-rfid"] })).toEqual([]);
+    const both = { "uji-wajah": "EDIT", "daftar-wajah": "EDIT" } as const;
+    expect(ids({ role: "CUSTOM", grants: both, disabled: ["uji-wajah"] })).toEqual(["faceId"]);
   });
 
   it("show a role only what its grants hold", () => {

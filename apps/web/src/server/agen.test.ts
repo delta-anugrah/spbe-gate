@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AGEN_TIMEOUT_MS,
   agenAktivasi,
+  agenDaftarTag,
   agenStatus,
   agenTarikDokumen,
   CEK_TIMEOUT_MS,
@@ -276,6 +277,23 @@ describe("cekDokumen", () => {
     handler = () => undefined;
     expect(await cekDokumen("LO", "LO/1", 50)).toEqual({ online: false });
     expect(CEK_TIMEOUT_MS).toBe(3_500);
+  });
+});
+
+describe("agenDaftarTag", () => {
+  const TAG = { vehicle_id: "0193f000-0000-7000-8000-000000000001", epc: "E2801170AABB" };
+  it("sends the vehicle and the EPC (no TID), passes the cloud on, else AGEN_DOWN", async () => {
+    const baru = { online: true, hasil: "baru", id: "0193f000-0000-7000-8000-0000000000aa" };
+    const tolak = { online: true, hasil: "tolak", alasan: "tag-ada" };
+    for (const answer of [baru, tolak, { online: false }]) {
+      handler = (_req, res) => send(res, HTTP.OK, answer);
+      expect(await agenDaftarTag(TAG)).toEqual(answer);
+    }
+    expect([seen.url, JSON.parse(seen.body)]).toEqual(["/v1/agent/master/daftar_tag", TAG]);
+    handler = (_req, res) => send(res, HTTP.OK, { ...baru, id: undefined }); // baru without its id
+    expect((await failure(agenDaftarTag(TAG))).reason).toBe("AGEN_DOWN");
+    handler = (_req, res) => send(res, HTTP.OK, { ...tolak, alasan: "lain" });
+    expect((await failure(agenDaftarTag(TAG))).reason).toBe("AGEN_DOWN");
   });
 });
 

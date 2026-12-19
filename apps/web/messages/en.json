@@ -645,6 +645,11 @@
     "EPC_TAKEN": "This RFID tag belongs to another vehicle",
     "VEHICLE_NOT_FOUND": "Vehicle not found",
     "NO_ACTIVE_TAG": "This vehicle has no active RFID tag",
+    "TAG_CLOUD_OFFLINE": "Not connected to the cloud. The tag was not registered; try again when online.",
+    "TAG_CLOUD_TAKEN": "On the cloud this tag is already active on another vehicle. The tag was not registered.",
+    "TAG_CLOUD_HAS_TAG": "On the cloud this vehicle already has an active tag. Release the old tag in Master SPBE on the cloud first, then try again.",
+    "TAG_CLOUD_NO_VEHICLE": "This vehicle is not on the cloud yet. Wait until the vehicle data has synced to the cloud, then try again.",
+    "TAG_CLOUD_LIMIT": "Today's tag registration limit for this PC has been reached. Try again tomorrow.",
     "BAD_VALIDITY": "Valid-to must be after valid-from",
     "PRODUCT_MISMATCH": "Product does not fit (SPA for bulk LPG, LO for cylinders)",
     "SPA_NEEDS_SKID_TANK": "An SPA must be for one registered skid tank",
@@ -1492,7 +1497,17 @@
     "notRegistered": "This tag is not registered to any vehicle.",
     "readsTitle": "Tags at the reader",
     "noVehicles": "No vehicle yet.",
-    "goVehicles": "Make one on Vehicles"
+    "goVehicles": "Make one on Vehicles",
+    "upload": {
+      "title": "Send older tags to the cloud",
+      "hint": "Once: the tags registered on this PC before tags went through the cloud are sent to it one by one. Stops at the daily limit or when the cloud is out of reach.",
+      "send": "Send to the cloud",
+      "sending": "Sending...",
+      "result": "Tag upload results",
+      "none": "Every active tag is already on the cloud.",
+      "baru": "registered on the cloud",
+      "sudah": "already on the cloud"
+    }
   },
   "rfidReads": {
     "epc": "EPC",

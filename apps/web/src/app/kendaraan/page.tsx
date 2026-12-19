@@ -7,7 +7,9 @@ import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { Tabs } from "@/components/tabs";
 import { type Company, edge, type Vehicle } from "@/lib/api";
+import { mayOpen } from "@/components/views";
 import { useReasonText } from "@/lib/reasons";
+import { useMe } from "@/lib/use-switches";
 import { TagPanel } from "@/app/tag-rfid/_parts/tag-panel";
 
 import { AddVehicle } from "./_parts/add-vehicle";
@@ -18,12 +20,14 @@ import { VehicleList } from "./_parts/vehicle-list";
 // the open modal: a new vehicle, this vehicle's details, or a tag for it (fresh: the one just added)
 type Form = "add" | Vehicle | { tag: Vehicle; fresh?: boolean };
 
-/** The vehicles and the companies they can belong to; `onError` must be stable (it runs the load). */
+/** The vehicles, the companies they can belong to, and whether this staff may set tags; `onError` must be stable (it runs the load). */
 function useVehiclesData(onError: (e: unknown) => void) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [kir, setKir] = useState(false); // the KIR switch (Setelan Gate); hidden until known
   const reload = useCallback(async () => setVehicles(await edge.vehicles()), []);
+  const me = useMe();
+  const tags = me !== null && mayOpen(me, { feature: "tag-rfid" }); // tags are the Developer's
 
   useEffect(() => {
     Promise.all([edge.companies(), edge.vehicles(), edge.me()])
@@ -35,7 +39,7 @@ function useVehiclesData(onError: (e: unknown) => void) {
       .catch(onError);
   }, [onError]);
 
-  return { vehicles, companies, kir, reload };
+  return { vehicles, companies, kir, tags, reload };
 }
 
 interface VehicleFormProps {
@@ -95,7 +99,7 @@ function VehiclesPanel() {
   const [notice, setNotice] = useState<NoticeText>(null);
   const [form, setForm] = useState<Form | null>(null);
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
-  const { vehicles, companies, kir, reload } = useVehiclesData(onError);
+  const { vehicles, companies, kir, tags, reload } = useVehiclesData(onError);
 
   function open(f: Form) {
     setNotice(null); // from here the notice is the form's own: why its save failed
@@ -108,8 +112,9 @@ function VehiclesPanel() {
     await reload();
   }
 
-  // saved: straight on to its tag (the kendaraan feature writes tags too), Nanti saja skips it
+  // saved: straight on to its tag for whoever may set one, Nanti saja skips it
   async function added(v: Vehicle) {
+    if (!tags) return done(t("savedNoTag", { plate: v.plate }));
     setForm({ tag: v, fresh: true });
     setNotice(ok(t("savedTagNext", { plate: v.plate })));
     await reload();
@@ -125,7 +130,7 @@ function VehiclesPanel() {
         onNotice={setNotice}
         onAdd={() => open("add")}
         onEdit={open}
-        onTag={(v) => open({ tag: v })}
+        onTag={tags ? (v) => open({ tag: v }) : undefined}
       />
       {form && (
         <VehicleForm
