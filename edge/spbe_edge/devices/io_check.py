@@ -8,7 +8,8 @@ before trucks come, on the PC SPBE (a relay board has no loop: --open and --clos
     python -m spbe_edge.devices.io_check --close IN-1    # pulse its lowering relays (close_coils)
 
 The config is SPBE_CONFIG's file (the edge's own), else config.yaml; --config names another. The
-relay numbers saved on the Palang tab (edge DB) win over the file's, as in the edge."""
+relay numbers saved on the Palang tab win over the file's, as in the edge: the DB is the config's
+db.url (SPBE_DB__URL from edge.env, as user spbegate); unreadable, the file's numbers are used."""
 
 import argparse
 import asyncio

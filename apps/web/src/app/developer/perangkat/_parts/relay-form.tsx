@@ -15,8 +15,7 @@ interface RelayFormProps {
   onError: (e: unknown) => void;
 }
 
-/** A portal's relay numbers, kept by the edge over its config.yaml; the same lower relay on both
- * barriers lowers both at once. */
+/** A portal's relay numbers, kept by the edge over config.yaml; one lower relay twice lowers both. */
 function RelayForm({ r, name, onSaved, onNotice, onError }: RelayFormProps) {
   const t = useTranslations("barriers");
   const [draft, setDraft] = useState(() => relayDraft(r));
