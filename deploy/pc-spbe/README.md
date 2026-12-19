@@ -276,6 +276,7 @@ tablet, as with `driver: sim`.
 barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts from 1, as printed on the board.
    Only the first board found is used.
 3. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
+   (or `sudo spbe-gate palang IN-1`, which uses the relay numbers saved on the Palang tab)
    (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Palang 1 naik (or Naik on a one-barrier lane). Two barriers
    (`barrier_coils`) and `io_check --which`: see the ESP32 section below.
 
