@@ -27,16 +27,18 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const jar = await cookies();
   const folded = jar.get(SIDEBAR_COOKIE)?.value === FOLDED;
   const theme = themeOf(jar.get(THEME_COOKIE)?.value);
+  const version = loadProcessLoggerConfigOrDefaults().config.release.split("+")[0];
+  const shell = await getTranslations("shell");
   return (
     <html
       lang={locale}
       data-sidebar={folded ? FOLDED : undefined}
       data-theme={theme === "system" ? undefined : theme}
       // APP_VERSION at run time: the PC's installer sets it after `next build` (deploy/pc-spbe/install.sh)
-      data-version={loadProcessLoggerConfigOrDefaults().config.release.split("+")[0]}
+      data-version={version}
     >
       <body className="antialiased">
-        <Splash title={t("title")} />
+        <Splash title={t("title")} version={version ? shell("version", { version }) : ""} />
         <ErrorReporter />
         <SwipeNav />
         <NextIntlClientProvider>{children}</NextIntlClientProvider>

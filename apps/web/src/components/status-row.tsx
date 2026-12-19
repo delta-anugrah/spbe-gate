@@ -77,7 +77,7 @@ function Status({
         <i className="dot" aria-hidden="true" />
         <span className="status-name">{label}</span>
         {!light.ok && <span className="state">{state}</span>}
-        {since && <small className="status-ago">{since}</small>}
+        {since && !light.ok && <small className="status-ago">{since}</small>}
       </button>
       {open && (
         <InfoDialog title={label} sub={light.ok ? t("up") : state} onClose={() => setOpen(false)}>
