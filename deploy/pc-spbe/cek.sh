@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
-# Checks an installed PC SPBE: services, activation, edge health, HTTPS for the tablet, clock and disk. Exit 1 on a failure.
+# Checks an installed PC SPBE: services, activation, edge health, HTTPS for the tablet, clock and disk. Exit 1 on a failure; --mesin: KODE|label lines (README)
 set -uo pipefail
 
+MESIN=0
+case "${1:-}" in
+  "") ;;
+  --mesin) MESIN=1 ;;
+  *) echo "Penggunaan: $0 [--mesin]" >&2; exit 2 ;;
+esac
 [ "$(id -u)" = 0 ] || { echo "Jalankan dengan sudo: sudo bash $0" >&2; exit 2; }
 TLS="${TLS_DIR:-/etc/spbe-gate/tls}"
 GAGAL=0
-baris() { printf '  %-6s %-18s %s\n' "$1" "$2" "$3"; [ "$1" = OK ] || [ "$1" = INFO ] || GAGAL=1; }
+baris() {
+  if [ "$MESIN" = 1 ]; then
+    printf '%s|%s\n' "$1" "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9' '-' | cut -c1-36)"
+  else
+    printf '  %-6s %-18s %s\n' "$1" "$2" "$3"
+  fi
+  [ "$1" = OK ] || [ "$1" = INFO ] || GAGAL=1
+}
 
-echo "Cek PC SPBE ($(hostname), $(date '+%d-%m-%Y %H:%M'))"
+[ "$MESIN" = 1 ] || echo "Cek PC SPBE ($(hostname), $(date '+%d-%m-%Y %H:%M'))"
 for s in agen-lokasi spbe-edge spbe-web spbe-tls; do
   st="$(systemctl is-active "$s" 2>/dev/null)"
   if [ "$st" = active ]; then baris OK "$s" "berjalan"; else baris GAGAL "$s" "$st (lihat: journalctl -u $s -n 50)"; fi
@@ -108,6 +121,8 @@ if [ -f /etc/grub.d/01_spbe-gate ] && grep -q -- --unrestricted /etc/grub.d/10_l
 PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 if [ "${PAKAI:-100}" -lt 90 ]; then baris OK "disk" "terpakai $PAKAI%"; else baris GAGAL "disk" "terpakai $PAKAI%, hampir penuh"; fi
 
-echo
-if [ "$GAGAL" = 0 ]; then echo "Semua cek lulus."; else echo "Ada cek yang gagal, lihat baris GAGAL di atas."; fi
+if [ "$MESIN" = 0 ]; then
+  echo
+  if [ "$GAGAL" = 0 ]; then echo "Semua cek lulus."; else echo "Ada cek yang gagal, lihat baris GAGAL di atas."; fi
+fi
 exit "$GAGAL"
