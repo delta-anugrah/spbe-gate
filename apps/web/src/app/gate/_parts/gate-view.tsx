@@ -20,6 +20,16 @@ import { VoiceUnlock } from "./voice-unlock";
 const POLL_MS = 1000;
 const LANE_KEY = "gate-lane"; // the lane last worked on: back on it after a trip to Proses
 
+/** Into the site (IN) or out of it (OUT): an arrow through a door, drawn like the app's line icons. */
+function LaneArrow({ out }: { out: boolean }) {
+  return (
+    <svg className="lane-arrow" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+      {out ? <path d="M10 12H3m3-4-4 4 4 4" /> : <path d="M3 12h11m-4-4 4 4-4 4" />}
+    </svg>
+  );
+}
+
 function LaneChoices({
   lanes,
   laneId,
@@ -31,6 +41,8 @@ function LaneChoices({
 }) {
   const t = useTranslations("gate");
   if (lanes.length <= 1) return null;
+  // a number only when one direction has more than one lane: "Gate masuk 1", "Gate masuk 2"
+  const sameWay = (l: LaneInfo) => lanes.filter((o) => o.direction === l.direction).length;
   return (
     <div className="choices lanes" role="group" aria-label={t("lanes")}>
       {lanes.map((l) => (
@@ -40,7 +52,13 @@ function LaneChoices({
           aria-pressed={l.id === laneId}
           onClick={() => onChoose(l.id)}
         >
-          {t("laneChoice", { lane: l.id, direction: t(`direction.${l.direction}`) })}
+          <LaneArrow out={l.direction === "OUT"} />
+          {t(`laneName.${l.direction === "OUT" ? "OUT" : "IN"}`, {
+            n:
+              sameWay(l) > 1
+                ? ` ${lanes.filter((o) => o.direction === l.direction).indexOf(l) + 1}`
+                : "",
+          })}
         </button>
       ))}
     </div>

@@ -58,6 +58,39 @@ Newest first. Every entry follows this format:
 
 - The cloud lookup (`POST /v1/agent/master/cari`) on Cek tag; a TID once the reader reports one.
 
+## 2026-12-19 · web · Two-line sidebar lights, version on the splash, "Gate masuk/keluar" lane tabs, capital page titles, theme-aware clock (branch fix/web-tampilan)
+
+**1. Result**
+
+- Sidebar lights are a two-line grid: the dot centred on both lines, name (and last-up time) on line 1, the state small on line 2, tight spacing (`apps/web/src/components/status-row.tsx`, `apps/web/src/app/globals.css`).
+- The last-up time ("12 dtk lalu", "belum pernah") shows only on a red light; a green light shows none. A tap still opens the full times.
+- The PWA splash shows "Versi <APP_VERSION>" small at the bottom centre (`apps/web/src/components/splash.tsx`, `apps/web/src/app/layout.tsx`, message shell.version).
+- Gate lane tabs: "IN-1 · masuk" / "OUT-1 · keluar" became an arrow icon plus "Gate masuk" / "Gate keluar", numbered only when one direction has more than one lane (`apps/web/src/app/gate/_parts/gate-view.tsx`); messages gate.laneChoice and gate.direction removed, gate.laneName added; `e2e/tablet.spec.ts` clicks "Gate keluar".
+- The page title in the header (`.topbar h1`) is in capitals on every page.
+- The header clock follows the theme: a light card in light mode, the dark plate in dark mode (always dark before).
+- Web only: no edge, API or migration change.
+- Docs: `docs/STATUS.md`, `docs/DEVELOPMENT.md`, `docs/SPEC-EDGE.md` (§7 /health), this entry.
+
+**2. Tests**
+
+| Check                                                                   | Result                                                                   |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Local stack on a Mac (`make up`, fake agent), checked by Abel in Chrome | pass: lights, splash version, lane tabs, titles, clock in light and dark |
+| `make check`                                                            | see the PR                                                               |
+| Tablet (portrait)                                                       | not tested: needs the next installer                                     |
+
+**3. Needed from you**
+
+- [ ] Check on the tablet after the next installer.
+
+**4. Next**
+
+- Ship with the next installer (v0.1.5).
+
+**Decisions**
+
+- Abel 2026-12-19: last-up time only on red lights; page titles always in capitals; the header clock follows the theme; lane tabs "Gate masuk" / "Gate keluar" with an arrow, no emoji.
+
 ## 2026-12-18 · web · "Tarik data" in the sidebar under the Cloud light (branch feat/tarik-sidebar)
 
 **1. Result**

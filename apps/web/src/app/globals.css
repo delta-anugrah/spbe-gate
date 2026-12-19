@@ -336,14 +336,36 @@ html[data-sidebar="folded"] {
   padding: 0 10px;
   font-size: 0.8rem;
 }
-/* a light is a button: tap it for when it was last up */
+/* a light is a button: tap it for when it was last up. Row 1: dot, name, time on the right; row 2: why it is down */
 .statuses button.status {
-  flex-wrap: wrap;
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  align-content: center;
+  min-height: 30px;
+  padding-block: 1px;
+  row-gap: 0;
+  line-height: 1;
   border: 0;
   background: transparent;
   color: inherit;
   text-align: left;
+}
+/* the dot spans both lines, centred on the whole light */
+.statuses button.status .dot {
+  grid-area: 1 / 1 / 3 / 2;
+}
+.statuses button.status .status-name {
+  grid-area: 1 / 2;
+}
+.statuses button.status .status-ago {
+  grid-area: 1 / 3;
+}
+.statuses button.status .state {
+  grid-area: 2 / 2 / 3 / 4;
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 .statuses button.status.down {
   background: var(--bad-bg);
@@ -608,6 +630,7 @@ html[data-sidebar="folded"] {
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: -0.015em;
+  text-transform: uppercase; /* page names in capitals (Abel 2026-12-19) */
 }
 .topbar .title .muted {
   font-size: 0.85rem;
@@ -746,9 +769,11 @@ html[data-sidebar="folded"] {
   min-width: 150px;
   min-height: var(--header-h);
   padding: 0 16px;
+  border: 1px solid light-dark(var(--line), transparent);
   border-radius: 16px;
-  background: var(--inset);
-  color: var(--plate-fg);
+  /* follows the theme: a light card in light mode, the dark plate in dark mode */
+  background: light-dark(var(--panel2), var(--inset));
+  color: light-dark(var(--fg), var(--plate-fg));
 }
 .clock-date {
   font-size: 0.74rem;
@@ -765,7 +790,7 @@ html[data-sidebar="folded"] {
   font: 600 1.6rem/1 var(--figures);
 }
 .clock-time span {
-  color: #9fb0c6;
+  color: light-dark(var(--muted), #9fb0c6);
   font-size: 0.74rem;
   font-weight: 700;
 }
@@ -1681,7 +1706,20 @@ fieldset {
   grid-auto-flow: column;
 }
 .choices.lanes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 48px;
+}
+.lane-arrow {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .choices button[aria-pressed="true"] {
   background: var(--brand-tint);
@@ -3257,6 +3295,14 @@ th[aria-sort="descending"] .sort-icon .down {
   font-weight: 700;
   font-size: 1.15rem;
   letter-spacing: 0.02em;
+}
+.splash-version {
+  position: absolute;
+  inset-inline: 0;
+  text-align: center;
+  bottom: 12px;
+  font-size: 0.75rem;
+  opacity: 0.6;
 }
 .splash-bar {
   width: 180px;
