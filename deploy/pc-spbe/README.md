@@ -328,6 +328,19 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    backs out before the barrier opened lowers nothing, so the other lane's truck is never under a falling barrier.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
 
+   **Loop detectors on the ESP32** (firmware with `GET /loop`, 2026-12-18): add `loops: <how many>` to the module
+   (`- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0, key_env: SPBE_RELAY_KEY, loops: 2 }`)
+   and give each lane the ESP32's loop number as `loop_input` (1 or 2, as wired). IN-1 and OUT-1 through the one gate
+   take the same number: the loop is the gate's, and the RFID tag says which lane the truck is on (a shared loop starts
+   no pass by itself; it still ends one when it clears). The tablet's Kendaraan datang / lewat give way to it, and a
+   barrier never lowers while the loop is occupied or the ESP32 does not answer (it is asked afresh right before).
+   The edge asks `GET /loop` at most every 5 s, less often while the ESP32 is down (up to 60 s). The ESP32 pushes each
+   change to the loop door on the hotspot, `http://10.42.0.1:8039/api/devices/loop` (its `SERVER_URL`, or its
+   /settings page), with the same `X-Key`, so the key is required here (`SPBE_RELAY_KEY` in edge.env). Not port 8010:
+   the web app listens on 127.0.0.1 only. kunci.sh opens 8039 to the hotspot only; without the PC's own hotspot the
+   door does not listen and the 5 s reads stay the only source. Each push shows on Perangkat > Palang, Lalu lintas
+   ESP32 (a refused key with `X-Key` red).
+
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
@@ -439,7 +452,7 @@ The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunc
 
 - **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
   from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009
-  (and, from the hotspot only, 8037 the ESP32 bridge and 8038 the ESP32 inbox; each listens only while a Developer opened it on Perangkat > Palang).
+  (and, from the hotspot only, 8037 the ESP32 bridge and 8038 the ESP32 inbox, each listening only while a Developer opened it on Perangkat > Palang, and 8039 the ESP32's loop pushes, listening while a board has `loops`).
   With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP, DNS
   (port 53, the PC's own resolver) and forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
   are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict

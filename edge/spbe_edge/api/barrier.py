@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 
+from spbe_edge.api import lanes
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import IoBinding, IoModuleConfig, Settings
 from spbe_edge.db.models import BarrierRelays
@@ -168,6 +169,7 @@ def _use(svc: Services, cfg: Settings) -> None:
     for lane in svc.cfg.lanes:
         lane.io = new[lane.id]
     link_portals(svc.lane_io.values())
+    lanes.link_lanes(svc)
 
 
 async def apply_saved(svc: Services) -> None:

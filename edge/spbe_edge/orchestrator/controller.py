@@ -99,6 +99,7 @@ from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
+TAG_REST = timedelta(seconds=60)  # a tag that just passed the gate starts nothing there again yet
 INSIDE_SHOWN = timedelta(seconds=30)  # how long the tablet shows a tag of a vehicle still inside
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
@@ -167,6 +168,9 @@ class LaneController:
         self.audio_output: AudioOutput = "tablet"
         self.voice_speed = 85
         self.loop_sensor = False  # set by start_lanes when the lane's IO module reads a loop
+        self.portal: list[LaneController] = []  # the other lanes through this gate (link_lanes)
+        self.loop_shared = False  # they stand on this lane's loop too: it starts no pass here
+        self._passed: dict[str, datetime] = {}  # tag or vehicle id -> when it passed this lane
         # Setelan Gate's voice switches; none read yet: on, but the plate spelling (no row: off)
         self._voice_on: dict[str, bool] = {"voice_plate_spell": False}
         self._voice: deque[LaneVoice] = deque(maxlen=VOICE_KEPT)
@@ -194,6 +198,7 @@ class LaneController:
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if m.state is State.PASSING:  # LaneIo still refuses it onto an occupied loop
                 self._send(BARRIER_CMD, BarrierCmd(action="close", reason="LEFT"))
+                self._rest(m, now)
             return m.leave(now)
 
         async def save(s: AsyncSession) -> None:
@@ -206,9 +211,24 @@ class LaneController:
     async def reset(self) -> None:
         """The gate keeper ends a pass started by mistake (a tag or the loop by accident): the lane
         goes back to IDLE as on a loop clear, the reason RESET in the logbook."""
-        await self.act(lambda m, now: m.leave(now, "RESET"))
+
+        def event(m: LaneIn, now: datetime) -> list[Effect]:
+            if m.state is State.PASSING:
+                self._rest(m, now)
+            return m.leave(now, "RESET")
+
+        await self.act(event)
 
     async def rfid(self, epc: str) -> None:
+        """A tag the readers counted for this lane. At a gate IN and OUT share (one portal) the
+        lane takes it only when the tag's data says this direction (an open visit: OUT), while no
+        other lane of the portal has a truck in hand, and not within TAG_REST of the tag passing
+        through it: the truck that just went in is still in view of the OUT antenna."""
+        if self.machine.state is State.IDLE and (
+            busy := [o.lane.id for o in self.portal if o.machine.state is not State.IDLE]
+        ):
+            log.debug("lane %s: tag %s while %s has a truck, not counted", self.lane.id, epc, busy)
+            return
         async with self.sessions() as s:
             found = await repo.vehicle_by_epc(s, epc, blocked=True)
             visit = await repo.open_visit(s, found.id) if found is not None else None
@@ -223,6 +243,11 @@ class LaneController:
                 async with self._lock:
                     self._inside = seen, self.clock.now()
                     self._show()
+            return
+        if self._resting(epc, found.id if found is not None else None):
+            log.debug(
+                "lane %s: tag %s passed the gate a moment ago, not counted", self.lane.id, epc
+            )
             return
         vehicle = self._ref(found)
         await self.act(lambda m, now: m.rfid(now, epc, vehicle))
@@ -413,6 +438,8 @@ class LaneController:
             )
             s.add(step)
             self._inside = None
+            for lane in (self, *self.portal):
+                lane._passed.pop(str(visit.vehicle_id), None)  # in again at once, no TAG_REST
 
         await self.act(lambda m, now: [], _in(State.IDLE, "LANE_BUSY"), save)
 
@@ -536,7 +563,25 @@ class LaneController:
                 self._handling -= 1
 
     async def _loop(self, e: LoopState) -> None:
-        await (self.arrive() if e.state == "occupied" else self.leave())
+        if e.state == "clear":
+            await self.leave()
+        elif not self.loop_shared:  # the gate's loop: a tag, or the gate keeper, names the lane
+            await self.arrive()
+
+    def _rest(self, m: LaneIn, now: datetime) -> None:
+        """The truck passed: its vehicle (any of its tags), or an unknown tag, rests on this
+        portal for TAG_REST. A pass, not a display: the lane IN still shows it inside."""
+        self._passed = {k: t for k, t in self._passed.items() if now - t < TAG_REST}
+        if key := str(m.vehicle.id) if m.vehicle is not None else m.rfid_epc:
+            self._passed[key] = now
+
+    def _resting(self, epc: str, vehicle_id: uuid.UUID | None) -> bool:
+        now, key = self.clock.now(), str(vehicle_id) if vehicle_id else epc
+        return any(
+            now - at < TAG_REST
+            for lane in (self, *self.portal)
+            if (at := lane._passed.get(key)) is not None
+        )
 
     async def _anpr(self, e: AnprRead) -> None:
         if e.attempt_id is not None and e.attempt_id != self.attempt_id:

@@ -92,9 +92,9 @@ class Esp32Inbox(TimedListener):
         peer = writer.get_extra_info("peername")
         source = str(peer[0]) if peer else "?"
         try:
-            text, key = await asyncio.wait_for(_read(reader), READ_TIMEOUT_S)
-            key_ok = self._key is None or hmac.compare_digest(key or "", self._key)
-            self._traffic.received(text, source, key_ok)
+            req = await asyncio.wait_for(read_request(reader), READ_TIMEOUT_S)
+            key_ok = self._key is None or hmac.compare_digest(req.key or "", self._key)
+            self._traffic.received(req.text(), source, key_ok)
             writer.write(REPLY)
             await writer.drain()
         except (
@@ -109,8 +109,20 @@ class Esp32Inbox(TimedListener):
             writer.close()
 
 
-async def _read(reader: asyncio.StreamReader) -> tuple[str, str | None]:
-    """'METHOD /path body' of one HTTP request, and its X-Key; ValueError if it is not one."""
+@dataclass(frozen=True)
+class Request:
+    method: str
+    path: str
+    body: str  # at most MAX_BODY bytes, as UTF-8
+    key: str | None  # its X-Key header
+
+    def text(self) -> str:
+        """'METHOD /path body', as the Palang tab shows it."""
+        return f"{self.method} {self.path}" + (f" {self.body}" if self.body else "")
+
+
+async def read_request(reader: asyncio.StreamReader) -> Request:
+    """One HTTP request off the hotspot; ValueError if it is not one."""
     head = await reader.readuntil(b"\r\n\r\n")
     if len(head) > MAX_HEAD:
         raise ValueError("head too long")
@@ -123,4 +135,4 @@ async def _read(reader: asyncio.StreamReader) -> tuple[str, str | None]:
     }
     length = min(int(headers.get("content-length", "0") or 0), MAX_BODY)
     body = (await reader.readexactly(length)).decode("utf-8", "replace") if length > 0 else ""
-    return f"{parts[0]} {parts[1]}" + (f" {body}" if body else ""), headers.get("x-key")
+    return Request(parts[0], parts[1], body, headers.get("x-key"))

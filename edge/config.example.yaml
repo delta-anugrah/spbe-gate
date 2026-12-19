@@ -44,7 +44,7 @@ devices:
   # modbus_tcp: edge baca loop dan pulse palang sendiri (cek dulu: python -m spbe_edge.devices.io_check).
   # sim: tanpa modul IO, loop dilapor manual dari halaman Gate (tombol Kendaraan datang/lewat). unit = Modbus unit/slave id.
   io_modules:
-    - { id: io-1, driver: modbus_tcp, host: 10.10.1.6, port: 502, unit: 1 } # driver: sim untuk dev; usb_hid = relay USB; esp32_http = relay WiFi ESP32 (README deploy/pc-spbe)
+    - { id: io-1, driver: modbus_tcp, host: 10.10.1.6, port: 502, unit: 1 } # driver: sim untuk dev; usb_hid = relay USB; esp32_http = relay WiFi ESP32, + loops: 2 bila loop terpasang di ESP32 (IN dan OUT satu gate: loop_input sama; README deploy/pc-spbe)
 
 # Speaker di mini PC (USB audio) untuk suara gate, dipakai bila Setelan Gate "Keluaran suara" = gate
 # atau keduanya. driver: aplay (PC SPBE) | sim (dev, cuma log) | off (bawaan bila tidak diisi).
