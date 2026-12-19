@@ -54,6 +54,7 @@
     "showPin": "Lihat PIN",
     "hidePin": "Sembunyikan PIN",
     "version": "Versi {version}",
+    "maintenance": "Sedang pembaruan aplikasi, tunggu sebentar. Kendaraan baru belum bisa masuk; yang sedang di lajur tetap dilayani.",
     "toTop": "Kembali ke atas",
     "never": "belum pernah",
     "ago": {
@@ -355,7 +356,49 @@
     "qrFailed": "QR tidak terbaca. Coba foto lebih dekat atau ketik kodenya.",
     "activate": "Aktivasi",
     "activating": "Mengaktivasi…",
-    "giveId": "Berikan ID ini ke Tim Perta Solusi Energi."
+    "giveId": "Berikan ID ini ke Tim Perta Solusi Energi.",
+    "update": {
+      "title": "Pembaruan aplikasi",
+      "running": "Sedang berjalan",
+      "installed": "Versi terpasang",
+      "target": "Versi tujuan dari cloud",
+      "state": "Keadaan",
+      "reason": "Keterangan",
+      "checked": "Terakhir dicek ke cloud",
+      "never": "Belum pernah",
+      "request": "Permintaan",
+      "pending": "Menunggu diambil pembaru (diminta {at})",
+      "notInstalled": "Pembaru belum terpasang di PC ini",
+      "hint": "Cek pembaruan meminta PC menanyakan versi tujuan ke cloud sekarang. Kalau ada versi baru, PC memasangnya begitu lajur kosong; gate tidak menerima kendaraan baru selama pemasangan.",
+      "check": "Cek pembaruan",
+      "checking": "Meminta…",
+      "asked": "Permintaan dikirim. PC menanyakan cloud sebentar lagi.",
+      "already": "Sudah diminta, tunggu sebentar.",
+      "steps": {
+        "verifikasi": "Memeriksa rilis",
+        "unduh": "Mengunduh versi baru",
+        "siapkan": "Menyiapkan versi baru (gate tetap jalan)",
+        "tunggu-lajur": "Menunggu lajur kosong",
+        "cadangan": "Mencadangkan database",
+        "pasang": "Memasang versi baru",
+        "periksa": "Memeriksa hasil pemasangan",
+        "selesai": "Selesai",
+        "kembalikan": "Mengembalikan ke versi lama"
+      },
+      "results": {
+        "selesai": "Berhasil dipasang",
+        "dikembalikan": "Gagal, sudah dikembalikan ke versi lama",
+        "gagal": "Gagal dan belum pulih, hubungi Tim Perta Solusi Energi",
+        "menunggu-lajur": "Lajur tidak kosong, dicoba lagi nanti",
+        "ditolak": "Ditolak, versi ini tidak dipasang"
+      },
+      "reasons": {
+        "cadangan": "Cadangan database gagal dibuat, versi lama tetap jalan",
+        "galat": "Ada kesalahan di pembaru, dicoba lagi nanti",
+        "jeda": "Pembaruan otomatis sedang dijeda dari pusat",
+        "tujuan-berubah": "Versi tujuan diganti pusat, dicek ulang"
+      }
+    }
   },
   "grantsPage": {
     "title": "Hak Akses",
@@ -685,6 +728,9 @@
     "NOT_A_FACE_HOLD": "Face ID hanya bisa di-scan ulang setelah wajah gagal",
     "NOT_REREADING": "Plat hanya bisa dibaca ulang saat plat belum terbaca atau kendaraan belum dikenali",
     "NO_PLATE_READ": "Kamera plat tetap tidak membaca plat. Coba lagi atau ketik platnya.",
+    "MAINTENANCE": "Sedang pembaruan, tunggu sebentar",
+    "UPDATER_MISSING": "Pembaru aplikasi belum terpasang di PC ini. Hubungi Tim Perta Solusi Energi.",
+    "UPDATER_NO_ACCESS": "Permintaan tidak bisa ditulis: izin folder pembaruan di PC salah. Jalankan installer lagi.",
     "NOT_AN_OUT_LANE": "Hanya untuk lajur keluar",
     "NOT_AT_EXIT_CHECK": "Lajur tidak sedang menunggu jumlah keluar",
     "NOT_A_VISIT_HOLD": "Cek ulang hanya untuk kunjungan yang belum lengkap",

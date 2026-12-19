@@ -14,6 +14,7 @@ import type { Me } from "@/lib/api";
 import type { Health } from "@/lib/health";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { useMe } from "@/lib/use-switches";
+import { useReloadOnNewVersion } from "@/lib/version-reload";
 
 import { PageNav } from "./page-nav";
 import { PertaPasMark } from "./perta-pas-mark";
@@ -227,6 +228,8 @@ export function Shell({
   const staff = useMe(); // the proxy has already let only a signed-in staff in
   const [health, refreshHealth] = useHealth();
   const { open, toggle, close, button } = useMenu();
+  const t = useTranslations("shell");
+  useReloadOnNewVersion(health?.versi);
   return (
     <div className="app" data-menu={open ? "open" : undefined}>
       <Sidebar
@@ -250,7 +253,14 @@ export function Shell({
           onMenu={toggle}
           menuButton={button}
         />
-        <main className="view">{children}</main>
+        <main className="view">
+          {health?.pemeliharaan && (
+            <p className="notice maintenance" role="status">
+              {t("maintenance")}
+            </p>
+          )}
+          {children}
+        </main>
         <ToTop />
       </div>
     </div>

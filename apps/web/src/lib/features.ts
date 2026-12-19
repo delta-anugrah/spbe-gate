@@ -202,8 +202,9 @@ export const FEATURES: readonly Feature[] = [
     code: "aktivasi-pc",
     menu: "/developer/aktivasi-pc",
     pages: ["/developer/aktivasi-pc"],
-    read: [/^\/api\/pc\/status$/],
-    write: [/^\/api\/pc\/aktivasi$/],
+    // and its "Pembaruan aplikasi" card: the updater's status, and "Cek pembaruan" (edge)
+    read: [/^\/api\/pc\/status$/, /^\/api\/pembaruan$/],
+    write: [/^\/api\/pc\/aktivasi$/, /^\/api\/pembaruan\/cek$/],
     developerOnly: true,
   },
 ];
