@@ -22,6 +22,34 @@ export type Esp32Access = {
   target: string | null; // the ESP32's own host:port, unreachable from the hotspot
 };
 
+/** A portal's relay numbers as the edge keeps them over its config.yaml. */
+export type Relays = { coils: number[]; close_coils: number[] };
+
+/** The relay form as typed, per barrier: raise and lower ("" for no lower relay). */
+export type RelayDraft = { up: string[]; down: string[] };
+
+const RELAY = /^\d{1,2}$/;
+
+export function relayDraft(r: BarrierRelay): RelayDraft {
+  return {
+    up: r.coils.map(String),
+    down: r.coils.map((_, i) => r.close_coils[i]?.toString() ?? ""),
+  };
+}
+
+/** The draft as numbers, or null: every raise filled, lowers all filled or all empty. */
+export function relayInput(d: RelayDraft): Relays | null {
+  const filled = d.down.filter((v) => v.trim() !== "");
+  if (!d.up.every((v) => RELAY.test(v.trim()))) return null;
+  if (filled.length !== 0 && filled.length !== d.down.length) return null;
+  if (!filled.every((v) => RELAY.test(v.trim()))) return null;
+  return { coils: d.up.map(Number), close_coils: filled.map(Number) };
+}
+
+/** One lowering relay for both barriers: lowering either lowers both. */
+export const sharedClose = (r: BarrierRelay) =>
+  r.close_coils.length > 1 && new Set(r.close_coils).size === 1;
+
 /** open raises a barrier, close lowers it. */
 export type BarrierMove = "open" | "close";
 
@@ -31,6 +59,8 @@ export const barrier = {
     call<void>(`/io/barriers/${encodeURIComponent(lane)}/${move}?which=${which}`, {
       method: "POST",
     }),
+  setRelays: (lane: string, relays: Relays) =>
+    call<void>(`/io/barriers/${encodeURIComponent(lane)}/relays`, send("PUT", relays)),
   esp32Access: () => call<Esp32Access>("/io/esp32-access"),
   setEsp32Access: (on: boolean) => call<Esp32Access>("/io/esp32-access", send("POST", { on })),
 };

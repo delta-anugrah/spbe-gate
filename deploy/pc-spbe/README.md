@@ -310,6 +310,19 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
        io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 2 }
    ```
 
+   One relay may lower both barriers: give both the same lowering relay, e.g. `barrier_coils: [2, 4]`,
+   `close_coils: [3, 3]` (relay 2 raises Palang 1, 4 raises Palang 2, 3 lowers both; tab Palang then shows one
+   "Palang 1 & 2 turun" button). Either barrier going down then takes the other with it, so the edge lowers only
+   once no lane of that portal still holds it.
+
+   The relay numbers can also be changed without SSH: Developer > Perangkat > Palang > **Nomor relay**. The edge
+   checks them like the config (a clash with another lane is refused), keeps them in its database (table
+   `barrier_relays`) over config.yaml's, uses them at once and again after every restart; `spbe-gate palang <lane> [1|2|keduanya]` uses them too (it loads
+   edge.env and runs as spbegate). `io_check` run by hand needs the same (`. edge.env` and
+   `runuser -u spbegate --`); otherwise, or with the DB down, it falls back to config.yaml's numbers with a warning,
+   so its pulse may go to another relay than the tab shows. To go
+   back to config.yaml, type its numbers there again.
+
    The barriers go down once the vehicle that was let through passes (Kendaraan lewat on the tablet). A vehicle that
    backs out before the barrier opened lowers nothing, so the other lane's truck is never under a falling barrier.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).

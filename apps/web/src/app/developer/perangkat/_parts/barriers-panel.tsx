@@ -13,11 +13,14 @@ import {
   type Esp32Access,
   portalNumber,
   portals,
+  sharedClose,
 } from "@/lib/barrier";
 import type { BarrierChoice } from "@/lib/barrier-rules";
 import { timeOf } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
+
+import { RelayForms } from "./relay-form";
 
 const COLUMNS = ["lane", "relay", "status"] as const;
 const VALUE: Record<(typeof COLUMNS)[number], (r: BarrierPortal) => string | number> = {
@@ -29,7 +32,7 @@ const VALUE: Record<(typeof COLUMNS)[number], (r: BarrierPortal) => string | num
 interface Action {
   which: BarrierChoice;
   move: BarrierMove;
-  label: "left_up" | "left_down" | "right_up" | "right_down" | "raise" | "lower";
+  label: "left_up" | "left_down" | "right_up" | "right_down" | "both_down" | "raise" | "lower";
 }
 // a two-barrier lane raises or lowers each side; a one-barrier lane its only barrier ("both")
 const TWO: readonly Action[] = [
@@ -37,6 +40,12 @@ const TWO: readonly Action[] = [
   { which: "left", move: "close", label: "left_down" },
   { which: "right", move: "open", label: "right_up" },
   { which: "right", move: "close", label: "right_down" },
+];
+// one lowering relay for both barriers (close_coils [3, 3]): a single "both down"
+const SHARED: readonly Action[] = [
+  { which: "left", move: "open", label: "left_up" },
+  { which: "right", move: "open", label: "right_up" },
+  { which: "both", move: "close", label: "both_down" },
 ];
 const ONE: readonly Action[] = [
   { which: "both", move: "open", label: "raise" },
@@ -59,6 +68,13 @@ function RelayText({ r }: { r: BarrierRelay }) {
     return down === undefined ? t("relay_up", { up }) : t("relay_up_down", { up, down });
   };
   if (r.coils[1] === undefined) return <>{side(0)}</>;
+  if (sharedClose(r))
+    return (
+      <>
+        {t("left")}: {t("relay_up", { up: r.coils[0]! })} · {t("right")}:{" "}
+        {t("relay_up", { up: r.coils[1] })} · {t("relay_shared_down", { down: r.close_coils[0]! })}
+      </>
+    );
   return (
     <>
       {t("left")}: {side(0)} · {t("right")}: {side(1)}
@@ -89,7 +105,7 @@ interface RowProps {
 /** A lane's (or a shared portal's) relays, whether its module answers, and its buttons (none to click on a sim module). */
 function BarrierRow({ r, nth, busy, onMove }: RowProps) {
   const t = useTranslations("barriers");
-  const actions = r.coils[1] === undefined ? ONE : TWO;
+  const actions = r.coils[1] === undefined ? ONE : sharedClose(r) ? SHARED : TWO;
   // every button shows; one without its relay (a lowering relay not set in io.close_coils) is greyed out
   const noRelay = (a: Action) =>
     a.move === "close" && r.close_coils[a.which === "right" ? 1 : 0] === undefined;
@@ -195,28 +211,33 @@ function Esp32AccessRow() {
   );
 }
 
+/** The Palang tab's rows, one per portal, and how to fetch them again. */
+function usePortals(onError: (e: unknown) => void) {
+  const [relays, setRelays] = useState<BarrierPortal[]>([]);
+  const reload = useCallback(
+    async () => barrier.list().then(portals).then(setRelays).catch(onError),
+    [onError],
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  return { relays, reload };
+}
+
 /** Each lane's barrier relays from the edge config, and buttons that click a raise or lower relay once (barrier_pulse_ms) to try it. */
 function BarrierRelays() {
   const t = useTranslations("barriers");
   const { errorText } = useReasonText();
-  const [relays, setRelays] = useState<BarrierPortal[]>([]);
   const [notice, setNotice] = useState<NoticeText>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
-  const reload = useCallback(
-    () => barrier.list().then(portals).then(setRelays).catch(onError),
-    [onError],
-  );
+  const { relays, reload } = usePortals(onError);
   const table = useTable(relays, {
     columns: COLUMNS,
     label: (c) => t(`col.${c}`),
     value: VALUE,
     text: (r) => [...r.lanes, r.module].join(" "),
   });
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
 
   // a shared portal is driven through its first lane: the relays are the same
   async function move(r: BarrierPortal, a: Action) {
@@ -247,6 +268,12 @@ function BarrierRelays() {
           <BarrierRow key={r.lane} r={r} nth={relays.indexOf(r) + 1} busy={busy} onMove={move} />
         ))}
       </DataTable>
+      <RelayForms
+        rows={relays.map((r, i) => ({ r, name: portalLabel(t, r.lanes, i + 1) }))}
+        reload={reload}
+        onNotice={setNotice}
+        onError={onError}
+      />
     </>
   );
 }

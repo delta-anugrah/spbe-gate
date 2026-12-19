@@ -15,6 +15,7 @@ from spbe_edge.devices.anpr_cameras import AnprCameras
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.esp32_bridge import Esp32Bridge
 from spbe_edge.devices.finder import Finder
+from spbe_edge.devices.io import LaneIo
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
@@ -53,6 +54,7 @@ class Services:
     io: dict[str, ModbusTcpIoModule | UsbHidRelay | Esp32HttpRelay] = field(
         default_factory=dict
     )  # by module id, once started
+    lane_io: dict[str, LaneIo] = field(default_factory=dict)  # by lane id, a lane with a relay
     esp32_bridge: Esp32Bridge = field(default_factory=Esp32Bridge)  # off until a developer opens it
     last_ok: dict[str, str] = field(default_factory=dict)  # "kind:code" -> last seen up by /health
     finder: Finder = field(init=False)  # finds a device again by its MAC when its IP changed

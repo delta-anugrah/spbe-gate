@@ -21,7 +21,7 @@ from spbe_edge.api import face as face_api
 from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.devices.finder import follow
-from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io import LaneIo, link_portals
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
@@ -100,17 +100,14 @@ def start_lanes(svc: Services) -> None:
     if modbus:
         jobs.append(follow(svc.finder, modbus, IO_KEY))
     pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
-    portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
             loop = has_loop(module)  # a relay board has no inputs: the tablet stays the loop
             svc.lanes[lane.id].loop_sensor = loop  # the tablet's Selesai shows only without it
             io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
-            portals.setdefault((lane.io.module, tuple(lane.io.barrier_coils)), []).append(io)
+            svc.lane_io[lane.id] = io
             jobs.append(io.run())
-    for members in portals.values():  # config allows a shared portal only with the same relays
-        for io in members:
-            io.sharing = [o for o in members if o is not io]
+    link_portals(svc.lane_io.values())
     svc.tasks.extend(asyncio.create_task(job) for job in jobs)
 
 
@@ -123,6 +120,7 @@ async def stop_lanes(svc: Services) -> None:
     svc.tasks.clear()
     svc.lanes.clear()
     svc.speakers.clear()
+    svc.lane_io.clear()
     for module in svc.io.values():
         module.close()
     svc.io.clear()

@@ -63,7 +63,7 @@ class BarrierCmd(_Payload):
 def chosen_coils(coils: list[int], which: Barriers) -> list[int]:
     """The coils to pulse: a one-barrier lane always its only coil; else left, right or both."""
     if len(coils) == 1 or which == "both":
-        return coils
+        return list(dict.fromkeys(coils))  # a shared lowering relay ([3, 3]) pulses once
     return [coils[0] if which == "left" else coils[1]]
 
 

@@ -8,9 +8,12 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.api import barrier
 from spbe_edge.config import Settings, load_config
+from spbe_edge.db.models import BarrierRelays
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
@@ -158,3 +161,98 @@ async def test_close_refusals(relay: Relay) -> None:
         r = await http.post("/api/io/barriers/IN-1/close")
         assert r.status_code == 502 and r.json()["detail"]["reason"] == "RELAY_FAILED"
     assert relay.pulses == []
+
+
+def _shared() -> Settings:
+    """IN-1 and OUT-1 on one portal, 1/3 up and 2/4 down; a deep copy, since a save swaps the
+    lanes' io bindings in place."""
+    cfg = CFG.model_copy(deep=True)
+    for lane in cfg.lanes:
+        lane.io = lane.io.model_copy(update={"barrier_coils": [1, 3], "close_coils": [2, 4]})
+    return cfg
+
+
+async def relays_client(
+    db: async_sessionmaker[AsyncSession], io: dict[str, Relay], cfg: Settings
+) -> AsyncIterator[httpx.AsyncClient]:
+    app = FastAPI()
+    app.state.services = SimpleNamespace(cfg=cfg, io=io, sessions=db, lane_io={})
+    app.include_router(barrier.router, prefix="/api")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
+        yield c
+
+
+async def test_relays_set_on_the_page_move_the_whole_portal_and_are_kept(
+    db: async_sessionmaker[AsyncSession], relay: Relay
+) -> None:
+    cfg = _shared()
+    async for http in relays_client(db, {"io-1": relay}, cfg):
+        body = {"coils": [2, 4], "close_coils": [3, 3]}  # Vicki's board 2026-12-18
+        r = await http.put(
+            "/api/io/barriers/IN-1/relays", json=body, headers={"x-staff-id": str(STAFF)}
+        )
+        assert r.status_code == 204
+        rows = (await http.get("/api/io/barriers")).json()
+        assert [(r["coils"], r["close_coils"]) for r in rows] == [([2, 4], [3, 3])] * 2
+        assert (await http.post("/api/io/barriers/OUT-1/close?which=left")).status_code == 204
+        assert relay.pulses == [(3, CFG.timeouts.barrier_pulse_ms)]  # lowers both, one pulse
+    async with db() as s:
+        saved = (await s.scalars(select(BarrierRelays).order_by(BarrierRelays.lane_id))).all()
+    assert [(r.lane_id, r.barrier_coils, r.close_coils, r.updated_by) for r in saved] == [
+        ("IN-1", [2, 4], [3, 3], STAFF),
+        ("OUT-1", [2, 4], [3, 3], STAFF),
+    ]
+
+    fresh = SimpleNamespace(cfg=_shared(), sessions=db, lane_io={})
+    await barrier.apply_saved(fresh)  # type: ignore[arg-type]
+    assert fresh.cfg.lanes[1].io.close_coils == [3, 3]
+
+
+@pytest.mark.parametrize(
+    ("lane", "body", "code", "reason"),
+    [
+        ("NOPE", {"coils": [1]}, 404, "NO_LANE"),
+        ("OUT-1", {"coils": [0]}, 409, "RELAYS_CLASH"),  # IN-1's raise relay
+        ("OUT-1", {"coils": [5, 6], "close_coils": [7]}, 409, "RELAYS_CLASH"),  # not one to one
+        ("OUT-1", {"coils": [5, 6, 7]}, 422, None),
+    ],
+)
+async def test_relays_refused(
+    db: async_sessionmaker[AsyncSession],
+    lane: str,
+    body: dict[str, object],
+    code: int,
+    reason: str | None,
+) -> None:
+    cfg = CFG.model_copy(deep=True)
+    async for http in relays_client(db, {}, cfg):
+        r = await http.put(f"/api/io/barriers/{lane}/relays", json=body)
+        assert r.status_code == code
+        if reason:
+            assert r.json()["detail"]["reason"] == reason
+    assert cfg.lanes[1].io.barrier_coils == [1]  # nothing changed
+    async with db() as s:
+        assert (await s.scalars(select(BarrierRelays))).all() == []
+
+
+async def test_an_esp32_relay_number_must_be_on_the_board(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    cfg = CFG.model_copy(deep=True)
+    cfg.devices.io_modules[0] = cfg.devices.io_modules[0].model_copy(
+        update={"driver": "esp32_http"}
+    )
+    async for http in relays_client(db, {}, cfg):
+        r = await http.put("/api/io/barriers/OUT-1/relays", json={"coils": [5]})
+        assert r.status_code == 422
+        assert r.json()["detail"] == {"reason": "RELAY_OUT_OF_RANGE", "min": 1, "max": 4}
+
+
+async def test_a_saved_row_that_no_longer_fits_is_ignored(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    async with db.begin() as s:
+        s.add(BarrierRelays(lane_id="OUT-1", barrier_coils=[0], close_coils=[]))  # IN-1's relay
+    svc = SimpleNamespace(cfg=CFG.model_copy(deep=True), sessions=db, lane_io={})
+    await barrier.apply_saved(svc)  # type: ignore[arg-type]
+    assert svc.cfg.lanes[1].io.barrier_coils == [1]
