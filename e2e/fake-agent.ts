@@ -99,9 +99,40 @@ async function agentCall(req: IncomingMessage): Promise<Answer> {
   return [NOT_FOUND, {}];
 }
 
-/** The edge: its typed-plate rules (the web app checked the pattern first), and down for everything else, as when absent. */
+// "Cek pembaruan": the first press writes the request, a second within 2 min is the same one
+const update: { asked: string | null } = { asked: null };
+
+/** The updater's status.json as the edge shows it: waiting for empty lanes, the cloud's target 0.1.7. */
+function pcUpdate(): Answer {
+  return [
+    OK,
+    {
+      tersedia: true,
+      versi_app: "0.1.6",
+      diminta: update.asked,
+      terpasang: "0.1.6",
+      tujuan: "0.1.7",
+      langkah: "tunggu-lajur",
+      hasil: "berjalan",
+      kode: "tujuan-berubah",
+      pemicu: "tablet",
+      jeda: false,
+      diperiksa: "2026-12-20T02:00:00Z",
+      waktu: "2026-12-20T02:01:00Z",
+      pesan: null,
+    },
+  ];
+}
+
+/** The edge: its typed-plate rules (the web app checked the pattern first), the update card, and down for everything else, as when absent. */
 function edgeCall(req: IncomingMessage): Answer {
   const url = new URL(req.url ?? "/", AGEN_URL);
+  if (url.pathname === "/api/pembaruan" && req.method === "GET") return pcUpdate();
+  if (url.pathname === "/api/pembaruan/cek" && req.method === "POST") {
+    const first = update.asked === null;
+    update.asked ??= new Date().toISOString();
+    return [OK, { diminta: first, sudah: !first }];
+  }
   if (url.pathname !== "/api/anpr/plate")
     return [BAD_GATEWAY, { detail: { reason: "PROCESS_DOWN" } }];
   const display = (url.searchParams.get("text") ?? "").trim().toUpperCase().replace(/\s+/g, " ");

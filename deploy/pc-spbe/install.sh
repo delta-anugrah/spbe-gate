@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Installs SPBE Gate on a PC SPBE for production (T-51), after agen-lokasi; usage: deploy/pc-spbe/README.md
+# Installs SPBE Gate on a PC SPBE for production (T-51), after agen-lokasi; usage and the --perbarui-* update modes: deploy/pc-spbe/README.md
 set -euo pipefail
 
 NODE_VERSION=""  # from .nvmrc
 UV_VERSION=0.12.13
 PREFIX=/opt/spbe-gate
 APP=$PREFIX/app
+RILIS=$PREFIX/rilis  # one folder per release; $APP is a link to the one running
 ETC=/etc/spbe-gate
 DATA=/var/lib/spbe-gate
 USER_SVC=spbegate
@@ -13,19 +14,31 @@ AGEN_ETC=/etc/perta-pas
 AGEN_PY=/opt/agen-lokasi/.venv/bin/python
 LOKET=http://127.0.0.1:8472/v1/agent/status
 DB=spbe_edge
-PENGGUNAAN="Penggunaan: $0 [--config <berkas>] [--kode <kode SPBE> --nama <nama SPBE>]"
+GRUP_PEMBARUAN=pembaruan  # agen-lokasi's group: the edge writes the tablet's "Cek pembaruan" request
+PENGGUNAAN="Penggunaan: $0 [--config <berkas>] [--kode <kode SPBE> --nama <nama SPBE>]
+       $0 --perbarui-bangun <versi> | --perbarui-pasang <versi> | --perbarui-kembali   (dari bundel baru)"
 
 CONFIG=""
 KODE=""
 NAMA=""
+MODE=""  # bangun | pasang | kembali: a site PC update step
+ARG=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --config) [ $# -ge 2 ] || { echo "$PENGGUNAAN" >&2; exit 2; }; CONFIG="$2"; shift 2 ;;
     --kode) [ $# -ge 2 ] || { echo "$PENGGUNAAN" >&2; exit 2; }; KODE="$2"; shift 2 ;;
     --nama) [ $# -ge 2 ] || { echo "$PENGGUNAAN" >&2; exit 2; }; NAMA="$2"; shift 2 ;;
+    --perbarui-bangun|--perbarui-pasang)
+      [ $# -ge 2 ] && [ -z "$MODE" ] || { echo "$PENGGUNAAN" >&2; exit 2; }
+      MODE="${1#--perbarui-}"; ARG="$2"; shift 2 ;;
+    --perbarui-kembali) [ -z "$MODE" ] || { echo "$PENGGUNAAN" >&2; exit 2; }; MODE=kembali; shift ;;
     *) echo "$PENGGUNAAN" >&2; exit 2 ;;
   esac
 done
+if [ -n "$MODE" ] && [ -n "$CONFIG$KODE$NAMA" ]; then
+  echo "--perbarui-* tidak dipakai bersama --config, --kode atau --nama." >&2
+  exit 2
+fi
 if { [ -n "$KODE" ] && [ -z "$NAMA" ]; } || { [ -z "$KODE" ] && [ -n "$NAMA" ]; }; then
   echo "--kode dan --nama dipakai bersama." >&2
   exit 2
@@ -36,32 +49,12 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 SUMBER="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 [ -f "$SUMBER/edge/pyproject.toml" ] && [ -f "$SUMBER/.nvmrc" ] || { echo "Jalankan dari salinan repo spbe-gate." >&2; exit 1; }
-if [ -n "$CONFIG" ] && [ ! -f "$CONFIG" ]; then
-  echo "Berkas config tidak ada: $CONFIG" >&2
-  exit 1
-fi
-if ! id pertapas >/dev/null 2>&1 || [ ! -f "$AGEN_ETC/serah-token" ] || [ ! -x "$AGEN_PY" ]; then
-  echo "agen-lokasi belum terpasang. Pasang dulu: sudo ./install.sh --url https://perangkat.<domain> --spbe (repo agen-lokasi)." >&2
-  exit 1
-fi
-
 langkah() { echo "==> $*"; }
 sebagai() { runuser -u "$USER_SVC" -- "$@"; }
 dengan_env() {  # dengan_env <env file> <command...>: as spbegate with that file's values (runuser -u keeps the env)
   # shellcheck disable=SC1090  # our own root-owned env file
   (set -a; . "$1"; set +a; shift; sebagai "$@")
 }
-
-# ---------- packages, Node, uv ----------
-langkah "Paket sistem"
-export DEBIAN_FRONTEND=noninteractive
-PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl alsa-utils"  # alsa-utils: aplay, the gate speaker
-# shellcheck disable=SC2086
-if ! dpkg -s $PAKET >/dev/null 2>&1; then
-  apt-get update -qq
-  # shellcheck disable=SC2086
-  apt-get install -y -qq $PAKET >/dev/null
-fi
 
 case "$(uname -m)" in
   x86_64) NODE_ARCH=x64; UV_ARCH=x86_64 ;;
@@ -73,33 +66,233 @@ PNPM_VERSION="$(sed -n 's/.*"packageManager": "pnpm@\([0-9.]*\)".*/\1/p' "$SUMBE
 [ -n "$PNPM_VERSION" ] || { echo "Versi pnpm tidak terbaca dari package.json." >&2; exit 1; }
 SEMENTARA="$(mktemp -d)"
 trap 'rm -rf "$SEMENTARA"' EXIT
-install -d -m 0755 "$PREFIX" "$PREFIX/bin"
 
-if [ "$("$PREFIX/node/bin/node" --version 2>/dev/null)" != "v$NODE_VERSION" ]; then
-  langkah "Node $NODE_VERSION"
-  BERKAS="node-v$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
-  curl -fsSL -o "$SEMENTARA/$BERKAS" "https://nodejs.org/dist/v$NODE_VERSION/$BERKAS"
-  curl -fsSL -o "$SEMENTARA/SHASUMS256.txt" "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt"
-  (cd "$SEMENTARA" && grep " $BERKAS\$" SHASUMS256.txt | sha256sum -c --quiet -) || { echo "Checksum Node tidak cocok." >&2; exit 1; }
-  rm -rf "$PREFIX/node"
-  install -d -m 0755 "$PREFIX/node"
-  tar -xJf "$SEMENTARA/$BERKAS" -C "$PREFIX/node" --strip-components=1 --no-same-owner
-fi
-export PATH="$PREFIX/node/bin:$PREFIX/bin:$PATH"
-if [ "$(pnpm --version 2>/dev/null)" != "$PNPM_VERSION" ]; then
-  langkah "pnpm $PNPM_VERSION"
-  npm install -g --silent --prefix "$PREFIX/node" "pnpm@$PNPM_VERSION"
-fi
-if [ "$("$PREFIX/bin/uv" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ]; then
+# ---------- Node (one folder per version, $PREFIX/node a link to the one in use), uv ----------
+pasang_node() {  # pasang_node <version>: $PREFIX/node-<version> with pnpm, beside the one running
+  local dir="$PREFIX/node-$1" berkas="node-v$1-linux-$NODE_ARCH.tar.xz"
+  if [ "$("$dir/bin/node" --version 2>/dev/null)" != "v$1" ]; then
+    langkah "Node $1"
+    curl -fsSL -o "$SEMENTARA/$berkas" "https://nodejs.org/dist/v$1/$berkas"
+    curl -fsSL -o "$SEMENTARA/SHASUMS256.txt" "https://nodejs.org/dist/v$1/SHASUMS256.txt"
+    (cd "$SEMENTARA" && grep " $berkas\$" SHASUMS256.txt | sha256sum -c --quiet -) || { echo "Checksum Node tidak cocok." >&2; return 1; }
+    rm -rf "$dir.baru" "$dir"
+    install -d -m 0755 "$dir.baru"
+    tar -xJf "$SEMENTARA/$berkas" -C "$dir.baru" --strip-components=1 --no-same-owner
+    mv -T "$dir.baru" "$dir"
+  fi
+  if [ "$(PATH="$dir/bin:$PATH" pnpm --version 2>/dev/null)" != "$PNPM_VERSION" ]; then
+    langkah "pnpm $PNPM_VERSION"
+    PATH="$dir/bin:$PATH" npm install -g --silent --prefix "$dir" "pnpm@$PNPM_VERSION"
+  fi
+}
+arah_node() {  # arah_node <version>: $PREFIX/node points at node-<version>; a plain folder from before becomes node-<its version>
+  [ -x "$PREFIX/node-$1/bin/node" ] || { echo "Node $1 tidak ada di $PREFIX/node-$1." >&2; return 1; }
+  if [ -d "$PREFIX/node" ] && [ ! -L "$PREFIX/node" ]; then
+    local lama
+    lama="$("$PREFIX/node/bin/node" --version 2>/dev/null | tr -d v)"
+    if [ -n "$lama" ] && [ ! -e "$PREFIX/node-$lama" ]; then mv -T "$PREFIX/node" "$PREFIX/node-$lama"; else rm -rf "$PREFIX/node"; fi
+  fi
+  ln -sfn "node-$1" "$PREFIX/node.baru"
+  mv -Tf "$PREFIX/node.baru" "$PREFIX/node"
+}
+pasang_uv() {
+  [ "$("$PREFIX/bin/uv" --version 2>/dev/null | cut -d' ' -f2)" != "$UV_VERSION" ] || return 0
   langkah "uv $UV_VERSION"
-  BERKAS="uv-$UV_ARCH-unknown-linux-gnu.tar.gz"
-  URL_UV="https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$BERKAS"
-  curl -fsSL -o "$SEMENTARA/$BERKAS" "$URL_UV"
-  curl -fsSL -o "$SEMENTARA/$BERKAS.sha256" "$URL_UV.sha256"
-  (cd "$SEMENTARA" && sha256sum -c --quiet "$BERKAS.sha256") || { echo "Checksum uv tidak cocok." >&2; exit 1; }
-  tar -xzf "$SEMENTARA/$BERKAS" -C "$SEMENTARA"
+  local berkas="uv-$UV_ARCH-unknown-linux-gnu.tar.gz"
+  local url="https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$berkas"
+  curl -fsSL -o "$SEMENTARA/$berkas" "$url"
+  curl -fsSL -o "$SEMENTARA/$berkas.sha256" "$url.sha256"
+  (cd "$SEMENTARA" && sha256sum -c --quiet "$berkas.sha256") || { echo "Checksum uv tidak cocok." >&2; return 1; }
+  tar -xzf "$SEMENTARA/$berkas" -C "$SEMENTARA"
   install -m 0755 "$SEMENTARA/uv-$UV_ARCH-unknown-linux-gnu/uv" "$PREFIX/bin/uv"
+}
+
+# ---------- the app: copied, built and its models checked in a folder of its own ----------
+bangun_app() {  # bangun_app <folder>: root-owned code the service user only reads; the gate runs on meanwhile
+  local tujuan="$1"
+  # `._*`: a Mac copy's metadata files (one beside a model broke onnxruntime); node_modules, .venv, build made here
+  tar -C "$SUMBER" --exclude=./.git --exclude='*/node_modules' --exclude=./node_modules --exclude='*/.venv' \
+    --exclude='*/.next' --exclude=./.devdata --exclude='*/.pgtest' --exclude='*/__pycache__' --exclude='._*' -cf - . \
+    | tar -C "$tujuan" --no-same-owner -xf -
+  chown -R root:root "$tujuan"
+  (cd "$tujuan" && CI=true HUSKY=0 pnpm install --frozen-lockfile --silent && pnpm --dir apps/web build >/dev/null)
+  install -d -m 0755 "$tujuan/apps/web/.next"
+  install -d -m 0700 -o "$USER_SVC" -g "$USER_SVC" "$tujuan/apps/web/.next/cache"
+  (cd "$tujuan/edge" && UV_PYTHON_INSTALL_DIR="$PREFIX/python" uv sync --frozen --no-dev --quiet)
+  chmod -R a+rX "$PREFIX/python" "$tujuan"
+  langkah "Model ONNX"
+  "$tujuan/edge/.venv/bin/python" "$tujuan/tools/models.py" >/dev/null
+  if [ ! -f "$tujuan/edge/models/minifasnet_fused.onnx" ]; then
+    echo "edge/models/minifasnet_fused.onnx tidak ada: buat di mesin build (make models), salin ke repo ini, ulangi." >&2
+    return 1
+  fi
+  chmod -R a+rX "$tujuan/edge/models"
+}
+
+pasang_layanan() {  # pasang_layanan <app folder>: that folder's units and short commands; the edge user in the update group
+  install -m 0644 "$1/deploy/pc-spbe/spbe-edge.service" "$1/deploy/pc-spbe/spbe-web.service" \
+    "$1/deploy/pc-spbe/spbe-tls.service" /etc/systemd/system/
+  install -m 0755 "$1/deploy/pc-spbe/spbe-gate" /usr/local/bin/spbe-gate  # short commands, `spbe-gate`
+  if getent group "$GRUP_PEMBARUAN" >/dev/null; then usermod -aG "$GRUP_PEMBARUAN" "$USER_SVC"; fi
+  systemctl daemon-reload
+}
+
+tunggu_edge() {  # the edge's health answers with its database up within 90 s
+  local sehat='import json, sys; sys.exit(json.load(sys.stdin).get("db") is not True)'
+  for _ in $(seq 1 90); do
+    curl -fs -m 5 http://127.0.0.1:8011/api/health 2>/dev/null | python3 -c "$sehat" 2>/dev/null && return 0
+    sleep 1
+  done
+  return 1
+}
+
+# ---------- a site PC update (design 2026-12-16; flags and exit codes: deploy/pc-spbe/README.md) ----------
+POLA_VERSI='^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$'
+POLA_RILIS='^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'  # a release folder: X.Y.Z, or the install from before updates
+
+berjalan() {  # the release running: the link's target, or the version of the plain folder from before updates
+  if [ -L "$APP" ]; then basename "$(readlink "$APP")"; elif [ -f "$APP/.versi" ]; then sed 's/^v//' "$APP/.versi"; fi
+}
+
+setel_versi() {  # setel_versi <APP_VERSION>: web.env's line replaced, every other line (secrets) kept
+  [ -f "$ETC/web.env" ] || { echo "$ETC/web.env tidak ada: PC belum pernah dipasang." >&2; return 1; }
+  grep -v '^APP_VERSION=' "$ETC/web.env" > "$SEMENTARA/web.env" || true
+  printf 'APP_VERSION=%s\n' "$1" >> "$SEMENTARA/web.env"
+  install -m 0600 -o root -g root "$SEMENTARA/web.env" "$ETC/web.env"
+}
+
+jadikan_rilis() {  # the install from before updates: $APP, a plain folder, becomes $RILIS/<its .versi> and $APP a link to it
+  [ -d "$APP" ] && [ ! -L "$APP" ] || return 0
+  local nama
+  nama="$(sed 's/^v//' "$APP/.versi" 2>/dev/null | tr -c 'A-Za-z0-9._\n-' '-' | head -c 64)"
+  printf '%s' "$nama" | grep -Eqx "$POLA_RILIS" || nama=awal
+  install -d -m 0755 "$RILIS"
+  [ ! -e "$RILIS/$nama" ] || nama="$nama-awal"  # a build of the same version waits there: never overwrite it
+  rm -rf "${RILIS:?}/$nama"
+  mv -T "$APP" "$RILIS/$nama"
+  ln -sfn "rilis/$nama" "$APP"
+  echo "Pemasangan lama dipindah ke $RILIS/$nama"
+}
+
+tukar_ke() {  # tukar_ke <release>: $APP, Node, units and APP_VERSION of that release; services stopped first
+  local rel="$RILIS/$1"
+  systemctl stop spbe-tls spbe-web spbe-edge
+  jadikan_rilis
+  ln -sfn "rilis/$1" "$PREFIX/app.baru"
+  mv -Tf "$PREFIX/app.baru" "$APP"
+  arah_node "$(tr -d ' \nv' < "$rel/.nvmrc")"
+  pasang_layanan "$rel"
+  setel_versi "$(sed 's/^v//' "$rel/.versi")"
+}
+
+sisakan() {  # sisakan <release>: only the one running and <release> stay, and the Node versions they use
+  local d n simpan
+  simpan=" $(berjalan) $1 "
+  for d in "$RILIS"/*/; do
+    [ -d "$d" ] || continue
+    n="$(basename "$d")"
+    case "$simpan" in *" $n "*) ;; *) echo "Rilis lama dihapus: $n"; rm -rf "${RILIS:?}/$n" ;; esac
+  done
+  simpan=" $(basename "$(readlink "$PREFIX/node" 2>/dev/null)" 2>/dev/null) node-$NODE_VERSION "
+  for d in "$RILIS"/*/.nvmrc; do [ -f "$d" ] && simpan="$simpan node-$(tr -d ' \nv' < "$d") "; done
+  for d in "$PREFIX"/node-*/; do
+    [ -d "$d" ] || continue
+    n="$(basename "$d")"
+    case "$simpan" in *" $n "*) ;; *) rm -rf "${PREFIX:?}/$n" ;; esac
+  done
+}
+
+SEBELUMNYA="$RILIS/.sebelumnya"  # the release --perbarui-kembali goes back to
+
+layanan_sehat() {  # the edge's health with its database, and the other two services up
+  tunggu_edge && systemctl is-active -q spbe-web spbe-tls
+}
+
+perbarui_bangun() {  # build stage, the gate untouched; exit 0 built, any other failed
+  local versi="$ARG"
+  printf '%s' "$versi" | grep -Eqx "$POLA_VERSI" || { echo "Versi tidak sah: $versi" >&2; exit 2; }
+  [ "$(sed 's/^v//' "$SUMBER/.versi" 2>/dev/null)" = "$versi" ] \
+    || { echo "Bundel ini bukan $versi (.versi: $(cat "$SUMBER/.versi" 2>/dev/null))." >&2; exit 1; }
+  [ "$(berjalan)" != "$versi" ] || { echo "Versi $versi sudah berjalan." >&2; exit 4; }
+  { [ -f "$ETC/web.env" ] && id "$USER_SVC" >/dev/null 2>&1; } || { echo "PC belum pernah dipasang: jalankan installer biasa dulu." >&2; exit 1; }
+  sisakan "$versi"
+  install -d -m 0755 "$RILIS" "$PREFIX/bin"
+  berjalan > "$SEBELUMNYA"  # a rollback from here on is to what runs now (a failed build changes nothing)
+  langkah "Membangun $versi di $RILIS/$versi (gate tetap jalan)"
+  rm -rf "${RILIS:?}/$versi"
+  install -d -m 0755 "$RILIS/$versi"
+  pasang_node "$NODE_VERSION"
+  pasang_uv
+  PATH="$PREFIX/node-$NODE_VERSION/bin:$PREFIX/bin:$PATH" bangun_app "$RILIS/$versi"
+  printf 'v%s\n' "$versi" > "$RILIS/$versi/.versi"
+  touch "$RILIS/$versi/.siap"
+  echo "Siap dipasang: $versi"
+}
+
+perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 5 not built: nothing stopped, 11 not healthy) = layanan
+  printf '%s' "$ARG" | grep -Eqx "$POLA_VERSI" || { echo "Versi tidak sah: $ARG" >&2; exit 2; }
+  [ -f "$RILIS/$ARG/.siap" ] || { echo "$RILIS/$ARG belum dibangun (--perbarui-bangun dulu)." >&2; exit 5; }
+  systemctl stop spbe-tls spbe-web spbe-edge
+  jadikan_rilis
+  local lama
+  lama="$(berjalan)"
+  [ "$lama" = "$ARG" ] || printf '%s\n' "$lama" > "$SEBELUMNYA"  # a rerun after a failure keeps the real previous one
+  langkah "Memasang $ARG (sebelumnya: $(cat "$SEBELUMNYA"))"
+  tukar_ke "$ARG"
+  (cd "$APP/edge" && dengan_env "$ETC/edge.env" .venv/bin/alembic upgrade head) || { echo "Migrasi database gagal." >&2; exit 3; }
+  systemctl start spbe-edge spbe-web spbe-tls
+  layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
+  sisakan "$(cat "$SEBELUMNYA")"
+  echo "Terpasang: $ARG"
+}
+
+perbarui_kembali() {  # back to the release before the last pasang (none: the one running), no migration; exit 0 up, any other failed
+  local ke
+  ke="$(cat "$SEBELUMNYA" 2>/dev/null || true)"
+  if [ -n "$ke" ] && [ "$ke" != "$(berjalan)" ]; then
+    printf '%s' "$ke" | grep -Eqx "$POLA_RILIS" || { echo "Nama rilis tidak sah di $SEBELUMNYA: $ke" >&2; exit 2; }
+    [ -x "$RILIS/$ke/edge/.venv/bin/spbe-edge" ] || { echo "Rilis $ke tidak ada di $RILIS." >&2; exit 3; }
+    langkah "Kembali ke $ke (sebelumnya: $(berjalan))"
+    tukar_ke "$ke"
+  else
+    langkah "Tidak ada yang ditukar: $(berjalan) tetap, layanan dinyalakan"
+    systemctl stop spbe-tls spbe-web spbe-edge
+  fi
+  systemctl start spbe-edge spbe-web spbe-tls
+  layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
+  echo "Berjalan: $(berjalan)"
+}
+
+case "$MODE" in
+  bangun) perbarui_bangun; exit 0 ;;
+  pasang) perbarui_pasang; exit 0 ;;
+  kembali) perbarui_kembali; exit 0 ;;
+esac
+
+# ---------- the first install, or a rerun by hand ----------
+if [ -n "$CONFIG" ] && [ ! -f "$CONFIG" ]; then
+  echo "Berkas config tidak ada: $CONFIG" >&2
+  exit 1
 fi
+if ! id pertapas >/dev/null 2>&1 || [ ! -f "$AGEN_ETC/serah-token" ] || [ ! -x "$AGEN_PY" ]; then
+  echo "agen-lokasi belum terpasang. Pasang dulu: sudo ./install.sh --url https://perangkat.<domain> --spbe (repo agen-lokasi)." >&2
+  exit 1
+fi
+
+langkah "Paket sistem"
+export DEBIAN_FRONTEND=noninteractive
+PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl alsa-utils"  # alsa-utils: aplay, the gate speaker
+# shellcheck disable=SC2086
+if ! dpkg -s $PAKET >/dev/null 2>&1; then
+  apt-get update -qq
+  # shellcheck disable=SC2086
+  apt-get install -y -qq $PAKET >/dev/null
+fi
+install -d -m 0755 "$PREFIX" "$PREFIX/bin"
+pasang_node "$NODE_VERSION"
+arah_node "$NODE_VERSION"
+export PATH="$PREFIX/node/bin:$PREFIX/bin:$PATH"
+pasang_uv
 
 if ! id "$USER_SVC" >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$USER_SVC"
@@ -179,26 +372,9 @@ bash "$SUMBER/deploy/pc-spbe/jaringan.sh" "$KODE"
 langkah "Menyalin dan membangun aplikasi di $APP"
 # a clean copy each run, so no file a newer version dropped lingers; the gate is down until the restart below
 systemctl stop spbe-tls spbe-web spbe-edge 2>/dev/null || true
-rm -rf "$APP"
+rm -rf "$APP"  # a link to an update's release: only the link goes, the next update prunes the folder
 install -d -m 0755 "$APP"
-# `._*`: a Mac copy's metadata files (one beside a model broke onnxruntime); node_modules, .venv, build made here
-tar -C "$SUMBER" --exclude=./.git --exclude='*/node_modules' --exclude=./node_modules --exclude='*/.venv' \
-  --exclude='*/.next' --exclude=./.devdata --exclude='*/.pgtest' --exclude='*/__pycache__' --exclude='._*' -cf - . \
-  | tar -C "$APP" --no-same-owner -xf -
-chown -R root:root "$APP"
-(cd "$APP" && CI=true HUSKY=0 pnpm install --frozen-lockfile --silent && pnpm --dir apps/web build >/dev/null)
-install -d -m 0755 "$APP/apps/web/.next"
-install -d -m 0700 -o "$USER_SVC" -g "$USER_SVC" "$APP/apps/web/.next/cache"
-(cd "$APP/edge" && UV_PYTHON_INSTALL_DIR="$PREFIX/python" uv sync --frozen --no-dev --quiet)
-chmod -R a+rX "$PREFIX/python" "$APP"
-
-langkah "Model ONNX"
-"$APP/edge/.venv/bin/python" "$APP/tools/models.py" >/dev/null
-if [ ! -f "$APP/edge/models/minifasnet_fused.onnx" ]; then
-  echo "edge/models/minifasnet_fused.onnx tidak ada: buat di mesin build (make models), salin ke repo ini, ulangi." >&2
-  exit 1
-fi
-chmod -R a+rX "$APP/edge/models"
+bangun_app "$APP"
 
 # edge and web read this 0600 spbegate copy of agen-lokasi's serah-token; rerun after rotating it
 install -m 0600 -o "$USER_SVC" -g "$USER_SVC" "$AGEN_ETC/serah-token" "$ETC/serah-token"
@@ -269,14 +445,10 @@ langkah "Layanan"
 printf 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="16c0", ATTRS{idProduct}=="05df", GROUP="%s", MODE="0660"\n' \
   "$USER_SVC" > /etc/udev/rules.d/70-spbe-relay-usb.rules
 udevadm control --reload && udevadm trigger --subsystem-match=hidraw || true
-install -m 0644 "$SUMBER/deploy/pc-spbe/spbe-edge.service" "$SUMBER/deploy/pc-spbe/spbe-web.service" \
-  "$SUMBER/deploy/pc-spbe/spbe-tls.service" /etc/systemd/system/
-install -m 0755 "$SUMBER/deploy/pc-spbe/spbe-gate" /usr/local/bin/spbe-gate  # short commands, `spbe-gate`
-systemctl daemon-reload
+pasang_layanan "$SUMBER"
 systemctl enable spbe-edge spbe-web spbe-tls >/dev/null 2>&1
 systemctl restart spbe-edge spbe-web spbe-tls
-for _ in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8011/api/health && break; sleep 1; done
-curl -fs -o /dev/null http://127.0.0.1:8011/api/health || { echo "Edge tidak menyala: journalctl -u spbe-edge." >&2; exit 1; }
+tunggu_edge || { echo "Edge tidak menyala: journalctl -u spbe-edge." >&2; exit 1; }
 
 if [ -t 0 ]; then
   langkah "Developer pertama (dilewati bila sudah ada)"

@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-20 · edge, web, deploy · Site PC updates from the cloud (branch feat/pembaruan-pc)
+
+**1. Result**
+
+- Edge: lane hold `POST /api/pemeliharaan` (serah-token, kept across a restart), `GET /api/pembaruan` and `POST /api/pembaruan/cek` (Developer only, audited), health adds `pemeliharaan` and `versi`.
+- Web: Pembaruan aplikasi card with Cek pembaruan on Aktivasi PC, maintenance banner, reload on a new version.
+- `install.sh --perbarui-bangun <v>` / `--perbarui-pasang <v>` / `--perbarui-kembali` (releases in /opt/spbe-gate/rilis), `cek.sh --mesin`, manifest.json from a tagged `deploy/pc-spbe/bundle.sh`, `tools/tanda.py`, workflow `rilis` (draft release).
+- Docs: `deploy/pc-spbe/README.md`, `docs/SPEC-EDGE.md`, `docs/DEVELOPMENT.md`, `docs/STATUS.md`, `docs/TODO.md`, `CLAUDE.md`, the `setup-pc-spbe` skill, this entry.
+
+**2. Tests**
+
+| Check                                             | Result                                                                                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| edge ruff, ruff format, mypy                      | pass                                                                                           |
+| edge pytest, affected files                       | pass: 130 (the full suite under a loaded host: 817 pass, 9 timing failures that pass on rerun) |
+| web typecheck, eslint, next build                 | pass                                                                                           |
+| Playwright `e2e/aktivasi-pc.spec.ts`              | pass: 6                                                                                        |
+| shellcheck install.sh, cek.sh, bundle.sh          | pass                                                                                           |
+| manifest + signature round trip on a dummy bundle | pass                                                                                           |
+| install.sh swap and rollback in a VM              | not tested: the Multipass VM did not start on the loaded host                                  |
+
+**3. Needed from you**
+
+- [x] Abel: release key (password-encrypted PEM, pinned 2026-12-20), secret `AGEN_LOKASI_TOKEN`, and the cloud downloads from the private release repo delta-anugrah/perta-pas-rilis (this repo's releases stay drafts).
+
+**4. Next**
+
+- VM end to end with agen-lokasi's updater.
+
 ## 2026-12-20 · edge, deploy · ESP32 loop at the shared gate, RFID one truck per gate (branch feat/esp32-loop-gate)
 
 **1. Result**

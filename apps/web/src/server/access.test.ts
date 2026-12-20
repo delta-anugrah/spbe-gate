@@ -177,6 +177,16 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/pc/status")).toBe(false);
   });
 
+  it("keeps the app update card for a Developer: a gate keeper neither reads it nor asks", () => {
+    const greedy: Grants = { ...GATE_KEEPER, "aktivasi-pc": "EDIT" };
+    expect(allowed("GATE_KEEPER", greedy, "GET", "/api/pembaruan")).toBe(false);
+    expect(allowed("GATE_KEEPER", greedy, "POST", "/api/pembaruan/cek")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "GET", "/api/pembaruan")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/pembaruan/cek")).toBe(true);
+    // the updater's hold is the edge's, behind agen-lokasi's token; no feature opens it to a browser
+    expect(allowed("GATE_KEEPER", greedy, "POST", "/api/pemeliharaan")).toBe(false);
+  });
+
   it("lets Petugas read the roles list for its form, never change a role", () => {
     const staff: Grants = { petugas: "EDIT" };
     expect(allowed("SITE_SUPERVISOR", staff, "GET", "/api/roles")).toBe(true);

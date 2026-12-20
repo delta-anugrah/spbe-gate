@@ -24,6 +24,8 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 ReadWritePaths=/var/lib/spbe-gate
+# the tablet's "Cek pembaruan" request for agen-lokasi's updater (group pembaruan); `-`: absent before the updater
+ReadWritePaths=-/var/lib/perta-pas/pembaruan-minta
 
 [Install]
 WantedBy=multi-user.target

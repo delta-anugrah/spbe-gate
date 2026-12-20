@@ -212,6 +212,64 @@ exits 1 when any check fails. A tablet face camera always reads OK there (its fr
 open), so the tablet's own camera is checked by walking the flow on the tablet. The
 installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
 
+`cek.sh --mesin` prints the same checks for a program (agen-lokasi's updater, after a swap): one `KODE|label` line
+per check, no header or summary, `KODE` one of `OK`, `GAGAL`, `INFO`; `label` is the check's name lowercased, every
+other character `-`, at most 36 characters. Same exit code (1 when any check fails, 2 on a bad argument).
+
+## Update from the cloud (site PC updates)
+
+Design: bpt-pembaruan `docs/superpowers/specs/2026-12-16-pembaruan-pc-design.md`, contract
+`2026-12-16-kontrak-pembaruan-v1.md`; agen-lokasi's side: its `docs/pembaruan-pc.md`. The updater checks a signed
+bundle, unpacks it and runs **the new bundle's** `spbe-gate/deploy/pc-spbe/install.sh` as root in three calls, stdin
+`/dev/null`. These modes never prompt and never touch `/etc/spbe-gate` (`config.yaml`, `edge.env`, `web.env` besides
+its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
+
+| Call                    | What                                                                                                                                                                                                                                                  | Exit codes                                                                                            |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `--perbarui-bangun <v>` | builds this bundle (its `.versi` must be `v<v>`) into `/opt/spbe-gate/rilis/<v>`, Node into `/opt/spbe-gate/node-<ver>`, while the gate runs; a rerun rebuilds; notes the running release as the one to go back to                                    | 0 built; any other failed, nothing stopped (4: `<v>` already runs)                                    |
+| `--perbarui-pasang <v>` | stops the gate, notes the running release, swaps the `app` (and `node`) symlink, units, `APP_VERSION`, `alembic upgrade head`, starts, waits up to 90 s for `/api/health` with `db: true` and `spbe-web`, `spbe-tls` active; keeps current + previous | 0 up; **3** migration failed; any other (2 bad version, 5 not built: nothing stopped, 11 not healthy) |
+| `--perbarui-kembali`    | no argument: back to the release noted by the last `bangun`/`pasang` (`/opt/spbe-gate/rilis/.sebelumnya`), its Node, no migration, starts, waits for health; with nothing to swap back it only restarts; idempotent                                   | 0 up; any other failed                                                                                |
+
+- The first swap turns the plain `/opt/spbe-gate/app` folder into `rilis/<its .versi>` (`-awal` added if that name
+  is taken, `awal` without one) behind an `app` symlink, so the units keep their paths. `app/.versi` holds the tag
+  (`v0.1.7`).
+- After exit 3 or 11 the updater restores its database dump (gate stopped) and runs `--perbarui-kembali`, which
+  restores no database. Releases before this feature have no `--perbarui-*` flags: always the new bundle's script.
+- The edge user `spbegate` joins group `pembaruan` (agen-lokasi makes it) at every `pasang_layanan`, and `spbe-edge`
+  may write `/var/lib/perta-pas/pembaruan-minta`; both take effect at the edge's next start (restart `spbe-edge` once
+  after agen-lokasi made the group, or let the first update's swap do it).
+- The lane hold, before the swap: `POST http://127.0.0.1:8011/api/pemeliharaan` with
+  `Authorization: Bearer <serah-token>` (`/etc/spbe-gate/serah-token`, the outbox token; 401 otherwise), body
+  `{"aktif": true, "ttl": 1200}` (ttl 1-3600 s) or `{"aktif": false, "ttl": 0}`. Answer `{"aktif", "siap", "sampai",
+"lajur"}`: `siap` is true when held and every lane is IDLE. A lane at rest refuses a new `arrive` or `rfid` (503
+  `MAINTENANCE`, "Sedang pembaruan, tunggu sebentar"), a truck already inside finishes. The hold is kept in
+  `/var/lib/spbe-gate/pemeliharaan.json` (`SPBE_PEMBARUAN__HOLD_FILE`), so the edge restarted by the swap comes up
+  still held until its TTL. `/api/health` adds `pemeliharaan` (the tablet's banner) and `versi` (the tablet reloads
+  itself, when idle, once it changes).
+- A DEVELOPER sees **Pembaruan aplikasi** on Aktivasi PC: the updater's `status.json`
+  (`/var/lib/perta-pas/pembaruan/status.json`, `SPBE_PEMBARUAN__STATUS_FILE`; its `pesan`, else the step or result,
+  and `kode` `cadangan`, `galat`, `jeda`, `tujuan-berubah` in plain words) and **Cek pembaruan**, which writes `cek`
+  (`{"waktu", "oleh"}`, atomically) into `/var/lib/perta-pas/pembaruan-minta` (`SPBE_PEMBARUAN__MINTA_DIR`); a second
+  press within 2 minutes is answered "sudah diminta". Edge API: `GET /api/pembaruan`, `POST /api/pembaruan/cek`
+  (DEVELOPER only, audited as `PEMBARUAN_CEK`).
+
+### Release
+
+Tag `vX.Y.Z` on `dev`, with agen-lokasi's `origin/main` tagged `vX.Y.Z` too (the manifest's `agen`). A
+`.tar.gz` output from a tagged HEAD is a release: `bundle.sh ../agen-lokasi setup-pc-spbe-X.Y.Z.tar.gz` also writes
+`manifest.json` beside it (`tools/manifest.py`, contract section 1). The `rilis` workflow does the same on the tag
+and attaches both, unsigned, to a **draft** GitHub release. It stays a draft: this repo is public and the bundle
+holds the private agen-lokasi. The workflow needs secret `AGEN_LOKASI_TOKEN` (read-only on agen-lokasi). Sign
+offline, never on a server, with Abel's key (password-encrypted PEM, `~/.perta-pas/rilis-ed25519.pem`; `keygen`
+only for a new key), then publish bundle, `manifest.json` and `manifest.json.sig` as a release with the same tag
+in the private `delta-anugrah/perta-pas-rilis`, where the cloud pulls it:
+
+```bash
+uv run --no-project --with cryptography python tools/tanda.py sign manifest.json ~/.perta-pas/rilis-ed25519.pem
+uv run --no-project --with cryptography python tools/tanda.py verify manifest.json wBAolald7op5MMeHl5EmFwvyI3hB+XoEeN17OZ/y47I=
+gh release create vX.Y.Z --repo delta-anugrah/perta-pas-rilis setup-pc-spbe-X.Y.Z.tar.gz manifest.json manifest.json.sig
+```
+
 ## Short commands (`spbe-gate`)
 
 The installer puts `deploy/pc-spbe/spbe-gate` at `/usr/local/bin/spbe-gate`. Typed alone it lists its commands

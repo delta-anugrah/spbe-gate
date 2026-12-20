@@ -1193,6 +1193,13 @@ a.button.add-face {
   border: 1px solid var(--line);
   box-shadow: var(--shadow-card);
 }
+/* a site PC update holds the lanes: on every page while it lasts */
+.notice.maintenance {
+  margin-bottom: 16px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+}
 .hint {
   margin: 10px 2px 14px;
   color: var(--muted);

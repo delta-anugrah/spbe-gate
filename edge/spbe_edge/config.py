@@ -63,6 +63,14 @@ class SerahConfig(_Section):
     token_file: str | None = None  # 0600 file holding 64 hex; None makes /v1/outbox answer 503
 
 
+class PembaruanConfig(_Section):
+    """Site PC updates (agen-lokasi's updater): its status file and the tablet's request folder."""
+
+    status_file: str = "/var/lib/perta-pas/pembaruan/status.json"  # root writes, the edge reads
+    minta_dir: str = "/var/lib/perta-pas/pembaruan-minta"  # root:pembaruan 2770; edge writes `cek`
+    hold_file: str = "/var/lib/spbe-gate/pemeliharaan.json"  # the lane hold kept across a restart
+
+
 class CameraConfig(_Section):
     url: str  # rtsp://... | webcam index ("0") | image folder (file) | any name (tablet)
     driver: Literal["rtsp", "webcam", "file", "tablet"]
@@ -246,6 +254,7 @@ class Settings(BaseSettings):
     db: DbConfig
     central: CentralConfig
     serah: SerahConfig = SerahConfig()
+    pembaruan: PembaruanConfig = PembaruanConfig()
     lanes: list[LaneConfig] = Field(min_length=1)
     devices: DevicesConfig
     timeouts: TimeoutsConfig

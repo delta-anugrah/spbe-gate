@@ -448,6 +448,7 @@ async def test_face_cameras_and_health(api: Api) -> None:
     assert (last_ok["io"], last_ok["rfid"], last_ok["anpr"]) == ({}, {}, {})
     expected = {  # no lanes yet, no reader or plate camera set
         "status": "ok", "db": True, "cameras": {"IN-1": True}, "io": {}, "rfid": {}, "anpr": {},
+        "pemeliharaan": False, "versi": None,  # no update hold; a dev checkout has no .versi
     }  # fmt: skip
     assert body == expected
     assert outbox["pending"] > 0 and 0 <= outbox["oldest_age_s"] < 60  # the seed, just written

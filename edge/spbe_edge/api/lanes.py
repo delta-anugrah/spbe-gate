@@ -64,6 +64,7 @@ def start_lanes(svc: Services) -> None:
         svc.lanes[lane.id] = LaneController(
             lane, svc.cfg, svc.sessions, svc.bus, svc.clock, speaker
         )
+        svc.lanes[lane.id].held = lambda: svc.hold.on(svc.clock.now())
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )

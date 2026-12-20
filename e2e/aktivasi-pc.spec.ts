@@ -75,6 +75,22 @@ test("a typed code, in any case, activates the PC", async ({ page }) => {
   await expect(page.getByText(TEXT.pcPage.noAlarms)).toBeVisible();
 });
 
+test("a Developer sees the update card and asks for a check once", async ({ page }) => {
+  const card = page.getByRole("region", { name: TEXT.pcPage.update.title });
+  await signIn(page, developer, PATH);
+  await expect(card.getByText("0.1.7")).toBeVisible();
+  await expect(card.getByText(TEXT.pcPage.update.steps["tunggu-lajur"])).toBeVisible();
+  await expect(card.getByText(TEXT.pcPage.update.reasons["tujuan-berubah"])).toBeVisible();
+
+  const check = card.getByRole("button", { name: TEXT.pcPage.update.check });
+  await check.click();
+  await expect(card.getByText(TEXT.pcPage.update.asked)).toBeVisible();
+  await expect(card.getByText(TEXT.pcPage.update.request, { exact: true })).toBeVisible();
+  await page.screenshot({ path: "e2e/.output/pembaruan-aplikasi.png", fullPage: true });
+  await check.click();
+  await expect(card.getByText(TEXT.pcPage.update.already)).toBeVisible();
+});
+
 test.describe("with the agent's refusal in the console", () => {
   test.use({ allowedConsoleErrors: /status of 502/ });
 

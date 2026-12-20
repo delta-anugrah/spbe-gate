@@ -23,8 +23,11 @@ agen-lokasi's docs/runbook-aktivasi.md.
 
 1. This repo at the dev branch (a clean worktree), agen-lokasi with a fresh `git fetch` (the bundle takes its main
    branch from origin).
-2. Tag the version first (Abel 2026-12-18; manual until updates come from the cloud, T-63): `git tag -l 'v*'`, bump
-   the patch (minor for a feature round; the first is v0.1.0), tag the dev commit you build and push the tag.
+2. Tag the version first (Abel 2026-12-18): `git tag -l 'v*'`, bump the patch (minor for a feature round; the first
+   is v0.1.0), tag the dev commit you build and push the tag. Pushing a vX.Y.Z tag also starts the `rilis` workflow
+   (T-63): it needs agen-lokasi's main branch tagged with a version and the `AGEN_LOKASI_TOKEN` secret, and attaches
+   setup-pc-spbe-X.Y.Z.tar.gz and its unsigned manifest.json to a draft release for the cloud update path
+   (deploy/pc-spbe/README.md "Update from the cloud"). The .run file below is still built by hand.
    Untagged, `deploy/pc-spbe/bundle.sh` names the file by `git describe --tags --always`: a commit hash, or `vX.Y.Z-N-g<hash>`.
 3. From this repo's root, once the model edge/models/minifasnet_fused.onnx exists (`make models`):
    `deploy/pc-spbe/bundle.sh <agen-lokasi checkout> setup-pc-spbe.run`.
@@ -45,6 +48,10 @@ and build the bundle again before the install, or work at the PC's keyboard.
    while it builds, and the gate is closed about 5 minutes: outside operating hours.
 3. Run the check (`spbe-gate update` ends with it).
 
+The cloud path (agen-lokasi's updater, once its release key is set): the PC runs the new bundle's
+`install.sh --perbarui-bangun/--perbarui-pasang` itself and `--perbarui-kembali` on a failure; from the first swap
+/opt/spbe-gate/app is a link into `/opt/spbe-gate/rilis/<v>`, and the manual .run path above still works on it.
+
 ## Test the tablet before a mini PC is there
 
 A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forward to it:
@@ -62,6 +69,9 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 
 ## Common problems
 
+- "Sedang pembaruan, tunggu sebentar" stays after an update (health field `pemeliharaan` true): the hold ends by
+  itself at its TTL (at most 1 hour, kept in /var/lib/spbe-gate/pemeliharaan.json across restarts). To end it now, on
+  the PC: `sudo curl -s -X POST http://127.0.0.1:8011/api/pemeliharaan -H "Authorization: Bearer $(sudo cat /etc/spbe-gate/serah-token)" -H 'Content-Type: application/json' -d '{"aktif":false,"ttl":0}'`.
 - After a reboot or power cut: every service starts by itself and restarts after a crash (spbe-edge, spbe-web,
   spbe-tls, agen-lokasi `Restart=always`; PostgreSQL by the installer's drop-in; hostapd `on-failure`). Check with
   `spbe-gate status`, then `spbe-gate cek`. No internet does not stop the gate: only the sync waits in the queue; the Cloud light goes red "terputus" within ~2.5 minutes and an SPA/LO typed by hand is saved at once as "Belum dicek cloud".

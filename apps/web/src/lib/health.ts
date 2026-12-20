@@ -16,6 +16,8 @@ export type Health = Partial<Record<"io" | "rfid" | "anpr", ByCode<boolean>>> & 
     master_pull_at: string | null;
   } | null; // null: agen-lokasi did not answer
   checked_at?: string; // the PC's time of this answer
+  pemeliharaan?: boolean; // a site PC update holds the lanes: no new vehicle for now
+  versi?: string | null; // the release the edge runs; the tablet reloads once it differs from its own
 };
 
 const CLOUD_LATE_S = 300; // an event waiting longer: agen-lokasi or the link to the cloud is stuck

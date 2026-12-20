@@ -19,6 +19,7 @@ from spbe_edge.api import (
     esp32_traffic,
     face,
     lanes,
+    pembaruan,
     receipts,
     rfid,
     speaker,
@@ -28,6 +29,7 @@ from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource
 from spbe_edge.devices.pushed_source import PushedSource
+from spbe_edge.pemeliharaan import Hold
 from spbe_edge.vision.anpr.engine import load_anpr
 from spbe_edge.vision.face.crypto import load_face_key
 from spbe_edge.vision.face.engine import load_face_engine
@@ -86,6 +88,8 @@ async def health(svc: Svc) -> dict[str, object]:
         "anpr": anpr,
         "outbox": outbox,
         "last_ok": last_ok,
+        "pemeliharaan": svc.hold.on(svc.clock.now()),  # the tablet's "Sedang pembaruan" banner
+        "versi": pembaruan.versi_app(),  # the tablet reloads itself once this changes
     }
 
 
@@ -120,6 +124,8 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
     app.include_router(esp32_traffic.router, prefix="/api")
     app.include_router(receipts.router, prefix="/api")
     app.include_router(speaker.router, prefix="/api")
+    for r in pembaruan.routers(services.cfg.serah.token_file):
+        app.include_router(r, prefix="/api")
     return app
 
 
@@ -139,6 +145,7 @@ def create_app_from_env() -> FastAPI:
         cameras=CameraRegistry(),
         face_key=load_face_key(),
         anpr=plate_models,
+        hold=Hold.load(Path(cfg.pembaruan.hold_file)),
     )
 
     @asynccontextmanager

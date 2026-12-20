@@ -54,6 +54,7 @@
     "showPin": "Show PIN",
     "hidePin": "Hide PIN",
     "version": "Version {version}",
+    "maintenance": "App update in progress, please wait. New vehicles cannot enter yet; the one in a lane is still served.",
     "toTop": "Back to top",
     "never": "never",
     "ago": {
@@ -390,7 +391,49 @@
     "qrFailed": "The QR could not be read. Take the photo closer or type the code.",
     "activate": "Activate",
     "activating": "Activating…",
-    "giveId": "Give this ID to the Perta Solusi Energi team."
+    "giveId": "Give this ID to the Perta Solusi Energi team.",
+    "update": {
+      "title": "App update",
+      "running": "In progress",
+      "installed": "Installed version",
+      "target": "Target version from the cloud",
+      "state": "State",
+      "reason": "Reason",
+      "checked": "Last checked with the cloud",
+      "never": "Never",
+      "request": "Request",
+      "pending": "Waiting for the updater (asked {at})",
+      "notInstalled": "The updater is not installed on this PC",
+      "hint": "Check for updates asks the PC to ask the cloud for its target version now. A newer version is installed once the lanes are empty; the gate takes no new vehicle while it installs.",
+      "check": "Check for updates",
+      "checking": "Asking…",
+      "asked": "Request sent. The PC asks the cloud in a moment.",
+      "already": "Already asked, please wait.",
+      "steps": {
+        "verifikasi": "Checking the release",
+        "unduh": "Downloading the new version",
+        "siapkan": "Preparing the new version (the gate keeps running)",
+        "tunggu-lajur": "Waiting for empty lanes",
+        "cadangan": "Backing up the database",
+        "pasang": "Installing the new version",
+        "periksa": "Checking the installation",
+        "selesai": "Done",
+        "kembalikan": "Rolling back to the old version"
+      },
+      "results": {
+        "selesai": "Installed",
+        "dikembalikan": "Failed, rolled back to the old version",
+        "gagal": "Failed and not recovered, contact the Perta Solusi Energi team",
+        "menunggu-lajur": "Lanes not empty, tried again later",
+        "ditolak": "Refused, this version is not installed"
+      },
+      "reasons": {
+        "cadangan": "The database backup failed, the old version keeps running",
+        "galat": "The updater hit an error, it tries again later",
+        "jeda": "Automatic updates are paused by the cloud",
+        "tujuan-berubah": "The cloud changed the target version, checking again"
+      }
+    }
   },
   "grantsPage": {
     "title": "Permissions",
@@ -720,6 +763,9 @@
     "NOT_A_FACE_HOLD": "Face ID can only be scanned again after the face failed",
     "NOT_REREADING": "The plate can only be read again while it is missing or the vehicle is unknown",
     "NO_PLATE_READ": "The plate camera still read no plate. Try again or type the plate.",
+    "MAINTENANCE": "Updating, please wait a moment",
+    "UPDATER_MISSING": "The app updater is not installed on this PC yet. Contact the Perta Solusi Energi team.",
+    "UPDATER_NO_ACCESS": "The request could not be written: the update folder's permissions are wrong. Run the installer again.",
     "NOT_AN_OUT_LANE": "Only for an exit lane",
     "NOT_AT_EXIT_CHECK": "The lane is not waiting for the exit amount",
     "NOT_A_VISIT_HOLD": "Recheck is only for an incomplete visit",

@@ -14,6 +14,7 @@ import type { Me } from "@/lib/api";
 import type { Health } from "@/lib/health";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { useMe } from "@/lib/use-switches";
+import { useReloadOnNewVersion } from "@/lib/version-reload";
 
 import { PageNav } from "./page-nav";
 import { PertaPasMark } from "./perta-pas-mark";
@@ -212,6 +213,16 @@ function useMenu() {
   return { open, toggle: () => setOpen((o) => !o), close: () => setOpen(false), button };
 }
 
+/** A site PC update holds the lanes: every screen says so until it is released. */
+function MaintenanceNotice() {
+  const t = useTranslations("shell");
+  return (
+    <p className="notice maintenance" role="status">
+      {t("maintenance")}
+    </p>
+  );
+}
+
 export function Shell({
   view,
   title,
@@ -227,6 +238,7 @@ export function Shell({
   const staff = useMe(); // the proxy has already let only a signed-in staff in
   const [health, refreshHealth] = useHealth();
   const { open, toggle, close, button } = useMenu();
+  useReloadOnNewVersion(health?.versi);
   return (
     <div className="app" data-menu={open ? "open" : undefined}>
       <Sidebar
@@ -250,7 +262,10 @@ export function Shell({
           onMenu={toggle}
           menuButton={button}
         />
-        <main className="view">{children}</main>
+        <main className="view">
+          {health?.pemeliharaan && <MaintenanceNotice />}
+          {children}
+        </main>
         <ToTop />
       </div>
     </div>

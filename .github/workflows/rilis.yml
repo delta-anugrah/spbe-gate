@@ -1,0 +1,53 @@
+# Owned by the project: a site PC update release (design 2026-12-16). On a vX.Y.Z tag on dev it builds the bundle
+# (spbe-gate + the PRIVATE agen-lokasi) and its unsigned manifest.json, and attaches both to a DRAFT release.
+# A draft only: spbe-gate is public, so a published release would publish agen-lokasi's source. Never publish it.
+# Abel signs manifest.json offline (tools/tanda.py) and uploads manifest.json.sig; deploy/pc-spbe/README.md "Rilis".
+name: rilis
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+concurrency:
+  group: rilis-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write # the draft release and its assets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # origin/dev and the tags: bundle.sh checks the tag is on dev
+      # read-only token for the private repo (secret AGEN_LOKASI_TOKEN: a fine-grained PAT, contents read)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: delta-anugrah/agen-lokasi
+          ref: main
+          token: ${{ secrets.AGEN_LOKASI_TOKEN }}
+          path: .agen-lokasi
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: make edge-install models
+      - name: Build the bundle and its manifest
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p .rilis
+          bash deploy/pc-spbe/bundle.sh .agen-lokasi ".rilis/setup-pc-spbe-${TAG#v}.tar.gz"
+          python3 tools/manifest.py periksa .rilis/manifest.json ".rilis/setup-pc-spbe-${TAG#v}.tar.gz"
+      - name: Attach both to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+            --notes "Unsigned. Sign manifest.json offline (tools/tanda.py sign) and upload manifest.json.sig. Keep it a draft: the bundle holds the private agen-lokasi." \
+            ".rilis/setup-pc-spbe-${TAG#v}.tar.gz" .rilis/manifest.json

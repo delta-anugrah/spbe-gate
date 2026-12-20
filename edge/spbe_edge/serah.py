@@ -11,6 +11,7 @@ import hmac
 import os
 import re
 import uuid
+from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
@@ -55,13 +56,20 @@ def _read_token(path: str | None) -> bytes:
     return data
 
 
-def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str | None) -> FastAPI:
+def bearer(token_file: str | None) -> Callable[..., None]:
+    """A FastAPI dependency: the request carries agen-lokasi's serah-token as a bearer, else 401."""
+
     def authorize(authorization: Annotated[str | None, Header()] = None) -> None:
         expected = _read_token(token_file)  # on every request: a rotated token applies at once
         found = _BEARER.fullmatch(authorization or "")
         if not found or not hmac.compare_digest(found.group(1).encode(), expected):
             raise _refuse(401, "OUTBOX_TOKEN")
 
+    return authorize
+
+
+def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str | None) -> FastAPI:
+    authorize = bearer(token_file)
     router = APIRouter(prefix="/v1/outbox", dependencies=[Depends(authorize)])
 
     @router.get("/events")

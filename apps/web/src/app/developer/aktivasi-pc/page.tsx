@@ -10,6 +10,7 @@ import { useReasonText } from "@/lib/reasons";
 
 import { ActivationForm } from "./_parts/activation-form";
 import { PcStatusPanel } from "./_parts/pc-status";
+import { UpdateCard } from "./_parts/update-card";
 
 const POLL_MS = 10_000; // the agent reports and queues all day: keep the numbers fresh
 
@@ -60,6 +61,7 @@ export default function PcPage() {
       <Notice text={problem} />
       {status && <PcStatusPanel status={status} />}
       {status && !status.activated && <ActivationForm onNotice={setNotice} onActivated={refresh} />}
+      <UpdateCard />
     </Shell>
   );
 }
