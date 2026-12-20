@@ -2,7 +2,11 @@
 
 import { useEffect } from "react";
 
+import { browserClock } from "./clock";
+
 const IDLE_MS = 60_000; // no touch or key this long: nobody is mid-way through a form
+const CHECK_MS = 5_000;
+const nowMs = () => browserClock.now().getTime();
 const KEY = "spbe-reloaded-for"; // a release this tab already reloaded for: never a reload loop
 
 const bare = (v: string): string => v.trim().replace(/^v/, "");
@@ -17,9 +21,9 @@ export function shouldReload(
   return bare(running) !== bare(page) && reloadedFor !== bare(running);
 }
 
-let lastInput = Date.now();
+let lastInput = nowMs();
 const touched = () => {
-  lastInput = Date.now();
+  lastInput = nowMs();
 };
 
 /** After a site PC update the page reloads itself on an idle screen: no input for a minute and no field in use. */
@@ -37,10 +41,10 @@ export function useReloadOnNewVersion(running: string | null | undefined): void 
     if (!shouldReload(running, page, sessionStorage.getItem(KEY))) return;
     const id = setInterval(() => {
       const typing = document.activeElement?.matches("input, textarea, select") ?? false;
-      if (typing || Date.now() - lastInput < IDLE_MS || !running) return;
+      if (typing || nowMs() - lastInput < IDLE_MS || !running) return;
       sessionStorage.setItem(KEY, bare(running));
       window.location.reload();
-    }, 5_000);
+    }, CHECK_MS);
     return () => clearInterval(id);
   }, [running]);
 }

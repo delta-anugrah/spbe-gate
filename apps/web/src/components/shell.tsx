@@ -213,6 +213,16 @@ function useMenu() {
   return { open, toggle: () => setOpen((o) => !o), close: () => setOpen(false), button };
 }
 
+/** A site PC update holds the lanes: every screen says so until it is released. */
+function MaintenanceNotice() {
+  const t = useTranslations("shell");
+  return (
+    <p className="notice maintenance" role="status">
+      {t("maintenance")}
+    </p>
+  );
+}
+
 export function Shell({
   view,
   title,
@@ -228,7 +238,6 @@ export function Shell({
   const staff = useMe(); // the proxy has already let only a signed-in staff in
   const [health, refreshHealth] = useHealth();
   const { open, toggle, close, button } = useMenu();
-  const t = useTranslations("shell");
   useReloadOnNewVersion(health?.versi);
   return (
     <div className="app" data-menu={open ? "open" : undefined}>
@@ -254,11 +263,7 @@ export function Shell({
           menuButton={button}
         />
         <main className="view">
-          {health?.pemeliharaan && (
-            <p className="notice maintenance" role="status">
-              {t("maintenance")}
-            </p>
-          )}
+          {health?.pemeliharaan && <MaintenanceNotice />}
           {children}
         </main>
         <ToTop />
