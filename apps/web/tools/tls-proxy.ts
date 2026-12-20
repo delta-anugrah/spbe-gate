@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import { fileURLToPath } from "node:url";
@@ -97,7 +97,8 @@ export function start({ dir, target, httpsPort, caPort }: Options) {
   return { secure, plain };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath: the service runs it through the /opt/spbe-gate/app symlink, while import.meta.url is the real path
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // eslint-disable-next-line no-restricted-properties -- a standalone service of the PC SPBE, set by its systemd unit, not the app config
   const env = process.env;
   start({

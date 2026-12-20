@@ -1,5 +1,5 @@
 // managed by project-template: change it upstream
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +31,8 @@ export function moveSourceMaps(staticDir, mapsDir) {
   return maps.length;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath: the service runs it through the /opt/spbe-gate/app symlink, while import.meta.url is the real path
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     process.stdout.write(
       `move-source-maps: moved ${moveSourceMaps(STATIC_DIR, MAPS_DIR)} maps to ${MAPS_DIR}\n`,
