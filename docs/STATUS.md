@@ -16,7 +16,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   keluar dengan Good Received / Good Issue → logbook.
 - **Belum ada:** driver loop dan palang di lapangan (masih simulasi kecuali Modbus TCP, ESP32 WiFi dengan loop, dan relay USB HID untuk palang saja), sinkron ke pusat,
   dashboard.
-- **Kode:** repo private [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
+- **Kode:** repo publik [delta-anugrah/spbe-gate](https://github.com/delta-anugrah/spbe-gate).
   Pekerjaan terbaru di branch `dev`; `main` baru berisi import blueprint.
 
 ## Status milestone
