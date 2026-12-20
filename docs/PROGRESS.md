@@ -52,7 +52,7 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] Abel: release key (`tools/tanda.py keygen`), secret `AGEN_LOKASI_TOKEN`, and where the cloud downloads the bundle from (this repo is public, releases stay drafts).
+- [x] Abel: release key (password-encrypted PEM, pinned 2026-12-20), secret `AGEN_LOKASI_TOKEN`, and the cloud downloads from the private release repo `delta-anugrah/perta-pas-rilis` (this repo's releases stay drafts).
 
 **4. Next**
 
