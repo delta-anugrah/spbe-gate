@@ -37,6 +37,13 @@ class IoModule(Protocol):
     async def read_input(self, idx: int) -> bool: ...
 
 
+@runtime_checkable
+class FreshInput(Protocol):
+    """A module whose read_input may answer a cached state (io_esp32): this reads it now."""
+
+    async def read_input_now(self, idx: int) -> bool: ...
+
+
 class Speaker(Protocol):
     def say(self, clip: str) -> None: ...  # queue a voice clip; never blocks, never raises
 
