@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AGEN_TIMEOUT_MS,
   agenAktivasi,
+  agenDaftarTag,
   agenStatus,
   agenTarikDokumen,
   CEK_TIMEOUT_MS,
@@ -279,6 +280,23 @@ describe("cekDokumen", () => {
   });
 });
 
+describe("agenDaftarTag", () => {
+  const TAG = { vehicle_id: "0193f000-0000-7000-8000-000000000001", epc: "E2801170AABB" };
+  it("sends the vehicle and the EPC (no TID), passes the cloud on, else AGEN_DOWN", async () => {
+    const baru = { online: true, hasil: "baru", id: "0193f000-0000-7000-8000-0000000000aa" };
+    const tolak = { online: true, hasil: "tolak", alasan: "tag-ada" };
+    for (const answer of [baru, tolak, { online: false }]) {
+      handler = (_req, res) => send(res, HTTP.OK, answer);
+      expect(await agenDaftarTag(TAG)).toEqual(answer);
+    }
+    expect([seen.url, JSON.parse(seen.body)]).toEqual(["/v1/agent/master/daftar_tag", TAG]);
+    handler = (_req, res) => send(res, HTTP.OK, { ...baru, id: undefined }); // baru without its id
+    expect((await failure(agenDaftarTag(TAG))).reason).toBe("AGEN_DOWN");
+    handler = (_req, res) => send(res, HTTP.OK, { ...tolak, alasan: "lain" });
+    expect((await failure(agenDaftarTag(TAG))).reason).toBe("AGEN_DOWN");
+  });
+});
+
 describe("agenTarikDokumen", () => {
   it("asks the agent to pull now and returns whether that round finished", async () => {
     handler = (_req, res) => send(res, HTTP.OK, { done: true });
@@ -288,6 +306,13 @@ describe("agenTarikDokumen", () => {
       "/v1/agent/dokumen/tarik",
       "Bearer tok-123",
     ]);
+  });
+
+  it("passes the masters' outcome on", async () => {
+    handler = (_req, res) => send(res, HTTP.OK, { done: true, master: "failed" });
+    expect(await agenTarikDokumen()).toEqual({ done: true, master: "failed" });
+    handler = (_req, res) => send(res, HTTP.OK, { done: false, master: null });
+    expect(await agenTarikDokumen()).toEqual({ done: false, master: null });
   });
 
   it.each([HTTP.CONFLICT, HTTP.TOO_MANY])("passes the agent's %s text on", async (status) => {
@@ -303,6 +328,7 @@ describe("agenTarikDokumen", () => {
   it.each([
     ["a 500", 500, {}],
     ["an answer outside the contract", HTTP.OK, { done: "ya" }],
+    ["an unknown masters' outcome", HTTP.OK, { done: true, master: "maybe" }],
     ["a 429 without its text", HTTP.TOO_MANY, {}],
   ])("is AGEN_DOWN on %s", async (_name, status, json) => {
     handler = (_req, res) => send(res, status, json);

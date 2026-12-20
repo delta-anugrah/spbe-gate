@@ -214,6 +214,22 @@ async def test_deactivations_are_stored_not_dropped(db: Sessions, http: httpx.As
         assert await vehicle_by_epc(s, t["epc"], blocked=True) is None
 
 
+async def test_a_tag_without_tid_is_stored_confirmed_and_matched_by_epc(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    c = pt()
+    v = truk(c)
+    t = tag(v, tid=None)  # registered from a gate whose reader gives the EPC only
+
+    assert (await kirim(http, perusahaan=[c], kendaraan=[v], tag=[t])).status_code == 200
+    stored = await get(db, m.RfidTag, t["id"])
+    assert (stored.epc, stored.status) == (t["epc"], "ACTIVE")
+    assert stored.cloud_confirmed_at is not None  # never offered to the one-time upload
+    async with db() as s:
+        found = await vehicle_by_epc(s, t["epc"])
+    assert found and str(found.id) == v["id"]
+
+
 async def test_replaced_tag_is_revoked(db: Sessions, http: httpx.AsyncClient) -> None:
     c = pt()
     v = truk(c)

@@ -77,7 +77,7 @@ function Status({
         <i className="dot" aria-hidden="true" />
         <span className="status-name">{label}</span>
         {!light.ok && <span className="state">{state}</span>}
-        {since && <small className="status-ago">{since}</small>}
+        {since && !light.ok && <small className="status-ago">{since}</small>}
       </button>
       {open && (
         <InfoDialog title={label} sub={light.ok ? t("up") : state} onClose={() => setOpen(false)}>
@@ -161,10 +161,11 @@ const loadHealth = (): Promise<Health> =>
     },
   );
 
-/** The edge's health, polled while mounted; undefined until the first answer of this page load. */
-export function useHealth(): Health | null | undefined {
-  const [health] = usePoll(loadHealth, HEALTH_POLL_MS);
-  return health ?? lastHealth;
+/** The edge's health, polled while mounted (undefined until the first answer of this page load), and a way to ask again now. */
+export function useHealth(): [Health | null | undefined, () => Promise<void>] {
+  const [health, setHealth] = usePoll(loadHealth, HEALTH_POLL_MS);
+  const refresh = () => loadHealth().then(setHealth, () => setHealth(null));
+  return [health ?? lastHealth, refresh];
 }
 
 /** Every device's light, in the menu above the pages, each with when it was last up. */

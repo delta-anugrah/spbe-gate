@@ -176,13 +176,41 @@ export async function agenGi(body: object, timeoutMs: number): Promise<GiAnswer>
   return expectShape(giIn, json);
 }
 
-const PULL_TIMEOUT_MS = 20_000; // the agent waits up to 15 s for its round to finish
-const pulledIn = z.object({ done: z.boolean() });
+const TAG_TIMEOUT_MS = 20_000; // the agent asks the cloud, which may be slow
+const daftarTagIn = z.union([
+  z.object({ online: z.literal(false) }),
+  z.object({ online: z.literal(true), hasil: z.literal("baru"), id: z.uuid() }),
+  z.object({ online: z.literal(true), hasil: z.literal("sudah") }),
+  z.object({
+    online: z.literal(true),
+    hasil: z.literal("tolak"),
+    alasan: z.enum(["tag-dipakai", "tag-ada", "kendaraan-tidak-ada", "batas"]),
+  }),
+]);
+export type DaftarTag = z.output<typeof daftarTagIn>;
+// tid stays out until the gate's reader reports one: never sent made up
+export type TagBody = { vehicle_id: string; epc: string; oleh?: string };
 
-/** The tablet's "Tarik sekarang": the agent pulls SPA/LO from the cloud now; `done` false while that round still runs. Its 409/429 text goes to the person. */
-export async function agenTarikDokumen(
-  timeoutMs: number = PULL_TIMEOUT_MS,
-): Promise<{ done: boolean }> {
+/** The cloud registers a tag on a vehicle first (bpt, through the agent); `{online: false}` when the cloud is out of reach, AGEN_DOWN when the agent is. */
+export async function agenDaftarTag(
+  body: TagBody,
+  timeoutMs: number = TAG_TIMEOUT_MS,
+): Promise<DaftarTag> {
+  const { status, json } = await ask("/master/daftar_tag", { method: "POST", body }, timeoutMs);
+  if (status !== HTTP.OK) throw down();
+  return expectShape(daftarTagIn, json);
+}
+
+const PULL_TIMEOUT_MS = 20_000; // the agent waits up to 15 s for its round to finish
+const pulledIn = z.object({
+  done: z.boolean(),
+  // the masters' last round (companies, vehicles, crews, tags); an older agent sends none
+  master: z.enum(["ok", "unsupported", "failed"]).nullable().optional(),
+});
+export type Pulled = z.output<typeof pulledIn>;
+
+/** The sidebar's "Tarik data": the agent pulls SPA/LO and the masters from the cloud now; `done` false while that round still runs. Its 409/429 text goes to the person. */
+export async function agenTarikDokumen(timeoutMs: number = PULL_TIMEOUT_MS): Promise<Pulled> {
   const { status, json } = await ask("/dokumen/tarik", { method: "POST" }, timeoutMs);
   if (status === HTTP.OK) return expectShape(pulledIn, json);
   if (status === HTTP.CONFLICT || status === HTTP.TOO_MANY) {

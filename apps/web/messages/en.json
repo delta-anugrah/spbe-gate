@@ -69,6 +69,16 @@
       "documents": "Last SPA/LO pull",
       "master": "Last master data pull"
     },
+    "pullData": "Pull data",
+    "pullingData": "Pulling...",
+    "pullDataHint": "Pull SPA/LO documents and master data (companies, vehicles, crews, RFID tags) from the cloud now",
+    "pulled": {
+      "ok": "SPA/LO documents and master data pulled from the cloud.",
+      "docs": "SPA/LO documents pulled from the cloud.",
+      "unsupported": "SPA/LO documents pulled. The cloud does not send master data yet.",
+      "failed": "SPA/LO documents pulled, master data failed. It retries by itself.",
+      "slow": "Still pulling from the cloud. The data arrives by itself once done."
+    },
     "unsentLabel": "Events not sent",
     "checkedAt": "Checked",
     "groups": {
@@ -670,6 +680,11 @@
     "EPC_TAKEN": "This RFID tag belongs to another vehicle",
     "VEHICLE_NOT_FOUND": "Vehicle not found",
     "NO_ACTIVE_TAG": "This vehicle has no active RFID tag",
+    "TAG_CLOUD_OFFLINE": "Not connected to the cloud. The tag was not registered; try again when online.",
+    "TAG_CLOUD_TAKEN": "On the cloud this tag is already active on another vehicle. The tag was not registered.",
+    "TAG_CLOUD_HAS_TAG": "On the cloud this vehicle already has an active tag. Release the old tag in Master SPBE on the cloud first, then try again.",
+    "TAG_CLOUD_NO_VEHICLE": "This vehicle is not on the cloud yet. Wait until the vehicle data has synced to the cloud, then try again.",
+    "TAG_CLOUD_LIMIT": "Today's tag registration limit for this PC has been reached. Try again tomorrow.",
     "BAD_VALIDITY": "Valid-to must be after valid-from",
     "PRODUCT_MISMATCH": "Product does not fit (SPA for bulk LPG, LO for cylinders)",
     "SPA_NEEDS_SKID_TANK": "An SPA must be for one registered skid tank",
@@ -1054,11 +1069,6 @@
     "savedOffline": "Saved. Not checked by the cloud: no internet connection.",
     "pulledAt": "Document data last updated {time}",
     "neverPulled": "Never updated",
-    "pullNow": "Pull now",
-    "pullingButton": "Pulling...",
-    "pulling": "Pulling documents from the cloud...",
-    "pulled": "Documents pulled from the cloud.",
-    "pullSlow": "Still pulling from the cloud. The list updates by itself once the documents arrive.",
     "detail": "View details",
     "history": "History",
     "historyTitle": "History of {type} {number}",
@@ -1273,10 +1283,9 @@
     "cancelVisitMessage": "The old visit is closed as Cancelled and the reason goes to the logbook. Its document stays used: coming in again needs a new SPA/LO.",
     "laneGeneric": "Gate lane",
     "lanes": "Lanes",
-    "laneChoice": "{lane} · {direction}",
-    "direction": {
-      "IN": "in",
-      "OUT": "out"
+    "laneName": {
+      "IN": "Gate in{n}",
+      "OUT": "Gate out{n}"
     },
     "loading": "Loading the lane…",
     "steps": "Steps",
@@ -1525,7 +1534,17 @@
     "notRegistered": "This tag is not registered to any vehicle.",
     "readsTitle": "Tags at the reader",
     "noVehicles": "No vehicle yet.",
-    "goVehicles": "Make one on Vehicles"
+    "goVehicles": "Make one on Vehicles",
+    "upload": {
+      "title": "Send older tags to the cloud",
+      "hint": "Once: the tags registered on this PC before tags went through the cloud are sent to it one by one. Stops at the daily limit or when the cloud is out of reach.",
+      "send": "Send to the cloud",
+      "sending": "Sending...",
+      "result": "Tag upload results",
+      "none": "Every active tag is already on the cloud.",
+      "baru": "registered on the cloud",
+      "sudah": "already on the cloud"
+    }
   },
   "rfidReads": {
     "epc": "EPC",

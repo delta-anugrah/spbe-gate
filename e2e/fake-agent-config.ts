@@ -8,3 +8,6 @@ export const AGEN_TOKEN = "e2e-agen-token";
 export const AGEN_TOKEN_FILE = resolve(import.meta.dirname, ".output/agen-token");
 // the code the fake agent accepts, as the Bengkel page shows it; fixtures/qr-kode.png is a QR of exactly this text
 export const GOOD_CODE = "7K2M-9QXD-4TRV";
+// the cloud's tag registration by the EPC's start: out of reach, or the tag active on another truck
+export const TAG_OFFLINE = "0FF11E";
+export const TAG_TAKEN = "DA1A";
