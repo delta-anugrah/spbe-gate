@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · web, deploy · Start through the app symlink (PR #119, tag v0.1.9)
+
+**1. Result**
+
+- The VM test of the cloud update (v0.1.7 to v0.1.8, VM `pc-spbe-pembaruan`) ended `gagal kembali-db`: after the first swap `spbe-tls` exited at once, because the entry check of `apps/web/tools/tls-proxy.ts` compared the `app` symlink path with the real path. Fixed with `realpathSync` there, in `apps/web/tools/developer-pertama.mjs` and in `apps/web/scripts/move-source-maps.mjs`.
+- The rollback's database restore failed too (agen-lokasi PR #25, v1.1.1: the dump goes to `pg_restore` on stdin).
+- v0.1.7 and v0.1.8 are not update targets. v0.1.9 (agen-lokasi 1.1.1) is signed and published in perta-pas-rilis.
+- Docs: `docs/DEVELOPMENT.md`, `deploy/pc-spbe/README.md`, `docs/TODO.md`, this entry.
+
+**2. Tests**
+
+| Check                                                                                     | Result                                           |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `pnpm exec vitest run --config vitest.int.config.ts apps/web/tools/tls-proxy.int.test.ts` | pass: 3 (the symlink test fails on the old code) |
+| prettier, eslint, tsc on apps/web                                                         | pass                                             |
+| The patched file in the VM's release 0.1.8                                                | pass: spbe-tls active, CA page 200, https 307    |
+| Signed update v0.1.9 to a newer release on a VM                                           | not tested yet                                   |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- VM on v0.1.9 by hand, then a signed v0.1.10 pushed from the cloud.
+- Then pc-spbe-01: the v0.1.9 bundle once by hand over its current install (no wipe).
+
 ## 2026-12-20 · edge, web, deploy · Site PC updates from the cloud (branch feat/pembaruan-pc)
 
 **1. Result**
