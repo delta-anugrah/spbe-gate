@@ -42,9 +42,12 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
    use, 30 minutes).
 4. The first Developer's name and PIN. Hand the PIN over in person, never in chat.
 5. Note the hotspot's Wi-Fi password, printed once ("Network").
-6. The GRUB password (at least 12 characters), kept at the office, never on the PC ("Locked down"). From here SSH
+6. Gate CCTV ("Gate CCTV (cloud relay)"): the camera's IP (Enter for 10.43.0.10), the code on its sticker and the
+   relay's VPN address, all hidden; leave the code empty to skip it. Put the relay secret, printed once, into the
+   cloud's vault as `live_kamera_pass[<kode SPBE>]`.
+7. The GRUB password (at least 12 characters), kept at the office, never on the PC ("Locked down"). From here SSH
    takes only the keys in `ssh-tim.pub`.
-7. By hand, when the site has one: an ESP32 Wi-Fi barrier relay ("Barrier on an ESP32 WiFi relay board"), then
+8. By hand, when the site has one: an ESP32 Wi-Fi barrier relay ("Barrier on an ESP32 WiFi relay board"), then
    `sudo systemctl restart spbe-edge`.
 
 **E. Check**
@@ -69,7 +72,8 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 **Reinstalling a PC that already runs** (same SPBE, fresh Ubuntu)
 
 - Before wiping: copy off `/etc/hostapd/hostapd.conf` (the hotspot password the ESP32 relay and tablets know),
-  `/etc/spbe-gate/config.yaml` (the ESP32 relay lines) and, if set, `SPBE_RELAY_KEY` from `/etc/spbe-gate/edge.env`.
+  `/etc/spbe-gate/config.yaml` (the ESP32 relay lines), if set, `SPBE_RELAY_KEY` from `/etc/spbe-gate/edge.env`,
+  and `/etc/spbe-cctv` (put back before D2 it keeps the relay secret the cloud's vault holds; else a new one is printed).
   The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`spbe-gate cek`, "antrian 0").
 - After C3, before D2: `sudo install -d /etc/hostapd` and
   `sudo install -m 0600 hostapd.conf /etc/hostapd/hostapd.conf`. The installer keeps an existing file, so the SSID and
@@ -207,7 +211,7 @@ face terminal).
 `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cek.sh` (`deploy/pc-spbe/cek.sh`) prints one OK or GAGAL line per
 check: the four services, the activation (PC name, SPBE, certificate end, last report, queue) and every agent alarm,
 the edge's database, face cameras, IO modules, real RFID readers (sim ones are not listed) and plate cameras (`/api/health`; a plate camera not opened yet counts as up), the HTTPS certificate covering each IPv4 address,
-`https://<PC>:8443/` and the CA page, the NTP clock, the lock-down (firewall on, SSH by key only, GRUB password; below), and the root disk under 90 %. Each GAGAL line says what to do. It
+`https://<PC>:8443/` and the CA page, the NTP clock, the lock-down (firewall on, SSH by key only, GRUB password; below), the gate CCTV (`spbe-cctv`; INFO when not installed), and the root disk under 90 %. Each GAGAL line says what to do. It
 exits 1 when any check fails. A tablet face camera always reads OK there (its frames come only while a face page is
 open), so the tablet's own camera is checked by walking the flow on the tablet. The
 installer's summary names it; the whole procedure is the `setup-pc-spbe` skill.
@@ -453,6 +457,40 @@ The SOP flow prints an 80 mm ESC/POS receipt (docs/FLOW-GATE.md) on a thermal pr
 means no printer). The edge service user `spbegate` needs the `lp` group, which the installer does not grant yet
 (TODO T-74): `sudo usermod -aG lp spbegate`, then `sudo systemctl restart spbe-edge`.
 
+## Gate CCTV (cloud relay)
+
+Pertamina and the MOR watch the gate camera live in BPT Auto (bpt spec
+`docs/superpowers/specs/2026-12-20-gate-cctv-live-design.md`): the cloud's relay pulls `rtsp://relay:<secret>@<PC
+tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `install.sh` runs
+`deploy/pc-spbe/cctv.sh <kode SPBE>` after the services start (also on its own:
+`sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cctv.sh <kode SPBE>`); a skip or a failure there never stops the gate.
+
+- **Asks** (hidden, only what is missing, only on a terminal): the camera's IP (default 10.43.0.10, the EZVIZ CS-C8C),
+  its code (on the camera's sticker; letters and digits) and the relay's tailnet IPv4 (100.64.0.0/10). An empty code
+  or relay address prints "Kamera CCTV dilewati" and installs nothing for it; so does a run without a terminal.
+- **The relay secret**: 32 letters and digits, made on the first install and printed once with the line to put it in
+  the cloud's vault as `live_kamera_pass[<kode SPBE>]` (bpt `deploy/ansible/roles/live`). The PC keeps only
+  MediaMTX's argon2id hash. Lost: `sudo rm /etc/spbe-cctv/relay-hash`, run `cctv.sh` again, update the vault.
+- **MediaMTX** v1.22.1, pinned with its SHA-256 in `deploy/pc-spbe/cctv/mediamtx.versi`: `bundle.sh` downloads it
+  once into `~/.cache/spbe-gate` (checked), puts the tar.gz in the bundle (`PC_ARCH=arm64` for an ARM test VM), and
+  `cctv.sh` checks it again before installing `/opt/spbe-cctv/mediamtx`; nothing is downloaded for it on the PC.
+- **Config** `/etc/spbe-cctv/mediamtx.yml` (0600 `mediamtx`), rendered with the PC's `python3-jinja2` from
+  `deploy/pc-spbe/cctv/pc.yml.j2`, a byte-identical copy of bpt `deploy/live/pc.yml.j2` (change it there first, copy
+  it here): RTSP over TCP on the tailnet address only, user `relay` from the relay's address only, every other
+  listener off; the camera's HEVC sub stream `/Streaming/Channels/102` becomes H.264 768x432 by ffmpeg on demand
+  (`TRANSCODE=0` in `/etc/spbe-cctv/setelan`: relayed as is, for a camera switched to H.264). The camera code is also
+  in `/etc/spbe-cctv/kamera-kode` (0600 `mediamtx`), never in an env file another service reads; `setelan` and
+  `relay-hash` are 0600 root. A rerun keeps all three and asks nothing.
+- **Service** `spbe-cctv` (user `mediamtx`, no login, no home; `Restart=always`, sandboxed): `/opt/spbe-cctv/mulai`
+  reads the PC's address on `tailscale0` (the one `tailscale ip -4` prints) at every start and writes it into the
+  runtime copy of the config; with no address yet it exits and systemd tries again every 10 s, so it comes up
+  after tailscaled. Without tailscale on the PC it keeps retrying and `spbe-gate cek` says so.
+- **Firewall**: 8554 is open on `tailscale0` only (agen-lokasi's `install.sh --spbe`); the VPN policy lets only the
+  relay reach it.
+- **Check**: `spbe-gate cek` prints "CCTV relay: aktif", "tidak dipasang" (INFO) or "gagal (<reason>)".
+- **Updates**: the `--perbarui-*` modes leave `/etc/spbe-cctv`, `/opt/spbe-cctv` and the service as they are; a new
+  MediaMTX or template reaches a PC by the `.run` installer (`spbe-gate update`).
+
 ## What it sets up
 
 | Where                                     | What                                                                                                                                                                                                                                                                                |
@@ -465,6 +503,7 @@ means no printer). The edge service user `spbegate` needs the `lp` group, which 
 | `/etc/spbe-gate/edge.env`                 | 0600 root (systemd `EnvironmentFile`): `FACE_TEMPLATE_KEY` (made once, never replaced: every enrolled face is encrypted with it), `SPBE_DB__URL`, `SPBE_SITE__CODE`, `SPBE_SERAH__TOKEN_FILE`, `SPBE_CONFIG`, `SPBE_EVIDENCE__DIR`; by hand `SPBE_RELAY_KEY` (optional, esp32_http) |
 | `/etc/spbe-gate/web.env`                  | 0600 root: `APP_ENV=prod`, `SESSION_SECRET` (made once), `DATABASE_URL`, `AGEN_TOKEN_FILE`, `SUPERVISOR_PIN` empty                                                                                                                                                                  |
 | `/etc/spbe-gate/serah-token`              | 0600 `spbegate`, a copy of agen-lokasi's `/etc/perta-pas/serah-token` for the hand-off and the Aktivasi PC screen; run the installer again after rotating it                                                                                                                        |
+| `/etc/spbe-cctv`, `/opt/spbe-cctv`        | the gate CCTV (above): user `mediamtx` runs `spbe-cctv` (RTSP on the tailnet address :8554 only); config, camera code and relay hash 0600                                                                                                                                           |
 | `/usr/local/bin/spbe-gate`                | the short commands above                                                                                                                                                                                                                                                            |
 | `/var/lib/spbe-gate/data`                 | QC signatures; `frames/`: the evidence photos (plate and face per pass, deleted after 90 days; face photos need a DPIA before the pilot)                                                                                                                                            |
 

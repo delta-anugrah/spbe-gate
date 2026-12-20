@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · deploy · Gate CCTV for the cloud relay (branch feat/cctv-relay)
+
+**1. Result**
+
+- `deploy/pc-spbe/cctv.sh` (run by `install.sh` after the services): MediaMTX v1.22.1 (pinned SHA-256, `cctv/mediamtx.versi`, bundled by `bundle.sh` from a build-machine cache), user `mediamtx`, `/etc/spbe-cctv` (config from bpt's `deploy/live/pc.yml.j2`, copied byte-identical), service `spbe-cctv` on the tailnet address only, relay secret printed once and kept as an argon2id hash; hidden prompts, "Kamera CCTV dilewati" when the code or relay address is empty.
+- `install.sh` adds `ffmpeg`, `python3-jinja2`, `python3-argon2`; `cek.sh` adds the "CCTV relay" line.
+- Docs: `deploy/pc-spbe/README.md` ("Gate CCTV (cloud relay)", checklist D6, reinstall, cek, what it sets up), the `setup-pc-spbe` skill, this entry.
+
+**2. Tests**
+
+| Check                                                                          | Result                                                                                                     |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| shellcheck cctv.sh, cctv/mulai.sh, install.sh, cek.sh, bundle.sh               | pass                                                                                                       |
+| Multipass VM (arm64 bundle, fake HEVC camera, `tailscale0` as a veth stand-in) | pass: H.264 768x432 from the relay IP, wrong password / other IP / no user refused, reinstall keeps secret |
+
+**3. Needed from you**
+
+- [ ] Abel: on pc-spbe-01, the camera code and the relay's tailnet IP at the next install; the printed secret into the cloud's vault.
+
+**4. Next**
+
+- bpt Task 8: real camera, relay role, Headscale policy, then this installer on pc-spbe-01.
+
+**Decisions**
+
+- Rendered with Ubuntu's `python3-jinja2` (same Environment as bpt's `tools/cctv_lokal.sh`); `listen_ip` is put in at each start from `tailscale0`'s 100.64.0.0/10 address, so no tailscale CLI or jinja2 runs in the service.
+
 ## 2026-12-21 · web, deploy · Start through the app symlink (PR #119, tag v0.1.9)
 
 **1. Result**

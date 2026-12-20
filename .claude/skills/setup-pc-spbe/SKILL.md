@@ -17,7 +17,8 @@ agen-lokasi's docs/runbook-aktivasi.md.
 - Claude: build the bundle (A3), prepare the reinstall backup commands, read the output of the installer and `spbe-gate cek` and
   explain each GAGAL line.
 - The person at the PC: BIOS, the Ubuntu installer, every password and PIN (activation code, Developer PIN, Wi-Fi,
-  GRUB, BIOS). Never ask them to paste a password or PIN into chat.
+  GRUB, BIOS, the gate camera's code, the CCTV relay secret it prints once for the cloud's vault). Never ask them to
+  paste a password, PIN or secret into chat.
 
 ## Build the bundle (checklist A3)
 
@@ -134,6 +135,13 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   `SPBE-GATE-<kode>`, not the SPBE's Wi-Fi. A Wi-Fi card added after the install needs the installer again.
 - `spbe-gate cek` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was
   added; run it again with `sudo`.
+- "CCTV relay: gagal (VPN tailscale0 belum tersambung)": the PC is not on the Headscale VPN yet (tailscale not
+  installed or not logged in); `spbe-cctv` keeps retrying every 10 s and comes up by itself once `tailscale0` has its
+  100.64.x.x address. "tidak dipasang": the code or relay address was left empty; run
+  `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cctv.sh <kode SPBE>` in a terminal. The relay cannot read the stream:
+  `journalctl -u spbe-cctv -n 50`, `ss -ltn | grep 8554` (the tailnet address only), `sudo ufw status | grep 8554`
+  (on tailscale0, from agen-lokasi's installer), and the vault's `live_kamera_pass[<kode>]` against the secret printed
+  at the install (lost: README "Gate CCTV (cloud relay)").
 - "Kode aktivasi tidak sah": the code expired, was used, or was made for a PC BPT. Make a new one.
 - The tablet camera stays black: the page is not HTTPS, or the CA is not installed (after a reinstall: the new CA).
 - The tablet reaches nothing through the Mac: the Mac's Wi-Fi address changed (`ipconfig getifaddr en0`); put the
