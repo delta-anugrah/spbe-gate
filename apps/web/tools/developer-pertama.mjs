@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { Writable } from "node:stream";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
@@ -115,7 +116,8 @@ async function main() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpath: the service runs it through the /opt/spbe-gate/app symlink, while import.meta.url is the real path
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
     process.stderr.write(`developer: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;

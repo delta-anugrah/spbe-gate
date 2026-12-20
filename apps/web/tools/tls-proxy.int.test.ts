@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, symlinkSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import type { AddressInfo } from "node:net";
@@ -82,5 +82,35 @@ describe("the PC SPBE's HTTPS proxy", () => {
     expect(steps.body).toContain("Sertifikat CA");
     expect(steps.body).not.toContain("<script>");
     expect(other.status).toBe(404);
+  });
+
+  // a site PC update swaps /opt/spbe-gate/app into a symlink; the service then started and exited at once (v0.1.8 VM test)
+  it("starts when run through a symlinked folder, as the service does after an update", async () => {
+    const free = http.createServer().listen(0);
+    await listening(free);
+    const [plainPort, securePort] = [port(free), port(free) + 1];
+    free.close();
+    const link = join(mkdtempSync(join(tmpdir(), "app-")), "app");
+    symlinkSync(import.meta.dirname, link);
+    const child: ChildProcess = spawn(process.execPath, [join(link, "tls-proxy.ts")], {
+      env: {
+        NODE_ENV: "test",
+        TLS_DIR: dir,
+        HTTPS_PORT: String(securePort),
+        CA_PORT: String(plainPort),
+      },
+      stdio: "ignore",
+    });
+    try {
+      let r: Answer | undefined;
+      for (let i = 0; i < 50 && !r; i++) {
+        r = await get(`http://127.0.0.1:${plainPort}/`).catch(() => undefined);
+        if (!r) await new Promise((ok) => setTimeout(ok, 100));
+      }
+      expect(child.exitCode).toBeNull();
+      expect(r?.status).toBe(200);
+    } finally {
+      child.kill();
+    }
   });
 });
