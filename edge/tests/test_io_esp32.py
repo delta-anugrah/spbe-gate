@@ -6,8 +6,10 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 import yaml
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.config import IoModuleConfig
+from spbe_edge.db.models import BarrierRelays
 from spbe_edge.devices import io_check, io_esp32
 from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
@@ -92,12 +94,14 @@ def test_build_reads_the_key_from_its_env_var(monkeypatch: pytest.MonkeyPatch) -
         id="r", driver="esp32_http", host="10.42.0.37", port=80, unit=0, key_env="SPBE_RELAY_KEY"
     )
     relay = build(mod)
-    assert isinstance(relay, Esp32HttpRelay) and relay._key == "k1" and not has_loop(relay)
+    assert isinstance(relay, Esp32HttpRelay) and relay.key == "k1" and not has_loop(relay)
 
 
-def portal_config(tmp_path: Path) -> str:
+def portal_config(tmp_path: Path, db_url: str | None = None) -> str:
     """IN-1 and OUT-1 through one portal on the ESP32: raise 1 and 3, lower 2 and 4."""
     data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    if db_url:
+        data["db"]["url"] = db_url
     data["devices"]["io_modules"] = [
         {"id": "relay-wifi", "driver": "esp32_http", "host": "10.42.0.37", "port": 80, "unit": 0}
     ]
@@ -125,6 +129,22 @@ async def test_io_check_close_pulses_the_lowering_relays(
     assert sorted(form(r) for r in board[:2]) == ["pulse 2 500", "pulse 4 500"]
     assert [form(r) for r in board[2:]] == ["pulse 2 500", "pulse 3 500"]
     assert "IN-1: coil 2, 4 dipulse 500 ms" in capsys.readouterr().out
+
+
+async def test_io_check_uses_the_relays_saved_on_the_palang_tab(
+    board: list[httpx.Request],
+    tmp_path: Path,
+    db: async_sessionmaker[AsyncSession],
+    pg_url: str,
+) -> None:
+    async with db.begin() as s:
+        for lane in ("IN-1", "OUT-1"):  # Vicki's board 2026-12-18: 2 up 1, 4 up 2, 3 down both
+            s.add(BarrierRelays(lane_id=lane, barrier_coils=[2, 4], close_coils=[3, 3]))
+    config = portal_config(tmp_path, pg_url)
+
+    assert await io_check.check(config, None, watch=False, close_lane="IN-1") == 0
+    assert await io_check.check(config, "IN-1", watch=False, which="left") == 0
+    assert [form(r) for r in board] == ["pulse 3 500", "pulse 2 500"]
 
 
 async def test_io_check_close_refuses_a_lane_with_no_lowering_relay(

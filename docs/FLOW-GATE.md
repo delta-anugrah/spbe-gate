@@ -13,7 +13,9 @@ dikenal: keduanya.
 
 Di lapangan (relay ESP32 Vicki) gate punya dua portal palang, Palang 1 dan Palang 2, yang dipakai bersama lajur IN dan
 OUT. Tiap palang punya relay naik dan relay turun: relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2
-(`barrier_coils: [1, 3]`, `close_coils: [2, 4]`, sama persis di kedua lajur). Setelah kendaraan yang dibukakan
+(`barrier_coils: [1, 3]`, `close_coils: [2, 4]`, sama persis di kedua lajur). Nomor relay bisa diubah dari tab
+Palang; satu relay turun boleh dipakai kedua palang (`close_coils: [3, 3]`), jadi menurunkan satu palang menurunkan
+keduanya, dan aturan di bawah (tunggu lajur sebelah selesai) tetap berlaku. Setelah kendaraan yang dibukakan
 palang lewat (tombol lewat di tablet), palang diturunkan lagi. Kendaraan yang mundur sebelum palang dibuka tidak
 menurunkan palang, supaya truk di lajur sebelah tidak kejatuhan palang. Selama lajur sebelah masih membuka palang itu (truknya
 belum lewat) atau loop-nya terisi, palang juga tidak diturunkan: lajur yang terakhir selesai yang menurunkannya

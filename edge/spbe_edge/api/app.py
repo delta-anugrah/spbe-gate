@@ -12,7 +12,17 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from spbe_edge.api import anpr, anpr_cameras, barrier, face, lanes, receipts, rfid, speaker
+from spbe_edge.api import (
+    anpr,
+    anpr_cameras,
+    barrier,
+    esp32_traffic,
+    face,
+    lanes,
+    receipts,
+    rfid,
+    speaker,
+)
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
 from spbe_edge.devices.base import FrameSource
@@ -107,6 +117,7 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
     app.include_router(rfid.router, prefix="/api")
     app.include_router(anpr_cameras.router, prefix="/api")
     app.include_router(barrier.router, prefix="/api")
+    app.include_router(esp32_traffic.router, prefix="/api")
     app.include_router(receipts.router, prefix="/api")
     app.include_router(speaker.router, prefix="/api")
     return app
@@ -135,6 +146,7 @@ def create_app_from_env() -> FastAPI:
         for lane in cfg.lanes:  # an RTSP camera grabs from now on; a webcam waits for a reader
             if lane.face_camera is not None:
                 services.cameras.get(lane.face_camera)
+        await barrier.apply_saved(services)  # the Palang tab's relay numbers over config.yaml's
         lanes.start_lanes(services)  # on the bus from the start, not only once the tablet asks
         yield
         await lanes.stop_lanes(services)  # their background reads use the cameras and the DB

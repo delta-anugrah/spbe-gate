@@ -181,8 +181,12 @@ export const FEATURES: readonly Feature[] = [
     menu: PERANGKAT,
     pages: [PERANGKAT],
     // and the ESP32 bridge: the tablet or a laptop reaches the relay board through the PC for a while
-    read: [/^\/api\/io\/barriers$/, /^\/api\/io\/esp32-access$/],
-    write: [/^\/api\/io\/barriers\/[^/]+\/(?:open|close)$/, /^\/api\/io\/esp32-access$/],
+    read: [/^\/api\/io\/barriers$/, /^\/api\/io\/esp32-(?:access|traffic)$/],
+    write: [
+      /^\/api\/io\/barriers\/[^/]+\/(?:open|close|relays)$/,
+      /^\/api\/io\/esp32-access$/,
+      /^\/api\/io\/esp32-traffic\/inbox$/, // what the ESP32 sends the PC, for a while
+    ],
     developerOnly: true,
   },
   {
