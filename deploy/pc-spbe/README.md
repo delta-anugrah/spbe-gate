@@ -260,12 +260,14 @@ Tag `vX.Y.Z` on `dev`, with agen-lokasi's `origin/main` tagged `vX.Y.Z` too (the
 `manifest.json` beside it (`tools/manifest.py`, contract section 1). The `rilis` workflow does the same on the tag
 and attaches both, unsigned, to a **draft** GitHub release. It stays a draft: this repo is public and the bundle
 holds the private agen-lokasi. The workflow needs secret `AGEN_LOKASI_TOKEN` (read-only on agen-lokasi). Sign
-offline, never on a server:
+offline, never on a server, with Abel's key (password-encrypted PEM, `~/.perta-pas/rilis-ed25519.pem`; `keygen`
+only for a new key), then publish bundle, `manifest.json` and `manifest.json.sig` as a release with the same tag
+in the private `delta-anugrah/perta-pas-rilis`, where the cloud pulls it:
 
 ```bash
-uv run --no-project --with cryptography python tools/tanda.py keygen ~/kunci-rilis   # once: 0600 key, prints the public key
-uv run --no-project --with cryptography python tools/tanda.py sign manifest.json ~/kunci-rilis
-uv run --no-project --with cryptography python tools/tanda.py verify manifest.json <public key>
+uv run --no-project --with cryptography python tools/tanda.py sign manifest.json ~/.perta-pas/rilis-ed25519.pem
+uv run --no-project --with cryptography python tools/tanda.py verify manifest.json wBAolald7op5MMeHl5EmFwvyI3hB+XoEeN17OZ/y47I=
+gh release create vX.Y.Z --repo delta-anugrah/perta-pas-rilis setup-pc-spbe-X.Y.Z.tar.gz manifest.json manifest.json.sig
 ```
 
 ## Short commands (`spbe-gate`)
