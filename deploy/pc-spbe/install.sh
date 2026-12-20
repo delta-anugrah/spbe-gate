@@ -281,7 +281,8 @@ fi
 
 langkah "Paket sistem"
 export DEBIAN_FRONTEND=noninteractive
-PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl alsa-utils"  # alsa-utils: aplay, the gate speaker
+# alsa-utils: aplay, the gate speaker; ffmpeg, python3-jinja2, python3-argon2: the gate CCTV (cctv.sh)
+PAKET="postgresql libatomic1 curl xz-utils ca-certificates openssl alsa-utils ffmpeg python3-jinja2 python3-argon2"
 # shellcheck disable=SC2086
 if ! dpkg -s $PAKET >/dev/null 2>&1; then
   apt-get update -qq
@@ -454,6 +455,9 @@ if [ -t 0 ]; then
   langkah "Developer pertama (dilewati bila sudah ada)"
   (cd "$APP/apps/web" && dengan_env "$ETC/web.env" node tools/developer-pertama.mjs) || true
 fi
+
+bash "$SUMBER/deploy/pc-spbe/cctv.sh" "$KODE" \
+  || echo "PERINGATAN: kamera CCTV gagal dipasang; gate tetap berjalan. Perbaiki lalu jalankan installer lagi." >&2
 
 bash "$SUMBER/deploy/pc-spbe/kunci.sh"
 

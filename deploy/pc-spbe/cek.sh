@@ -118,6 +118,15 @@ else
   baris GAGAL "ssh" "login sandi masih boleh (pasang key dengan ssh-copy-id, lalu installer lagi)"
 fi
 if [ -f /etc/grub.d/01_spbe-gate ] && grep -q -- --unrestricted /etc/grub.d/10_linux; then baris OK "menu boot" "bersandi"; else baris GAGAL "menu boot" "tanpa sandi (jalankan installer lagi di terminal)"; fi
+if [ ! -f /etc/systemd/system/spbe-cctv.service ]; then
+  baris INFO "CCTV relay" "tidak dipasang"
+elif systemctl is-active --quiet spbe-cctv; then
+  baris OK "CCTV relay" "aktif"
+elif ! ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q ' inet 100\.'; then
+  baris GAGAL "CCTV relay" "gagal (VPN tailscale0 belum tersambung)"
+else
+  baris GAGAL "CCTV relay" "gagal (journalctl -u spbe-cctv -n 20)"
+fi
 PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 if [ "${PAKAI:-100}" -lt 90 ]; then baris OK "disk" "terpakai $PAKAI%"; else baris GAGAL "disk" "terpakai $PAKAI%, hampir penuh"; fi
 
