@@ -91,7 +91,8 @@ e2e-no-db:
 
 models: ## Download the ONNX models (YuNet, SFace, MiniFASNet) into edge/models
 	uv run --project edge python tools/models.py
-	uv run --no-project --python 3.11 --with torch --with onnx --with onnxruntime --with numpy python tools/face/export_minifasnet.py
+	# torch pinned: 2.16 refuses the legacy (pre-zip) .pth weights with weights_only=True (v0.1.7 release run)
+	uv run --no-project --python 3.11 --with torch==2.15.0 --with onnx --with onnxruntime --with numpy python tools/face/export_minifasnet.py
 
 central-install: ## Install the central api (Python, uv)
 	cd central/api && uv sync
