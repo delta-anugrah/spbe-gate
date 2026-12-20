@@ -233,6 +233,9 @@ its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
 - The first swap turns the plain `/opt/spbe-gate/app` folder into `rilis/<its .versi>` (`-awal` added if that name
   is taken, `awal` without one) behind an `app` symlink, so the units keep their paths. `app/.versi` holds the tag
   (`v0.1.7`).
+- Bundles before v0.1.9 (v0.1.7, v0.1.8) are never an update target: their `tls-proxy.ts` entry check ignored the
+  `app` symlink, so `spbe-tls` exited after the swap (PR #119). A PC on v0.1.6 or older (no updater) runs the v0.1.9+
+  bundle by hand once, over its current install (no wipe).
 - After exit 3 or 11 the updater restores its database dump (gate stopped) and runs `--perbarui-kembali`, which
   restores no database. Releases before this feature have no `--perbarui-*` flags: always the new bundle's script.
 - The edge user `spbegate` joins group `pembaruan` (agen-lokasi makes it) at every `pasang_layanan`, and `spbe-edge`
