@@ -93,6 +93,15 @@ def test_in_and_out_may_share_one_whole_portal() -> None:
     assert Settings(**example()).lanes[0].io.close_coils == []  # no lowering relays: as before
 
 
+def test_one_lowering_relay_may_lower_both_barriers() -> None:
+    data = example()
+    _portal(data, 0, [2, 4], [3, 3])  # Vicki's board 2026-12-18: 2 up 1, 4 up 2, 3 down both
+    _portal(data, 1, [2, 4], [3, 3])
+    cfg = Settings(**data)
+
+    assert cfg.lanes[0].io.shared_close and not Settings(**example()).lanes[0].io.shared_close
+
+
 @pytest.mark.parametrize("content", ["", "- just\n- a list\n"], ids=["empty-file", "list"])
 def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
     path = tmp_path / "config.yaml"
@@ -151,7 +160,9 @@ def test_non_mapping_file_is_rejected(tmp_path: Path, content: str) -> None:
             lambda c: _portal(c, 1, [2, 3], [3, 4]), "close_coils must differ", id="close-is-raise"
         ),
         pytest.param(
-            lambda c: _portal(c, 1, [2, 3], [4, 4]), "close_coils must differ", id="close-twice"
+            lambda c: _beside_portal(c, [5, 6], [3, 3]),
+            "barrier_coil",
+            id="shared-lowering-relay-of-another-lane",
         ),
         pytest.param(
             lambda c: c["lanes"][1]["io"].update(loop_input=0),

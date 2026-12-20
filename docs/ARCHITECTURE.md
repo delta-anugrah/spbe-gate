@@ -7,11 +7,11 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
 
 ![Cara kerja SPBE Gate](img/cara-kerja.drawio.svg)
 
-| Lapis     | Isi                                                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lapangan  | Kamera ANPR (RTSP), kamera wajah = kamera tablet (lewat web), reader RFID UHF, loop detector dan palang lewat modul IO Modbus TCP (atau relay USB HID / ESP32 WiFi, palang saja), tablet gate keeper (browser) |
-| PC SPBE   | `edge/` (devices → vision → event bus → orchestrator per lajur), PostgreSQL lokal + outbox, `apps/web` (tablet), agen-lokasi (repo terpisah) yang mengirim ke cloud                                            |
-| Cloud BPT | bptauto menerima lewat spbe.kirim (SPEC-SYNC-BPT); dibuka di Data Kendaraan dan SPBE Live. `central/` di repo ini baru kerangka (M0), belum dipakai                                                            |
+| Lapis     | Isi                                                                                                                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lapangan  | Kamera ANPR (RTSP), kamera wajah = kamera tablet (lewat web), reader RFID UHF, loop detector dan palang lewat modul IO Modbus TCP (atau relay USB HID untuk palang saja, ESP32 WiFi untuk palang dan loop opsional), tablet gate keeper (browser) |
+| PC SPBE   | `edge/` (devices → vision → event bus → orchestrator per lajur), PostgreSQL lokal + outbox, `apps/web` (tablet), agen-lokasi (repo terpisah) yang mengirim ke cloud                                                                               |
+| Cloud BPT | bptauto menerima lewat spbe.kirim (SPEC-SYNC-BPT); dibuka di Data Kendaraan dan SPBE Live. `central/` di repo ini baru kerangka (M0), belum dipakai                                                                                               |
 
 ## Keputusan desain
 

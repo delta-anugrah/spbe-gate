@@ -2,7 +2,7 @@
 
 import logging
 from collections import Counter
-from collections.abc import Hashable, Iterable
+from collections.abc import Callable, Hashable, Iterable
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -85,7 +85,7 @@ class CameraConfig(_Section):
 class IoBinding(_Section):
     module: str
     barrier_coils: list[NonNegativeInt] = Field(min_length=1, max_length=2)  # [left, right]
-    # the lowering relays, [left, right]; empty: the barrier closes by itself (or set_coil off)
+    # lowering relays [left, right]; none: closes by itself; one relay twice lowers both at once
     close_coils: list[NonNegativeInt] = []
     loop_input: NonNegativeInt
 
@@ -115,9 +115,14 @@ class IoBinding(_Section):
             return self
         if len(c) != len(self.barrier_coils):
             raise ValueError(f"close_coils must match barrier_coils one to one, got {c}")
-        if len(set(c)) != len(c) or set(c) & set(self.barrier_coils):
-            raise ValueError(f"close_coils must differ from each other and barrier_coils, got {c}")
+        if set(c) & set(self.barrier_coils):
+            raise ValueError(f"close_coils must differ from barrier_coils, got {c}")
         return self
+
+    @property
+    def shared_close(self) -> bool:
+        """One lowering relay for both barriers: lowering either lowers both."""
+        return len(self.close_coils) == 2 and self.close_coils[0] == self.close_coils[1]
 
 
 def _drop_moved(data: Any, key: str) -> Any:
@@ -156,6 +161,7 @@ class IoModuleConfig(_Section):
     port: Port
     unit: NonNegativeInt  # modbus_tcp only
     key_env: str | None = None  # esp32_http: the env var holding its key, never the key itself
+    loops: NonNegativeInt = 0  # esp32_http: loop detectors wired to it, lanes' loop_input 1..loops
 
 
 class DevicesConfig(_Section):
@@ -276,6 +282,10 @@ class Settings(BaseSettings):
             if lane.io.module not in modules:
                 raise ValueError(f"lane {lane.id}: unknown io module {lane.io.module!r}")
         _unique("io module id", modules)
+        boards = {m.id: m.loops for m in self.devices.io_modules if m.driver == "esp32_http"}
+        for lane in self.lanes:
+            if (n := boards.get(lane.io.module)) and not 1 <= lane.io.loop_input <= n:
+                raise ValueError(f"lane {lane.id}: loop_input must be 1..{n} on {lane.io.module}")
         _unique("lane id", [lane.id for lane in self.lanes])
         # IN and OUT may share a whole raise-and-lower portal; any other shared coil is refused
         portals = {
@@ -287,17 +297,30 @@ class Settings(BaseSettings):
             [
                 (io.module, c)
                 for io in portals.values()
-                for c in [*io.barrier_coils, *io.close_coils]
+                for c in {*io.barrier_coils, *io.close_coils}  # a shared lowering relay once
             ],
         )
+        # IN and OUT on one portal may stand on one loop (the gate's, pc-spbe-01); no other lanes
         _unique(
-            "lane (module, loop_input)", [(ln.io.module, ln.io.loop_input) for ln in self.lanes]
+            "lane (module, loop_input)",
+            {
+                (
+                    ln.io.module,
+                    ln.io.loop_input,
+                    tuple(ln.io.barrier_coils),
+                    tuple(ln.io.close_coils) or ln.id,
+                )
+                for ln in self.lanes
+            },
+            key=lambda k: k[:2],
         )
         return self
 
 
-def _unique(what: str, items: Iterable[Hashable]) -> None:
-    dupes = [item for item, n in Counter(items).items() if n > 1]
+def _unique(
+    what: str, items: Iterable[Hashable], key: Callable[[Any], Hashable] = lambda x: x
+) -> None:
+    dupes = [item for item, n in Counter(map(key, items)).items() if n > 1]
     if dupes:
         raise ValueError(f"duplicate {what}: {dupes}")
 

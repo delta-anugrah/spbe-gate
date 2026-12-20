@@ -276,6 +276,32 @@ async def test_close_pulses_the_chosen_lowering_relays(which: Barriers, coils: s
     assert not any(module.coils.values())
 
 
+SHARED = LANE.model_copy(
+    update={"io": LANE.io.model_copy(update={"barrier_coils": [2, 4], "close_coils": [3, 3]})}
+)
+
+
+class Counting(SimIoModule):
+    def __init__(self, clock: FakeClock) -> None:
+        super().__init__(clock)
+        self.pulsed: list[int] = []
+
+    async def pulse(self, coil: int, ms: int) -> None:
+        self.pulsed.append(coil)
+        await super().pulse(coil, ms)
+
+
+@pytest.mark.parametrize("which", ["both", "left", "right"])
+async def test_one_shared_lowering_relay_pulses_once(which: Barriers) -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = Counting(clock)
+    lane_io = LaneIo(SHARED, module, PULSE_MS, bus, clock)
+    closing = asyncio.create_task(lane_io.close(which))
+    await clock.advance(0.5)
+    assert await closing
+    assert module.pulsed == [3]  # either side lowers both: relay 3, one pulse
+
+
 async def test_a_lane_with_no_loop_closes_without_reading_it() -> None:
     clock, bus = FakeClock(T0), Bus()
     module = NoInputs(clock)

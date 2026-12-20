@@ -6,14 +6,14 @@ or unreadable: hard rule 3, checked here again after the orchestrator."""
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Coroutine
+from collections.abc import Awaitable, Coroutine, Iterable
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
 from spbe_edge.config import LaneConfig
-from spbe_edge.devices.base import IoModule
+from spbe_edge.devices.base import FreshInput, IoModule
 from spbe_edge.topics import (
     ALERT,
     BARRIER_CMD,
@@ -29,6 +29,18 @@ from spbe_edge.topics import (
 POLL_S = 0.1
 DEBOUNCE = timedelta(milliseconds=200)
 log = logging.getLogger(__name__)
+
+
+def link_portals(ios: Iterable["LaneIo"]) -> None:
+    """Lanes on the same module and raise relays share one portal (config allows it only with
+    the same relays); each then refuses a close while another still uses it. Again after the
+    Palang tab changes a lane's relays."""
+    portals: dict[tuple[str, tuple[int, ...]], list[LaneIo]] = {}
+    for io in ios:
+        portals.setdefault((io.lane.io.module, tuple(io.lane.io.barrier_coils)), []).append(io)
+    for members in portals.values():
+        for io in members:
+            io.sharing = [o for o in members if o is not io]
 
 
 async def _all(actions: list[Coroutine[Any, Any, None]]) -> None:
@@ -53,7 +65,11 @@ class LaneIo:
         self._barrier = "closed"
         self._unreadable = False  # the last read of the loop failed
         self._holds = False  # this lane raised the barriers and has not let them go yet
-        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (start_lanes)
+        self.sharing: list[LaneIo] = []  # the other lanes on the same portal (link_portals)
+
+    @property
+    def lane(self) -> LaneConfig:
+        return self._lane
 
     async def run(self) -> None:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""
@@ -91,8 +107,9 @@ class LaneIo:
         return await self._drive(_all(offs), "closed")
 
     async def _loop_clear(self) -> bool:
-        """The loop read clear now and as last published; else BARRIER_CLOSE_BLOCKED."""
-        raw = await self._loop()
+        """The loop read clear now (afresh, past a module's cache) and as last published; else
+        BARRIER_CLOSE_BLOCKED."""
+        raw = await self._loop(fresh=True)
         if raw is not False or self._occupied:
             self._blocked("barrier close refused: the loop is not clear")
             return False
@@ -120,10 +137,14 @@ class LaneIo:
         now = self._clock.now()
         self._bus.publish(self._lane.id, BARRIER_STATE, BarrierState(ts=now, state=state))
 
-    async def _loop(self) -> bool | None:
+    async def _loop(self, fresh: bool = False) -> bool | None:
         """The loop input now; None if the module cannot be read (one warning per outage)."""
+        idx, module = self._lane.io.loop_input, self._module
         try:
-            raw = await self._module.read_input(self._lane.io.loop_input)
+            if fresh and isinstance(module, FreshInput):
+                raw = await module.read_input_now(idx)
+            else:
+                raw = await module.read_input(idx)
         except Exception:  # unreadable counts as occupied for a close; the watch goes on
             if not self._unreadable:
                 log.warning("lane %s: loop input unreadable", self._lane.id, exc_info=True)

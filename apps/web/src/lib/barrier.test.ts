@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { type BarrierRelay, portalNumber, portals } from "./barrier";
+import {
+  type BarrierRelay,
+  portalNumber,
+  portals,
+  relayDraft,
+  relayInput,
+  sharedClose,
+} from "./barrier";
 
 const relay = (
   lane: string,
@@ -38,5 +45,31 @@ describe("portalNumber", () => {
   it("is the lanes' shared number, else null", () => {
     expect(portalNumber(["IN-1", "OUT-1"])).toBe("1");
     expect(portalNumber(["IN-1", "OUT-2"])).toBeNull();
+  });
+});
+
+describe("relayInput", () => {
+  it("reads Vicki's board: 2 up 1, 4 up 2, 3 lowers both", () => {
+    expect(relayInput({ up: ["2", "4"], down: ["3", "3"] })).toEqual({
+      coils: [2, 4],
+      close_coils: [3, 3],
+    });
+    expect(sharedClose(relay("IN-1", [2, 4], [3, 3]))).toBe(true);
+    expect(sharedClose(relay("IN-1", [1, 3], [2, 4]))).toBe(false);
+  });
+
+  it("takes no lower relays when every lower field is empty", () => {
+    expect(relayInput({ up: [" 1 "], down: [""] })).toEqual({ coils: [1], close_coils: [] });
+  });
+
+  it("refuses a missing raise, a half-filled lower or a non-number", () => {
+    expect(relayInput({ up: ["2", ""], down: ["", ""] })).toBeNull();
+    expect(relayInput({ up: ["2", "4"], down: ["3", ""] })).toBeNull();
+    expect(relayInput({ up: ["2", "x"], down: ["", ""] })).toBeNull();
+    expect(relayInput({ up: ["-1"], down: [""] })).toBeNull();
+  });
+
+  it("starts from the relays the edge has", () => {
+    expect(relayDraft(relay("IN-1", [1, 3], []))).toEqual({ up: ["1", "3"], down: ["", ""] });
   });
 });

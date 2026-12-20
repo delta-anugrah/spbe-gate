@@ -334,6 +334,7 @@ tablet, as with `driver: sim`.
 barrier_coil: <channel>, loop_input: <any unique number> }`. The channel counts from 1, as printed on the board.
    Only the first board found is used.
 3. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
+   (or `sudo spbe-gate palang IN-1`, which uses the relay numbers saved on the Palang tab)
    (the relay clicks on for `barrier_pulse_ms`, then off). Then `sudo systemctl restart spbe-edge`. A Developer can also try it from the web: Perangkat, tab Palang, Palang 1 naik (or Naik on a one-barrier lane). Two barriers
    (`barrier_coils`) and `io_check --which`: see the ESP32 section below.
 
@@ -352,7 +353,7 @@ datang / lewat on the tablet.
    instead of a fixed key needs a firmware change). Without a key, anyone on the gate WiFi, a tablet included, can open the barrier.
 3. In `/etc/spbe-gate/config.yaml`: `- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0,
 key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `key_env` out for no key) and per
-   lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }`. A lane with two
+   lane `io: { module: relay-wifi, barrier_coil: <relay 1-4>, loop_input: <any unique number> }` (with `loops` on the module: 1..`loops`, IN and OUT of one gate the same). A lane with two
    barriers side by side lists both relays, left first: `barrier_coils: [1, 3]`; which of them opens for each vehicle
    type is set in Developer > Setelan Gate (both by default).
    Barriers with their own lowering relay list those too, in the same order: `close_coils`. Vicki's gate board has
@@ -364,13 +365,48 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    lanes:
      - id: IN-1 # ...
        io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
-     - id: OUT-1 # ...
-       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 2 }
+     - id: OUT-1 # ... the same gate: with loops on the board, the same loop
+       io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
    ```
+
+   One relay may lower both barriers: give both the same lowering relay, e.g. `barrier_coils: [2, 4]`,
+   `close_coils: [3, 3]` (relay 2 raises Palang 1, 4 raises Palang 2, 3 lowers both; tab Palang then shows one
+   "Palang 1 & 2 turun" button). Either barrier going down then takes the other with it, so the edge lowers only
+   once no lane of that portal still holds it.
+
+   The relay numbers can also be changed without SSH: Developer > Perangkat > Palang > **Nomor relay**. The edge
+   checks them like the config (a clash with another lane is refused), keeps them in its database (table
+   `barrier_relays`) over config.yaml's, uses them at once and again after every restart; `spbe-gate palang <lane> [1|2|keduanya]` uses them too (it loads
+   edge.env and runs as spbegate). `io_check` run by hand needs the same (`. edge.env` and
+   `runuser -u spbegate --`); otherwise, or with the DB down, it falls back to config.yaml's numbers with a warning,
+   so its pulse may go to another relay than the tab shows. To go
+   back to config.yaml, type its numbers there again.
 
    The barriers go down once the vehicle that was let through passes (Kendaraan lewat on the tablet). A vehicle that
    backs out before the barrier opened lowers nothing, so the other lane's truck is never under a falling barrier.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
+
+   **Loop detectors on the ESP32** (firmware with `GET /loop`, 2026-12-18): add `loops: <how many>` to the module
+   (`- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0, key_env: SPBE_RELAY_KEY, loops: 2 }`)
+   and give each lane the ESP32's loop number as `loop_input` (1 or 2, as wired). IN-1 and OUT-1 through the one gate
+   take the same number: the loop is the gate's, and the RFID tag says which lane the truck is on (a shared loop starts
+   no pass by itself; it still ends one when it clears). The tablet's Kendaraan datang / lewat give way to it, and a
+   barrier never lowers while the loop is occupied or the ESP32 does not answer (it is asked afresh right before).
+   The edge asks `GET /loop` at most every 5 s, less often while the ESP32 is down (up to 60 s). The ESP32 pushes each
+   change to the loop door on the hotspot, `http://10.42.0.1:8039/api/devices/loop` (its `SERVER_URL`, or its
+   /settings page), with the same `X-Key`, so the key is required here (`SPBE_RELAY_KEY` in edge.env). Not port 8010:
+   the web app listens on 127.0.0.1 only. kunci.sh opens 8039 to the hotspot only; without the PC's own hotspot the
+   door does not listen and the 5 s reads stay the only source. Each push shows on Perangkat > Palang, Lalu lintas
+   ESP32 (a refused key with `X-Key` red).
+
+   Bench test with no PC SPBE (the ESP32 on another WiFi, a laptop on the same one): from `edge/`,
+   `SPBE_RELAY_KEY=<the firmware's key> uv run python -u -m spbe_edge.devices.esp32_loop --esp32 <ESP32 IP>`
+   listens on the laptop's port 8039 with the same door code and prints `GET /loop` and every push; set the
+   firmware's URL to `http://<laptop IP>:8039/api/devices/loop` for it. No ESP32 at all:
+   `uv run python -m spbe_edge.sim.esp32 --key k --push http://127.0.0.1:8039/api/devices/loop` fakes one on
+   127.0.0.1:8090 (type `1` or `2` to toggle a loop, `down` / `up` to drop off and back on the WiFi, `q` to quit);
+   point the bench test at it with `SPBE_RELAY_KEY=k ... --esp32 127.0.0.1 --port 8090 --listen 127.0.0.1`.
+   Bench test flags: `--port` (ESP32's, 80), `--loops` (2), `--listen` (0.0.0.0); it exits without `SPBE_RELAY_KEY`.
 
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
@@ -383,6 +419,12 @@ Perangkat, tab Palang, **Buka akses 60 menit**: the edge then listens on `http:/
 to the ESP32's host and port from config.yaml, for 60 minutes (or until **Tutup akses**, or an edge restart).
 kunci.sh opens 8037 to the hotspot only; nothing listens there while access is closed. It carries TCP only (the
 ESP32's page and `/cmd`), not an Arduino OTA upload (the ESP32 connects back to the laptop): flash by USB.
+
+To see what passes between the PC and the ESP32, the same tab shows **Lalu lintas ESP32**: the last 50 commands
+the edge sent and the board's answers, and, after **Dengarkan 60 menit**, anything the board sends to
+`http://10.42.0.1:8038/` (any method and path, answered `OK`, shown raw with its sender and whether its X-Key
+matched). kunci.sh opens 8038 to the hotspot only; nothing listens there while the inbox is closed. Kept in the
+edge's memory only.
 
 ## Gate speaker (voice clips on the mini PC)
 
@@ -477,7 +519,7 @@ The PC sits at the client's site, so `install.sh` ends with `deploy/pc-spbe/kunc
 
 - **Firewall** (`ufw`): incoming closed except SSH (sshd's own ports, `ufw limit`: more than 6 connections in 30 s
   from one address are refused for a while, so a tool opening many SSH sessions waits) and the gate's 8443 and 8009
-  (and 8037 from the hotspot, the ESP32 bridge, listening only while a Developer opened it).
+  (and, from the hotspot only, 8037 the ESP32 bridge and 8038 the ESP32 inbox, each listening only while a Developer opened it on Perangkat > Palang, and 8039 the ESP32's loop pushes, listening while a board has `loops`).
   With the hotspot (`/etc/systemd/network/20-hotspot.network`) those two are open to 10.42.0.0/24 only, plus DHCP, DNS
   (port 53, the PC's own resolver) and forwarding from it for the tablet's internet, so nobody on the client's LAN reaches the gate; without a hotspot they
   are open to every network. Rules go by address, not by card name, so a new Wi-Fi card changes nothing, and strict
