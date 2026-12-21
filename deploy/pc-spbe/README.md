@@ -409,6 +409,20 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    door does not listen and the 5 s reads stay the only source. Each push shows on Perangkat > Palang, Lalu lintas
    ESP32 (a refused key with `X-Key` red).
 
+   The installer asks all of this itself: pick "Relay WiFi ESP32" as the lane's IO module, then the number of loops
+   (default 2), the raising and lowering relay and the loop (defaults 1, 2, 1); "Sama dengan jalur sebelumnya" on the
+   OUT lane takes the IN lane's numbers, so both name the one portal and loop. It writes `key_env: SPBE_RELAY_KEY`,
+   never the key: its summary says whether `SPBE_RELAY_KEY` is in edge.env. A second barrier (`[1, 3]` / `[2, 4]`) is
+   set afterwards on Perangkat > Palang, Nomor relay. A rerun that keeps the existing config never rewrites it; its
+   summary warns about an ESP32 module without `loops` or `key_env`. Without `loops` the barrier goes down only on
+   the tablet's Selesai, and on a shared gate the OUT tablet says "Jalur masuk masih dipakai…" while IN holds a truck.
+
+   An already installed PC: add `loops: 2` to the ESP32 line under `devices.io_modules` in
+   `/etc/spbe-gate/config.yaml`, give IN-1 and OUT-1 the same `loop_input: 1` (keep their `barrier_coils` and
+   `close_coils` as the Palang tab shows), make sure `SPBE_RELAY_KEY=<key>` is in `/etc/spbe-gate/edge.env`, then
+   `sudo systemctl restart spbe-edge` and `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/kunci.sh` (opens 8039 to the
+   hotspot). Check it with `spbe-gate log edge`: a tag not counted logs at INFO once per tag and reason every 30 s.
+
    Bench test with no PC SPBE (the ESP32 on another WiFi, a laptop on the same one): from `edge/`,
    `SPBE_RELAY_KEY=<the firmware's key> uv run python -u -m spbe_edge.devices.esp32_loop --esp32 <ESP32 IP>`
    listens on the laptop's port 8039 with the same door code and prints `GET /loop` and every push; set the

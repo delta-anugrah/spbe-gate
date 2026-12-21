@@ -29,6 +29,23 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · deploy, edge · installer writes ESP32 loops; dropped tags at INFO and an OUT wait notice (branch feat/loop-tutup-otomatis)
+
+**1. Result**
+
+- pasang.sh offers "Relay WiFi ESP32": `loops` (default 2), raise/lower relay and loop, OUT of the same gate takes IN's numbers; a kept config is only warned about (no `loops`, no `key_env`); the install summary says whether `SPBE_RELAY_KEY` is set.
+- controller.py: the three not-counted tag logs are INFO, once per tag and reason per 30 s; an idle lane's snapshot carries `portal_busy` and the tablet says "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat."
+- Docs: deploy/pc-spbe/README.md (Loop detectors), setup-pc-spbe skill, SPEC-EDGE §3.3 and §4.4, DEVELOPMENT.md, TODO T-85.
+
+**2. Tests**
+
+| Check                                     | Result                                                    |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `make test-edge`                          | pass: 932 passed, 11 skipped                              |
+| `shellcheck deploy/pc-spbe/pasang.sh`     | pass                                                      |
+| `make test`                               | 1 fail: core ssrf.test.ts rebind, fails on origin/dev too |
+| installer on pc-spbe-01, a real truck run | not run: T-85 (2) and (3)                                 |
+
 ## 2026-12-21 · edge · RTSP over TCP and sharper previews by default (branch feat/rtsp-tcp-preview)
 
 **1. Result**

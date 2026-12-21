@@ -72,6 +72,53 @@ def test_answers_make_a_valid_config(tmp_path: Path) -> None:
     assert "rahasia" not in out.stdout + out.stderr
 
 
+def test_an_esp32_portal_gets_its_loops_and_one_loop_for_in_and_out(tmp_path: Path) -> None:
+    target = tmp_path / "config.yaml"
+    answers = [
+        *("1", "1"),  # one IN, one OUT lane
+        # IN-1: the ESP32, not reachable now (used anyway); loops, relays and loop by default
+        *("3", "127.0.0.1", "9", "2", "", "", "", ""),
+        *("1", "2"),  # no plate camera, no face camera
+        # OUT-1: the same board, its defaults the IN lane's: the one portal
+        *("1", "", "", ""),
+        "1",
+    ]
+    out = _pasang(target, answers)
+    assert out.returncode == 0, out.stdout + out.stderr
+
+    cfg = load_config(target)
+    (board,) = cfg.devices.io_modules
+    assert (board.driver, board.loops, board.key_env) == ("esp32_http", 2, "SPBE_RELAY_KEY")
+    assert [(ln.io.barrier_coils, ln.io.close_coils, ln.io.loop_input) for ln in cfg.lanes] == [
+        ([1], [2], 1),
+        ([1], [2], 1),
+    ]
+    assert "input loop 1" in out.stdout and "Perhatian" not in out.stdout
+
+
+def test_an_esp32_without_loops_is_named_never_rewritten(tmp_path: Path) -> None:
+    data = yaml.safe_load((EDGE / "config.example.yaml").read_text(encoding="utf-8"))
+    data["devices"]["io_modules"] = [
+        {"id": "relay-wifi", "driver": "esp32_http", "host": "10.42.0.37", "port": 80, "unit": 0}
+    ]
+    for lane in data["lanes"]:
+        lane["io"] = {
+            "module": "relay-wifi",
+            "barrier_coils": [1],
+            "close_coils": [2],
+            "loop_input": 1,
+        }
+    config = tmp_path / "config.yaml"
+    config.write_text(yaml.safe_dump(data), encoding="utf-8")
+    before = config.read_text(encoding="utf-8")
+
+    out = _ringkas(config)
+
+    assert "tanpa loop (palang turun lewat tombol Selesai di tablet)" in out
+    assert "tambahkan 'loops: 2'" in out and "tanpa 'key_env: SPBE_RELAY_KEY'" in out
+    assert config.read_text(encoding="utf-8") == before
+
+
 def test_input_ending_early_writes_nothing(tmp_path: Path) -> None:
     target = tmp_path / "config.yaml"
     out = _pasang(target, ["1", "0"])
@@ -98,7 +145,14 @@ def _ringkas(config: Path) -> str:
 def test_the_summary_names_the_raise_and_lower_relays(tmp_path: Path) -> None:
     data = yaml.safe_load((EDGE / "config.example.yaml").read_text(encoding="utf-8"))
     data["devices"]["io_modules"] = [
-        {"id": "relay-wifi", "driver": "esp32_http", "host": "10.42.0.37", "port": 80, "unit": 0}
+        {
+            "id": "relay-wifi",
+            "driver": "esp32_http",
+            "host": "10.42.0.37",
+            "port": 80,
+            "unit": 0,
+            "loops": 2,
+        }
     ]
     data["lanes"][0]["io"] = {
         "module": "relay-wifi",

@@ -103,6 +103,7 @@ TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
 TAG_REST = timedelta(seconds=60)  # a tag that just passed the gate starts nothing there again yet
 INSIDE_SHOWN = timedelta(seconds=30)  # how long the tablet shows a tag of a vehicle still inside
+DROP_LOG_EVERY = timedelta(seconds=30)  # a tag not counted is logged once per reason this often
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
 DECIDERS = frozenset({"GATE_KEEPER", "DEVELOPER"})  # the two roles since migration 0022
@@ -167,6 +168,8 @@ class LaneController:
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
         self._typed: dict[str, str | None] | None = None  # the number being checked, and by whom
         self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
+        self._busy_at: datetime | None = None  # last tag dropped as the portal's other lane is busy
+        self._drop_logged: dict[tuple[str, str], datetime] = {}  # (reason, tag) -> logged at
         self.speaker = speaker
         self.audio_output: AudioOutput = "tablet"
         self.voice_speed = 85
@@ -239,7 +242,10 @@ class LaneController:
         if self.machine.state is State.IDLE and (
             busy := [o.lane.id for o in self.portal if o.machine.state is not State.IDLE]
         ):
-            log.debug("lane %s: tag %s while %s has a truck, not counted", self.lane.id, epc, busy)
+            self._dropped("busy", epc, "tag %s while %s has a truck, not counted", epc, busy)
+            async with self._lock:
+                self._busy_at = self.clock.now()
+                self._show()
             return
         async with self.sessions() as s:
             found = await repo.vehicle_by_epc(s, epc, blocked=True)
@@ -247,7 +253,7 @@ class LaneController:
         wrong_side = found is not None and (visit is not None) == (self.lane.direction == "IN")
         if wrong_side and self.machine.state is State.IDLE:
             # IN and OUT antennas sit side by side: the other lane's truck starts no pass here
-            log.debug("lane %s: tag %s on the wrong side, not counted", self.lane.id, epc)
+            self._dropped("side", epc, "tag %s on the wrong side, not counted", epc)
             if found is not None and visit is not None:  # lane IN: say so, it may be a stale visit
                 seen = LaneInside(
                     visit_id=visit.id, plate=found.plate_display, gate_in_at=visit.gate_in_at
@@ -257,9 +263,7 @@ class LaneController:
                     self._show()
             return
         if self._resting(epc, found.id if found is not None else None):
-            log.debug(
-                "lane %s: tag %s passed the gate a moment ago, not counted", self.lane.id, epc
-            )
+            self._dropped("rest", epc, "tag %s passed the gate a moment ago, not counted", epc)
             return
         vehicle = self._ref(found)
         await self.act(lambda m, now: m.rfid(now, epc, vehicle), self._no_new_pass)
@@ -583,6 +587,16 @@ class LaneController:
             await self.leave()
         elif not self.loop_shared:  # the gate's loop: a tag, or the gate keeper, names the lane
             await self.arrive()
+
+    def _dropped(self, reason: str, epc: str, msg: str, *args: object) -> None:
+        """A tag read not counted, at INFO once per tag and reason per DROP_LOG_EVERY: a truck
+        parked in view of the antenna is read many times a second."""
+        now, key = self.clock.now(), (reason, epc)
+        if (at := self._drop_logged.get(key)) is not None and now - at < DROP_LOG_EVERY:
+            return
+        self._drop_logged = {k: t for k, t in self._drop_logged.items() if now - t < DROP_LOG_EVERY}
+        self._drop_logged[key] = now
+        log.info("lane %s: " + msg, self.lane.id, *args)
 
     def _rest(self, m: LaneIn, now: datetime) -> None:
         """The truck passed: its vehicle (any of its tags), or an unknown tag, rests on this
@@ -978,6 +992,7 @@ class LaneController:
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
             inside=self._shown_inside(),
+            portal_busy=self._portal_busy(),
             doc_check=m.rules.doc_check,
             cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
@@ -1001,6 +1016,17 @@ class LaneController:
             return None
         seen, at = self._inside
         return seen if self.clock.now() - at <= INSIDE_SHOWN else None
+
+    def _portal_busy(self) -> bool:
+        """Idle, a tag dropped lately because the portal's other lane has a truck, which it still
+        has: the tablet says to wait rather than nothing happening (the tick republishes it)."""
+        at = self._busy_at
+        return (
+            at is not None
+            and self.machine.state is State.IDLE
+            and self.clock.now() - at <= INSIDE_SHOWN
+            and any(o.machine.state is not State.IDLE for o in self.portal)
+        )
 
     def _show(self) -> None:
         snap = self.snapshot()

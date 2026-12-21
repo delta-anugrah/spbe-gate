@@ -2,14 +2,16 @@
 loop starts no pass, one truck at a time, and a tag that just passed rests for TAG_REST so the
 OUT antenna does not take the truck that just went in (orchestrator/controller.py)."""
 
+import logging
 from datetime import timedelta
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_api_lanes import CFG, SEED_DAY
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
-from spbe_edge.orchestrator.controller import TAG_REST, LaneController
+from spbe_edge.orchestrator.controller import DROP_LOG_EVERY, TAG_REST, LaneController
 from spbe_edge.orchestrator.lane_in import State
 from spbe_edge.topics import LoopState
 
@@ -94,3 +96,35 @@ async def test_a_truck_that_backs_out_may_come_again_at_once(
     await lane_in.rfid(UNKNOWN)
 
     assert lane_in.machine.state is State.IDENTIFYING
+
+
+async def test_out_tells_the_tablet_to_wait_while_in_has_the_portal(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, lane_out, _ = gate(db)
+    await lane_in.rfid(OUTSIDE)
+
+    await lane_out.rfid(UNKNOWN)  # a truck at OUT while IN has its truck
+    told = lane_out.snapshot().portal_busy
+    await lane_in.leave()  # IN done: the notice goes
+    gone = lane_out.snapshot().portal_busy
+
+    assert told and not gone and not lane_in.snapshot().portal_busy
+
+
+async def test_a_tag_not_counted_is_logged_once_per_reason_while_it_stays(
+    db: async_sessionmaker[AsyncSession], caplog: pytest.LogCaptureFixture
+) -> None:
+    lane_in, lane_out, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    caplog.set_level(logging.INFO, logger="spbe_edge.orchestrator.controller")
+
+    for _ in range(5):  # a truck parked in view of the OUT antenna
+        await lane_out.rfid(UNKNOWN)
+    once = [r for r in caplog.records if "not counted" in r.getMessage()]
+    await clock.advance(DROP_LOG_EVERY.total_seconds())
+    await lane_out.rfid(UNKNOWN)
+    again = [r for r in caplog.records if "not counted" in r.getMessage()]
+
+    assert len(once) == 1 and once[0].levelno == logging.INFO
+    assert "has a truck" in once[0].getMessage() and len(again) == 2

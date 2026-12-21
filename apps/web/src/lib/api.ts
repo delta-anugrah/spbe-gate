@@ -13,7 +13,7 @@ import type { Level } from "./features";
 import type { Health } from "./health";
 import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
-import type { LaneRetry } from "./lane-retry";
+import type { LaneHints } from "./lane-hints";
 import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
 
@@ -159,10 +159,9 @@ export type Lane = LaneVoice & {
   flags: string[];
   barrier: "open" | "closed"; // simulated until the IO driver
   visit_id: string | null; // lane OUT: the visit found for the vehicle
-  inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
   loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
 } & LaneSop & // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
-  LaneRetry; // the retries by the cameras the edge takes now
+  LaneHints; // the camera retries the edge takes now, and an idle lane's notices
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 

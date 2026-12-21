@@ -131,6 +131,33 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   posting to http://10.42.0.1:8039/api/devices/loop (not 8010 or the LAN address); a push with a wrong key shows red on
   Lalu lintas ESP32. A truck that just passed is ignored by the gate's readers for 60 s on purpose (`TAG_REST`);
   Batalkan kunjungan lifts it.
+- Barrier stays up until the tablet's Selesai, and the OUT tablet says "Jalur masuk masih dipakai…": no loop is
+  configured. Since the installer's "Relay WiFi ESP32" choice it is asked; on a PC installed before, edit
+  /etc/spbe-gate/config.yaml by hand (relay numbers as the Palang tab's Nomor relay shows):
+
+  ```yaml
+  devices:
+    io_modules:
+      - {
+          id: relay-wifi,
+          driver: esp32_http,
+          host: 10.42.0.37,
+          port: 80,
+          unit: 0,
+          key_env: SPBE_RELAY_KEY,
+          loops: 2,
+        }
+  lanes:
+    - id: IN-1 # ...
+      io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
+    - id: OUT-1 # ...
+      io: { module: relay-wifi, barrier_coils: [1, 3], close_coils: [2, 4], loop_input: 1 }
+  ```
+
+  then `sudo systemctl restart spbe-edge` and `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/kunci.sh`. A tag the
+  gate does not count (other lane busy, wrong side, `TAG_REST`) shows in `spbe-gate log edge` at INFO, once per tag
+  and reason every 30 s.
+
 - No voice from the gate speaker with Setelan Gate's output on gate or both: press "Tes suara" (Setelan Gate, panel
   "Keluaran suara"). "Speaker gate belum diaktifkan": config.yaml needs
   `speaker: { driver: aplay, device: "<aplay -L name>" }` (missing = off), then restart spbe-edge. Reported as sent but

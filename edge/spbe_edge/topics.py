@@ -169,6 +169,7 @@ class LaneSnapshot(_Payload):
     barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
     inside: LaneInside | None = None  # lane IN, idle: a tag of a vehicle still recorded inside
+    portal_busy: bool = False  # idle: a tag read while the portal's other lane has a truck
     # the optional checks this attempt runs (gate_settings): the tablet hides the steps left out
     doc_check: bool = True
     cargo_check: bool = True  # the checklist asks the seal / cylinders too (LO qty 0: no)

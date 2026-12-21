@@ -134,6 +134,8 @@ tanya_host() {  # tanya_host <var> <prompt> [<default>]: an IP or host name
 
 # Same address = one shared reader or module (next antenna or coil); parallel arrays as bash 3.2 has no maps.
 DEV_JENIS=() DEV_ALAMAT=() DEV_ID=() DEV_BARIS=() DEV_BERIKUT=()
+DEV_ESP32=()  # an ESP32 board: 1; DEV_NAIK/TURUN/LOOP its last lane's relays and loop (a shared portal's default)
+DEV_LOOPS=() DEV_NAIK=() DEV_TURUN=() DEV_LOOP=()
 LALU_io="" LANES=""  # LALU_io: the previous lane module as host:port, "sim" or empty
 
 cari_perangkat() {  # cari_perangkat io <host:port>: prints its index, or nothing
@@ -143,18 +145,20 @@ cari_perangkat() {  # cari_perangkat io <host:port>: prints its index, or nothin
   done
 }
 
-perangkat() {  # perangkat io <lane>: sets PAKAI (module id), NOMOR (barrier coil) and LOOP (loop input)
-  local jenis="$1" h port unit i nama port_awal awal lalu hl pil opsi
+perangkat() {  # perangkat io <lane>: sets PAKAI (module id), NOMOR (barrier coil), TURUN (lowering relay, empty: none) and LOOP (loop input)
+  local jenis="$1" h port unit i nama port_awal awal lalu hl pil opsi esp="" loops
   nama="Modul IO (pembuka palang dan sensor loop)"; port_awal=502; awal=0; lalu="$LALU_io"
   hl=""
   [ -z "$lalu" ] || [ "$lalu" = sim ] || hl="${lalu%:*}"
   while :; do
-    opsi=("Belum ada alat (simulasi)" "Isi alamat IP")
+    opsi=("Belum ada alat (simulasi)" "Modul Modbus TCP (isi alamat IP)" "Relay WiFi ESP32 (isi alamat IP)")
     [ -z "$hl" ] || opsi=("Sama dengan jalur sebelumnya ($lalu)" "${opsi[@]}")
     pilih pil "  $nama" "${opsi[@]}"
     [ -z "$hl" ] || pil=$(( pil - 1 ))  # -1 = the previous lane device
     if [ "$pil" -eq -1 ]; then h="$hl"; port="${lalu##*:}"; break; fi
     if [ "$pil" -eq 0 ]; then h=sim; port=1; break; fi
+    esp=""; port_awal=502
+    if [ "$pil" -eq 2 ]; then esp=1; port_awal=80; fi
     tanya_host h "    Alamat IP" "$hl"
     port="$port_awal"
     for ((i = 0; i < ${#DEV_ID[@]}; i++)); do  # a known host offers its port again
@@ -173,14 +177,26 @@ perangkat() {  # perangkat io <lane>: sets PAKAI (module id), NOMOR (barrier coi
     DEV_ALAMAT[i]="$h:$port"
     DEV_ID[i]="$jenis-$(( $(printf '%s\n' "${DEV_JENIS[@]}" | grep -cx "$jenis") ))"
     DEV_BERIKUT[i]=$awal
+    DEV_ESP32[i]=""
     if [ "$h" = sim ]; then
       DEV_BARIS[i]="    - { id: ${DEV_ID[i]}, driver: sim, host: 127.0.0.1, port: 1, unit: 1 }"
+    elif [ -n "$esp" ]; then
+      echo "    Loop detector di ESP32 menurunkan palang sendiri setelah truk lewat; 0 = belum ada (palang turun lewat tombol Selesai di tablet)."
+      tanya_angka loops "    Jumlah loop detector yang tersambung ke ESP32" 2 0 8
+      DEV_ESP32[i]=1; DEV_LOOPS[i]=$loops; DEV_NAIK[i]=1; DEV_TURUN[i]=2; DEV_LOOP[i]=1
+      # the key itself goes in edge.env (SPBE_RELAY_KEY), never in config.yaml
+      DEV_BARIS[i]="    - { id: ${DEV_ID[i]}, driver: esp32_http, host: $h, port: $port, unit: 0, key_env: SPBE_RELAY_KEY, loops: $loops }"
     else
       tanya_angka unit "    ID unit Modbus (tertulis di modul, biasanya 1)" 1 0 255
       DEV_BARIS[i]="    - { id: ${DEV_ID[i]}, driver: modbus_tcp, host: $h, port: $port, unit: $unit }"
     fi
   fi
   PAKAI="${DEV_ID[i]}"
+  TURUN=""
+  if [ -n "${DEV_ESP32[i]}" ]; then
+    relay_esp32 "$i"
+    return
+  fi
   NOMOR="${DEV_BERIKUT[i]}"
   LOOP="$NOMOR"
   if [ "$h" = sim ]; then
@@ -191,6 +207,23 @@ perangkat() {  # perangkat io <lane>: sets PAKAI (module id), NOMOR (barrier coi
     tanya_angka LOOP "    Nomor input sensor loop (deteksi truk)" "$NOMOR" 0 255
   fi
   DEV_BERIKUT[i]=$(( NOMOR + 1 ))
+}
+
+relay_esp32() {  # relay_esp32 <device index>: sets NOMOR, TURUN and LOOP for a lane on an ESP32 board
+  local i="$1" n="${DEV_LOOPS[$1]}"
+  echo "    Nomor relay ESP32 dihitung dari 1 (\"Relay 1\" = 1). Jalur masuk dan keluar lewat satu gate: nomor relay dan loop sama."
+  while :; do
+    tanya_angka NOMOR "    Nomor relay pembuka palang" "${DEV_NAIK[i]}" 1 4
+    tanya_angka TURUN "    Nomor relay penurun palang" "${DEV_TURUN[i]}" 1 4
+    [ "$NOMOR" != "$TURUN" ] && break
+    echo "    Relay pembuka dan penurun harus beda."
+  done
+  if [ "$n" -gt 0 ]; then
+    tanya_angka LOOP "    Nomor loop detector di ESP32 (\"Loop 1\" = 1)" "${DEV_LOOP[i]}" 1 "$n"
+  else
+    LOOP="$NOMOR"  # no loop on the board: unused, but unique per portal and equal on a shared one
+  fi
+  DEV_NAIK[i]=$NOMOR; DEV_TURUN[i]=$TURUN; DEV_LOOP[i]=$LOOP
 }
 
 baris_perangkat() {  # baris_perangkat io: the YAML list lines of that kind
@@ -233,6 +266,7 @@ tambah_lajur() {  # tambah_lajur <IN|OUT> <n>
   echo "  -- Jalur $id ($([ "$1" = IN ] && echo masuk || echo keluar)) --"
   perangkat io "$id"
   local io="{ module: $PAKAI, barrier_coil: $NOMOR, loop_input: $LOOP }"
+  [ -z "$TURUN" ] || io="{ module: $PAKAI, barrier_coils: [$NOMOR], close_coils: [$TURUN], loop_input: $LOOP }"
   kamera anpr "Kamera plat nomor" "Belum ada (simulasi)"
   [ "$anpr" = sim ] && anpr="{ url: $KAMERA_SIM, driver: file }"
   wajah=null
@@ -313,12 +347,25 @@ for ln in cfg.get("lanes") or []:
     naik = '+'.join(str(c) for c in io.get('barrier_coils') or [io.get('barrier_coil')])
     turun = '+'.join(str(c) for c in io.get('close_coils') or [])
     relay = f"relay naik {naik}, turun {turun}" if turun else f"relay {naik}"
-    palang = f" (unit {m.get('unit')}), {relay}, input loop {io.get('loop_input')}"
+    loop = f"input loop {io.get('loop_input')}"
+    if m and m.get("driver") == "esp32_http" and not m.get("loops"):
+        loop = "tanpa loop (palang turun lewat tombol Selesai di tablet)"
+    palang = f" (unit {m.get('unit')}), {relay}, {loop}"
     baris.append(f"    Palang & loop : {alamat(m)}" + (palang if nyata(m) else ""))
     baris.append(f"    Kamera plat   : {kamera(ln.get('anpr_camera'), 'tidak ada')}")
     if masuk:
         baris.append(f"    Kamera wajah  : {kamera(ln.get('face_camera'), 'tidak ada (tanpa cek wajah)')}")
     baris.append("")
+# an existing config is never rewritten here: say what a technician adds by hand (README "Loop detectors")
+for d in alat.values():
+    if d.get("driver") != "esp32_http":
+        continue
+    if not d.get("loops"):
+        baris.append(f"  Perhatian: ESP32 {d.get('id')} tanpa 'loops:' di config.yaml, jadi palang tidak turun sendiri.")
+        baris.append("    Bila loop detector tersambung: tambahkan 'loops: 2' pada baris modul ini, dan 'loop_input: 1'")
+        baris.append("    pada jalur IN dan OUT yang lewat gate yang sama (README deploy/pc-spbe, Loop detectors).")
+    if not d.get("key_env"):
+        baris.append(f"  Perhatian: ESP32 {d.get('id')} tanpa 'key_env: SPBE_RELAY_KEY': kiriman loop dari ESP32 ditolak.")
 print("\n".join(baris).rstrip())
 PY
   # shortcut: without PyYAML the raw lanes and devices are shown, camera passwords still hidden
@@ -422,6 +469,14 @@ for s in agen-lokasi spbe-edge spbe-web spbe-tls; do
   printf '  %-12s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
 done
 echo "  Aktivasi PC  $AKTIF"
+if grep -q 'driver: *esp32_http' "$ETC/config.yaml" 2>/dev/null; then
+  if grep -q '^SPBE_RELAY_KEY=.' "$ETC/edge.env" 2>/dev/null; then
+    echo "  Kunci ESP32  SPBE_RELAY_KEY terisi"
+  else
+    echo "  Kunci ESP32  BELUM: tambahkan SPBE_RELAY_KEY=<kunci firmware ESP32> ke $ETC/edge.env,"
+    echo "               lalu sudo systemctl restart spbe-edge (tanpa kunci, kiriman loop ESP32 ditolak)"
+  fi
+fi
 IP="$(hostname -I | awk '{print $1}')"
 case " $(hostname -I) " in *" 10.42.0.1 "*) IP=10.42.0.1 ;; esac  # the tablet joins the PC's hotspot (NetworkManager's address)
 echo "  Tablet       https://$IP:8443/ (sekali dulu: unduh sertifikat dari http://$IP:8009/, pasang lewat Setelan > Sertifikat CA)"
