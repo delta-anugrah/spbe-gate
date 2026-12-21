@@ -47,9 +47,9 @@ order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `d
 - Gate photos (migration 0026, `edge/spbe_edge/foto_gate.py`; bpt spec 2026-12-21-spbe-foto-gate-twin): one gate
   CCTV frame per pass, WebP at most 960 px wide (never enlarged), kept in `gate_photos` and a file until acked; never in the outbox and never
   posted by the edge. Same bearer: `GET /v1/outbox/photos?limit=1..500` (default 50) -> `{"photos": [{"photo_id",
-"visit_id", "jenis", "sha256", "size"}]}`, unsent only, oldest first; `visit_id` is the visit's `data.id`, `jenis`
+"visit_id", "jenis", "sha256", "size"}]}`, unsent only, oldest first; `visit_id` is the visit's data.id, `jenis`
   `masuk` or `keluar`, `sha256` 64 lowercase hex of the bytes. `GET /v1/outbox/photos/{photo_id}` -> the bytes,
-  `image/webp` (404 `PHOTO_NOT_FOUND`: unknown, acked or file gone). `POST /v1/outbox/photo-acks {"photo_ids": [...]}`
+  image/webp (404 `PHOTO_NOT_FOUND`: unknown, acked or file gone). `POST /v1/outbox/photo-acks {"photo_ids": [...]}`
   (1..500) -> `{"acknowledged": n}`, sets `sent_at = now()` and deletes the file, idempotent. The agent posts each
   photo to bpt `spbe.unggah_foto` once its visit's event was acked and acks it on `ok`, `sudah` or `tolak`. A photo
   still unsent 7 days after it was taken is given up by the list (marked sent, file deleted, a log line naming

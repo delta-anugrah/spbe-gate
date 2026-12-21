@@ -385,10 +385,10 @@ tabel kontrak sejak migrasi 0004, kind = nama tabel, payload = `data` kontrak).
 Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya dibuat saat OPENING di lane IN.
 
 Foto CCTV gate (`edge/spbe_edge/foto_gate.py`, migrasi 0026): saat palang dibuka di lane IN (visit dibuat,
-`jenis` `masuk`) dan di lane OUT (visit ditutup, `keluar`), setelah commit dan sesudah `barrier/cmd` dikirim, edge
-memulai satu tugas latar: satu frame dari `cctv.url` (OpenCV di dalam proses, url berisi sandi kamera jadi tidak
+`jenis` `masuk`) dan di lane OUT (visit ditutup, `keluar`), setelah commit dan sesudah barrier/cmd dikirim, edge
+memulai satu tugas latar: satu frame dari cctv.url (OpenCV di dalam proses, url berisi sandi kamera jadi tidak
 pernah masuk command line atau log), WebP kualitas 70 (diperkecil ke lebar 960 px bila lebih lebar, tidak pernah diperbesar), file `<photo_id>.webp` di `cctv.foto_dir` dan baris
-`gate_photos` (`photo_id`, `visit_id` = `visits.id` = `data.id` kunjungan di kontrak, `jenis`, `sha256`, `path`,
+`gate_photos` (`photo_id`, `visit_id` = visits.id = data.id kunjungan di kontrak, `jenis`, `sha256`, `path`,
 `size`, `created_at`, `sent_at`). Tidak ada frame dalam `cctv.timeout_s`, kamera mati, disk penuh: di-log, tanpa
 baris, lintasan jalan terus. agen-lokasi mengambilnya lewat serah (§8) dan mengunggah ke bpt `spbe.unggah_foto`.
 Batas disk: sudah ada 5000 foto atau 500 MB yang belum terkirim, foto baru dibuang dengan log. Tugas yang dibatalkan
@@ -763,7 +763,7 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
 - **Foto gate** (bearer yang sama, tabel `gate_photos`, §4.3): `GET /v1/outbox/photos?limit=1..500` (bawaan 50) jawab
   `{"photos": [{photo_id, visit_id, jenis, sha256, size}]}`, hanya yang belum di-ack, urut `created_at` (yang belum
   terkirim lebih dari 7 hari ditandai terkirim dulu, filenya dihapus, log menyebut `photo_id` dan `visit_id`);
-  `GET /v1/outbox/photos/{photo_id}` jawab byte `image/webp` (404 `PHOTO_NOT_FOUND` bila tidak ada, sudah di-ack atau
+  `GET /v1/outbox/photos/{photo_id}` jawab byte image/webp (404 `PHOTO_NOT_FOUND` bila tidak ada, sudah di-ack atau
   filenya hilang); `POST /v1/outbox/photo-acks {"photo_ids": [...]}` (1..500) jawab `{"acknowledged": n}`,
   `sent_at = now()` lalu filenya dihapus, idempoten. Agen mengunggah tiap foto ke bpt `spbe.unggah_foto` setelah event
   kunjungannya di-ack, dan meng-ack-nya saat cloud menjawab `ok`, `sudah` atau `tolak`.

@@ -412,7 +412,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Edge: FastAPI proses (kamera, ANPR, wajah dan crew, lajur gate) + SQLAlchemy async + Postgres lokal
   (pgserver). `tools/dev.py` menyiapkan DB, migrasi, seed, lalu menjalankan service proses.
 - Foto CCTV gate (`edge/spbe_edge/foto_gate.py`, migrasi 0026, config `cctv.*`): satu frame per palang dibuka (WebP,
-  paling besar 960 px, q70) di `gate_photos` sampai agen-lokasi meng-ack-nya lewat `/v1/outbox/photos`; kamera mati
+  paling besar 960 px, q70) di `gate_photos` sampai agen-lokasi meng-ack-nya lewat GET /v1/outbox/photos; kamera mati
   atau lambat tidak pernah menahan palang.
 - Lajur gate berjalan di atas bus in-process: satu controller per lajur; cek wajah dan baca plat adalah service yang
   menjawab lewat bus; timeout memakai jam edge, tidak menunggu halaman polling. Device lajur masih disimulasikan dari halaman Gate.
