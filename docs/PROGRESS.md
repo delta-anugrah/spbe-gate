@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · edge · the edge's INFO lines reach the journal (branch fix/edge-info-logs)
+
+**1. Result**
+
+- main.py sets up Python logging at INFO, so `spbe_edge` INFO lines reach `journalctl -u spbe-edge`; before, no handler was set and only WARNING and above showed (found on pc-spbe-01: a truck at 20:22 WIB left no `claude plate read` line). uvicorn keeps its own handlers, no line is doubled.
+- service.py logs `lane <id>: plate frame sent to claude` when a frame goes to Claude, so "not called" and "answered no plate" can be told apart.
+- Docs: deploy/pc-spbe/README.md (Plate read fallback through Claude, step 4).
+
+**2. Tests**
+
+| Check                                            | Result                                               |
+| ------------------------------------------------ | ---------------------------------------------------- |
+| `make test-edge`                                 | pass: 932 passed, 11 skipped; ruff, mypy ok          |
+| basicConfig plus a uvicorn Config in one process | pass: one uvicorn line, one `INFO spbe_edge...` line |
+
+**3. Needed from you**
+
+- [ ] Sign and publish v0.1.22, update pc-spbe-01, test with a real truck.
+
+**4. Next**
+
+- Point and zoom the IN-1 camera at the stopped truck's bumper (the recording shows a wide CCTV view).
+
 ## 2026-12-21 · web, edge · Perangkat: a tag's plate on Reader RFID, Claude's plate read on Kamera ANPR (branch feat/perangkat-claude-plat)
 
 - Reader RFID's live tags show their vehicle's plate; Kamera ANPR shows "Claude sedang membaca plat…" and the lane's last plate with its source (new snapshot field `plate_source`). Docs: DEVELOPMENT.md, SPEC-EDGE.md.
