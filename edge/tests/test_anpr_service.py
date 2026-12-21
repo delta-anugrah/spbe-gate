@@ -165,3 +165,52 @@ async def test_each_lanes_plate_camera_opens_at_startup_once_the_page_rows_are_i
 
     assert before == []
     assert sorted(c.url for c in opened) == sorted(ln.anpr_camera.url for ln in CFG.lanes)
+
+
+class BrokenSnapshot:
+    """A camera whose picture cannot be fetched (web port closed, wrong password)."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def latest(self) -> tuple[Image, datetime] | None:
+        return None
+
+    async def frames(self, n: int, interval_ms: int) -> list[tuple[Image, datetime]]:
+        self.calls += 1
+        raise ConnectionError("no picture")
+
+
+async def _one_read(service: AnprService, bus: Bus) -> str:
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(service.run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
+        read = await asyncio.wait_for(reads.get(), timeout=5)
+        task.cancel()
+    return read.plate
+
+
+async def test_the_plate_is_read_on_the_camera_s_picture_when_it_has_one() -> None:
+    bus = Bus()
+    picture = ListSource([np.full((120, 160, 3), 7, np.uint8)])
+    stream = ListSource([])  # gives nothing: a read off the stream would never publish
+    detector = FakeDetector([BOX])
+    service = AnprService(
+        CFG, detector, FakeOcr([("B 9123 KXA", 0.95)]), CameraRegistry(lambda _c: stream),
+        bus, FakeClock(T0), snapshot_for=lambda ln: picture if ln.id == "IN-1" else None,
+    )  # fmt: skip
+
+    assert await _one_read(service, bus) == "B 9123 KXA"
+
+
+async def test_no_picture_falls_back_to_the_stream_in_the_same_read() -> None:
+    bus, broken = Bus(), BrokenSnapshot()
+    stream = ListSource([np.full((120, 160, 3), 7, np.uint8)])
+    service = AnprService(
+        CFG, FakeDetector([BOX]), FakeOcr([("B 9123 KXA", 0.95)]),
+        CameraRegistry(lambda _c: stream), bus, FakeClock(T0), snapshot_for=lambda _ln: broken,
+    )  # fmt: skip
+
+    assert await _one_read(service, bus) == "B 9123 KXA"
+    assert broken.calls == 1  # the first read already used the stream: no wait for a retry
