@@ -187,6 +187,10 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
   dikenal) yang baru lewat palang tidak memulai lintasan lagi di lajur mana pun di portal itu, karena antena OUT masih
   melihat truk yang baru masuk (kunjungannya sudah terbuka). Jeda hanya menahan lintasan baru: lajur IN tetap
   menampilkan `inside`, dan cancel-visit menghapus jeda kendaraan itu. Mundur sebelum palang dibuka tidak memberi jeda.
+  Tag yang tidak dihitung karena (1), (2) atau (3) tercatat di log level INFO, sekali per tag per alasan per 30 s
+  (`DROP_LOG_EVERY`). Karena (2), snapshot lajur yang diam membawa `portal_busy` selama lajur lain portal itu masih
+  memegang truk (paling lama 30 s sejak tag terakhir), dan tablet menulis "Jalur masuk masih dipakai, tunggu truk
+  masuk selesai lewat." (di lajur IN: jalur keluar).
 
 ### 3.4 Safety palang
 
@@ -426,7 +430,7 @@ sedang membaca plat attempt ini (§5, cadangan Claude; topik bus `ANPR_PENDING`)
 `DOC_USED`; juga dokumen yang dilepas saat dicek ulang sebelum palang), selain itu `null`. Hanya untuk tampilan: tidak pernah
 jadi `document`, tidak masuk `Visit.document_id` atau jumlah muatan. Dikosongkan saat nomor yang benar tertaut dan saat lintasan selesai.
 
-`inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`.
+`inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`. `portal_busy` (bool, bawaan `false`): lajur kosong, tag terbaca tapi lajur lain di gate yang sama masih memegang truk (§3.3).
 
 `voice`: `[{seq, clip, attempt_id}]`, 40 klip suara terakhir lajur itu (lama dulu); `audio_output`: `tablet` | `gate` | `both`
 (Setelan Gate, selalu ada, bawaan `tablet`); `voice_speed`: 75 | 85 | 100, kecepatan putar klip di tablet dalam persen

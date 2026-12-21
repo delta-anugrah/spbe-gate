@@ -1329,6 +1329,8 @@
     "resetTitle": "Reset lane {lane}?",
     "resetMessage": "The vehicle being processed is dropped and the lane is empty again. Use it when the gate was set off by mistake.",
     "stillInside": "Tag read, but {plate} is recorded inside since {since} WIB, so it is not processed. If this truck left without the exit gate, cancel its old visit.",
+    "portalBusyOut": "The entry lane is still in use, wait until the incoming truck has passed.",
+    "portalBusyIn": "The exit lane is still in use, wait until the outgoing truck has passed.",
     "cancelVisit": "Cancel visit",
     "cancelVisitTitle": "Cancel the visit of {plate}?",
     "cancelVisitMessage": "The old visit is closed as Cancelled and the reason goes to the logbook. Its document stays used: coming in again needs a new SPA/LO.",

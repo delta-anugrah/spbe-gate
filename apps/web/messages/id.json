@@ -1329,6 +1329,8 @@
     "resetTitle": "Reset lajur {lane}?",
     "resetMessage": "Kendaraan yang sedang diproses dibatalkan dan lajur kosong lagi. Pakai kalau gate terpicu tidak sengaja.",
     "stillInside": "Tag terbaca, tapi {plate} tercatat masih di dalam sejak {since} WIB, jadi tidak diproses. Kalau truk ini sudah keluar tanpa lewat gate keluar, batalkan kunjungan lamanya.",
+    "portalBusyOut": "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat.",
+    "portalBusyIn": "Jalur keluar masih dipakai, tunggu truk keluar selesai lewat.",
     "cancelVisit": "Batalkan kunjungan",
     "cancelVisitTitle": "Batalkan kunjungan {plate}?",
     "cancelVisitMessage": "Kunjungan lama ditutup sebagai Dibatalkan dan alasannya dicatat di logbook. Dokumennya tetap terpakai: masuk lagi perlu SPA/LO baru.",
