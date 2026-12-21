@@ -1,7 +1,6 @@
 # shellcheck shell=bash
-# Sourced by install.sh (first install and --perbarui-pasang): the edge's gate CCTV photo settings in edge.env.
-# Needs ETC, DATA, SEMENTARA and SUMBER; CCTV_ETC (default /etc/spbe-cctv) is cctv.sh's folder. Tested by
-# edge/tests/test_cctv_env.py.
+
+# Gate CCTV photo settings in edge.env, sourced by install.sh; needs ETC, DATA, SEMENTARA, SUMBER (CCTV_ETC: cctv.sh's folder).
 
 cctv_url() {  # MediaMTX's kamera_url exactly (cctv.sh's IP, code and KAMERA_PATH); CCTV not set up: empty
   local dir="${CCTV_ETC:-/etc/spbe-cctv}" ip kode jalur
