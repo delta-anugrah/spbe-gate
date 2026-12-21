@@ -560,7 +560,8 @@ async def test_the_crews_own_view_is_not_analysed() -> None:
 
     part = await anext(stream)
 
-    assert part.startswith(b"--frame\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8")
+    assert part.startswith(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ")
+    assert part.split(b"\r\n\r\n", 1)[1].startswith(b"\xff\xd8")
 
 
 async def test_the_lane_face_is_the_open_previews_latest_and_null_once_it_closed(api: Api) -> None:

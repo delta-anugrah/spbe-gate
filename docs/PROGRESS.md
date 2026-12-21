@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · web, edge · Live camera views reconnect when the stream ends (branch fix/anpr-tab-live)
+
+**1. Result**
+
+- Root cause of "tab Kamera ANPR shows a plate read only after switching tabs": an `<img>` pointed at an MJPEG stream fires no event when the stream ends or is cut (checked in Chrome: one `load` at the first frame, nothing at the end), so `Picture` never reconnected; the view froze on its last frame, and since the edge reads plates only while a preview stream is open, no new capture came until a tab switch remounted or re-showed the view.
+- `apps/web/src/lib/mjpeg.ts` (new): `play` reads the stream with `fetch`, shows each frame as a blob in the `<img>`, and connects again 2 s after the stream ends, fails or sends nothing for 10 s; a still picture (capture.jpg) is shown once. `Picture` (`apps/web/src/components/viewer.tsx`) uses it for every camera view (Gate, Plat, Daftar wajah, Kamera ANPR).
+- `edge/spbe_edge/api/stream.py`: each MJPEG part carries `Content-Length`, which the web app cuts frames by.
+- Docs: `docs/DEVELOPMENT.md` (Picture), `docs/SPEC-EDGE.md` (MJPEG part), this entry.
+
+**2. Tests**
+
+| Check                                                                                                       | Result                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm --dir apps/web exec vitest run src/lib/mjpeg.test.ts`                                                 | pass: 6                                                                                                                                                       |
+| `make test-edge`                                                                                            | pass: ruff, mypy, 908 pytest                                                                                                                                  |
+| `make check`                                                                                                | fail only at `packages/core/src/http/ssrf.test.ts` "rebinds to loopback" (UNAVAILABLE, not VALIDATION; untouched code, fails alone too); all other steps pass |
+| `make e2e`                                                                                                  | 61 pass, 1 fail `e2e/swipe.spec.ts` desktop (known flaky; alone 4/4)                                                                                          |
+| Local stack, RTSP camera (MediaMTX + recorded video) behind `apps/web/tools/tls-proxy.ts`, proxy killed 4 s | before: view frozen, capture stuck on one plate 30 s; after: stream back within ~4 s, plates keep changing                                                    |
+| Real Hikvision camera and tablet on pc-spbe-01                                                              | not run: no access from this session                                                                                                                          |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 after the next update: open Perangkat > Kamera ANPR, drive a plate past, check the read shows without switching tabs.
+
+**4. Next**
+
+- Find what ends the stream on the PC (edge log at the time: an exception in the preview, an edge restart, or Wi-Fi); the view now recovers either way.
+
 ## 2026-12-21 · edge · ANPR reads the plate's number row (branch fix/anpr-number-row)
 
 **1. Result**

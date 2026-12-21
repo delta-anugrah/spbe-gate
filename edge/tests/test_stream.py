@@ -73,3 +73,12 @@ async def test_preview_frames_are_shrunk_and_compressed_as_configured() -> None:
 
     assert img is not None and img.shape[1] == PreviewConfig().max_width
     assert len(new) < len(old) / 2
+
+
+async def test_each_part_says_its_jpegs_length() -> None:  # the web app cuts frames by it
+    black = ListSource([np.zeros((48, 64, 3), np.uint8)])
+    frames = stream.mjpeg(black, lambda _i: None, lambda i, _n: i)
+    head, rest = (await anext(frames)).split(b"\r\n\r\n", 1)
+
+    size = int(head.split(b"Content-Length: ")[1])
+    assert rest[:size].startswith(b"\xff\xd8") and rest[size:] == b"\r\n"
