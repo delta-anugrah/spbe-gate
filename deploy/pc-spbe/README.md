@@ -74,6 +74,9 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 - Before wiping: copy off `/etc/hostapd/hostapd.conf` (the hotspot password the ESP32 relay and tablets know),
   `/etc/spbe-gate/config.yaml` (the ESP32 relay lines), if set, `SPBE_RELAY_KEY` from `/etc/spbe-gate/edge.env`,
   and `/etc/spbe-cctv` (put back before D2 it keeps the relay secret the cloud's vault holds; else a new one is printed).
+  Put it back as root, without the old owners (`sudo cp -r --no-preserve=ownership <backup>/spbe-cctv /etc/`, then
+  `sudo chmod -R go= /etc/spbe-cctv`): the old uid/gid can belong to another system user on the fresh OS until
+  `cctv.sh` re-owns the files on its run.
   The edge's data (faces, visits not yet sent) is lost: let the queue empty first (`spbe-gate cek`, "antrian 0").
 - After C3, before D2: `sudo install -d /etc/hostapd` and
   `sudo install -m 0600 hostapd.conf /etc/hostapd/hostapd.conf`. The installer keeps an existing file, so the SSID and
@@ -228,11 +231,11 @@ bundle, unpacks it and runs **the new bundle's** `spbe-gate/deploy/pc-spbe/insta
 `/dev/null`. These modes never prompt and never touch `/etc/spbe-gate` (`config.yaml`, `edge.env`, `web.env` besides
 its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
 
-| Call                    | What                                                                                                                                                                                                                                                  | Exit codes                                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `--perbarui-bangun <v>` | builds this bundle (its `.versi` must be `v<v>`) into `/opt/spbe-gate/rilis/<v>`, Node into `/opt/spbe-gate/node-<ver>`, while the gate runs; a rerun rebuilds; notes the running release as the one to go back to                                    | 0 built; any other failed, nothing stopped (4: `<v>` already runs)                                    |
-| `--perbarui-pasang <v>` | stops the gate, notes the running release, swaps the `app` (and `node`) symlink, units, `APP_VERSION`, `alembic upgrade head`, starts, waits up to 90 s for `/api/health` with `db: true` and `spbe-web`, `spbe-tls` active; keeps current + previous | 0 up; **3** migration failed; any other (2 bad version, 5 not built: nothing stopped, 11 not healthy) |
-| `--perbarui-kembali`    | no argument: back to the release noted by the last `bangun`/`pasang` (`/opt/spbe-gate/rilis/.sebelumnya`), its Node, no migration, starts, waits for health; with nothing to swap back it only restarts; idempotent                                   | 0 up; any other failed                                                                                |
+| Call                    | What                                                                                                                                                                                                                                                                                                                  | Exit codes                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `--perbarui-bangun <v>` | builds this bundle (its `.versi` must be `v<v>`) into `/opt/spbe-gate/rilis/<v>`, Node into `/opt/spbe-gate/node-<ver>`, while the gate runs; a rerun rebuilds; notes the running release as the one to go back to                                                                                                    | 0 built; any other failed, nothing stopped (4: `<v>` already runs)                                    |
+| `--perbarui-pasang <v>` | stops the gate, notes the running release, swaps the `app` (and `node`) symlink, units, `APP_VERSION`, `alembic upgrade head`, starts, waits up to 90 s for `/api/health` with `db: true` and `spbe-web`, `spbe-tls` active; reruns `cctv.sh` (no prompt, never fatal) where CCTV is set up; keeps current + previous | 0 up; **3** migration failed; any other (2 bad version, 5 not built: nothing stopped, 11 not healthy) |
+| `--perbarui-kembali`    | no argument: back to the release noted by the last `bangun`/`pasang` (`/opt/spbe-gate/rilis/.sebelumnya`), its Node, no migration, starts, waits for health; with nothing to swap back it only restarts; idempotent                                                                                                   | 0 up; any other failed                                                                                |
 
 - The first swap turns the plain `/opt/spbe-gate/app` folder into `rilis/<its .versi>` (`-awal` added if that name
   is taken, `awal` without one) behind an `app` symlink, so the units keep their paths. `app/.versi` holds the tag
@@ -468,9 +471,11 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
 - **Asks** (hidden, only what is missing, only on a terminal): the camera's IP (default 10.43.0.10, the EZVIZ CS-C8C),
   its code (on the camera's sticker; letters and digits) and the relay's tailnet IPv4 (100.64.0.0/10). An empty code
   or relay address prints "Kamera CCTV dilewati" and installs nothing for it; so does a run without a terminal.
-- **The relay secret**: 32 letters and digits, made on the first install and printed once with the line to put it in
-  the cloud's vault as `live_kamera_pass[<kode SPBE>]` (bpt `deploy/ansible/roles/live`). The PC keeps only
-  MediaMTX's argon2id hash. Lost: `sudo rm /etc/spbe-cctv/relay-hash`, run `cctv.sh` again, update the vault.
+- **The relay secret**: 32 letters and digits, made on the first install (only on a terminal) and printed once,
+  straight to the terminal (`/dev/tty`, never into a `tee`'d log), with the line to put it in the cloud's vault as
+  `live_kamera_pass[<kode SPBE>]` (bpt `deploy/ansible/roles/live`); the install waits for Enter so the rest of its
+  output does not scroll it away. The PC keeps only MediaMTX's argon2id hash (t=3, m=64 MiB, p=4, as bpt's
+  `tools/cctv_lokal.sh`). Lost: `sudo rm /etc/spbe-cctv/relay-hash`, run `cctv.sh` again, update the vault.
 - **MediaMTX** v1.22.1, pinned with its SHA-256 in `deploy/pc-spbe/cctv/mediamtx.versi`: `bundle.sh` downloads it
   once into `~/.cache/spbe-gate` (checked), puts the tar.gz in the bundle (`PC_ARCH=arm64` for an ARM test VM), and
   `cctv.sh` checks it again before installing `/opt/spbe-cctv/mediamtx`; nothing is downloaded for it on the PC.
@@ -483,13 +488,25 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
   `relay-hash` are 0600 root. A rerun keeps all three and asks nothing.
 - **Service** `spbe-cctv` (user `mediamtx`, no login, no home; `Restart=always`, sandboxed): `/opt/spbe-cctv/mulai`
   reads the PC's address on `tailscale0` (the one `tailscale ip -4` prints) at every start and writes it into the
-  runtime copy of the config; with no address yet it exits and systemd tries again every 10 s, so it comes up
-  after tailscaled. Without tailscale on the PC it keeps retrying and `spbe-gate cek` says so.
+  runtime copy of the config; with no address yet it exits and systemd tries again, first after 10 s, backing off to
+  once every 5 min (`RestartSteps`, `RestartMaxDelaySec`), so it comes up after tailscaled (at most 5 min late) and a
+  PC not yet on the VPN logs a few hundred lines a day. Without tailscale on the PC it keeps retrying and
+  `spbe-gate cek` says so. `CPUWeight=20`, `Nice=10`: ffmpeg yields the CPU to the gate's face and plate inference.
 - **Firewall**: 8554 is open on `tailscale0` only (agen-lokasi's `install.sh --spbe`); the VPN policy lets only the
-  relay reach it.
-- **Check**: `spbe-gate cek` prints "CCTV relay: aktif", "tidak dipasang" (INFO) or "gagal (<reason>)".
-- **Updates**: the `--perbarui-*` modes leave `/etc/spbe-cctv`, `/opt/spbe-cctv` and the service as they are; a new
-  MediaMTX or template reaches a PC by the `.run` installer (`spbe-gate update`).
+  relay reach it. ⚠️ Not verified on a real join (bpt plan Task 8): tailscale's own `ts-input` chain normally
+  accepts tailscale0 traffic before ufw's chains, so the real limits are the Headscale ACL (relay → PC:8554 only)
+  and MediaMTX's `ips` (user `relay` from the relay's address only), not this rule.
+- **Check**: `spbe-gate cek` prints "CCTV relay: aktif", "tidak dipasang" (INFO) or "gagal (<reason>)", among them
+  "alamat VPN berubah" when MediaMTX does not listen on the current tailscale0 address (`mulai` reads it only at
+  start: `sudo systemctl restart spbe-cctv`). Known, separate ticket: `cek`'s certificate line flags the tailnet
+  address when tailscale came up after `spbe-tls` started (every reboot once on the VPN); RTSP does not use that
+  certificate.
+- **Updates**: `--perbarui-pasang` reruns `cctv.sh` without a terminal when CCTV is already set up (`relay-hash`
+  there): it brings the release's MediaMTX, template and unit in, asks nothing, prints no secret, and a CCTV failure
+  only prints a PERINGATAN. A PC without CCTV gets it only from a run on a terminal (the `.run` installer or
+  `cctv.sh`), since the code and the new secret need a person. `bangun` and `kembali` leave CCTV alone.
+- **Packages**: `ffmpeg` (universe), `python3-jinja2` and `python3-argon2` are installed on every PC SPBE, also when
+  CCTV is skipped, so a later run of `cctv.sh` needs no internet; an apt failure stops the install as any package does.
 
 ## What it sets up
 

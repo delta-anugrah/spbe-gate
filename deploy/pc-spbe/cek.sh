@@ -118,14 +118,19 @@ else
   baris GAGAL "ssh" "login sandi masih boleh (pasang key dengan ssh-copy-id, lalu installer lagi)"
 fi
 if [ -f /etc/grub.d/01_spbe-gate ] && grep -q -- --unrestricted /etc/grub.d/10_linux; then baris OK "menu boot" "bersandi"; else baris GAGAL "menu boot" "tanpa sandi (jalankan installer lagi di terminal)"; fi
+TS_IP="$(ip -4 -o addr show dev tailscale0 2>/dev/null | awk '$4 ~ /^100\./ { split($4, a, "/"); print a[1]; exit }' || true)"
+CCTV_DENGAR="$(ss -Hltn 'sport = :8554' 2>/dev/null | awk '{ print $4 }' || true)"
 if [ ! -f /etc/systemd/system/spbe-cctv.service ]; then
   baris INFO "CCTV relay" "tidak dipasang"
-elif systemctl is-active --quiet spbe-cctv; then
-  baris OK "CCTV relay" "aktif"
-elif ! ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q ' inet 100\.'; then
+elif [ -z "$TS_IP" ]; then
   baris GAGAL "CCTV relay" "gagal (VPN tailscale0 belum tersambung)"
-else
+elif ! systemctl is-active --quiet spbe-cctv; then
   baris GAGAL "CCTV relay" "gagal (journalctl -u spbe-cctv -n 20)"
+elif ! grep -qxF "$TS_IP:8554" <<< "$CCTV_DENGAR"; then
+  # mulai reads the tailnet IP once at start: a re-registered node leaves MediaMTX on the old one
+  baris GAGAL "CCTV relay" "gagal (alamat VPN berubah: systemctl restart spbe-cctv)"
+else
+  baris OK "CCTV relay" "aktif"
 fi
 PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 if [ "${PAKAI:-100}" -lt 90 ]; then baris OK "disk" "terpakai $PAKAI%"; else baris GAGAL "disk" "terpakai $PAKAI%, hampir penuh"; fi

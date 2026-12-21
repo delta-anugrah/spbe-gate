@@ -242,6 +242,11 @@ perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 
   (cd "$APP/edge" && dengan_env "$ETC/edge.env" .venv/bin/alembic upgrade head) || { echo "Migrasi database gagal." >&2; exit 3; }
   systemctl start spbe-edge spbe-web spbe-tls
   layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
+  # CCTV already set up here: bring its MediaMTX, template and unit up to this release; no prompt, never fails the update
+  if [ -s /etc/spbe-cctv/relay-hash ]; then
+    bash "$APP/deploy/pc-spbe/cctv.sh" "-" < /dev/null \
+      || echo "PERINGATAN: kamera CCTV tidak diperbarui; gate tetap berjalan (journalctl -u spbe-cctv -n 20)." >&2
+  fi
   sisakan "$(cat "$SEBELUMNYA")"
   echo "Terpasang: $ARG"
 }

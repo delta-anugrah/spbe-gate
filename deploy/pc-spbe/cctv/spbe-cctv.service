@@ -10,6 +10,12 @@ Group=mediamtx
 ExecStart=/opt/spbe-cctv/mulai
 Restart=always
 RestartSec=10
+# no VPN yet: back off from 10 s to one try per 5 min (systemd 254+), not 17k journal lines a day
+RestartSteps=6
+RestartMaxDelaySec=5min
+# ffmpeg (HEVC decode + x264) yields the CPU to the gate's face and plate inference
+CPUWeight=20
+Nice=10
 RuntimeDirectory=spbe-cctv
 RuntimeDirectoryMode=0700
 UMask=0077

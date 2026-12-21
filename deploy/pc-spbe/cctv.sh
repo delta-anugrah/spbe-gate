@@ -86,8 +86,11 @@ install -d -m 0750 -o root -g "$PENGGUNA" "$ETC"
 # ---------- the relay's read secret: made once, shown once, kept only as MediaMTX's argon2id hash ----------
 RAHASIA=""
 if [ -z "$HASH" ]; then
+  # a new secret must reach a person: never made where no one sees it (the cloud updater, a pipe)
+  [ -t 0 ] || dilewati "rahasia relay belum ada; jalankan installer ini di terminal untuk membuatnya."
   RAHASIA="$(python3 -c 'import secrets, string; a = string.ascii_letters + string.digits; print("".join(secrets.choice(a) for _ in range(32)))')"
-  HASH="$(printf '%s' "$RAHASIA" | python3 -c 'import sys, argon2; print("argon2:" + argon2.PasswordHasher().hash(sys.stdin.read()))')"
+  # explicit cost = argon2-cffi 23+'s defaults, as bpt's tools/cctv_lokal.sh hashes (noble's 21.1 defaults are m=100 MiB, p=8)
+  HASH="$(printf '%s' "$RAHASIA" | python3 -c 'import sys, argon2; print("argon2:" + argon2.PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4).hash(sys.stdin.read()))')"
 fi
 [[ "$HASH" =~ ^argon2:\$argon2id\$[A-Za-z0-9\$=,+/]+$ ]] || { echo "Hash relay di $ETC/relay-hash tidak sah." >&2; exit 1; }
 
@@ -113,10 +116,15 @@ systemctl enable spbe-cctv >/dev/null 2>&1
 systemctl restart spbe-cctv
 
 if [ -n "$RAHASIA" ]; then
-  echo
-  echo "  RAHASIA RELAY CCTV (hanya ditampilkan sekali, tidak disimpan di PC): $RAHASIA"
-  echo "  Simpan di vault cloud sebagai live_kamera_pass[$SITUS], lalu tutup layar ini."
-  echo
+  # straight to the terminal (not into a tee'd log), and held until noted: the rest of the install would scroll it away
+  {
+    echo
+    echo "  RAHASIA RELAY CCTV (hanya ditampilkan sekali, tidak disimpan di PC): $RAHASIA"
+    echo "  Simpan di vault cloud sebagai live_kamera_pass[$SITUS]."
+    printf '  Tekan Enter setelah dicatat... '
+  } > /dev/tty
+  read -r -s _ < /dev/tty || true
+  printf '\n  Setelah pemasangan selesai, tutup layar ini.\n\n' > /dev/tty
 fi
 unset RAHASIA
 sleep 3

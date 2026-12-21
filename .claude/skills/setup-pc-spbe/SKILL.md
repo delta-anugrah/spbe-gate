@@ -136,8 +136,9 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 - `spbe-gate cek` says "ssh login sandi masih boleh": the installer ran as root, not through sudo, so no key was
   added; run it again with `sudo`.
 - "CCTV relay: gagal (VPN tailscale0 belum tersambung)": the PC is not on the Headscale VPN yet (tailscale not
-  installed or not logged in); `spbe-cctv` keeps retrying every 10 s and comes up by itself once `tailscale0` has its
-  100.64.x.x address. "tidak dipasang": the code or relay address was left empty; run
+  installed or not logged in); `spbe-cctv` keeps retrying (10 s, backing off to every 5 min) and comes up by itself
+  once `tailscale0` has its 100.64.x.x address. "gagal (alamat VPN berubah ...)": the node's tailnet address changed
+  after MediaMTX started; `sudo systemctl restart spbe-cctv`. "tidak dipasang": the code or relay address was left empty; run
   `sudo bash /opt/spbe-gate/app/deploy/pc-spbe/cctv.sh <kode SPBE>` in a terminal. The relay cannot read the stream:
   `journalctl -u spbe-cctv -n 50`, `ss -ltn | grep 8554` (the tailnet address only), `sudo ufw status | grep 8554`
   (on tailscale0, from agen-lokasi's installer), and the vault's `live_kamera_pass[<kode>]` against the secret printed

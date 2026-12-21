@@ -36,6 +36,7 @@ Newest first. Every entry follows this format:
 - `deploy/pc-spbe/cctv.sh` (run by `install.sh` after the services): MediaMTX v1.22.1 (pinned SHA-256, `cctv/mediamtx.versi`, bundled by `bundle.sh` from a build-machine cache), user `mediamtx`, `/etc/spbe-cctv` (config from bpt's `deploy/live/pc.yml.j2`, copied byte-identical), service `spbe-cctv` on the tailnet address only, relay secret printed once and kept as an argon2id hash; hidden prompts, "Kamera CCTV dilewati" when the code or relay address is empty.
 - `install.sh` adds `ffmpeg`, `python3-jinja2`, `python3-argon2`; `cek.sh` adds the "CCTV relay" line.
 - Docs: `deploy/pc-spbe/README.md` ("Gate CCTV (cloud relay)", checklist D6, reinstall, cek, what it sets up), the `setup-pc-spbe` skill, this entry.
+- Review fixes: the secret goes to `/dev/tty` and waits for Enter, and is never made without a terminal; argon2id t=3 m=64 MiB p=4 (as bpt's `cctv_lokal.sh`); restart backoff to 5 min with no VPN; `CPUWeight=20`, `Nice=10`; `cek` flags a stale listen address; `--perbarui-pasang` reruns `cctv.sh` without a prompt where CCTV is set up (never fatal); README: restore `/etc/spbe-cctv` without old owners, packages always installed, tailscale's `ts-input` vs ufw, the cert-vs-tailnet `cek` ticket.
 
 **2. Tests**
 
