@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import { ReaderPick, RfidReads, useRfidLive } from "@/components/rfid-reads";
-import { type ReaderLive, type RfidReader, rfid, type RfidSetup } from "@/lib/rfid";
+import { edge, type Vehicle } from "@/lib/api";
+import { type ReaderLive, type RfidReader, rfid, type RfidSetup, tagPlate } from "@/lib/rfid";
 import { useReasonText } from "@/lib/reasons";
 
 import { ReaderFormDialog } from "./reader-form";
@@ -15,21 +16,29 @@ import { SimTag } from "./sim-tag";
 interface LiveProps {
   readers: RfidReader[];
   live: { readers: ReaderLive[]; at: number } | null;
+  vehicles: Vehicle[];
   onError: (e: unknown) => void;
 }
 
 /** What one reader reads now, to try it at the gate or the desk; a simulated one takes a typed tag. */
-function LiveTags({ readers, live, onError }: LiveProps) {
+function LiveTags({ readers, live, vehicles, onError }: LiveProps) {
   const t = useTranslations("rfidReaders");
+  const tr = useTranslations("rfidReads");
   const [code, setCode] = useState<string | null>(null);
   const picked = readers.find((r) => r.code === code) ?? readers.at(0);
   if (!picked) return null;
   const now = live?.readers.find((r) => r.code === picked.code);
+  const plateOf = (epc: string) => {
+    const p = tagPlate(vehicles, epc);
+    if (!p) return tr("plateUnknown");
+    return p.blocked ? tr("plateBlocked", { plate: p.plate }) : p.plate;
+  };
   return (
     <RfidReads
       title={t("liveTitle")}
       reads={now?.reads ?? []}
       now={live?.at ?? 0}
+      plateOf={plateOf}
       tools={
         <>
           <ReaderPick readers={readers} code={picked.code} onCode={setCode} live={now} />
@@ -49,12 +58,14 @@ export function ReadersPanel() {
   const [notice, setNotice] = useState<NoticeText>(null);
   const [setup, setSetup] = useState<RfidSetup>({ readers: [], lanes: [] });
   const [editing, setEditing] = useState<RfidReader | "new" | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const live = useRfidLive();
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
   const reload = useCallback(async () => setSetup(await rfid.setup()), []);
 
   useEffect(() => {
     rfid.setup().then(setSetup).catch(onError);
+    edge.vehicles().then(setVehicles).catch(onError); // once: a tag given meanwhile shows on reopen
   }, [onError]);
 
   async function saved(reader: RfidReader) {
@@ -75,7 +86,7 @@ export function ReadersPanel() {
         onAdd={() => setEditing("new")}
         onEdit={setEditing}
       />
-      <LiveTags readers={setup.readers} live={live} onError={onError} />
+      <LiveTags readers={setup.readers} live={live} vehicles={vehicles} onError={onError} />
       {editing && (
         <ReaderFormDialog
           reader={editing === "new" ? null : editing}

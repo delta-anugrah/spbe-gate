@@ -113,3 +113,12 @@ export const secondsAgo = (iso: string, now: number): number =>
 /** The vehicle whose active tag this is, if any. */
 export const ownerOf = (vehicles: Vehicle[], epc: string): Vehicle | undefined =>
   vehicles.find((v) => v.tags.some((t) => t.epc === epc && t.status === "ACTIVE"));
+
+/** The plate a read tag belongs to, and whether that vehicle is held at the gate; null: not registered. */
+export function tagPlate(
+  vehicles: Vehicle[],
+  epc: string,
+): { plate: string; blocked: boolean } | null {
+  const owner = ownerOf(vehicles, epc);
+  return owner ? { plate: owner.plate, blocked: owner.status === "BLOCKED" } : null;
+}

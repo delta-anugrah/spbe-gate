@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Viewer } from "@/components/viewer";
 import { type AnprCamera, laneSource } from "@/lib/anpr-cameras";
-import { platePreviewUrl } from "@/lib/api";
+import { edge, type Lane, platePreviewUrl } from "@/lib/api";
 import { call } from "@/lib/call";
 import { SECONDS } from "@/lib/format";
 import { usePoll } from "@/lib/use-poll";
@@ -68,6 +68,43 @@ function ScanStatus({ source }: { source: string }) {
   );
 }
 
+type LaneRead = { plate: string; source: "local" | "claude" };
+
+/** The last plate the lane's ANPR or Claude read, kept after the pass ends and the lane forgets it. */
+function useLastRead(snap: Lane | null): LaneRead | null {
+  const [last, setLast] = useState<LaneRead | null>(null);
+  const plate = snap?.plate;
+  const source = snap?.plate_source;
+  if (plate && source && (last?.plate !== plate || last.source !== source))
+    setLast({ plate, source });
+  return last;
+}
+
+/** The gate lane's own plate read (GET /lanes/{id}): Claude reading now, and the last plate and who read it. */
+function LaneStatus({ lane }: { lane: string }) {
+  const t = useTranslations("anprCameras");
+  const load = useCallback(() => edge.lane(lane), [lane]);
+  const [snap] = usePoll(load, SCAN_POLL_MS);
+  const last = useLastRead(snap);
+  return (
+    <>
+      {snap?.plate_claude && (
+        <p role="status" aria-live="polite">
+          <span className="tag warn">{t("laneClaude")}</span>
+        </p>
+      )}
+      {last && (
+        <p className="muted">
+          {t(last.source === "claude" ? "laneClaudeRead" : "laneLocalRead", {
+            lane,
+            plate: last.plate,
+          })}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** One camera's live view and the plates it reads while the view plays, to try the camera at the gate. */
 function LiveCamera({ camera }: { camera: AnprCamera }) {
   const t = useTranslations("anprCameras");
@@ -79,6 +116,7 @@ function LiveCamera({ camera }: { camera: AnprCamera }) {
       <Viewer src={platePreviewUrl(source)} label={camera.name} empty={t("previewEmpty")} live />
       <p className="muted">{t("previewHint")}</p>
       <ScanStatus source={source} />
+      <LaneStatus lane={camera.lane_code} />
       {capture ? (
         <CaptureView source={source} capture={capture} />
       ) : (

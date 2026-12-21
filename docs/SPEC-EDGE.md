@@ -424,7 +424,9 @@ detik) dihapus, dan baris yang filenya hilang ditandai terkirim (menyerah) denga
 Kamera plat); `face_rescan` (bool): `POST /lanes/{lane}/retry-face` diterima (kamera wajah kecil di baris kamera dengan
 "Scan ulang Face ID", bukan kamera besar). Keduanya §4.1, bawaan `false`. `plate_claude` (bool, bawaan `false`): Claude
 sedang membaca plat attempt ini (§5, cadangan Claude; topik bus `ANPR_PENDING`), plat belum ada; tablet menampilkan
-"Membaca plat lewat Claude, silakan tunggu…" di bawah Kamera plat.
+"Membaca plat lewat Claude, silakan tunggu…" di bawah Kamera plat. `plate_source` (`local` | `claude` | null, bawaan
+null): siapa yang membaca `plate`: ANPR lokal, atau Claude (`raw_text` bacaan berawalan `claude:`); null kalau diketik
+atau belum ada plat (Perangkat > Kamera ANPR menampilkannya).
 
 `typed_document`: `{type, number, code}` nomor SPA/LO yang diketik gate keeper tapi gagal dicek (`code` = kode DOC_*, mis.
 `DOC_USED`; juga dokumen yang dilepas saat dicek ulang sebelum palang), selain itu `null`. Hanya untuk tampilan: tidak pernah

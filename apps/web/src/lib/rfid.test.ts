@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { Vehicle } from "./api";
-import { ownerOf, type ReaderForm, readerInput, repeatedAntennas, secondsAgo } from "./rfid";
+import {
+  ownerOf,
+  type ReaderForm,
+  readerInput,
+  repeatedAntennas,
+  secondsAgo,
+  tagPlate,
+} from "./rfid";
 
 const FORM: ReaderForm = {
   name: " Reader gate ",
@@ -73,5 +80,15 @@ describe("RFID helpers", () => {
     ];
     expect(ownerOf(vehicles, "E2AA")?.plate).toBe("B 2 B");
     expect(ownerOf(vehicles, "E2BB")).toBeUndefined();
+  });
+
+  it("gives a read tag its vehicle's plate, says when that vehicle is blocked, null when unregistered", () => {
+    const vehicles = [
+      vehicle("B 1 A", [{ epc: "E2AA", status: "ACTIVE" }]),
+      { ...vehicle("B 2 B", [{ epc: "E2BB", status: "ACTIVE" }]), status: "BLOCKED" as const },
+    ];
+    expect(tagPlate(vehicles, "E2AA")).toEqual({ plate: "B 1 A", blocked: false });
+    expect(tagPlate(vehicles, "E2BB")).toEqual({ plate: "B 2 B", blocked: true });
+    expect(tagPlate(vehicles, "E2CC")).toBeNull();
   });
 });
