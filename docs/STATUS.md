@@ -8,7 +8,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
   Dokumen, Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR, Palang), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Kamera ANPR, Palang, Loop), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
   sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
@@ -136,7 +136,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
-  (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu.
+  (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu, dengan plat yang terbaca
+  di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera.
 - Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, ESP32 WiFi dengan loop, atau relay USB HID untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
@@ -318,6 +319,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
+- **Loop** (Developer > Perangkat, tab Loop, fitur `palang`, hanya Developer, baca saja): loop detector tiap lajur seperti yang dipakai gate
+  (Ada kendaraan / Kosong / Tidak terbaca / Tanpa loop, sejak jam berapa), dicek tiap 500 ms, plus perubahan terakhir sejak tab dibuka
+  (GET /api/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.
 - **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
   (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)", lajur lain "Palang 1", "Palang 2" menurut urutan config, tanpa kode lajur; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi") dan tombol
   Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,

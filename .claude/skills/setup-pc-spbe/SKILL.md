@@ -122,7 +122,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   inbox on http://10.42.0.1:8038/ (any method and path answered OK; kunci.sh opens 8038 to the hotspot only). If the
   board's messages never show up, check that kunci.sh ran (ufw allows 8038 from 10.42.0.0/24) and that the board
   posts to 10.42.0.1:8038, not the PC's LAN address.
-- ESP32 loop never changes on the lane: the module needs `loops: n`, each lane `loop_input` 1..n (IN and OUT of the one
+- ESP32 loop never changes on the lane (Developer > Perangkat, tab Loop shows it live): the module needs `loops: n`, each lane `loop_input` 1..n (IN and OUT of the one
   gate the same), `SPBE_RELAY_KEY` in edge.env, kunci.sh run (`ufw status` shows "esp32 loop" on 8039), and the board
   posting to http://10.42.0.1:8039/api/devices/loop (not 8010 or the LAN address); a push with a wrong key shows red on
   Lalu lintas ESP32. A truck that just passed is ignored by the gate's readers for 60 s on purpose (`TAG_REST`);
