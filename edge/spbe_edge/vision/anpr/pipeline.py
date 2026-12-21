@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from spbe_edge.config import AnprConfig
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
+from spbe_edge.vision.anpr.number_row import number_row
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 FRAME_INTERVAL_MS = 150
@@ -42,9 +43,11 @@ def read_frame(
         crop = img[max(y, 0) : y + h, max(x, 0) : x + w]
         if crop.size == 0:
             continue
-        text, conf = ocr.read(crop)
-        if conf >= cfg.min_text_conf and (plate := normalize(text)) is not None:
-            return FrameReading(plate, conf, text, box)
+        row = number_row(crop)
+        for part in (crop,) if row is None else (row, crop):  # the whole box when the row misreads
+            text, conf = ocr.read(part)
+            if conf >= cfg.min_text_conf and (plate := normalize(text)) is not None:
+                return FrameReading(plate, conf, text, box)
     return None
 
 

@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · edge · ANPR reads the plate's number row (branch fix/anpr-number-row)
+
+**1. Result**
+
+- On the Hikvision gate camera (1080p) the generic PaddleOCR text detector boxed the plate together with the bumper and a fog lamp, and a tilted two-row plate misread ("DOUTH"): 0 of 6 frames of a truck read. `edge/spbe_edge/vision/anpr/number_row.py` finds the number row inside each box (the tallest character blobs on one fitted, possibly tilted line, letters run together included), rotates it level and cuts it out; `read_frame` reads that row first and the whole box when the row misreads. The same 6 frames now read D 8783 FW (conf 0.87-0.94, about 100 ms a frame on a laptop CPU).
+- A stopgap until a trained plate detector and recognizer exist (`tools/anpr/TRAINING.md`).
+- Docs: `docs/SPEC-EDGE.md` §5, this entry.
+
+**2. Tests**
+
+| Check                                                                                   | Result                                                                                                                            |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pytest tests/test_anpr_*.py tests/test_plate_capture.py tests/test_api_anpr.py` (edge) | pass: 35, synthetic plates only (SEC-9)                                                                                           |
+| `pytest -q` (edge, Windows with an fcntl shim)                                          | 908 pass, 6 fail: the known Windows-only ones (pembaruan, pasang, serah, spbe_gate_cli) and test_esp32_bridge, which passes alone |
+| `ruff check .`, `ruff format --check .` (edge)                                          | pass                                                                                                                              |
+| `mypy .` (edge)                                                                         | pass apart from 3 Windows-only errors (fcntl ioctl, os O_NOFOLLOW, os geteuid)                                                    |
+| 6 real frames of one truck through `read_frame`                                         | 6/6 D 8783 FW; one vehicle, daylight, rain; not night (IR) or other plates                                                        |
+
+**3. Needed from you**
+
+- [ ] Pass more vehicles (day, night, a black plate) and check the plate read on tab Kamera ANPR.
+
+**4. Next**
+
+- Train the plate detector and recognizer (`tools/anpr/TRAINING.md`); label only the number row.
+
 ## 2026-12-21 · edge · Plate read on the camera's ISAPI picture (branch feat/anpr-snapshot)
 
 **1. Result**

@@ -20,7 +20,8 @@ uv run --project edge python tools/anpr/collect.py rtsp://user:pass@10.10.1.11/s
 
 ## 2. Detektor plat (YOLOX-s, 1 kelas `plate`)
 
-1. Beri label kotak plat di `frames/` (Label Studio atau CVAT, ekspor format COCO).
+1. Beri label kotak plat di `frames/` (Label Studio atau CVAT, ekspor format COCO). Kotak cukup baris
+   nomornya (`D 8783 FW`), tanpa baris masa berlaku: recognizer membaca satu baris teks.
 2. Clone https://github.com/Megvii-BaseDetection/YOLOX, buat exp `exps/plate_s.py` dari `yolox_s.py`
    dengan `num_classes = 1`, `input_size = test_size = (640, 640)`, path dataset COCO di atas.
 3. Train dari bobot COCO `yolox_s.pth`:
