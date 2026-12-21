@@ -120,6 +120,7 @@ class AnprService:
             img, _ts = (await source.frames(1, 0))[0]
         except Exception:
             return None
+        log.info("lane %s: plate frame sent to claude", lane.id)
         self.bus.publish(lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=True))
         task = asyncio.create_task(reader.read(img))
         task.add_done_callback(

@@ -4,6 +4,7 @@ Two loopback servers in one process: the edge API (--port), agen-lokasi's hand-o
 
 import argparse
 import asyncio
+import logging
 import signal
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -72,6 +73,8 @@ def serve(port: int) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="spbe-edge", description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
+    # the app's INFO lines (claude plate reads, lane steps) reach journalctl
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     serve(parser.parse_args().port)
 
 
