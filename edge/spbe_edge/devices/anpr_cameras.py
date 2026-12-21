@@ -16,6 +16,7 @@ from spbe_edge.db.repo import anpr_setup, move_device
 from spbe_edge.devices.camera import CameraRegistry, CaptureSource
 from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.secrets import device_key, open_secret
+from spbe_edge.devices.snapshot import SnapshotSource
 
 log = logging.getLogger(__name__)
 RELOAD_S = 5.0  # how soon a change saved on the page reaches the lanes
@@ -46,11 +47,19 @@ class AnprCameras:
         self._sessions, self._key, self._cameras = sessions, device_key(face_key), cameras
         self._finder = finder
         self._by_lane: dict[str, tuple[str, CameraConfig, bool]] = {}  # code, camera, password
+        # lane -> (login, pictures): kept while the login stays, so its HTTP client lives on
+        self._snaps: dict[str, tuple[tuple[str, str, str], SnapshotSource]] = {}
         self.loaded = asyncio.Event()  # set by the first reload: for_lane follows the page now
 
     def for_lane(self, lane: LaneConfig) -> CameraConfig:
         found = self._by_lane.get(lane.id)
         return found[1] if found else lane.anpr_camera
+
+    def snapshot_for(self, lane: LaneConfig) -> SnapshotSource | None:
+        """The lane's still pictures for the plate read; None: read the stream (no page camera,
+        or no password to sign in with)."""
+        found = self._snaps.get(lane.id)
+        return found[1] if found else None
 
     async def run(self) -> None:
         """reload() every RELOAD_S, until cancelled."""
@@ -65,6 +74,7 @@ class AnprCameras:
         async with self._sessions() as s:
             rows = await anpr_setup(s)
         wanted = {lane: self._camera(cam) for lane, cam in rows}
+        await self._snapshots(rows)
         kept = {cfg.url for _, cfg, _ in wanted.values()}
         # swapped first: the plate read keeping a lane's camera open must not reopen a dropped one
         before, self._by_lane = self._by_lane, wanted
@@ -111,6 +121,22 @@ class AnprCameras:
                 continue
             out[code] = source.latest() is not None  # RTSP has no idle_s: reading opens nothing
         return out
+
+    async def _snapshots(self, rows: list[tuple[str, AnprCamera]]) -> None:
+        old, self._snaps = self._snaps, {}
+        for lane, cam in rows:
+            if (password := self._password(cam)) is None:
+                continue
+            login = (cam.host, cam.username, password)
+            kept = old.pop(lane, None)
+            if kept is not None and kept[0] == login:
+                self._snaps[lane] = kept
+                continue
+            if kept is not None:
+                await kept[1].aclose()
+            self._snaps[lane] = (login, SnapshotSource(*login))
+        for _, snap in old.values():  # lanes that lost their camera
+            await snap.aclose()
 
     def _camera(self, cam: AnprCamera) -> tuple[str, CameraConfig, bool]:
         password = self._password(cam)

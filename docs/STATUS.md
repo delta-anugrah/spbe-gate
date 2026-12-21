@@ -137,7 +137,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22
   dan bpt v0.0.112.
 - **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
-  atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Password
+  atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Baca plat memakai foto
+  diam ISAPI resolusi penuh (port HTTP 80, login yang sama) untuk kamera yang punya password, cadangan stream RTSP bila foto
+  gagal; tampilan langsung dan frame bukti tetap stream. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu, dengan plat yang terbaca
   di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera. Tiap plat di daftar itu punya tombol **Bacakan**: platnya dieja di speaker tablet (tidak pernah speaker gate) dengan klip `eja_*` yang sama dan pengelompokan yang sama dengan edge (`apps/web/src/lib/plate-speech.ts`, fixture bersama `edge/tests/fixtures/eja-plat.json`), pada kecepatan tablet dari Setelan Gate, tidak tergantung saklar `voice_plate_spell`; satu plat sekali jalan, tekan lagi untuk berhenti.

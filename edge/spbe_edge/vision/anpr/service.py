@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
 from spbe_edge.config import CameraConfig, LaneConfig, Settings
+from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.topics import ANPR, STATE, AnprRead
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
@@ -33,6 +34,8 @@ class AnprService:
     clock: Clock
     camera_for: Callable[[LaneConfig], CameraConfig] = lambda lane: lane.anpr_camera
     cameras_ready: asyncio.Event | None = None  # set once camera_for follows the page's DB rows
+    # the camera's full-resolution still pictures, read before the stream; None: the stream only
+    snapshot_for: Callable[[LaneConfig], FrameSource | None] = lambda lane: None
 
     async def run(self) -> None:
         """Read every lane's plate as its vehicles come, until cancelled."""
@@ -73,13 +76,18 @@ class AnprService:
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(self.cfg.timeouts.identify_s):
                 while True:
-                    camera = self.cameras.get(self.camera_for(lane))
+                    snap = self.snapshot_for(lane)
+                    camera = snap or self.cameras.get(self.camera_for(lane))
                     try:
                         r = await read_plate(camera, self.detector, self.ocr, self.cfg.anpr)
                     except Exception:  # a camera away: try again, logged once per pass
                         if not failed:
                             log.exception("plate read failed on lane %s", lane.id)
                         failed, r = True, None
+                        if snap is not None:  # no picture: the stream still reads the plate
+                            stream = self.cameras.get(self.camera_for(lane))
+                            with contextlib.suppress(Exception):
+                                r = await read_plate(stream, self.detector, self.ocr, self.cfg.anpr)
                     if r is not None:
                         read = AnprRead(
                             ts=self.clock.now(),

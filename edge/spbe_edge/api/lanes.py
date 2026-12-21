@@ -89,6 +89,7 @@ def start_lanes(svc: Services) -> None:
             svc.clock,
             svc.anpr_cameras.for_lane,
             svc.anpr_cameras.loaded,  # opens each lane's plate camera once the page's rows are in
+            svc.anpr_cameras.snapshot_for,  # full-resolution pictures first, the stream if none
         )
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:

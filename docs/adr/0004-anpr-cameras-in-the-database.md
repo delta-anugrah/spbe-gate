@@ -25,9 +25,11 @@ The password goes from the page to the web server's route `PUT /api/anpr-cameras
 - A PC SPBE whose `FACE_TEMPLATE_KEY` changes must have its camera passwords set again; the edge logs which camera's password no longer opens.
 - The edge keeps working offline from the centre: the cameras are in its own database.
 - The status endpoint opens each enabled camera's stream, which then stays open; since 2026-12-17 the plate read opens every lane's stream at startup anyway.
+- Since 2026-12-21 the plate read fetches a still picture over ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`, HTTP port 80; without the size the camera answered 640x360, HTTP digest with the same login) for every table camera that has a password, and falls back to the RTSP stream when the fetch fails; the live view and evidence frames keep the stream. The camera's port 80 must be reachable from the PC SPBE; it is fixed at 80 until `anpr_cameras` gets a column.
 
 ## Enforced by
 
-- `edge/tests/test_anpr_cameras.py`: the edge uses what the table holds, follows its changes and closes the old stream.
+- `edge/tests/test_anpr_cameras.py`: the edge uses what the table holds, follows its changes and closes the old stream; a camera with a password gives its lane the picture source.
+- `edge/tests/test_snapshot.py` and `edge/tests/test_anpr_service.py`: pictures signed in by digest, and the fallback to the stream.
 - `edge/tests/test_api_anpr_cameras.py` and `edge/tests/test_device_secrets.py`: the password is sealed, bound to its row, never sent back.
 - `apps/web/src/server/anpr-cameras.int.test.ts` and `apps/web/src/server/access.test.ts`: only a Developer sets cameras and their passwords.

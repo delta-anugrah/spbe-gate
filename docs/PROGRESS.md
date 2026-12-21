@@ -55,6 +55,34 @@ Newest first. Every entry follows this format:
 
 - Train the plate detector and recognizer (`tools/anpr/TRAINING.md`); label only the number row.
 
+## 2026-12-21 · edge · Plate read on the camera's ISAPI picture (branch feat/anpr-snapshot)
+
+**1. Result**
+
+- The plate read takes full-resolution JPEGs from the Hikvision camera (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`, HTTP digest with the Kamera ANPR login; without the size it answered 640x360) instead of RTSP frames, for every table camera with a password (`edge/spbe_edge/devices/snapshot.py`, `AnprCameras.snapshot_for`). The stream on pc-spbe-01 looked smeared next to the vendor software.
+- A failed picture falls back to the stream in the same read; the live view and evidence frames stay on the stream.
+- Docs: SPEC-EDGE (Kamera ANPR, Pipeline), STATUS, ADR 0004, TODO T-88, skill setup-pc-spbe.
+
+**2. Tests**
+
+| Check                                             | Result                  |
+| ------------------------------------------------- | ----------------------- |
+| `cd edge && uv run ruff check . && uv run mypy .` | pass                    |
+| `cd edge && uv run pytest -q`                     | pass: 904, 11 skipped   |
+| A real Hikvision camera's ISAPI picture           | not run: no camera here |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01, confirm the camera answers the ISAPI picture URL with the page login (T-88).
+
+**4. Next**
+
+- Compare the current OCR with fast-alpr on pictures from pc-spbe-01.
+
+**Decisions**
+
+- HTTP port fixed at 80 (shortcut): add an `http_port` column when a camera uses another.
+
 ## 2026-12-21 · edge, deploy · Gate CCTV photo per pass (PR #125, branch feat/foto-gate)
 
 **1. Result**
