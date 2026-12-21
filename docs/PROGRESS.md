@@ -33,9 +33,9 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- When the local ANPR reads no plate in a pass, one frame of the lane's camera goes to Claude (`anpr.claude`, model `claude-sonnet-5-5`, timeout 4 s; `edge/spbe_edge/vision/anpr/claude.py`); the local reads go on and the first plate wins. Claude's answer must pass `plate_rules.normalize()`; it is published with `conf` 0.0 and `raw_text` `claude:<answer>` and logged as `claude plate read: <plate>`.
-- While Claude reads, the Gate page's plate camera says "Membaca plat lewat Claude, silakan tunggu…" (snapshot `plate_claude`, bus topic `anpr/pending`). A real call on a gate frame read `D 8783 FW` in 1.8 s.
-- Off by default; key in `SPBE_ANTHROPIC_KEY` (`/etc/spbe-gate/edge.env`, by hand), kept by `deploy/pc-spbe/install.sh` across reruns.
+- When the local ANPR reads no plate in a pass, one frame of the lane's camera goes to Claude (`anpr: claude`, model `claude-sonnet-5-5`, timeout 4 s; `edge/spbe_edge/vision/anpr/claude.py`); the local reads go on and the first plate wins. Claude's answer must pass `plate_rules.normalize()`; it is published with `conf` 0.0 and `raw_text` `claude:<answer>` and logged as `claude plate read: <plate>`.
+- While Claude reads, the Gate page's plate camera says "Membaca plat lewat Claude, silakan tunggu…" (snapshot `plate_claude`, bus topic `ANPR_PENDING`). A real call on a gate frame read `D 8783 FW` in 1.8 s.
+- Off by default; key in `SPBE_ANTHROPIC_KEY` (/etc/spbe-gate/edge.env, by hand), kept by `deploy/pc-spbe/install.sh` across reruns.
 - Docs: `docs/SPEC-EDGE.md` §4.4 and §5, `docs/DEVELOPMENT.md`, `deploy/pc-spbe/README.md`, `docs/OPEN_QUESTIONS.md` #28, `docs/TODO.md` T-90, `docs/STATUS.md`, `edge/config.example.yaml`, this entry.
 
 **2. Tests**

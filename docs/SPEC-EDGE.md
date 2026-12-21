@@ -419,7 +419,7 @@ detik) dihapus, dan baris yang filenya hilang ditandai terkirim (menyerah) denga
 `plate_reread` (bool): `POST /lanes/{lane}/reread-plate` diterima saat ini (tablet menampilkan "Baca plat lagi" di bawah
 Kamera plat); `face_rescan` (bool): `POST /lanes/{lane}/retry-face` diterima (kamera wajah kecil di baris kamera dengan
 "Scan ulang Face ID", bukan kamera besar). Keduanya §4.1, bawaan `false`. `plate_claude` (bool, bawaan `false`): Claude
-sedang membaca plat attempt ini (§5, cadangan Claude; topik bus `anpr/pending`), plat belum ada; tablet menampilkan
+sedang membaca plat attempt ini (§5, cadangan Claude; topik bus `ANPR_PENDING`), plat belum ada; tablet menampilkan
 "Membaca plat lewat Claude, silakan tunggu…" di bawah Kamera plat.
 
 `typed_document`: `{type, number, code}` nomor SPA/LO yang diketik gate keeper tapi gagal dicek (`code` = kode DOC_*, mis.
@@ -586,18 +586,18 @@ class PlateOcr(Protocol):
   pertama yang terbaca dikirim sekali untuk attempt itu; begitu attempt keluar dari IDENTIFYING, baca
   berhenti dan tidak ada yang dikirim lagi.
 - Cadangan Claude (`edge/spbe_edge/vision/anpr/claude.py`, `ClaudePlateReader`, dibuat `build_claude_reader`,
-  field `fallback` di `AnprService`; pilot saja, Abel 2026-12-21; mati bawaan, `anpr.claude.enabled`): ANPR
+  field `fallback` di `AnprService`; pilot saja, Abel 2026-12-21; mati bawaan, `anpr: claude: enabled`): ANPR
   lokal kadang tidak pernah membaca plat walau gambarnya jelas. Begitu baca lokal gagal sekali selama
   attempt IDENTIFYING, edge mengirim satu frame kamera ANPR lajur itu langsung dari PC SPBE ke Anthropic
-  Messages API (httpx biasa, model `anpr.claude.model`, bawaan `claude-sonnet-5-5`, timeout
-  `anpr.claude.timeout_s` 4 s). Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
+  Messages API (httpx biasa, model `anpr: claude: model`, bawaan `claude-sonnet-5-5`, timeout
+  `anpr: claude: timeout_s` 4 s). Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
   telepon, nomor lambung dan baris masa berlaku diabaikan; jawaban `NONE` bila tidak terbaca. Jawaban harus
   lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Baca lokal tetap
   diulang; plat pertama yang lolos (lokal atau Claude) dikirim sekali di `anpr`. Bacaan dari Claude punya
   `conf` 0.0 dan `raw_text` `"claude:<jawaban>"`; log edge menulis `claude plate read: <plat>`. Tetap dibatasi
   `timeouts.identify_s`; jawaban yang terlambat dibatalkan bersama attempt-nya. Hanya baca otomatis saat
   IDENTIFYING: uji tab Kamera ANPR dan "Baca plat lagi" tidak memakai Claude.
-  - Kunci API di env var `anpr.claude.key_env` (bawaan `SPBE_ANTHROPIC_KEY`, di `/etc/spbe-gate/edge.env`,
+  - Kunci API di env var `anpr: claude: key_env` (bawaan `SPBE_ANTHROPIC_KEY`, di /etc/spbe-gate/edge.env,
     diisi tangan seperti `SPBE_RELAY_KEY`), tidak pernah di YAML atau log. `enabled: true` tanpa kunci:
     peringatan saat start, tanpa cadangan. Pakai kunci workspace Anthropic khusus dengan batas belanja.
   - Batasan: butuh internet (offline gate jalan seperti sebelumnya: tag yang memutuskan, flag `ANPR_MISS`);
