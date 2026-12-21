@@ -344,3 +344,12 @@ async def test_a_shared_portal_stays_up_while_the_other_lane_still_uses_it() -> 
         assert await done(a.close()) is False
         assert "OUT-1" in alerts.get_nowait().message
         assert await done(b.close()) is True
+
+
+async def test_the_loop_view_shows_the_published_loop_and_when(gate: Gate) -> None:
+    assert gate.io.loop_view() == (True, None, False, None)  # nothing read yet
+    running = asyncio.create_task(gate.io.run())
+    gate.vehicle(on_loop=True)
+    await gate.clock.advance(0.05)
+    running.cancel()
+    assert gate.io.loop_view() == (True, True, False, T0)

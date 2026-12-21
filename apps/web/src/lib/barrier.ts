@@ -13,6 +13,17 @@ export type BarrierRelay = {
   relays: string | null; // esp32_http: relays 1-4 as it just answered, "1000" = relay 1 on
 };
 
+/** One lane's loop detector on the Perangkat page's tab Loop (edge GET /io/loops). */
+export type LoopView = {
+  lane: string;
+  module: string;
+  loop_input: number;
+  sensor: boolean; // false: no loop detector wired, the tablet's Tiba/Selesai is the loop
+  state: "occupied" | "clear" | null; // as the gate uses it; null: not read yet
+  unreadable: boolean; // the module's last loop read failed
+  since: string | null; // UTC ISO, when the state last changed
+};
+
 /** The developer's bridge to the ESP32 relay from the tablet or a laptop (edge devices/esp32_bridge.py). */
 export type Esp32Access = {
   available: boolean; // an ESP32 relay is in the edge config
@@ -73,6 +84,7 @@ export type BarrierMove = "open" | "close";
 
 export const barrier = {
   list: () => call<BarrierRelay[]>("/io/barriers"),
+  loops: () => call<LoopView[]>("/io/loops"),
   move: (lane: string, move: BarrierMove, which: BarrierChoice = "both") =>
     call<void>(`/io/barriers/${encodeURIComponent(lane)}/${move}?which=${which}`, {
       method: "POST",

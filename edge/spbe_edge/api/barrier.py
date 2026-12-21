@@ -58,6 +58,38 @@ async def barriers(svc: Svc) -> list[BarrierRelay]:
     return out
 
 
+class LoopView(BaseModel):
+    lane: str
+    module: str
+    loop_input: int
+    sensor: bool  # the lane reads a loop detector; False: the tablet's Tiba/Selesai is its loop
+    state: Literal["occupied", "clear"] | None  # as the gate uses it, debounced; None: unread
+    unreadable: bool  # the module's last loop read failed
+    since: datetime | None  # UTC, when the state last changed
+
+
+@router.get("/io/loops")
+async def loops(svc: Svc) -> list[LoopView]:
+    """Perangkat's tab Loop: each lane's loop detector as the gate sees it, read only."""
+    out = []
+    for lane in svc.cfg.lanes:
+        io = svc.lane_io.get(lane.id)
+        watched, occupied, unreadable, since = io.loop_view() if io else (False, None, False, None)
+        state = None if occupied is None else ("occupied" if occupied else "clear")
+        out.append(
+            LoopView(
+                lane=lane.id,
+                module=lane.io.module,
+                loop_input=lane.io.loop_input,
+                sensor=watched,
+                state=state if watched else None,
+                unreadable=unreadable and watched,
+                since=since if watched else None,
+            )
+        )
+    return out
+
+
 @router.post("/io/barriers/{lane_id}/open", status_code=status.HTTP_204_NO_CONTENT)
 async def open_barrier(
     lane_id: str,

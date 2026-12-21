@@ -62,6 +62,7 @@ class LaneIo:
         self._watch_loop = watch_loop
         self._bus, self._clock = bus, clock
         self._occupied: bool | None = None  # the loop as last published; None before a read
+        self._loop_at: datetime | None = None  # when it was last published
         self._barrier = "closed"
         self._unreadable = False  # the last read of the loop failed
         self._holds = False  # this lane raised the barriers and has not let them go yet
@@ -70,6 +71,10 @@ class LaneIo:
     @property
     def lane(self) -> LaneConfig:
         return self._lane
+
+    def loop_view(self) -> tuple[bool, bool | None, bool, datetime | None]:
+        """For the Perangkat page's tab Loop: (watched, occupied, unreadable, since)."""
+        return self._watch_loop, self._occupied, self._unreadable, self._loop_at
 
     async def run(self) -> None:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""
@@ -174,7 +179,7 @@ class LaneIo:
             await self._clock.sleep(POLL_S)
 
     def _loop_is(self, occupied: bool, now: datetime) -> None:
-        self._occupied = occupied
+        self._occupied, self._loop_at = occupied, now
         state: Literal["occupied", "clear"] = "occupied" if occupied else "clear"
         self._bus.publish(self._lane.id, LOOP, LoopState(ts=now, state=state))
         if not occupied and self._barrier == "open":

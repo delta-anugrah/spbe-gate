@@ -157,7 +157,7 @@ export const FEATURES: readonly Feature[] = [
     write: [/^\/api\/vehicles\/[^/]+\/tag$/, /^\/api\/rfid-tags\/cloud$/],
     developerOnly: true, // the cloud keys a truck by its tag: only our team registers one
   },
-  // Perangkat: tab Reader RFID and tab Kamera ANPR
+  // Perangkat: tab Reader RFID, Kamera ANPR, Palang and Loop (palang's)
   {
     code: "reader-rfid",
     menu: PERANGKAT,
@@ -171,17 +171,22 @@ export const FEATURES: readonly Feature[] = [
     menu: PERANGKAT,
     pages: [PERANGKAT],
     // the live view and the edge's status; a password goes through the web app, which audits it
-    read: [/^\/api\/anpr-cameras$/, /^\/api\/anpr\/cameras$/, /^\/api\/anpr\/preview\.mjpg$/],
+    read: [
+      /^\/api\/anpr-cameras$/,
+      /^\/api\/anpr\/cameras$/,
+      /^\/api\/anpr\/preview\.mjpg$/,
+      /^\/api\/anpr\/capture(\.jpg)?$/, // the plates the live view reads, to try the camera
+    ],
     write: [/^\/api\/anpr-cameras(\/[^/]+(\/password)?)?$/],
     developerOnly: true,
   },
   {
-    // tab Palang: each lane's barrier relays, and one click of a raise or lower relay to try it (no truck check)
+    // tab Palang and tab Loop: each lane's barrier relays and loop, and one click of a raise or lower relay to try it (no truck check)
     code: "palang",
     menu: PERANGKAT,
     pages: [PERANGKAT],
     // and the ESP32 bridge: the tablet or a laptop reaches the relay board through the PC for a while
-    read: [/^\/api\/io\/barriers$/, /^\/api\/io\/esp32-(?:access|traffic)$/],
+    read: [/^\/api\/io\/(?:barriers|loops)$/, /^\/api\/io\/esp32-(?:access|traffic)$/],
     write: [
       /^\/api\/io\/barriers\/[^/]+\/(?:open|close|relays)$/,
       /^\/api\/io\/esp32-access$/,
