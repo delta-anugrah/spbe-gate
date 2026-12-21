@@ -110,3 +110,41 @@ async def test_a_camera_on_a_deleted_lane_is_left_out(db: Sessions, face_key: by
     await cams.reload()
 
     assert cams.status() == [] and cams.for_lane(LANE_IN) == LANE_IN.anpr_camera
+
+
+async def test_a_camera_with_a_password_gives_the_lane_its_pictures_kept_across_reloads(
+    db: Sessions, face_key: bytes
+) -> None:
+    row = await add_camera(db, face_key)
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+    snap = cams.snapshot_for(LANE_IN)
+    await cams.reload()
+    kept = cams.snapshot_for(LANE_IN)
+    async with db() as s:
+        await s.execute(
+            update(m.AnprCamera).where(m.AnprCamera.id == row).values(host="10.43.0.11")
+        )
+        await s.commit()
+    await cams.reload()
+    moved = cams.snapshot_for(LANE_IN)
+
+    assert snap is not None and kept is snap
+    assert (
+        snap.url
+        == "http://192.168.1.64:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080"
+    )
+    assert moved is not None and moved is not snap and "10.43.0.11" in moved.url
+    assert cams.snapshot_for(LANE_OUT) is None
+
+
+async def test_a_camera_without_a_password_is_read_off_the_stream(
+    db: Sessions, face_key: bytes
+) -> None:
+    await add_camera(db, face_key, password=None)
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+
+    assert cams.snapshot_for(LANE_IN) is None
