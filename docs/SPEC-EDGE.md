@@ -605,7 +605,7 @@ class PlateOcr(Protocol):
   Messages API (httpx biasa, model `anpr: claude: model`, bawaan `claude-sonnet-5-5`, timeout
   `anpr: claude: timeout_s` 4 s). Tanpa plat (truk belum terlihat, buram, `NONE`, gagal atau timeout):
   frame baru dikirim lagi setelah `anpr: claude: retry_gap_s` (0.5 s), paling banyak `anpr: claude: max_tries`
-  (3) kali per attempt; `anpr/pending` tetap true selama rangkaian itu. Log edge per percobaan:
+  (3) kali per attempt; `ANPR_PENDING` tetap true selama rangkaian itu. Log edge per percobaan:
   `claude try n/N on lane <lajur>: <plat | no plate>`. Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
   telepon, nomor lambung dan baris masa berlaku diabaikan; jawaban `NONE` bila tidak terbaca. Jawaban harus
   lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Baca lokal tetap

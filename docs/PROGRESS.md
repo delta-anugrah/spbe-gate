@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- A no-plate, failed or timed-out Claude read is tried again on a fresh frame, up to `anpr.claude.max_tries` (3), `retry_gap_s` (0.5 s) apart, within `timeouts.identify_s`; `anpr/pending` stays true for the series. Before, one frame per pass. Docs: `docs/SPEC-EDGE.md` §1 config and §5, this entry.
+- A no-plate, failed or timed-out Claude read is tried again on a fresh frame, up to `anpr.claude.max_tries` (3), `retry_gap_s` (0.5 s) apart, within `timeouts.identify_s`; `ANPR_PENDING` stays true for the series. Before, one frame per pass. Docs: `docs/SPEC-EDGE.md` §1 config and §5, this entry.
 
 **2. Tests**
 
