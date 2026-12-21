@@ -1,0 +1,84 @@
+# MediaMTX on a PC SPBE: serves the gate camera to the cloud relay over the tailnet (spec
+# docs/superpowers/specs/2026-12-20-gate-cctv-live-design.md). Copied into the spbe-gate installer.
+# Pinned: MediaMTX v1.22.1. SHA-256 (release checksums.sha256):
+#   linux_amd64  654fefeaefacec7af6b439ab918cddef24189111a50a6df23ee29aa0c0c31d13  mediamtx_v1.22.1_linux_amd64.tar.gz
+#   darwin_arm64 eb73011e3fc8ad2e709bf962e7101417cfcf700d465125d55686bbe6a50e85ce  mediamtx_v1.22.1_darwin_arm64.tar.gz (local test)
+# Every key below is checked against that release's own mediamtx.yml; a new version needs the same check again.
+#
+# Variables:
+#   kamera_url       rtsp://<user>:<pass>@<camera IP>:554/Streaming/Channels/102 (read from the installer's 0600 file)
+#   listen_ip        the PC's tailnet IPv4 address (the only listener)
+#   relay_user       the relay's read user
+#   relay_ip         the cloud relay's tailnet IPv4 address (the only address that user is accepted from)
+#   relay_pass_hash  its password as MediaMTX's hash, "argon2:$argon2id$v=19$m=...,t=...,p=...$<salt>$<hash>"
+#   transcode        true: the camera sends HEVC, ffmpeg makes H.264 on demand; false: the camera's stream as is
+# The file holds the camera's credentials: install it 0600, owned by the MediaMTX user. MediaMTX pulls the camera
+# itself, so the credentials never reach a command line (`ps`); ffmpeg reads the PC's own path without them.
+
+logLevel: info
+logDestinations: [stdout]
+
+authMethod: internal
+authInternalUsers:
+  # the cloud relay: read the gate stream, nothing else
+  - user: {{ relay_user | to_json }}
+    pass: {{ relay_pass_hash | to_json }}
+    ips: [{{ relay_ip | to_json }}]
+    permissions:
+      - action: read
+        path: gate
+{% if transcode %}
+  # the transcode on this PC (its connections come from listen_ip itself): read the raw camera, publish the gate stream
+  - user: any
+    pass:
+    ips: [{{ listen_ip | to_json }}]
+    permissions:
+      - action: read
+        path: kamera
+      - action: publish
+        path: gate
+{% endif %}
+
+# Every listener off except RTSP over TCP on the tailnet address.
+api: false
+metrics: false
+pprof: false
+playback: false
+rtmp: false
+hls: false
+webrtc: false
+srt: false
+moq: false
+
+rtsp: true
+rtspTransports: [tcp]
+rtspEncryption: "no"
+rtspAddress: {{ (listen_ip ~ ":8554") | to_json }}
+rtspAuthMethods: [basic]
+
+# sourceOnDemand per pulled path: v1.22.1 refuses it on a publisher path ("'sourceOnDemand' is useless")
+pathDefaults:
+  sourceOnDemandStartTimeout: 10s
+  sourceOnDemandCloseAfter: 10s
+  rtspTransport: tcp
+  record: false
+  overridePublisher: false
+
+# Only these paths exist (no all_others).
+paths:
+{% if transcode %}
+  kamera:
+    source: {{ kamera_url | to_json }}
+    sourceOnDemand: yes
+  gate:
+    source: publisher
+    # H.264 baseline 768x432, 10 fps, an IDR every 2 s, no audio; $RTSP_PORT and $MTX_PATH are set by MediaMTX
+    runOnDemand: {{ ("ffmpeg -nostdin -loglevel error -rtsp_transport tcp -i rtsp://" ~ listen_ip ~ ":$RTSP_PORT/kamera -an -vf scale=768:432,fps=10 -c:v libx264 -profile:v baseline -preset veryfast -tune zerolatency -pix_fmt yuv420p -g 20 -keyint_min 20 -sc_threshold 0 -f rtsp -rtsp_transport tcp rtsp://" ~ listen_ip ~ ":$RTSP_PORT/$MTX_PATH") | to_json }}
+    runOnDemandRestart: yes
+    runOnDemandStartTimeout: 15s
+    runOnDemandCloseAfter: 10s
+{% else %}
+  gate:
+    source: {{ kamera_url | to_json }}
+    sourceOnDemand: yes
+{% endif %}

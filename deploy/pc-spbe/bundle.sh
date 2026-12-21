@@ -28,6 +28,8 @@ if [[ "$KELUAR" == *.tar.gz ]] && [[ "$TAG" =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0
   AGEN_TAG="$(git -C "$AGEN_REPO" describe --tags --exact-match origin/main 2>/dev/null || true)"
   [[ "$AGEN_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "agen-lokasi origin/main belum punya tag vX.Y.Z: rilis butuh versi agen." >&2; exit 1; }
 fi
+SHA=(sha256sum)
+command -v sha256sum >/dev/null || SHA=(shasum -a 256)
 KERJA="$(mktemp -d)"
 trap 'rm -rf "$KERJA"' EXIT
 B="$KERJA/$NAMA"
@@ -38,11 +40,22 @@ git -C "$AGEN_REPO" archive origin/main | tar -x -C "$B/agen-lokasi"
 # COPYFILE_DISABLE: no `._*` metadata files from a Mac (one beside a model broke onnxruntime)
 COPYFILE_DISABLE=1 tar -C "$REPO/edge" --exclude='._*' --exclude='*.part' -cf - models | tar -C "$B/spbe-gate/edge" -xf -
 printf '%s\n' "$VERSI_SG" > "$B/spbe-gate/.versi"
+# gate CCTV MediaMTX pinned in cctv/mediamtx.versi, for PC_ARCH (amd64; arm64 for an ARM test VM), cached on this machine
+MTX_PLAT="linux_${PC_ARCH:-amd64}"
+read -r MTX_VERSI MTX_SHA < <(awk -v p="$MTX_PLAT" '$2 == p { print $1, $3 }' "$REPO/deploy/pc-spbe/cctv/mediamtx.versi") || true
+[ -n "${MTX_SHA:-}" ] || { echo "MediaMTX untuk $MTX_PLAT tidak ada di cctv/mediamtx.versi." >&2; exit 1; }
+MTX_TAR="mediamtx_${MTX_VERSI}_${MTX_PLAT}.tar.gz"
+MTX_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/spbe-gate"
+mkdir -p "$MTX_CACHE"
+if ! echo "$MTX_SHA  $MTX_CACHE/$MTX_TAR" | "${SHA[@]}" -c --quiet - 2>/dev/null; then
+  curl -fsSL -o "$MTX_CACHE/$MTX_TAR.part" "https://github.com/bluenviron/mediamtx/releases/download/$MTX_VERSI/$MTX_TAR"
+  echo "$MTX_SHA  $MTX_CACHE/$MTX_TAR.part" | "${SHA[@]}" -c --quiet - || { echo "Checksum MediaMTX tidak cocok." >&2; exit 1; }
+  mv "$MTX_CACHE/$MTX_TAR.part" "$MTX_CACHE/$MTX_TAR"
+fi
+cp "$MTX_CACHE/$MTX_TAR" "$B/spbe-gate/deploy/pc-spbe/cctv/$MTX_TAR"
 cp "$B/spbe-gate/deploy/pc-spbe/pasang.sh" "$B/pasang.sh"
 printf 'spbe_gate=%s\nagen_lokasi=%s\ndibuat=%s\n' "$VERSI_SG" "$VERSI_AGEN" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$B/VERSI"
 
-SHA=(sha256sum)
-command -v sha256sum >/dev/null || SHA=(shasum -a 256)
 (cd "$B" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 "${SHA[@]}" > "$KERJA/SHA256SUMS")
 mv "$KERJA/SHA256SUMS" "$B/SHA256SUMS"
 
