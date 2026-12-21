@@ -17,7 +17,7 @@ from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, AnprPending, AnprRead
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
-from spbe_edge.vision.anpr.claude import ClaudePlateReader
+from spbe_edge.vision.anpr.claude import PlateFallback
 from spbe_edge.vision.anpr.pipeline import read_plate
 from spbe_edge.vision.anpr.plate_rules import Plate
 
@@ -38,7 +38,7 @@ class AnprService:
     cameras_ready: asyncio.Event | None = None  # set once camera_for follows the page's DB rows
     # the camera's full-resolution still pictures, read before the stream; None: the stream only
     snapshot_for: Callable[[LaneConfig], FrameSource | None] = lambda lane: None
-    fallback: ClaudePlateReader | None = None  # asked once per pass after a failed local read
+    fallback: PlateFallback | None = None  # asked once per pass after a failed local read
 
     async def run(self) -> None:
         """Read every lane's plate as its vehicles come, until cancelled."""
@@ -111,7 +111,7 @@ class AnprService:
                 claude.cancel()
 
     async def _ask_claude(
-        self, lane: LaneConfig, attempt_id: uuid.UUID, reader: ClaudePlateReader
+        self, lane: LaneConfig, attempt_id: uuid.UUID, reader: PlateFallback
     ) -> asyncio.Task[tuple[Plate, str] | None] | None:
         """One frame of the lane's camera to Claude, in the background; None without a frame.
         The lane shows "pending" until the call ends, answered, failed or cancelled."""

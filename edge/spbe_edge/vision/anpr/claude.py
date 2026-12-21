@@ -6,6 +6,7 @@ import base64
 import logging
 import os
 from dataclasses import dataclass
+from typing import Protocol
 
 import cv2
 import httpx
@@ -27,6 +28,10 @@ PROMPT = (
     "Answer with the plate characters only. If no plate is visible or any character is unclear, "
     "answer NONE. Do not guess."
 )
+
+
+class PlateFallback(Protocol):
+    async def read(self, img: Image) -> tuple[Plate, str] | None: ...
 
 
 @dataclass(frozen=True)

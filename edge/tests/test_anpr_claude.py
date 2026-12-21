@@ -2,6 +2,7 @@
 an answer that is not an Indonesian plate is dropped, and no failure ever raises."""
 
 import json
+from collections.abc import Callable
 
 import httpx
 import numpy as np
@@ -17,7 +18,7 @@ def _answer(text: str) -> httpx.Response:
     return httpx.Response(200, json={"content": [{"type": "text", "text": text}]})
 
 
-def _reader(handler) -> ClaudePlateReader:
+def _reader(handler: Callable[[httpx.Request], httpx.Response]) -> ClaudePlateReader:
     return ClaudePlateReader(
         key="sk-test", model="claude-test", timeout_s=1.0, transport=httpx.MockTransport(handler)
     )
