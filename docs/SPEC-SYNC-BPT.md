@@ -44,6 +44,14 @@ order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `d
   range: a bigserial is taken at insert and committed later.
 - One-off fill of existing rows (`outbox_isi_awal()`), in order: `companies`, `vehicles`, `documents`, `visits`,
   `overrides`.
+- Gate photos (migration 0026, `edge/spbe_edge/foto_gate.py`; bpt spec 2026-12-21-spbe-foto-gate-twin): one gate
+  CCTV frame per pass, WebP 960 px wide, kept in `gate_photos` and a file until acked; never in the outbox and never
+  posted by the edge. Same bearer: `GET /v1/outbox/photos?limit=1..500` (default 50) -> `{"photos": [{"photo_id",
+"visit_id", "jenis", "sha256", "size"}]}`, unsent only, oldest first; `visit_id` is the visit's `data.id`, `jenis`
+  `masuk` or `keluar`, `sha256` 64 lowercase hex of the bytes. `GET /v1/outbox/photos/{photo_id}` -> the bytes,
+  `image/webp` (404 `PHOTO_NOT_FOUND`: unknown, acked or file gone). `POST /v1/outbox/photo-acks {"photo_ids": [...]}`
+  (1..500) -> `{"acknowledged": n}`, sets `sent_at = now()` and deletes the file, idempotent. The agent posts each
+  photo to bpt `spbe.unggah_foto` once its visit's event was acked and acks it on `ok`, `sudah` or `tolak`.
 
 kind -> jenis: `visits` `visit`, `overrides` `override`, `vehicles` `kendaraan`, `companies` `perusahaan`,
 `documents` `dokumen` (before 0004 also `transactions` `transaksi`, `unloading_params` `bongkar`, `qc_samplings`

@@ -93,6 +93,11 @@ evidence: # foto bukti per lintasan (T-66)
   retention_days: 90
   max_width: 640
   quality: 70 # 30-95
+
+cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_dir null = mati
+  url: "" # installer: SPBE_CCTV__URL (main stream kamera, berisi kodenya); tidak pernah di-log
+  timeout_s: 4
+  foto_dir: null # installer: /var/lib/spbe-gate/data/foto-gate
   match_threshold: 0.363 # cosine, tuning di lapangan
   live_threshold: 0.80
   window_frames: 7
@@ -377,6 +382,14 @@ Satu event (bus atau tablet) = satu transaksi DB: barisnya, gate_events-nya dan 
 baru menerima hasilnya (snapshot, alert, face/request, barrier/cmd) setelah commit. Outbox: lihat §8 (hanya lima
 tabel kontrak sejak migrasi 0004, kind = nama tabel, payload = `data` kontrak).
 Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya dibuat saat OPENING di lane IN.
+
+Foto CCTV gate (`edge/spbe_edge/foto_gate.py`, migrasi 0026): saat palang dibuka di lane IN (visit dibuat,
+`jenis` `masuk`) dan di lane OUT (visit ditutup, `keluar`), setelah commit dan sesudah `barrier/cmd` dikirim, edge
+memulai satu tugas latar: satu frame dari `cctv.url` (OpenCV di dalam proses, url berisi sandi kamera jadi tidak
+pernah masuk command line atau log), WebP lebar 960 px kualitas 70, file `<photo_id>.webp` di `cctv.foto_dir` dan baris
+`gate_photos` (`photo_id`, `visit_id` = `visits.id` = `data.id` kunjungan di kontrak, `jenis`, `sha256`, `path`,
+`size`, `created_at`, `sent_at`). Tidak ada frame dalam `cctv.timeout_s`, kamera mati, disk penuh: di-log, tanpa
+baris, lintasan jalan terus. agen-lokasi mengambilnya lewat serah (§8) dan mengunggah ke bpt `spbe.unggah_foto`.
 
 ### 4.4 Snapshot state (bus `state` + WS tablet)
 
@@ -718,8 +731,8 @@ Semua POST tablet idempotent via header `Idempotency-Key`.
 
 **Outbox API /v1/outbox (app terpisah, bukan bagian /api):** satu proses `spbe-edge` menjalankan dua server uvicorn: API edge
 (`--port`, di belakang proxy web) dan serah di `127.0.0.1:{serah.port}` (8471), yang tidak pernah lewat proxy /api;
-port yang sama dengan `--port` ditolak saat start. `GET /v1/outbox/events?limit=1..500`, `POST /v1/outbox/acks`
-dan `POST /v1/outbox/resends` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503.
+port yang sama dengan `--port` ditolak saat start. `GET /v1/outbox/events?limit=1..500`, `POST /v1/outbox/acks`,
+`POST /v1/outbox/resends`, dan foto gate `GET /v1/outbox/photos`, `GET /v1/outbox/photos/{photo_id}`, `POST /v1/outbox/photo-acks` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503 (dan 404 untuk foto yang tidak ada).
 
 ---
 
@@ -743,6 +756,12 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   itu; CHECK `ck_outbox_unsent_kind` (0008) menolak baris belum terkirim di luar daftar saat ditulis; bila tetap ada, `events` menjawab 503 `OUTBOX_KIND`. Token dari file 0600
   (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
   = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (docs/DEVELOPMENT.md).
+- **Foto gate** (bearer yang sama, tabel `gate_photos`, §4.3): `GET /v1/outbox/photos?limit=1..500` (bawaan 50) jawab
+  `{"photos": [{photo_id, visit_id, jenis, sha256, size}]}`, hanya yang belum di-ack, urut `created_at`;
+  `GET /v1/outbox/photos/{photo_id}` jawab byte `image/webp` (404 `PHOTO_NOT_FOUND` bila tidak ada, sudah di-ack atau
+  filenya hilang); `POST /v1/outbox/photo-acks {"photo_ids": [...]}` (1..500) jawab `{"acknowledged": n}`,
+  `sent_at = now()` lalu filenya dihapus, idempoten. Agen mengunggah tiap foto ke bpt `spbe.unggah_foto` setelah event
+  kunjungannya di-ack, dan meng-ack-nya saat cloud menjawab `ok`, `sudah` atau `tolak`.
 - **Downlink** (bearer yang sama, maks 2 MB, tanpa baris outbox): `POST /v1/inbox/documents` (SPA/LO dari cloud) dan
   `POST /v1/inbox/master` (perusahaan, kendaraan, awak, tag RFID buatan MOR di cloud; `edge/spbe_edge/sync/inbox_master.py`). Satu
   baris master salah = 422 `INBOX_ROW` untuk seluruh halaman. Baris cloud yang membawa kode, plat atau EPC milik baris

@@ -1,20 +1,23 @@
 """The outbox API (`/v1/outbox`) for agen-lokasi, which posts the events to the bpt cloud
 (SPEC-SYNC-BPT): `GET events`, `POST acks`, `POST resends`. Rows go out as stored: `kind` is the
-table name, `payload` the contract data.
+table name, `payload` the contract data. The gate CCTV photos (foto_gate.py) beside them:
+`GET photos`, `GET photos/{photo_id}` (the WebP), `POST photo-acks`.
 
 Served on its own loopback port, never under the web's `/api` proxy: only a process on this PC can
 reach it, and it still needs the bearer token. The agent never touches PostgreSQL. Rows are marked
 by event_id, never by a seq range: a seq is taken at insert but committed later, so a row with a
 lower seq can appear after higher ones were already handed over."""
 
+import asyncio
 import hmac
 import os
 import re
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -27,6 +30,7 @@ from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
 # Edge table names (agent maps them to jenis); five since 0004, bpt contract v1 section 11.
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
 MAX_BATCH = 500
+MAX_PHOTOS = 50  # a page of gate photos; agen-lokasi posts each one on its own
 MAX_INBOX_BYTES = 2 * 1024 * 1024
 _HEX64 = re.compile(rb"[0-9a-f]{64}")
 _BEARER = re.compile(r"Bearer ([0-9a-f]{64})")
@@ -36,8 +40,17 @@ class Tandai(BaseModel):
     event_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BATCH)
 
 
+class TandaiFoto(BaseModel):
+    photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BATCH)
+
+
 def _refuse(status: int, reason: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"reason": reason})
+
+
+def _delete(paths: list[str]) -> None:
+    for p in paths:
+        Path(p).unlink(missing_ok=True)
 
 
 def _read_token(path: str | None) -> bytes:
@@ -118,6 +131,61 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
             await s.execute(select(func.outbox_isi_awal()))
             n = await s.scalar(select(func.count()).where(m.Outbox.seq > (before or 0)))
             return {"queued": n or 0}
+
+    @router.get("/photos")
+    async def photos(
+        limit: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_PHOTOS,
+    ) -> dict[str, list[dict[str, Any]]]:
+        """The gate photos not yet acked, oldest first (foto_gate.py)."""
+        async with sessions() as s:
+            rows = await s.scalars(
+                select(m.GatePhoto)
+                .where(m.GatePhoto.sent_at.is_(None))
+                .order_by(m.GatePhoto.created_at, m.GatePhoto.photo_id)
+                .limit(limit)
+            )
+            return {
+                "photos": [
+                    {
+                        "photo_id": str(r.photo_id),
+                        "visit_id": str(r.visit_id),
+                        "jenis": r.jenis,
+                        "sha256": r.sha256,
+                        "size": r.size,
+                    }
+                    for r in rows
+                ]
+            }
+
+    @router.get("/photos/{photo_id}")
+    async def photo(photo_id: uuid.UUID) -> Response:
+        async with sessions() as s:
+            path = await s.scalar(
+                select(m.GatePhoto.path).where(
+                    m.GatePhoto.photo_id == photo_id, m.GatePhoto.sent_at.is_(None)
+                )
+            )
+        try:
+            data = await asyncio.to_thread(Path(path).read_bytes) if path else None
+        except OSError:
+            data = None
+        if data is None:
+            raise _refuse(404, "PHOTO_NOT_FOUND")
+        return Response(data, media_type="image/webp")
+
+    @router.post("/photo-acks")
+    async def photo_acks(body: TandaiFoto) -> dict[str, int]:
+        """Marked sent, then its file deleted: the cloud holds it now."""
+        async with sessions() as s, s.begin():
+            done = await s.scalars(
+                update(m.GatePhoto)
+                .where(m.GatePhoto.sent_at.is_(None), m.GatePhoto.photo_id.in_(body.photo_ids))
+                .values(sent_at=func.now())
+                .returning(m.GatePhoto.path)
+            )
+            paths = list(done.all())
+        await asyncio.to_thread(_delete, paths)
+        return {"acknowledged": len(paths)}
 
     inbox = APIRouter(prefix="/v1/inbox", dependencies=[Depends(authorize)])
 

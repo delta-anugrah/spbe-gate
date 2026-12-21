@@ -402,7 +402,15 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
 }
 # set by hand for an esp32_http relay and its loop pushes (deploy/pc-spbe/README.md): kept across reruns
 RELAY_KEY="$(nilai "$ETC/edge.env" SPBE_RELAY_KEY)"
+cctv_url() {  # the gate CCTV's main stream for the photo per pass, from cctv.sh's root-only files; none set: empty (off)
+  local ip kode
+  ip="$(nilai /etc/spbe-cctv/setelan KAMERA_IP)"
+  kode="$(cat /etc/spbe-cctv/kamera-kode 2>/dev/null || true)"
+  if [ -n "$ip" ] && [ -n "$kode" ]; then printf 'rtsp://admin:%s@%s:554/Streaming/Channels/101' "$kode" "$ip"; fi
+}
 tulis_edge_env() {
+  local cctv
+  cctv="$(cctv_url)"
   tulis_env "$ETC/edge.env" \
     "SPBE_CONFIG=$ETC/config.yaml" \
     "SPBE_SERAH__TOKEN_FILE=$ETC/serah-token" \
@@ -410,6 +418,8 @@ tulis_edge_env() {
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
     "SPBE_EVIDENCE__DIR=$DATA/data/frames" \
     "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}" \
+    "SPBE_CCTV__FOTO_DIR=$DATA/data/foto-gate" \
+    ${cctv:+"SPBE_CCTV__URL=$cctv"} \
     ${RELAY_KEY:+"SPBE_RELAY_KEY=$RELAY_KEY"}
 }
 tulis_edge_env
@@ -467,6 +477,10 @@ fi
 
 bash "$SUMBER/deploy/pc-spbe/cctv.sh" "$KODE" \
   || echo "PERINGATAN: kamera CCTV gagal dipasang; gate tetap berjalan. Perbaiki lalu jalankan installer lagi." >&2
+# the camera may be new from cctv.sh: the edge's photo per pass takes it after a restart
+cp "$ETC/edge.env" "$SEMENTARA/edge.env.lama"
+tulis_edge_env
+cmp -s "$ETC/edge.env" "$SEMENTARA/edge.env.lama" || { systemctl restart spbe-edge; tunggu_edge || echo "PERINGATAN: edge belum menyala lagi: journalctl -u spbe-edge." >&2; }
 
 bash "$SUMBER/deploy/pc-spbe/kunci.sh"
 

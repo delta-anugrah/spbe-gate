@@ -51,6 +51,11 @@ devices:
 # device: kosong = bawaan ALSA; atau nama dari `aplay -L`, mis. plughw:CARD=Device.
 speaker: { driver: aplay, device: "" }
 
+# Foto CCTV gate per lintasan (masuk dan keluar) untuk cloud, lewat agen-lokasi. url kosong = mati.
+# Di PC SPBE installer mengisi url (SPBE_CCTV__URL, berisi sandi kamera: jangan tulis di sini) dan
+# foto_dir (SPBE_CCTV__FOTO_DIR). Gagal ambil foto tidak pernah menahan palang.
+cctv: { url: "", timeout_s: 4, foto_dir: null }
+
 timeouts:
   identify_s: 6
   face_s: 15

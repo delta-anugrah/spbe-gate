@@ -42,6 +42,9 @@ devices:
 
 speaker: { driver: sim } # logs each clip as a WARNING on stderr; aplay on a PC SPBE
 
+# The gate CCTV photo per pass, for the cloud (off without a url); e.g. a camera on the LAN:
+# cctv: { url: "rtsp://admin:<kode>@10.43.0.10:554/Streaming/Channels/101", foto_dir: .devdata/foto-gate }
+
 # The tablet's live MJPEG previews (defaults shown): each open one is ~fps x one JPEG a second on
 # the hotspot. Raise for a smoother picture on a strong network, lower for a weak one.
 # preview: { fps: 8, max_width: 640, quality: 70 }

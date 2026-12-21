@@ -10,7 +10,7 @@ User=spbegate
 Group=spbegate
 # /dev/snd for the gate speaker (aplay)
 SupplementaryGroups=audio
-# FACE_TEMPLATE_KEY, SPBE_DB__URL, SPBE_SITE__CODE, SPBE_CONFIG: 0600 root, read by systemd before it drops to spbegate
+# FACE_TEMPLATE_KEY, SPBE_DB__URL, SPBE_SITE__CODE, SPBE_CONFIG, SPBE_CCTV__URL: 0600 root, read by systemd before it drops to spbegate
 EnvironmentFile=/etc/spbe-gate/edge.env
 WorkingDirectory=/opt/spbe-gate/app/edge
 ExecStart=/opt/spbe-gate/app/edge/.venv/bin/spbe-edge --port 8011
