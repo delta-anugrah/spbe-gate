@@ -47,8 +47,7 @@ class AnprCameras:
         self._sessions, self._key, self._cameras = sessions, device_key(face_key), cameras
         self._finder = finder
         self._by_lane: dict[str, tuple[str, CameraConfig, bool]] = {}  # code, camera, password
-        # lane -> its camera's still pictures (a camera with a password only), reused while the
-        # login stays the same so its HTTP client is not rebuilt every reload
+        # lane -> (login, pictures): kept while the login stays, so its HTTP client lives on
         self._snaps: dict[str, tuple[tuple[str, str, str], SnapshotSource]] = {}
         self.loaded = asyncio.Event()  # set by the first reload: for_lane follows the page now
 

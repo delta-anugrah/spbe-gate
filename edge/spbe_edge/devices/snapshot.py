@@ -14,9 +14,7 @@ from spbe_edge.devices.base import Image
 TIMEOUT_S = 2.0
 # shortcut: the camera's web port is taken as 80; add a column on anpr_cameras if a site moves it
 HTTP_PORT = 80
-# without a size the camera answers 640x360 (pc-spbe-01, 2026-12-21), its main stream 1080p;
-# shortcut: fixed at the main stream's 1920x1080, read it from /ISAPI/Streaming/channels/101 if a
-# camera streams another size
+# shortcut: 1920x1080 fixed (no size gave 640x360 on pc-spbe-01); read the stream's if it varies
 SIZE = "videoResolutionWidth=1920&videoResolutionHeight=1080"
 
 
