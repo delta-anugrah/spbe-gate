@@ -111,7 +111,7 @@ terkirim ditandai terkirim, jadi tidak pernah keluar dari PC. `visits` membawa `
 
 ## Retensi
 
-- Foto bukti lintasan (plat, wajah) di folder `SPBE_EVIDENCE__DIR` (installer: data/frames): 90 hari (`SPBE_EVIDENCE__RETENTION_DAYS`); tanpa folder tidak disimpan. Foto CCTV gate (`gate_photos`, `SPBE_CCTV__FOTO_DIR`, installer: data/foto-gate): sampai agen-lokasi meng-ack-nya, lalu file dihapus (cloud yang menyimpan). `gate_events`: 2 tahun di pusat, 90 hari di edge.
+- Foto bukti lintasan (plat, wajah) di folder `SPBE_EVIDENCE__DIR` (installer: data/frames): 90 hari (`SPBE_EVIDENCE__RETENTION_DAYS`); tanpa folder tidak disimpan. Foto CCTV gate (`gate_photos`, `SPBE_CCTV__FOTO_DIR`, installer: data/foto-gate): sampai agen-lokasi meng-ack-nya, lalu file dihapus (cloud yang menyimpan); paling lama 7 hari belum terkirim, paling banyak 5000 foto atau 500 MB. `gate_events`: 2 tahun di pusat, 90 hari di edge.
 - `face_templates`: hapus saat crew `status=INACTIVE` > 30 hari atau consent dicabut.
 
 ## Seed dev (`edge/tests/fixtures/seed_basic.yaml`)

@@ -390,6 +390,9 @@ pernah masuk command line atau log), WebP kualitas 70 (diperkecil ke lebar 960 p
 `gate_photos` (`photo_id`, `visit_id` = `visits.id` = `data.id` kunjungan di kontrak, `jenis`, `sha256`, `path`,
 `size`, `created_at`, `sent_at`). Tidak ada frame dalam `cctv.timeout_s`, kamera mati, disk penuh: di-log, tanpa
 baris, lintasan jalan terus. agen-lokasi mengambilnya lewat serah (§8) dan mengunggah ke bpt `spbe.unggah_foto`.
+Batas disk: sudah ada 5000 foto atau 500 MB yang belum terkirim, foto baru dibuang dengan log. Tugas yang dibatalkan
+(edge berhenti) menghapus file setengah jadinya. Saat edge mulai, file tanpa baris belum terkirim (lebih tua dari 60
+detik) dihapus, dan baris yang filenya hilang ditandai terkirim (menyerah) dengan log.
 
 ### 4.4 Snapshot state (bus `state` + WS tablet)
 
@@ -757,7 +760,8 @@ last_error)`. Hanya lima tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   (setelan serah token_file; dev: .devdata/serah-token, dibuat tools/dev.py dengan mode 0600); file terbuka bagi group/other atau bukan 64 hex
   = 503. Agen tidak menyentuh PostgreSQL. Pengirim dev: `python -m spbe_edge.sync.kirim_bpt` (docs/DEVELOPMENT.md).
 - **Foto gate** (bearer yang sama, tabel `gate_photos`, §4.3): `GET /v1/outbox/photos?limit=1..500` (bawaan 50) jawab
-  `{"photos": [{photo_id, visit_id, jenis, sha256, size}]}`, hanya yang belum di-ack, urut `created_at`;
+  `{"photos": [{photo_id, visit_id, jenis, sha256, size}]}`, hanya yang belum di-ack, urut `created_at` (yang belum
+  terkirim lebih dari 7 hari ditandai terkirim dulu, filenya dihapus, log menyebut `photo_id` dan `visit_id`);
   `GET /v1/outbox/photos/{photo_id}` jawab byte `image/webp` (404 `PHOTO_NOT_FOUND` bila tidak ada, sudah di-ack atau
   filenya hilang); `POST /v1/outbox/photo-acks {"photo_ids": [...]}` (1..500) jawab `{"acknowledged": n}`,
   `sent_at = now()` lalu filenya dihapus, idempoten. Agen mengunggah tiap foto ke bpt `spbe.unggah_foto` setelah event

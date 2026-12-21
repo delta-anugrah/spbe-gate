@@ -4,6 +4,7 @@ each one's bytes and acks it, which deletes the file. Same bearer as the events.
 import hashlib
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -76,6 +77,30 @@ async def test_lists_the_unsent_photos(
             }
         ]
     }
+
+
+async def test_a_week_old_unsent_photo_is_given_up(
+    db: Sessions, http: httpx.AsyncClient, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    stale = await simpan(db, tmp_path)
+    fresh = await simpan(db, tmp_path)
+    async with db() as s, s.begin():
+        await s.execute(
+            update(m.GatePhoto)
+            .where(m.GatePhoto.photo_id == stale.photo_id)
+            .values(created_at=func.now() - timedelta(days=7, minutes=1))
+        )
+
+    r = await http.get("/v1/outbox/photos", headers=AUTH)
+
+    assert [p["photo_id"] for p in r.json()["photos"]] == [str(fresh.photo_id)]
+    assert not ada(stale.path) and ada(fresh.path)
+    assert str(stale.photo_id) in caplog.text and str(stale.visit_id) in caplog.text
+    async with db() as s:
+        sent = await s.scalar(
+            select(m.GatePhoto.sent_at).where(m.GatePhoto.photo_id == stale.photo_id)
+        )
+    assert sent is not None
 
 
 async def test_limit(db: Sessions, http: httpx.AsyncClient, tmp_path: Path) -> None:

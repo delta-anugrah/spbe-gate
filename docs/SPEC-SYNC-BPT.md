@@ -51,7 +51,9 @@ order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `d
   `masuk` or `keluar`, `sha256` 64 lowercase hex of the bytes. `GET /v1/outbox/photos/{photo_id}` -> the bytes,
   `image/webp` (404 `PHOTO_NOT_FOUND`: unknown, acked or file gone). `POST /v1/outbox/photo-acks {"photo_ids": [...]}`
   (1..500) -> `{"acknowledged": n}`, sets `sent_at = now()` and deletes the file, idempotent. The agent posts each
-  photo to bpt `spbe.unggah_foto` once its visit's event was acked and acks it on `ok`, `sudah` or `tolak`.
+  photo to bpt `spbe.unggah_foto` once its visit's event was acked and acks it on `ok`, `sudah` or `tolak`. A photo
+  still unsent 7 days after it was taken is given up by the list (marked sent, file deleted, a log line naming
+  `photo_id` and `visit_id`), so it never holds the head of the list; at most 5000 photos or 500 MB wait unsent.
 
 kind -> jenis: `visits` `visit`, `overrides` `override`, `vehicles` `kendaraan`, `companies` `perusahaan`,
 `documents` `dokumen` (before 0004 also `transactions` `transaksi`, `unloading_params` `bongkar`, `qc_samplings`

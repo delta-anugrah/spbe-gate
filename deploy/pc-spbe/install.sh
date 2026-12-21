@@ -55,6 +55,8 @@ dengan_env() {  # dengan_env <env file> <command...>: as spbegate with that file
   # shellcheck disable=SC1090  # our own root-owned env file
   (set -a; . "$1"; set +a; shift; sebagai "$@")
 }
+# shellcheck source-path=SCRIPTDIR source=cctv-env.sh
+. "$SUMBER/deploy/pc-spbe/cctv-env.sh"  # cctv_url, cctv_env_berubah: the gate photo's lines in edge.env
 
 case "$(uname -m)" in
   x86_64) NODE_ARCH=x64; UV_ARCH=x86_64 ;;
@@ -247,6 +249,7 @@ perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 
   langkah "Memasang $ARG (sebelumnya: $(cat "$SEBELUMNYA"))"
   tukar_ke "$ARG"
   (cd "$APP/edge" && dengan_env "$ETC/edge.env" .venv/bin/alembic upgrade head) || { echo "Migrasi database gagal." >&2; exit 3; }
+  cctv_env_berubah || true  # the gate photo's lines: a PC updated from the cloud gets them too (an older edge ignores them)
   systemctl start spbe-edge spbe-web spbe-tls
   layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
   perbarui_cctv
@@ -402,16 +405,7 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
 }
 # set by hand for an esp32_http relay and its loop pushes (deploy/pc-spbe/README.md): kept across reruns
 RELAY_KEY="$(nilai "$ETC/edge.env" SPBE_RELAY_KEY)"
-cctv_url() {  # the photo per pass: MediaMTX's kamera_url exactly (cctv.sh's IP, code and KAMERA_PATH); none set: empty (off)
-  local ip kode jalur
-  ip="$(nilai /etc/spbe-cctv/setelan KAMERA_IP)"
-  kode="$(cat /etc/spbe-cctv/kamera-kode 2>/dev/null || true)"
-  jalur="$(sed -n 's/^KAMERA_PATH=\([^ ]*\).*/\1/p' "$SUMBER/deploy/pc-spbe/cctv.sh")"  # one source: cctv.sh
-  if [ -n "$ip" ] && [ -n "$kode" ] && [ -n "$jalur" ]; then printf 'rtsp://admin:%s@%s:554/%s' "$kode" "$ip" "$jalur"; fi
-}
 tulis_edge_env() {
-  local cctv
-  cctv="$(cctv_url)"
   tulis_env "$ETC/edge.env" \
     "SPBE_CONFIG=$ETC/config.yaml" \
     "SPBE_SERAH__TOKEN_FILE=$ETC/serah-token" \
@@ -419,9 +413,8 @@ tulis_edge_env() {
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
     "SPBE_EVIDENCE__DIR=$DATA/data/frames" \
     "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}" \
-    "SPBE_CCTV__FOTO_DIR=$DATA/data/foto-gate" \
-    ${cctv:+"SPBE_CCTV__URL=$cctv"} \
     ${RELAY_KEY:+"SPBE_RELAY_KEY=$RELAY_KEY"}
+  cctv_env_berubah || true
 }
 tulis_edge_env
 # .versi: written by bundle.sh, whose copy has no .git
@@ -479,9 +472,10 @@ fi
 bash "$SUMBER/deploy/pc-spbe/cctv.sh" "$KODE" \
   || echo "PERINGATAN: kamera CCTV gagal dipasang; gate tetap berjalan. Perbaiki lalu jalankan installer lagi." >&2
 # the camera may be new from cctv.sh: the edge's photo per pass takes it after a restart
-cp "$ETC/edge.env" "$SEMENTARA/edge.env.lama"
-tulis_edge_env
-cmp -s "$ETC/edge.env" "$SEMENTARA/edge.env.lama" || { systemctl restart spbe-edge; tunggu_edge || echo "PERINGATAN: edge belum menyala lagi: journalctl -u spbe-edge." >&2; }
+if cctv_env_berubah; then
+  systemctl restart spbe-edge
+  tunggu_edge || echo "PERINGATAN: edge belum menyala lagi: journalctl -u spbe-edge." >&2
+fi
 
 bash "$SUMBER/deploy/pc-spbe/kunci.sh"
 

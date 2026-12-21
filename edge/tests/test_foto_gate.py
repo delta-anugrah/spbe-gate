@@ -3,6 +3,7 @@ way. A camera that hangs or fails leaves no row, and the barrier opens without w
 
 import asyncio
 import hashlib
+import os
 import threading
 import time
 import uuid
@@ -124,6 +125,78 @@ async def test_no_url_takes_nothing(db: Sessions, tmp_path: Path) -> None:
     service.ambil(uuid.uuid4(), "masuk")
 
     assert service.tasks == set()
+
+
+async def test_over_the_cap_a_new_photo_is_dropped(
+    db: Sessions, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def grab(url: str, timeout_s: float) -> bytes:
+        return WEBP
+
+    monkeypatch.setattr(foto_gate, "ambil_foto", grab)
+    monkeypatch.setattr(foto_gate, "MAX_UNSENT", 2)
+    service = foto(db, tmp_path)
+
+    for _ in range(3):
+        await service.simpan(uuid.uuid4(), "masuk")
+    assert len(await rows(db)) == 2 and len(webps(tmp_path)) == 2
+
+    monkeypatch.setattr(foto_gate, "MAX_UNSENT", 100)
+    monkeypatch.setattr(foto_gate, "MAX_UNSENT_BYTES", 3 * len(WEBP) - 1)
+    await service.simpan(uuid.uuid4(), "masuk")
+    assert len(await rows(db)) == 2 and len(webps(tmp_path)) == 2
+
+
+async def test_a_cancelled_photo_leaves_no_half_file(
+    db: Sessions, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def grab(url: str, timeout_s: float) -> bytes:
+        return WEBP
+
+    written = asyncio.Event()
+    real = foto_gate._tulis
+
+    def tulis(path: Path, data: bytes) -> None:
+        real(path, data)
+        written.set()
+        time.sleep(0.2)  # the cancel lands while the write is still in its thread
+
+    monkeypatch.setattr(foto_gate, "ambil_foto", grab)
+    monkeypatch.setattr(foto_gate, "_tulis", tulis)
+    task = asyncio.create_task(foto(db, tmp_path).simpan(uuid.uuid4(), "masuk"))
+    await written.wait()
+    task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert await rows(db) == [] and webps(tmp_path) == {}
+
+
+async def test_the_start_sweep(db: Sessions, tmp_path: Path) -> None:
+    folder = tmp_path / "foto"
+    folder.mkdir()
+    old, young, kept = folder / "old.webp", folder / "young.webp", folder / "kept.webp"
+    for p in (old, young, kept):
+        p.write_bytes(WEBP)
+    os.utime(old, (time.time() - 3600, time.time() - 3600))
+    os.utime(kept, (time.time() - 3600, time.time() - 3600))
+    rows_in = [
+        m.GatePhoto(visit_id=uuid.uuid4(), jenis="masuk", sha256="0" * 64, path=str(p), size=1)
+        for p in (kept, folder / "gone.webp")
+    ]
+    async with db() as s, s.begin():
+        s.add_all(rows_in)
+
+    await foto(db, tmp_path).sapu()
+
+    assert set(webps(tmp_path)) == {young, kept}
+    sent = {Path(r.path).name: r.sent_at is not None for r in await rows(db)}
+    assert sent == {"kept.webp": False, "gone.webp": True}
+
+
+async def test_the_start_sweep_without_a_folder(db: Sessions, tmp_path: Path) -> None:
+    await foto(db, tmp_path).sapu()  # no foto dir yet: nothing to do, no error
+    await foto_gate.FotoGate(CctvConfig(), db).sapu()
 
 
 # --- through the lanes: the barrier never waits for the camera ---------------------------------

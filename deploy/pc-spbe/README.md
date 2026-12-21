@@ -493,8 +493,10 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
   that changed. The edge reads one frame in process (OpenCV, so the code never reaches a command line) when the
   barrier opens at gate-in and at gate-out, keeps it as WebP (shrunk to 960 px wide, never enlarged: the 102 stream stays 768 px), and agen-lokasi takes it from the serah API
   (`/v1/outbox/photos`) to the cloud; the file is deleted once acked. A camera that is slow (over `cctv.timeout_s`,
-  4 s) or offline logs a warning and the pass goes on without a photo. A PC updated from the cloud keeps its old
-  `edge.env`: rerun `install.sh` once to switch the photo on.
+  4 s) or offline logs a warning and the pass goes on without a photo. An update from the cloud
+  (`--perbarui-pasang`) writes the same two `SPBE_CCTV__*` lines, so an updated PC takes photos too. With
+  agen-lokasi away, at most 5000 photos or 500 MB wait on disk (a newer one is dropped with a log line), and one
+  unsent for 7 days is given up.
 - **Service** `spbe-cctv` (user `mediamtx`, no login, no home; `Restart=always`, sandboxed): `/opt/spbe-cctv/mulai`
   reads the PC's address on `tailscale0` (the one `tailscale ip -4` prints) at every start and writes it into the
   runtime copy of the config; with no address yet it exits and systemd tries again, first after 10 s, backing off to

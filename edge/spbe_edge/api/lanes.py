@@ -76,6 +76,7 @@ def start_lanes(svc: Services) -> None:
         svc.rfid.run(),
         svc.anpr_cameras.run(),
         EvidenceService(svc.cfg, svc.cameras, svc.bus, svc.anpr_cameras.for_lane).run(),
+        svc.foto.sapu(),
     ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr

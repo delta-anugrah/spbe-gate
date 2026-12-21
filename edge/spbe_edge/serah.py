@@ -10,10 +10,12 @@ lower seq can appear after higher ones were already handed over."""
 
 import asyncio
 import hmac
+import logging
 import os
 import re
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -31,6 +33,8 @@ from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
 MAX_BATCH = 500
 MAX_PHOTOS = 50  # a page of gate photos; agen-lokasi posts each one on its own
+PHOTO_GIVE_UP = timedelta(days=7)  # an unsent gate photo this old is dropped, with a log line
+log = logging.getLogger(__name__)
 MAX_INBOX_BYTES = 2 * 1024 * 1024
 _HEX64 = re.compile(rb"[0-9a-f]{64}")
 _BEARER = re.compile(r"Bearer ([0-9a-f]{64})")
@@ -136,7 +140,22 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
     async def photos(
         limit: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_PHOTOS,
     ) -> dict[str, list[dict[str, Any]]]:
-        """The gate photos not yet acked, oldest first (foto_gate.py)."""
+        """The gate photos not yet acked, oldest first (foto_gate.py). One unsent for over
+        PHOTO_GIVE_UP is given up first (marked sent, file deleted), so it never holds the head."""
+        async with sessions() as s, s.begin():
+            old = await s.execute(
+                update(m.GatePhoto)
+                .where(
+                    m.GatePhoto.sent_at.is_(None),
+                    m.GatePhoto.created_at < func.now() - PHOTO_GIVE_UP,
+                )
+                .values(sent_at=func.now())
+                .returning(m.GatePhoto.photo_id, m.GatePhoto.visit_id, m.GatePhoto.path)
+            )
+            stale = old.all()
+        for r in stale:
+            log.warning("gate photo %s of visit %s unsent for 7 days: given up", *r[:2])
+        await asyncio.to_thread(_delete, [r.path for r in stale])
         async with sessions() as s:
             rows = await s.scalars(
                 select(m.GatePhoto)
