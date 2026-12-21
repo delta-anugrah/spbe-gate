@@ -33,10 +33,10 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- `deploy/pc-spbe/cctv.sh` (run by `install.sh` after the services): MediaMTX v1.22.1 (pinned SHA-256, `cctv/mediamtx.versi`, bundled by `bundle.sh` from a build-machine cache), user `mediamtx`, `/etc/spbe-cctv` (config from bpt's `deploy/live/pc.yml.j2`, copied byte-identical), service `spbe-cctv` on the tailnet address only, relay secret printed once and kept as an argon2id hash; hidden prompts, "Kamera CCTV dilewati" when the code or relay address is empty.
-- `install.sh` adds `ffmpeg`, `python3-jinja2`, `python3-argon2`; `cek.sh` adds the "CCTV relay" line.
+- `deploy/pc-spbe/cctv.sh` (run by `deploy/pc-spbe/install.sh` after the services): MediaMTX v1.22.1 (pinned SHA-256, `deploy/pc-spbe/cctv/mediamtx.versi`, bundled by `deploy/pc-spbe/bundle.sh` from a build-machine cache), user `mediamtx`, /etc/spbe-cctv (config from bpt's bpt deploy/live/pc.yml.j2, copied byte-identical), service `spbe-cctv` on the tailnet address only, relay secret printed once and kept as an argon2id hash; hidden prompts, "Kamera CCTV dilewati" when the code or relay address is empty.
+- `deploy/pc-spbe/install.sh` adds `ffmpeg`, `python3-jinja2`, `python3-argon2`; `deploy/pc-spbe/cek.sh` adds the "CCTV relay" line.
 - Docs: `deploy/pc-spbe/README.md` ("Gate CCTV (cloud relay)", checklist D6, reinstall, cek, what it sets up), the `setup-pc-spbe` skill, this entry.
-- Review fixes (round 2: `--perbarui-kembali` reruns `cctv.sh` too; no new secret unless `/dev/tty` opens; `sudo` in cek's hint). Round 1: the secret goes to `/dev/tty` and waits for Enter, and is never made without a terminal; argon2id t=3 m=64 MiB p=4 (as bpt's `cctv_lokal.sh`); restart backoff to 5 min with no VPN; `CPUWeight=20`, `Nice=10`; `cek` flags a stale listen address; `--perbarui-pasang` reruns `cctv.sh` without a prompt where CCTV is set up (never fatal); README: restore `/etc/spbe-cctv` without old owners, packages always installed, tailscale's `ts-input` vs ufw, the cert-vs-tailnet `cek` ticket.
+- Review fixes (round 2: `--perbarui-kembali` reruns `deploy/pc-spbe/cctv.sh` too; no new secret unless /dev/tty opens; `sudo` in cek's hint). Round 1: the secret goes to /dev/tty and waits for Enter, and is never made without a terminal; argon2id t=3 m=64 MiB p=4 (as bpt's `bpt: tools/cctv_lokal.sh`); restart backoff to 5 min with no VPN; `CPUWeight=20`, `Nice=10`; `cek` flags a stale listen address; `--perbarui-pasang` reruns `deploy/pc-spbe/cctv.sh` without a prompt where CCTV is set up (never fatal); README: restore /etc/spbe-cctv without old owners, packages always installed, tailscale's `ts-input` vs ufw, the cert-vs-tailnet `cek` ticket.
 
 **2. Tests**
 
@@ -55,7 +55,7 @@ Newest first. Every entry follows this format:
 
 **Decisions**
 
-- Rendered with Ubuntu's `python3-jinja2` (same Environment as bpt's `tools/cctv_lokal.sh`); `listen_ip` is put in at each start from `tailscale0`'s 100.64.0.0/10 address, so no tailscale CLI or jinja2 runs in the service.
+- Rendered with Ubuntu's `python3-jinja2` (same Environment as `bpt: tools/cctv_lokal.sh`); `listen_ip` is put in at each start from `tailscale0`'s 100.64.0.0/10 address, so no tailscale CLI or jinja2 runs in the service.
 
 ## 2026-12-21 · web, deploy · Start through the app symlink (PR #119, tag v0.1.9)
 
