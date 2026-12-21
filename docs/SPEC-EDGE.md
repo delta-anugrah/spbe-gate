@@ -94,15 +94,16 @@ evidence: # foto bukti per lintasan (T-66)
   max_width: 640
   quality: 70 # 30-95
 
-cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_dir null = mati
-  url: "" # installer: SPBE_CCTV__URL (= kamera_url MediaMTX dari cctv.sh, berisi kodenya); tidak pernah di-log
-  timeout_s: 4
-  foto_dir: null # installer: /var/lib/spbe-gate/data/foto-gate
   match_threshold: 0.363 # cosine, tuning di lapangan
   live_threshold: 0.80
   window_frames: 7
   min_votes: 3
   keep_enrollment_photos: false
+
+cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_dir null = mati
+  url: "" # installer: SPBE_CCTV__URL (= kamera_url MediaMTX dari cctv.sh, berisi kodenya); tidak pernah di-log
+  timeout_s: 4
+  foto_dir: null # installer: /var/lib/spbe-gate/data/foto-gate
 ```
 
 ---
