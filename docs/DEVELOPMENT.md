@@ -18,7 +18,7 @@ edge/            Python 3.11: service proses per SPBE (device, vision, orchestra
     clock.py         waktu edge: asli, atau palsu untuk test dan simulator
     db/              SQLAlchemy 2 models, repo
     devices/         rfid, io (palang + loop), camera: masing2 punya implementasi real + sim
-    vision/anpr/     deteksi plat + OCR + normalisasi plat Indonesia
+    vision/anpr/     deteksi plat + baris nomor + OCR + normalisasi plat Indonesia (training: tools/anpr/TRAINING.md)
     vision/face/     detector, embedder, liveness, verifier, enrollment
     orchestrator/    state machine per lajur + controller di atas bus (satu event = satu transaksi + outbox)
     sim/             skenario gate (SPEC-EDGE §9): device sim + jam palsu, untuk test dan tools/sim.py; esp32.py ESP32 palsu (relay + loop)
