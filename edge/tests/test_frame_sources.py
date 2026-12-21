@@ -306,3 +306,12 @@ def test_an_rtsp_camera_opens_with_ffmpeg_only(monkeypatch: pytest.MonkeyPatch) 
     camera._open("rtsp://admin:pw@10.0.0.5:554/Streaming/Channels/101")
 
     assert opened == [("rtsp://admin:pw@10.0.0.5:554/Streaming/Channels/101", cv2.CAP_FFMPEG)]
+
+
+def test_rtsp_goes_over_tcp_unless_the_service_says_otherwise() -> None:
+    import os
+
+    from spbe_edge.devices import camera
+
+    assert camera.RTSP_TCP == "rtsp_transport;tcp"
+    assert os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"]  # set by importing camera.py, or by the unit

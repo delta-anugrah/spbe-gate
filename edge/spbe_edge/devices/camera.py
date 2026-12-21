@@ -5,6 +5,7 @@ backoff 1 -> 30 s. A webcam is open only while something reads its frames. A liv
 hands out an old frame: a dropped stream clears it, and a stalled one's ages out (FRAME_MAX_AGE_S),
 so a plate read in a reconnect never sees the last vehicle."""
 
+import os
 import sys
 import threading
 import time
@@ -22,6 +23,9 @@ from spbe_edge.devices.file_source import FileSource
 from spbe_edge.devices.pushed_source import PushedSource
 
 VIDEO_SUFFIXES = {".mp4", ".avi", ".mov", ".mkv"}
+# RTSP over TCP: UDP lost packets and smeared frames (pc-spbe-01); a service's own value wins
+RTSP_TCP = "rtsp_transport;tcp"
+os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", RTSP_TCP)
 # unread this long, the webcam is closed: its light goes off and other apps can use it
 WEBCAM_IDLE_S = 5.0
 # a live frame older than this is not handed out: the stream stalled (FFmpeg may block for seconds)

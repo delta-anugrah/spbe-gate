@@ -230,12 +230,12 @@ class CctvConfig(_Section):
 
 class PreviewConfig(_Section):
     """The tablet's live MJPEG previews (api/stream.py): each open one sends about fps x one JPEG
-    a second over the PC's hotspot (8 fps x ~40 kB at 640 px q70; it was 15 fps at 960 px q80,
-    1-2 MB/s)."""
+    a second over the PC's hotspot (5 fps x ~150 kB at 1280 px q85; 640 px q70 blurred a plate,
+    pc-spbe-01 2026-12-21; 15 fps at 960 px q80 was 1-2 MB/s)."""
 
-    fps: PositiveFloat = 8.0
-    max_width: PositiveInt = 640
-    quality: int = Field(default=70, ge=30, le=95)
+    fps: PositiveFloat = 5.0
+    max_width: PositiveInt = 1280
+    quality: int = Field(default=85, ge=30, le=95)
 
 
 class SpeakerConfig(_Section):

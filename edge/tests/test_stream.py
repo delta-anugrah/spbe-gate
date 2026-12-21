@@ -67,12 +67,14 @@ async def test_preview_frames_are_shrunk_and_compressed_as_configured() -> None:
         frames = stream.mjpeg(ListSource([big]), lambda _img: None, lambda img, _n: img, preview)
         return (await anext(frames)).split(b"\r\n\r\n", 1)[1]
 
-    old = await first(PreviewConfig(fps=15, max_width=960, quality=80))  # before 2026-12-18
-    new = await first(PreviewConfig())
-    img = cv2.imdecode(np.frombuffer(new, np.uint8), cv2.IMREAD_COLOR)
+    sharp = await first(PreviewConfig())  # the default: 1280 px q85, the frame's own width
+    small = await first(PreviewConfig(max_width=640, quality=70))  # the default before 2026-12-21
+    img = cv2.imdecode(np.frombuffer(small, np.uint8), cv2.IMREAD_COLOR)
+    whole = cv2.imdecode(np.frombuffer(sharp, np.uint8), cv2.IMREAD_COLOR)
 
-    assert img is not None and img.shape[1] == PreviewConfig().max_width
-    assert len(new) < len(old) / 2
+    assert img is not None and img.shape[1] == 640
+    assert whole is not None and whole.shape[1] == 1280
+    assert len(small) < len(sharp) / 2
 
 
 async def test_each_part_says_its_jpegs_length() -> None:  # the web app cuts frames by it
