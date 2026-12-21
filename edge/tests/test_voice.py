@@ -2,6 +2,7 @@
 attempt, behind its Setelan Gate switch; where it plays; the gate speaker's queue."""
 
 import asyncio
+import json
 import time
 import uuid
 from collections.abc import Iterable
@@ -51,7 +52,16 @@ from spbe_edge.orchestrator.controller import (
     RETRY_IDENTITY,
     LaneController,
 )
-from spbe_edge.orchestrator.lane_in import SPELL, Effect, LaneIn, Rules, Say, State, VehicleRef
+from spbe_edge.orchestrator.lane_in import (
+    SPELL,
+    Effect,
+    LaneIn,
+    Rules,
+    Say,
+    State,
+    VehicleRef,
+    _spelled,
+)
 from spbe_edge.topics import FaceResult
 from spbe_edge.vision.anpr.plate_rules import normalize
 
@@ -958,6 +968,15 @@ def test_a_character_outside_a_to_z_and_0_to_9_is_skipped() -> None:
     assert spelled(g.plate(at(0.3), "b 9-1 é", None)) == [
         *("eja_b", "eja_jeda", "eja_9", "eja_1"),
     ]
+
+
+SPELLING = json.loads((Path(__file__).parent / "fixtures" / "eja-plat.json").read_text())["cases"]
+
+
+@pytest.mark.parametrize("case", SPELLING, ids=[c["plate"] for c in SPELLING])
+def test_a_plate_is_spelled_as_the_tablet_spells_it(case: dict[str, Any]) -> None:
+    """The same cases as the web's "Bacakan" (plate-speech.test.ts): the two must never drift."""
+    assert [e.clip for e in _spelled(case["plate"]) if isinstance(e, Say)] == case["clips"]
 
 
 def test_an_unread_plate_still_says_tidak_terbaca() -> None:

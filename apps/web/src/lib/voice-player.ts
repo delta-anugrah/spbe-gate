@@ -36,7 +36,7 @@ const SPELLED: ReadonlySet<string> = new Set(SPELL_CLIPS);
 const STALE_MS = 20_000; // a clip queued longer is no news any more (a fast visit queues ~9 clips)
 const MAX_QUEUE = 24; // a spelled plate alone is up to 11 short clips
 const MAX_CLIP_MS = 10_000; // a clip whose end never comes does not hold the queue
-const GAP_MS = 200; // silence between two clips: the clips are trimmed tight, back to back they ran together
+export const GAP_MS = 200; // silence between two clips: the clips are trimmed tight, back to back they ran together
 
 /** The part of HTMLAudioElement the player uses (a fake in the tests). */
 export type AudioLike = {

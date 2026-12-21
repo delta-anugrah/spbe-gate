@@ -920,6 +920,8 @@
     "readsTitle": "Plates read",
     "readsCount": "{count} since this page opened",
     "readsEmpty": "No plate read since this page opened.",
+    "speak": "Read aloud",
+    "speakStop": "Stop",
     "col": {
       "time": "Time",
       "plate": "Plate",

@@ -456,7 +456,7 @@ terulang saat checklist disimpan (sekali per attempt, `_said`).
 Plat dieja (`voice_plate_spell`, migrasi 0021, mati bawaan; Abel 2026-12-17): lajur IN menyuarakan bacaan plat
 pertama attempt itu (ANPR, juga foto truk; plat yang diketik tidak) huruf demi huruf: `eja_a`..`eja_z`,
 `eja_0`..`eja_9`, `eja_jeda` (0,3 s hening) di antara kelompok; "B 9123 KXA" = B, jeda, 9, 1, 2, 3, jeda, K, X, A.
-Karakter selain A-Z dan 0-9 dilewati. Urutan: ejaan dulu (saat bacaan masuk), lalu klip identitas (`rfid_*`,
+Karakter selain A-Z dan 0-9 dilewati. Aturan kelompok ini (`_spelled` di `edge/spbe_edge/orchestrator/lane_in.py`) dipakai juga oleh tombol "Bacakan" di Developer > Perangkat > Kamera ANPR (`apps/web/src/lib/plate-speech.ts`, speaker tablet saja, tidak tergantung saklar ini); keduanya dites dengan `edge/tests/fixtures/eja-plat.json`, jadi ubah aturannya berarti ubah fixture itu dan kedua tesnya. Urutan: ejaan dulu (saat bacaan masuk), lalu klip identitas (`rfid_*`,
 `plat_*`) saat kendaraan dikenali; keduanya di satu antrean, jadi tidak saling memotong. Bacaan lebih baik sesudahnya
 tidak dieja lagi (`LaneIn.plate_spelled`), lajur OUT tidak pernah. Ejaan sekali per attempt dijaga lajur, bukan
 `_said`: huruf yang berulang ("B 1121 AA") tetap terdengar semua. Plat yang terbaca tapi tidak ada di register
@@ -484,7 +484,7 @@ terakhirnya per lajur dan memutar event di daftar baru.
 Antrean (tablet dan speaker sama, 2026-12-18): klip berikutnya menunggu klip yang sedang diputar selesai, lalu jeda
 0,2 s (klip dipangkas rapat, tanpa jeda terdengar saling menyambar), tidak pernah memotongnya. Klip kata yang sudah
 menunggu di antrean tidak diantre lagi (`eja_*` boleh berulang); batas 24 dan 20 s di bawah tetap, jadi antrean tidak
-tertinggal jauh dari lajur. Kecepatan (`voice_speed`) hanya di tablet: `playbackRate` = speed / 100 dengan
+tertinggal jauh dari lajur. Kecepatan (`voice_speed`) hanya di tablet (juga "Bacakan" di Kamera ANPR, yang membacanya lewat GET /audio-output dan memakai 85 sampai jawabannya datang): `playbackRate` = speed / 100 dengan
 `preservesPitch`; speaker gate (`aplay`) selalu 1x, karena `aplay` tidak bisa mengubah tempo tanpa alat tambahan (sox,
 ffmpeg). Dengan keluaran `both` di bawah 1x, tablet dan speaker jadi tidak serempak.
 

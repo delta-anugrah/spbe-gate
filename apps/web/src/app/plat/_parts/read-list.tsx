@@ -21,8 +21,11 @@ const VALUE: Record<(typeof COLUMNS)[number], (c: PlateCapture) => string | numb
 
 const TEXT = (c: PlateCapture) => [c.plate, c.raw_text, c.vehicle?.company ?? ""].join(" ");
 
-/** The plates read since the page opened, newest first. */
-export function ReadList({ reads }: { reads: PlateCapture[] }) {
+/** "Bacakan" per read: the plate now spelled aloud (null: none) and the press. */
+export type Speak = { playing: string | null; onSpeak: (plate: string) => void };
+
+/** The plates read since the page opened, newest first; with `speak`, each plate has a "Bacakan" button. */
+export function ReadList({ reads, speak }: { reads: PlateCapture[]; speak?: Speak }) {
   const t = useTranslations("plate");
   const table = useTable(reads, {
     columns: COLUMNS,
@@ -35,7 +38,7 @@ export function ReadList({ reads }: { reads: PlateCapture[] }) {
       title={t("readsTitle")}
       count={t("readsCount", { count: reads.length })}
       table={table}
-      buttons={false}
+      buttons={speak !== undefined}
       empty={reads.length === 0 ? t("readsEmpty") : null}
     >
       {table.rows.map((c) => (
@@ -49,6 +52,17 @@ export function ReadList({ reads }: { reads: PlateCapture[] }) {
           <td>
             <VehicleMatch capture={c} />
           </td>
+          {speak ? (
+            <td className="actions">
+              <button
+                type="button"
+                aria-pressed={speak.playing === c.plate}
+                onClick={() => speak.onSpeak(c.plate)}
+              >
+                {speak.playing === c.plate ? t("speakStop") : t("speak")}
+              </button>
+            </td>
+          ) : null}
         </tr>
       ))}
     </DataTable>
