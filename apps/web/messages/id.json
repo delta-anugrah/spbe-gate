@@ -198,6 +198,7 @@
     "left_down": "Palang 1 turun",
     "right_up": "Palang 2 naik",
     "right_down": "Palang 2 turun",
+    "both_up": "Palang 1 & 2 naik",
     "both_down": "Palang 1 & 2 turun",
     "relay_shared_down": "turun bareng {down}",
     "up": "naik",

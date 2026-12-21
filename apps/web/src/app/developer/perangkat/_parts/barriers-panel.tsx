@@ -33,19 +33,30 @@ const VALUE: Record<(typeof COLUMNS)[number], (r: BarrierPortal) => string | num
 interface Action {
   which: BarrierChoice;
   move: BarrierMove;
-  label: "left_up" | "left_down" | "right_up" | "right_down" | "both_down" | "raise" | "lower";
+  label:
+    | "left_up"
+    | "left_down"
+    | "right_up"
+    | "right_down"
+    | "both_up"
+    | "both_down"
+    | "raise"
+    | "lower";
 }
-// a two-barrier lane raises or lowers each side; a one-barrier lane its only barrier ("both")
+// a two-barrier lane raises or lowers each side, or both at once; a one-barrier lane its only barrier ("both")
 const TWO: readonly Action[] = [
   { which: "left", move: "open", label: "left_up" },
   { which: "left", move: "close", label: "left_down" },
   { which: "right", move: "open", label: "right_up" },
   { which: "right", move: "close", label: "right_down" },
+  { which: "both", move: "open", label: "both_up" },
+  { which: "both", move: "close", label: "both_down" },
 ];
 // one lowering relay for both barriers (close_coils [3, 3]): a single "both down"
 const SHARED: readonly Action[] = [
   { which: "left", move: "open", label: "left_up" },
   { which: "right", move: "open", label: "right_up" },
+  { which: "both", move: "open", label: "both_up" },
   { which: "both", move: "close", label: "both_down" },
 ];
 const ONE: readonly Action[] = [
