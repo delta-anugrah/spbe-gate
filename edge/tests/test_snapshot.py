@@ -16,7 +16,10 @@ def _source(handler: httpx.MockTransport) -> SnapshotSource:
 
 
 def test_the_picture_is_the_main_stream_s() -> None:
-    assert snapshot_url("10.43.0.11") == "http://10.43.0.11:80/ISAPI/Streaming/channels/101/picture"
+    assert snapshot_url("10.43.0.11") == (
+        "http://10.43.0.11:80/ISAPI/Streaming/channels/101/picture"
+        "?videoResolutionWidth=1920&videoResolutionHeight=1080"
+    )
 
 
 async def test_frames_are_full_resolution_pictures_signed_in_by_digest() -> None:
@@ -37,6 +40,7 @@ async def test_frames_are_full_resolution_pictures_signed_in_by_digest() -> None
     assert [img.shape for img, _ in frames] == [(1440, 2560, 3)] * 3
     assert seen[-1].headers["authorization"].startswith('Digest username="admin"')
     assert seen[-1].url.path == "/ISAPI/Streaming/channels/101/picture"
+    assert seen[-1].url.params["videoResolutionWidth"] == "1920"
     assert src.latest() is not None
 
 

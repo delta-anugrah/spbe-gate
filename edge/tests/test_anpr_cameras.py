@@ -131,7 +131,10 @@ async def test_a_camera_with_a_password_gives_the_lane_its_pictures_kept_across_
     moved = cams.snapshot_for(LANE_IN)
 
     assert snap is not None and kept is snap
-    assert snap.url == "http://192.168.1.64:80/ISAPI/Streaming/channels/101/picture"
+    assert (
+        snap.url
+        == "http://192.168.1.64:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080"
+    )
     assert moved is not None and moved is not snap and "10.43.0.11" in moved.url
     assert cams.snapshot_for(LANE_OUT) is None
 

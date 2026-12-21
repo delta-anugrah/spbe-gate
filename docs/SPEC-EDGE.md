@@ -560,7 +560,7 @@ class PlateOcr(Protocol):
   0011, ADR 0004): CCTV Hikvision lewat RTSP (`rtsp://user:pass@host:port/Streaming/Channels/{101|102}`),
   satu kamera per lajur. Edge (`edge/spbe_edge/devices/anpr_cameras.py`) membaca tabel itu tiap 5 s dan
   menutup stream yang alamatnya berubah; lajur tanpa kamera di tabel tetap memakai `anpr_camera` di config.
-  Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture`,
+  Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`; tanpa ukuran kamera menjawab 640x360,
   HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel
   yang punya password; bila foto gagal, bacaan yang sama jatuh ke stream RTSP. Tampilan langsung di tablet dan
   frame bukti tetap dari stream. Kamera tanpa password dan `anpr_camera` di config tetap membaca stream. Port

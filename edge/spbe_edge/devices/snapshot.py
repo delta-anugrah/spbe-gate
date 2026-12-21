@@ -14,11 +14,15 @@ from spbe_edge.devices.base import Image
 TIMEOUT_S = 2.0
 # shortcut: the camera's web port is taken as 80; add a column on anpr_cameras if a site moves it
 HTTP_PORT = 80
+# without a size the camera answers 640x360 (pc-spbe-01, 2026-12-21), its main stream 1080p;
+# shortcut: fixed at the main stream's 1920x1080, read it from /ISAPI/Streaming/channels/101 if a
+# camera streams another size
+SIZE = "videoResolutionWidth=1920&videoResolutionHeight=1080"
 
 
 def snapshot_url(host: str, channel: int = 101) -> str:
-    """The main stream's picture (channel 101) whatever stream the live view uses."""
-    return f"http://{host}:{HTTP_PORT}/ISAPI/Streaming/channels/{channel}/picture"
+    """The main stream's picture (channel 101) at full size, whatever stream the live view uses."""
+    return f"http://{host}:{HTTP_PORT}/ISAPI/Streaming/channels/{channel}/picture?{SIZE}"
 
 
 class SnapshotSource:
