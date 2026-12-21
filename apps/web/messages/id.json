@@ -920,6 +920,8 @@
     "readsTitle": "Plat terbaca",
     "readsCount": "{count} sejak halaman dibuka",
     "readsEmpty": "Belum ada plat terbaca sejak halaman dibuka.",
+    "speak": "Bacakan",
+    "speakStop": "Berhenti",
     "col": {
       "time": "Jam",
       "plate": "Plat",
