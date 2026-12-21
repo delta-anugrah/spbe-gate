@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - main.py sets up Python logging at INFO, so `spbe_edge` INFO lines reach `journalctl -u spbe-edge`; before, no handler was set and only WARNING and above showed (found on pc-spbe-01: a truck at 20:22 WIB left no `claude plate read` line). uvicorn keeps its own handlers, no line is doubled.
-- service.py logs `lane <id>: plate frame sent to claude` when a frame goes to Claude, so "not called" and "answered no plate" can be told apart.
+- With it, the Claude retry's `claude try n/3 on lane <id>: ...` lines (PR #133) show in the journal, so "not called" and "answered no plate" can be told apart.
 - Docs: deploy/pc-spbe/README.md (Plate read fallback through Claude, step 4).
 
 **2. Tests**
@@ -51,6 +51,22 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Point and zoom the IN-1 camera at the stopped truck's bumper (the recording shows a wide CCTV view).
+
+## 2026-12-21 · edge · Claude plate fallback retries on a fresh frame (branch feat/anpr-claude-retry)
+
+**1. Result**
+
+- A no-plate, failed or timed-out Claude read is tried again on a fresh frame, up to `anpr.claude.max_tries` (3), `retry_gap_s` (0.5 s) apart, within `timeouts.identify_s`; `ANPR_PENDING` stays true for the series. Before, one frame per pass. Docs: `docs/SPEC-EDGE.md` §1 config and §5, this entry.
+
+**2. Tests**
+
+| Check            | Result                               |
+| ---------------- | ------------------------------------ |
+| `make test-edge` | pass: ruff, mypy, 930 passed 11 skip |
+
+**3. Needed from you**
+
+- [ ] Nothing.
 
 ## 2026-12-21 · web, edge · Perangkat: a tag's plate on Reader RFID, Claude's plate read on Kamera ANPR (branch feat/perangkat-claude-plat)
 

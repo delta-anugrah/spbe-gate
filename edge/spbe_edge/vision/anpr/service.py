@@ -38,7 +38,7 @@ class AnprService:
     cameras_ready: asyncio.Event | None = None  # set once camera_for follows the page's DB rows
     # the camera's full-resolution still pictures, read before the stream; None: the stream only
     snapshot_for: Callable[[LaneConfig], FrameSource | None] = lambda lane: None
-    fallback: PlateFallback | None = None  # asked once per pass after a failed local read
+    fallback: PlateFallback | None = None  # one series of tries per pass after a failed local read
 
     async def run(self) -> None:
         """Read every lane's plate as its vehicles come, until cancelled."""
@@ -75,7 +75,8 @@ class AnprService:
     async def _read(self, lane: LaneConfig, attempt_id: uuid.UUID) -> None:
         """Reads until a plate shows up, then publishes it once. Bounded by identify_s: the lane
         decides on the tag alone by then (flagged ANPR_MISS). After the first failed local read
-        one frame goes to Claude (self.fallback) while the local reads go on: first plate wins."""
+        Claude (self.fallback) gets up to anpr.claude.max_tries fresh frames while the local
+        reads go on: first plate wins."""
         failed = False
         claude: asyncio.Task[tuple[Plate, str] | None] | None = None
         try:
@@ -100,7 +101,7 @@ class AnprService:
                             self._publish(lane, attempt_id, r.plate, r.conf, r.raw_text)
                             return
                         if claude is None and self.fallback is not None:
-                            claude = await self._ask_claude(lane, attempt_id, self.fallback)
+                            claude = self._ask_claude(lane, attempt_id, self.fallback)
                         if claude is not None and claude.done() and (got := claude.result()):
                             plate, answer = got
                             self._publish(lane, attempt_id, plate.display, 0.0, f"claude:{answer}")
@@ -110,25 +111,40 @@ class AnprService:
             if claude is not None:
                 claude.cancel()
 
-    async def _ask_claude(
+    def _ask_claude(
         self, lane: LaneConfig, attempt_id: uuid.UUID, reader: PlateFallback
-    ) -> asyncio.Task[tuple[Plate, str] | None] | None:
-        """One frame of the lane's camera to Claude, in the background; None without a frame.
-        The lane shows "pending" until the call ends, answered, failed or cancelled."""
-        try:
-            source = self.snapshot_for(lane) or self.cameras.get(self.camera_for(lane))
-            img, _ts = (await source.frames(1, 0))[0]
-        except Exception:
-            return None
-        log.info("lane %s: plate frame sent to claude", lane.id)
+    ) -> asyncio.Task[tuple[Plate, str] | None]:
+        """Claude's tries in the background, each on a fresh frame, until a plate or max_tries.
+        The lane shows "pending" until the series ends, answered, failed or cancelled."""
         self.bus.publish(lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=True))
-        task = asyncio.create_task(reader.read(img))
+        task = asyncio.create_task(self._claude_tries(lane, reader))
         task.add_done_callback(
             lambda _t: self.bus.publish(
                 lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=False)
             )
         )
         return task
+
+    async def _claude_tries(
+        self, lane: LaneConfig, reader: PlateFallback
+    ) -> tuple[Plate, str] | None:
+        cfg = self.cfg.anpr.claude
+        for n in range(1, cfg.max_tries + 1):
+            if n > 1:
+                await asyncio.sleep(cfg.retry_gap_s)
+            try:  # a missing frame or a failed call counts as a try
+                source = self.snapshot_for(lane) or self.cameras.get(self.camera_for(lane))
+                img, _ts = (await source.frames(1, 0))[0]
+                got = await reader.read(img)
+            except Exception as e:
+                log.info("claude try %d/%d on lane %s failed: %s", n, cfg.max_tries, lane.id,
+                         type(e).__name__)  # fmt: skip
+                continue
+            log.info("claude try %d/%d on lane %s: %s", n, cfg.max_tries, lane.id,
+                     got[0].display if got else "no plate")  # fmt: skip
+            if got is not None:
+                return got
+        return None
 
     def _publish(
         self, lane: LaneConfig, attempt_id: uuid.UUID, plate: str, conf: float, raw_text: str

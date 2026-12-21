@@ -218,28 +218,38 @@ async def test_no_picture_falls_back_to_the_stream_in_the_same_read() -> None:
 
 
 class FakeFallback:
-    """Claude's read of one frame: `answer` after `delay_s`, or None."""
+    """Claude's read of one frame per try: the try's answer (the last one repeats) after
+    `delay_s`; an exception answer is raised, a None or non-plate answer is no plate."""
 
-    def __init__(self, answer: str | None, delay_s: float = 0.0) -> None:
-        self.answer, self.delay_s = answer, delay_s
+    def __init__(self, *answers: str | Exception | None, delay_s: float = 0.0) -> None:
+        self.answers, self.delay_s = answers, delay_s
         self.calls = 0
         self.cancelled = False
 
     async def read(self, img: Image) -> tuple[Plate, str] | None:
+        answer = self.answers[min(self.calls, len(self.answers) - 1)]
         self.calls += 1
         try:
             await asyncio.sleep(self.delay_s)
         except asyncio.CancelledError:
             self.cancelled = True
             raise
-        plate = normalize(self.answer) if self.answer else None
-        return (plate, self.answer) if plate and self.answer else None
+        if isinstance(answer, Exception):
+            raise answer
+        plate = normalize(answer) if answer else None
+        return (plate, answer) if plate and answer else None
 
 
-def _blind_service(bus: Bus, fallback: FakeFallback | None) -> AnprService:
-    """The local ANPR never finds a plate."""
+CLAUDE = CFG.anpr.claude.model_copy(update={"retry_gap_s": 0.01})
+FAST = CFG.model_copy(update={"anpr": CFG.anpr.model_copy(update={"claude": CLAUDE})})
+
+
+def _blind_service(
+    bus: Bus, fallback: FakeFallback | None, detector: LateDetector | None = None
+) -> AnprService:
+    """The local ANPR finds no plate (until `detector.found` is set)."""
     return AnprService(
-        CFG, LateDetector(), FakeOcr([("B 9123 KXA", 0.95)]), _still_camera(), bus,
+        FAST, detector or LateDetector(), FakeOcr([("B 9123 KXA", 0.95)]), _still_camera(), bus,
         FakeClock(T0), fallback=fallback,
     )  # fmt: skip
 
@@ -264,19 +274,69 @@ async def test_claude_reads_the_plate_the_local_anpr_missed_and_it_is_published_
     assert reads.empty()
 
 
-async def test_a_claude_answer_that_is_no_plate_publishes_nothing(
+async def test_claude_tries_a_fresh_frame_after_a_no_plate_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
-    bus, fallback = Bus(), FakeFallback(None)
+    bus, fallback = Bus(), FakeFallback("NONE", "B 9123 KXA")
+    attempt = uuid.uuid4()
     with bus.subscribe("IN-1", ANPR) as reads:
         task = asyncio.create_task(_blind_service(bus, fallback).run())
         await asyncio.sleep(0.05)
-        bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
-        await asyncio.sleep(0.3)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
+        read = await asyncio.wait_for(reads.get(), timeout=5)
+        await asyncio.sleep(0.2)
         task.cancel()
 
-    assert fallback.calls == 1
+    assert (read.plate, read.attempt_id, read.raw_text) == (
+        "B 9123 KXA",
+        attempt,
+        "claude:B 9123 KXA",
+    )
+    assert fallback.calls == 2
+    assert reads.empty()
+
+
+async def test_claude_stops_at_max_tries_and_the_lane_is_no_longer_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback = Bus(), FakeFallback(RuntimeError("timeout"), None)  # an error is a try too
+    attempt = uuid.uuid4()
+    with bus.subscribe("IN-1", ANPR) as reads, bus.subscribe("IN-1", ANPR_PENDING) as pending:
+        task = asyncio.create_task(_blind_service(bus, fallback).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
+        on = await asyncio.wait_for(pending.get(), timeout=5)
+        off = await asyncio.wait_for(pending.get(), timeout=5)
+        await asyncio.sleep(0.2)  # the local reads go on, Claude is not asked again
+        task.cancel()
+
+    assert (on.pending, off.pending) == (True, False)
+    assert fallback.calls == CFG.anpr.claude.max_tries == 3
+    assert pending.empty()
+    assert reads.empty()
+
+
+async def test_a_local_read_mid_series_wins_and_cancels_claude(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback, detector = Bus(), FakeFallback(None, delay_s=0.1), LateDetector()
+    with bus.subscribe("IN-1", ANPR) as reads, bus.subscribe("IN-1", ANPR_PENDING) as pending:
+        task = asyncio.create_task(_blind_service(bus, fallback, detector).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
+        await asyncio.sleep(0.15)  # Claude on its second try
+        detector.found = True
+        read = await asyncio.wait_for(reads.get(), timeout=5)
+        await asyncio.sleep(0.05)
+        task.cancel()
+
+    assert (read.plate, read.conf) == ("B 9123 KXA", 0.95)
+    assert fallback.cancelled
+    assert fallback.calls < CFG.anpr.claude.max_tries
+    assert [pending.get_nowait().pending for _ in range(2)] == [True, False]
     assert reads.empty()
 
 

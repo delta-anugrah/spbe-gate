@@ -554,9 +554,9 @@ Anthropic API and take the plate from Claude's answer (`docs/SPEC-EDGE.md` §5).
 3. In `/etc/spbe-gate/config.yaml` under `anpr:`: `claude: { enabled: true }` (model `claude-sonnet-5-5`,
    `timeout_s: 4` and `key_env: SPBE_ANTHROPIC_KEY` are the defaults), then `sudo systemctl restart spbe-edge`.
    Enabled without the key, the edge logs a warning on start and runs without the fallback.
-4. Check: `journalctl -u spbe-edge -f | grep claude`. Each frame sent writes `lane IN-1: plate frame sent to claude`,
-   then `claude plate read: <plate>`, `claude plate read: no plate (...)` or `claude plate read failed: <error>`
-   (the edge logs INFO since v0.1.22; before, only warnings reached the journal).
+4. Check: `journalctl -u spbe-edge -f | grep claude`. Each try writes `claude try 1/3 on lane IN-1: <plate>`
+   (or `no plate`, or `failed: <error>`), plus `claude plate read: ...` (the edge logs INFO since v0.1.22; before,
+   only warnings reached the journal).
 
 Limits: it needs internet (offline the gate works as before: the tag decides, `ANPR_MISS`); the whole frame goes to
 Anthropic, and a driver's face may be in it through the windshield (open PDP question, `docs/OPEN_QUESTIONS.md`); a
