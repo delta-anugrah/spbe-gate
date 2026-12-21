@@ -29,6 +29,39 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · edge · Claude fallback for the gate plate read (branch feat/anpr-claude-fallback)
+
+**1. Result**
+
+- When the local ANPR reads no plate in a pass, one frame of the lane's camera goes to Claude (`anpr.claude`, model `claude-sonnet-5-5`, timeout 4 s; `edge/spbe_edge/vision/anpr/claude.py`); the local reads go on and the first plate wins. Claude's answer must pass `plate_rules.normalize()`; it is published with `conf` 0.0 and `raw_text` `claude:<answer>` and logged as `claude plate read: <plate>`.
+- While Claude reads, the Gate page's plate camera says "Membaca plat lewat Claude, silakan tunggu…" (snapshot `plate_claude`, bus topic `anpr/pending`). A real call on a gate frame read `D 8783 FW` in 1.8 s.
+- Off by default; key in `SPBE_ANTHROPIC_KEY` (`/etc/spbe-gate/edge.env`, by hand), kept by `deploy/pc-spbe/install.sh` across reruns.
+- Docs: `docs/SPEC-EDGE.md` §4.4 and §5, `docs/DEVELOPMENT.md`, `deploy/pc-spbe/README.md`, `docs/OPEN_QUESTIONS.md` #28, `docs/TODO.md` T-90, `docs/STATUS.md`, `edge/config.example.yaml`, this entry.
+
+**2. Tests**
+
+| Check                                | Result                 |
+| ------------------------------------ | ---------------------- |
+| `uv run pytest -q -x` (edge)         | pass: 926, 11 skipped  |
+| `uv run mypy spbe_edge`              | pass                   |
+| `pnpm exec vitest run --project web` | pass: 350              |
+| `pnpm --dir apps/web run typecheck`  | pass                   |
+| one real call (Mac, a gate frame)    | pass: D 8783 FW, 1.8 s |
+
+**3. Needed from you**
+
+- [ ] The OK to put the Anthropic key on pc-spbe-01.
+- [ ] The PDP answer (OQ #28) before it runs outside the pilot.
+
+**4. Next**
+
+- One more real call on a raw frame (no overlay), then the pilot on pc-spbe-01 (T-90).
+- Before rollout: route the call through the cloud instead of a key per PC.
+
+**Decisions**
+
+- A key per PC SPBE, straight to Anthropic, for the pilot only (Abel 2026-12-21): one repo, fastest; the cloud route comes before rollout.
+
 ## 2026-12-21 · web, edge · Kamera ANPR tab shows whether it is still detecting (branch feat/anpr-indikator)
 
 **1. Result**

@@ -36,6 +36,13 @@ class AnprRead(_Event):
     attempt_id: uuid.UUID | None = None  # the pass it was read for; None from an on-camera ANPR
 
 
+class AnprPending(_Payload):
+    """Claude is reading a pass's plate (vision/anpr/claude.py): the tablet says to wait."""
+
+    attempt_id: uuid.UUID
+    pending: bool
+
+
 class FaceRequest(_Payload):
     visit_attempt_id: uuid.UUID
     candidates: list[uuid.UUID]  # crew ids
@@ -156,6 +163,7 @@ class LaneSnapshot(_Payload):
     hold: str | None
     can_allow: bool  # the HOLD can be allowed (not for an unknown vehicle)
     plate_reread: bool = False  # "Baca plat lagi": POST /lanes/{lane}/reread-plate is taken
+    plate_claude: bool = False  # Claude is reading this pass's plate: "silakan tunggu"
     face_rescan: bool = False  # "Scan ulang Face ID": POST /lanes/{lane}/retry-face is taken
     flags: list[str]
     barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it
@@ -181,6 +189,7 @@ class LaneSnapshot(_Payload):
 RFID = Topic("rfid", RfidRead)
 LOOP = Topic("loop", LoopState)
 ANPR = Topic("anpr", AnprRead)
+ANPR_PENDING = Topic("anpr/pending", AnprPending)
 FACE = Topic("face", FaceResult)
 FACE_REQUEST = Topic("face/request", FaceRequest)
 BARRIER_CMD = Topic("barrier/cmd", BarrierCmd)

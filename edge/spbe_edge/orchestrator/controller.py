@@ -69,6 +69,7 @@ from spbe_edge.orchestrator.lane_in import (
 from spbe_edge.topics import (
     ALERT,
     ANPR,
+    ANPR_PENDING,
     BARRIER_CMD,
     BARRIER_STATE,
     FACE,
@@ -77,6 +78,7 @@ from spbe_edge.topics import (
     RFID,
     STATE,
     Alert,
+    AnprPending,
     AnprRead,
     AudioOutput,
     BarrierCmd,
@@ -159,6 +161,7 @@ class LaneController:
         self._attempt_vehicle: uuid.UUID | None = None
         self._outgoing: list[tuple[Topic[Any], BaseModel]] = []  # for the bus once committed
         self._shown: LaneSnapshot | None = None
+        self._claude_for: uuid.UUID | None = None  # the pass whose plate Claude is reading
         self._stuck_told = False
         self._handling = 0  # bus events and ticks in hand
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
@@ -539,6 +542,7 @@ class LaneController:
             self.bus.subscribe(lane, RFID) as rfid,
             self.bus.subscribe(lane, LOOP) as loop,
             self.bus.subscribe(lane, ANPR) as anpr,
+            self.bus.subscribe(lane, ANPR_PENDING) as anpr_pending,
             self.bus.subscribe(lane, FACE) as face,
             self.bus.subscribe(lane, BARRIER_STATE) as barrier,
         ):
@@ -546,6 +550,7 @@ class LaneController:
                 tasks.create_task(self._each(rfid, lambda e: self.rfid(e.epc)))
                 tasks.create_task(self._each(loop, self._loop))
                 tasks.create_task(self._each(anpr, self._anpr))
+                tasks.create_task(self._each(anpr_pending, self._anpr_pending))
                 tasks.create_task(self._each(face, self.face))
                 tasks.create_task(self._each(barrier, self._barrier))
                 tasks.create_task(self._ticker())
@@ -599,6 +604,11 @@ class LaneController:
             return  # read for a pass that has ended
         if (p := normalize(e.plate)) is not None:
             await self.plate(p)
+
+    async def _anpr_pending(self, e: AnprPending) -> None:
+        async with self._lock:
+            self._claude_for = e.attempt_id if e.pending else None
+            self._show()
 
     async def _barrier(self, e: BarrierState) -> None:
         async with self._lock:
@@ -960,6 +970,9 @@ class LaneController:
             hold=m.hold,
             can_allow=m.state is State.HOLD and m.resume is not None,
             plate_reread=m.rereads_plate(),
+            plate_claude=self._claude_for is not None
+            and self._claude_for == self.attempt_id
+            and m.plate_text is None,
             face_rescan=m.can_rescan_face(),
             flags=list(m.flags),
             barrier=self.barrier,

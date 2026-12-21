@@ -15,9 +15,11 @@ from spbe_edge.clock import Clock
 from spbe_edge.config import CameraConfig, LaneConfig, Settings
 from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry
-from spbe_edge.topics import ANPR, STATE, AnprRead
+from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, AnprPending, AnprRead
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
+from spbe_edge.vision.anpr.claude import ClaudePlateReader
 from spbe_edge.vision.anpr.pipeline import read_plate
+from spbe_edge.vision.anpr.plate_rules import Plate
 
 log = logging.getLogger(__name__)
 RETRY_GAP_S = 0.3  # between two reads of one pass: the OCR runs on the CPU
@@ -36,6 +38,7 @@ class AnprService:
     cameras_ready: asyncio.Event | None = None  # set once camera_for follows the page's DB rows
     # the camera's full-resolution still pictures, read before the stream; None: the stream only
     snapshot_for: Callable[[LaneConfig], FrameSource | None] = lambda lane: None
+    fallback: ClaudePlateReader | None = None  # asked once per pass after a failed local read
 
     async def run(self) -> None:
         """Read every lane's plate as its vehicles come, until cancelled."""
@@ -71,31 +74,65 @@ class AnprService:
 
     async def _read(self, lane: LaneConfig, attempt_id: uuid.UUID) -> None:
         """Reads until a plate shows up, then publishes it once. Bounded by identify_s: the lane
-        decides on the tag alone by then (flagged ANPR_MISS)."""
+        decides on the tag alone by then (flagged ANPR_MISS). After the first failed local read
+        one frame goes to Claude (self.fallback) while the local reads go on: first plate wins."""
         failed = False
-        with contextlib.suppress(TimeoutError):
-            async with asyncio.timeout(self.cfg.timeouts.identify_s):
-                while True:
-                    snap = self.snapshot_for(lane)
-                    camera = snap or self.cameras.get(self.camera_for(lane))
-                    try:
-                        r = await read_plate(camera, self.detector, self.ocr, self.cfg.anpr)
-                    except Exception:  # a camera away: try again, logged once per pass
-                        if not failed:
-                            log.exception("plate read failed on lane %s", lane.id)
-                        failed, r = True, None
-                        if snap is not None:  # no picture: the stream still reads the plate
-                            stream = self.cameras.get(self.camera_for(lane))
-                            with contextlib.suppress(Exception):
-                                r = await read_plate(stream, self.detector, self.ocr, self.cfg.anpr)
-                    if r is not None:
-                        read = AnprRead(
-                            ts=self.clock.now(),
-                            plate=r.plate,
-                            conf=r.conf,
-                            raw_text=r.raw_text,
-                            attempt_id=attempt_id,
-                        )
-                        self.bus.publish(lane.id, ANPR, read)
-                        return
-                    await asyncio.sleep(RETRY_GAP_S)
+        claude: asyncio.Task[tuple[Plate, str] | None] | None = None
+        try:
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(self.cfg.timeouts.identify_s):
+                    while True:
+                        snap = self.snapshot_for(lane)
+                        camera = snap or self.cameras.get(self.camera_for(lane))
+                        try:
+                            r = await read_plate(camera, self.detector, self.ocr, self.cfg.anpr)
+                        except Exception:  # a camera away: try again, logged once per pass
+                            if not failed:
+                                log.exception("plate read failed on lane %s", lane.id)
+                            failed, r = True, None
+                            if snap is not None:  # no picture: the stream still reads the plate
+                                stream = self.cameras.get(self.camera_for(lane))
+                                with contextlib.suppress(Exception):
+                                    r = await read_plate(
+                                        stream, self.detector, self.ocr, self.cfg.anpr
+                                    )
+                        if r is not None:
+                            self._publish(lane, attempt_id, r.plate, r.conf, r.raw_text)
+                            return
+                        if claude is None and self.fallback is not None:
+                            claude = await self._ask_claude(lane, attempt_id, self.fallback)
+                        if claude is not None and claude.done() and (got := claude.result()):
+                            plate, answer = got
+                            self._publish(lane, attempt_id, plate.display, 0.0, f"claude:{answer}")
+                            return
+                        await asyncio.sleep(RETRY_GAP_S)
+        finally:
+            if claude is not None:
+                claude.cancel()
+
+    async def _ask_claude(
+        self, lane: LaneConfig, attempt_id: uuid.UUID, reader: ClaudePlateReader
+    ) -> asyncio.Task[tuple[Plate, str] | None] | None:
+        """One frame of the lane's camera to Claude, in the background; None without a frame.
+        The lane shows "pending" until the call ends, answered, failed or cancelled."""
+        try:
+            source = self.snapshot_for(lane) or self.cameras.get(self.camera_for(lane))
+            img, _ts = (await source.frames(1, 0))[0]
+        except Exception:
+            return None
+        self.bus.publish(lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=True))
+        task = asyncio.create_task(reader.read(img))
+        task.add_done_callback(
+            lambda _t: self.bus.publish(
+                lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=False)
+            )
+        )
+        return task
+
+    def _publish(
+        self, lane: LaneConfig, attempt_id: uuid.UUID, plate: str, conf: float, raw_text: str
+    ) -> None:
+        read = AnprRead(
+            ts=self.clock.now(), plate=plate, conf=conf, raw_text=raw_text, attempt_id=attempt_id
+        )
+        self.bus.publish(lane.id, ANPR, read)

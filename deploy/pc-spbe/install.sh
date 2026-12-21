@@ -405,6 +405,7 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
 }
 # set by hand for an esp32_http relay and its loop pushes (deploy/pc-spbe/README.md): kept across reruns
 RELAY_KEY="$(nilai "$ETC/edge.env" SPBE_RELAY_KEY)"
+ANTHROPIC_KEY="$(nilai "$ETC/edge.env" SPBE_ANTHROPIC_KEY)"  # anpr.claude, by hand the same way
 tulis_edge_env() {
   tulis_env "$ETC/edge.env" \
     "SPBE_CONFIG=$ETC/config.yaml" \
@@ -413,7 +414,8 @@ tulis_edge_env() {
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
     "SPBE_EVIDENCE__DIR=$DATA/data/frames" \
     "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}" \
-    ${RELAY_KEY:+"SPBE_RELAY_KEY=$RELAY_KEY"}
+    ${RELAY_KEY:+"SPBE_RELAY_KEY=$RELAY_KEY"} \
+    ${ANTHROPIC_KEY:+"SPBE_ANTHROPIC_KEY=$ANTHROPIC_KEY"}
   cctv_env_berubah || true
 }
 tulis_edge_env
