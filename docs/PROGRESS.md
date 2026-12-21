@@ -37,7 +37,7 @@ Newest first. Every entry follows this format:
 - `apps/web/src/lib/plate-speech.ts`: `spellPlate` (the edge's `_spelled` grouping rule) and `PlateSpeaker`; `GAP_MS` exported from `apps/web/src/lib/voice-player.ts` so both players leave the same silence between clips.
 - `edge/tests/fixtures/eja-plat.json`: plate -> clips cases read by both `edge/tests/test_voice.py` and `apps/web/src/lib/plate-speech.test.ts`, so the tablet and the gate cannot spell a plate differently.
 - No new clip, migration or feature code.
-- Docs: `docs/STATUS.md` (Kamera ANPR), this entry.
+- Docs: `docs/STATUS.md` (Kamera ANPR), `docs/DEVELOPMENT.md` (Perangkat), this entry.
 
 **2. Tests**
 
