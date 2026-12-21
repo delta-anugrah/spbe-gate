@@ -209,6 +209,15 @@ class EvidenceConfig(_Section):
     quality: int = Field(default=70, ge=30, le=95)
 
 
+class CctvConfig(_Section):
+    """The gate CCTV's photo per pass for the cloud (edge/spbe_edge/foto_gate.py); no url or no
+    foto_dir: none taken. The url holds the camera's password: set by env, never logged."""
+
+    url: str = ""
+    timeout_s: PositiveFloat = 4.0
+    foto_dir: str | None = None
+
+
 class PreviewConfig(_Section):
     """The tablet's live MJPEG previews (api/stream.py): each open one sends about fps x one JPEG
     a second over the PC's hotspot (8 fps x ~40 kB at 640 px q70; it was 15 fps at 960 px q80,
@@ -261,6 +270,7 @@ class Settings(BaseSettings):
     anpr: AnprConfig
     face: FaceConfig
     evidence: EvidenceConfig = EvidenceConfig()
+    cctv: CctvConfig = CctvConfig()
     preview: PreviewConfig = PreviewConfig()
     speaker: SpeakerConfig = SpeakerConfig()
 

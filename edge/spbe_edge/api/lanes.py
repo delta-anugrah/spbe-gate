@@ -65,6 +65,7 @@ def start_lanes(svc: Services) -> None:
             lane, svc.cfg, svc.sessions, svc.bus, svc.clock, speaker
         )
         svc.lanes[lane.id].held = lambda: svc.hold.on(svc.clock.now())
+        svc.lanes[lane.id].photo = svc.foto.ambil
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )
@@ -75,6 +76,7 @@ def start_lanes(svc: Services) -> None:
         svc.rfid.run(),
         svc.anpr_cameras.run(),
         EvidenceService(svc.cfg, svc.cameras, svc.bus, svc.anpr_cameras.for_lane).run(),
+        svc.foto.sapu(),
     ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr
@@ -137,6 +139,7 @@ async def stop_lanes(svc: Services) -> None:
         task.cancel()
     await asyncio.gather(*svc.tasks, return_exceptions=True)
     svc.tasks.clear()
+    await svc.foto.stop()
     svc.lanes.clear()
     svc.speakers.clear()
     svc.lane_io.clear()

@@ -642,6 +642,25 @@ class Outbox(Base):
     last_error: Mapped[str | None]
 
 
+class GatePhoto(Base):
+    """A gate CCTV photo of a pass until agen-lokasi hands it to the cloud (migration 0026)."""
+
+    __tablename__ = "gate_photos"
+    __table_args__ = (
+        one_of("jenis", "masuk", "keluar"),
+        Index("ix_gate_photos_unsent", "created_at", postgresql_where=text("sent_at IS NULL")),
+    )
+
+    photo_id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    visit_id: Mapped[uuid.UUID]  # visits.id: the cloud's data.id of the visit
+    jenis: Mapped[str]
+    sha256: Mapped[str]
+    path: Mapped[str]
+    size: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    sent_at: Mapped[datetime | None]
+
+
 class SyncState(Base):
     __tablename__ = "sync_state"
 

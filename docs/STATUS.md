@@ -96,6 +96,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Gate masuk (lane IN-1)
 
+- **Foto CCTV gate (2026-12-21, PR #125):** saat palang dibuka, edge mengambil satu frame CCTV (WebP, lebar paling
+  besar 960 px, kualitas 70) yang disimpan di `gate_photos` sampai agen-lokasi meng-ack-nya; kamera mati atau lambat
+  tidak pernah menahan palang.
 - **Fokus gate (2026-12-07, Mas Samuel):** pemeriksaan di luar gate (dokumen, segel / jumlah tabung di checklist,
   cek keluar, masa berlaku KIR) dimatikan lewat saklar di Developer > **Setelan Gate** (`gate_settings`, migrasi 0006; keempatnya mati
   bawaan). Alur aktif: RFID + plat → wajah → APD → palang; keluar: RFID (plat hanya bila saklar Cek plat di gate keluar nyala) → kunjungan terbuka → palang, jam
@@ -160,6 +163,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Gate keluar (lane OUT-1)
 
+- Palang keluar dibuka: satu foto CCTV `keluar`, sama seperti gate masuk (`gate_photos`, tidak pernah menahan palang).
 - Kendaraan dikenali dari tag RFID saja, langsung (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
 - Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
   yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
@@ -407,6 +411,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 - Edge: FastAPI proses (kamera, ANPR, wajah dan crew, lajur gate) + SQLAlchemy async + Postgres lokal
   (pgserver). `tools/dev.py` menyiapkan DB, migrasi, seed, lalu menjalankan service proses.
+- Foto CCTV gate (`edge/spbe_edge/foto_gate.py`, migrasi 0026, config `cctv.*`): satu frame per palang dibuka (WebP,
+  paling besar 960 px, q70) di `gate_photos` sampai agen-lokasi meng-ack-nya lewat GET /v1/outbox/photos; kamera mati
+  atau lambat tidak pernah menahan palang.
 - Lajur gate berjalan di atas bus in-process: satu controller per lajur; cek wajah dan baca plat adalah service yang
   menjawab lewat bus; timeout memakai jam edge, tidak menunggu halaman polling. Device lajur masih disimulasikan dari halaman Gate.
 - Web (`apps/web`): Next.js; data perusahaan, kendaraan, dokumen, Proses dan logbook lewat route handler
@@ -451,7 +458,7 @@ Akurasi wajah dan plat belum diukur dengan data berlabel dari gate asli.
 
 | Bagian  | Isi                                                                                                                | Status                                                                                      |
 | ------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| edge    | ruff, mypy `--strict`, pytest (773 test)                                                                           | hijau                                                                                       |
+| edge    | ruff, mypy `--strict`, pytest (889 test)                                                                           | hijau                                                                                       |
 | web     | eslint, tsc, `make test` (466 test), `make test-web-db` (147 test), `next build`, `make e2e` (59 test, 2026-12-17) | hijau, kecuali 1 test ssrf rebind di `make test` (lama) dan 5 test logger di Windows (T-30) |
 | central | baru scaffold M0                                                                                                   | —                                                                                           |
 

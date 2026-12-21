@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · edge, deploy · Gate CCTV photo per pass (PR #125, branch feat/foto-gate)
+
+**1. Result**
+
+- When the barrier opens at gate-in (`masuk`) and gate-out (`keluar`), the edge takes one CCTV frame in the background after commit (`edge/spbe_edge/foto_gate.py`, OpenCV in process so the camera code never reaches a command line): WebP q70, at most 960 px wide, never enlarged. A slow or missing camera is logged and never holds the barrier.
+- Migration 0026: table `gate_photos` (photo_id, visit_id = visits.id, jenis, sha256, path, size, created_at, sent_at). At most 5000 photos or 500 MB wait unsent; the start sweep removes files without a row and gives up rows without a file; a photo unsent for 7 days is given up.
+- Serah photo routes for agen-lokasi: `GET /v1/outbox/photos`, `GET /v1/outbox/photos/{photo_id}` (WebP), `POST /v1/outbox/photo-acks` (deletes the file).
+- Config cctv.url, `cctv.timeout_s` (4), `cctv.foto_dir`. `deploy/pc-spbe/cctv-env.sh` writes `SPBE_CCTV__URL` (MediaMTX's camera URL, cctv.sh's `KAMERA_PATH`) and `SPBE_CCTV__FOTO_DIR` into edge.env, from both a full `deploy/pc-spbe/install.sh` and `--perbarui-pasang`.
+- Docs: `docs/SPEC-EDGE.md`, `docs/SPEC-SYNC-BPT.md`, `docs/SPEC-DATA.md`, `docs/STATUS.md`, `deploy/pc-spbe/README.md`, this entry.
+
+**2. Tests**
+
+| Check                                                             | Result                            |
+| ----------------------------------------------------------------- | --------------------------------- |
+| `uv run --directory edge pytest -q`                               | pass: 889, 11 skipped             |
+| `ruff check .`, `ruff format --check .`, `mypy .` (edge)          | pass                              |
+| `shellcheck deploy/pc-spbe/install.sh deploy/pc-spbe/cctv-env.sh` | pass                              |
+| A real CCTV grab, `install.sh --perbarui-pasang` on a PC          | not run: no camera, no PC touched |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 after the next release: pass a truck and check a `gate_photos` row and its WebP.
+
+**4. Next**
+
+- agen-lokasi posts the photos to bpt `spbe.unggah_foto`.
+
 ## 2026-12-21 · web · "Bacakan" for each plate read on tab Kamera ANPR (branch feat/bacakan-plat)
 
 **1. Result**

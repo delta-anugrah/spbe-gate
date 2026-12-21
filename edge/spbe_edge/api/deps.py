@@ -23,6 +23,7 @@ from spbe_edge.devices.io_usb import UsbHidRelay
 from spbe_edge.devices.printer import Printer, UsbLpPrinter
 from spbe_edge.devices.rfid_readers import RfidReaders
 from spbe_edge.devices.speaker import GateSpeaker
+from spbe_edge.foto_gate import FotoGate
 from spbe_edge.orchestrator.controller import LaneController
 from spbe_edge.pemeliharaan import Hold
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
@@ -64,8 +65,10 @@ class Services:
     finder: Finder = field(init=False)  # finds a device again by its MAC when its IP changed
     rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
     anpr_cameras: AnprCameras = field(init=False)  # the Kamera ANPR page's, run by start_lanes
+    foto: FotoGate = field(init=False)  # the gate CCTV's photo per pass, for the cloud
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "foto", FotoGate(self.cfg.cctv, self.sessions))
         folder = self.cfg.evidence.dir  # its parent is the edge's data folder on a PC SPBE
         finder = Finder(Path(folder).parent / FINDER_STATE if folder else None, self.clock)
         object.__setattr__(self, "finder", finder)

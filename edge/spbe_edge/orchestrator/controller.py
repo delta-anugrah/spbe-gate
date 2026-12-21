@@ -180,6 +180,9 @@ class LaneController:
         self._said: tuple[uuid.UUID | None, set[str]] = (None, set())  # the attempt's clips
         self._refreshed_at: datetime | None = None  # last look at a waiting visit or facility
         self._visit_id: uuid.UUID | None = None  # the visit this pass opened or closed
+        # the gate CCTV photo (foto_gate.py), started once committed; start_lanes wires it
+        self.photo: Callable[[uuid.UUID, str], None] = lambda _visit, _jenis: None
+        self._photos: list[tuple[uuid.UUID, str]] = []  # this event's, until commit
 
     @property
     def busy(self) -> bool:
@@ -627,7 +630,7 @@ class LaneController:
         again: frozenset[str] = frozenset(),
     ) -> None:
         kept = copy.deepcopy(self.machine), self.attempt_id, self._attempt_vehicle, self.barrier
-        self._outgoing, self._voicing = [], []
+        self._outgoing, self._voicing, self._photos = [], [], []
         try:
             async with self.sessions() as s, s.begin():
                 if check is not None:
@@ -640,6 +643,8 @@ class LaneController:
             raise
         for topic, payload in self._outgoing:
             self.bus.publish(self.lane.id, topic, payload)
+        for visit, jenis in self._photos:  # after the barrier command: never in its way
+            self.photo(visit, jenis)
         self._said[1].difference_update(again)
         for attempt, clip in self._voicing:
             self._speak(attempt, clip)
@@ -804,6 +809,7 @@ class LaneController:
         step = self._barrier_step(lane_id, visit.id, now)
         s.add(step)
         self._visit_id = visit.id
+        self._photos.append((visit.id, "masuk"))
         self._open_barrier("IN", await self._which(s, e.vehicle.type))
         return visit.id
 
@@ -829,6 +835,8 @@ class LaneController:
         step = self._barrier_step(lane_id, v.id if v else None, now)
         s.add(step)
         self._visit_id = v.id if v else None
+        if v is not None:
+            self._photos.append((v.id, "keluar"))
         vehicle = self.machine.vehicle
         self._open_barrier("OUT", await self._which(s, vehicle.type if vehicle else None))
         return v.id if v else None
