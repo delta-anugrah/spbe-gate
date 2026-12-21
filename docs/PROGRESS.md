@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · edge · RTSP over TCP and sharper previews by default (branch feat/rtsp-tcp-preview)
+
+**1. Result**
+
+- pc-spbe-01 had both only as hand edits: a systemd drop-in (`OPENCV_FFMPEG_CAPTURE_OPTIONS=rtsp_transport;tcp`) and a `preview:` block in /etc/spbe-gate/config.yaml. A reinstall or another PC lost them.
+- `edge/spbe_edge/devices/camera.py` sets `OPENCV_FFMPEG_CAPTURE_OPTIONS` to `rtsp_transport;tcp` unless the service already sets it: UDP lost packets and smeared the plate camera.
+- `PreviewConfig` defaults: 5 fps, 1280 px, quality 85 (was 8 fps, 640 px, 70; a plate blurred on the tablet). Each open preview now sends roughly 0.75 MB/s over the hotspot instead of ~0.3 MB/s.
+- Docs: `docs/SPEC-EDGE.md` (config block, device table, endpoint table), this entry.
+
+**2. Tests**
+
+| Check            | Result                   |
+| ---------------- | ------------------------ |
+| `make test-edge` | pass: ruff, mypy, pytest |
+
+**3. Needed from you**
+
+- [ ] After the update, the drop-in /etc/systemd/system/spbe-edge.service.d/rtsp-tcp.conf and the `preview:` block on pc-spbe-01 can stay (same values) or go.
+
+**4. Next**
+
+- Watch the hotspot with two tablets on live views at once.
+
 ## 2026-12-21 · edge · Claude fallback for the gate plate read (branch feat/anpr-claude-fallback)
 
 **1. Result**
