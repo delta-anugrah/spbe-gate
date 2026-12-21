@@ -106,7 +106,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   modem's network and 10.43.0.x); none means power or cable (a Hikvision camera's factory address is 192.168.1.64).
   Another address: fix it on Perangkat, tab Kamera ANPR.
 - Live view fine but plates read poorly: the plate read takes ISAPI pictures on the camera's port 80
-  (`http://<camera>/ISAPI/Streaming/channels/101/picture`, HTTP digest with the page login) and falls back to
+  (`http://<camera>/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`, HTTP digest with the page login; without the size it answers 640x360) and falls back to
   the blurrier stream when they fail; check that URL answers (HTTP or ISAPI off, or another web port).
 - The ESP32 relay is "tidak tersambung": `spbe-gate ip` lists what joined the hotspot; it must be at the config's
   address (10.42.0.37 on pc-spbe-01). After a reinstall also check the hotspot password was kept (the old
