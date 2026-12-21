@@ -54,6 +54,13 @@ def test_encode_makes_a_webp_960_wide() -> None:
     assert img is not None and img.shape[:2] == (540, 960)
 
 
+def test_encode_never_upscales_a_smaller_frame() -> None:
+    webp = foto_gate.encode(np.zeros((360, 640, 3), np.uint8))
+    img = cv2.imdecode(np.frombuffer(webp, np.uint8), cv2.IMREAD_COLOR)
+
+    assert img is not None and img.shape[:2] == (360, 640)
+
+
 async def test_a_hanging_camera_gives_none_within_its_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

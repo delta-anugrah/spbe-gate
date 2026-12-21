@@ -1,6 +1,7 @@
 """One gate CCTV photo per pass for the cloud (bpt `spbe.unggah_foto`, posted by agen-lokasi): a
 frame of cctv.url when the barrier opens at gate-in (`masuk`) and at gate-out (`keluar`), WebP
-960 px wide, kept in cctv.foto_dir with a gate_photos row until agen-lokasi acks it (serah.py).
+at most 960 px wide, kept in cctv.foto_dir with a gate_photos row until agen-lokasi acks it
+(serah.py).
 
 Taken beside the pass, never in its way: the lane only starts it after its transaction committed,
 and a slow, failed or unstorable grab is logged and leaves no row. The frame is read in process
@@ -30,9 +31,9 @@ QUALITY = 70  # about 50 KB at 960 px; the cloud refuses over 200 KB
 
 
 def encode(img: Any) -> bytes:
-    """The frame as WebP, WIDTH wide."""
+    """The frame as WebP, shrunk to WIDTH when wider; a smaller frame keeps its size."""
     h, w = img.shape[:2]
-    if w != WIDTH:
+    if w > WIDTH:
         img = np.asarray(cv2.resize(img, (WIDTH, max(2, round(h * WIDTH / w)))), np.uint8)
     return bytes(cv2.imencode(".webp", img, [cv2.IMWRITE_WEBP_QUALITY, QUALITY])[1])
 

@@ -95,7 +95,7 @@ evidence: # foto bukti per lintasan (T-66)
   quality: 70 # 30-95
 
 cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_dir null = mati
-  url: "" # installer: SPBE_CCTV__URL (main stream kamera, berisi kodenya); tidak pernah di-log
+  url: "" # installer: SPBE_CCTV__URL (= kamera_url MediaMTX dari cctv.sh, berisi kodenya); tidak pernah di-log
   timeout_s: 4
   foto_dir: null # installer: /var/lib/spbe-gate/data/foto-gate
   match_threshold: 0.363 # cosine, tuning di lapangan
@@ -386,7 +386,7 @@ Setiap attempt (dari IDENTIFYING sampai IDLE) punya `attempt_id`; Visit hanya di
 Foto CCTV gate (`edge/spbe_edge/foto_gate.py`, migrasi 0026): saat palang dibuka di lane IN (visit dibuat,
 `jenis` `masuk`) dan di lane OUT (visit ditutup, `keluar`), setelah commit dan sesudah `barrier/cmd` dikirim, edge
 memulai satu tugas latar: satu frame dari `cctv.url` (OpenCV di dalam proses, url berisi sandi kamera jadi tidak
-pernah masuk command line atau log), WebP lebar 960 px kualitas 70, file `<photo_id>.webp` di `cctv.foto_dir` dan baris
+pernah masuk command line atau log), WebP kualitas 70 (diperkecil ke lebar 960 px bila lebih lebar, tidak pernah diperbesar), file `<photo_id>.webp` di `cctv.foto_dir` dan baris
 `gate_photos` (`photo_id`, `visit_id` = `visits.id` = `data.id` kunjungan di kontrak, `jenis`, `sha256`, `path`,
 `size`, `created_at`, `sent_at`). Tidak ada frame dalam `cctv.timeout_s`, kamera mati, disk penuh: di-log, tanpa
 baris, lintasan jalan terus. agen-lokasi mengambilnya lewat serah (§8) dan mengunggah ke bpt `spbe.unggah_foto`.

@@ -45,7 +45,7 @@ order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `d
 - One-off fill of existing rows (`outbox_isi_awal()`), in order: `companies`, `vehicles`, `documents`, `visits`,
   `overrides`.
 - Gate photos (migration 0026, `edge/spbe_edge/foto_gate.py`; bpt spec 2026-12-21-spbe-foto-gate-twin): one gate
-  CCTV frame per pass, WebP 960 px wide, kept in `gate_photos` and a file until acked; never in the outbox and never
+  CCTV frame per pass, WebP at most 960 px wide (never enlarged), kept in `gate_photos` and a file until acked; never in the outbox and never
   posted by the edge. Same bearer: `GET /v1/outbox/photos?limit=1..500` (default 50) -> `{"photos": [{"photo_id",
 "visit_id", "jenis", "sha256", "size"}]}`, unsent only, oldest first; `visit_id` is the visit's `data.id`, `jenis`
   `masuk` or `keluar`, `sha256` 64 lowercase hex of the bytes. `GET /v1/outbox/photos/{photo_id}` -> the bytes,

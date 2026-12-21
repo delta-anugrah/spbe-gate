@@ -402,11 +402,12 @@ tulis_env() {  # root-owned temp file, then `install`: the entry is replaced, ne
 }
 # set by hand for an esp32_http relay and its loop pushes (deploy/pc-spbe/README.md): kept across reruns
 RELAY_KEY="$(nilai "$ETC/edge.env" SPBE_RELAY_KEY)"
-cctv_url() {  # the gate CCTV's main stream for the photo per pass, from cctv.sh's root-only files; none set: empty (off)
-  local ip kode
+cctv_url() {  # the photo per pass: MediaMTX's kamera_url exactly (cctv.sh's IP, code and KAMERA_PATH); none set: empty (off)
+  local ip kode jalur
   ip="$(nilai /etc/spbe-cctv/setelan KAMERA_IP)"
   kode="$(cat /etc/spbe-cctv/kamera-kode 2>/dev/null || true)"
-  if [ -n "$ip" ] && [ -n "$kode" ]; then printf 'rtsp://admin:%s@%s:554/Streaming/Channels/101' "$kode" "$ip"; fi
+  jalur="$(sed -n 's/^KAMERA_PATH=\([^ ]*\).*/\1/p' "$SUMBER/deploy/pc-spbe/cctv.sh")"  # one source: cctv.sh
+  if [ -n "$ip" ] && [ -n "$kode" ] && [ -n "$jalur" ]; then printf 'rtsp://admin:%s@%s:554/%s' "$kode" "$ip" "$jalur"; fi
 }
 tulis_edge_env() {
   local cctv

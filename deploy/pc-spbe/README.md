@@ -487,10 +487,11 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
   in `/etc/spbe-cctv/kamera-kode` (0600 `mediamtx`); `setelan` and `relay-hash` are 0600 root. A rerun keeps all
   three and asks nothing. The only other service that gets the code is the edge (below).
 - **Photo per pass** (bpt spec `docs/superpowers/specs/2026-12-21-spbe-foto-gate-twin-design.md`): `install.sh`
-  writes `SPBE_CCTV__URL` (the camera's main stream `/Streaming/Channels/101`, with the code) and
+  writes `SPBE_CCTV__URL` (MediaMTX's `kamera_url` exactly: the same IP, code and `KAMERA_PATH` from `cctv.sh`, today
+  the sub stream `/Streaming/Channels/102`) and
   `SPBE_CCTV__FOTO_DIR=/var/lib/spbe-gate/data/foto-gate` into `edge.env` after `cctv.sh`, and restarts the edge when
   that changed. The edge reads one frame in process (OpenCV, so the code never reaches a command line) when the
-  barrier opens at gate-in and at gate-out, keeps it as WebP 960 px wide, and agen-lokasi takes it from the serah API
+  barrier opens at gate-in and at gate-out, keeps it as WebP (shrunk to 960 px wide, never enlarged: the 102 stream stays 768 px), and agen-lokasi takes it from the serah API
   (`/v1/outbox/photos`) to the cloud; the file is deleted once acked. A camera that is slow (over `cctv.timeout_s`,
   4 s) or offline logs a warning and the pass goes on without a photo. A PC updated from the cloud keeps its old
   `edge.env`: rerun `install.sh` once to switch the photo on.
