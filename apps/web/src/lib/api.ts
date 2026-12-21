@@ -148,6 +148,7 @@ export type Lane = LaneVoice & {
   vehicle: { id: string; plate: string; type: string } | null;
   rfid_epc: string | null;
   plate: string | null; // read by the ANPR or typed
+  plate_claude?: boolean; // Claude is reading this pass's plate: the gate keeper waits
   document: { type: string; number: string; qty: number; uom: string } | null;
   // a typed number that failed the check (code DOC_*): shown only, never the visit's document
   typed_document?: { type: string; number: string; code: string } | null;

@@ -192,12 +192,22 @@ class AnprOcrConfig(_Section):
     model_dir: str
 
 
+class AnprClaudeConfig(_Section):
+    """Claude reads the plate when the local OCR fails (vision/anpr/claude.py); off by default."""
+
+    enabled: bool = False
+    model: str = "claude-sonnet-5-5"
+    key_env: str = "SPBE_ANTHROPIC_KEY"  # the env var holding the API key, never the key itself
+    timeout_s: PositiveFloat = 4.0
+
+
 class AnprConfig(_Section):
     mode: Literal["local", "camera_http"]
     detector: AnprDetectorConfig
     ocr: AnprOcrConfig
     min_text_conf: Fraction
     vote_frames: PositiveInt
+    claude: AnprClaudeConfig = AnprClaudeConfig()
 
 
 class EvidenceConfig(_Section):

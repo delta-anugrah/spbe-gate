@@ -3433,6 +3433,27 @@ th[aria-sort="descending"] .sort-icon .down {
   color: var(--muted);
   font-size: 0.8rem;
 }
+/* Claude reads the plate the local OCR missed (edge vision/anpr/claude.py): a short wait */
+.plate-claude {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.85rem;
+  font-weight: 600;
+  animation: plate-claude-pulse 1.2s ease-in-out infinite;
+}
+@keyframes plate-claude-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plate-claude {
+    animation: none;
+  }
+}
 
 /* ---- Pasang tag: the desk reader's tags as a short list (kendaraan/_parts/tag-dialog.tsx) ---- */
 .tag-picks {

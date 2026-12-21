@@ -15,10 +15,11 @@ from spbe_edge.clock import FakeClock
 from spbe_edge.config import CameraConfig, load_config
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CameraRegistry
-from spbe_edge.topics import ANPR, STATE, LaneSnapshot
+from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, LaneSnapshot
 from spbe_edge.vision.anpr import service as service_mod
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
+from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 from spbe_edge.vision.anpr.service import AnprService
 
 BOX = PlateBox((10, 10, 100, 40), 0.9)
@@ -214,3 +215,104 @@ async def test_no_picture_falls_back_to_the_stream_in_the_same_read() -> None:
 
     assert await _one_read(service, bus) == "B 9123 KXA"
     assert broken.calls == 1  # the first read already used the stream: no wait for a retry
+
+
+class FakeFallback:
+    """Claude's read of one frame: `answer` after `delay_s`, or None."""
+
+    def __init__(self, answer: str | None, delay_s: float = 0.0) -> None:
+        self.answer, self.delay_s = answer, delay_s
+        self.calls = 0
+        self.cancelled = False
+
+    async def read(self, img: Image) -> tuple[Plate, str] | None:
+        self.calls += 1
+        try:
+            await asyncio.sleep(self.delay_s)
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+        plate = normalize(self.answer) if self.answer else None
+        return (plate, self.answer) if plate and self.answer else None
+
+
+def _blind_service(bus: Bus, fallback: FakeFallback | None) -> AnprService:
+    """The local ANPR never finds a plate."""
+    return AnprService(
+        CFG, LateDetector(), FakeOcr([("B 9123 KXA", 0.95)]), _still_camera(), bus,
+        FakeClock(T0), fallback=fallback,
+    )  # fmt: skip
+
+
+async def test_claude_reads_the_plate_the_local_anpr_missed_and_it_is_published_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback = Bus(), FakeFallback("B 9123 KXA")
+    attempt = uuid.uuid4()
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(_blind_service(bus, fallback).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
+        read = await asyncio.wait_for(reads.get(), timeout=5)
+        await asyncio.sleep(0.2)  # still identifying: no second read
+        task.cancel()
+
+    assert (read.plate, read.conf, read.attempt_id) == ("B 9123 KXA", 0.0, attempt)
+    assert read.raw_text.startswith("claude:")
+    assert fallback.calls == 1  # one frame to Claude per pass
+    assert reads.empty()
+
+
+async def test_a_claude_answer_that_is_no_plate_publishes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback = Bus(), FakeFallback(None)
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(_blind_service(bus, fallback).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
+        await asyncio.sleep(0.3)
+        task.cancel()
+
+    assert fallback.calls == 1
+    assert reads.empty()
+
+
+async def test_claude_s_read_is_cancelled_when_the_pass_moves_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback = Bus(), FakeFallback("B 9123 KXA", delay_s=5)
+    attempt = uuid.uuid4()
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(_blind_service(bus, fallback).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
+        await asyncio.sleep(0.1)
+        bus.publish("IN-1", STATE, lane("DOC_CHECK", attempt))  # decided on the tag alone
+        await asyncio.sleep(0.1)
+        task.cancel()
+
+    assert fallback.calls == 1
+    assert fallback.cancelled
+    assert reads.empty()
+
+
+async def test_the_lane_is_told_claude_is_reading_until_the_call_ends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback = Bus(), FakeFallback("B 9123 KXA", delay_s=0.1)
+    attempt = uuid.uuid4()
+    with bus.subscribe("IN-1", ANPR_PENDING) as pending:
+        task = asyncio.create_task(_blind_service(bus, fallback).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
+        on = await asyncio.wait_for(pending.get(), timeout=5)
+        off = await asyncio.wait_for(pending.get(), timeout=5)
+        task.cancel()
+
+    assert (on.attempt_id, on.pending) == (attempt, True)
+    assert (off.attempt_id, off.pending) == (attempt, False)
