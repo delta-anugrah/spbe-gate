@@ -125,7 +125,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   antenanya diatur di halaman web, bukan di config. Antena diikat ke lajur, atau tanpa lajur = meja
   pendaftaran. Reader wajib punya minimal 1 antena; reader baru langsung terisi Antena 1 di lajur pertama
   (tanpa antena berlajur, tag tidak memicu gate). Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
-  dan tag yang terbaca 30 detik terakhir tampil langsung. Reader `sim` menerima tag ketikan untuk uji.
+  dan tag yang terbaca 30 detik terakhir tampil langsung, dengan kolom Plat kendaraan pemiliknya ("Belum terdaftar" bila tidak
+  dikenal, "(diblokir)" bila kendaraannya diblokir; daftar kendaraan dimuat sekali saat tab dibuka). Reader `sim` menerima tag ketikan untuk uji.
 - **Tag RFID** (Kendaraan, tab Tag RFID, fitur `tag-rfid`; dulu menu sendiri): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
   Panel **Cek tag**: ketik atau scan EPC untuk melihat kendaraan pemilik tag (plat, jenis, perusahaan); jalan tanpa reader.
@@ -144,7 +145,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   gagal; tampilan langsung dan frame bukti tetap stream. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu, dengan plat yang terbaca
-  di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera. Di atasnya baris status dari GET /api/anpr/scan tiap detik: "Mendeteksi…" (dengan jumlah tulisan atau plat di frame terakhir) atau "Tidak mendeteksi" bila analisis terakhir lebih dari 5 s. Tiap plat di daftar itu punya tombol **Bacakan**: platnya dieja di speaker tablet (tidak pernah speaker gate) dengan klip `eja_*` yang sama dan pengelompokan yang sama dengan edge (`apps/web/src/lib/plate-speech.ts`, fixture bersama `edge/tests/fixtures/eja-plat.json`), pada kecepatan tablet dari Setelan Gate, tidak tergantung saklar `voice_plate_spell`; satu plat sekali jalan, tekan lagi untuk berhenti.
+  di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera. Di atasnya baris status dari GET /api/anpr/scan tiap detik: "Mendeteksi…" (dengan jumlah tulisan atau plat di frame terakhir) atau "Tidak mendeteksi" bila analisis terakhir lebih dari 5 s. Di bawahnya lajur kamera itu dari GET /api/lanes/{lane} tiap detik: lencana "Claude sedang membaca plat…" selama `plate_claude`, lalu plat terakhir yang dibaca lajur dan siapa yang membacanya ("Dibaca Claude" atau "Dibaca lokal", `plate_source`). Tiap plat di daftar itu punya tombol **Bacakan**: platnya dieja di speaker tablet (tidak pernah speaker gate) dengan klip `eja_*` yang sama dan pengelompokan yang sama dengan edge (`apps/web/src/lib/plate-speech.ts`, fixture bersama `edge/tests/fixtures/eja-plat.json`), pada kecepatan tablet dari Setelan Gate, tidak tergantung saklar `voice_plate_spell`; satu plat sekali jalan, tekan lagi untuk berhenti.
 - Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, ESP32 WiFi dengan loop, atau relay USB HID untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
