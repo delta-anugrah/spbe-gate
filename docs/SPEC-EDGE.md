@@ -560,10 +560,16 @@ class PlateOcr(Protocol):
   0011, ADR 0004): CCTV Hikvision lewat RTSP (`rtsp://user:pass@host:port/Streaming/Channels/{101|102}`),
   satu kamera per lajur. Edge (`edge/spbe_edge/devices/anpr_cameras.py`) membaca tabel itu tiap 5 s dan
   menutup stream yang alamatnya berubah; lajur tanpa kamera di tabel tetap memakai `anpr_camera` di config.
+  Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture`,
+  HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel
+  yang punya password; bila foto gagal, bacaan yang sama jatuh ke stream RTSP. Tampilan langsung di tablet dan
+  frame bukti tetap dari stream. Kamera tanpa password dan `anpr_camera` di config tetap membaca stream. Port
+  HTTP kamera tetap 80 (jalan pintas, belum ada kolomnya).
   Password disegel oleh edge (AES-256-GCM, kunci turunan HKDF dari `FACE_TEMPLATE_KEY`, id baris sebagai
   AAD; `edge/spbe_edge/devices/secrets.py`): server web hanya meneruskannya, tidak pernah memegang kunci, menyimpan, atau membaca password.
 - `mode: camera_http`: terima event dari kamera ANPR on-camera (endpoint `POST /api/anpr/hook/{lane}`).
-- Pipeline: ambil `vote_frames` frame (interval 150 ms) saat lane IDENTIFYING → detect → crop → OCR →
+- Pipeline: ambil `vote_frames` frame (interval 150 ms; foto ISAPI bila kamera punya password, stream bila
+  tidak atau bila foto gagal) saat lane IDENTIFYING → detect → crop → OCR →
   normalisasi → voting (string paling sering, tie → conf tertinggi).
 - Baca ulang (`edge/spbe_edge/vision/anpr/service.py`): selama attempt masih IDENTIFYING, pipeline diulang
   dengan jeda `RETRY_GAP_S` (0,3 s; OCR jalan di CPU) sampai plat terbaca, paling lama `identify_s`. Plat
