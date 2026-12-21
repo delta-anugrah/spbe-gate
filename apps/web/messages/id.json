@@ -1601,6 +1601,9 @@
   },
   "rfidReads": {
     "epc": "EPC",
+    "plate": "Plat",
+    "plateUnknown": "Belum terdaftar",
+    "plateBlocked": "{plate} (diblokir)",
     "antenna": "Antena",
     "rssi": "RSSI",
     "count": "Jumlah",
@@ -1662,7 +1665,10 @@
     "scanNone": "Mendeteksi… tidak ada tulisan terlihat",
     "scanTexts": "Mendeteksi… {count} tulisan ditemukan, belum ada plat",
     "scanPlate": "Mendeteksi… frame ini membaca {plate} (tunggu 1 frame lagi untuk pasti)",
-    "scanAt": "dicek {time}"
+    "scanAt": "dicek {time}",
+    "laneClaude": "Claude sedang membaca plat…",
+    "laneClaudeRead": "Gate {lane} · Dibaca Claude: {plate}",
+    "laneLocalRead": "Gate {lane} · Dibaca lokal: {plate}"
   },
   "sop": {
     "checklist": "Checklist SOP",

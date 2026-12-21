@@ -8,6 +8,12 @@ export type LaneRetry = {
   face_rescan: boolean; // "Scan ulang Face ID": the face failed, before the barrier
 };
 
+/** The plate camera's read of the pass: Claude reading it now, and who read `plate`. */
+export type LanePlate = {
+  plate_claude?: boolean; // the gate keeper waits
+  plate_source?: "local" | "claude" | null; // null: typed or none
+};
+
 const post = (id: string, action: string) =>
   call<Lane>(`/lanes/${encodeURIComponent(id)}/${action}`, { method: "POST" });
 

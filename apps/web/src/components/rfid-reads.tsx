@@ -12,8 +12,10 @@ import { useTable } from "@/lib/use-table";
 import { Select } from "./inputs";
 
 const LIVE_POLL_MS = 1000;
-const COLUMNS = ["epc", "antenna", "rssi", "count", "last"] as const;
-const VALUE: Record<(typeof COLUMNS)[number], (r: SeenTag) => string | number> = {
+const WITH_PLATE = ["epc", "plate", "antenna", "rssi", "count", "last"] as const;
+const COLUMNS = WITH_PLATE.filter((c) => c !== "plate");
+type Column = (typeof WITH_PLATE)[number];
+const VALUE: Record<Exclude<Column, "plate">, (r: SeenTag) => string | number> = {
   epc: (r) => r.epc,
   antenna: (r) => r.antenna,
   rssi: (r) => r.rssi,
@@ -69,16 +71,18 @@ interface RfidReadsProps {
   now: number; // when the reads were asked, for "n s ago"
   tools?: ReactNode;
   action?: (read: SeenTag) => ReactNode; // a last column per tag
+  plateOf?: (epc: string) => string; // a Plat column after the EPC
 }
 
 /** The tags a reader read in the last 30 s, the latest first. */
-export function RfidReads({ title, reads, now, tools, action }: RfidReadsProps) {
+export function RfidReads({ title, reads, now, tools, action, plateOf }: RfidReadsProps) {
   const t = useTranslations("rfidReads");
-  const table = useTable(reads, {
-    columns: COLUMNS,
+  const plate = (r: SeenTag) => plateOf?.(r.epc) ?? "";
+  const table = useTable<SeenTag, Column>(reads, {
+    columns: plateOf ? WITH_PLATE : COLUMNS,
     label: (c) => t(c),
-    value: VALUE,
-    text: (r) => r.epc,
+    value: { ...VALUE, plate },
+    text: (r) => `${r.epc} ${plate(r)}`,
   });
   return (
     <DataTable
@@ -93,6 +97,7 @@ export function RfidReads({ title, reads, now, tools, action }: RfidReadsProps) 
           <td>
             <span className="epc">{r.epc}</span>
           </td>
+          {plateOf && <td>{plate(r)}</td>}
           <td>{r.antenna}</td>
           <td>{r.rssi}</td>
           <td>{r.count}</td>

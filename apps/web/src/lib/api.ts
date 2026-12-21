@@ -14,6 +14,7 @@ import type { Health } from "./health";
 import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
 import type { LaneHints } from "./lane-hints";
+import type { LanePlate } from "./lane-retry";
 import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
 
@@ -148,7 +149,6 @@ export type Lane = LaneVoice & {
   vehicle: { id: string; plate: string; type: string } | null;
   rfid_epc: string | null;
   plate: string | null; // read by the ANPR or typed
-  plate_claude?: boolean; // Claude is reading this pass's plate: the gate keeper waits
   document: { type: string; number: string; qty: number; uom: string } | null;
   // a typed number that failed the check (code DOC_*): shown only, never the visit's document
   typed_document?: { type: string; number: string; code: string } | null;
@@ -161,7 +161,8 @@ export type Lane = LaneVoice & {
   visit_id: string | null; // lane OUT: the visit found for the vehicle
   loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
 } & LaneSop & // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
-  LaneHints; // the camera retries the edge takes now, and an idle lane's notices
+  LaneHints & // the camera retries the edge takes now, and an idle lane's notices
+  LanePlate; // the plate camera's read: Claude reading, and who read the plate
 
 export type QcSample = { weight_kg: number; leak_ok: boolean };
 

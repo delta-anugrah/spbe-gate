@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Any, TypeVar, cast
+from typing import Any, Literal, TypeVar, cast
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
@@ -163,6 +163,7 @@ class LaneController:
         self._outgoing: list[tuple[Topic[Any], BaseModel]] = []  # for the bus once committed
         self._shown: LaneSnapshot | None = None
         self._claude_for: uuid.UUID | None = None  # the pass whose plate Claude is reading
+        self._read_plate: tuple[str, bool] | None = None  # the ANPR's last plate, by Claude or not
         self._stuck_told = False
         self._handling = 0  # bus events and ticks in hand
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
@@ -281,6 +282,8 @@ class LaneController:
         the vehicle to an idle lane, and is refused once the lane is past identifying. `reread`:
         "Baca plat lagi", refused where the lane takes no plate. `typed`, `arriving` or `reread`
         is the gate keeper's own retry: a failed identity may be said again."""
+        if typed:
+            self._read_plate = None
         async with self.sessions() as s:
             vehicle = self._ref(await repo.vehicle_by_plate_key(s, plate.key, blocked=True))
             user = await s.get(User, staff_id) if staff_id and (typed or arriving) else None
@@ -617,6 +620,7 @@ class LaneController:
         if e.attempt_id is not None and e.attempt_id != self.attempt_id:
             return  # read for a pass that has ended
         if (p := normalize(e.plate)) is not None:
+            self._read_plate = (p.display, e.raw_text.startswith("claude:"))  # anpr/service.py
             await self.plate(p)
 
     async def _anpr_pending(self, e: AnprPending) -> None:
@@ -987,6 +991,7 @@ class LaneController:
             plate_claude=self._claude_for is not None
             and self._claude_for == self.attempt_id
             and m.plate_text is None,
+            plate_source=self._plate_source(),
             face_rescan=m.can_rescan_face(),
             flags=list(m.flags),
             barrier=self.barrier,
@@ -1008,6 +1013,12 @@ class LaneController:
             checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
             loop_sensor=self.loop_sensor,
         )
+
+    def _plate_source(self) -> Literal["local", "claude"] | None:
+        read, shown = self._read_plate, self.machine.plate_text
+        if read is None or shown is None or read[0] != shown:
+            return None
+        return "claude" if read[1] else "local"
 
     def _shown_inside(self) -> LaneInside | None:
         if self.machine.state is not State.IDLE:

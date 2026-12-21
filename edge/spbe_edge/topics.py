@@ -164,6 +164,7 @@ class LaneSnapshot(_Payload):
     can_allow: bool  # the HOLD can be allowed (not for an unknown vehicle)
     plate_reread: bool = False  # "Baca plat lagi": POST /lanes/{lane}/reread-plate is taken
     plate_claude: bool = False  # Claude is reading this pass's plate: "silakan tunggu"
+    plate_source: Literal["local", "claude"] | None = None  # who read `plate`; None: typed or none
     face_rescan: bool = False  # "Scan ulang Face ID": POST /lanes/{lane}/retry-face is taken
     flags: list[str]
     barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it

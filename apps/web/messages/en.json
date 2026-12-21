@@ -1601,6 +1601,9 @@
   },
   "rfidReads": {
     "epc": "EPC",
+    "plate": "Plate",
+    "plateUnknown": "Not registered",
+    "plateBlocked": "{plate} (blocked)",
     "antenna": "Antenna",
     "rssi": "RSSI",
     "count": "Count",
@@ -1662,7 +1665,10 @@
     "scanNone": "Detecting… no text in view",
     "scanTexts": "Detecting… {count} text found, no plate yet",
     "scanPlate": "Detecting… this frame reads {plate} (one more frame to confirm)",
-    "scanAt": "checked {time}"
+    "scanAt": "checked {time}",
+    "laneClaude": "Claude is reading the plate…",
+    "laneClaudeRead": "Gate {lane} · Read by Claude: {plate}",
+    "laneLocalRead": "Gate {lane} · Read locally: {plate}"
   },
   "sop": {
     "checklist": "SOP checklist",

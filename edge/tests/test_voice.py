@@ -62,7 +62,7 @@ from spbe_edge.orchestrator.lane_in import (
     VehicleRef,
     _spelled,
 )
-from spbe_edge.topics import FaceResult
+from spbe_edge.topics import AnprRead, FaceResult
 from spbe_edge.vision.anpr.plate_rules import normalize
 
 CLIP_FILES = {p.stem for p in speaker_mod.CLIPS.glob("*.wav")}
@@ -423,6 +423,29 @@ async def test_a_typed_plate_says_a_failed_identity_again_an_anpr_read_does_not(
         "rfid_tidak_valid",
         "plat_tidak_terbaca",
     ]
+
+
+async def test_the_snapshot_says_who_read_the_plate_claude_the_local_anpr_or_nobody(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    clock = FakeClock(SEED_DAY)
+    c = LaneController(CFG.lanes[0], CFG, db, Bus(), clock)
+
+    def read(raw: str) -> AnprRead:
+        return AnprRead(
+            ts=clock.now(), plate="B 9123 KXA", conf=0.0, raw_text=raw, attempt_id=c.attempt_id
+        )
+
+    await c.arrive()
+    assert c.snapshot().plate_source is None  # nothing read yet
+    await c._anpr(read("claude:B9123KXA"))
+    assert (c.snapshot().plate, c.snapshot().plate_source) == ("B 9123 KXA", "claude")
+    await c._anpr(read("B9123KXA"))
+    assert c.snapshot().plate_source == "local"
+    typed = normalize("B 9123 KXA")
+    assert typed is not None
+    await c.plate(typed, typed=True)
+    assert c.snapshot().plate_source is None  # typed by the gate keeper
 
 
 def test_a_retry_may_say_only_a_failure_again() -> None:

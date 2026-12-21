@@ -29,6 +29,10 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · web, edge · Perangkat: a tag's plate on Reader RFID, Claude's plate read on Kamera ANPR (branch feat/perangkat-claude-plat)
+
+- Reader RFID's live tags show their vehicle's plate; Kamera ANPR shows "Claude sedang membaca plat…" and the lane's last plate with its source (new snapshot field `plate_source`). Docs: DEVELOPMENT.md, SPEC-EDGE.md.
+
 ## 2026-12-21 · deploy, edge · installer writes ESP32 loops; dropped tags at INFO and an OUT wait notice (branch feat/loop-tutup-otomatis)
 
 **1. Result**
