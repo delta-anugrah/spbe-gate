@@ -198,6 +198,7 @@
     "left_down": "Barrier 1 down",
     "right_up": "Barrier 2 up",
     "right_down": "Barrier 2 down",
+    "both_up": "Barriers 1 & 2 up",
     "both_down": "Barriers 1 & 2 down",
     "relay_shared_down": "both down {down}",
     "up": "up",
