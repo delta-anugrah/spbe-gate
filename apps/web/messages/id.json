@@ -1654,7 +1654,12 @@
     "previewTitle": "Tampilan langsung",
     "previewEmpty": "Menunggu gambar dari kamera…",
     "previewHint": "Arahkan kamera ke plat (truk atau plat di tangan): plat yang terbaca muncul di bawah. Pembacaan di sini hanya untuk uji, bukan proses gate.",
-    "readWaiting": "Menunggu plat terbaca di kamera ini…"
+    "readWaiting": "Menunggu plat terbaca di kamera ini…",
+    "scanIdle": "Tidak mendeteksi: kamera tidak mengirim gambar",
+    "scanNone": "Mendeteksi… tidak ada tulisan terlihat",
+    "scanTexts": "Mendeteksi… {count} tulisan ditemukan, belum ada plat",
+    "scanPlate": "Mendeteksi… frame ini membaca {plate} (tunggu 1 frame lagi untuk pasti)",
+    "scanAt": "dicek {time}"
   },
   "sop": {
     "checklist": "Checklist SOP",

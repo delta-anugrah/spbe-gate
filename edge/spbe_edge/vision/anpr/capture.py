@@ -22,19 +22,37 @@ class Capture:
     at: datetime  # UTC, when this plate was confirmed
 
 
+@dataclass(frozen=True)
+class Scan:
+    """The preview's last analysis of a source, read or not: the tablet shows it is still trying."""
+
+    at: datetime  # UTC
+    texts: int  # text lines the detector found
+    plate: str | None  # the plate this frame read, before the 2-of-3 vote
+
+
 class PlateCaptures:
     def __init__(self) -> None:
         self._latest: dict[str, Capture] = {}
         self._recent: dict[str, deque[str | None]] = {}
+        self._scans: dict[str, Scan] = {}
         self._lock = threading.Lock()  # offered from the previews' executor threads
 
     def latest(self, source: str) -> Capture | None:
         with self._lock:
             return self._latest.get(source)
 
-    def offer(self, source: str, frame: Image, reading: FrameReading | None) -> None:
+    def scan(self, source: str) -> Scan | None:
+        with self._lock:
+            return self._scans.get(source)
+
+    def offer(
+        self, source: str, frame: Image, reading: FrameReading | None, texts: int = 0
+    ) -> None:
         key = reading.plate.key if reading else None
         with self._lock:
+            plate = reading.plate.display if reading else None
+            self._scans[source] = Scan(datetime.now(UTC), texts, plate)
             recent = self._recent.setdefault(source, deque(maxlen=WINDOW))
             recent.append(key)
             current = self._latest.get(source)

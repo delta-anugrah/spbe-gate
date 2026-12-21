@@ -67,3 +67,17 @@ def test_a_different_plate_replaces_the_capture() -> None:
     cap = c.latest("cam")
     assert cap is not None and cap.reading.plate.key == "N8659BD" and cap.frame[0, 0, 0] == 4
     assert c.latest("other camera") is None
+
+
+def test_every_analysis_is_a_scan_even_without_a_plate() -> None:
+    c = PlateCaptures()
+    assert c.scan("cam") is None
+
+    c.offer("cam", frame(1), None, texts=3)
+    first = c.scan("cam")
+    assert first is not None and (first.texts, first.plate) == (3, None)
+
+    c.offer("cam", frame(2), reading("B 9123 KXA"), texts=1)
+    s = c.scan("cam")
+    assert s is not None and (s.texts, s.plate) == (1, "B 9123 KXA") and s.at >= first.at
+    assert c.latest("cam") is None  # a scan is not a capture: still one frame

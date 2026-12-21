@@ -163,6 +163,7 @@ async def test_only_listed_sources_can_be_opened(http: httpx.AsyncClient, source
         await http.post("/api/anpr/read", json={"source": source}),
         await http.get("/api/anpr/capture", params={"source": source}),
         await http.get("/api/anpr/capture.jpg", params={"source": source}),
+        await http.get("/api/anpr/scan", params={"source": source}),
     ):
         assert r.status_code == 404 and r.json()["detail"]["reason"] == "UNKNOWN_SOURCE"
 
@@ -175,12 +176,15 @@ async def test_capture_is_the_plate_the_live_preview_read_with_its_picture(db: S
     async with client(db, EXAMPLE, None, svc) as http:
         assert (await http.get("/api/anpr/capture", params=source)).json() is None
         assert (await http.get("/api/anpr/capture.jpg", params=source)).status_code == 404
+        assert (await http.get("/api/anpr/scan", params=source)).json() is None
         for _ in range(2):  # what the live preview does with every frame it analyses
             anpr_api._find_and_capture(img, "lane:IN-1", svc.plates, detector, ocr, EXAMPLE.anpr)
 
         body = (await http.get("/api/anpr/capture", params=source)).json()
         picture = await http.get("/api/anpr/capture.jpg", params=source)
+        scan = (await http.get("/api/anpr/scan", params=source)).json()
 
+    assert (scan["texts"], scan["plate"]) == (1, "B 9123 KXA")
     assert (body["plate"], body["key"], body["vehicle"]["type"]) == (
         "B 9123 KXA",
         "B9123KXA",
