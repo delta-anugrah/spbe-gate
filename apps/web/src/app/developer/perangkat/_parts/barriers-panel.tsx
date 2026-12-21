@@ -53,9 +53,9 @@ const ONE: readonly Action[] = [
   { which: "both", move: "close", label: "lower" },
 ];
 
-function state(r: BarrierRelay): "sim" | "ok" | "down" {
+function state(r: BarrierRelay): "sim" | "ok" | "offline" {
   if (r.ok === null) return "sim";
-  return r.ok ? "ok" : "down";
+  return r.ok ? "ok" : "offline";
 }
 
 const key = (lane: string, a: Action) => `${lane}/${a.move}/${a.which}`;

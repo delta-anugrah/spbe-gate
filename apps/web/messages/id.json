@@ -186,6 +186,7 @@
     "relay_up_down": "naik {up}, turun {down}",
     "relays": "Relay 1-4: {states} (1 = nyala)",
     "ok": "Tersambung",
+    "offline": "Tidak tersambung",
     "down": "turun",
     "sim": "Simulasi",
     "raise": "Naik",
@@ -1703,7 +1704,7 @@
     "facilityMessage": "Tercatat atas nama petugas yang sedang masuk."
   },
   "loops": {
-    "subtitle": "Injak atau lewati loop detector, statusnya berubah di sini dalam setengah detik. Hanya membaca, tapi kendaraan di loop tetap diproses gate seperti biasa, jadi uji saat jalur kosong.",
+    "subtitle": "Injak atau lewati loop detector, statusnya berubah di sini dalam beberapa detik (biasanya di bawah 1 detik kalau ESP32 mengirim perubahan, paling lambat 5 detik). Hanya membaca, tapi kendaraan di loop tetap diproses gate seperti biasa, jadi uji saat jalur kosong.",
     "listTitle": "Loop detector",
     "count": "{count} baris",
     "empty": "Belum ada lajur di config edge.",

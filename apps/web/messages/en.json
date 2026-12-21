@@ -186,6 +186,7 @@
     "relay_up_down": "up {up}, down {down}",
     "relays": "Relays 1-4: {states} (1 = on)",
     "ok": "Connected",
+    "offline": "Not connected",
     "down": "down",
     "sim": "Simulated",
     "raise": "Up",
@@ -1703,7 +1704,7 @@
     "facilityMessage": "Recorded under the signed-in staff."
   },
   "loops": {
-    "subtitle": "Step on or drive over a loop detector and its status changes here within half a second. Read only, but a vehicle on the loop is still processed by the gate, so test with the lane empty.",
+    "subtitle": "Step on or drive over a loop detector and its status changes here within seconds (usually under 1 s when the ESP32 pushes the change, 5 s at most). Read only, but a vehicle on the loop is still processed by the gate, so test with the lane empty.",
     "listTitle": "Loop detectors",
     "count": "{count} rows",
     "empty": "No lanes in the edge config yet.",

@@ -1,19 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { barrier, type LoopView } from "@/lib/barrier";
+import { browserClock } from "@/lib/clock";
+import { type Change, changesIn, type Look, lookOf, type Seen } from "@/lib/loops";
 import { SECONDS } from "@/lib/format";
 import { usePoll } from "@/lib/use-poll";
 import { useTable } from "@/lib/use-table";
 
-const POLL_MS = 500; // a truck rolling over the loop shows within half a second
+const POLL_MS = 500; // the tab adds at most half a second to the edge's own loop delay
 const CHANGES_MAX = 50;
-
-type Look = "occupied" | "clear" | "unreadable" | "none" | "waiting";
-type Change = { lane: string; look: Look; at: string };
 
 const CLASS: Record<Look, string> = {
   occupied: "tag warn",
@@ -22,12 +21,6 @@ const CLASS: Record<Look, string> = {
   none: "tag",
   waiting: "tag info",
 };
-
-function lookOf(l: LoopView): Look {
-  if (!l.sensor) return "none";
-  if (l.unreadable) return "unreadable";
-  return l.state ?? "waiting";
-}
 
 function LoopTag({ look }: { look: Look }) {
   const t = useTranslations("loops");
@@ -45,15 +38,11 @@ const VALUE: Record<(typeof COLUMNS)[number], (l: LoopView) => string | number> 
 /** Each lane's loop and its changes since the tab opened (the edge keeps only the state). */
 function useLoops() {
   const [changes, setChanges] = useState<Change[]>([]);
+  const seen = useRef<Seen>(new Map());
   const load = useCallback(async () => {
     const rows = await barrier.loops();
-    setChanges((cs) => {
-      const fresh = rows
-        .filter((l) => l.sensor && l.since)
-        .map((l) => ({ lane: l.lane, look: lookOf(l), at: l.since ?? "" }))
-        .filter((c) => !cs.some((o) => o.lane === c.lane && o.at === c.at));
-      return fresh.length ? [...fresh, ...cs].slice(0, CHANGES_MAX) : cs;
-    });
+    const fresh = changesIn(rows, seen.current, browserClock.now().toISOString());
+    if (fresh.length) setChanges((cs) => [...fresh, ...cs].slice(0, CHANGES_MAX));
     return rows;
   }, []);
   const [rows] = usePoll(load, POLL_MS);
