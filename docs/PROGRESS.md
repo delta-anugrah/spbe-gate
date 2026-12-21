@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · web, edge · Perangkat: live tests for the ANPR camera and the loop detectors (branch feat/uji-perangkat)
+
+**1. Result**
+
+- Perangkat, tab Kamera ANPR: under the picked camera's live view, the last plate read (picture, plate, conf, registered or not) and every plate read since the tab opened, like the RFID tab's live tags (`usePlateReads` moved to `apps/web/src/app/plat/_parts/use-plate-reads.ts`, shared with the Plat page; feature `kamera-anpr` reads GET /api/anpr/capture and its picture).
+- Perangkat, new tab Loop: each lane's loop detector (module and input, Ada kendaraan / Kosong / Tidak terbaca / Tanpa loop, since when), polled every 500 ms, and its latest changes; read only, feature `palang` (no new feature code). Edge `GET /io/loops` from `LaneIo.loop_view()`.
+- A loop or a plate tried there still feeds the gate as usual: the tab says to test with the lane empty.
+- Tab Loop's change list dates a loop change by the edge's `since` and a read failure or recovery by when the tab saw it (`apps/web/src/lib/loops.ts`, tested).
+- Fixed: tab Palang showed "turun" for a module that does not answer. `messages/*.json` held the key "down" twice under "barriers" (status and the lower-relay label), so the label won; the status is now its own key "offline" ("Tidak tersambung").
+- Docs: `docs/SPEC-EDGE.md` (GET /io/loops), `docs/DEVELOPMENT.md` (Perangkat), this entry.
+
+**2. Tests**
+
+| Check                                                                                                                                         | Result                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                                                                                                              | pass: 865, 11 skipped                                                                                                                                                                                                                                                                                                                                   |
+| `make fmt-check lint typecheck`                                                                                                               | pass                                                                                                                                                                                                                                                                                                                                                    |
+| `make test`                                                                                                                                   | 514 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (rebind to loopback) on Node 24.22 here, the repo wants 26.12.1; CI (Node 26) passes it                                                                                                                                                                                                         |
+| Browser on a test stack (edge with the repo's fake ESP32 board (edge/spbe_edge/sim/esp32.py), web `next start`, a Developer, headless Chrome) | pass: Palang "Tersambung", then "Tidak tersambung" with the board silent; Loop "Ada kendaraan" 2-6 s after loop 1 was stepped on (no push on a Mac, the 5 s `GET /loop`), "Tidak terbaca" and back; Plat read N 8096 BJ (conf 0.88) from the gate video; Kamera ANPR tab renders the reads area for a saved camera; no console error, no failed request |
+| Kamera ANPR tab reading a plate from an RTSP camera                                                                                           | not run: no RTSP camera here (a local RTSP server was not allowed to run)                                                                                                                                                                                                                                                                               |
+
+**3. Needed from you**
+
+- [ ] On a PC with a camera and a loop: open Perangkat, tab Kamera ANPR and tab Loop, show a plate, step on the loop.
+
+**4. Next**
+
+- Install on pc-spbe-01 with the next release.
+
 ## 2026-12-21 · deploy · Gate CCTV for the cloud relay (branch feat/cctv-relay)
 
 **1. Result**

@@ -156,11 +156,12 @@
   },
   "devicesPage": {
     "title": "Devices",
-    "subtitle": "The RFID readers, ANPR cameras and barrier relays the edge uses",
+    "subtitle": "RFID readers, ANPR cameras, barrier relays and loop detectors the edge uses",
     "tabs": {
       "rfid": "RFID readers",
       "anpr": "ANPR cameras",
-      "barrier": "Barrier"
+      "barrier": "Barrier",
+      "loop": "Loop"
     }
   },
   "barriers": {
@@ -185,7 +186,8 @@
     "relay_up_down": "up {up}, down {down}",
     "relays": "Relays 1-4: {states} (1 = on)",
     "ok": "Connected",
-    "down": "Not connected",
+    "offline": "Not connected",
+    "down": "down",
     "sim": "Simulated",
     "raise": "Up",
     "lower": "Down",
@@ -199,7 +201,6 @@
     "both_down": "Barriers 1 & 2 down",
     "relay_shared_down": "both down {down}",
     "up": "up",
-    "down": "down",
     "relaysTitle": "Relay numbers",
     "relaysHint": "The relay board's number for each barrier. Give Barrier 1 and Barrier 2 the same down relay when one relay lowers both. Leave every down empty when the barrier lowers by itself. Kept on the PC over the config.",
     "relayTitle": "{name}",
@@ -1649,7 +1650,8 @@
     "camera": "Camera",
     "previewTitle": "Live view",
     "previewEmpty": "Waiting for a picture from the camera…",
-    "previewHint": "Plates read show on the Plate page."
+    "previewHint": "Point the camera at a plate (a truck or a plate in hand): plates read show below. Reads here are for testing only, not the gate process.",
+    "readWaiting": "Waiting for a plate read on this camera…"
   },
   "sop": {
     "checklist": "SOP checklist",
@@ -1700,5 +1702,27 @@
     "bonPrint": "Print bon",
     "bonTitle": "Exit bon",
     "facilityMessage": "Recorded under the signed-in staff."
+  },
+  "loops": {
+    "subtitle": "Step on or drive over a loop detector and its status changes here within seconds (usually under 1 s when the ESP32 pushes the change, 5 s at most). Read only, but a vehicle on the loop is still processed by the gate, so test with the lane empty.",
+    "listTitle": "Loop detectors",
+    "count": "{count} rows",
+    "empty": "No lanes in the edge config yet.",
+    "changesTitle": "Latest changes",
+    "changesEmpty": "No change since the tab opened.",
+    "col": {
+      "lane": "Lane",
+      "input": "Module · input",
+      "status": "Status",
+      "since": "Since",
+      "time": "Time"
+    },
+    "look": {
+      "occupied": "Vehicle present",
+      "clear": "Clear",
+      "unreadable": "Unreadable",
+      "none": "No loop (tablet buttons)",
+      "waiting": "Waiting for a read"
+    }
   }
 }

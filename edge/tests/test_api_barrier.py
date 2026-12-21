@@ -256,3 +256,32 @@ async def test_a_saved_row_that_no_longer_fits_is_ignored(
     svc = SimpleNamespace(cfg=CFG.model_copy(deep=True), sessions=db, lane_io={})
     await barrier.apply_saved(svc)  # type: ignore[arg-type]
     assert svc.cfg.lanes[1].io.barrier_coils == [1]
+
+
+class LoopIo:
+    def __init__(self, view: tuple[bool, bool | None, bool, object]) -> None:
+        self.view = view
+
+    def loop_view(self) -> tuple[bool, bool | None, bool, object]:
+        return self.view
+
+
+async def test_loops_lists_each_lane_loop_as_the_gate_reads_it() -> None:
+    since = "2026-12-21T05:00:00Z"
+    app = FastAPI()
+    lane_io = {
+        "IN-1": LoopIo((True, True, False, since)),
+        "OUT-1": LoopIo((False, None, True, None)),  # a relay board: the tablet is its loop
+    }
+    app.state.services = SimpleNamespace(cfg=CFG, io={}, lane_io=lane_io)
+    app.include_router(barrier.router, prefix="/api")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
+        rows = {r["lane"]: r for r in (await c.get("/api/io/loops")).json()}
+    assert rows["IN-1"]["state"] == "occupied" and rows["IN-1"]["sensor"] is True
+    assert rows["IN-1"]["since"].startswith("2026-12-21T05:00:00")
+    assert rows["IN-1"]["loop_input"] == CFG.lanes[0].io.loop_input
+    assert (rows["OUT-1"]["sensor"], rows["OUT-1"]["state"], rows["OUT-1"]["unreadable"]) == (
+        False,
+        None,
+        False,
+    )

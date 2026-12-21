@@ -421,7 +421,7 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
    relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
-   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)"; any other lane is "Palang 1", "Palang 2" by its place in the config; no lane codes are shown.
+   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)"; any other lane is "Palang 1", "Palang 2" by its place in the config; no lane codes are shown. Tab Loop shows each lane's loop as the gate reads it (Ada kendaraan / Kosong), live: step on the loop to check it.
 
 ESP32 from a tablet or laptop (development): the hotspot keeps its clients apart (`ap_isolate=1`, so someone
 who learnt the WiFi password cannot reach the relay), so only the PC reaches the ESP32. A Developer opens

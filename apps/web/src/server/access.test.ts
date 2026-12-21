@@ -143,6 +143,9 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/io/esp32-traffic")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/esp32-traffic/inbox")).toBe(false);
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/esp32-traffic/inbox")).toBe(true);
+    expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/io/loops")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "GET", "/api/io/loops")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "GET", "/api/anpr/capture.jpg")).toBe(true);
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/io/esp32-access")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/io/esp32-access")).toBe(false);
     expect(allowed("DEVELOPER", {}, "POST", "/api/io/esp32-access")).toBe(true);

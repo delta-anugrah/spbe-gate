@@ -156,11 +156,12 @@
   },
   "devicesPage": {
     "title": "Perangkat",
-    "subtitle": "Reader RFID, kamera ANPR dan relay palang yang dipakai edge",
+    "subtitle": "Reader RFID, kamera ANPR, relay palang dan loop detector yang dipakai edge",
     "tabs": {
       "rfid": "Reader RFID",
       "anpr": "Kamera ANPR",
-      "barrier": "Palang"
+      "barrier": "Palang",
+      "loop": "Loop"
     }
   },
   "barriers": {
@@ -185,7 +186,8 @@
     "relay_up_down": "naik {up}, turun {down}",
     "relays": "Relay 1-4: {states} (1 = nyala)",
     "ok": "Tersambung",
-    "down": "Tidak tersambung",
+    "offline": "Tidak tersambung",
+    "down": "turun",
     "sim": "Simulasi",
     "raise": "Naik",
     "lower": "Turun",
@@ -199,7 +201,6 @@
     "both_down": "Palang 1 & 2 turun",
     "relay_shared_down": "turun bareng {down}",
     "up": "naik",
-    "down": "turun",
     "relaysTitle": "Nomor relay",
     "relaysHint": "Nomor relay di papan relay untuk tiap palang. Isi turun yang sama di Palang 1 dan Palang 2 kalau satu relay menurunkan keduanya. Kosongkan semua turun kalau palang turun sendiri. Disimpan di PC dan menggantikan config.",
     "relayTitle": "{name}",
@@ -1649,7 +1650,8 @@
     "camera": "Kamera",
     "previewTitle": "Tampilan langsung",
     "previewEmpty": "Menunggu gambar dari kamera…",
-    "previewHint": "Plat yang terbaca tampil di halaman Plat."
+    "previewHint": "Arahkan kamera ke plat (truk atau plat di tangan): plat yang terbaca muncul di bawah. Pembacaan di sini hanya untuk uji, bukan proses gate.",
+    "readWaiting": "Menunggu plat terbaca di kamera ini…"
   },
   "sop": {
     "checklist": "Checklist SOP",
@@ -1700,5 +1702,27 @@
     "bonPrint": "Cetak bon",
     "bonTitle": "Bon keluar",
     "facilityMessage": "Tercatat atas nama petugas yang sedang masuk."
+  },
+  "loops": {
+    "subtitle": "Injak atau lewati loop detector, statusnya berubah di sini dalam beberapa detik (biasanya di bawah 1 detik kalau ESP32 mengirim perubahan, paling lambat 5 detik). Hanya membaca, tapi kendaraan di loop tetap diproses gate seperti biasa, jadi uji saat jalur kosong.",
+    "listTitle": "Loop detector",
+    "count": "{count} baris",
+    "empty": "Belum ada lajur di config edge.",
+    "changesTitle": "Perubahan terakhir",
+    "changesEmpty": "Belum ada perubahan sejak tab dibuka.",
+    "col": {
+      "lane": "Lajur",
+      "input": "Modul · input",
+      "status": "Status",
+      "since": "Sejak",
+      "time": "Jam"
+    },
+    "look": {
+      "occupied": "Ada kendaraan",
+      "clear": "Kosong",
+      "unreadable": "Tidak terbaca",
+      "none": "Tanpa loop (pakai tombol tablet)",
+      "waiting": "Menunggu baca"
+    }
   }
 }
