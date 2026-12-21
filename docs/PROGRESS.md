@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- The plate read takes full-resolution JPEGs from the Hikvision camera (`/ISAPI/Streaming/channels/101/picture`, HTTP digest with the Kamera ANPR login) instead of RTSP frames, for every table camera with a password (`edge/spbe_edge/devices/snapshot.py`, `AnprCameras.snapshot_for`). The stream on pc-spbe-01 looked smeared next to the vendor software.
+- The plate read takes full-resolution JPEGs from the Hikvision camera (`http://<host>:80/ISAPI/Streaming/channels/101/picture`, HTTP digest with the Kamera ANPR login) instead of RTSP frames, for every table camera with a password (`edge/spbe_edge/devices/snapshot.py`, `AnprCameras.snapshot_for`). The stream on pc-spbe-01 looked smeared next to the vendor software.
 - A failed picture falls back to the stream in the same read; the live view and evidence frames stay on the stream.
 - Docs: SPEC-EDGE (Kamera ANPR, Pipeline), STATUS, ADR 0004, TODO T-88, skill setup-pc-spbe.
 
