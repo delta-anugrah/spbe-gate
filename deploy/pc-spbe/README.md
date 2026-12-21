@@ -235,7 +235,7 @@ its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `--perbarui-bangun <v>` | builds this bundle (its `.versi` must be `v<v>`) into `/opt/spbe-gate/rilis/<v>`, Node into `/opt/spbe-gate/node-<ver>`, while the gate runs; a rerun rebuilds; notes the running release as the one to go back to                                                                                                    | 0 built; any other failed, nothing stopped (4: `<v>` already runs)                                    |
 | `--perbarui-pasang <v>` | stops the gate, notes the running release, swaps the `app` (and `node`) symlink, units, `APP_VERSION`, `alembic upgrade head`, starts, waits up to 90 s for `/api/health` with `db: true` and `spbe-web`, `spbe-tls` active; reruns `cctv.sh` (no prompt, never fatal) where CCTV is set up; keeps current + previous | 0 up; **3** migration failed; any other (2 bad version, 5 not built: nothing stopped, 11 not healthy) |
-| `--perbarui-kembali`    | no argument: back to the release noted by the last `bangun`/`pasang` (`/opt/spbe-gate/rilis/.sebelumnya`), its Node, no migration, starts, waits for health; with nothing to swap back it only restarts; idempotent                                                                                                   | 0 up; any other failed                                                                                |
+| `--perbarui-kembali`    | no argument: back to the release noted by the last `bangun`/`pasang` (`/opt/spbe-gate/rilis/.sebelumnya`), its Node, no migration, starts, waits for health; with nothing to swap back it only restarts; reruns that release's `cctv.sh` (no prompt, never fatal) where CCTV is set up; idempotent                    | 0 up; any other failed                                                                                |
 
 - The first swap turns the plain `/opt/spbe-gate/app` folder into `rilis/<its .versi>` (`-awal` added if that name
   is taken, `awal` without one) behind an `app` symlink, so the units keep their paths. `app/.versi` holds the tag
@@ -504,7 +504,17 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
 - **Updates**: `--perbarui-pasang` reruns `cctv.sh` without a terminal when CCTV is already set up (`relay-hash`
   there): it brings the release's MediaMTX, template and unit in, asks nothing, prints no secret, and a CCTV failure
   only prints a PERINGATAN. A PC without CCTV gets it only from a run on a terminal (the `.run` installer or
-  `cctv.sh`), since the code and the new secret need a person. `bangun` and `kembali` leave CCTV alone.
+  `cctv.sh`), since the code and the new secret need a person. `--perbarui-kembali` reruns it the same way from the
+  release it went back to (skipped when that release has no `cctv.sh`), so a gate rollback for any reason also brings
+  CCTV back; `bangun` leaves it alone. The updater (agen-lokasi 1.2.1+) never rolls a release back for the "CCTV
+  relay" `cek` line alone: it only logs it, so a broken CCTV in a release stays broken until the next one or a
+  `cctv.sh` run by hand, while the gate update stands.
+- **Known limits**: every `pasang`/`kembali` restarts `spbe-cctv` even when nothing changed, so a live viewer drops
+  for a few seconds. The restart backoff only resets on a manual start or restart, so after a long no-VPN loop a crash
+  days later can wait up to 5 min before the next try.
+- **No secret without a terminal**: a new relay secret is made only when stdin is a terminal and `/dev/tty` opens;
+  otherwise (cloud updater, a pipe, `setsid`) `cctv.sh` prints "Kamera CCTV dilewati: rahasia relay belum ada ..."
+  and installs no hash.
 - **Packages**: `ffmpeg` (universe), `python3-jinja2` and `python3-argon2` are installed on every PC SPBE, also when
   CCTV is skipped, so a later run of `cctv.sh` needs no internet; an apt failure stops the install as any package does.
 

@@ -87,7 +87,9 @@ install -d -m 0750 -o root -g "$PENGGUNA" "$ETC"
 RAHASIA=""
 if [ -z "$HASH" ]; then
   # a new secret must reach a person: never made where no one sees it (the cloud updater, a pipe)
-  [ -t 0 ] || dilewati "rahasia relay belum ada; jalankan installer ini di terminal untuk membuatnya."
+  # and /dev/tty must open now (stdin a tty without a controlling terminal, e.g. setsid), before any hash is kept
+  { [ -t 0 ] && : > /dev/tty; } 2>/dev/null \
+    || dilewati "rahasia relay belum ada; jalankan installer ini di terminal untuk membuatnya."
   RAHASIA="$(python3 -c 'import secrets, string; a = string.ascii_letters + string.digits; print("".join(secrets.choice(a) for _ in range(32)))')"
   # explicit cost = argon2-cffi 23+'s defaults, as bpt's tools/cctv_lokal.sh hashes (noble's 21.1 defaults are m=100 MiB, p=8)
   HASH="$(printf '%s' "$RAHASIA" | python3 -c 'import sys, argon2; print("argon2:" + argon2.PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4).hash(sys.stdin.read()))')"

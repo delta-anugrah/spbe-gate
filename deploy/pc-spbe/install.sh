@@ -229,6 +229,13 @@ perbarui_bangun() {  # build stage, the gate untouched; exit 0 built, any other 
   echo "Siap dipasang: $versi"
 }
 
+perbarui_cctv() {  # CCTV already set up here: its MediaMTX, template and unit to the release under $APP; no prompt, never fatal
+  if [ -s /etc/spbe-cctv/relay-hash ] && [ -f "$APP/deploy/pc-spbe/cctv.sh" ]; then
+    bash "$APP/deploy/pc-spbe/cctv.sh" "-" < /dev/null \
+      || echo "PERINGATAN: kamera CCTV tidak diperbarui; gate tetap berjalan (journalctl -u spbe-cctv -n 20)." >&2
+  fi
+}
+
 perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 5 not built: nothing stopped, 11 not healthy) = layanan
   printf '%s' "$ARG" | grep -Eqx "$POLA_VERSI" || { echo "Versi tidak sah: $ARG" >&2; exit 2; }
   [ -f "$RILIS/$ARG/.siap" ] || { echo "$RILIS/$ARG belum dibangun (--perbarui-bangun dulu)." >&2; exit 5; }
@@ -242,11 +249,7 @@ perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 
   (cd "$APP/edge" && dengan_env "$ETC/edge.env" .venv/bin/alembic upgrade head) || { echo "Migrasi database gagal." >&2; exit 3; }
   systemctl start spbe-edge spbe-web spbe-tls
   layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
-  # CCTV already set up here: bring its MediaMTX, template and unit up to this release; no prompt, never fails the update
-  if [ -s /etc/spbe-cctv/relay-hash ]; then
-    bash "$APP/deploy/pc-spbe/cctv.sh" "-" < /dev/null \
-      || echo "PERINGATAN: kamera CCTV tidak diperbarui; gate tetap berjalan (journalctl -u spbe-cctv -n 20)." >&2
-  fi
+  perbarui_cctv
   sisakan "$(cat "$SEBELUMNYA")"
   echo "Terpasang: $ARG"
 }
@@ -265,6 +268,7 @@ perbarui_kembali() {  # back to the release before the last pasang (none: the on
   fi
   systemctl start spbe-edge spbe-web spbe-tls
   layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
+  perbarui_cctv  # CCTV back to the release now under $APP too
   echo "Berjalan: $(berjalan)"
 }
 

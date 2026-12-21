@@ -128,7 +128,7 @@ elif ! systemctl is-active --quiet spbe-cctv; then
   baris GAGAL "CCTV relay" "gagal (journalctl -u spbe-cctv -n 20)"
 elif ! grep -qxF "$TS_IP:8554" <<< "$CCTV_DENGAR"; then
   # mulai reads the tailnet IP once at start: a re-registered node leaves MediaMTX on the old one
-  baris GAGAL "CCTV relay" "gagal (alamat VPN berubah: systemctl restart spbe-cctv)"
+  baris GAGAL "CCTV relay" "gagal (alamat VPN berubah: sudo systemctl restart spbe-cctv)"
 else
   baris OK "CCTV relay" "aktif"
 fi
