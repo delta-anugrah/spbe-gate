@@ -40,8 +40,7 @@ git -C "$AGEN_REPO" archive origin/main | tar -x -C "$B/agen-lokasi"
 # COPYFILE_DISABLE: no `._*` metadata files from a Mac (one beside a model broke onnxruntime)
 COPYFILE_DISABLE=1 tar -C "$REPO/edge" --exclude='._*' --exclude='*.part' -cf - models | tar -C "$B/spbe-gate/edge" -xf -
 printf '%s\n' "$VERSI_SG" > "$B/spbe-gate/.versi"
-# the gate CCTV's MediaMTX (cctv.sh), pinned in cctv/mediamtx.versi, for the PC's CPU (PC_ARCH: amd64, or arm64 for
-# an ARM test VM); downloaded once into the build machine's cache
+# gate CCTV MediaMTX pinned in cctv/mediamtx.versi, for PC_ARCH (amd64; arm64 for an ARM test VM), cached on this machine
 MTX_PLAT="linux_${PC_ARCH:-amd64}"
 read -r MTX_VERSI MTX_SHA < <(awk -v p="$MTX_PLAT" '$2 == p { print $1, $3 }' "$REPO/deploy/pc-spbe/cctv/mediamtx.versi") || true
 [ -n "${MTX_SHA:-}" ] || { echo "MediaMTX untuk $MTX_PLAT tidak ada di cctv/mediamtx.versi." >&2; exit 1; }

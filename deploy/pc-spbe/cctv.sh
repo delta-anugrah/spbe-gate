@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Gate CCTV for the cloud relay (bpt spec 2026-12-20-gate-cctv-live): MediaMTX serves the gate camera on the PC's tailnet
-# address only; run by install.sh with the SPBE code, rerun-safe (README "Gate CCTV"). A skip or a failure here leaves the gate alone.
+# Gate CCTV for the cloud relay: MediaMTX on the tailnet address only, run by install.sh, rerun-safe (README "Gate CCTV")
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "Jalankan sebagai root: sudo bash $0 <kode SPBE>" >&2; exit 1; }
@@ -86,8 +85,7 @@ install -d -m 0750 -o root -g "$PENGGUNA" "$ETC"
 # ---------- the relay's read secret: made once, shown once, kept only as MediaMTX's argon2id hash ----------
 RAHASIA=""
 if [ -z "$HASH" ]; then
-  # a new secret must reach a person: never made where no one sees it (the cloud updater, a pipe)
-  # and /dev/tty must open now (stdin a tty without a controlling terminal, e.g. setsid), before any hash is kept
+  # a new secret is made only where a person sees it: stdin a tty and /dev/tty opens, checked before any hash is kept
   { [ -t 0 ] && : > /dev/tty; } 2>/dev/null \
     || dilewati "rahasia relay belum ada; jalankan installer ini di terminal untuk membuatnya."
   RAHASIA="$(python3 -c 'import secrets, string; a = string.ascii_letters + string.digits; print("".join(secrets.choice(a) for _ in range(32)))')"

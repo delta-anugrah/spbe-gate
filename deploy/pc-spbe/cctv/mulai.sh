@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# spbe-cctv's start (runs as mediamtx): puts the PC's tailnet address into the installed config, then runs MediaMTX.
-# No tailnet address yet: exit 1, so systemd tries again (Restart=always).
+# spbe-cctv's start as mediamtx: the tailnet address into the config, then MediaMTX; none yet: exit 1 so systemd retries
 set -euo pipefail
 
 # the address tailscale gives this PC (what `tailscale ip -4` prints), read from its interface: 100.64.0.0/10
