@@ -39,8 +39,14 @@ async def mjpeg(
             if job is None and ts != analysed:
                 job, analysed = loop.run_in_executor(None, analyze, img), ts
             jpg = await loop.run_in_executor(None, _encode, img, draw, found, preview)
-            yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
+            yield part(jpg)
         await asyncio.sleep(gap)
+
+
+def part(jpg: bytes) -> bytes:
+    """One frame of the stream; its Content-Length lets the web app (lib/mjpeg.ts) cut it out."""
+    head = f"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpg)}\r\n\r\n"
+    return head.encode() + jpg + b"\r\n"
 
 
 def _encode(

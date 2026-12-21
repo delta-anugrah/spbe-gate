@@ -1,6 +1,8 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef } from "react";
 
+import { play } from "@/lib/mjpeg";
+
 /** A camera glyph (Lucide's camera / camera-off), struck through when `off`. */
 export function CameraIcon({ off = false }: { off?: boolean }) {
   return (
@@ -62,40 +64,30 @@ function Screen({ src, alt, empty }: { src: string | null; alt: string | null; e
   );
 }
 
-const RETRY_MS = 2000; // a broken stream asks again after this
-
-/** A plain <img> (a live MJPEG stream: nothing for next/image to optimize). It connects again after an error and when the screen comes back (a tablet that slept or left the app kept a dead stream: the plate preview went blank, Abel 2026-12-16). Once React removes it, an MJPEG <img> streams on until garbage collected, so its src is dropped on removal. Set in an effect, so the src comes back after a dev-mode remount. */
+/** A plain <img> (a live MJPEG stream: nothing for next/image to optimize) fed frame by frame by lib/mjpeg, which connects again when the stream ends, fails or stalls (an <img> on the stream itself froze silently: the plate reads stopped until the tab was switched, Abel 2026-12-21) and when the screen comes back (a tablet that slept or left the app kept a dead stream, Abel 2026-12-16). Set in an effect, so it starts again after a dev-mode remount. */
 export function Picture({ src, alt }: { src: string; alt: string }) {
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const img = ref.current;
     if (!img) return;
-    let tries = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // a new address each time, so the browser opens a new stream instead of keeping the old one
-    const connect = () => {
-      img.src = tries === 0 ? src : `${src}${src.includes("?") ? "&" : "?"}try=${tries}`;
-      tries += 1;
+    let shown: string | undefined;
+    const show = (picture: Blob) => {
+      const old = shown;
+      img.src = shown = URL.createObjectURL(picture);
+      if (old) URL.revokeObjectURL(old);
     };
-    const retry = () => {
-      clearTimeout(timer);
-      if (document.hidden) return; // back in view connects again
-      timer = setTimeout(connect, RETRY_MS);
-    };
+    let stop = play(src, show);
     // hidden: the stream closes (a tab in the background kept pulling ~1 MB/s), back: a fresh one
     const back = () => {
-      clearTimeout(timer);
-      if (document.visibilityState === "visible") connect();
-      else img.removeAttribute("src");
+      stop();
+      if (document.visibilityState === "visible") stop = play(src, show);
     };
-    img.addEventListener("error", retry);
     document.addEventListener("visibilitychange", back);
-    connect();
     return () => {
-      clearTimeout(timer);
-      img.removeEventListener("error", retry);
+      stop();
       document.removeEventListener("visibilitychange", back);
       img.removeAttribute("src");
+      if (shown) URL.revokeObjectURL(shown);
     };
   }, [src]);
   return <img ref={ref} alt={alt} />;
