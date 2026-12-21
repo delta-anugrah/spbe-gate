@@ -39,11 +39,11 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check | Result |
-| --- | --- |
-| `cd edge && uv run ruff check . && uv run mypy .` | pass |
-| `cd edge && uv run pytest -q` | pass: 904, 11 skipped |
-| A real Hikvision camera's ISAPI picture | not run: no camera here |
+| Check                                             | Result                  |
+| ------------------------------------------------- | ----------------------- |
+| `cd edge && uv run ruff check . && uv run mypy .` | pass                    |
+| `cd edge && uv run pytest -q`                     | pass: 904, 11 skipped   |
+| A real Hikvision camera's ISAPI picture           | not run: no camera here |
 
 **3. Needed from you**
 
