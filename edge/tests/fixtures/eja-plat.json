@@ -1,0 +1,42 @@
+{
+  "_comment": "A plate and the clips it is spelled with: edge lane_in._spelled and the web's spellPlate (apps/web/src/lib/plate-speech.ts) must both give these.",
+  "cases": [
+    {
+      "plate": "B 1121 AA",
+      "clips": [
+        "eja_b",
+        "eja_jeda",
+        "eja_1",
+        "eja_1",
+        "eja_2",
+        "eja_1",
+        "eja_jeda",
+        "eja_a",
+        "eja_a"
+      ]
+    },
+    { "plate": "b 9-1 é", "clips": ["eja_b", "eja_jeda", "eja_9", "eja_1"] },
+    {
+      "plate": "  D  8123\tABC ",
+      "clips": [
+        "eja_d",
+        "eja_jeda",
+        "eja_8",
+        "eja_1",
+        "eja_2",
+        "eja_3",
+        "eja_jeda",
+        "eja_a",
+        "eja_b",
+        "eja_c"
+      ]
+    },
+    {
+      "plate": "B-1234-XY",
+      "clips": ["eja_b", "eja_1", "eja_2", "eja_3", "eja_4", "eja_x", "eja_y"]
+    },
+    { "plate": "AB -- 12", "clips": ["eja_a", "eja_b", "eja_jeda", "eja_1", "eja_2"] },
+    { "plate": "--- ", "clips": [] },
+    { "plate": "", "clips": [] }
+  ]
+}

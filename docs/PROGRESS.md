@@ -56,6 +56,34 @@ Newest first. Every entry follows this format:
 
 - agen-lokasi posts the photos to bpt `spbe.unggah_foto`.
 
+## 2026-12-21 · web · "Bacakan" for each plate read on tab Kamera ANPR (branch feat/bacakan-plat)
+
+**1. Result**
+
+- Developer > Perangkat > tab Kamera ANPR: each plate in the reads list has a "Bacakan" button that spells the plate on the tablet's speaker only (never the gate speaker), with the existing `eja_a..eja_z`, `eja_0..eja_9`, `eja_jeda` clips, at Setelan Gate's `voice_speed` (85 until it loads). One plate at a time: pressing it again stops it, pressing another plate stops the first. The Plat page's list stays without the button.
+- `apps/web/src/lib/plate-speech.ts`: `spellPlate` (the edge's `_spelled` grouping rule) and `PlateSpeaker`; `GAP_MS` exported from `apps/web/src/lib/voice-player.ts` so both players leave the same silence between clips.
+- `edge/tests/fixtures/eja-plat.json`: plate -> clips cases read by both `edge/tests/test_voice.py` and `apps/web/src/lib/plate-speech.test.ts`, so the tablet and the gate cannot spell a plate differently.
+- No new clip, migration or feature code.
+- Docs: `docs/STATUS.md` (Kamera ANPR), `docs/DEVELOPMENT.md` (Perangkat), this entry.
+
+**2. Tests**
+
+| Check                                                            | Result                                                                                                   |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `make fmt-check lint typecheck`                                  | pass                                                                                                     |
+| `make test`                                                      | 525 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` on Node 24 here (known, CI on Node 26 passes it) |
+| `make check-docs`                                                | pass                                                                                                     |
+| `uv run pytest tests/test_voice.py tests/test_lane_in.py` (edge) | pass: 167                                                                                                |
+| The button on a tablet with a live RTSP camera                   | not run: no RTSP camera here                                                                             |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 after the next release: tab Kamera ANPR, show a plate, press "Bacakan" on the tablet.
+
+**4. Next**
+
+- Release as v0.1.14 after merge.
+
 ## 2026-12-21 · web, edge · Perangkat: live tests for the ANPR camera and the loop detectors (branch feat/uji-perangkat)
 
 **1. Result**
