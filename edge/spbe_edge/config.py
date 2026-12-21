@@ -199,6 +199,8 @@ class AnprClaudeConfig(_Section):
     model: str = "claude-sonnet-5-5"
     key_env: str = "SPBE_ANTHROPIC_KEY"  # the env var holding the API key, never the key itself
     timeout_s: PositiveFloat = 4.0
+    max_tries: PositiveInt = 3  # frames per pass, each a fresh one, still within identify_s
+    retry_gap_s: PositiveFloat = 0.5
 
 
 class AnprConfig(_Section):

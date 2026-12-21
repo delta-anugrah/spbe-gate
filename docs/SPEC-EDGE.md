@@ -72,7 +72,14 @@ anpr:
   ocr: { engine: paddle_rec, model_dir: models/plate_rec }
   min_text_conf: 0.6
   vote_frames: 5
-  claude: { enabled: false, model: claude-sonnet-5-5, key_env: SPBE_ANTHROPIC_KEY, timeout_s: 4 } # cadangan baca plat lewat Claude (pilot, §5); kunci di env var, tidak pernah di YAML
+  # cadangan baca plat lewat Claude (pilot, §5); kunci di env var, tidak pernah di YAML
+  claude:
+    enabled: false
+    model: claude-sonnet-5-5
+    key_env: SPBE_ANTHROPIC_KEY
+    timeout_s: 4
+    max_tries: 3 # frame baru tiap percobaan, tetap dalam timeouts.identify_s
+    retry_gap_s: 0.5
 
 face:
   detector: yunet
@@ -596,7 +603,10 @@ class PlateOcr(Protocol):
   lokal kadang tidak pernah membaca plat walau gambarnya jelas. Begitu baca lokal gagal sekali selama
   attempt IDENTIFYING, edge mengirim satu frame kamera ANPR lajur itu langsung dari PC SPBE ke Anthropic
   Messages API (httpx biasa, model `anpr: claude: model`, bawaan `claude-sonnet-5-5`, timeout
-  `anpr: claude: timeout_s` 4 s). Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
+  `anpr: claude: timeout_s` 4 s). Tanpa plat (truk belum terlihat, buram, `NONE`, gagal atau timeout):
+  frame baru dikirim lagi setelah `anpr: claude: retry_gap_s` (0.5 s), paling banyak `anpr: claude: max_tries`
+  (3) kali per attempt; `anpr/pending` tetap true selama rangkaian itu. Log edge per percobaan:
+  `claude try n/N on lane <lajur>: <plat | no plate>`. Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
   telepon, nomor lambung dan baris masa berlaku diabaikan; jawaban `NONE` bila tidak terbaca. Jawaban harus
   lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Baca lokal tetap
   diulang; plat pertama yang lolos (lokal atau Claude) dikirim sekali di `anpr`. Bacaan dari Claude punya

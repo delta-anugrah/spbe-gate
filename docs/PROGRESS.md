@@ -29,6 +29,22 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · edge · Claude plate fallback retries on a fresh frame (branch feat/anpr-claude-retry)
+
+**1. Result**
+
+- A no-plate, failed or timed-out Claude read is tried again on a fresh frame, up to `anpr.claude.max_tries` (3), `retry_gap_s` (0.5 s) apart, within `timeouts.identify_s`; `anpr/pending` stays true for the series. Before, one frame per pass. Docs: `docs/SPEC-EDGE.md` §1 config and §5, this entry.
+
+**2. Tests**
+
+| Check            | Result                               |
+| ---------------- | ------------------------------------ |
+| `make test-edge` | pass: ruff, mypy, 930 passed 11 skip |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
 ## 2026-12-21 · web, edge · Perangkat: a tag's plate on Reader RFID, Claude's plate read on Kamera ANPR (branch feat/perangkat-claude-plat)
 
 - Reader RFID's live tags show their vehicle's plate; Kamera ANPR shows "Claude sedang membaca plat…" and the lane's last plate with its source (new snapshot field `plate_source`). Docs: DEVELOPMENT.md, SPEC-EDGE.md.
