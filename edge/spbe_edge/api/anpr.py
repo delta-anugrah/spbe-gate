@@ -4,7 +4,7 @@ whether the vehicle is registered."""
 
 import asyncio
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 
@@ -79,6 +79,13 @@ class CaptureOut(BaseModel):
     vehicle: VehicleOut | None
 
 
+class ScanOut(BaseModel):
+    at: datetime  # UTC: when the preview last analysed a frame
+    age_s: float  # seconds since `at`, on the edge's clock (the tablet's may be off)
+    texts: int
+    plate: str | None
+
+
 def _sources(svc: Services) -> dict[str, tuple[str, CameraConfig]]:
     """id -> (label, camera). Lanes that share one physical camera are listed once."""
     out: dict[str, tuple[str, CameraConfig]] = {}
@@ -142,7 +149,7 @@ def _find_and_capture(
 ) -> Found:
     """The live preview's analysis: also offers the frame as the source's plate picture."""
     found = _find_plates(img, detector, ocr, cfg)
-    plates.offer(source, img, found[1])
+    plates.offer(source, img, found[1], len(found[0]))
     return found
 
 
@@ -236,6 +243,17 @@ async def capture(source: str, svc: Svc) -> CaptureOut | None:
         at=c.at,
         vehicle=await _vehicle(svc, r.plate.key),
     )
+
+
+@router.get("/scan")
+async def scan(source: str, svc: Svc) -> ScanOut | None:
+    """The live preview's last analysis of this source, plate or not; null before the first. A
+    stale `at` means the preview stopped analysing (no viewer, or the camera sends nothing)."""
+    _camera(svc, source)
+    if (s := svc.plates.scan(source)) is None:
+        return None
+    age = (datetime.now(UTC) - s.at).total_seconds()
+    return ScanOut(at=s.at, age_s=age, texts=s.texts, plate=s.plate)
 
 
 @router.get("/capture.jpg")

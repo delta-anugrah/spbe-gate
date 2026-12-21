@@ -1654,7 +1654,12 @@
     "previewTitle": "Live view",
     "previewEmpty": "Waiting for a picture from the camera…",
     "previewHint": "Point the camera at a plate (a truck or a plate in hand): plates read show below. Reads here are for testing only, not the gate process.",
-    "readWaiting": "Waiting for a plate read on this camera…"
+    "readWaiting": "Waiting for a plate read on this camera…",
+    "scanIdle": "Not detecting: the camera sends no picture",
+    "scanNone": "Detecting… no text in view",
+    "scanTexts": "Detecting… {count} text found, no plate yet",
+    "scanPlate": "Detecting… this frame reads {plate} (one more frame to confirm)",
+    "scanAt": "checked {time}"
   },
   "sop": {
     "checklist": "SOP checklist",

@@ -1,11 +1,14 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Viewer } from "@/components/viewer";
 import { type AnprCamera, laneSource } from "@/lib/anpr-cameras";
 import { platePreviewUrl } from "@/lib/api";
+import { call } from "@/lib/call";
+import { SECONDS } from "@/lib/format";
+import { usePoll } from "@/lib/use-poll";
 import { audioOutput } from "@/lib/audio-output";
 import { PlateSpeaker } from "@/lib/plate-speech";
 import { DEFAULT_SPEED } from "@/lib/voice-player";
@@ -36,6 +39,35 @@ function usePlateSpeech(): Speak {
   return { playing, onSpeak: (plate) => speaker.current?.press(plate, speed) };
 }
 
+// the live view's last analysis of a source (GET /anpr/scan), plate or not
+type PlateScan = { at: string; age_s: number; texts: number; plate: string | null };
+const plateScan = (source: string) =>
+  call<PlateScan | null>(`/anpr/scan?source=${encodeURIComponent(source)}`);
+
+const SCAN_POLL_MS = 1000;
+const SCAN_STALE_S = 5; // the preview analyses a frame every 0.1-0.7 s: older means it stopped
+
+/** Whether the live view is still detecting, and what its last frame found: no need to switch tabs to know. */
+function ScanStatus({ source }: { source: string }) {
+  const t = useTranslations("anprCameras");
+  const load = useCallback(() => plateScan(source), [source]);
+  const [scan] = usePoll(load, SCAN_POLL_MS);
+  const live = scan !== null && scan.age_s < SCAN_STALE_S;
+  const text = !live
+    ? t("scanIdle")
+    : scan.plate
+      ? t("scanPlate", { plate: scan.plate })
+      : scan.texts > 0
+        ? t("scanTexts", { count: scan.texts })
+        : t("scanNone");
+  return (
+    <p className="muted" role="status" aria-live="polite">
+      <span className={live ? "tag ok" : "tag warn"}>{live ? "●" : "○"}</span> {text}
+      {scan ? ` · ${t("scanAt", { time: SECONDS.format(new Date(scan.at)) })}` : null}
+    </p>
+  );
+}
+
 /** One camera's live view and the plates it reads while the view plays, to try the camera at the gate. */
 function LiveCamera({ camera }: { camera: AnprCamera }) {
   const t = useTranslations("anprCameras");
@@ -46,6 +78,7 @@ function LiveCamera({ camera }: { camera: AnprCamera }) {
     <>
       <Viewer src={platePreviewUrl(source)} label={camera.name} empty={t("previewEmpty")} live />
       <p className="muted">{t("previewHint")}</p>
+      <ScanStatus source={source} />
       {capture ? (
         <CaptureView source={source} capture={capture} />
       ) : (

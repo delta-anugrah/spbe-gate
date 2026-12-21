@@ -176,6 +176,7 @@ export const FEATURES: readonly Feature[] = [
       /^\/api\/anpr\/cameras$/,
       /^\/api\/anpr\/preview\.mjpg$/,
       /^\/api\/anpr\/capture(\.jpg)?$/, // the plates the live view reads, to try the camera
+      /^\/api\/anpr\/scan$/, // whether the live view is still detecting, plate or not
     ],
     write: [/^\/api\/anpr-cameras(\/[^/]+(\/password)?)?$/],
     developerOnly: true,

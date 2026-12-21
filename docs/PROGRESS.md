@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · web, edge · Kamera ANPR tab shows whether it is still detecting (branch feat/anpr-indikator)
+
+**1. Result**
+
+- Abel: on Perangkat > Kamera ANPR there was no sign the model was trying; a read showed only after switching tabs.
+- Edge: `PlateCaptures` keeps each source's last analysis (`Scan`: time, text lines found, the frame's plate before the 2-of-3 vote); new GET /anpr/scan?source= returns it with `age_s` from the edge's clock.
+- Web: a status line under the live view, polled every second: "Mendeteksi…" with no text, N texts or the frame's plate, or "Tidak mendeteksi" once the last analysis is over 5 s old (preview stopped). Feature `kamera-anpr` reads /api/anpr/scan.
+- Docs: `docs/SPEC-EDGE.md` (§5, endpoint table), `docs/DEVELOPMENT.md` (Perangkat), this entry.
+
+**2. Tests**
+
+| Check                                                         | Result                          |
+| ------------------------------------------------------------- | ------------------------------- |
+| `make fmt typecheck lint check-docs check-comments dup-check` | pass                            |
+| `make test-edge`                                              | pass: ruff, mypy, pytest        |
+| Tablet on pc-spbe-01                                          | not run: needs the next release |
+
+**3. Needed from you**
+
+- [ ] After the update: open Perangkat > Kamera ANPR, check the status line moves and a plate shows without switching tabs.
+
+**4. Next**
+
+- Other text read as a plate: the general text detector also boxes stickers and signs; a trained plate detector (`tools/anpr/TRAINING.md`) is the fix.
+
 ## 2026-12-21 · web, edge · Live camera views reconnect when the stream ends (branch fix/anpr-tab-live)
 
 **1. Result**
