@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { newId } from "@spbe-gate/core";
 
+import type { TagSide } from "../lib/rfid";
 import type { DaftarTag, TagBody } from "./agen";
 import { db } from "./db";
 import { HTTP, Problem } from "./http";
@@ -44,9 +45,13 @@ function fakeCloud(
 }
 const accepting = fakeCloud().cloud;
 
+/** Pasang tag on a side (Sisi Sopir unless said). */
+const put = (id: string, tag: string, cloud = accepting, side: TagSide = "SOPIR") =>
+  setTag(db(), id, { epc: tag, side }, cloud);
+
 async function tagged(tag: string) {
   const vehicle = await createVehicle(db(), skidTank(`T ${unique()}`), testPlates);
-  return setTag(db(), vehicle.id, tag, accepting);
+  return put(vehicle.id, tag);
 }
 
 const confirmedAt = async (tag: string) =>
@@ -119,13 +124,13 @@ describe("vehicle details", () => {
     const vehicle = await tagged(old);
     const lost = await loseTag(db(), vehicle.id, old);
     const twice = await refusal(loseTag(db(), vehicle.id, old));
-    const again = await setTag(db(), vehicle.id, fresh, accepting);
+    const again = await put(vehicle.id, fresh);
 
-    expect(lost.tags).toEqual([{ epc: old, status: "LOST" }]);
+    expect(lost.tags).toEqual([{ epc: old, status: "LOST", side: "SOPIR" }]);
     expect(twice).toEqual([409, "NO_ACTIVE_TAG"]);
     expect(again.tags).toEqual([
-      { epc: fresh, status: "ACTIVE" },
-      { epc: old, status: "LOST" },
+      { epc: fresh, status: "ACTIVE", side: "SOPIR" },
+      { epc: old, status: "LOST", side: "SOPIR" },
     ]);
   });
 });
@@ -151,36 +156,38 @@ describe("vehicles", () => {
     const plate = `T ${unique()}`;
     const tag = epc();
     const first = await createVehicle(db(), skidTank(plate), testPlates);
-    await setTag(db(), first.id, tag, accepting);
+    await put(first.id, tag);
     await deleteVehicle(db(), first.id);
     const gone = await listVehicles(db(), [first.id]);
     const again = await createVehicle(db(), skidTank(plate), testPlates);
-    const tagged = await setTag(db(), again.id, tag, accepting);
+    const tagged = await put(again.id, tag, accepting, "KENEK");
 
     expect(gone).toEqual([]);
     expect(again.id).toBe(first.id);
-    expect(tagged.tags).toEqual([{ epc: tag, status: "ACTIVE" }]);
+    expect(tagged.tags).toEqual([{ epc: tag, status: "ACTIVE", side: "KENEK" }]);
   });
 
-  it("keeps two active tags, refuses a third, and takes it once one is lost", async () => {
+  it("keeps two active tags, one per side, refuses a third, and takes it once one is lost", async () => {
     const [first, second, third] = [epc(), epc(), epc()];
     const vehicle = await tagged(first);
-    const both = await setTag(db(), vehicle.id, second, accepting);
     const { cloud, sent } = fakeCloud();
-    const full = await refusal(setTag(db(), vehicle.id, third, cloud));
+    const sameSide = await refusal(put(vehicle.id, second, cloud));
+    const both = await put(vehicle.id, second, accepting, "KENEK");
+    const full = await refusal(put(vehicle.id, third, cloud, "KENEK"));
     await loseTag(db(), vehicle.id, first);
-    const swapped = await setTag(db(), vehicle.id, third, accepting);
+    const swapped = await put(vehicle.id, third);
 
+    expect(sameSide).toEqual([409, "TAG_SIDE_TAKEN"]);
     expect(both.tags).toEqual([
-      { epc: second, status: "ACTIVE" },
-      { epc: first, status: "ACTIVE" },
+      { epc: second, status: "ACTIVE", side: "KENEK" },
+      { epc: first, status: "ACTIVE", side: "SOPIR" },
     ]);
     expect(full).toEqual([409, "TAG_LIMIT"]);
     expect(sent).toEqual([]); // refused before the cloud hears of it
     expect(swapped.tags).toEqual([
-      { epc: third, status: "ACTIVE" },
-      { epc: second, status: "ACTIVE" },
-      { epc: first, status: "LOST" },
+      { epc: third, status: "ACTIVE", side: "SOPIR" },
+      { epc: second, status: "ACTIVE", side: "KENEK" },
+      { epc: first, status: "LOST", side: "SOPIR" },
     ]);
   });
 
@@ -197,7 +204,7 @@ describe("vehicles", () => {
       409,
       "PLATE_TAKEN",
     ]);
-    expect(await refusal(setTag(db(), other.id, tag, cloud))).toEqual([409, "EPC_TAKEN"]);
+    expect(await refusal(put(other.id, tag, cloud))).toEqual([409, "EPC_TAKEN"]);
     expect(await refusal(createVehicle(db(), agentOwned, testPlates))).toEqual([
       422,
       "COMPANY_TYPE_MISMATCH",
@@ -206,8 +213,8 @@ describe("vehicles", () => {
       422,
       "BAD_PLATE",
     ]);
-    expect(await refusal(setTag(db(), owner.id, "not hex", cloud))).toEqual([422, "BAD_EPC"]);
-    expect(await refusal(setTag(db(), NOBODY, epc(), cloud))).toEqual([404, "VEHICLE_NOT_FOUND"]);
+    expect(await refusal(put(owner.id, "not hex", cloud))).toEqual([422, "BAD_EPC"]);
+    expect(await refusal(put(NOBODY, epc(), cloud))).toEqual([404, "VEHICLE_NOT_FOUND"]);
     expect(await refusal(deleteVehicle(db(), NOBODY))).toEqual([404, "VEHICLE_NOT_FOUND"]);
     expect(sent).toEqual([]); // the cloud never heard of a tag refused here
   });
@@ -218,15 +225,15 @@ describe("vehicles", () => {
 });
 
 describe("tags go to the cloud first", () => {
-  it("sends the vehicle and the EPC, then keeps the cloud's id and marks the tag confirmed", async () => {
+  it("sends the vehicle, the EPC and the side, then keeps the cloud's id and marks the tag confirmed", async () => {
     const id = newId();
     const tag = epc();
     const vehicle = await createVehicle(db(), skidTank(`T ${unique()}`), testPlates);
     const { cloud, sent } = fakeCloud(() => ({ online: true, hasil: "baru", id }));
 
-    await setTag(db(), vehicle.id, tag.toLowerCase(), cloud);
+    await put(vehicle.id, tag.toLowerCase(), cloud, "KENEK");
 
-    expect(sent).toEqual([{ vehicle_id: vehicle.id, epc: tag }]);
+    expect(sent).toEqual([{ vehicle_id: vehicle.id, epc: tag, sisi: "KENEK" }]);
     const stored = await confirmedAt(tag);
     expect(stored?.id).toBe(id);
     expect(stored?.at).toBeInstanceOf(Date);
@@ -237,8 +244,8 @@ describe("tags go to the cloud first", () => {
     const vehicle = await createVehicle(db(), skidTank(`T ${unique()}`), testPlates);
     const { cloud } = fakeCloud(() => ({ online: true, hasil: "sudah" }));
 
-    expect((await setTag(db(), vehicle.id, tag, cloud)).tags).toEqual([
-      { epc: tag, status: "ACTIVE" },
+    expect((await put(vehicle.id, tag, cloud)).tags).toEqual([
+      { epc: tag, status: "ACTIVE", side: "SOPIR" },
     ]);
     expect((await confirmedAt(tag))?.at).toBeInstanceOf(Date);
   });
@@ -247,6 +254,11 @@ describe("tags go to the cloud first", () => {
     [{ online: false } as const, HTTP.UNAVAILABLE, "TAG_CLOUD_OFFLINE"],
     [{ online: true, hasil: "tolak", alasan: "tag-dipakai" } as const, 409, "TAG_CLOUD_TAKEN"],
     [{ online: true, hasil: "tolak", alasan: "tag-ada" } as const, 409, "TAG_CLOUD_HAS_TAG"],
+    [
+      { online: true, hasil: "tolak", alasan: "sisi-dipakai" } as const,
+      409,
+      "TAG_CLOUD_SIDE_TAKEN",
+    ],
     [
       { online: true, hasil: "tolak", alasan: "kendaraan-tidak-ada" } as const,
       409,
@@ -257,7 +269,7 @@ describe("tags go to the cloud first", () => {
     const tag = epc();
     const vehicle = await createVehicle(db(), skidTank(`T ${unique()}`), testPlates);
 
-    expect(await refusal(setTag(db(), vehicle.id, tag, fakeCloud(() => answer).cloud))).toEqual([
+    expect(await refusal(put(vehicle.id, tag, fakeCloud(() => answer).cloud))).toEqual([
       status,
       reason,
     ]);
@@ -270,9 +282,9 @@ describe("tags go to the cloud first", () => {
     const vehicle = await tagged(old);
     const down: RegisterTag = () => Promise.reject(new Problem(HTTP.BAD_GATEWAY, "AGEN_DOWN"));
 
-    expect(await refusal(setTag(db(), vehicle.id, epc(), down))).toEqual([502, "AGEN_DOWN"]);
+    expect(await refusal(put(vehicle.id, epc(), down, "KENEK"))).toEqual([502, "AGEN_DOWN"]);
     expect((await listVehicles(db(), [vehicle.id]))[0]?.tags).toEqual([
-      { epc: old, status: "ACTIVE" },
+      { epc: old, status: "ACTIVE", side: "SOPIR" },
     ]);
   });
 });

@@ -125,13 +125,17 @@ class Vehicle(Entity):
 
 class RfidTag(Entity):
     __tablename__ = "rfid_tags"
-    __table_args__ = (one_of("status", "ACTIVE", "LOST", "REVOKED"),)
+    __table_args__ = (
+        one_of("status", "ACTIVE", "LOST", "REVOKED"),
+        one_of("side", "SOPIR", "KENEK"),  # migration 0034
+    )
 
     epc: Mapped[str] = mapped_column(unique=True)
     vehicle_id: Mapped[uuid.UUID] = fk("vehicles")
     status: Mapped[str] = mapped_column(server_default="ACTIVE")
     issued_at: Mapped[datetime | None]
     cloud_confirmed_at: Mapped[datetime | None]  # the cloud accepted it (daftar_tag or the pull)
+    side: Mapped[str | None]  # SOPIR or KENEK, from the truck itself; NULL: not set yet
 
 
 class Crew(Entity):

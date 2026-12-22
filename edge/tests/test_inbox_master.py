@@ -245,6 +245,24 @@ async def test_a_second_active_tag_keeps_the_first(db: Sessions, http: httpx.Asy
             assert found and str(found.id) == v["id"]
 
 
+async def test_tag_side_is_stored_and_kept_when_absent(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    c = pt()
+    v = truk(c)
+    sopir = tag(v, sisi="SOPIR")
+    await kirim(http, perusahaan=[c], kendaraan=[v], tag=[sopir])
+    assert (await get(db, m.RfidTag, sopir["id"])).side == "SOPIR"
+
+    older = {k: x for k, x in sopir.items() if k != "sisi"}  # an older cloud sends no sisi
+    assert (await kirim(http, tag=[older])).status_code == 200
+    assert (await get(db, m.RfidTag, sopir["id"])).side == "SOPIR"
+
+    assert (await kirim(http, tag=[tag(v, id=sopir["id"], sisi="")])).status_code == 200
+    assert (await get(db, m.RfidTag, sopir["id"])).side is None
+    assert (await kirim(http, tag=[tag(v, sisi="KIRI")])).status_code == 422
+
+
 async def test_replaced_tag_is_revoked(db: Sessions, http: httpx.AsyncClient) -> None:
     c = pt()
     v = truk(c)

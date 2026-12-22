@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import type { Vehicle } from "../lib/api";
-import { MAX_TAGS, type TagUpload } from "../lib/rfid";
+import { MAX_TAGS, TAG_SIDES, type TagSide, type TagUpload } from "../lib/rfid";
 import type { DaftarTag, TagBody } from "./agen";
 import { companyByCode } from "./companies";
 import { inTx, type Queryable } from "./db";
@@ -27,6 +27,8 @@ export const vehicleIn = z.object({
   capacity: CAPACITY.nullish(),
 });
 export const tagIn = z.object({ epc: z.string() });
+// Pasang tag names the truck's side; Tag hilang (tagIn) needs only the epc
+export const tagSetIn = tagIn.extend({ side: z.enum(TAG_SIDES) });
 export const detailsIn = z.object({
   status: z.enum(["ACTIVE", "BLOCKED"]),
   kir_valid_until: z.iso.date().nullable(), // the KIR's last valid day, WIB
@@ -41,6 +43,7 @@ export type RegisterTag = (body: TagBody) => Promise<DaftarTag>;
 const CLOUD_REFUSED = {
   "tag-dipakai": [HTTP.CONFLICT, "TAG_CLOUD_TAKEN"],
   "tag-ada": [HTTP.CONFLICT, "TAG_CLOUD_HAS_TAG"],
+  "sisi-dipakai": [HTTP.CONFLICT, "TAG_CLOUD_SIDE_TAKEN"],
   "kendaraan-tidak-ada": [HTTP.CONFLICT, "TAG_CLOUD_NO_VEHICLE"],
   batas: [HTTP.TOO_MANY, "TAG_CLOUD_LIMIT"],
 } as const;
@@ -49,7 +52,7 @@ const LIST = `
   SELECT v.id, v.plate_display AS plate, v.plate_key, v.type, c.code AS company_code,
          c.name AS company_name, v.status, v.kir_valid_until::text AS kir_valid_until,
          COALESCE(v.capacity_kg, v.capacity_cylinders)::float8 AS capacity,
-         COALESCE((SELECT json_agg(json_build_object('epc', t.epc, 'status', t.status)
+         COALESCE((SELECT json_agg(json_build_object('epc', t.epc, 'status', t.status, 'side', t.side)
                                    ORDER BY t.status, t.issued_at DESC NULLS LAST)
                    FROM rfid_tags t WHERE t.vehicle_id = v.id AND t.deleted_at IS NULL), '[]') AS tags
   FROM vehicles v JOIN companies c ON c.id = v.company_id
@@ -57,10 +60,11 @@ const LIST = `
   ORDER BY v.plate_key`;
 const REVOKE_ALL = `UPDATE rfid_tags SET status = 'REVOKED', updated_at = now()
   WHERE vehicle_id = $1 AND status = 'ACTIVE'`;
-const OTHER_ACTIVE = `SELECT count(*)::int AS n FROM rfid_tags
+// how many other ACTIVE tags the vehicle has, and whether one of them is on this side
+const OTHER_ACTIVE = `SELECT count(*)::int AS n, bool_or(side = $3) AS side_taken FROM rfid_tags
   WHERE vehicle_id = $1 AND status = 'ACTIVE' AND deleted_at IS NULL AND epc <> $2`;
 const TAKE_OVER = `UPDATE rfid_tags SET vehicle_id = $2, status = 'ACTIVE', deleted_at = NULL,
-  issued_at = now(), updated_at = now() WHERE id = $1`;
+  side = $3, issued_at = now(), updated_at = now() WHERE id = $1`;
 // the cloud's id too when it made one, so its master pull updates this row instead of taking it over
 const CONFIRM = `UPDATE rfid_tags SET id = COALESCE($2::uuid, id), cloud_confirmed_at = now(),
   updated_at = now() WHERE epc = $1`;
@@ -115,29 +119,33 @@ async function freeTag(
   return tag;
 }
 
-/** 409 TAG_LIMIT when the vehicle already has MAX_TAGS other ACTIVE tags: one must be marked lost first. */
-async function refuseFull(q: Queryable, vehicleId: string, epc: string): Promise<void> {
-  const [row] = (await q.query<{ n: number }>(OTHER_ACTIVE, [vehicleId, epc])).rows;
-  if ((row?.n ?? 0) >= MAX_TAGS) throw new Problem(HTTP.CONFLICT, "TAG_LIMIT");
-}
-
-/** epc, accepted by the cloud (its id when new), becomes one of the vehicle's ACTIVE tags, its others kept; a row used before is taken over, as epc is unique. */
-async function attach(
-  tx: PoolClient,
+/** 409 TAG_LIMIT when the vehicle already has MAX_TAGS other ACTIVE tags (one must be marked lost first), TAG_SIDE_TAKEN when one is on this side. */
+async function refuseFull(
+  q: Queryable,
   vehicleId: string,
   epc: string,
-  cloudId: string | null,
+  side: TagSide,
 ): Promise<void> {
-  const tag = await freeTag(tx, vehicleId, epc, true);
-  await refuseFull(tx, vehicleId, epc);
+  type Row = { n: number; side_taken: boolean | null };
+  const [row] = (await q.query<Row>(OTHER_ACTIVE, [vehicleId, epc, side])).rows;
+  if ((row?.n ?? 0) >= MAX_TAGS) throw new Problem(HTTP.CONFLICT, "TAG_LIMIT");
+  if (row?.side_taken) throw new Problem(HTTP.CONFLICT, "TAG_SIDE_TAKEN");
+}
+
+type NewTag = { epc: string; side: TagSide; cloudId: string | null };
+
+/** The tag, accepted by the cloud (its id when new), becomes one of the vehicle's ACTIVE tags on its side, its others kept; a row used before is taken over, as epc is unique. */
+async function attach(tx: PoolClient, vehicleId: string, t: NewTag): Promise<void> {
+  const tag = await freeTag(tx, vehicleId, t.epc, true);
+  await refuseFull(tx, vehicleId, t.epc, t.side);
   if (tag === undefined) {
-    const insert = `INSERT INTO rfid_tags (id, epc, vehicle_id, status, issued_at)
-      VALUES ($1, $2, $3, 'ACTIVE', now())`;
-    await tx.query(insert, [cloudId ?? newId(), epc, vehicleId]);
+    const insert = `INSERT INTO rfid_tags (id, epc, vehicle_id, status, side, issued_at)
+      VALUES ($1, $2, $3, 'ACTIVE', $4, now())`;
+    await tx.query(insert, [t.cloudId ?? newId(), t.epc, vehicleId, t.side]);
   } else if (tag.vehicle_id !== vehicleId || !inUse(tag)) {
-    await tx.query(TAKE_OVER, [tag.id, vehicleId]);
+    await tx.query(TAKE_OVER, [tag.id, vehicleId, t.side]);
   }
-  await tx.query(CONFIRM, [epc, cloudId]);
+  await tx.query(CONFIRM, [t.epc, t.cloudId]);
 }
 
 /** The cloud's id for a new tag (null: it had it already); its refusal, or no cloud, as a Problem. */
@@ -203,21 +211,21 @@ export async function createVehicle(
   return one(pool, id);
 }
 
-/** An RFID tag for the vehicle, beside its other active one if any (at most MAX_TAGS, else 409 TAG_LIMIT). The cloud registers it first: offline or refused, nothing changes here. */
+/** An RFID tag on one side of the vehicle, beside its other active one if any (at most MAX_TAGS, else 409 TAG_LIMIT; one per side, else 409 TAG_SIDE_TAKEN). The cloud registers it first: offline or refused, nothing changes here. */
 export async function setTag(
   pool: Pool,
   id: string,
-  raw: string,
+  input: z.infer<typeof tagSetIn>,
   cloud: RegisterTag,
 ): Promise<Vehicle> {
-  const epc = epcOf(raw);
+  const epc = epcOf(input.epc);
   await one(pool, id);
   await freeTag(pool, id, epc, false); // a local clash is refused before the cloud hears of it
-  await refuseFull(pool, id, epc);
-  const cloudId = accepted(await cloud({ vehicle_id: id, epc }));
+  await refuseFull(pool, id, epc, input.side);
+  const cloudId = accepted(await cloud({ vehicle_id: id, epc, sisi: input.side }));
   await inTx(pool, async (tx) => {
     await lock(tx, id);
-    await attach(tx, id, epc, cloudId);
+    await attach(tx, id, { epc, side: input.side, cloudId });
   });
   return one(pool, id);
 }

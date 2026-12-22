@@ -1,6 +1,13 @@
 import type { Vehicle } from "@/lib/api";
 // relative: the unit tests resolve no "@/" alias for a value import
-import { activeTags, MAX_TAGS, ownerOf, type ReaderLive, type RfidReader } from "../../../lib/rfid";
+import {
+  activeTags,
+  MAX_TAGS,
+  ownerOf,
+  type ReaderLive,
+  type RfidReader,
+  type TagSide,
+} from "../../../lib/rfid";
 
 /** A tag one of the readers on standby picked up: where (reader, antenna, its lane or the desk) and who holds it, if anyone. */
 export type Detected = {
@@ -72,6 +79,10 @@ export function nextStep(fresh: Detected[]) {
   const [tag] = fresh as [Detected];
   return tag.owner ? ({ kind: "taken", tag } as const) : ({ kind: "confirm", tag } as const);
 }
+
+/** The side of the vehicle this read tag is on (its owner's ACTIVE tag); null: no side stored, or no owner. */
+export const sideOf = (d: Detected): TagSide | null =>
+  d.owner?.tags.find((t) => t.epc === d.epc && t.status === "ACTIVE")?.side ?? null;
 
 /** Vehicles a tag can go to: active, with fewer than MAX_TAGS active tags (a third is refused, `TAG_LIMIT`). */
 export const untagged = (vehicles: Vehicle[]): Vehicle[] =>

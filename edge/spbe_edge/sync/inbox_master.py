@@ -110,6 +110,13 @@ class Tag(BaseModel):
     perangkat: Label
     pensiun_pada: Moment | None = None
     alasan_pensiun: Annotated[str | None, Field(default=None, max_length=500)]
+    # the truck's side it is stuck on; absent (an older cloud): the stored side stays
+    sisi: Literal["SOPIR", "KENEK"] | None = None
+
+    @field_validator("sisi", mode="before")
+    @classmethod
+    def _blank(cls, v: object) -> object:
+        return None if v == "" else v  # Frappe sends a blank Select as ""
 
 
 class Amplop(BaseModel):
@@ -296,4 +303,6 @@ async def terapkan(s: AsyncSession, page: Halaman) -> None:
             "deleted_at": None,
             "cloud_confirmed_at": func.now(),  # it came from the cloud: never uploaded again
         }
+        if "sisi" in t.model_fields_set:
+            values["side"] = t.sisi
         await _put(s, m.RfidTag, t.id, "epc", values)

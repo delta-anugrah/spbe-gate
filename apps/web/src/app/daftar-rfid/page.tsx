@@ -8,10 +8,12 @@ import { Select } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
 import { ReaderState } from "@/components/rfid-reads";
 import { Shell } from "@/components/shell";
+import { ActiveTags, SidePick, useSideLabel } from "@/components/tag-side";
 import { edge, type Vehicle } from "@/lib/api";
-import { type ReaderLive, rfid, type RfidReader } from "@/lib/rfid";
+import { onlySide, type ReaderLive, rfid, type RfidReader, type TagSide } from "@/lib/rfid";
 import { useReasonText } from "@/lib/reasons";
 
+import { SeenTags } from "./_parts/seen-tags";
 import { untagged } from "./_parts/standby";
 import { useBindTag, useStandby, useWhere } from "./_parts/use-standby";
 
@@ -36,12 +38,15 @@ interface PickProps {
   ready: boolean; // the readers are known and at least one is on
   pick: string;
   onPick: (id: string) => void;
+  side: TagSide | "";
+  onSide: (side: TagSide | "") => void;
 }
 
-/** Step 1: an untagged vehicle. */
-function VehiclePick({ vehicles, ready, pick, onPick }: PickProps) {
+/** Step 1: a vehicle with room for a tag, then the side of the truck the tag goes on. */
+function VehiclePick({ vehicles, ready, pick, onPick, side, onSide }: PickProps) {
   const t = useTranslations("rfidRegister");
   const choices = vehicles ? untagged(vehicles) : [];
+  const vehicle = choices.find((v) => v.id === pick);
   return (
     <section className="panel">
       <div className="panel-head">
@@ -59,6 +64,13 @@ function VehiclePick({ vehicles, ready, pick, onPick }: PickProps) {
             </option>
           ))}
         </Select>
+      )}
+      {vehicle && (
+        <>
+          <p className="hint">{t("sideHint")}</p>
+          <ActiveTags vehicle={vehicle} />
+          <SidePick vehicle={vehicle} value={side} onValue={onSide} disabled={!ready} />
+        </>
       )}
     </section>
   );
@@ -86,11 +98,21 @@ function Readers({ readers, live }: { readers: RfidReader[]; live: ReaderLive[] 
 }
 
 /** Step 2's line: what standby is waiting for or why it does not ask. */
-function StandbyStatus({ vehicle, step }: { vehicle?: Vehicle; step: Step }) {
+function StandbyStatus({
+  vehicle,
+  side,
+  step,
+}: {
+  vehicle?: Vehicle;
+  side: TagSide | "";
+  step: Step;
+}) {
   const t = useTranslations("rfidRegister");
   const where = useWhere();
-  if (!vehicle) return <p className="hint">{t("pickFirst")}</p>;
-  if (step.kind === "wait") return <p className="hint">{t("waiting", { plate: vehicle.plate })}</p>;
+  const sideText = useSideLabel();
+  if (!vehicle || !side) return <p className="hint">{t("pickFirst")}</p>;
+  if (step.kind === "wait")
+    return <p className="hint">{t("waiting", { plate: vehicle.plate, side: sideText(side) })}</p>;
   if (step.kind === "confirm") return <p className="hint">{t("asking")}</p>;
   if (step.kind === "taken") {
     const plate = step.tag.owner?.plate ?? "";
@@ -115,7 +137,24 @@ function StandbyStatus({ vehicle, step }: { vehicle?: Vehicle; step: Step }) {
 
 type Step = ReturnType<typeof useStandby>["step"];
 
-/** Daftar RFID: pick a vehicle, then every reader (IN, OUT, the desk) waits for one new tag, and a confirmation binds it. */
+/** The picked vehicle and side; standby runs once both are picked (the one free side is preselected). */
+function usePick(vehicles: Vehicle[] | null, start: (on: boolean) => void) {
+  const [pick, setPick] = useState("");
+  const [side, setSide] = useState<TagSide | "">("");
+  const pickSide = (id: string, s: TagSide | "") => {
+    setSide(s);
+    start(id !== "" && s !== "");
+  };
+  const choose = (id: string) => {
+    setPick(id);
+    const v = vehicles?.find((x) => x.id === id);
+    pickSide(id, v ? onlySide(v) : "");
+  };
+  const vehicle = vehicles?.find((v) => v.id === pick);
+  return { pick, side, vehicle, choose, onSide: (s: TagSide | "") => pickSide(pick, s) };
+}
+
+/** Daftar RFID: pick a vehicle and its side, then every reader (IN, OUT, the desk) waits for one new tag, and a confirmation binds it. */
 export default function RegisterTagPage() {
   const t = useTranslations("rfidRegister");
   const { errorText } = useReasonText();
@@ -123,14 +162,10 @@ export default function RegisterTagPage() {
   const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
   const { vehicles, readers, reload } = useData(onError);
   const standby = useStandby(readers, vehicles);
-  const [pick, setPick] = useState("");
-  const vehicle = vehicles?.find((v) => v.id === pick);
-  const choose = (id: string) => {
-    setPick(id);
-    standby.start(id !== "");
-  };
+  const { pick, side, vehicle, choose, onSide } = usePick(vehicles, standby.start);
   const modal = useBindTag({
     vehicle,
+    side,
     standby,
     setNotice,
     onError,
@@ -144,16 +179,24 @@ export default function RegisterTagPage() {
     <Shell view="rfid" title={t("title")} subtitle={t("subtitle")}>
       <Notice text={notice} />
       {modal}
-      <VehiclePick vehicles={vehicles} ready={ready} pick={pick} onPick={choose} />
+      <VehiclePick
+        vehicles={vehicles}
+        ready={ready}
+        pick={pick}
+        onPick={choose}
+        side={side}
+        onSide={onSide}
+      />
       <section className="panel">
         <div className="panel-head">
           <h2>{t("readersTitle")}</h2>
         </div>
         {readers && <Readers readers={readers} live={standby.live?.readers ?? []} />}
         <div role="status">
-          <StandbyStatus vehicle={vehicle} step={standby.step} />
+          <StandbyStatus vehicle={vehicle} side={side} step={standby.step} />
         </div>
       </section>
+      <SeenTags tags={standby.now} />
     </Shell>
   );
 }

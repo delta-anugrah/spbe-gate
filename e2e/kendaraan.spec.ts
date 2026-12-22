@@ -105,14 +105,14 @@ test("a tag is stored only once the cloud registered it, and older tags go to th
   });
   expect(vehicle.status()).toBe(201);
   const { id } = (await vehicle.json()) as { id: string };
-  const put = (epc: string) => api.put(`/api/vehicles/${id}/tag`, { data: { epc } });
+  const put = (epc: string) => api.put(`/api/vehicles/${id}/tag`, { data: { epc, side: "SOPIR" } });
 
   expect((await put(`${TAG_OFFLINE}${hex}`)).status()).toBe(503);
   expect((await put(`${TAG_TAKEN}${hex}`)).status()).toBe(409);
   const stored = await put(`E2${hex}`);
   expect(stored.status()).toBe(200);
   expect(((await stored.json()) as { tags: unknown[] }).tags).toEqual([
-    { epc: `E2${hex}`, status: "ACTIVE" },
+    { epc: `E2${hex}`, status: "ACTIVE", side: "SOPIR" },
   ]);
 
   const tabs = page.getByRole("group", { name: V.title }); // the list's column has the same name

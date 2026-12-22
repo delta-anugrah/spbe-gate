@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Vehicle } from "@/lib/api";
 import type { ReaderLive, RfidReader } from "@/lib/rfid";
 
-import { arrivals, detected, nextStep, stillHere, untagged } from "./standby";
+import { freeSides, onlySide } from "../../../lib/rfid";
+import { arrivals, detected, nextStep, sideOf, stillHere, untagged } from "./standby";
 
 const reader = (code: string, enabled: boolean, lanes: (string | null)[]): RfidReader =>
   ({
@@ -20,7 +21,8 @@ const live = (code: string, reads: ReturnType<typeof read>[]): ReaderLive => ({
   error: null,
   reads,
 });
-const truck = (id: string, tags: { epc: string; status: string }[], status = "ACTIVE") =>
+type TestTag = { epc: string; status: string; side?: string | null };
+const truck = (id: string, tags: TestTag[], status = "ACTIVE") =>
   ({ id, plate: id, status, tags }) as unknown as Vehicle;
 
 const READERS = [reader("RFID-001", true, ["IN-1", "OUT-1"]), reader("RFID-002", false, [null])];
@@ -78,5 +80,30 @@ describe("Daftar RFID's standby", () => {
       ]),
     ]);
     expect(list.map((v) => v.id)).toEqual(["A", "B", "C"]);
+  });
+
+  it("offers only the sides no active tag holds, and preselects the one left", () => {
+    const sopir = { epc: "X", status: "ACTIVE", side: "SOPIR" };
+    const oldOne = { epc: "Y", status: "ACTIVE", side: null }; // before sides: takes none
+    const lostKenek = { epc: "Z", status: "LOST", side: "KENEK" };
+    expect(freeSides(truck("A", []))).toEqual(["SOPIR", "KENEK"]);
+    expect(freeSides(truck("B", [sopir, lostKenek]))).toEqual(["KENEK"]);
+    expect(onlySide(truck("B", [sopir]))).toBe("KENEK");
+    expect(freeSides(truck("C", [oldOne]))).toEqual(["SOPIR", "KENEK"]);
+    expect(onlySide(truck("C", [oldOne]))).toBe("");
+  });
+
+  it("names the side of a read tag on its vehicle, none for an unknown tag", () => {
+    const owner = truck("D 1", [
+      { epc: "BB", status: "ACTIVE", side: "KENEK" },
+      { epc: "CC", status: "ACTIVE", side: null },
+    ]);
+    const found = detected(
+      [live("RFID-001", [read("AA", 1, -60), read("BB", 1, -60), read("CC", 1, -60)])],
+      READERS,
+      [owner],
+    );
+    expect(found.map(sideOf)).toEqual([null, "KENEK", null]);
+    expect(found.map((d) => d.owner?.plate)).toEqual([undefined, "D 1", "D 1"]);
   });
 });

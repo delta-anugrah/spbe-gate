@@ -35,7 +35,7 @@ export function useVehicleActions(
         danger: true,
       });
       const done = t("tagLost", { plate: v.plate });
-      if (ok) await act(v.id, () => edge.vehicleTag(v.id, epc, "DELETE"), done);
+      if (ok) await act(v.id, () => edge.vehicleTag(v.id, epc), done);
     },
     async remove(v) {
       const ok = await confirm({

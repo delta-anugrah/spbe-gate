@@ -2,13 +2,13 @@ import { db } from "@/server/db";
 import { body, type IdContext, idOf, respond } from "@/server/http";
 import { staffOf } from "@/server/session";
 import { cloudAs } from "@/server/tag-cloud";
-import { loseTag, setTag, tagIn } from "@/server/vehicles";
+import { loseTag, setTag, tagIn, tagSetIn } from "@/server/vehicles";
 
 // Developer only: features.ts gives /tag to tag-rfid, a developerOnly feature
 export function PUT(req: Request, ctx: IdContext): Promise<Response> {
   return respond(async () => {
-    const { epc } = await body(req, tagIn);
-    return setTag(db(), await idOf(ctx), epc, await cloudAs(staffOf(req)));
+    const input = await body(req, tagSetIn);
+    return setTag(db(), await idOf(ctx), input, await cloudAs(staffOf(req)));
   });
 }
 
