@@ -2,7 +2,9 @@
 loop input is polled every 100 ms and published on `loop` once a new value held for 200 ms. The
 barrier opens with a pulse and closes by itself once the loop is clear (OQ #4), or with a pulse on
 its lowering relay (close_coils). A close is refused while the loop is occupied, still settling,
-or unreadable: hard rule 3, checked here again after the orchestrator."""
+or unreadable: hard rule 3, checked here again after the orchestrator. Every lowering, automatic or
+by hand (Perangkat, Palang Darurat), goes through LaneIo.close. Palang Darurat's hold (in memory,
+per portal) skips the orchestrator's automatic close until it ends."""
 
 import asyncio
 import logging
@@ -26,6 +28,8 @@ from spbe_edge.topics import (
     chosen_coils,
 )
 
+# why a close was refused; None from close() means the barriers went down
+CloseRefusal = Literal["LOOP_OCCUPIED", "LOOP_UNREADABLE", "PORTAL_BUSY", "FAULT"]
 POLL_S = 0.1
 DEBOUNCE = timedelta(milliseconds=200)
 log = logging.getLogger(__name__)
@@ -39,8 +43,10 @@ def link_portals(ios: Iterable["LaneIo"]) -> None:
     for io in ios:
         portals.setdefault((io.lane.io.module, tuple(io.lane.io.barrier_coils)), []).append(io)
     for members in portals.values():
+        lock = asyncio.Lock()  # one move at a time on a portal: its check and pulse together
         for io in members:
             io.sharing = [o for o in members if o is not io]
+            io.portal_lock = lock
 
 
 async def _all(actions: list[Coroutine[Any, Any, None]]) -> None:
@@ -67,6 +73,9 @@ class LaneIo:
         self._unreadable = False  # the last read of the loop failed
         self._holds = False  # this lane raised the barriers and has not let them go yet
         self.sharing: list[LaneIo] = []  # the other lanes on the same portal (link_portals)
+        self.portal_lock = asyncio.Lock()  # shared by the portal's lanes (link_portals)
+        self.fault: Exception | None = None  # the last failed move's error, for the page's code
+        self._emergency: datetime | None = None  # Palang Darurat's hold, from when
 
     @property
     def lane(self) -> LaneConfig:
@@ -75,6 +84,22 @@ class LaneIo:
     def loop_view(self) -> tuple[bool, bool | None, bool, datetime | None]:
         """For the Perangkat page's tab Loop: (watched, occupied, unreadable, since)."""
         return self._watch_loop, self._occupied, self._unreadable, self._loop_at
+
+    def blind(self) -> bool:
+        """A lane of this portal has no loop input: a lowering here sees no truck under it."""
+        return not all(io._watch_loop for io in (self, *self.sharing))
+
+    def emergency(self) -> datetime | None:
+        """Since when Palang Darurat holds this lane's portal (any lane of it); None: not held."""
+        return min((io._emergency for io in (self, *self.sharing) if io._emergency), default=None)
+
+    def hold(self) -> None:
+        if self.emergency() is None:
+            self._emergency = self._clock.now()
+
+    def end_hold(self) -> None:
+        for io in (self, *self.sharing):
+            io._emergency = None
 
     async def run(self) -> None:
         """Watch the loop and carry out the lane's barrier/cmd, until cancelled."""
@@ -86,39 +111,82 @@ class LaneIo:
                     if cmd.action == "open":
                         await self.open(cmd.which)
                     else:
-                        await self.close(cmd.which)
+                        await self.close(cmd.which, auto=cmd.reason == "LEFT")
 
-    async def open(self, which: Barriers = "both") -> None:
+    async def open(self, which: Barriers = "both", claim: bool = True) -> bool:
+        """Raise the barriers (never checks the loop: raising hurts no one); False: a fault.
+        claim=False (a hand press): the portal stays free for the other lane, whose own loop is
+        still checked."""
         coils = chosen_coils(self._lane.io.barrier_coils, which)
-        pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
-        self._holds = await self._drive(_all(pulses), "open")
+        async with self.portal_lock:
+            pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
+            done = await self._drive(_all(pulses), "open")
+            if claim:
+                self._holds = done
+        return done
 
-    async def close(self, which: Barriers = "both") -> bool:
-        """Close the barriers, never onto a vehicle. A lane with no loop input (a relay board)
-        has the tablet's leave as its loop: nothing here to read."""
-        if self._watch_loop and not await self._loop_clear():
-            return False
-        self._holds = False
-        if busy := [o._lane.id for o in self.sharing if o._holds or o._occupied]:
-            # IN and OUT share the portal: the other lane's truck may still be under it
+    async def close(self, which: Barriers = "both", auto: bool = False) -> CloseRefusal | None:
+        """Close the barriers, never onto a vehicle; None once down (or, auto: the orchestrator's
+        LEFT close, skipped under Palang Darurat's hold), else why not. A lane with no loop input
+        (a relay board) has the tablet's leave as its loop: nothing here to read."""
+        async with self.portal_lock:  # the hold is judged under the lock an emergency raise takes
+            if auto and (since := self.emergency()):
+                log.warning(
+                    "lane %s: automatic close skipped, emergency hold since %s",
+                    self._lane.id,
+                    since.isoformat(),
+                )
+                return None
+            if refused := await self._close_check(auto):
+                return refused
+            return await self._lower(which)
+
+    async def _close_check(self, auto: bool) -> CloseRefusal | None:
+        if self._watch_loop and (refused := await self._loop_clear()):
+            return refused
+        if auto:  # this lane's pass is over: it lets go, and the last lane to let go lowers
+            self._holds = False
+        # the other lane's truck may be under the shared portal: read its loop afresh, not cached
+        busy = []
+        for o in self.sharing:
+            state = await o._loop_state() if o._watch_loop else None
+            if state == "LOOP_UNREADABLE":
+                self._blocked(f"barrier close refused: lane {o._lane.id}'s loop cannot be read")
+                return "LOOP_UNREADABLE"
+            if o._holds or state:
+                busy.append(o._lane.id)
+        if busy:
             self._blocked(f"barrier close refused: lane {', '.join(busy)} still uses it")
-            return False
+            return "PORTAL_BUSY"
+        return None
+
+    async def _lower(self, which: Barriers) -> CloseRefusal | None:
+        self._holds = False  # only now: a refused close keeps this lane's claim
         io = self._lane.io
         if io.close_coils:  # the lowering relays, pulsed like the raise
             coils = chosen_coils(io.close_coils, which)
-            pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
-            return await self._drive(_all(pulses), "closed")
-        offs = [self._module.set_coil(c, False) for c in io.barrier_coils]
-        return await self._drive(_all(offs), "closed")
+            moves = [self._module.pulse(c, self._pulse_ms) for c in coils]
+        else:
+            moves = [self._module.set_coil(c, False) for c in io.barrier_coils]
+        return None if await self._drive(_all(moves), "closed") else "FAULT"
 
-    async def _loop_clear(self) -> bool:
-        """The loop read clear now (afresh, past a module's cache) and as last published; else
-        BARRIER_CLOSE_BLOCKED."""
-        raw = await self._loop(fresh=True)
-        if raw is not False or self._occupied:
+    async def _loop_clear(self) -> CloseRefusal | None:
+        """None if the loop read clear now (afresh, past a module's cache) and as last
+        published; else why not, and BARRIER_CLOSE_BLOCKED."""
+        state = await self._loop_state()
+        if state == "LOOP_UNREADABLE":
+            self._blocked("barrier close refused: the loop cannot be read")
+        elif state:
             self._blocked("barrier close refused: the loop is not clear")
-            return False
-        return True
+        return state
+
+    async def _loop_state(self) -> Literal["LOOP_OCCUPIED", "LOOP_UNREADABLE"] | None:
+        """The loop read afresh and as last published: None only if both say clear (a fresh
+        clear read before the first published one counts: the watch has just started)."""
+        raw = await self._loop(fresh=True)
+        if raw is None:  # unreadable counts as occupied
+            return "LOOP_UNREADABLE"
+        return "LOOP_OCCUPIED" if raw or self._occupied else None
 
     def _blocked(self, message: str) -> None:
         log.warning("lane %s: %s", self._lane.id, message)
@@ -130,10 +198,12 @@ class LaneIo:
     async def _drive(self, action: Awaitable[None], after: Literal["open", "closed"]) -> bool:
         try:
             await action
-        except Exception:  # the module's own errors: the lane hears a fault and carries on
+        except Exception as e:  # the module's own errors: the lane hears a fault and carries on
             log.exception("lane %s: barrier %s failed", self._lane.id, after)
+            self.fault = e
             self._state("fault")
             return False
+        self.fault = None
         self._state(after)
         return True
 

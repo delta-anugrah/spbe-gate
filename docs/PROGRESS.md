@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · Palang Darurat and the safe lowering rule (branch feat/palang-darurat)
+
+**1. Result**
+
+- Every barrier lowering goes through LaneIo.close (`edge/spbe_edge/devices/io.py`): automatic `LEFT`, Perangkat > Palang Turun and Palang Darurat Turun are refused 409 `LOOP_OCCUPIED` / `LOOP_UNREADABLE` / `PORTAL_BUSY`; only the bench tool `io_check --close` pulses `close_coils` outside it, after its own loop check (skipped with `--force`).
+- Palang Darurat: a red button in the Gate page header for whoever holds action `barrier_emergency` (features gate, gate-langsung, gate-keluar-saja; migration 0031 grants GATE_KEEPER on gate and gate-langsung). Reason required, Naik/Turun per barrier at any time; an emergency raise holds the portal (automatic `LEFT` skipped) until Turun, "Selesai darurat" (`end_hold`) or an edge restart.
+- POST /api/io/barriers/{lane}/emergency; GET /api/io/barriers adds `emergency {held, since}`; a Perangkat raise does not hold the portal (`claim=False`); each manual press writes a `gate_events` BARRIER row.
+- Security-review fixes: a hand close on a portal with a lane without a loop needs `confirm_no_loop` (else 409 `NO_LOOP_CONFIRM`); emergency without X-Staff-Id is 422 `NO_STAFF`; `reason` is stripped before its checks; GET adds `holdable` (only with `close_coils`, else an emergency raise sets no hold); the hold ends only once every barrier of the portal is down; one asyncio lock per portal around check and pulse; the shared-portal check reads the other lane's loop afresh; a refused hand close keeps the lane's claim; `io_check --close` reads the portal's loops first unless `--force`; web: proxy refuses dot segments.
+- Docs: STATUS, SPEC-EDGE, SPEC-DATA, FLOW-GATE, the design doc, deploy/pc-spbe/README, setup-pc-spbe skill, TODO (T-98).
+
+**2. Tests**
+
+| Check            | Result                                                                      |
+| ---------------- | --------------------------------------------------------------------------- |
+| `make test-edge` | pass: 1017 passed, 11 skipped                                               |
+| `make check`     | web half pass, except the known `packages/core/src/http/ssrf.test.ts`       |
+| `make e2e`       | 61 pass, 2 fail in `e2e/swipe.spec.ts` (unrelated, not yet verified on dev) |
+
+**3. Needed from you**
+
+- [ ] T-98: test Palang Darurat on pc-spbe-01 after migration 0031.
+
+**4. Next**
+
+- T-97: send barrier events to the cloud.
+- T-98: field test on pc-spbe-01.
+
 ## 2026-12-22 · edge, web · "Baca plat lagi" reads with Claude too; the tablet never names Claude (branch fix/plat-sumber-rahasia)
 
 **1. Result**

@@ -2,6 +2,7 @@
 
 import uuid
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,23 +13,57 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.api import barrier
+from spbe_edge.bus import Bus
+from spbe_edge.clock import FakeClock
 from spbe_edge.config import Settings, load_config
-from spbe_edge.db.models import BarrierRelays
+from spbe_edge.db.models import BarrierRelays, GateEvent
+from spbe_edge.devices.io import LaneIo, link_portals
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
 STAFF = uuid.uuid4()
+H = {"x-staff-id": str(STAFF)}  # the web proxy sets it on every Palang Darurat press
+T0 = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)
 
 
 class Relay:
     def __init__(self, fail: bool = False) -> None:
         self.ok, self.fail, self.pulses = True, fail, list[tuple[int, int]]()
+        self.inputs: dict[int, bool] = {}  # True: a vehicle on that loop
+        self.unreadable = False
 
     async def pulse(self, coil: int, ms: int) -> None:
         if self.fail:
             self.ok = False
             raise FileNotFoundError("USB relay (16c0:05df) not found: is it plugged in?")
         self.pulses.append((coil, ms))
+
+    async def set_coil(self, coil: int, on: bool) -> None:
+        pass
+
+    async def read_input(self, idx: int) -> bool:
+        if self.unreadable:
+            raise OSError("io module unreachable")
+        return self.inputs.get(idx, False)
+
+
+def services(
+    io: dict[str, Relay],
+    cfg: Settings = CFG,
+    db: async_sessionmaker[AsyncSession] | None = None,
+    watch: bool = True,
+) -> SimpleNamespace:
+    """As start_lanes leaves them: a LaneIo per lane on a module, linked by portal; the lane
+    controllers stubbed (no pass in hand). watch=False: relay boards, no loop input."""
+    clock, bus = FakeClock(T0), Bus()
+    lane_io = {
+        ln.id: LaneIo(ln, io[ln.io.module], cfg.timeouts.barrier_pulse_ms, bus, clock, watch)
+        for ln in cfg.lanes
+        if ln.io.module in io
+    }
+    link_portals(lane_io.values())
+    lanes = {ln.id: SimpleNamespace(loop_sensor=True, current_visit=None) for ln in cfg.lanes}
+    return SimpleNamespace(cfg=cfg, io=io, lane_io=lane_io, lanes=lanes, clock=clock, sessions=db)
 
 
 IN = CFG.lanes[0]
@@ -42,9 +77,14 @@ TWO = CFG.model_copy(  # IN-1 with a left (0) and a right (2) barrier side by si
 )
 
 
-async def client(io: dict[str, Relay], cfg: Settings = CFG) -> AsyncIterator[httpx.AsyncClient]:
+async def client(
+    io: dict[str, Relay],
+    cfg: Settings = CFG,
+    db: async_sessionmaker[AsyncSession] | None = None,
+    watch: bool = True,
+) -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
-    app.state.services = SimpleNamespace(cfg=cfg, io=io)
+    app.state.services = services(io, cfg, db, watch)
     app.include_router(barrier.router, prefix="/api")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
         yield c
@@ -176,7 +216,7 @@ async def relays_client(
     db: async_sessionmaker[AsyncSession], io: dict[str, Relay], cfg: Settings
 ) -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
-    app.state.services = SimpleNamespace(cfg=cfg, io=io, sessions=db, lane_io={})
+    app.state.services = services(io, cfg, db)
     app.include_router(barrier.router, prefix="/api")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
         yield c
@@ -285,3 +325,220 @@ async def test_loops_lists_each_lane_loop_as_the_gate_reads_it() -> None:
         None,
         False,
     )
+
+
+# --- hard rule 3 on the manual lowering, and Palang Darurat (design 2026-12-22) ---------------
+
+
+def _reason(r: httpx.Response) -> str:
+    return str(r.json()["detail"]["reason"])
+
+
+async def test_perangkat_close_is_refused_onto_an_occupied_or_unreadable_loop(
+    relay: Relay,
+) -> None:
+    """It pulsed the lowering relays straight on the module before: now LaneIo.close refuses."""
+    async for http in client({"io-1": relay}, PORTAL):
+        relay.inputs[PORTAL.lanes[0].io.loop_input] = True  # a truck under the barrier
+        r = await http.post("/api/io/barriers/IN-1/close")
+        assert (r.status_code, _reason(r)) == (409, "LOOP_OCCUPIED")
+        relay.inputs.clear()
+        relay.unreadable = True
+        r = await http.post("/api/io/barriers/IN-1/close")
+        assert (r.status_code, _reason(r)) == (409, "LOOP_UNREADABLE")
+        relay.unreadable = False
+        assert (await http.post("/api/io/barriers/IN-1/close")).status_code == 204
+    assert relay.pulses == [(2, CFG.timeouts.barrier_pulse_ms), (4, CFG.timeouts.barrier_pulse_ms)]
+
+
+def emergency(
+    action: str, which: str = "both", reason: str = "Evakuasi / kebakaran"
+) -> dict[str, str]:
+    return {"action": action, "which": which, "reason": reason}
+
+
+async def test_emergency_open_holds_close_ends_it_once_down(relay: Relay) -> None:
+    async for http in client({"io-1": relay}, PORTAL):
+        url = "/api/io/barriers/IN-1/emergency"
+        assert (await http.post(url, json=emergency("open"), headers=H)).status_code == 204
+        held = (await http.get("/api/io/barriers")).json()[0]["emergency"]
+        assert held["held"] is True and held["since"].startswith("2026-12-22T03:00:00")
+        assert sorted(relay.pulses) == [(1, 500), (3, 500)]
+
+        relay.pulses.clear()
+        relay.inputs[0] = True
+        r = await http.post(url, json=emergency("close"), headers=H)
+        assert (r.status_code, _reason(r)) == (409, "LOOP_OCCUPIED")
+        assert (await http.get("/api/io/barriers")).json()[0]["emergency"]["held"] is True
+        relay.inputs.clear()
+        r = await http.post(url, json=emergency("close", "left"), headers=H)
+        assert r.status_code == 204 and relay.pulses == [(2, 500)]
+        # barrier 2 may still be up: the hold stays until both are down
+        assert (await http.get("/api/io/barriers")).json()[0]["emergency"]["held"] is True
+        assert (await http.post(url, json=emergency("close"), headers=H)).status_code == 204
+        rows = (await http.get("/api/io/barriers")).json()
+        assert rows[0]["emergency"] == {"held": False, "since": None}
+        assert rows[0]["holdable"] is True
+
+
+async def test_with_no_lowering_relay_an_emergency_raise_holds_nothing(relay: Relay) -> None:
+    """The barrier drops by itself once the loop clears: a hold there would only mislead."""
+    async for http in client({"io-1": relay}):
+        r = await http.post("/api/io/barriers/IN-1/emergency", json=emergency("open"), headers=H)
+        assert r.status_code == 204 and relay.pulses == [(0, 500)]
+        row = (await http.get("/api/io/barriers")).json()[0]
+        assert (row["holdable"], row["emergency"]["held"]) == (False, False)
+
+
+async def test_emergency_needs_a_named_gate_keeper(relay: Relay) -> None:
+    async for http in client({"io-1": relay}, PORTAL):
+        r = await http.post("/api/io/barriers/IN-1/emergency", json=emergency("open"))
+        assert (r.status_code, _reason(r)) == (422, "NO_STAFF")
+    assert relay.pulses == []
+
+
+async def test_a_portal_with_no_loop_lowers_only_when_confirmed(relay: Relay) -> None:
+    """Relay boards: no loop to read, so the person pressing must confirm it is clear."""
+    async for http in client({"io-1": relay}, PORTAL, watch=False):
+        r = await http.post("/api/io/barriers/IN-1/close")
+        assert (r.status_code, _reason(r)) == (409, "NO_LOOP_CONFIRM")
+        url = "/api/io/barriers/IN-1/emergency"
+        r = await http.post(url, json=emergency("close"), headers=H)
+        assert (r.status_code, _reason(r)) == (409, "NO_LOOP_CONFIRM")
+        assert relay.pulses == []
+        r = await http.post("/api/io/barriers/IN-1/close?which=left&confirm_no_loop=true")
+        assert r.status_code == 204 and relay.pulses == [(2, 500)]
+        body = {**emergency("close", "right"), "confirm_no_loop": True}
+        assert (await http.post(url, json=body, headers=H)).status_code == 204
+        assert relay.pulses == [(2, 500), (4, 500)]
+
+
+async def test_end_hold_ends_it_without_moving_anything(relay: Relay) -> None:
+    async for http in client({"io-1": relay}, PORTAL):
+        url = "/api/io/barriers/IN-1/emergency"
+        await http.post(url, json=emergency("open"), headers=H)
+        relay.pulses.clear()
+        assert (await http.post(url, json=emergency("end_hold"), headers=H)).status_code == 204
+        assert relay.pulses == []
+        assert (await http.get("/api/io/barriers")).json()[0]["emergency"]["held"] is False
+
+
+async def test_a_shared_portal_held_by_one_lane_is_busy_for_the_other() -> None:
+    relay = Relay()
+    async for http in client({"io-1": relay}, _shared()):
+        await http.post("/api/io/barriers/IN-1/emergency", json=emergency("open"), headers=H)
+        rows = (await http.get("/api/io/barriers")).json()
+        assert [r["emergency"]["held"] for r in rows] == [True, True]  # one portal, one hold
+        r = await http.post("/api/io/barriers/OUT-1/close")
+        assert (r.status_code, _reason(r)) == (409, "PORTAL_BUSY")
+
+
+async def test_a_perangkat_raise_leaves_the_shared_portal_free() -> None:
+    relay, cfg = Relay(), _shared()
+    async for http in client({"io-1": relay}, cfg):
+        assert (await http.post("/api/io/barriers/IN-1/open")).status_code == 204
+        assert (await http.post("/api/io/barriers/OUT-1/close")).status_code == 204
+        out = next(ln for ln in cfg.lanes if ln.id == "OUT-1")
+        relay.inputs[out.io.loop_input] = True  # but never onto a vehicle
+        await http.post("/api/io/barriers/IN-1/open")
+        r = await http.post("/api/io/barriers/OUT-1/close")
+        assert (r.status_code, _reason(r)) == (409, "LOOP_OCCUPIED")
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [
+        (emergency("open", reason="x"), None),  # under REASON_MIN
+        (emergency("open", reason="     "), None),  # spaces alone are no reason
+        (emergency("open", reason="  x  "), None),
+        (emergency("open", reason="a" * 501), None),
+        (emergency("open", reason="<b>api</b>"), "UNSAFE_TEXT"),
+        (emergency("lift"), None),
+        (emergency("open", which="up"), None),
+        ({"action": "open"}, None),  # no reason
+    ],
+)
+async def test_emergency_refuses_a_bad_body(
+    relay: Relay, body: dict[str, str], reason: str | None
+) -> None:
+    async for http in client({"io-1": relay}, PORTAL):
+        r = await http.post("/api/io/barriers/IN-1/emergency", json=body, headers=H)
+        assert r.status_code == 422
+        if reason:
+            assert _reason(r) == reason
+    assert relay.pulses == []
+
+
+async def test_emergency_lane_refusals(relay: Relay) -> None:
+    async for http in client({"io-1": relay}):  # no lowering relay
+        r = await http.post("/api/io/barriers/NOPE/emergency", json=emergency("open"), headers=H)
+        assert (r.status_code, _reason(r)) == (404, "NO_LANE")
+        r = await http.post("/api/io/barriers/IN-1/emergency", json=emergency("close"), headers=H)
+        assert (r.status_code, _reason(r)) == (409, "NO_CLOSE_RELAY")
+    async for http in client({}, PORTAL):  # a sim module
+        r = await http.post("/api/io/barriers/IN-1/emergency", json=emergency("open"), headers=H)
+        assert (r.status_code, _reason(r)) == (409, "NO_RELAY")
+    async for http in client({"io-1": Relay(fail=True)}, PORTAL):
+        r = await http.post("/api/io/barriers/IN-1/emergency", json=emergency("open"), headers=H)
+        assert r.status_code == 502
+        assert r.json()["detail"] == {"reason": "RELAY_FAILED", "fault": "UNREACHABLE"}
+        assert (await http.get("/api/io/barriers")).json()[0]["emergency"]["held"] is False
+
+
+async def test_a_failed_raise_keeps_a_hold_set_before_it(relay: Relay) -> None:
+    async for http in client({"io-1": relay}, PORTAL):
+        url = "/api/io/barriers/IN-1/emergency"
+        await http.post(url, json=emergency("open"), headers=H)
+        relay.fail = True
+        assert (await http.post(url, json=emergency("open"), headers=H)).status_code == 502
+        assert (await http.get("/api/io/barriers")).json()[0]["emergency"]["held"] is True
+
+
+async def test_every_press_is_a_barrier_gate_event(
+    db: async_sessionmaker[AsyncSession], relay: Relay, caplog: pytest.LogCaptureFixture
+) -> None:
+    headers = {"x-staff-id": str(STAFF)}
+    async for http in client({"io-1": relay}, PORTAL, db):
+        url = "/api/io/barriers/IN-1/emergency"
+        await http.post(url, json=emergency("open", "left"), headers=headers)
+        relay.inputs[0] = True
+        await http.post(url, json=emergency("close"), headers=headers)
+        await http.post(url, json=emergency("end_hold"), headers=headers)
+        await http.post("/api/io/barriers/IN-1/close")  # Perangkat, nobody named
+    async with db() as s:
+        rows = (await s.scalars(select(GateEvent).order_by(GateEvent.created_at))).all()
+    assert [(r.type, r.attempt_id, r.visit_id) for r in rows] == [("BARRIER", None, None)] * 4
+    assert [r.payload for r in rows] == [
+        {
+            "source": "EMERGENCY",
+            "action": "open",
+            "which": "left",
+            "reason": "Evakuasi / kebakaran",
+            "result": "done",
+            "staff_id": str(STAFF),
+        },
+        {
+            "source": "EMERGENCY",
+            "action": "close",
+            "which": "both",
+            "reason": "Evakuasi / kebakaran",
+            "result": "LOOP_OCCUPIED",
+            "staff_id": str(STAFF),
+        },
+        {
+            "source": "EMERGENCY",
+            "action": "end_hold",
+            "which": "both",
+            "reason": "Evakuasi / kebakaran",
+            "result": "done",
+            "staff_id": str(STAFF),
+        },
+        {
+            "source": "PERANGKAT",
+            "action": "close",
+            "which": "both",
+            "result": "LOOP_OCCUPIED",
+            "staff_id": None,
+        },
+    ]
+    assert "from EMERGENCY" in caplog.text and "not recorded" not in caplog.text

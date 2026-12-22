@@ -11,11 +11,12 @@ import { LOG_ORDERS, type Logbook, type LogOrder } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
 
 import { AttemptTable } from "./_parts/attempt-row";
+import { PressTable } from "./_parts/press-row";
 import { type Shown, StepsDialog } from "./_parts/steps-dialog";
 import { VisitTable } from "./_parts/visit-row";
 import { DateInput, Select } from "@/components/inputs";
 
-const EMPTY: Logbook = { visits: [], attempts: [] };
+const EMPTY: Logbook = { visits: [], attempts: [], presses: [] };
 
 /** The day's visits and passes in `order`, asked again on reload(); a failure goes to onNotice. */
 function useLogbook(day: string, order: LogOrder, onNotice: (text: NoticeText) => void) {
@@ -73,6 +74,7 @@ export default function LogbookPage() {
       <Notice text={notice} />
       <VisitTable visits={book.visits} tools={tools} onSteps={setShown} />
       <AttemptTable attempts={book.attempts} onSteps={setShown} />
+      <PressTable presses={book.presses} />
       {shown && <StepsDialog shown={shown} onNotice={setNotice} onClose={close} />}
     </Shell>
   );

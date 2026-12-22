@@ -1,6 +1,6 @@
 # Palang Darurat and the safe lowering rule (design, 2026-12-22)
 
-Owner: Abel. Branch `feat/palang-darurat` from `dev`, one PR to `dev`.
+Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
 
 ## Why
 
@@ -9,31 +9,46 @@ Owner: Abel. Branch `feat/palang-darurat` from `dev`, one PR to `dev`.
   time, with or without a vehicle in the lane.
 - The Developer's Perangkat tab Palang (`edge/spbe_edge/api/barrier.py` `_press`) pulses the relays
   straight on the module: its lowering skips hard rule 3 (never close onto an occupied loop). Only
-  the automatic close goes through `LaneIo.close` (`edge/spbe_edge/devices/io.py`), which refuses.
+  the automatic close goes through LaneIo.close (`edge/spbe_edge/devices/io.py`), which refuses.
 
-## Rule 1: every lowering goes through `LaneIo.close`
+## Rule 1: every lowering goes through LaneIo.close
 
 - Automatic (orchestrator `LEFT`), Perangkat's Turun buttons and Palang Darurat's Turun all call
-  `LaneIo.close(which)` on the lane's `svc.lane_io[lane_id]`. No other code pulses `close_coils`.
+  `LaneIo.close(which)` on the lane's `svc.lane_io[lane_id]`. No other code pulses `close_coils`, except the bench tool
+  `io_check --close` (`edge/spbe_edge/devices/io_check.py`), which reads the loops of every lane on the portal
+  first and refuses (occupied, unreadable, or no loop wired) unless `--force` (a technician who sees the
+  portal clear at a broken or missing loop).
 - Refused while: the lane's loop reads occupied (fresh read), is still settling, or is unreadable
-  (counts as occupied); or another lane on the same portal holds it or reads occupied.
+  (counts as occupied); or another lane on the same portal holds it or reads occupied. Each sharing
+  lane's loop is read afresh too: unreadable → `LOOP_UNREADABLE`, occupied or still claimed →
+  `PORTAL_BUSY`.
+- One move at a time per portal: an asyncio.Lock shared by the portal's lanes (LaneIo.portal_lock,
+  set by link_portals) covers the check and the pulse of every open and close, so a raise and a
+  lowering never interleave.
+- A refused hand close (Perangkat, Palang Darurat) keeps the lane's claim. The orchestrator's
+  automatic `LEFT` close lets go before the portal check, so the last lane to let go lowers a shared
+  barrier.
 - `close` returns why it refused instead of a bare bool, e.g. a small result
   `None | "LOOP_OCCUPIED" | "LOOP_UNREADABLE" | "PORTAL_BUSY" | "FAULT"`; the existing
   `BARRIER_CLOSE_BLOCKED` alert stays.
 - The HTTP answer for a refused manual close: `409 {"reason": "LOOP_OCCUPIED" | "LOOP_UNREADABLE" |
-  "PORTAL_BUSY"}`. The tablet shows, in Indonesian:
+"PORTAL_BUSY"}`. The tablet shows, in Indonesian:
   - LOOP_OCCUPIED: "Palang tidak bisa ditutup: masih ada kendaraan di bawah palang."
   - LOOP_UNREADABLE: "Palang tidak bisa ditutup: loop detector tidak terbaca. Tutup langsung di unit palang."
   - PORTAL_BUSY: "Palang tidak bisa ditutup: lajur lain masih memakai palang ini."
 - Raising never checks the loop (raising cannot hurt anyone). A manual raise also goes through
-  `LaneIo.open(which)` so the lane's barrier state and `_holds` stay right.
-- A lane with no loop input (relay board, `watch_loop` False) keeps today's behaviour: no loop to
-  read; Palang Darurat's Turun then asks for a second confirmation ("Pastikan tidak ada kendaraan
-  di bawah palang").
+  `LaneIo.open(which, claim)` so the lane's barrier state stays right. A Perangkat raise does not
+  claim the portal (`claim=False`): a technician who forgets Turun never blocks the other lane's
+  close, which still reads its own loop. An emergency raise claims it, so only Palang Darurat's
+  Turun lowers it.
+- A portal where any lane has no loop input (relay board, `watch_loop` False) has no loop to read:
+  a hand close there (Perangkat or Palang Darurat) is refused `409 {"reason": "NO_LOOP_CONFIRM"}`
+  until the person confirms ("Pastikan tidak ada kendaraan di bawah palang"), sent as
+  `confirm_no_loop`. The automatic close on such a lane is unchanged.
 
 ## Rule 2: Palang Darurat (gate keeper)
 
-- Where: the gate page (`/gate-langsung`, and `/gate` while the live gate is off), a red button
+- Where: the gate page (/gate-langsung, and /gate while the live gate is off), a red button
   "Palang Darurat" always visible in the page header, whatever state the lanes are in.
 - What: a dialog per portal (a shared IN-1/OUT-1 portal is one row, "Gate 1 (masuk & keluar)", as
   Perangkat names it): Palang 1 / Palang 2 / Keduanya, each Naik / Turun. A one-barrier portal shows
@@ -43,25 +58,34 @@ Owner: Abel. Branch `feat/palang-darurat` from `dev`, one PR to `dev`.
 - One confirmation, then the pulse. Turun answers the refusals of Rule 1 as a warning in the dialog.
 - Emergency hold: a Palang Darurat Naik puts the portal on hold. While held, the orchestrator's
   automatic close (`LEFT`) is skipped (logged), so an evacuation keeps the barrier up after a truck
-  passes. The hold ends with a Palang Darurat Turun that succeeds, or "Selesai darurat" (ends the
-  hold without moving anything). The gate page shows "Mode darurat aktif" on that portal while held.
-  The hold is in memory only: an edge restart ends it (safe default: lanes back to automatic).
+  passes. The skip is judged in close(auto=True) under the portal lock, which the emergency raise
+  takes too. Only a lane with lowering relays (`close_coils`) can be held: without them the barrier
+  drops by itself once the loop clears, so an emergency Naik there raises (204) and sets no hold.
+  The hold ends with a Palang Darurat Turun that succeeds and lowers every barrier of the portal
+  (`both`, a one-barrier lane, or one shared `[3, 3]` relay; Turun of Palang 1 alone on a
+  two-barrier portal keeps it), or "Selesai darurat" (ends the hold without moving anything). The
+  gate page shows "Mode darurat aktif" on that portal while held. The hold is in memory only: an
+  edge restart ends it, but a raised barrier then stays up until a Turun (the orchestrator closes
+  only after a pass).
 - Who: a new action `barrier_emergency` on the gate feature in `apps/web/src/lib/features.ts`,
   given to GATE_KEEPER by default; Developer holds every action already. The web proxy sets
   `X-Staff-Id` as for overrides.
 - Record: every press (done or refused) writes a `gate_events` row, type `BARRIER`, `attempt_id`
   and `visit_id` NULL (or the lane's current visit if any), payload
   `{"source": "EMERGENCY" | "PERANGKAT", "action": "open" | "close" | "end_hold", "which", "reason",
-  "result": "done" | <refusal code>, "staff_id"}`, and a `log.warning` line. The logbook shows it.
+"result": "done" | <refusal code>, "staff_id"}`, and a `log.warning` line. The logbook shows it.
 
 ## Edge API
 
 - `POST /io/barriers/{lane_id}/emergency` body `{"action": "open" | "close" | "end_hold",
-  "which": "left" | "right" | "both", "reason": str}` → 204, or 409 with the refusal reason, 422 for
-  a bad reason (`UNSAFE_TEXT`, length), 404 `NO_LANE`, 502 `RELAY_FAILED`.
-- `GET /io/barriers` adds `emergency: {"held": bool, "since": datetime | null}` per lane, so the
-  gate page and Perangkat both show the hold.
-- Perangkat's `open`/`close` keep their paths; `close` now answers the same 409s.
+"which": "left" | "right" | "both", "reason": str, "confirm_no_loop": bool = false}` → 204, or 409
+  with the refusal reason (`NO_LOOP_CONFIRM` included), 422 for a bad reason (`UNSAFE_TEXT`,
+  length; `reason` is whitespace-stripped before both checks) or no `X-Staff-Id` (`NO_STAFF`), 404
+  `NO_LANE`, 502 `RELAY_FAILED`.
+- `GET /io/barriers` adds `emergency: {"held": bool, "since": datetime | null}` and `holdable: bool`
+  (true only with `close_coils`) per lane, so the gate page and Perangkat both show the hold.
+- Perangkat's `open`/`close` keep their paths; `close` now answers the same 409s and takes the query
+  `confirm_no_loop` (default false).
 
 ## Not in this change (follow-ups)
 
@@ -72,7 +96,7 @@ Owner: Abel. Branch `feat/palang-darurat` from `dev`, one PR to `dev`.
 
 ## Tests
 
-- Edge: `LaneIo.close` refusal codes (occupied, unreadable, portal busy, no loop input); Perangkat's
+- Edge: LaneIo.close refusal codes (occupied, unreadable, portal busy, no loop input); Perangkat's
   close refused on an occupied loop (it pulsed before); emergency open/close/end_hold, reason
   validation, hold skips the orchestrator's `LEFT` close and ends on Turun / end_hold / restart; a
   `gate_events` row per press. `make test-edge`.

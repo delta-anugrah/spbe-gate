@@ -110,7 +110,7 @@ async function fakeEdge(page: Page, lane: object = LANE): Promise<void> {
   );
   await page.route(
     (url) => url.pathname === "/api/logbook",
-    (route) => route.fulfill({ json: { visits: [], attempts: [] } }),
+    (route) => route.fulfill({ json: { visits: [], attempts: [], presses: [] } }),
   );
 }
 

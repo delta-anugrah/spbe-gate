@@ -88,6 +88,12 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
 4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.
    Gate yang terpicu tidak sengaja (tag atau loop): tombol Reset di halaman Gate mengosongkan lajur, kapan pun selama ada kendaraan.
+   Darurat (evakuasi, damkar/ambulans, alat error): tombol merah **Palang Darurat** di kepala halaman Gate, tampil untuk
+   yang memegang aksi `barrier_emergency` (Gate Keeper dan Developer). Pilih alasan dulu, lalu per palang Naik / Turun (Palang 1, Palang 2,
+   Keduanya), satu konfirmasi. Naik membuat portal "Mode darurat aktif": palang tidak turun otomatis sampai Turun atau
+   **Selesai darurat**. Turun ditolak selama loop melihat kendaraan, loop tidak terbaca, atau lajur lain
+   portal itu masih memakai palang; lajur tanpa loop meminta konfirmasi kedua
+   "Pastikan tidak ada kendaraan di bawah palang" (desain docs/superpowers/2026-12-22-palang-darurat-design.md).
 
 ### Keluar
 

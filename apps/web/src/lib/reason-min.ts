@@ -1,3 +1,6 @@
+/** Free text typed into a form never holds these (SEC-1), for text that stays at the gate; the edge's aman() refuses them too. */
+export const UNSAFE = /[<>"'&`]/;
+
 /** A typed reason needs 2 characters, as the edge and the cloud ask (Abel 2026-12-17). */
 export const REASON_MIN = 2;
 

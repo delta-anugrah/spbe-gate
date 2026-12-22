@@ -192,6 +192,11 @@ class LaneController:
         self._photos: list[tuple[uuid.UUID, str]] = []  # this event's, until commit
 
     @property
+    def current_visit(self) -> uuid.UUID | None:
+        """The visit of the pass in hand, for a barrier moved by hand; None between passes."""
+        return self._visit_id if self.attempt_id is not None else None
+
+    @property
     def busy(self) -> bool:
         """Something in hand: what a run on a fake clock waits for, the DB being real I/O."""
         return self._handling > 0 or self._lock.locked()

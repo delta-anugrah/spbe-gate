@@ -1,30 +1,39 @@
 """The barrier relays for the Developer's Perangkat page, tab Palang: each lane's relay and whether
-its module answered, and a manual pulse to try one (a technician at the gate, no truck check). A
-gate keeper's manual open stays the lane's override, with its reason (api/lanes.py)."""
+its module answered, and a manual raise or lowering to try one; and the gate keeper's Palang
+Darurat (emergency), which also holds the portal up. Both move the barriers through the lane's
+LaneIo, so a lowering is refused onto an occupied loop (hard rule 3), and each press is a
+gate_events BARRIER row. A gate keeper's manual open of a held pass stays the lane's override,
+with its reason (api/lanes.py)."""
 
-import asyncio
 import logging
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, status
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 
 from spbe_edge.api import lanes
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import IoBinding, IoModuleConfig, Settings
-from spbe_edge.db.models import BarrierRelays
+from spbe_edge.db import repo
+from spbe_edge.db.models import BarrierRelays, GateEvent
 from spbe_edge.devices.fault import fault_code
-from spbe_edge.devices.io import link_portals
+from spbe_edge.devices.io import LaneIo, link_portals
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.relays import rewired, with_saved
+from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import Barriers, chosen_coils
 
 router = APIRouter()
 log = logging.getLogger(__name__)
+
+
+class Emergency(BaseModel):
+    held: bool  # Palang Darurat holds the portal up: no automatic close
+    since: datetime | None  # UTC
 
 
 class BarrierRelay(BaseModel):
@@ -35,6 +44,8 @@ class BarrierRelay(BaseModel):
     close_coils: list[int]  # the lowering relays, [left, right]; empty: none
     ok: bool | None  # the module's last command or read answered; None: sim, nothing to try
     relays: str | None = None  # esp32_http: its 4 relays as it just answered, "1000" = 1 on
+    emergency: Emergency
+    holdable: bool  # Palang Darurat can hold it up: only with lowering relays (close_coils)
 
 
 @router.get("/io/barriers")
@@ -44,6 +55,8 @@ async def barriers(svc: Svc) -> list[BarrierRelay]:
     for lane in svc.cfg.lanes:
         module = svc.io.get(lane.io.module)
         relays = await module.status() if isinstance(module, Esp32HttpRelay) else None
+        io = svc.lane_io.get(lane.id)
+        since = io.emergency() if io else None
         out.append(
             BarrierRelay(
                 lane=lane.id,
@@ -53,6 +66,8 @@ async def barriers(svc: Svc) -> list[BarrierRelay]:
                 close_coils=lane.io.close_coils,
                 ok=None if module is None else module.ok,
                 relays=relays,
+                emergency=Emergency(held=since is not None, since=since),
+                holdable=bool(lane.io.close_coils),
             )
         )
     return out
@@ -97,8 +112,8 @@ async def open_barrier(
     which: Barriers = "both",
     x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
 ) -> None:
-    """Pulse the lane's chosen barrier relays for timeouts.barrier_pulse_ms, as a button press."""
-    await _press(svc, lane_id, which, x_staff_id, close=False)
+    """Raise the lane's chosen barriers (LaneIo.open), as a button press."""
+    await _press(svc, lane_id, which, x_staff_id, "open")
 
 
 @router.post("/io/barriers/{lane_id}/close", status_code=status.HTTP_204_NO_CONTENT)
@@ -106,37 +121,150 @@ async def close_barrier(
     lane_id: str,
     svc: Svc,
     which: Barriers = "both",
+    confirm_no_loop: bool = False,
     x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
 ) -> None:
-    """Pulse the lane's chosen lowering relays (close_coils), as a button press. No loop check:
-    the technician stands at the barrier."""
-    await _press(svc, lane_id, which, x_staff_id, close=True)
+    """Lower the lane's chosen barriers (LaneIo.close, its lowering relays): refused, 409 with
+    the reason, onto an occupied, settling or unreadable loop, or while the portal's other lane
+    uses it (hard rule 3); on a portal with a lane that reads no loop, unless confirmed."""
+    await _press(svc, lane_id, which, x_staff_id, "close", confirm_no_loop=confirm_no_loop)
+
+
+Action = Literal["open", "close", "end_hold"]
+
+
+class EmergencyIn(BaseModel):
+    action: Action
+    which: Barriers = "both"
+    # says why, for the logbook; spaces alone are no reason
+    reason: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=REASON_MIN, max_length=500)
+    ]
+    confirm_no_loop: bool = False  # a close on a portal with a lane that reads no loop
+
+
+@router.post("/io/barriers/{lane_id}/emergency", status_code=status.HTTP_204_NO_CONTENT)
+async def emergency(
+    lane_id: str,
+    body: EmergencyIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> None:
+    """Palang Darurat, the gate keeper's (design 2026-12-22): open raises the barriers and holds
+    the portal up (the orchestrator's automatic close is skipped; only with lowering relays,
+    else the barrier drops by itself once the loop clears); close lowers them as Perangkat's
+    does and ends the hold once all of the portal's barriers are down; end_hold ends it without
+    moving anything. Always by a named gate keeper (X-Staff-Id, set by the web)."""
+    if x_staff_id is None:
+        raise HTTPException(422, {"reason": "NO_STAFF"})
+    if not aman(body.reason):
+        raise HTTPException(422, {"reason": "UNSAFE_TEXT"})
+    await _press(
+        svc,
+        lane_id,
+        body.which,
+        x_staff_id,
+        body.action,
+        body.reason,
+        confirm_no_loop=body.confirm_no_loop,
+    )
+
+
+VERB = {"open": "opened", "close": "closed", "end_hold": "emergency hold ended"}
 
 
 async def _press(
-    svc: Svc, lane_id: str, which: Barriers, staff: uuid.UUID | None, *, close: bool
+    svc: Svc,
+    lane_id: str,
+    which: Barriers,
+    staff: uuid.UUID | None,
+    action: Action,
+    reason: str | None = None,  # Palang Darurat's; None: Perangkat
+    *,
+    confirm_no_loop: bool = False,
 ) -> None:
     lane = next((ln for ln in svc.cfg.lanes if ln.id == lane_id), None)
     if lane is None:
         raise HTTPException(404, {"reason": "NO_LANE"})
-    module = svc.io.get(lane.io.module)
-    if module is None:
+    io = svc.lane_io.get(lane.id)
+    if svc.io.get(lane.io.module) is None or io is None:
         raise HTTPException(409, {"reason": "NO_RELAY"})  # a sim module: no relay to click
-    if which == "right" and len(lane.io.barrier_coils) == 1:
+    if action != "end_hold" and which == "right" and len(lane.io.barrier_coils) == 1:
         raise HTTPException(409, {"reason": "NO_SUCH_BARRIER"})
-    if close and not lane.io.close_coils:
+    if action == "close" and not lane.io.close_coils:
         raise HTTPException(409, {"reason": "NO_CLOSE_RELAY"})  # it closes by itself
-    coils = lane.io.close_coils if close else lane.io.barrier_coils
-    verb = "closed" if close else "opened"
+    if action == "close" and io.blind() and not confirm_no_loop:
+        # no loop to read on this portal: only the person pressing can see it is clear
+        raise HTTPException(409, {"reason": "NO_LOOP_CONFIRM"})
+    source = "PERANGKAT" if reason is None else "EMERGENCY"
     log.warning(
-        "lane %s: barrier %s %s by hand from Perangkat (staff %s)", lane.id, which, verb, staff
+        "lane %s: barrier %s %s by hand from %s (staff %s, reason %r)",
+        lane.id,
+        which,
+        VERB[action],
+        source,
+        staff,
+        reason,
     )
-    ms = svc.cfg.timeouts.barrier_pulse_ms
+    result = await _move(io, action, which, emergency=reason is not None)
+    payload = {"source": source, "action": action, "which": which, "result": result}
+    if reason is not None:
+        payload["reason"] = reason
+    await _record(svc, lane.id, {**payload, "staff_id": str(staff) if staff else None})
+    if result == "FAULT":  # the page gets a code only, the log keeps the exception and traceback
+        fault = fault_code(io.fault) if io.fault else "FAILED"
+        raise HTTPException(502, {"reason": "RELAY_FAILED", "fault": fault})
+    if result != "done":
+        log.warning("lane %s: barrier %s refused: %s", lane.id, VERB[action], result)
+        raise HTTPException(409, {"reason": result})
+
+
+async def _move(io: LaneIo, action: Action, which: Barriers, *, emergency: bool) -> str:
+    """The move through LaneIo: "done", or the refusal code."""
+    if action == "end_hold":
+        io.end_hold()
+        return "done"
+    lowers = io.lane.io.close_coils
+    if action == "open":
+        held_before = io.emergency() is not None
+        # with no lowering relay the barrier drops by itself once the loop clears: nothing to hold
+        hold = emergency and bool(lowers)
+        if hold:
+            io.hold()  # before the pulse: a LEFT close arriving meanwhile is skipped
+        # only an emergency raise claims the portal; a Perangkat raise leaves the other lane free
+        if await io.open(which, claim=hold):
+            return "done"
+        if hold and not held_before:
+            io.end_hold()  # the barrier never went up: no hold of ours to keep
+        return "FAULT"
+    refused = await io.close(which)
+    # the hold ends only once every barrier of the portal is down, not one of two
+    if refused is None and emergency and set(chosen_coils(lowers, which)) == set(lowers):
+        io.end_hold()
+    return refused or "done"
+
+
+async def _record(svc: Services, lane_id: str, payload: dict[str, str | None]) -> None:
+    """The press for the logbook: a gate_events BARRIER row outside any attempt, on the lane's
+    current visit if a pass is in hand. Never fails the press: the barrier already moved."""
+    ctl = svc.lanes.get(lane_id)
     try:
-        await asyncio.gather(*(module.pulse(c, ms) for c in chosen_coils(coils, which)))
-    except Exception as e:  # the page gets a code only, the log keeps the exception and traceback
-        log.exception("lane %s: manual barrier pulse failed", lane.id)
-        raise HTTPException(502, {"reason": "RELAY_FAILED", "fault": fault_code(e)}) from e
+        async with svc.sessions.begin() as s:
+            row = await repo.lane_by_code(s, svc.cfg.site.code, lane_id)
+            if row is None:  # master data not here yet
+                log.warning("lane %s: barrier press not recorded, no lane row", lane_id)
+                return
+            event = GateEvent(
+                attempt_id=None,
+                visit_id=ctl.current_visit if ctl else None,
+                lane_id=row.id,
+                type="BARRIER",
+                payload=payload,
+                ts=svc.clock.now(),
+            )
+            s.add(event)
+    except Exception:
+        log.exception("lane %s: barrier press not recorded", lane_id)
 
 
 Relay = Annotated[int, Field(ge=0, le=99)]

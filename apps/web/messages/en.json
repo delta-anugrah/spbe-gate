@@ -170,7 +170,8 @@
     }
   },
   "barriers": {
-    "subtitle": "Each lane's barrier relay from the edge config. Up and Down click the relay once (like pressing its button) with no truck check, so make sure the lane is clear.",
+    "subtitle": "Each lane's barrier relay from the edge config. Up and Down click the relay once (like pressing its button). Down is refused while the loop detector sees a vehicle under the barrier.",
+    "emergencyHeld": "Emergency mode on",
     "listTitle": "Barrier relays",
     "count": "{count} lanes",
     "empty": "No lanes in the edge config yet.",
@@ -462,7 +463,39 @@
       "buat_manual": "Make manually",
       "ubah": "Edit",
       "batal": "Cancel"
-    }
+    },
+    "gate": { "barrier_emergency": "Emergency barrier" },
+    "gate-langsung": { "barrier_emergency": "Emergency barrier" },
+    "gate-keluar-saja": { "barrier_emergency": "Emergency barrier" }
+  },
+  "emergency": {
+    "button": "Emergency barrier",
+    "title": "Emergency barrier",
+    "sub": "Raise or lower a barrier at any time, truck or not. Down is still refused while a vehicle is under the barrier.",
+    "reasonLabel": "Reason",
+    "reasonFirst": "Pick a reason first; then the barrier buttons work.",
+    "reasons": {
+      "evacuation": "Evacuation / fire",
+      "emergency_vehicle": "Emergency vehicle (fire truck, ambulance)",
+      "system_error": "System / device fault",
+      "other": "Other"
+    },
+    "otherLabel": "Other reason",
+    "otherPlaceholder": "Type the reason",
+    "unsafe": "The reason may not hold {chars}. Remove that character first.",
+    "held": "Emergency mode on",
+    "notHoldable": "This barrier closes by itself; emergency mode cannot hold it.",
+    "endHold": "End emergency",
+    "empty": "No barrier in the edge config yet.",
+    "confirmTitle": "{action} at {name}?",
+    "confirmOpen": "The barrier goes up and stays up (emergency mode) until Down or End emergency. Reason: {reason}",
+    "confirmClose": "The barrier goes down. Reason: {reason}",
+    "confirmEnd": "The gate goes back to automatic; the barrier does not move. Reason: {reason}",
+    "noLoopTitle": "Make sure no vehicle is under the barrier",
+    "noLoopMessage": "This lane has no loop detector, so the system cannot check. Look first.",
+    "yes": "Yes, go on",
+    "done": "{action} at {name}: done.",
+    "ended": "Emergency mode at {name} ended. The barrier stays up. Lower it with Lower once it is safe."
   },
   "gateSettingsPage": {
     "title": "Gate Settings",
@@ -832,6 +865,11 @@
     "NO_RELAY": "This lane uses a simulated IO module: no relay",
     "NO_CLOSE_RELAY": "This lane has no lower relay",
     "RELAY_FAILED": "The barrier is not responding. Try again.",
+    "LOOP_OCCUPIED": "The barrier cannot close: a vehicle is still under it.",
+    "LOOP_UNREADABLE": "The barrier cannot close: the loop detector cannot be read. Close it on the barrier unit itself.",
+    "PORTAL_BUSY": "The barrier cannot close: another lane is still using it.",
+    "NO_LOOP_CONFIRM": "Confirm first: this lane has no loop detector.",
+    "NO_STAFF": "Session not recognised, sign in again.",
     "RELAYS_CLASH": "These relays clash with another lane, or the down relays do not match the up ones",
     "RELAY_OUT_OF_RANGE": "A relay number must be {min} to {max}",
     "SPEAKER_OFF": "The gate speaker is not turned on in the mini PC's config",
@@ -1227,6 +1265,32 @@
     "attemptsTitle": "Did not get in or out",
     "attemptsCount": "{count} passes turned away, backed out or still at the gate",
     "attemptsEmpty": "None on this date.",
+    "pressesTitle": "Barrier buttons by hand",
+    "pressesCount": "{count} barrier button presses (Emergency Barrier or Devices)",
+    "press": {
+      "source": {
+        "EMERGENCY": "Emergency Barrier",
+        "PERANGKAT": "Barrier from Devices",
+        "other": "Barrier"
+      },
+      "action": {
+        "open": "raise",
+        "close": "lower",
+        "end_hold": "end emergency",
+        "other": "move"
+      },
+      "done": "{source}: {action}",
+      "refused": "{source}: {action} refused, {why}",
+      "why": {
+        "LOOP_OCCUPIED": "a vehicle is still under it",
+        "LOOP_UNREADABLE": "the loop detector cannot be read",
+        "PORTAL_BUSY": "another lane still uses this barrier",
+        "FAULT": "the barrier did not answer",
+        "other": "could not be done"
+      },
+      "withReason": "{text} ({reason})",
+      "by": "{text} by {staff}"
+    },
     "status": {
       "PASSING": "Waiting to pass",
       "IN_SITE": "Inside",
@@ -1288,7 +1352,8 @@
       "duration": "Duration",
       "transaction": "Transaction",
       "status": "Status",
-      "outcome": "Outcome"
+      "outcome": "Outcome",
+      "event": "Event"
     }
   },
   "process": {
