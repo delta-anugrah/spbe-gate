@@ -1,7 +1,7 @@
 # Melatih model plat (YOLOX + PaddleOCR)
 
-Sampai model ini ada, edge memakai detektor teks PaddleOCR generik + recognizer PaddleOCR bahasa
-Inggris (`make models`). Itu cukup untuk demo, tapi rawan membaca teks lain di frame (stiker,
+Sampai model ini ada, edge memakai detektor teks PaddleOCR generik + recognizer PaddleOCR PP-OCRv6 small
+(`make models`). Itu cukup untuk demo, tapi rawan membaca teks lain di frame (stiker,
 spanduk). Detektor plat khusus + recognizer yang di-fine-tune pada plat Indonesia membuatnya akurat.
 
 Lisensi: YOLOX dan PaddleOCR Apache-2.0. **Jangan** pakai `ultralytics` (AGPL) untuk model produksi
@@ -31,18 +31,20 @@ uv run --project edge python tools/anpr/collect.py rtsp://user:pass@10.10.1.11/s
 5. Salin ke `edge/models/plate_det.onnx`. Edge otomatis memakai YOLOX bila file ini ada
    (`anpr.detector.model`), ambang `anpr.detector.conf`.
 
-## 3. Recognizer plat (fine-tune PaddleOCR PP-OCRv3 en)
+## 3. Recognizer plat (fine-tune PaddleOCR PP-OCRv6 small)
 
 1. Koreksi kolom `plate` di `labels.csv`, lalu buat `rec_gt_train.txt` / `rec_gt_val.txt` berformat
    `crops/xxx.jpg<TAB>B 9123 KXA` (pisah 90/10 per kendaraan, bukan per crop).
-2. Buat `plate_dict.txt` berisi `0`-`9` dan `A`-`Z`, satu karakter per baris.
-3. Di repo PaddleOCR, salin `configs/rec/PP-OCRv3/en_PP-OCRv3_rec.yml`, set
-   `character_dict_path: plate_dict.txt`, `use_space_char: true`, path data di atas,
-   `pretrained_model` = bobot `en_PP-OCRv3_rec_train`. Train: `python tools/train.py -c plate_rec.yml`.
+2. Pakai dict bawaan v6 (`ppocr/utils/dict/ppocrv6_dict.txt`) dan bobot `PP-OCRv6_small_rec_pretrained`.
+   Dict khusus `0`-`9` `A`-`Z` + data sintetis satu font sudah dicoba: 97% di sintetis, 10% di plat asli
+   (model menghafal bentuk huruf fontnya).
+3. Di repo PaddleOCR, salin `configs/rec/PP-OCRv6/PP-OCRv6_small_rec.yml`, set `use_space_char: true`,
+   path data di atas, `pretrained_model` = bobot di atas, dan setel ringan (lr ~5e-5, beberapa epoch).
+   Train: `python tools/train.py -c plate_rec.yml`.
 4. Export: `python tools/export_model.py -c plate_rec.yml -o Global.pretrained_model=output/best_accuracy`
-   lalu `paddle2onnx --model_dir inference/ --model_filename inference.pdmodel --params_filename inference.pdiparams --save_file model.onnx`.
-5. Ganti isi `edge/models/plate_rec/` dengan `model.onnx` + `plate_dict.txt` yang di-rename `dict.txt`
-   (recognizer membaca karakter dari `dict.txt` bila metadata model tidak memuatnya).
+   lalu `paddle2onnx --model_dir inference/ --model_filename inference.json --params_filename inference.pdiparams --save_file model.onnx`.
+5. Ganti isi `edge/models/plate_rec/` dengan `model.onnx` + `inference.yml` hasil export (recognizer
+   membaca karakter dari metadata model, lalu `dict.txt`, lalu `inference.yml`).
 
 ## 4. Ukur sebelum dipasang
 

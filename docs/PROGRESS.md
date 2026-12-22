@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · the plate recognizer is PP-OCRv6 small (branch feat/anpr-ppocrv6)
+
+**1. Result**
+
+- `make models` downloads the official PP-OCRv6 small recognizer (PaddlePaddle on Hugging Face, Apache-2.0, pinned revision, sha256) instead of en PP-OCRv3, and removes the old file.
+- The recognizer reads its characters from the model metadata, then dict.txt, then the inference.yml PaddleOCR ships beside the model.
+- On 144 real plate crops of 5 trucks held out of all tuning: 71 read whole (49%) against 33 (23%) for PP-OCRv3; 17 ms a read on the laptop.
+- Fine-tunes on synthetic plates (PC AI, RTX 5080) did worse on real crops: plate-only dict 15%, v6 dict light tune 38%, multi-font 42%; synthetic accuracy rose to 85-97%, so they learn the synthetic font, not plates.
+- Docs: docs/SPEC-EDGE.md §5, docs/STATUS.md, tools/anpr/TRAINING.md §3 (v6 steps, what failed).
+
+**2. Tests**
+
+| Check                                                                  | Result                     |
+| ---------------------------------------------------------------------- | -------------------------- |
+| `pytest -k "anpr or plate or lane or model"` (edge, with the v6 model) | pass: 391 passed           |
+| ruff, `mypy --strict spbe_edge/vision`, check-doc-links                | pass                       |
+| `make check`, full `make test-edge`                                    | not run: worktree, no pnpm |
+
+**3. Needed from you**
+
+- [ ] Measure a read on pc-spbe-01 (Celeron) after the update.
+
+**4. Next**
+
+- Collect real crops at the gate (`tools/anpr/collect.py`) and fine-tune v6 on them; synthetic data alone does not transfer.
+
 ## 2026-12-22 · edge, web · read area per plate camera (branch feat/anpr-read-area)
 
 **1. Result**
