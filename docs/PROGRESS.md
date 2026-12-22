@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · "Baca plat lagi" reads with Claude too; the tablet never names Claude (branch fix/plat-sumber-rahasia)
+
+**1. Result**
+
+- "Baca plat lagi" reads like IDENTIFYING (`AnprService.read_once`: 1-frame local reads and Claude side by side, up to `identify_s`); before, it ran 5 local frames only, which never finished on pc-spbe-01's Celeron, so it always answered "Kamera plat tetap tidak membaca plat."
+- The Gate page says "Membaca plat, silakan tunggu…" while Claude reads; the lane snapshot field is `plate_reading` (was `plate_claude`) and `plate_source` says `backup` (was `claude`). Only the Developer's Kamera ANPR tab says "Dibaca Claude" (Abel 2026-12-22).
+- Docs: SPEC-EDGE (§4.1 Baca plat lagi, §5 Claude, snapshot fields), DEVELOPMENT, STATUS.
+
+**2. Tests**
+
+| Check                                                                       | Result                       |
+| --------------------------------------------------------------------------- | ---------------------------- |
+| `make test-edge`                                                            | pass: 989 passed, 11 skipped |
+| `make check`                                                                | see the PR                   |
+| Gate page before/after screenshots (temporary Playwright spec, mocked lane) | text neutral after           |
+
+**3. Needed from you**
+
+- [ ] One truck at IN-1 whose plate the camera misses: press "Baca plat lagi", the plate should come within 10 s.
+
+**4. Next**
+
+- Release, then update pc-spbe-01.
+
 ## 2026-12-22 · edge, web · read area per plate camera (branch feat/anpr-read-area)
 
 **1. Result**

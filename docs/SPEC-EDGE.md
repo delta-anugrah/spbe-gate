@@ -285,7 +285,7 @@ goal 7, Abel 2026-12-22): bila hidup dan tag RFID menunjuk kendaraan, tag langsu
 plat diabaikan: tidak menunggu `identify_s`, tanpa flag `ANPR_MISS`, dan tanpa `PLATE_RFID_MISMATCH` walau kamera
 membaca plat lain (tidak ada catatan selisihnya; risiko: tag yang dipindah ke truk lain tidak ketahuan). Snapshot
 lajur memberi `plate` = plat kendaraan tag itu dengan `plate_source` `"RFID"`, `flags` `[]`, `plate_reread` dan
-`plate_claude` false (tidak ada "Baca plat lagi"), dan klip identitasnya hanya `rfid_valid`. Foto bukti kamera plat
+`plate_reading` false (tidak ada "Baca plat lagi"), dan klip identitasnya hanya `rfid_valid`. Foto bukti kamera plat
 tetap diambil (plat dari tag dihitung sebagai plat snapshot, `evidence.py`). Tablet menampilkan plat itu biasa dengan
 catatan kecil "dari RFID" dan tanpa foto plat. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
 Mati: seperti sebelumnya (menunggu kamera sampai `identify_s`; tag saja berakhir dengan `ANPR_MISS`).
@@ -358,7 +358,8 @@ Baca plat lagi (POST /reread-plate, Abel 2026-12-17; snapshot plate_reread):
   diterima di HOLD(VEHICLE_UNKNOWN|RFID_MISSING|PLATE_RFID_MISMATCH) (lane_in.IDENTITY_HOLDS; bukan VEHICLE_BLOCKED),
   atau flag ANPR_MISS dan state DOC_CHECK|FACE_CHECK|CHECKLIST; selain itu 409 NOT_REREADING
   (IDENTIFYING tidak perlu: ANPR membaca sendiri hanya selama IDENTIFYING). Tanpa model ANPR: 503 NO_ANPR_MODELS.
-  Edge membaca kamera ANPR lajur itu berulang paling lama timeouts.identify_s:
+  Edge membaca plat lajur itu seperti saat IDENTIFYING (AnprService.read_once: baca lokal 1 frame per percobaan
+  dan Claude bersamaan, paling lama timeouts.identify_s; Abel 2026-12-22: 5 frame lokal saja selalu habis waktu di Celeron):
     tidak terbaca         → Say(plat_tidak_terbaca) lagi, lajur tetap, 422 NO_PLATE_READ
     dari HOLD identitas   → dinilai seperti di IDENTIFYING (resolve ulang)
     setelah ANPR_MISS (bacaan terlambat, _plate_after):
@@ -455,10 +456,11 @@ detik) dihapus, dan baris yang filenya hilang ditandai terkirim (menyerah) denga
 
 `plate_reread` (bool): `POST /lanes/{lane}/reread-plate` diterima saat ini (tablet menampilkan "Baca plat lagi" di bawah
 Kamera plat); `face_rescan` (bool): `POST /lanes/{lane}/retry-face` diterima (kamera wajah kecil di baris kamera dengan
-"Scan ulang Face ID", bukan kamera besar). Keduanya §4.1, bawaan `false`. `plate_claude` (bool, bawaan `false`): Claude
+"Scan ulang Face ID", bukan kamera besar). Keduanya §4.1, bawaan `false`. `plate_reading` (bool, bawaan `false`): Claude
 sedang membaca plat attempt ini (§5, cadangan Claude; topik bus `ANPR_PENDING`), plat belum ada; tablet menampilkan
-"Membaca plat lewat Claude, silakan tunggu…" di bawah Kamera plat. `plate_source` (`local` | `claude` | `RFID` | null, bawaan
-null): siapa yang membaca `plate`: ANPR lokal, Claude (`raw_text` bacaan berawalan `claude:`), atau `RFID` (plat
+"Membaca plat, silakan tunggu…" di bawah Kamera plat (tanpa menyebut Claude: hanya tab Kamera ANPR Developer yang menyebutnya;
+nama field dan nilai `plate_source` juga tidak, Abel 2026-12-22). `plate_source` (`local` | `backup` | `RFID` | null, bawaan
+null): siapa yang membaca `plate`: ANPR lokal, `backup` = Claude (`raw_text` bacaan berawalan `claude:`), atau `RFID` (plat
 diambil dari kendaraan pemilik tag, kamera diabaikan, saklar `plate_from_rfid`, 0028); null kalau diketik
 atau belum ada plat (Perangkat > Kamera ANPR menampilkannya).
 
@@ -634,7 +636,7 @@ class PlateOcr(Protocol):
   mendukung bacaan yang lebih panjang, dan satu frame yang salah baca tidak menambah huruf. Per frame hanya
   `MAX_BOXES` (3) kotak teks tertinggi yang di-OCR: tiap kotak ~1 s di Celeron PC SPBE, dan teks OSD kamera
   (jam, "Camera 01") atau papan nama ikut terdeteksi. Baca otomatis lajur saat IDENTIFYING memakai 1 frame per
-  percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji tab Kamera ANPR dan "Baca plat lagi".
+  percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji tab Kamera ANPR; "Baca plat lagi" membaca seperti IDENTIFYING.
 - Baris nomor (`edge/spbe_edge/vision/anpr/number_row.py`): di tiap kotak detektor, OCR membaca dulu baris
   nomor plat yang diluruskan (karakter tertinggi pada satu garis, boleh miring), tanpa lampu, bumper dan
   baris masa berlaku; bila baris tidak ditemukan atau hasilnya bukan bentuk plat, kotak utuh dibaca.
@@ -660,8 +662,8 @@ class PlateOcr(Protocol):
   lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Baca lokal tetap
   diulang; plat pertama yang lolos (lokal atau Claude) dikirim sekali di `anpr`. Bacaan dari Claude punya
   `conf` 0.0 dan `raw_text` `"claude:<jawaban>"`; log edge menulis `claude plate read: <plat>` (baris INFO; sejak v0.1.22 `spbe-edge` memasang logging INFO, sebelumnya hanya WARNING ke atas yang sampai ke journal). Tetap dibatasi
-  `timeouts.identify_s`; jawaban yang terlambat dibatalkan bersama attempt-nya. Hanya baca otomatis saat
-  IDENTIFYING: uji tab Kamera ANPR dan "Baca plat lagi" tidak memakai Claude.
+  `timeouts.identify_s`; jawaban yang terlambat dibatalkan bersama attempt-nya. Baca otomatis saat
+  IDENTIFYING dan "Baca plat lagi" memakai Claude; uji tab Kamera ANPR tidak.
   - Kunci API di env var `anpr: claude: key_env` (bawaan `SPBE_ANTHROPIC_KEY`, di /etc/spbe-gate/edge.env,
     diisi tangan seperti `SPBE_RELAY_KEY`), tidak pernah di YAML atau log. `enabled: true` tanpa kunci:
     peringatan saat start, tanpa cadangan. Pakai kunci workspace Anthropic khusus dengan batas belanja.

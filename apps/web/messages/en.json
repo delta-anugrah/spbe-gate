@@ -1376,7 +1376,7 @@
     "rescanFace": "Scan Face ID again",
     "rereadPlate": "Read the plate again",
     "rereading": "Reading the plate…",
-    "plateClaude": "Reading the plate with Claude, please wait…",
+    "plateReading": "Reading the plate, please wait…",
     "photoPlate": "Plate photo",
     "photoFace": "Face photo",
     "idChecks": "Identification",

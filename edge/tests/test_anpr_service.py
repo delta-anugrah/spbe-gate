@@ -277,6 +277,19 @@ async def test_claude_reads_the_plate_the_local_anpr_missed_and_it_is_published_
     assert reads.empty()
 
 
+async def test_read_once_answers_claude_s_plate_for_baca_plat_lagi(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ "Baca plat lagi" (api/lanes.py) reads like IDENTIFYING: Claude too, not local alone."""
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback = Bus(), FakeFallback("B 9123 KXA")
+    with bus.subscribe("IN-1", ANPR) as reads:
+        got = await _blind_service(bus, fallback).read_once(FAST.lanes[0], uuid.uuid4())
+
+    assert got == ("B 9123 KXA", 0.0, "claude:B 9123 KXA")
+    assert reads.empty()  # the caller decides; nothing published
+
+
 async def test_claude_s_first_try_reads_the_stream_when_the_picture_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
