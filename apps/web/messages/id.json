@@ -1897,13 +1897,13 @@
     }
   },
   "recording": {
-    "subtitle": "Rekaman terus-menerus kamera plat (Full HD, file per 10 menit). Saklar berlaku paling lambat sekitar 35 detik. File disimpan sampai folder rekaman melewati batas maks, lalu yang paling lama dihapus (dua kamera kira-kira satu hari).",
+    "subtitle": "Rekaman kamera plat (Full HD): bawaannya hanya klip 30 detik saat ada truk lewat dan platnya terbaca (mode terus: semua, file per 10 menit). Saklar berlaku paling lambat sekitar 35 detik. Klip disimpan sampai folder rekaman melewati batas maks, lalu yang paling lama dihapus.",
     "notConfigured": "Perekam belum diatur di PC ini.",
     "total": "Total rekaman {used} GB dari maks {max} GB, disk kosong {free} GB",
     "listTitle": "Kamera plat",
     "count": "{count} kamera",
     "empty": "Belum ada kamera plat.",
-    "noFile": "Belum ada file",
+    "noFile": "Belum ada klip",
     "file": "{at} · {mb} MB",
     "gb": "{gb} GB",
     "switchOn": "Rekam",
@@ -1912,7 +1912,7 @@
       "lane": "Lajur",
       "camera": "Kamera",
       "status": "Status",
-      "newest": "File terbaru",
+      "newest": "Klip terbaru",
       "size": "Ukuran folder",
       "switch": "Saklar"
     },

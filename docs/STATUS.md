@@ -347,8 +347,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
-- **Rekaman** (Developer > Perangkat, tab Rekaman, fitur `kamera-anpr`, hanya Developer): status rekaman terus-menerus kamera plat per kamera
-  (Merekam / Tidak merekam / Mati, file terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk), dicek tiap 5 s dari edge `GET /api/recording`
+- **Rekaman** (Developer > Perangkat, tab Rekaman, fitur `kamera-anpr`, hanya Developer): status rekaman kamera plat per kamera (bawaan: klip 30 detik dengan gerakan dan plat terbaca, mode gerakan)
+  (Merekam / Tidak merekam / Mati, klip tersimpan terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk), dicek tiap 5 s dari edge `GET /api/recording`
   (sengaja bukan `/api/anpr/*`, yang terbuka untuk fitur `plat`: rekaman memuat wajah pengemudi), dan saklar per kamera `PUT /api/anpr-cameras/{id}/recording`
   (kolom `recording` di tabel `anpr_cameras`, migrasi 0027, audit `ANPR_CAMERA_RECORDING`; perekam mengikutinya dalam ~35 s). Unduh belum ada.
 - **Loop** (Developer > Perangkat, tab Loop, fitur `palang`, hanya Developer, baca saja): loop detector tiap lajur seperti yang dipakai gate

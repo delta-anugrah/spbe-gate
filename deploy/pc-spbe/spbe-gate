@@ -22,7 +22,7 @@ Penggunaan: spbe-gate <perintah>
   palang <lajur> [sisi]    Tes buka palang, mis. spbe-gate palang IN-1 (sisi: 1, 2, keduanya)
   versi                    Versi spbe-gate dan agen-lokasi yang terpasang
   update <berkas.run>      Pasang versi baru dari berkas setup-pc-spbe-*.run (gate tutup sekitar 5 menit)
-  rekaman [status]         Rekam kamera plat: merekam atau tidak, file terbaru per kamera, ukuran, sisa disk
+  rekaman [status]         Rekam kamera plat: merekam atau tidak, klip tersimpan terbaru, ukuran, sisa disk
   rekaman mulai            Mulai rekam kamera plat (juga setelah PC menyala ulang)
   rekaman berhenti         Hentikan rekaman (menyala lagi bila PC di-update)
                            Rekaman: /var/lib/spbe-gate/data/rekaman/<kamera>/, hanya klip 30 detik yang ada
