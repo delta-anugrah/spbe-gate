@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- `plate_from_rfid` on: at gate IN a tag that names a vehicle decides at once (`lane_in.py`); the plate camera is ignored, no wait for `identify_s`, no `ANPR_MISS`, no `PLATE_RFID_MISMATCH` even when the camera reads another plate. The screen shows the tag's plate, `plate_source` `RFID`, `flags` `[]`; the plate-camera evidence frame is still saved.
+- `plate_from_rfid` on: at gate IN a tag that names a vehicle decides at once (`edge/spbe_edge/orchestrator/lane_in.py`); the plate camera is ignored, no wait for `identify_s`, no `ANPR_MISS`, no `PLATE_RFID_MISMATCH` even when the camera reads another plate. The screen shows the tag's plate, `plate_source` `RFID`, `flags` `[]`; the plate-camera evidence frame is still saved.
 - Off: unchanged (wait up to `identify_s` for the camera; tag only ends with `ANPR_MISS`).
 - Docs: docs/SPEC-EDGE.md, docs/STATUS.md, docs/DEVELOPMENT.md, docs/TODO.md (T-93 point 3), this entry.
 
