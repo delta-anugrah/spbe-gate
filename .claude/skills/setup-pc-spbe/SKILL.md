@@ -108,6 +108,10 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 - Live view fine but plates read poorly: the plate read takes ISAPI pictures on the camera's port 80
   (`http://<camera>/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`, HTTP digest with the page login; without the size it answers 640x360) and falls back to
   the blurrier stream when they fail; check that URL answers (HTTP or ISAPI off, or another web port).
+  The journal line `picture from <host> failed after <n> s (<cause>)` means the camera rests 10 s and plates come
+  from the stream meanwhile; a DS-2CD1021G0 can take 10 s for its first picture after a long idle (keep_warm asks
+  one every 60 s). An existing PC keeps `identify_s: 6` in /etc/spbe-gate/config.yaml (the installer does not
+  overwrite it): set 10 by hand and restart spbe-edge.
 - Plate camera smeared or the tablet preview blurry on an older install: since v0.1.20 the edge reads RTSP over TCP and previews at 1280 px q85 by default; a hand-made `preview:` block in /etc/spbe-gate/config.yaml or an `OPENCV_FFMPEG_CAPTURE_OPTIONS` drop-in under /etc/systemd/system/spbe-edge.service.d/ overrides them (pc-spbe-01 has both, same values).
 - The ESP32 relay is "tidak tersambung": `spbe-gate ip` lists what joined the hotspot; it must be at the config's
   address (10.42.0.37 on pc-spbe-01). After a reinstall also check the hotspot password was kept (the old

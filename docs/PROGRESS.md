@@ -43,8 +43,8 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check            | Result  |
-| ---------------- | ------- |
+| Check            | Result                       |
+| ---------------- | ---------------------------- |
 | `make test-edge` | pass: 942 passed, 11 skipped |
 
 **3. Needed from you**
