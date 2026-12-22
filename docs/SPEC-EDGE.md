@@ -600,11 +600,13 @@ class PlateOcr(Protocol):
   AAD; `edge/spbe_edge/devices/secrets.py`): server web hanya meneruskannya, tidak pernah memegang kunci, menyimpan, atau membaca password.
 - `mode: camera_http`: terima event dari kamera ANPR on-camera (endpoint `POST /api/anpr/hook/{lane}`).
 - Pipeline: ambil `vote_frames` frame (interval 150 ms; foto ISAPI bila kamera punya password, stream bila
-  tidak atau bila foto gagal) → detect → crop → OCR → normalisasi → voting (string paling sering, tie → conf
-  tertinggi). Per frame hanya `MAX_BOXES` (3) kotak teks tertinggi yang di-OCR: tiap kotak ~1 s di Celeron PC
-  SPBE, dan teks OSD kamera (jam, "Camera 01") atau papan nama ikut terdeteksi. Baca otomatis lajur saat
-  IDENTIFYING memakai 1 frame per percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji
-  tab Kamera ANPR.
+  tidak atau bila foto gagal) → detect → crop → OCR → normalisasi → voting: kode wilayah + nomor paling
+  sering (tie → conf tertinggi), lalu huruf belakang ditambah satu per satu selama minimal 2 frame setuju
+  (`SUFFIX_VOTES`; dengan 1 frame cukup 1). Bacaan yang terpotong ("D 8783" saat plat baru masuk gambar) jadi
+  mendukung bacaan yang lebih panjang, dan satu frame yang salah baca tidak menambah huruf. Per frame hanya
+  `MAX_BOXES` (3) kotak teks tertinggi yang di-OCR: tiap kotak ~1 s di Celeron PC SPBE, dan teks OSD kamera
+  (jam, "Camera 01") atau papan nama ikut terdeteksi. Baca otomatis lajur saat IDENTIFYING memakai 1 frame per
+  percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji tab Kamera ANPR dan "Baca plat lagi".
 - Baris nomor (`edge/spbe_edge/vision/anpr/number_row.py`): di tiap kotak detektor, OCR membaca dulu baris
   nomor plat yang diluruskan (karakter tertinggi pada satu garis, boleh miring), tanpa lampu, bumper dan
   baris masa berlaku; bila baris tidak ditemukan atau hasilnya bukan bentuk plat, kotak utuh dibaca.
