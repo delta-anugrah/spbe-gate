@@ -193,7 +193,7 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
 - Kalau 1 EPC terbaca di 2 lane dalam 500 ms → assign ke lane dengan RSSI tertinggi (RSSI sama: read pertama). Karena itu read diteruskan 500 ms setelah terbaca.
 - Tag kendaraan yang sudah di dalam (punya kunjungan terbuka) tidak memulai lintasan di lajur IN, dan tag kendaraan
   di luar tidak memulai lintasan di lajur OUT: antena IN dan OUT berdekatan (Abel 2026-12-16). Lajur yang sudah
-  memulai lintasan (loop) tetap memakai tag itu, lalu HOLD seperti biasa (`NO_OPEN_VISIT`, dst). Di lajur IN tag itu
+  memulai lintasan (loop, atau tombol "Mulai gate keluar" di Developer > Gate Keluar Saja untuk tes gate keluar dengan truk yang tidak lewat gate masuk) tetap memakai tag itu, lalu HOLD seperti biasa (`NO_OPEN_VISIT`, dst). Di lajur IN tag itu
   tidak diam: snapshot membawa `inside` 30 detik, dan gate keeper bisa membatalkan kunjungan itu lewat
   `POST /lanes/{lane}/cancel-visit {visit_id, reason}` (visit_id harus yang sedang tampil, selain itu 409).
 - Satu gate dipakai IN dan OUT (satu portal, `link_lanes` di `edge/spbe_edge/api/lanes.py`; pc-spbe-01), `edge/spbe_edge/orchestrator/controller.py`
