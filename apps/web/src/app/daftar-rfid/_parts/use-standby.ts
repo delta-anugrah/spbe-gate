@@ -75,7 +75,7 @@ export function useBindTag({ vehicle, standby, setNotice, onError, onBound }: Bi
     if (!yes) return standby.skip(tag.epc);
     const still = latest.current;
     if (still.length !== 1 || still[0]?.epc !== tag.epc) return setNotice(t("changed")); // never guess
-    const saved = await edge.setVehicleTag(v.id, tag.epc);
+    const saved = await edge.vehicleTag(v.id, tag.epc);
     setNotice(ok(t("saved", { epc: tag.epc, plate: saved.plate })));
     await onBound();
   }

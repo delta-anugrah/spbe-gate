@@ -66,13 +66,17 @@ describe("Daftar RFID's standby", () => {
     expect(nextStep([free, taken]).kind).toBe("many");
   });
 
-  it("offers only active vehicles without an active tag", () => {
+  it("offers only active vehicles with fewer than two active tags", () => {
     const list = untagged([
       truck("A", []),
       truck("B", [{ epc: "X", status: "ACTIVE" }]),
       truck("C", [{ epc: "Y", status: "REPLACED" }]),
       truck("D", [], "BLOCKED"),
+      truck("E", [
+        { epc: "P", status: "ACTIVE" },
+        { epc: "Q", status: "ACTIVE" },
+      ]),
     ]);
-    expect(list.map((v) => v.id)).toEqual(["A", "C"]);
+    expect(list.map((v) => v.id)).toEqual(["A", "B", "C"]);
   });
 });

@@ -117,8 +117,8 @@ describe("vehicle details", () => {
     const old = epc();
     const fresh = epc();
     const vehicle = await tagged(old);
-    const lost = await loseTag(db(), vehicle.id);
-    const twice = await refusal(loseTag(db(), vehicle.id));
+    const lost = await loseTag(db(), vehicle.id, old);
+    const twice = await refusal(loseTag(db(), vehicle.id, old));
     const again = await setTag(db(), vehicle.id, fresh, accepting);
 
     expect(lost.tags).toEqual([{ epc: old, status: "LOST" }]);
@@ -162,15 +162,25 @@ describe("vehicles", () => {
     expect(tagged.tags).toEqual([{ epc: tag, status: "ACTIVE" }]);
   });
 
-  it("gives a vehicle a new tag for a lost one, and revokes the old one", async () => {
-    const old = epc();
-    const fresh = epc();
-    const vehicle = await tagged(old);
-    const updated = await setTag(db(), vehicle.id, fresh, accepting);
+  it("keeps two active tags, refuses a third, and takes it once one is lost", async () => {
+    const [first, second, third] = [epc(), epc(), epc()];
+    const vehicle = await tagged(first);
+    const both = await setTag(db(), vehicle.id, second, accepting);
+    const { cloud, sent } = fakeCloud();
+    const full = await refusal(setTag(db(), vehicle.id, third, cloud));
+    await loseTag(db(), vehicle.id, first);
+    const swapped = await setTag(db(), vehicle.id, third, accepting);
 
-    expect(updated.tags).toEqual([
-      { epc: fresh, status: "ACTIVE" },
-      { epc: old, status: "REVOKED" },
+    expect(both.tags).toEqual([
+      { epc: second, status: "ACTIVE" },
+      { epc: first, status: "ACTIVE" },
+    ]);
+    expect(full).toEqual([409, "TAG_LIMIT"]);
+    expect(sent).toEqual([]); // refused before the cloud hears of it
+    expect(swapped.tags).toEqual([
+      { epc: third, status: "ACTIVE" },
+      { epc: second, status: "ACTIVE" },
+      { epc: first, status: "LOST" },
     ]);
   });
 

@@ -1,6 +1,6 @@
 import type { Vehicle } from "@/lib/api";
 // relative: the unit tests resolve no "@/" alias for a value import
-import { ownerOf, type ReaderLive, type RfidReader } from "../../../lib/rfid";
+import { activeTags, MAX_TAGS, ownerOf, type ReaderLive, type RfidReader } from "../../../lib/rfid";
 
 /** A tag one of the readers on standby picked up: where (reader, antenna, its lane or the desk) and who holds it, if anyone. */
 export type Detected = {
@@ -73,6 +73,6 @@ export function nextStep(fresh: Detected[]) {
   return tag.owner ? ({ kind: "taken", tag } as const) : ({ kind: "confirm", tag } as const);
 }
 
-/** Vehicles a tag can go to: active, with no active tag (the cloud refuses a second, `TAG_CLOUD_HAS_TAG`). */
+/** Vehicles a tag can go to: active, with fewer than MAX_TAGS active tags (a third is refused, `TAG_LIMIT`). */
 export const untagged = (vehicles: Vehicle[]): Vehicle[] =>
-  vehicles.filter((v) => v.status === "ACTIVE" && !v.tags.some((t) => t.status === "ACTIVE"));
+  vehicles.filter((v) => v.status === "ACTIVE" && activeTags(v).length < MAX_TAGS);

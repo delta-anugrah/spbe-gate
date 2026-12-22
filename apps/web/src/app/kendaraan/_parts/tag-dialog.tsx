@@ -8,7 +8,7 @@ import { TextInput } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
 import { ReaderPick } from "@/components/rfid-reads";
 import { edge, type Vehicle } from "@/lib/api";
-import { secondsAgo } from "@/lib/rfid";
+import { activeTags, secondsAgo } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
 import { useDeskReader } from "@/app/tag-rfid/_parts/tag-panel";
 
@@ -89,12 +89,12 @@ export function TagDialog({
   const [epc, setEpc] = useState("");
   const desk = useDeskReader(onError);
   const { saving, submit } = useSubmit(onError);
-  const replacing = vehicle.tags.some((x) => x.status === "ACTIVE");
-  const save = () => submit(async () => onSaved(await edge.setVehicleTag(vehicle.id, epc.trim())));
+  const second = activeTags(vehicle).length > 0;
+  const save = () => submit(async () => onSaved(await edge.vehicleTag(vehicle.id, epc.trim())));
   return (
     <FormDialog
-      title={t(replacing ? "tagTitleChange" : "tagTitleSet", { plate: vehicle.plate })}
-      hint={replacing ? `${t("tagHint")} ${t("tagReplaced")}` : t("tagHint")}
+      title={t(second ? "tagTitleAdd" : "tagTitleSet", { plate: vehicle.plate })}
+      hint={second ? `${t("tagHint")} ${t("tagSecond")}` : t("tagHint")}
       notice={notice}
       saving={saving}
       submitLabel={saving ? t("saving") : t("saveTag")}

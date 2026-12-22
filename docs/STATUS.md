@@ -10,8 +10,11 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Dua tag RFID per kendaraan (2026-12-22, T-101):** maks. 2 tag aktif per truk, tanpa persetujuan MOR; truk sah
+  kalau salah satu tagnya terbaca (gate masuk, keluar, Plat dari RFID); tag ketiga ditolak (`TAG_LIMIT`, cloud
+  `TAG_CLOUD_HAS_TAG`). Tag kedua tidak mencabut yang pertama; Tag hilang memilih tag mana (per EPC). Tanpa migrasi.
 - **Daftar RFID (2026-12-22, T-100):** menu Daftar RFID untuk Gate Keeper (fitur `daftar-rfid`, migrasi 0033, tanpa
-  saklar). Pilih kendaraan tanpa tag aktif, semua reader aktif (antena lajur IN/OUT dan meja) dibaca sekaligus; satu tag
+  saklar). Pilih kendaraan dengan kurang dari 2 tag aktif, semua reader aktif (antena lajur IN/OUT dan meja) dibaca sekaligus; satu tag
   baru yang bebas memunculkan konfirmasi yang menyebut reader dan lajurnya, hanya Ya yang memasang (lewat cloud dulu).
   Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Tag RFID (Developer).
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
@@ -145,14 +148,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - **Tag RFID** (Kendaraan, tab Tag RFID, fitur `tag-rfid`; dulu menu sendiri): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
   Panel **Cek tag**: ketik atau scan EPC untuk melihat kendaraan pemilik tag (plat, jenis, perusahaan); jalan tanpa reader.
-  Di tab Kendaraan, aksi baris **Pasang tag** / Ganti tag membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, RSSI, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
+  Di tab Kendaraan, aksi baris **Pasang tag** / Pasang tag kedua membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, RSSI, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
   reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
   tetapi punya kapasitas.
   Sejak 2026-12-19 tag lewat cloud dulu dan hanya Developer (fitur `tag-rfid` jadi fitur Developer; Pasang tag dan Tag hilang
   tidak tampil untuk Gate Keeper), kecuali di Daftar Baru selama `tablet_register` nyala (Gate Keeper memasang tag di
   langkah Kendaraan) dan di halaman Daftar RFID (fitur `daftar-rfid`, migrasi 0033, tanpa saklar); Tag hilang tetap hanya Developer: Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
   hanya bila cloud menerima. Cloud tidak tersambung, tag dipakai truk lain, truk sudah punya tag (lepas dulu di Master SPBE di
-  cloud), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
+  cloud; sejak 2026-12-22: sudah 2 tag), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
   **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22
   dan bpt v0.0.112.
 - **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision atau Dahua, RTSP; merek dipilih di form, stream 101
