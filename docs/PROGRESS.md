@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · Electron RFID reader driver and read strength (branch feat/rfid-electron)
+
+**1. Result**
+
+- New reader driver `electron_tcp` (Electron HW-VX6346KL, UHFReader18 protocol over TCP 6000): polls Inventory in Answer mode, writes only changed settings on connect (power default 30 dBm, beep on, channels 0..11, scan time, strength window); migration 0035.
+- Every read carries `strength` 0..100 (Electron: % of recent polls that saw the tag; GRIT: from RSSI) and a nullable `rssi`; TagRules compares rivals by strength; `min_rssi` applies only with an RSSI.
+- Edge routes relay, beep and network (`/api/rfid/readers/{code}/relay|beep|network`); Reader RFID page fields and tools; a Lemah/Sedang/Kuat badge on Reader RFID, Tag RFID, Pasang tag and Daftar RFID.
+- `tools/fake_electron_reader.py` fakes the reader for development.
+- Docs: SPEC-EDGE, SPEC-DATA, ADR 0003, DEVELOPMENT, STATUS, TODO (T-103), OPEN_QUESTIONS #29, setup-pc-spbe skill, this entry.
+
+**2. Tests**
+
+| Check                                                                             | Result                                       |
+| --------------------------------------------------------------------------------- | -------------------------------------------- |
+| edge ruff, mypy                                                                   | pass                                         |
+| `pytest` rfid, rfid_readers, api_rfid, rfid_electron, rfid_electron_net, rfid_uhf | pass: 54                                     |
+| `make test-web-db`                                                                | pass: 170                                    |
+| driver against the real reader on pc-spbe-01                                      | connected, firmware 3.63, power 30, tag read |
+
+**3. Needed from you**
+
+- [ ] Field checks of T-103 with a truck; SDPPI EIRP limit (OQ #29).
+
+**4. Next**
+
+- Second reader on its own IP, then IN/OUT lane test.
+
 ## 2026-12-22 · web, edge · RFID tag side and the Tag terbaca panel (branch feat/sisi-tag-rfid)
 
 **1. Result**

@@ -267,7 +267,7 @@ modul IO `modbus_tcp`; driver sim, kamera file/tablet/webcam tidak.
 - **Pindah**: hanya ke IP lain yang MAC-nya sama persis dengan yang dipelajari; tiap pindah dicatat WARNING
   (kunci, IP lama, IP baru, MAC). Reader RFID dan kamera ANPR: `host` barisnya diganti (`updated_by` kosong,
   hanya bila baris masih berisi IP lama), jadi reload berikutnya menyambung ulang dan halaman Perangkat
-  menampilkan IP baru. Modul IO: config.yaml milik root dan read-only, jadi IP baru disimpan sebagai
+  menampilkan IP baru. Reader `electron_tcp` belum diikuti bila IP-nya berubah: ubah lewat rute jaringan reader atau ganti host barisnya. Modul IO: config.yaml milik root dan read-only, jadi IP baru disimpan sebagai
   pengganti di file state dan dipakai saat start selama `host` di config masih sama dan MAC-nya masih sama;
   modul yang sedang jalan langsung pindah di memori.
 - State (MAC per perangkat dan pengganti IO) di device-finder.json di folder induk `SPBE_EVIDENCE__DIR`

@@ -13,7 +13,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Reader RFID Electron, sisi edge (2026-12-22, T-103, migrasi 0035; belum dicoba di perangkat):** driver `electron_tcp`
   boleh di `rfid_readers` dengan setelannya (daya, beep, kanal, scan time, jendela kekuatan); tiap bacaan membawa
   kekuatan 0-100 (dari RSSI, atau persen poll untuk Electron), lajur dipilih dari kekuatan; GET /rfid/readers membawa
-  `strength`, `firmware`, `power_dbm`; rute edge relay, beep dan jaringan reader. Driver dan halaman web menyusul.
+  `strength`, `firmware`, `power_dbm`; rute edge relay, beep dan jaringan reader; driver edge (`rfid_electron.py`, `rfid_electron_net.py`) dan halaman web ada, sudah tersambung ke reader asli (firmware 3.63) tapi belum dites dengan truk.
 - **Sisi tag RFID (2026-12-22, T-102, migrasi 0034):** tiap tag punya sisi truk, Sisi Sopir atau Sisi Kenek (dilihat dari
   truknya sendiri), satu tag aktif per sisi (`TAG_SIDE_TAKEN`, cloud `TAG_CLOUD_SIDE_TAKEN`); tag lama "Sisi belum
   diisi". Pasang tag selalu meminta sisi. Daftar RFID: pilih truk lalu sisi, plus panel Tag terbaca (semua tag yang
@@ -149,7 +149,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   "Wajah tidak cocok"; klip suara dipangkas ~1 detik supaya APD, fasilitas dan palang terdengar saat itu juga.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).
-- **Reader RFID** (menu Developer > Perangkat, tab Reader RFID): reader UHF gate (`driver: uhf_tcp`, mode TCP Server + Active) dan
+- **Reader RFID** (menu Developer > Perangkat, tab Reader RFID): reader UHF gate (`driver: uhf_tcp` GRIT, mode TCP Server + Active; atau `electron_tcp` Electron HW-VX6346KL, port 6000, edge mem-poll dalam mode Answer, tanpa RSSI, setelan daya/beep/kanal/scan time/jendela kekuatan per reader, plus tombol relay, tes bunyi dan jaringan) dan
   antenanya diatur di halaman web, bukan di config. Antena diikat ke lajur, atau tanpa lajur = meja
   pendaftaran. Reader wajib punya minimal 1 antena; reader baru langsung terisi Antena 1 di lajur pertama
   (tanpa antena berlajur, tag tidak memicu gate). Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
@@ -158,7 +158,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - **Tag RFID** (Kendaraan, tab Tag RFID, fitur `tag-rfid`; dulu menu sendiri): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
   Panel **Cek tag**: ketik atau scan EPC untuk melihat kendaraan pemilik tag (plat, jenis, perusahaan); jalan tanpa reader.
-  Di tab Kendaraan, aksi baris **Pasang tag** / Pasang tag kedua membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, RSSI, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
+  Di tab Kendaraan, aksi baris **Pasang tag** / Pasang tag kedua membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, kekuatan Lemah/Sedang/Kuat + %, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
   reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
   tetapi punya kapasitas.
   Sejak 2026-12-19 tag lewat cloud dulu dan hanya Developer (fitur `tag-rfid` jadi fitur Developer; Pasang tag dan Tag hilang
