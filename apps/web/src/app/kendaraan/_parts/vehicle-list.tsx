@@ -7,6 +7,7 @@ import { ExpiryTag } from "@/components/expiry-tag";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Vehicle } from "@/lib/api";
 import { NUM } from "@/lib/format";
+import { activeTags, MAX_TAGS } from "@/lib/rfid";
 import { useTable } from "@/lib/use-table";
 
 import { unitOf } from "./edit-vehicle";
@@ -15,6 +16,7 @@ import type { NoticeText } from "@/components/notice";
 import { rowOpen } from "@/lib/row-open";
 
 const COLUMNS = ["plate", "type", "company", "tag", "kir", "capacity", "status"] as const;
+const EPC_END = 6; // Tag hilang names each of two tags by its EPC's last characters
 const NO_KIR = COLUMNS.filter((c) => c !== "kir"); // the KIR switch is off (Setelan Gate)
 
 const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> = {
@@ -29,8 +31,17 @@ const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> =
 
 function TagCell({ v }: { v: Vehicle }) {
   const t = useTranslations("vehicles");
-  const tag = v.tags.find((x) => x.status === "ACTIVE");
-  if (tag) return <span className="epc long">{tag.epc}</span>;
+  const active = activeTags(v);
+  if (active.length > 0)
+    return (
+      <span className="tags">
+        {active.map((x) => (
+          <span key={x.epc} className="epc long">
+            {x.epc}
+          </span>
+        ))}
+      </span>
+    );
   const lost = v.tags.some((x) => x.status === "LOST");
   return (
     <span className={`tag ${lost ? "bad" : "warn"}`}>{lost ? t("tagLostBadge") : t("noTag")}</span>
@@ -47,11 +58,15 @@ interface RowProps {
 
 function RowActions({ v, actions, onEdit, onTag }: RowProps) {
   const t = useTranslations("vehicles");
-  const tag = v.tags.some((x) => x.status === "ACTIVE");
+  const active = activeTags(v);
   const items: MenuItem[] = [{ label: t("edit"), onSelect: () => onEdit(v) }];
   if (onTag) {
-    items.push({ label: tag ? t("changeTag") : t("setTag"), onSelect: () => onTag(v) });
-    if (tag) items.push({ label: t("loseTag"), onSelect: () => void actions.loseTag(v) });
+    if (active.length < MAX_TAGS)
+      items.push({ label: t(active.length ? "addTag" : "setTag"), onSelect: () => onTag(v) });
+    for (const { epc } of active) {
+      const label = active.length > 1 ? t("loseTagOf", { end: epc.slice(-EPC_END) }) : t("loseTag");
+      items.push({ label, onSelect: () => void actions.loseTag(v, epc) });
+    }
   }
   items.push({ label: t("remove"), danger: true, onSelect: () => void actions.remove(v) });
   return <RowMenu name={v.plate} items={items} disabled={actions.busy !== null} />;

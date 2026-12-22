@@ -10,18 +10,18 @@ Pengecualian konvensi: `roles` (PK `code` teks), `role_permissions` dan `rfid_an
 
 ## Master data (pusat → edge)
 
-| Tabel                | Kolom utama                                                                                                                                                             |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sites`              | code (unique), name, region, timezone                                                                                                                                   |
-| `lanes`              | site_id, code, direction `IN\|OUT`, purpose `RECEIVING\|DISPATCH\|MIXED`                                                                                                |
-| `companies`          | code, name, kind `TRANSPORTER\|AGENT`                                                                                                                                   |
-| `vehicles`           | plate_display, plate_key (unique, tanpa spasi), type `SKID_TANK\|AGENT_TRUCK`, company_id, capacity_kg?, capacity_cylinders?, kir_valid_until, status `ACTIVE\|BLOCKED` |
-| `rfid_tags`          | epc (unique), vehicle_id, status `ACTIVE\|LOST\|REVOKED`, issued_at, cloud_confirmed_at (cloud menerima tag, migrasi 0024; null = tag lama yang belum dikirim)          |
-| `crews`              | code (unique, mis. `AMT-001`), name, role `AMT\|DRIVER`, company_id, license_no, license_valid_until, status, consent_at (persetujuan biometrik)                        |
-| `crew_vehicle_links` | crew_id, vehicle_id (tidak dipakai sejak 2026-12-17: kru membawa truk mana saja milik PT-nya)                                                                           |
-| `site_company_links` | site_id, company_id (agent/transportir yang dilayani site → menentukan data yang di-sync)                                                                               |
-| `face_templates`     | crew_id, model_name, embedding_enc bytea (AES-256-GCM: nonce‖ciphertext‖tag), quality, created_at                                                                       |
-| `users`              | code, name, role FK ke kolom `code` di `roles` (bawaan `DEVELOPER\|GATE_KEEPER` sejak migrasi 0022), site_id?, pin_hash (argon2)                                        |
+| Tabel                | Kolom utama                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites`              | code (unique), name, region, timezone                                                                                                                                                                       |
+| `lanes`              | site_id, code, direction `IN\|OUT`, purpose `RECEIVING\|DISPATCH\|MIXED`                                                                                                                                    |
+| `companies`          | code, name, kind `TRANSPORTER\|AGENT`                                                                                                                                                                       |
+| `vehicles`           | plate_display, plate_key (unique, tanpa spasi), type `SKID_TANK\|AGENT_TRUCK`, company_id, capacity_kg?, capacity_cylinders?, kir_valid_until, status `ACTIVE\|BLOCKED`                                     |
+| `rfid_tags`          | epc (unique), vehicle_id, status `ACTIVE\|LOST\|REVOKED` (maks. 2 `ACTIVE` per kendaraan, dijaga web), issued_at, cloud_confirmed_at (cloud menerima tag, migrasi 0024; null = tag lama yang belum dikirim) |
+| `crews`              | code (unique, mis. `AMT-001`), name, role `AMT\|DRIVER`, company_id, license_no, license_valid_until, status, consent_at (persetujuan biometrik)                                                            |
+| `crew_vehicle_links` | crew_id, vehicle_id (tidak dipakai sejak 2026-12-17: kru membawa truk mana saja milik PT-nya)                                                                                                               |
+| `site_company_links` | site_id, company_id (agent/transportir yang dilayani site → menentukan data yang di-sync)                                                                                                                   |
+| `face_templates`     | crew_id, model_name, embedding_enc bytea (AES-256-GCM: nonce‖ciphertext‖tag), quality, created_at                                                                                                           |
+| `users`              | code, name, role FK ke kolom `code` di `roles` (bawaan `DEVELOPER\|GATE_KEEPER` sejak migrasi 0022), site_id?, pin_hash (argon2)                                                                            |
 
 ## Dokumen (ERP → pusat → edge)
 
@@ -115,8 +115,9 @@ melengkapi SPA/LO dari cloud yang belum punya kendaraan atau jumlah; `batal` tid
 hanya kalau migrasi ini yang memberinya (`sync_state` `grants_0032`).
 
 Migrasi 0033 (Daftar RFID, Abel 2026-12-22): `GATE_KEEPER` dapat feature `daftar-rfid` EDIT, yaitu halaman Daftar
-RFID dan Pasang tag (`PUT /vehicles/{id}/tag`) saja; Tag hilang tetap milik `tag-rfid` (Developer). Cloud tetap
-menolak kendaraan yang sudah punya tag aktif (`TAG_CLOUD_HAS_TAG`). Downgrade mencabutnya hanya kalau migrasi ini
+RFID dan Pasang tag (`PUT /vehicles/{id}/tag`) saja; Tag hilang tetap milik `tag-rfid` (Developer). Sejak
+2026-12-22 satu kendaraan boleh punya 2 tag aktif; tag ketiga ditolak (`TAG_LIMIT` di PC, `TAG_CLOUD_HAS_TAG` dari
+cloud). Downgrade mencabutnya hanya kalau migrasi ini
 yang memberinya (`sync_state` `grants_0033`).
 
 ## Index penting

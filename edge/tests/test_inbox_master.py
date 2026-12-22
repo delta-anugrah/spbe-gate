@@ -230,6 +230,21 @@ async def test_a_tag_without_tid_is_stored_confirmed_and_matched_by_epc(
     assert found and str(found.id) == v["id"]
 
 
+async def test_a_second_active_tag_keeps_the_first(db: Sessions, http: httpx.AsyncClient) -> None:
+    c = pt()
+    v = truk(c)
+    first = tag(v)
+    await kirim(http, perusahaan=[c], kendaraan=[v], tag=[first])
+    second = tag(v, epc="AA11BB22CC33DD44EE55FF77", tid=None)
+
+    assert (await kirim(http, tag=[second])).status_code == 200
+    async with db() as s:
+        for t in (first, second):
+            assert (await get(db, m.RfidTag, t["id"])).status == "ACTIVE"
+            found = await vehicle_by_epc(s, t["epc"])
+            assert found and str(found.id) == v["id"]
+
+
 async def test_replaced_tag_is_revoked(db: Sessions, http: httpx.AsyncClient) -> None:
     c = pt()
     v = truk(c)
