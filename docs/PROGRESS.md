@@ -37,7 +37,7 @@ Newest first. Every entry follows this format:
 - Every read carries `strength` 0..100 (Electron: % of recent polls that saw the tag; GRIT: from RSSI) and a nullable `rssi`; TagRules compares rivals by strength; `min_rssi` applies only with an RSSI.
 - Edge routes relay, beep and network (`/api/rfid/readers/{code}/relay|beep|network`); Reader RFID page fields and tools; a Lemah/Sedang/Kuat badge on Reader RFID, Tag RFID, Pasang tag and Daftar RFID.
 - `tools/fake_electron_reader.py` fakes the reader for development.
-- Docs: SPEC-EDGE, SPEC-DATA, ADR 0003, DEVELOPMENT, STATUS, TODO (T-103), OPEN_QUESTIONS #29, setup-pc-spbe skill, this entry.
+- Docs: SPEC-EDGE, SPEC-DATA, ADR 0003, DEVELOPMENT, STATUS, TODO (T-104), OPEN_QUESTIONS #29, setup-pc-spbe skill, this entry.
 
 **2. Tests**
 
@@ -50,7 +50,7 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] Field checks of T-103 with a truck; SDPPI EIRP limit (OQ #29).
+- [ ] Field checks of T-104 with a truck; SDPPI EIRP limit (OQ #29).
 
 **4. Next**
 

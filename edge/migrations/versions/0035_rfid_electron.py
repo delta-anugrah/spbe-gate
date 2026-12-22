@@ -4,7 +4,7 @@ Revision ID: 0035
 Revises: 0034
 Create Date: 2026-12-22 23:30:00
 
-The Electron HW-VX6346KL replaces the GRIT readers (T-103). It sends no RSSI, so the edge measures
+The Electron HW-VX6346KL replaces the GRIT readers (T-104). It sends no RSSI, so the edge measures
 a tag's strength as the share of its polls in the last strength_window_s that saw it. The columns
 are the reader's settings the Reader RFID page sets: power_dbm 0..30 (30 by default) and beep (on
 by default), both the owner's choice 2026-12-22 (legal check of the power: OQ #29), the Indonesia

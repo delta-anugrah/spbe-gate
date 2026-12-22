@@ -10,7 +10,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
-- **Reader RFID Electron, sisi edge (2026-12-22, T-103, migrasi 0035; belum dicoba di perangkat):** driver `electron_tcp`
+- **Reader RFID Electron, sisi edge (2026-12-22, T-104, migrasi 0035; belum dicoba di perangkat):** driver `electron_tcp`
   boleh di `rfid_readers` dengan setelannya (daya, beep, kanal, scan time, jendela kekuatan); tiap bacaan membawa
   kekuatan 0-100 (dari RSSI, atau persen poll untuk Electron), lajur dipilih dari kekuatan; GET /rfid/readers membawa
   `strength`, `firmware`, `power_dbm`; rute edge relay, beep dan jaringan reader; driver edge (`edge/spbe_edge/devices/rfid_electron.py`, `edge/spbe_edge/devices/rfid_electron_net.py`) dan halaman web ada, sudah tersambung ke reader asli (firmware 3.63) tapi belum dites dengan truk.
