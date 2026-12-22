@@ -128,3 +128,25 @@ def test_read_frame_reads_only_the_tallest_boxes() -> None:
     img = np.zeros((40, 60, 3), np.uint8)
     assert pipeline.read_frame(img, FakeDetector(boxes), ocr, ANPR_CFG) is None
     assert ocr.calls <= 2 * pipeline.MAX_BOXES  # the number row, then the whole box
+
+
+def test_boxes_that_cannot_hold_a_plate_take_no_ocr_slot() -> None:
+    class Ocr:
+        seen: list[tuple[int, int]] = []
+
+        def read(self, crop: Image) -> tuple[str, float]:
+            self.seen.append(crop.shape[:2])
+            return ("B 2590 UZB", 0.95) if crop.shape[:2] == (40, 160) else ("X", 0.95)
+
+    img = np.zeros((300, 400, 3), np.uint8)
+    boxes = [
+        PlateBox((0, 0, 60, 120), 0.9),  # a tall logo or lone glyph: taller than any plate line
+        PlateBox((100, 0, 100, 9), 0.9),  # a sliver too short to read
+        PlateBox((200, 200, 160, 40), 0.9),  # the plate line
+    ]
+    ocr = Ocr()
+
+    r = read_frame(img, FakeDetector(boxes), ocr, ANPR_CFG)
+
+    assert r is not None and r.plate.key == "B2590UZB"
+    assert all(h < 100 for h, _ in ocr.seen)  # the logo was never read

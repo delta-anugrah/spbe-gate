@@ -209,3 +209,17 @@ def test_capture_picture_draws_the_plate_it_found_on_a_copy() -> None:
 
     assert found[1] is not None and found[1].plate.display == "B 9123 KXA"
     assert (view != 128).any() and (img == 128).all()  # the camera frame stays untouched
+
+
+def test_capture_picture_enlarges_a_small_plate_in_the_corner() -> None:
+    img = np.full((720, 1280, 3), 128, np.uint8)
+    img[400:420, 600:660] = 255  # a small plate, 60x20
+    box = PlateBox((600, 400, 60, 20), 0.9)
+    ocr = FakeOcr([("B 2590 UZB", 0.95)])
+    found = anpr_api._find_plates(img, FakeDetector([box]), ocr, EXAMPLE.anpr)
+
+    view = anpr_api._draw_plates(img, found)
+
+    corner = view[: 720 // 3 + 20, 1280 - 1280 // 3 - 20 :]
+    assert (corner == 255).sum() > 60 * 20 * 4  # the plate, several times its own size
+    assert (img[:240, 853:] == 128).all()  # the camera frame stays untouched

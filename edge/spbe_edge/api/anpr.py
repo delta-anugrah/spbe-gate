@@ -193,7 +193,28 @@ def _draw_plates(img: Image, found: Found) -> Image:
             (0, 200, 0),
             line + 1,
         )
+        _zoom_plate(view, img, reading.box)
     return view
+
+
+def _zoom_plate(view: Image, img: Image, box: PlateBox) -> None:
+    """The plate enlarged in the picture's top-right corner, from the clean frame: on a wide yard
+    view the read plate is a few dozen pixels, too small to check the read by eye."""
+    x, y, w, h = box.bbox
+    pad = max(h // 2, 4)
+    fh, fw = img.shape[:2]
+    crop = img[max(y - pad, 0) : min(y + h + pad, fh), max(x - pad, 0) : min(x + w + pad, fw)]
+    if crop.size == 0:
+        return
+    scale = min(fw / 3 / crop.shape[1], fh / 3 / crop.shape[0])
+    if scale <= 1:
+        return  # already big enough where it is
+    zoom = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    zh, zw = zoom.shape[:2]
+    m = max(4, fw // 100)
+    x0 = fw - zw - m
+    view[m : m + zh, x0 : x0 + zw] = zoom
+    cv2.rectangle(view, (x0, m), (x0 + zw - 1, m + zh - 1), (0, 200, 0), max(2, fw // 480))
 
 
 @router.get("/sources")
