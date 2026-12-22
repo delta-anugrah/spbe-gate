@@ -5,7 +5,7 @@ goes on as soon as the tag names a vehicle, with no wait for the plate camera an
 from dataclasses import replace
 
 from test_lane_in import SKID, TRUCK, at, lane
-from test_voice import controller, said
+from test_voice import controller, said, spelled
 
 from spbe_edge.orchestrator.checklist import rows
 from spbe_edge.orchestrator.lane_in import LaneIn, State
@@ -50,6 +50,17 @@ def test_the_switch_on_ignores_another_plate_read_before_or_after_the_tag() -> N
     g.plate(at(0.5), TRUCK.plate, TRUCK)
 
     assert g.vehicle == SKID and g.flags == [] and g.hold is None
+
+
+def test_the_switch_on_never_spells_a_plate_the_camera_read_first() -> None:
+    g = lane("warn")
+    g.rules = replace(g.rules, plate_from_rfid=True)
+    g.arrive(at(0))
+
+    read, tag = g.plate(at(0.1), SKID.plate, SKID), g.rfid(at(0.3), "E1", SKID)
+
+    assert spelled(read, tag) == []  # Abel 2026-12-22: no spelling at all
+    assert said(read, tag) == ["rfid_valid", "plat_valid"]
 
 
 def test_the_snapshot_shows_the_tags_plate_from_rfid() -> None:

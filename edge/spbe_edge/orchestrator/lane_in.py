@@ -323,7 +323,8 @@ class LaneIn:
             return []
         self.plate_text, self.plate_vehicle = text, vehicle
         spell: list[Effect] = []
-        if read and self.spells_plate and not self.plate_spelled:
+        # "Plat dari RFID" never spells: the tag names the plate (Abel 2026-12-22)
+        if read and self.spells_plate and not self.plate_spelled and not self.rules.plate_from_rfid:
             self.plate_spelled = True
             spell = _spelled(text)
         if late:

@@ -85,7 +85,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   di panel yang sama; speaker gate tetap 1x (`aplay` tidak bisa mengubah tempo).
 - Bacakan plat nomor (gate masuk) (`voice_plate_spell`, migrasi 0021, mati bawaan; Abel 2026-12-17): bacaan plat
   pertama dari kamera dieja huruf demi huruf (37 klip `eja_*`, suara Ardi) sebelum suara RFID dan plat, sekali per truk,
-  tidak untuk plat yang diketik atau gate keluar. Plat terbaca tapi tidak terdaftar: klip baru "Plat tidak terdaftar".
+  tidak untuk plat yang diketik, gate keluar, atau selama "Plat dari RFID" nyala. Plat terbaca tapi tidak terdaftar: klip baru "Plat tidak terdaftar".
 - Buka palang padahal ada pemeriksaan yang tidak lolos (diizinkan gate keeper atau dicatat di mode warn): modal
   konfirmasi dulu, berisi yang tidak lolos dan catatan checklist, tombol Batal dan "Ya, buka palang". Catatannya
   wajib (Abel 2026-12-14): "Buka palang" mati sampai catatan diisi, petunjuk di bawah kolom (merah setelah

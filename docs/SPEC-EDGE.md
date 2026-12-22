@@ -397,7 +397,7 @@ langsung ikut sebelum kendaraan datang:
 - `exit_plate_check` mati (lane OUT, bawaan, Abel 2026-12-17): kendaraan dikenali dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: plat (ANPR atau diketik gate keeper) yang menunjuk kendaraan → HOLD `RFID_MISSING` walau mode warn (bisa diizinkan dengan alasan); tidak ada → `VEHICLE_UNKNOWN`. Hidup: seperti lane IN (tag dan plat harus cocok). Lane IN tidak terpengaruh.
 - `live_gate` mati: hanya web, halaman Gate (alat asli) dan API-nya ditutup untuk semua role, Developer juga (menu hilang, URL dialihkan, API 403; demo memakai simulasi di Gate); edge tidak membacanya.
 - `voice_rfid` / `voice_plate` / `voice_doc` / `voice_face` / `voice_gate` / `voice_apd` / `voice_facility` mati: klip langkah itu tidak dimasukkan ke `voice` (§4.5); nyala bawaan sejak 0015 (lima pertama) dan 0017 (`voice_apd`, `voice_facility`).
-- `voice_plate_spell` hidup (lane IN, 0021, mati bawaan): bacaan plat pertama dari ANPR dieja huruf demi huruf (§4.5).
+- `voice_plate_spell` hidup (lane IN, 0021, mati bawaan): bacaan plat pertama dari ANPR dieja huruf demi huruf (§4.5); tidak pernah selama `plate_from_rfid` hidup (Abel 2026-12-22).
 - `plate_from_rfid` hidup (lane IN, 0028, mati bawaan): tag langsung memutuskan, kamera plat diabaikan (lihat "Plat dari RFID" di §4.1). Mati: menunggu kamera, tag saja `ANPR_MISS` seperti sebelumnya.
 - `tablet_register` (milik cloud, "Daftar dari tablet"): ditulis inbox master dari `setelan.daftar_tablet`, tidak bisa diubah di Setelan Gate; hanya web (halaman Daftar Baru dan API-nya, feature `daftar-baru`), edge tidak membacanya.
 
