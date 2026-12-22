@@ -13,8 +13,7 @@ from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 FRAME_INTERVAL_MS = 150
 # each box costs ~1 s of OCR on a site PC's Celeron; the plate is among the tallest text lines
 MAX_BOXES = 3
-# a plate's text line is wider than tall ("B 2590 UZB" ~4:1, a whole plate ~2.4:1) and tall enough
-# to read: a lone glyph, a logo or a sliver never reads as a plate, so it takes no OCR slot
+# a plate line is ~4:1 (a whole plate ~2.4:1): a lone glyph, logo or sliver gets no OCR slot
 MIN_ASPECT, MIN_HEIGHT_PX = 1.5, 10
 SUFFIX_VOTES = 2  # frames that must agree on a series letter: one misread adds none
 
