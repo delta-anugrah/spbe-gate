@@ -98,3 +98,23 @@ def test_the_frame_reads_the_number_row_first() -> None:
 
 def test_the_whole_box_is_still_read_when_the_row_misreads() -> None:
     assert frame_reading(OcrOnBoxOnly()) == "B 1234 XY"
+
+
+def test_read_frame_reads_only_the_tallest_boxes() -> None:
+    """Each box costs ~1 s of OCR on the Celeron: the shorter lines (OSD, signs) are not read."""
+    from spbe_edge.vision.anpr import pipeline
+    from spbe_edge.vision.anpr.base import PlateBox
+    from spbe_edge.vision.anpr.fakes import FakeDetector
+
+    class CountingOcr:
+        calls = 0
+
+        def read(self, crop: object) -> tuple[str, float]:
+            self.calls += 1
+            return "CAMERA 01", 0.99
+
+    boxes = [PlateBox((0, 0, 50, 10 + i), 0.9) for i in range(6)]
+    ocr = CountingOcr()
+    img = np.zeros((40, 60, 3), np.uint8)
+    assert pipeline.read_frame(img, FakeDetector(boxes), ocr, ANPR_CFG) is None
+    assert ocr.calls <= 2 * pipeline.MAX_BOXES  # the number row, then the whole box

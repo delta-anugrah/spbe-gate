@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · the gate reads the plate in time on a Celeron (branch fix/anpr-cepat)
+
+**1. Result**
+
+- Claude reads the plate alongside the local read from the moment a pass is IDENTIFYING; before, it started only after the first local read failed, which on pc-spbe-01 (Celeron N4500, 2-7 s a frame) never came within `identify_s` 6 s, so every truck got `ANPR_MISS`.
+- The lane's local read takes 1 frame a try instead of `vote_frames` (5), again and again until `identify_s`; offline it still reads with the models on the PC.
+- `read_frame` OCRs only the 3 tallest text boxes (`MAX_BOXES`): the camera's OSD (clock, "Camera 01") and signs cost ~1 s each.
+- With Claude enabled, every pass now sends at least one frame to Claude, even when the local read wins (then Claude is cancelled).
+- Docs: docs/SPEC-EDGE.md §5, edge/config.example.yaml, this entry.
+
+**2. Tests**
+
+| Check            | Result                       |
+| ---------------- | ---------------------------- |
+| `make test-edge` | pass: 938 passed, 11 skipped |
+
+**3. Needed from you**
+
+- [ ] Test one real truck at IN-1 on pc-spbe-01 after the v0.1.22 update; also once with the internet cut.
+- [ ] Turn off the camera's OSD text (clock, camera name) in the Hikvision settings.
+
+**4. Next**
+
+- A crop on the bumper per camera (setting on the Kamera ANPR page) if the local read still misses offline.
+
 ## 2026-12-21 · edge · the edge's INFO lines reach the journal (branch fix/edge-info-logs)
 
 **1. Result**
