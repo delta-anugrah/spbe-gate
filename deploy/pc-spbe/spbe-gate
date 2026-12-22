@@ -23,10 +23,11 @@ Penggunaan: spbe-gate <perintah>
   versi                    Versi spbe-gate dan agen-lokasi yang terpasang
   update <berkas.run>      Pasang versi baru dari berkas setup-pc-spbe-*.run (gate tutup sekitar 5 menit)
   rekaman [status]         Rekam kamera plat: merekam atau tidak, file terbaru per kamera, ukuran, sisa disk
-  rekaman mulai            Mulai rekam kamera plat terus-menerus (juga setelah PC menyala ulang)
+  rekaman mulai            Mulai rekam kamera plat (juga setelah PC menyala ulang)
   rekaman berhenti         Hentikan rekaman (menyala lagi bila PC di-update)
-                           Rekaman: /var/lib/spbe-gate/data/rekaman/<kamera>/, file per 10 menit (jam UTC),
-                           Full HD, maks 100 GB, file terlama dihapus otomatis
+                           Rekaman: /var/lib/spbe-gate/data/rekaman/<kamera>/, hanya klip 30 detik yang ada
+                           truk lewat dan platnya terbaca (nama = jam mulai UTC), Full HD, maks 100 GB,
+                           file terlama dihapus otomatis
 TEKS
 }
 
@@ -123,9 +124,9 @@ rekaman() {
   case "${1:-status}" in
     status)
       if systemctl is-active --quiet spbe-rekam; then echo "Status: MEREKAM"; else echo "Status: tidak merekam"; fi
-      echo "File terbaru:"
+      echo "Klip tersimpan terbaru:"
       # the folder belongs to spbegate, hence sudo
-      sudo find "$REKAMAN" -name '*.mp4' -printf '%TY-%Tm-%Td %TH:%TM  %8s  %P\n' 2>/dev/null \
+      sudo find "$REKAMAN" -name '*.mp4' -not -path '*/tmp/*' -printf '%TY-%Tm-%Td %TH:%TM  %8s  %P\n' 2>/dev/null \
         | sort | tail -4 | awk '{printf "  %s %s  %.0f MB  %s\n", $1, $2, $3 / 1000000, $4}' | grep . || echo "  (belum ada)"
       echo "Total rekaman: $(sudo du -sh "$REKAMAN" 2>/dev/null | cut -f1 || echo 0), disk kosong: $(df -h /var/lib/spbe-gate | awk 'NR==2 {print $4}')"
       echo "Log terakhir:"

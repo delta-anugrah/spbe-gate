@@ -96,13 +96,15 @@ preview: # preview MJPEG ke tablet (kamera wajah, plat); tiap preview terbuka ~f
   max_width: 1280
   quality: 85 # 30-95
 
-recording: # rekaman terus-menerus kamera ANPR (edge/spbe_edge/recording.py); layanan sendiri spbe-rekam, bukan proses edge
+recording: # rekaman kamera ANPR (edge/spbe_edge/recording.py); layanan sendiri spbe-rekam, bukan proses edge
   # hanya kamera aktif yang saklar rekamannya hidup (anpr_cameras.recording, tab Rekaman tablet); dimatikan: ffmpeg berhenti dalam ~35 s, baca plat tetap jalan
   dir: null # installer: /var/lib/spbe-gate/data/rekaman; null = tidak merekam
+  mode: gerakan # gerakan: ffmpeg memotong klip clip_s ke <kamera>/tmp/, stream sub dipantau gerakan (>= 5 % piksel berubah >= 3 s); klip dalam 20 s dari gerakan dibaca platnya (model ANPR gate, tiap frame ke-10, berhenti di 2 bacaan sama) dan disimpan ke <kamera>/ hanya bila ada plat, sisanya dihapus; tanpa model plat semua klip bergerak disimpan (edge/spbe_edge/recording_clips.py). terus: semua file segment_s
+  clip_s: 30 # panjang satu klip mode gerakan (dipotong di kelipatan jam)
   stream: main # main = channel 101, sub = 102 (sub ~4x lebih hemat)
   max_gb: 100 # lewat ini file terlama dihapus
   min_free_gb: 10 # sisa disk di bawah ini: file terlama juga dihapus (ruang untuk Postgres)
-  segment_s: 600 # satu file MP4 per 10 menit
+  segment_s: 600 # mode terus: satu file MP4 per 10 menit
 
 evidence: # foto bukti per lintasan (T-66)
   dir: null # installer: /var/lib/spbe-gate/data/frames; null = tidak disimpan

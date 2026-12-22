@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · recording mode gerakan: only the clips with motion and a plate (branch feat/rekam-gerakan)
+
+**1. Result**
+
+- Config recording `mode` (new, default `gerakan`; `terus` keeps the old 10-minute files): `spbe-rekam` cuts each switched-on camera's main stream into 30 s pieces (`clip_s`, on the clock) under `<camera>/tmp/`, watches its sub stream for lasting motion (>= 5 % of pixels changing for 3 s), and reads every finished piece within 20 s of motion with the gate's own plate models (every 10th frame, stopping at 2 equal reads). A piece with a plate moves to `<camera>/`, every other one is deleted; without plate models every piece with motion is kept. `edge/spbe_edge/recording_clips.py`, wired in `edge/spbe_edge/recording.py`.
+- It replaces the hand-made `~/bin/rekam_truk.py` / `rekam-truk` service on pc-spbe-01 (made 2026-12-22 after the Dahua swap broke its fixed Hikvision address), which follows the Kamera ANPR page the same way. Both at once record IN-1 twice.
+- `GET /api/recording`: `mode`, and a camera counts as active while the pieces in its tmp folder are fresh (a kept clip may be hours old). `spbe-gate rekaman status` lists only kept clips.
+- Docs: this entry; `docs/SPEC-EDGE.md` (recording config), `docs/DEVELOPMENT.md` (tab Rekaman), `deploy/pc-spbe/README.md` (data folder), `edge/config.example.yaml`, the `spbe-gate` help text.
+
+**2. Tests**
+
+| Check                                                                   | Result                                                                                                                                                                 |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                                        | pass: 1027, 11 skipped                                                                                                                                                 |
+| `make check`                                                            | pass except `packages/core/src/http/ssrf.test.ts` (rebinding to loopback: UNAVAILABLE, not VALIDATION; fails alone too on this Mac, no file of this branch touches it) |
+| `plate_reader` on two real 10-minute IN-1 recordings (Mac, real models) | pass: `D 8869 FL` read in one (167 s for 10 min of video), none in the other (379 s)                                                                                   |
+| On pc-spbe-01 with the Dahua camera                                     | not run: needs a release                                                                                                                                               |
+
+**3. Needed from you**
+
+- [ ] After the release on pc-spbe-01: `sudo systemctl disable --now rekam-truk`, remove the unit file rekam-truk.service and `~/bin/rekam_truk.py`, `~/bin/rekam-truk`, its `shortcut` line; switch IN-1's recording on in tab Rekaman.
+
+**4. Next**
+
+- Watch the CPU on pc-spbe-01 while a clip is read (Nice 10, CPUWeight 20).
+
 ## 2026-12-22 · dokumen · Nomor SPA/LO yang masih draf belum lengkap di cloud
 
 **1. Result**

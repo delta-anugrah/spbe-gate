@@ -1,4 +1,4 @@
-"""GET /recording: the continuous recording (spbe_edge/recording.py) for the tablet's Rekaman tab,
+"""GET /recording: the recording (spbe_edge/recording.py) for the tablet's Rekaman tab,
 each plate camera's switch and newest file, and the folder's size against its limits.
 
 Not under /anpr/, which the plate pages read: recordings show drivers' faces."""
@@ -31,11 +31,24 @@ def _files(folder: Path) -> list[tuple[str, str, float, int]]:
     return out
 
 
-def _scan(folder: Path) -> tuple[list[tuple[str, str, float, int]], int | None]:
+def _writing(folder: Path) -> dict[str, float]:
+    """camera code -> newest mtime of the pieces mode gerakan is still judging (<code>/tmp/)."""
+    out: dict[str, float] = {}
+    for f in folder.glob("*/tmp/*.mp4"):
+        try:
+            mtime = f.stat().st_mtime
+        except OSError:
+            continue
+        code = f.parent.parent.name
+        out[code] = max(out.get(code, 0.0), mtime)
+    return out
+
+
+def _scan(folder: Path) -> tuple[list[tuple[str, str, float, int]], dict[str, float], int | None]:
     try:
-        return _files(folder), shutil.disk_usage(folder).free
+        return _files(folder), _writing(folder), shutil.disk_usage(folder).free
     except OSError:  # no folder yet, or removed during the scan
-        return [], None
+        return [], {}, None
 
 
 @router.get("/recording")
@@ -50,7 +63,9 @@ async def recording_status(svc: Svc) -> dict[str, object]:
                 .order_by(AnprCamera.code)
             )
         ).all()
-    files, free = await asyncio.to_thread(_scan, Path(cfg.dir)) if cfg.dir else ([], None)
+    files, writing, free = (
+        await asyncio.to_thread(_scan, Path(cfg.dir)) if cfg.dir else ([], {}, None)
+    )
     now = time.time()
     cameras = []
     for cam, lane in rows:
@@ -64,7 +79,8 @@ async def recording_status(svc: Svc) -> dict[str, object]:
                 "lane": lane,
                 "enabled": cam.enabled,
                 "recording": cam.recording,
-                "active": newest is not None and now - newest[2] <= ACTIVE_S,
+                "active": now - max(newest[2] if newest else 0.0, writing.get(cam.code, 0.0))
+                <= ACTIVE_S,
                 "newest": None
                 if newest is None
                 else {
@@ -77,6 +93,7 @@ async def recording_status(svc: Svc) -> dict[str, object]:
         )
     return {
         "configured": bool(cfg.dir),
+        "mode": cfg.mode,
         "max_gb": cfg.max_gb,
         "min_free_gb": cfg.min_free_gb,
         "total_bytes": sum(f[3] for f in files),
