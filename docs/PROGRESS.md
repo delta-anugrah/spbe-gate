@@ -64,7 +64,7 @@ Newest first. Every entry follows this format:
 
 - Failures pop up every time: `fail()` and `errorNotice(e)` give each failure a fresh notice, so the same error twice shows twice; a closed notice is not shown again by a form opened later.
 - Modals: a prompt does not close on a backdrop tap (`Dialog` `stay`), a new `useModal` question answers the open one with null, `FormDialog` cannot be closed while it saves, and the Gate page and the SOP step dialog drop a second tap while an action runs.
-- Gate lane: a failed poll keeps the last screen (`usePoll` `keep`). SOP exit kg accepts a comma. A reason field takes no line breaks. Tag upload outcomes show the reason text. New reason texts NO_VEHICLE_INSIDE, VISIT_NOT_OPEN, LANE_BUSY. Daftar Baru starts over when its face draft is gone (FACE_DRAFT_GONE).
+- Gate lane: a failed poll keeps the last screen (`usePoll` `keep`), but no action runs until a poll succeeds again (`stale`). SOP exit kg accepts a comma. A reason field takes no line breaks. Tag upload outcomes show the reason text. New reason texts NO_VEHICLE_INSIDE, VISIT_NOT_OPEN, LANE_BUSY. Daftar Baru starts over when its face draft is gone (FACE_DRAFT_GONE).
 
 **2. Tests**
 

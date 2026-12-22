@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useFaceCamera } from "@/components/face-camera";
-import { Notice, type NoticeText } from "@/components/notice";
+import { fail, Notice, type NoticeText } from "@/components/notice";
 import { Loading } from "@/components/perta-pas-mark";
 import { Shell } from "@/components/shell";
 import { VIEWS } from "@/components/views";
@@ -179,11 +179,20 @@ function LaneBody({
 }
 
 /** A gate action: the lane it answers is shown, a failure goes to the notice; a second tap while one runs is dropped (it would fail as already done). */
-function useRun(setNotice: (n: NoticeText) => void, setLane: (l: Lane) => void): Run {
+/** Runs one lane action at a time, and none while the last lane poll failed: the screen may show a truck that is no longer there. */ function useRun(
+  setNotice: (n: NoticeText) => void,
+  setLane: (l: Lane) => void,
+  stale: boolean,
+): Run {
   const { errorNotice } = useReasonText();
   const running = useRef(false);
+  const t = useTranslations("gate");
   return async (action) => {
     if (running.current) return false;
+    if (stale) {
+      setNotice(fail(t("stale")));
+      return false;
+    }
     running.current = true;
     setNotice(null);
     try {
@@ -212,9 +221,9 @@ export function GateView({
   const [notice, setNotice] = useState<NoticeText>(null);
   const { lanes, laneId, setLaneId, vehicles } = useLanes(setNotice, simulate, outOnly);
   const face = useFaceCamera(setNotice);
-  const [lane, setLane] = useLane(laneId);
+  const [lane, setLane, stale] = useLane(laneId);
   useFollowLanes(lanes, laneId, lane, choose);
-  const run = useRun(setNotice, setLane);
+  const run = useRun(setNotice, setLane, stale);
 
   function choose(id: string) {
     setNotice(null);

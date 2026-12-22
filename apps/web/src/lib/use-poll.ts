@@ -2,21 +2,30 @@
 
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
-/** `load` now and every `everyMs` while mounted (null: paused) and the page is visible (a hidden tab asks nothing; back in view it asks at once): the latest answer (null before it and after a failure) and a setter for one that came another way. */
+/** `load` now and every `everyMs` while mounted (null: paused) and the page is visible (a hidden tab asks nothing; back in view it asks at once): the latest answer (null before it and after a failure, unless `keep`), a setter for one that came another way, and whether the last poll failed. */
 export function usePoll<T>(
   load: (() => Promise<T>) | null,
   everyMs: number,
   keep = false, // a failed poll keeps the last answer: a WiFi blip must not unmount what the screen shows over it
-): [T | null, Dispatch<SetStateAction<T | null>>] {
+): [T | null, Dispatch<SetStateAction<T | null>>, boolean] {
   const [data, setData] = useState<T | null>(null);
+  const [stale, setStale] = useState(false); // the last poll failed: what is shown may be old
   useEffect(() => {
     if (!load) return;
     let active = true;
     const poll = (): void => {
       if (document.hidden) return;
       void load().then(
-        (value) => active && setData(value),
-        () => active && !keep && setData(null),
+        (value) => {
+          if (!active) return;
+          setData(value);
+          setStale(false);
+        },
+        () => {
+          if (!active) return;
+          setStale(true);
+          if (!keep) setData(null);
+        },
       );
     };
     poll();
@@ -28,5 +37,5 @@ export function usePoll<T>(
       document.removeEventListener("visibilitychange", poll);
     };
   }, [load, everyMs, keep]);
-  return [data, setData];
+  return [data, setData, stale];
 }

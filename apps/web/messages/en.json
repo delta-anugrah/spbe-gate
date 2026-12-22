@@ -1582,6 +1582,7 @@
     "liveSubtitle": "Lane {lane}",
     "outOnlySubtitle": "Lane {lane} · gate out test without gate in",
     "startOut": "Start gate out",
+    "stale": "Lost the connection to the PC, the screen may be old. Wait until it is back, then try again.",
     "startOutHint": "Press once the truck is at the exit antenna. A truck with no record of coming in is held \"No record of this vehicle coming in\": Allow with a reason to open the barrier. While in use, the gate in waits."
   },
   "gateVoice": {
