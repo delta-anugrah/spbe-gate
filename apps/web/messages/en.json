@@ -792,6 +792,7 @@
     "VEHICLE_COMPANY_MISMATCH": "The vehicle does not belong to this company",
     "DOCUMENT_TAKEN": "This document number already exists",
     "DOCUMENT_TAKEN_CLOUD": "{type} number {number} is already registered at {spbe_nama} (status {status, select, OPEN {Open} IN_USE {In use} CONSUMED {Done} CANCELLED {Cancelled} other {unknown}}). The document was not made.",
+    "DOCUMENT_INCOMPLETE_CLOUD": "{type} number {number} is in the cloud but not complete yet. Ask the SPBE Admin or MOR to complete it in BPT Auto (Dokumen SPA/LO, Ubah), then press Save again.",
     "DOCUMENT_NOT_FOUND": "Document not found",
     "DOCUMENT_IN_USE": "The document is in use by truck {plate} (in since {since}). Wait for the truck to leave.",
     "DOCUMENT_IN_USE_ANY": "The document is in use by a truck inside the SPBE. Wait for the truck to leave.",

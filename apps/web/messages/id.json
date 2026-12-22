@@ -792,6 +792,7 @@
     "VEHICLE_COMPANY_MISMATCH": "Kendaraan bukan milik perusahaan ini",
     "DOCUMENT_TAKEN": "Nomor dokumen ini sudah ada",
     "DOCUMENT_TAKEN_CLOUD": "Nomor {type} {number} sudah terdaftar di {spbe_nama} (status {status, select, OPEN {Terbuka} IN_USE {Sedang dipakai} CONSUMED {Selesai} CANCELLED {Dibatalkan} other {tidak diketahui}}). Dokumen tidak dibuat.",
+    "DOCUMENT_INCOMPLETE_CLOUD": "Nomor {type} {number} sudah ada di cloud tapi datanya belum lengkap. Minta Admin SPBE atau MOR melengkapinya di BPT Auto (Dokumen SPA/LO, tombol Ubah), lalu tekan Simpan lagi.",
     "DOCUMENT_NOT_FOUND": "Dokumen tidak ditemukan",
     "DOCUMENT_IN_USE": "Dokumen sedang dipakai truk {plate} (masuk {since}). Tunggu truknya keluar.",
     "DOCUMENT_IN_USE_ANY": "Dokumen sedang dipakai truk di dalam SPBE. Tunggu truknya keluar.",
