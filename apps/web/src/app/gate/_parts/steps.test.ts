@@ -13,7 +13,7 @@ import {
   notesMissing,
   stepOf,
   stepsOf,
-  tagPlate,
+  unreadTagPlate,
   toneOf,
 } from "./steps";
 
@@ -185,13 +185,13 @@ describe("dirClass", () => {
   });
 });
 
-describe("tagPlate", () => {
+describe("unreadTagPlate", () => {
   const vehicle = { id: "V1", plate: "B 1234 XY", type: "SKID_TANK" };
 
   it("shows the tag's vehicle plate only while the camera read none", () => {
-    expect(tagPlate({ plate: null, rfid_epc: "E1", vehicle })).toBe("B 1234 XY");
-    expect(tagPlate({ plate: "B 1234 XY", rfid_epc: "E1", vehicle })).toBeNull();
-    expect(tagPlate({ plate: null, rfid_epc: null, vehicle })).toBeNull();
-    expect(tagPlate({ plate: null, rfid_epc: "E1", vehicle: null })).toBeNull();
+    expect(unreadTagPlate({ plate: null, rfid_epc: "E1", vehicle })).toBe("B 1234 XY");
+    expect(unreadTagPlate({ plate: "B 1234 XY", rfid_epc: "E1", vehicle })).toBeNull();
+    expect(unreadTagPlate({ plate: null, rfid_epc: null, vehicle })).toBeNull();
+    expect(unreadTagPlate({ plate: null, rfid_epc: "E1", vehicle: null })).toBeNull();
   });
 });

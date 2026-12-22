@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · web · Plate shown from the tag when the camera read none (PR #160)
+
+**1. Result**
+
+- Gate page, Plat terbaca: with "Plat dari RFID" off, a lane whose tag named the vehicle but whose camera read no plate shows the tag's plate with "dari RFID" instead of "-" (`unreadTagPlate`, `apps/web/src/app/gate/_parts/steps.ts`). Display only: the edge snapshot, ID checks, `ANPR_MISS`, "Baca plat lagi" and the plate evidence photo are unchanged.
+- Docs: DEVELOPMENT.md (Plat dari RFID), FLOW-GATE.md (Baca plat lagi).
+
+**2. Tests**
+
+| Check                                        | Result         |
+| -------------------------------------------- | -------------- |
+| `pnpm exec vitest run apps/web/src/app/gate` | pass: 22 tests |
+| `make typecheck lint check-comments`         | pass           |
+
+**3. Needed from you**
+
+- [ ] After the release on pc-spbe-01: a truck with a known tag whose plate is not read shows its plate "dari RFID" on the Gate page.
+
+**4. Next**
+
+- Release with the next spbe-gate tag.
+
+**Decisions**
+
+- Done in the web, not the edge snapshot: filling the snapshot's `plate` would take the plate evidence photo before any read and tick the ID check's plate green.
+
 ## 2026-12-22 · dokumen · Nomor SPA/LO yang masih draf belum lengkap di cloud
 
 **1. Result**

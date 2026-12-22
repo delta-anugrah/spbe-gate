@@ -128,5 +128,7 @@ export const apdTickSent = (state: string, was: boolean, on: boolean): boolean =
 export const dirClass = (direction: string): string => (direction === "OUT" ? "dir-out" : "dir-in");
 
 /** The tag's vehicle plate while the camera read none, for display only: checks and evidence still see no plate. */
-export const tagPlate = (lane: Pick<Lane, "plate" | "rfid_epc" | "vehicle">): string | null =>
+export const unreadTagPlate = (
+  lane: Pick<Lane, "plate" | "rfid_epc" | "vehicle">,
+): string | null =>
   lane.plate === null && lane.rfid_epc !== null ? (lane.vehicle?.plate ?? null) : null;

@@ -11,7 +11,7 @@ import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
 
 import { useAmount } from "./amount";
-import { tagPlate } from "./steps";
+import { unreadTagPlate } from "./steps";
 
 const DASH = "–";
 
@@ -158,8 +158,8 @@ export function Details({ lane }: { lane: Lane }) {
     <dl className="kv-tiles">
       <VehicleRow lane={lane} />
       <Item label={t("plateRead")}>
-        {lane.plate ?? tagPlate(lane) ?? DASH}
-        {(lane.plate_source === "RFID" || (lane.plate === null && tagPlate(lane))) && (
+        {lane.plate ?? unreadTagPlate(lane) ?? DASH}
+        {(lane.plate_source === "RFID" || (lane.plate === null && unreadTagPlate(lane))) && (
           <small className="muted"> {t("plateFromRfid")}</small>
         )}
       </Item>
