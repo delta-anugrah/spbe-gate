@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · read area per plate camera (branch feat/anpr-read-area)
+
+**1. Result**
+
+- Perangkat > Kamera ANPR: **Atur area baca** under the live view; drag a box (or type left, top, width, height in %), **Simpan area**, or **Baca seluruh gambar** to clear it. The rest of the picture is dimmed.
+- `anpr_cameras.read_area` (migration 0029, fractions 0-1, null = whole picture), `PUT /api/anpr-cameras/{id}/read-area` (Developer, zod, audited `ANPR_CAMERA_READ_AREA`).
+- The edge's detector sees only that area on the lane read while IDENTIFYING, Baca plat lagi and the tab's test; boxes go back to whole-frame pixels, so OCR crops and evidence frames are unchanged. A bad stored area is logged once and the lane reads the whole picture.
+- Docs: docs/SPEC-EDGE.md §5, docs/SPEC-DATA.md (`anpr_cameras`), docs/STATUS.md, this entry.
+
+**2. Tests**
+
+| Check                                                   | Result                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| edge pytest, full suite                                 | 984 passed, 6 failed (bash deploy scripts, file modes: fail on dev too under Windows) |
+| `vitest run` (unit)                                     | 543 passed, 6 failed in packages/core (also fail on the main folder: laptop)          |
+| `vitest.int.config.ts` anpr-cameras (Postgres)          | pass: 6 passed                                                                        |
+| Headless Chrome on a built app: drag, type, save, clear | pass, no console errors; 422 for an area past the frame                               |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 after the update: draw IN-1's read area around where the plate stops, then time a read.
+
+**4. Next**
+
+- Non-Hikvision cameras (RTSP path, ONVIF snapshot) for the Tiandy.
+
 ## 2026-12-22 · web · Gate page follows the lane whose truck just arrived (branch feat/gate-tab-otomatis)
 
 **1. Result**

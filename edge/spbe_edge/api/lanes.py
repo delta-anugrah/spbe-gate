@@ -32,6 +32,7 @@ from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import LaneSnapshot
+from spbe_edge.vision.anpr.area import within
 from spbe_edge.vision.anpr.claude import build_claude_reader
 from spbe_edge.vision.anpr.pipeline import read_frame, read_plate
 from spbe_edge.vision.anpr.plate_rules import normalize
@@ -92,6 +93,7 @@ def start_lanes(svc: Services) -> None:
             svc.anpr_cameras.loaded,  # opens each lane's plate camera once the page's rows are in
             svc.anpr_cameras.snapshot_for,  # full-resolution pictures first, the stream if none
             build_claude_reader(svc.cfg.anpr.claude),
+            area_for=svc.anpr_cameras.area_for,
         )
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
@@ -314,6 +316,7 @@ async def reread_plate(lane_id: str, svc: Svc) -> LaneSnapshot:
     if svc.anpr is None:
         raise HTTPException(503, {"reason": "NO_ANPR_MODELS"})
     detector, ocr = svc.anpr
+    detector = within(detector, svc.anpr_cameras.area_for(lane.lane))
     camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane.lane))
     found = None
     try:

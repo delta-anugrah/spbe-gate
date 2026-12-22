@@ -354,6 +354,7 @@ class AnprCamera(Entity):
     channel: Mapped[int] = mapped_column(server_default=text("101"))
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
     recording: Mapped[bool] = mapped_column(server_default=text("true"))  # migration 0027
+    read_area: Mapped[dict[str, Any] | None]  # migration 0029, vision/anpr/area.py
     updated_by: Mapped[uuid.UUID | None]
 
 

@@ -14,6 +14,7 @@ from spbe_edge.db import models as m
 from spbe_edge.devices.anpr_cameras import AnprCameras, rtsp_url
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.secrets import device_key, seal_secret
+from spbe_edge.vision.anpr.area import ReadArea
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
 LANE_IN, LANE_OUT = CFG.lanes[0], CFG.lanes[1]
@@ -167,3 +168,25 @@ async def test_a_camera_without_a_password_is_read_off_the_stream(
     await cams.reload()
 
     assert cams.snapshot_for(LANE_IN) is None
+
+
+async def test_a_camera_s_read_area_reaches_its_lane_and_a_bad_one_reads_the_whole_picture(
+    db: Sessions, face_key: bytes
+) -> None:
+    row = await add_camera(db, face_key)
+    area = {"x": 0.25, "y": 0.5, "w": 0.5, "h": 0.4}
+    async with db() as s:
+        await s.execute(update(m.AnprCamera).where(m.AnprCamera.id == row).values(read_area=area))
+        await s.commit()
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+    assert cams.area_for(LANE_IN) == ReadArea(x=0.25, y=0.5, w=0.5, h=0.4)
+    assert cams.area_for(LANE_OUT) is None
+
+    async with db() as s:  # hand-edited past the frame: refused, the lane reads all of it
+        bad = {"x": 0.8, "y": 0, "w": 0.5, "h": 1}
+        await s.execute(update(m.AnprCamera).where(m.AnprCamera.id == row).values(read_area=bad))
+        await s.commit()
+    await cams.reload()
+    assert cams.area_for(LANE_IN) is None

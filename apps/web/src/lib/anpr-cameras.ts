@@ -18,7 +18,39 @@ export type AnprCamera = {
   channel: AnprChannel;
   enabled: boolean;
   has_password: boolean; // the edge holds it sealed; it is never sent back
+  read_area: ReadArea | null; // null: the plate read looks at the whole picture
 };
+
+/** The part of the picture the plate read looks at, as fractions of the frame (the edge's vision/anpr/area.py). */
+export type ReadArea = { x: number; y: number; w: number; h: number };
+export const READ_AREA_MIN = 0.05; // the edge's floor too: a sliver could never hold a plate
+const EDGE_SLACK = 1e-6;
+
+/** Whether the server and the edge take this area: inside the frame and not too thin. */
+export function validArea(a: ReadArea): boolean {
+  const inside = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
+  return (
+    [a.x, a.y, a.w, a.h].every(inside) &&
+    a.w >= READ_AREA_MIN &&
+    a.h >= READ_AREA_MIN &&
+    a.x + a.w <= 1 + EDGE_SLACK &&
+    a.y + a.h <= 1 + EDGE_SLACK
+  );
+}
+
+const STEP = 1000; // a tenth of a percent is finer than any finger
+const round = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * STEP) / STEP;
+
+/** The box dragged between two points (fractions of the picture, any order, clamped to it); null while too thin. */
+export function dragArea(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): ReadArea | null {
+  const [x0, x1] = [round(Math.min(a.x, b.x)), round(Math.max(a.x, b.x))];
+  const [y0, y1] = [round(Math.min(a.y, b.y)), round(Math.max(a.y, b.y))];
+  const area = { x: x0, y: y0, w: round(x1 - x0), h: round(y1 - y0) };
+  return validArea(area) ? area : null;
+}
 
 export type AnprCameraIn = Pick<
   AnprCamera,
@@ -39,6 +71,8 @@ export const anprCameras = {
   // passed on to the edge, which seals it: the web app never stores a camera password
   setPassword: (id: string, password: string) =>
     call<void>(`/anpr-cameras/${id}/password`, send("PUT", { password })),
+  setReadArea: (id: string, area: ReadArea | null) =>
+    call<void>(`/anpr-cameras/${id}/read-area`, send("PUT", { area })),
   live: () => call<CameraLive[]>("/anpr/cameras"),
 };
 

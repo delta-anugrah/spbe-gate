@@ -1735,7 +1735,22 @@
     "scanAt": "dicek {time}",
     "laneClaude": "Claude sedang membaca plat…",
     "laneClaudeRead": "Gate {lane} · Dibaca Claude: {plate}",
-    "laneLocalRead": "Gate {lane} · Dibaca lokal: {plate}"
+    "laneLocalRead": "Gate {lane} · Dibaca lokal: {plate}",
+    "readArea": "Area baca",
+    "readAreaAll": "Area baca: seluruh gambar.",
+    "readAreaSet": "Area baca: kiri {x}%, atas {y}%, lebar {w}%, tinggi {h}% dari gambar.",
+    "readAreaEdit": "Atur area baca",
+    "readAreaHint": "Tarik kotak di gambar ke tempat plat muncul saat truk berhenti di gate. Hanya bagian ini yang dibaca: jam kamera, tulisan badan truk dan papan di luarnya tidak ikut dibaca, dan baca plat lebih cepat. Edge memakainya dalam ±5 detik.",
+    "readAreaField": {
+      "x": "Kiri (%)",
+      "y": "Atas (%)",
+      "w": "Lebar (%)",
+      "h": "Tinggi (%)"
+    },
+    "readAreaSave": "Simpan area",
+    "readAreaClear": "Baca seluruh gambar",
+    "readAreaCancel": "Batal",
+    "readAreaSaved": "Area baca disimpan"
   },
   "sop": {
     "checklist": "Checklist SOP",

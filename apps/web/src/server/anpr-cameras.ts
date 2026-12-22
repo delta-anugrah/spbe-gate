@@ -9,6 +9,8 @@ import {
   type AnprCamera,
   type AnprCameraIn,
   type AnprSetup,
+  type ReadArea,
+  validArea,
 } from "../lib/anpr-cameras";
 import { nextCode } from "./codes";
 import { processUrl } from "./config";
@@ -38,7 +40,7 @@ export const cameraIn = z.object({
 
 const LIST = `
   SELECT c.id, c.code, c.name, c.lane_id, l.code AS lane_code, c.host, c.port, c.username,
-    c.channel, c.enabled, c.password_enc IS NOT NULL AS has_password
+    c.channel, c.enabled, c.password_enc IS NOT NULL AS has_password, c.read_area
   FROM anpr_cameras c JOIN lanes l ON l.id = c.lane_id
   WHERE c.deleted_at IS NULL AND ($1::uuid IS NULL OR c.id = $1)
   ORDER BY c.code`;
@@ -149,6 +151,31 @@ export async function setCameraRecording(
     const [row] = (await tx.query<{ code: string }>(sql, [id, recording, by])).rows;
     if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "ANPR_CAMERA_NOT_FOUND");
     await audit(tx, by, "ANPR_CAMERA_RECORDING", { code: row.code, recording });
+  });
+}
+
+const fraction = z.number().min(0).max(1);
+export const readAreaIn = z.strictObject({
+  area: z
+    .strictObject({ x: fraction, y: fraction, w: fraction, h: fraction })
+    .refine(validArea, "READ_AREA")
+    .nullable(),
+});
+
+/** The part of the picture the camera's plate read looks at (null: all of it); the edge takes it within ~5 s. */
+export async function setCameraReadArea(
+  pool: Pool,
+  by: string,
+  id: string,
+  area: ReadArea | null,
+): Promise<void> {
+  await inTx(pool, async (tx) => {
+    const sql = `UPDATE anpr_cameras SET read_area = $2::jsonb, updated_at = now(), updated_by = $3
+      WHERE id = $1 AND deleted_at IS NULL RETURNING code`;
+    const value = area === null ? null : JSON.stringify(area);
+    const [row] = (await tx.query<{ code: string }>(sql, [id, value, by])).rows;
+    if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "ANPR_CAMERA_NOT_FOUND");
+    await audit(tx, by, "ANPR_CAMERA_READ_AREA", { code: row.code, area });
   });
 }
 

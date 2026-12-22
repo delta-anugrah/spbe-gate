@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from urllib.parse import quote
 
 from cryptography.exceptions import InvalidTag
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.config import CameraConfig, LaneConfig
@@ -17,6 +18,7 @@ from spbe_edge.devices.camera import CameraRegistry, CaptureSource
 from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.secrets import device_key, open_secret
 from spbe_edge.devices.snapshot import SnapshotSource
+from spbe_edge.vision.anpr.area import ReadArea
 
 log = logging.getLogger(__name__)
 RELOAD_S = 5.0  # how soon a change saved on the page reaches the lanes
@@ -51,11 +53,17 @@ class AnprCameras:
         self._snaps: dict[str, tuple[tuple[str, str, str], SnapshotSource]] = {}
         # code -> host, port, username, password: the recording's streams, switched-on cameras only
         self._logins: dict[str, tuple[str, int, str, str | None]] = {}
+        self._areas: dict[str, ReadArea] = {}  # lane -> its camera's read area, when set
+        self._bad_areas: set[str] = set()  # codes already warned about, not every reload
         self.loaded = asyncio.Event()  # set by the first reload: for_lane follows the page now
 
     def for_lane(self, lane: LaneConfig) -> CameraConfig:
         found = self._by_lane.get(lane.id)
         return found[1] if found else lane.anpr_camera
+
+    def area_for(self, lane: LaneConfig) -> ReadArea | None:
+        """The part of the lane camera's picture the plate read looks at; None: all of it."""
+        return self._areas.get(lane.id)
 
     def snapshot_for(self, lane: LaneConfig) -> SnapshotSource | None:
         """The lane's still pictures for the plate read; None: read the stream (no page camera,
@@ -85,6 +93,7 @@ class AnprCameras:
         self._logins = {
             c.code: (c.host, c.port, c.username, self._password(c)) for _, c in rows if c.recording
         }
+        self._areas = {lane: area for lane, cam in rows if (area := self._area(cam)) is not None}
         await self._snapshots(rows)
         kept = {cfg.url for _, cfg, _ in wanted.values()}
         # swapped first: the plate read keeping a lane's camera open must not reopen a dropped one
@@ -153,6 +162,21 @@ class AnprCameras:
         password = self._password(cam)
         url = rtsp_url(cam.host, cam.port, cam.username, password, cam.channel)
         return cam.code, CameraConfig(url=url, driver="rtsp"), password is not None
+
+    def _area(self, cam: AnprCamera) -> ReadArea | None:
+        if cam.read_area is None:
+            return None
+        try:
+            return ReadArea.model_validate(cam.read_area)
+        except ValidationError:  # only a hand-edited row: the page saves none it would refuse
+            if cam.code not in self._bad_areas:
+                self._bad_areas.add(cam.code)
+                log.warning(
+                    "ANPR camera %s: read area %s is not valid, reading the whole picture",
+                    cam.code,
+                    cam.read_area,
+                )
+            return None
 
     def _password(self, cam: AnprCamera) -> str | None:
         if cam.password_enc is None:
