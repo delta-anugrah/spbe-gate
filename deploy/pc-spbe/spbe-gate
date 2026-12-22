@@ -22,6 +22,11 @@ Penggunaan: spbe-gate <perintah>
   palang <lajur> [sisi]    Tes buka palang, mis. spbe-gate palang IN-1 (sisi: 1, 2, keduanya)
   versi                    Versi spbe-gate dan agen-lokasi yang terpasang
   update <berkas.run>      Pasang versi baru dari berkas setup-pc-spbe-*.run (gate tutup sekitar 5 menit)
+  rekaman [status]         Rekam kamera plat: merekam atau tidak, file terbaru per kamera, ukuran, sisa disk
+  rekaman mulai            Mulai rekam kamera plat terus-menerus (juga setelah PC menyala ulang)
+  rekaman berhenti         Hentikan rekaman (menyala lagi bila PC di-update)
+                           Rekaman: /var/lib/spbe-gate/data/rekaman/<kamera>/, file per 10 menit (jam UTC),
+                           Full HD, maks 100 GB, file terlama dihapus otomatis
 TEKS
 }
 
@@ -112,6 +117,26 @@ palang() {
     --config "$1/config.yaml" --open "$3" ${4:+--which "$4"}' _ "$ETC" "$APP" "$lajur" "$sisi"
 }
 
+REKAMAN=/var/lib/spbe-gate/data/rekaman
+
+rekaman() {
+  case "${1:-status}" in
+    status)
+      if systemctl is-active --quiet spbe-rekam; then echo "Status: MEREKAM"; else echo "Status: tidak merekam"; fi
+      echo "File terbaru:"
+      # the folder belongs to spbegate, hence sudo
+      sudo find "$REKAMAN" -name '*.mp4' -printf '%TY-%Tm-%Td %TH:%TM  %8s  %P\n' 2>/dev/null \
+        | sort | tail -4 | awk '{printf "  %s %s  %.0f MB  %s\n", $1, $2, $3 / 1000000, $4}' | grep . || echo "  (belum ada)"
+      echo "Total rekaman: $(sudo du -sh "$REKAMAN" 2>/dev/null | cut -f1 || echo 0), disk kosong: $(df -h /var/lib/spbe-gate | awk 'NR==2 {print $4}')"
+      echo "Log terakhir:"
+      journalctl -u spbe-rekam -n 3 --no-pager -o cat 2>/dev/null | sed 's/^/  /' | grep . || echo "  (kosong)"
+      ;;
+    mulai) sudo systemctl enable --now spbe-rekam && sleep 3 && rekaman status ;;
+    berhenti) sudo systemctl disable --now spbe-rekam && echo "Rekaman berhenti." ;;
+    *) echo "Penggunaan: spbe-gate rekaman [status|mulai|berhenti]" >&2; return 2 ;;
+  esac
+}
+
 perintah="${1:-}"
 [ $# -gt 0 ] && shift
 case "$perintah" in
@@ -133,5 +158,6 @@ case "$perintah" in
   palang) palang "$@" ;;
   versi) versi ;;
   update) update "$@" ;;
+  rekaman) rekaman "$@" ;;
   *) echo "Perintah tidak dikenal: $perintah" >&2; bantuan >&2; exit 2 ;;
 esac
