@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · the plate camera's picture kept awake, the stream when it fails (branch fix/anpr-foto-siaga)
+
+**1. Result**
+
+- pc-spbe-01's IN-1 camera (DS-2CD1021G0-I) sometimes answered its first ISAPI picture after a quiet spell only after 10 s (a 500, then 0.3 s); the edge's 2 s timeout gave `ReadTimeout` (journal 2026-12-21 10:16 and 10:20).
+- `SnapshotSource.keep_warm()` fetches one picture when none came for `WARM_S` (60 s), from the Kamera ANPR reload loop.
+- A failed picture rests the camera `REST_S` (10 s): the stream is read meanwhile, without waiting the timeout again.
+- `PictureOrStream`: the local read and Claude's tries both fall back to the stream inside the same read; a failed picture no longer costs Claude a try.
+- `timeouts.identify_s` 6 to 10 s in the example and dev config (new installs; a PC's own config.yaml is not overwritten).
+- Camera settings changed by hand the same day (Abel's OK): OSD clock and name off, main stream VBR cap 4096 kbps, HLC on 50.
+- Docs: docs/SPEC-EDGE.md (identify_s, picture rest and keep-warm), docs/TODO.md T-91 and T-92, this entry.
+
+**2. Tests**
+
+| Check            | Result  |
+| ---------------- | ------- |
+| `make test-edge` | pass: 942 passed, 11 skipped |
+
+**3. Needed from you**
+
+- [ ] After the release: set `identify_s: 10` in pc-spbe-01's /etc/spbe-gate/config.yaml and restart spbe-edge (T-91).
+
+**4. Next**
+
+- T-92: a plate area per camera, read instead of the whole picture.
+
 ## 2026-12-22 · edge · the gate reads the plate in time on a Celeron (branch fix/anpr-cepat)
 
 **1. Result**

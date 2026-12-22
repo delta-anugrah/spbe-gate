@@ -275,6 +275,22 @@ async def test_claude_reads_the_plate_the_local_anpr_missed_and_it_is_published_
     assert reads.empty()
 
 
+async def test_claude_s_first_try_reads_the_stream_when_the_picture_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failed picture used to cost Claude a try (pc-spbe-01 IN-1, 2026-12-21): now the same try
+    sends the stream's frame."""
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback, broken = Bus(), FakeFallback("B 9123 KXA"), BrokenSnapshot()
+    service = AnprService(
+        FAST, LateDetector(), FakeOcr([("B 9123 KXA", 0.95)]), _still_camera(), bus,
+        FakeClock(T0), snapshot_for=lambda _ln: broken, fallback=fallback,
+    )  # fmt: skip
+
+    assert await _one_read(service, bus) == "B 9123 KXA"
+    assert fallback.calls == 1  # the first try, not a wasted one
+
+
 async def test_claude_tries_a_fresh_frame_after_a_no_plate_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

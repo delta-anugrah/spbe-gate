@@ -16,6 +16,7 @@ from spbe_edge.clock import Clock
 from spbe_edge.config import CameraConfig, LaneConfig, Settings
 from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.snapshot import PictureOrStream
 from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, AnprPending, AnprRead
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.claude import PlateFallback
@@ -108,21 +109,22 @@ class AnprService:
         cfg = self.cfg.anpr.model_copy(update={"vote_frames": 1})
         failed = False
         while True:
-            snap = self.snapshot_for(lane)
-            camera = snap or self.cameras.get(self.camera_for(lane))
             try:
-                r = await read_plate(camera, self.detector, self.ocr, cfg)
+                r = await read_plate(self._source(lane), self.detector, self.ocr, cfg)
             except Exception:  # a camera away: try again, logged once per pass
                 if not failed:
                     log.exception("plate read failed on lane %s", lane.id)
                 failed, r = True, None
-                if snap is not None:  # no picture: the stream still reads the plate
-                    stream = self.cameras.get(self.camera_for(lane))
-                    with contextlib.suppress(Exception):
-                        r = await read_plate(stream, self.detector, self.ocr, cfg)
             if r is not None:
                 return r
             await asyncio.sleep(RETRY_GAP_S)
+
+    def _source(self, lane: LaneConfig) -> FrameSource:
+        """The camera's full-resolution pictures, falling back to the stream per read (a failed or
+        resting picture); the stream alone for a lane without a picture camera."""
+        stream = self.cameras.get(self.camera_for(lane))
+        snap = self.snapshot_for(lane)
+        return stream if snap is None else PictureOrStream(snap, stream)
 
     def _ask_claude(
         self, lane: LaneConfig, attempt_id: uuid.UUID, reader: PlateFallback
@@ -146,8 +148,7 @@ class AnprService:
             if n > 1:
                 await asyncio.sleep(cfg.retry_gap_s)
             try:  # a missing frame or a failed call counts as a try
-                source = self.snapshot_for(lane) or self.cameras.get(self.camera_for(lane))
-                img, _ts = (await source.frames(1, 0))[0]
+                img, _ts = (await self._source(lane).frames(1, 0))[0]
                 got = await reader.read(img)
             except Exception as e:
                 log.info("claude try %d/%d on lane %s failed: %s", n, cfg.max_tries, lane.id,

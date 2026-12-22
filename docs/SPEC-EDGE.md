@@ -60,7 +60,7 @@ devices:
     # relay palang saja (tanpa loop): driver usb_hid, atau esp32_http dengan host/port ESP32 dan key_env (nama env var kuncinya); esp32_http dengan loop: loops: <jumlah loop di ESP32>, loop_input lajur = nomor loop 1..loops
 
 timeouts:
-  identify_s: 6
+  identify_s: 10
   face_s: 15
   checklist_s: 300
   passing_s: 60
@@ -578,7 +578,12 @@ class PlateOcr(Protocol):
   menutup stream yang alamatnya berubah; lajur tanpa kamera di tabel tetap memakai `anpr_camera` di config.
   Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`; tanpa ukuran kamera menjawab 640x360,
   HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel
-  yang punya password; bila foto gagal, bacaan yang sama jatuh ke stream RTSP. Tampilan langsung di tablet dan
+  yang punya password; bila foto gagal, bacaan yang sama jatuh ke stream RTSP (baca lokal dan percobaan Claude
+  sama-sama, `PictureOrStream`). Foto yang gagal membuat kamera itu "istirahat" `REST_S` (10 s): foto tidak
+  diminta dulu, langsung stream, karena DS-2CD1021G0 di pc-spbe-01 kadang menjawab foto pertama setelah lama
+  diam baru setelah 10 s (500) lalu 0,3 s (2026-12-21/22). Supaya foto truk bukan yang lambat itu, edge
+  meminta satu foto bila sudah `WARM_S` (60 s) tidak ada (`keep_warm`, ikut putaran muat ulang 5 s); log
+  WARNING `picture from <host> failed after <n> s (<sebab>)`. Tampilan langsung di tablet dan
   frame bukti tetap dari stream. Kamera tanpa password dan `anpr_camera` di config tetap membaca stream. Port
   HTTP kamera tetap 80 (jalan pintas, belum ada kolomnya).
   Di bawah tampilan langsung, tab itu menampilkan status deteksi tiap detik dari `GET /anpr/scan?source=`
