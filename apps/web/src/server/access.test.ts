@@ -111,6 +111,9 @@ describe("who may do what", () => {
       false,
     );
     expect(allowed("DEVELOPER", {}, "PUT", `/api/rfid-readers/${ID}`)).toBe(true);
+    const tools = ["relay", "beep", "network"].map((a) => `/api/rfid/readers/RFID-001/${a}`);
+    expect(tools.map((p) => allowed("DEVELOPER", {}, "POST", p))).toEqual([true, true, true]);
+    expect(tools.some((p) => allowed("SITE_SUPERVISOR", greedy, "POST", p))).toBe(false);
   });
 
   it("keeps the plate cameras and their passwords for a Developer", () => {

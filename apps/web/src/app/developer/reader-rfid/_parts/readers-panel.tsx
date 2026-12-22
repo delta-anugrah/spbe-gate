@@ -9,6 +9,7 @@ import { edge, type Vehicle } from "@/lib/api";
 import { type ReaderLive, type RfidReader, rfid, type RfidSetup, tagPlate } from "@/lib/rfid";
 import { useReasonText } from "@/lib/reasons";
 
+import { ElectronActions } from "./electron-actions";
 import { ReaderFormDialog } from "./reader-form";
 import { ReaderList } from "./reader-list";
 import { SimTag } from "./sim-tag";
@@ -18,36 +19,46 @@ interface LiveProps {
   live: { readers: ReaderLive[]; at: number } | null;
   vehicles: Vehicle[];
   onError: (e: unknown) => void;
+  onNotice: (text: NoticeText) => void;
+  onSaved: (reader: RfidReader) => Promise<void>;
 }
 
-/** What one reader reads now, to try it at the gate or the desk; a simulated one takes a typed tag. */
-function LiveTags({ readers, live, vehicles, onError }: LiveProps) {
-  const t = useTranslations("rfidReaders");
+/** A read tag's plate, "Belum terdaftar", or the plate marked blocked. */
+function usePlateOf(vehicles: Vehicle[]) {
   const tr = useTranslations("rfidReads");
-  const [code, setCode] = useState<string | null>(null);
-  const picked = readers.find((r) => r.code === code) ?? readers.at(0);
-  if (!picked) return null;
-  const now = live?.readers.find((r) => r.code === picked.code);
-  const plateOf = (epc: string) => {
+  return (epc: string) => {
     const p = tagPlate(vehicles, epc);
     if (!p) return tr("plateUnknown");
     return p.blocked ? tr("plateBlocked", { plate: p.plate }) : p.plate;
   };
+}
+
+/** What one reader reads now, to try it at the gate or the desk; a simulated one takes a typed tag, an Electron one has its tools. */
+function LiveTags({ readers, live, vehicles, onError, onNotice, onSaved }: LiveProps) {
+  const t = useTranslations("rfidReaders");
+  const plateOf = usePlateOf(vehicles);
+  const [code, setCode] = useState<string | null>(null);
+  const picked = readers.find((r) => r.code === code) ?? readers.at(0);
+  if (!picked) return null;
+  const now = live?.readers.find((r) => r.code === picked.code);
   return (
-    <RfidReads
-      title={t("liveTitle")}
-      reads={now?.reads ?? []}
-      now={live?.at ?? 0}
-      plateOf={plateOf}
-      tools={
-        <>
-          <ReaderPick readers={readers} code={picked.code} onCode={setCode} live={now} />
-          {picked.driver === "sim" && picked.enabled && (
-            <SimTag code={picked.code} onError={onError} />
-          )}
-        </>
-      }
-    />
+    <>
+      <RfidReads
+        title={t("liveTitle")}
+        reads={now?.reads ?? []}
+        now={live?.at ?? 0}
+        plateOf={plateOf}
+        tools={
+          <>
+            <ReaderPick readers={readers} code={picked.code} onCode={setCode} live={now} />
+            {picked.driver === "sim" && picked.enabled && (
+              <SimTag code={picked.code} onError={onError} />
+            )}
+          </>
+        }
+      />
+      <ElectronActions reader={picked} onNotice={onNotice} onSaved={onSaved} />
+    </>
   );
 }
 
@@ -86,7 +97,11 @@ export function ReadersPanel() {
         onAdd={() => setEditing("new")}
         onEdit={setEditing}
       />
-      <LiveTags readers={setup.readers} live={live} vehicles={vehicles} onError={onError} />
+      <LiveTags
+        {...{ live, vehicles, onError, onSaved: saved }}
+        readers={setup.readers}
+        onNotice={setNotice}
+      />
       {editing && (
         <ReaderFormDialog
           reader={editing === "new" ? null : editing}
