@@ -8,6 +8,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import yaml
 
 from spbe_edge.devices.base import Image
 from spbe_edge.vision.anpr.base import PlateBox
@@ -91,18 +92,24 @@ def _union(a: PlateBox, b: PlateBox) -> PlateBox:
     return PlateBox((x1, y1, x2 - x1, y2 - y1), min(a.conf, b.conf))
 
 
+def characters(folder: Path, meta: dict[str, str]) -> list[str]:
+    """The model metadata (RapidOCR export), else a dict.txt (paddle2onnx export of a fine-tuned
+    model), else the inference.yml PaddleOCR ships beside its ONNX models."""
+    if "character" in meta:
+        return meta["character"].splitlines()
+    if (listing := folder / "dict.txt").exists():
+        return listing.read_text(encoding="utf-8").splitlines()
+    spec = yaml.safe_load((folder / "inference.yml").read_text(encoding="utf-8"))
+    return [str(c) for c in spec["PostProcess"]["character_dict"]]
+
+
 class PpOcrRecognizer:
-    """CTC text recognizer. Its characters come from the model metadata (RapidOCR export) or a
-    dict.txt next to the model (paddle2onnx export of a fine-tuned plate model)."""
+    """CTC text recognizer; its characters come from `characters`."""
 
     def __init__(self, model: Path) -> None:
         self._session = session(model)
         self._input = self._session.get_inputs()[0].name
-        meta = self._session.get_modelmeta().custom_metadata_map
-        if "character" in meta:
-            chars = meta["character"].splitlines()
-        else:
-            chars = (model.parent / "dict.txt").read_text(encoding="utf-8").splitlines()
+        chars = characters(model.parent, self._session.get_modelmeta().custom_metadata_map)
         self._chars = ["", *chars, " "]  # 0 = CTC blank; PaddleOCR appends the space
         classes = self._session.get_outputs()[0].shape[-1]
         if isinstance(classes, int) and classes != len(self._chars):

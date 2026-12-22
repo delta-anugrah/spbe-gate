@@ -253,7 +253,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (dikonfirmasi 2 dari 3 frame).
 - Bawah: tabel plat terbaca sejak halaman dibuka (jam, plat, conf, teks OCR, data kendaraan). Edge hanya
   menyimpan bacaan terakhir, jadi tabel mulai kosong lagi setiap halaman dimuat.
-- Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv3 (onnxruntime) + aturan plat Indonesia.
+- Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv6 small (onnxruntime) + aturan plat Indonesia.
   Detektor plat khusus (YOLOX) dipakai otomatis begitu edge/models/plate_det.onnx ada.
 
 ### Skid tank (/skid-tank/) dan Truk agen (/truk-agen/)

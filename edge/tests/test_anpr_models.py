@@ -13,7 +13,7 @@ from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.engine import PPOCR_DET, load_anpr
 from spbe_edge.vision.anpr.pipeline import read_plate
 from spbe_edge.vision.anpr.plate_rules import normalize
-from spbe_edge.vision.anpr.ppocr import merge_lines, widen
+from spbe_edge.vision.anpr.ppocr import characters, merge_lines, widen
 from spbe_edge.vision.anpr.yolox import decode
 from spbe_edge.vision.face.base import Image
 
@@ -53,6 +53,17 @@ async def test_read_plate_votes_over_real_model_readings() -> None:
     r = await read_plate(ListSource([synthetic_plate()] * 5), detector, ocr, CFG)
 
     assert r is not None and (r.plate, r.votes) == ("B 9123 KXA", 5)
+
+
+def test_characters_prefer_metadata_then_dict_txt_then_inference_yml(tmp_path: Path) -> None:
+    (tmp_path / "inference.yml").write_text(
+        "PostProcess:\n  character_dict: ['0', '1', A]\n", encoding="utf-8"
+    )
+    assert characters(tmp_path, {}) == ["0", "1", "A"]
+
+    (tmp_path / "dict.txt").write_text("B\nC\n", encoding="utf-8")
+    assert characters(tmp_path, {}) == ["B", "C"]
+    assert characters(tmp_path, {"character": "X\nY"}) == ["X", "Y"]
 
 
 def test_merge_lines_joins_word_boxes_that_share_a_line() -> None:
