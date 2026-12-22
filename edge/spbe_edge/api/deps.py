@@ -47,6 +47,7 @@ class Services:
     anpr: tuple[PlateDetector, PlateOcr] | None = None  # None until `make models` fetched OCR
     plates: PlateCaptures = field(default_factory=PlateCaptures)  # last plate picture per source
     plate_reader: AnprService | None = None  # the lanes' plate read, once started (and models)
+    rereading: set[str] = field(default_factory=set)  # lanes with a "Baca plat lagi" running
     face_drafts: FaceDrafts = field(default_factory=FaceDrafts)  # faces of crews not saved yet
     captures: dict[str, Progress] = field(default_factory=dict)  # guided enrollments, by lane
     seen: dict[str, tuple[float, FaceSeen]] = field(default_factory=dict)  # open previews, by lane

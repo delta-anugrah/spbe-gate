@@ -315,7 +315,13 @@ async def reread_plate(lane_id: str, svc: Svc) -> LaneSnapshot:
         raise HTTPException(409, {"reason": "NOT_REREADING"})
     if svc.plate_reader is None:
         raise HTTPException(503, {"reason": "NO_ANPR_MODELS"})
-    got = await svc.plate_reader.read_once(lane.lane, lane.attempt_id or uuid.uuid4())
+    if lane_id in svc.rereading:  # one at a time per lane: each read can spend Claude calls
+        raise HTTPException(409, {"reason": "REREAD_BUSY"})
+    svc.rereading.add(lane_id)
+    try:
+        got = await svc.plate_reader.read_once(lane.lane, lane.attempt_id or uuid.uuid4())
+    finally:
+        svc.rereading.discard(lane_id)
     found = normalize(got[0]) if got else None
     if found is None:
         await _answer(lane, lane.plate_missed())

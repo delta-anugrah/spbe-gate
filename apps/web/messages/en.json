@@ -781,6 +781,7 @@
     "NOTES_REQUIRED": "Some checks failed: write a note before the barrier opens",
     "NOT_A_FACE_HOLD": "Face ID can only be scanned again after the face failed",
     "NOT_REREADING": "The plate can only be read again while it is missing or the vehicle is unknown",
+    "REREAD_BUSY": "The plate is already being read again, please wait",
     "NO_PLATE_READ": "The plate camera still read no plate. Try again or type the plate.",
     "MAINTENANCE": "Updating, please wait a moment",
     "UPDATER_MISSING": "The app updater is not installed on this PC yet. Contact the Perta Solusi Energi team.",

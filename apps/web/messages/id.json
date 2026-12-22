@@ -781,6 +781,7 @@
     "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
     "NOT_A_FACE_HOLD": "Face ID hanya bisa di-scan ulang setelah wajah gagal",
     "NOT_REREADING": "Plat hanya bisa dibaca ulang saat plat belum terbaca atau kendaraan belum dikenali",
+    "REREAD_BUSY": "Plat sedang dibaca ulang, tunggu sebentar",
     "NO_PLATE_READ": "Kamera plat tetap tidak membaca plat. Coba lagi atau ketik platnya.",
     "MAINTENANCE": "Sedang pembaruan, tunggu sebentar",
     "UPDATER_MISSING": "Pembaru aplikasi belum terpasang di PC ini. Hubungi Tim Perta Solusi Energi.",
