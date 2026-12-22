@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import (
     ARRAY,
+    REAL,
     BigInteger,
     CheckConstraint,
     DateTime,
@@ -316,10 +317,11 @@ class AudioOutput(Base):
 
 
 class RfidReader(Entity):
-    """A reader set on the Reader RFID page (migration 0010); the edge connects the enabled ones."""
+    """A reader set on the Reader RFID page (migration 0010); the edge connects the enabled ones.
+    power_dbm .. strength_window_s (migration 0035) are electron_tcp's settings."""
 
     __tablename__ = "rfid_readers"
-    __table_args__ = (one_of("driver", "uhf_tcp", "sim"),)
+    __table_args__ = (one_of("driver", "uhf_tcp", "electron_tcp", "sim"),)
 
     code: Mapped[str]
     name: Mapped[str]
@@ -327,6 +329,12 @@ class RfidReader(Entity):
     host: Mapped[str]
     port: Mapped[int]
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    power_dbm: Mapped[int] = mapped_column(SmallInteger, server_default=text("30"))
+    beep: Mapped[bool] = mapped_column(server_default=text("true"))
+    freq_min_ch: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    freq_max_ch: Mapped[int] = mapped_column(SmallInteger, server_default=text("11"))
+    scan_time: Mapped[int] = mapped_column(SmallInteger, server_default=text("3"))  # x100 ms
+    strength_window_s: Mapped[float] = mapped_column(REAL, server_default=text("2.0"))
     updated_by: Mapped[uuid.UUID | None]
 
 

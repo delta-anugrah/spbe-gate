@@ -112,3 +112,22 @@ async def test_a_disabled_or_moved_reader_stops_or_starts_again(db: Sessions) ->
     assert moved is not first
     assert readers.sim("RFID-001") is None and readers.status() == []
     await readers.stop()
+
+
+async def test_a_changed_reader_setting_restarts_it(db: Sessions) -> None:
+    reader = await _reader(db)
+    readers = RfidReaders(db, Bus(), FakeClock(T0))
+    await readers.reload()
+    first = _sim(readers)
+
+    async with db() as s:
+        await s.execute(
+            update(m.RfidReader).where(m.RfidReader.id == reader.id).values(power_dbm=20)
+        )
+        await s.commit()
+    await readers.reload()
+    running = readers.running("RFID-001")
+
+    assert _sim(readers) is not first
+    assert running is not None and running[0].power_dbm == 20
+    await readers.stop()

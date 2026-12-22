@@ -44,6 +44,13 @@ class ReaderSetup:
     host: str
     port: int
     antennas: tuple[AntennaSetup, ...]
+    # electron_tcp's settings (migration 0035); the other drivers ignore them
+    power_dbm: int = 30
+    beep: bool = True
+    freq_min_ch: int = 0
+    freq_max_ch: int = 11
+    scan_time: int = 3  # x100 ms
+    strength_window_s: float = 2.0
 
 
 async def rfid_setup(s: AsyncSession) -> list[ReaderSetup]:
@@ -60,7 +67,19 @@ async def rfid_setup(s: AsyncSession) -> list[ReaderSetup]:
     for reader_id, antenna, lane, min_rssi in rows:
         antennas.setdefault(reader_id, []).append(AntennaSetup(antenna, lane, min_rssi))
     return [
-        ReaderSetup(r.code, r.driver, r.host, r.port, tuple(antennas.get(r.id, [])))
+        ReaderSetup(
+            r.code,
+            r.driver,
+            r.host,
+            r.port,
+            tuple(antennas.get(r.id, [])),
+            r.power_dbm,
+            r.beep,
+            r.freq_min_ch,
+            r.freq_max_ch,
+            r.scan_time,
+            r.strength_window_s,
+        )
         for r in readers
     ]
 
