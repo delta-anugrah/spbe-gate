@@ -355,6 +355,7 @@ class AnprCamera(Entity):
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
     recording: Mapped[bool] = mapped_column(server_default=text("true"))  # migration 0027
     read_area: Mapped[dict[str, Any] | None]  # migration 0029, vision/anpr/area.py
+    brand: Mapped[str] = mapped_column(server_default=text("'hikvision'"))  # migration 0030
     updated_by: Mapped[uuid.UUID | None]
 
 

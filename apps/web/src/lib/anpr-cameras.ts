@@ -2,9 +2,12 @@
 
 import { call, send } from "./call";
 
-const CHANNEL = { main: 101, sub: 102 } as const; // Hikvision
+const CHANNEL = { main: 101, sub: 102 } as const; // Hikvision's numbers, kept for every brand
 export const ANPR_CHANNELS = [CHANNEL.main, CHANNEL.sub] as const;
 export type AnprChannel = (typeof ANPR_CHANNELS)[number];
+// the edge builds each brand's RTSP and picture address (edge/spbe_edge/devices/anpr_cameras.py)
+export const ANPR_BRANDS = ["hikvision", "dahua"] as const;
+export type AnprBrand = (typeof ANPR_BRANDS)[number];
 
 export type AnprCamera = {
   id: string;
@@ -16,6 +19,7 @@ export type AnprCamera = {
   port: number;
   username: string;
   channel: AnprChannel;
+  brand: AnprBrand;
   enabled: boolean;
   has_password: boolean; // the edge holds it sealed; it is never sent back
   read_area: ReadArea | null; // null: the plate read looks at the whole picture
@@ -54,7 +58,7 @@ export function dragArea(
 
 export type AnprCameraIn = Pick<
   AnprCamera,
-  "name" | "lane_id" | "host" | "port" | "username" | "channel" | "enabled"
+  "name" | "lane_id" | "host" | "port" | "username" | "channel" | "brand" | "enabled"
 >;
 
 export type AnprSetup = { cameras: AnprCamera[]; lanes: { id: string; code: string }[] };
@@ -104,9 +108,9 @@ export function cameraInput(
     LOGIN.test(username) &&
     form.password.length <= LIMITS.passwordMax;
   if (!ok) return null;
-  const { lane_id, channel, enabled } = form;
+  const { lane_id, channel, brand, enabled } = form;
   return {
-    camera: { name, lane_id, host, port, username, channel, enabled },
+    camera: { name, lane_id, host, port, username, channel, brand, enabled },
     password: form.password === "" ? null : form.password,
   };
 }

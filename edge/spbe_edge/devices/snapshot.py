@@ -1,6 +1,6 @@
-"""A Hikvision camera's still picture over ISAPI, for the plate read: a full-resolution JPEG has
-none of the smearing a compressed RTSP frame shows on a moving truck or a lost packet. The live view
-keeps the RTSP stream; this source only answers frames()."""
+"""A camera's still picture over HTTP (Hikvision ISAPI, Dahua CGI), for the plate read: a
+full-resolution JPEG has none of the smearing a compressed RTSP frame shows on a moving truck or a
+lost packet. The live view keeps the RTSP stream; this source only answers frames()."""
 
 import asyncio
 import contextlib
@@ -28,9 +28,15 @@ HTTP_PORT = 80
 SIZE = "videoResolutionWidth=1920&videoResolutionHeight=1080"
 
 
-def snapshot_url(host: str, channel: int = 101) -> str:
-    """The main stream's picture (channel 101) at full size, whatever stream the live view uses."""
-    return f"http://{host}:{HTTP_PORT}/ISAPI/Streaming/channels/{channel}/picture?{SIZE}"
+PICTURE = {
+    "hikvision": f"/ISAPI/Streaming/channels/101/picture?{SIZE}",
+    "dahua": "/cgi-bin/snapshot.cgi?channel=1",  # the main stream's size (2560x1440 on HFW1431S1)
+}
+
+
+def snapshot_url(host: str, brand: str = "hikvision") -> str:
+    """The main stream's picture at full size, whatever stream the live view uses."""
+    return f"http://{host}:{HTTP_PORT}{PICTURE[brand]}"
 
 
 class SnapshotSource:
@@ -44,9 +50,10 @@ class SnapshotSource:
         password: str,
         client: httpx.AsyncClient | None = None,
         now: Callable[[], float] = time.monotonic,
+        brand: str = "hikvision",
     ) -> None:
         self.host = host
-        self.url = snapshot_url(host)
+        self.url = snapshot_url(host, brand)
         self._auth = httpx.DigestAuth(username, password)
         self._client = client
         self._now = now

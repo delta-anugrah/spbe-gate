@@ -42,10 +42,20 @@ async def add_camera(db: Sessions, key: bytes, password: str | None = "rahasia@1
 
 
 def test_the_rtsp_address_quotes_the_login() -> None:
-    url = rtsp_url("10.0.0.5", 554, "admin", "p@ss:w/rd", 102)
+    url = rtsp_url("10.0.0.5", 554, "admin", "p@ss:w/rd", 102, "hikvision")
 
     assert url == "rtsp://admin:p%40ss%3Aw%2Frd@10.0.0.5:554/Streaming/Channels/102"
-    assert rtsp_url("10.0.0.5", 554, "admin", None, 101).startswith("rtsp://admin@10.0.0.5:554/")
+    assert rtsp_url("10.0.0.5", 554, "admin", None, 101, "hikvision").startswith(
+        "rtsp://admin@10.0.0.5:554/"
+    )
+
+
+def test_a_dahua_stream_is_its_realmonitor_subtype() -> None:
+    main = rtsp_url("192.168.1.108", 554, "admin", "pw", 101, "dahua")
+    sub = rtsp_url("192.168.1.108", 554, "admin", "pw", 102, "dahua")
+
+    assert main == "rtsp://admin:pw@192.168.1.108:554/cam/realmonitor?channel=1&subtype=0"
+    assert sub.endswith("/cam/realmonitor?channel=1&subtype=1")
 
 
 async def test_a_lane_with_a_camera_uses_it_the_others_keep_the_config(
@@ -65,6 +75,25 @@ async def test_a_lane_with_a_camera_uses_it_the_others_keep_the_config(
     assert cams.stream_urls(102) == {
         "ANPR-001": "rtsp://admin:rahasia%401@192.168.1.64:554/Streaming/Channels/102"
     }  # the recording's stream, whatever channel the plate read uses
+
+
+async def test_a_dahua_camera_gets_its_brand_s_stream_and_picture(
+    db: Sessions, face_key: bytes
+) -> None:
+    row = await add_camera(db, face_key)
+    async with db() as s:
+        assert await s.scalar(select(m.AnprCamera.brand)) == "hikvision"  # the column's default
+        await s.execute(update(m.AnprCamera).where(m.AnprCamera.id == row).values(brand="dahua"))
+        await s.commit()
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+
+    assert cams.for_lane(LANE_IN).url.endswith("/cam/realmonitor?channel=1&subtype=0")
+    assert cams.stream_urls(102)["ANPR-001"].endswith("/cam/realmonitor?channel=1&subtype=1")
+    snap = cams.snapshot_for(LANE_IN)
+    assert snap is not None
+    assert snap.url == "http://192.168.1.64:80/cgi-bin/snapshot.cgi?channel=1"
 
 
 async def test_a_camera_switched_off_for_recording_still_reads_plates(
