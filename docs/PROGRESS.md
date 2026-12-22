@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · deploy · `spbe-gate rekaman` for the plate cameras' recording (branch feat/cli-rekaman)
+
+**1. Result**
+
+- `deploy/pc-spbe/spbe-gate rekaman [status|mulai|berhenti]`: status shows whether `spbe-rekam` records, the 4 newest MP4s, the folder's size and free disk, the last log lines; `mulai`/`berhenti` enable or disable the unit (an update enables it again). It replaces the hand-made `~/bin/rekam-plat` on pc-spbe-01, which records IN-1 a second time when both run.
+- `deploy/pc-spbe/cek.sh`: the "rekaman" line says `maks 100G` (PR #142 raised the cap but missed this text).
+- Docs: this entry; `deploy/pc-spbe/README.md` (command table).
+
+**2. Tests**
+
+| Check                                                               | Result                                                                      |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pytest tests/test_spbe_gate_cli.py` (edge)                         | pass: 10                                                                    |
+| `spbe-gate rekaman status` on pc-spbe-01 (script sent on SSH stdin) | "tidak merekam", no files, 208G free: right, `spbe-rekam` not installed yet |
+| `mulai` / `berhenti` on a PC                                        | not run: needs a release with `spbe-rekam`                                  |
+
+**3. Needed from you**
+
+- [ ] After the release on pc-spbe-01: `spbe-gate rekaman`, then remove `~/bin/rekam-plat` and its lines in `~/bin/shortcut`.
+
+**4. Next**
+
+- A Developer page to list and download recordings.
+
 ## 2026-12-22 · edge · the plate camera's picture kept awake, the stream when it fails (branch fix/anpr-foto-siaga)
 
 **1. Result**

@@ -136,7 +136,7 @@ PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
 if [ ! -f /etc/systemd/system/spbe-rekam.service ]; then
   baris INFO "rekaman" "tidak dipasang"
 elif systemctl is-active --quiet spbe-rekam; then
-  baris OK "rekaman" "aktif, $(du -sh /var/lib/spbe-gate/data/rekaman 2>/dev/null | cut -f1 || echo 0) dari maks 50G"
+  baris OK "rekaman" "aktif, $(du -sh /var/lib/spbe-gate/data/rekaman 2>/dev/null | cut -f1 || echo 0) dari maks 100G"
 else
   baris GAGAL "rekaman" "mati (journalctl -u spbe-rekam -n 20)"
 fi
