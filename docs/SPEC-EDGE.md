@@ -266,10 +266,19 @@ IDENTIFYING  kumpulkan RFID (EPC, RSSI terbaik) + voting plat ANPR
   resolve (saat timer habis, ATAU segera jika RFID & plat sudah cocok):
     rfid→V  & plate→V          → DOC_CHECK
     rfid→V  & plate kosong     → DOC_CHECK  + flag ANPR_MISS
+                                 (plate_from_rfid hidup, migrasi 0027: lihat "Plat dari RFID" di bawah)
     rfid kosong & plate→V      → HOLD(RFID_MISSING)
     rfid→V1 & plate→V2 (beda)  → HOLD(PLATE_RFID_MISMATCH)
     tidak dikenal              → HOLD(VEHICLE_UNKNOWN)
     loop clear sebelum resolve → IDLE (kendaraan mundur)
+
+Plat dari RFID (`gate_settings` `plate_from_rfid`, Setelan Gate, mati bawaan; spec bpt 2026-12-22-daftar-tablet
+goal 7): bila hidup dan lajur dikenali dari tag saja, `ANPR_MISS` tetap disimpan di flag kunjungan dan event log
+(audit), tetapi snapshot lajur memberi `plate` = plat kendaraan tag itu dengan `plate_source` `"RFID"`, `flags`
+tanpa `ANPR_MISS`, `plate_reread` dan `plate_claude` false (tidak ada "Baca plat lagi"); checklist tidak menandai
+baris plat sebagai override (`checklist.rows`), dan klip identitasnya hanya `rfid_valid` (tanpa `plat_tidak_terbaca`).
+Foto bukti tetap foto CCTV gate (`foto_masuk`), tanpa capture tambahan. Tablet menampilkan plat itu biasa dengan
+catatan kecil "dari RFID" dan tanpa foto plat. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
 
 DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRUCK
   KIR lewat tanggal → HOLD(KIR_EXPIRED), hanya bila kir_check hidup (bisa diizinkan)
@@ -455,6 +464,7 @@ State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller meny
 | Bacaan plat pertama attempt dari ANPR atau foto truk (lajur IN, `voice_plate_spell`)   | `eja_*` per karakter, `eja_jeda` di antara kelompok (lihat bawah)                                  |
 | Tag dan plat cocok                                                                     | `rfid_valid`, `plat_valid`                                                                         |
 | Tag saja (`ANPR_MISS`)                                                                 | `rfid_valid`, `plat_tidak_terbaca`; plat terbaca tapi tidak terdaftar: `plat_tidak_terdaftar`      |
+| Tag saja dengan `plate_from_rfid` hidup (plat tidak terbaca sama sekali)               | `rfid_valid` saja                                                                                  |
 | Plat saja (`RFID_MISSING`, HOLD atau flag)                                             | `rfid_tidak_valid`, `plat_valid`                                                                   |
 | Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                    | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                           |
 | Tidak dikenal (`VEHICLE_UNKNOWN`)                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)                    |
