@@ -29,7 +29,7 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
-## 2026-12-22 · edge, web · Barrier goes back up on a loop, Palang Darurat without a reason (branch feat/palang-darurat-2, v0.1.32 unreleased)
+## 2026-12-22 · edge, web · Barrier goes back up on a loop, Palang Darurat without a reason (branch feat/palang-darurat-2, v0.1.33 tagged (draft))
 
 **1. Result**
 
@@ -48,7 +48,7 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] On pc-spbe-01 after v0.1.32: lower the barrier with a truck rolling onto the loop and check it goes back up (ESP32 loop push on, else up to 5 s).
+- [ ] On pc-spbe-01 after v0.1.33: lower the barrier with a truck rolling onto the loop and check it goes back up (ESP32 loop push on, else up to 5 s).
 
 **4. Next**
 
