@@ -6,7 +6,7 @@ import { useState } from "react";
 import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
-import { ReaderPick } from "@/components/rfid-reads";
+import { ReaderPick, StrengthBadge } from "@/components/rfid-reads";
 import { ActiveTags, SidePick } from "@/components/tag-side";
 import { edge, type Vehicle } from "@/lib/api";
 import { activeTags, onlySide, secondsAgo, type TagSide } from "@/lib/rfid";
@@ -49,11 +49,8 @@ function TagPicks({ desk, picked, onPick }: TagPicksProps) {
                 <span>
                   <span className="epc">{r.epc}</span>
                   <small>
-                    {reads("line", {
-                      antenna: r.antenna,
-                      rssi: r.rssi,
-                      s: secondsAgo(r.last, desk.now),
-                    })}
+                    {reads("line", { antenna: r.antenna, s: secondsAgo(r.last, desk.now) })}{" "}
+                    <StrengthBadge strength={r.strength} rssi={r.rssi} />
                   </small>
                 </span>
                 <button type="button" aria-pressed={on} onClick={() => onPick(r.epc)}>

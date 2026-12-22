@@ -17,6 +17,8 @@ export type Detected = {
   antenna: number;
   lane: string | null; // IN-1, OUT-1; null: a desk antenna
   owner: Vehicle | undefined;
+  strength: number; // 0..100
+  rssi: number | null;
 };
 
 /** Every tag the enabled readers read now, once per EPC (the strongest read wins), with its place and owner. */
@@ -25,13 +27,13 @@ export function detected(
   readers: RfidReader[],
   vehicles: Vehicle[],
 ): Detected[] {
-  const best = new Map<string, Detected & { rssi: number }>();
+  const best = new Map<string, Detected>();
   for (const r of live) {
     const set = readers.find((x) => x.code === r.code && x.enabled);
     if (!set) continue;
     for (const read of r.reads) {
       const seen = best.get(read.epc);
-      if (seen && seen.rssi >= read.rssi) continue;
+      if (seen && seen.strength >= read.strength) continue;
       const lane = set.antennas.find((a) => a.antenna === read.antenna)?.lane_code ?? null;
       best.set(read.epc, {
         epc: read.epc,
@@ -40,11 +42,12 @@ export function detected(
         antenna: read.antenna,
         lane,
         owner: ownerOf(vehicles, read.epc),
+        strength: read.strength,
         rssi: read.rssi,
       });
     }
   }
-  return [...best.values()].map(({ rssi, ...d }) => (void rssi, d));
+  return [...best.values()];
 }
 
 /** The tags that came in after standby started: not seen then (`before`), not set aside with Batal (`skipped`). */

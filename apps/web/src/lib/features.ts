@@ -213,8 +213,12 @@ export const FEATURES: readonly Feature[] = [
     code: "reader-rfid",
     menu: PERANGKAT,
     pages: [PERANGKAT],
-    read: [RFID_READERS, RFID_LIVE],
-    write: [/^\/api\/rfid-readers(\/[^/]+)?$/, /^\/api\/rfid\/readers\/[^/]+\/sim$/],
+    // an Electron reader's network as it reports it, and its relays, beep and network change (edge)
+    read: [RFID_READERS, RFID_LIVE, /^\/api\/rfid\/readers\/[^/]+\/network$/],
+    write: [
+      /^\/api\/rfid-readers(\/[^/]+)?$/,
+      /^\/api\/rfid\/readers\/[^/]+\/(?:sim|relay|beep|network)$/,
+    ],
     developerOnly: true,
   },
   {

@@ -1678,6 +1678,7 @@
     "driver": "Driver",
     "drivers": {
       "uhf_tcp": "UHF TCP (gate reader)",
+      "electron_tcp": "Electron (TCP)",
       "sim": "Simulated (no device)"
     },
     "host": "IP address",
@@ -1717,7 +1718,52 @@
     "reader": "Reader",
     "simTitle": "Test tag (simulated reader)",
     "simEpc": "Tag EPC",
-    "simSend": "Hold tag up"
+    "simSend": "Hold tag up",
+    "firmware": "Firmware {v}",
+    "powerNow": "power {dbm} dBm",
+    "electron": {
+      "title": "Electron reader settings",
+      "power": "Power (dBm)",
+      "beep": "Beep when a tag is read",
+      "freqMin": "Lowest frequency",
+      "freqMax": "Highest frequency",
+      "mhz": "{mhz} MHz",
+      "fixed": "One fixed frequency.",
+      "hopping": "The frequency hops between the two.",
+      "freqReversed": "The lowest frequency is above the highest.",
+      "scan": "Scan time (seconds, 0.3 to 25.5)",
+      "window": "Strength window (seconds, 0.5 to 10)",
+      "hint": "Sent to the reader every time the edge connects. A tag's strength (%) counts the reads over the strength window.",
+      "toolsTitle": "Reader {code} tools",
+      "relay": "Relay {n}: {state}",
+      "relayOn": "On",
+      "relayOff": "Released",
+      "relayDone": "Relay {n} {state}",
+      "relayHint": "The relay state is not stored: a reader that restarts releases both relays.",
+      "beepTest": "Test beep",
+      "beepDone": "The reader beeped",
+      "netLoad": "Read network",
+      "netRead": "Reader network read",
+      "netEdit": "Change network",
+      "netNow": "IP {ip} · netmask {netmask} · gateway {gateway} · port {port} · {dhcp} · MAC {mac}",
+      "dhcpOn": "DHCP on",
+      "dhcpOff": "Fixed IP",
+      "netTitle": "Change network of {code}",
+      "netWarning": "Careful: a wrong IP takes the reader off the network, and it must be set again on site. Use an IP on the same device network as the PC.",
+      "netSure": "I checked: this IP, netmask, gateway and port are right",
+      "netSave": "Send to the reader",
+      "net": {
+        "ip": "New IP",
+        "netmask": "Netmask",
+        "gateway": "Gateway",
+        "port": "Port"
+      },
+      "fail": {
+        "notFound": "The edge does not know this reader. Wait a few seconds and try again.",
+        "notElectron": "This works only on an Electron reader.",
+        "offline": "The reader is not connected or does not answer. Check its cable and address."
+      }
+    }
   },
   "rfidTags": {
     "title": "RFID tags",
@@ -1786,11 +1832,16 @@
     "plateUnknown": "Not registered",
     "plateBlocked": "{plate} (blocked)",
     "antenna": "Antenna",
-    "rssi": "RSSI",
+    "strength": "Strength",
+    "level": {
+      "weak": "Weak",
+      "medium": "Medium",
+      "strong": "Strong"
+    },
     "count": "Count",
     "last": "Last",
     "ago": "{s} s ago",
-    "line": "Antenna {antenna} · {rssi} dBm · {s} s ago",
+    "line": "Antenna {antenna} · {s} s ago ·",
     "empty": "No tag read in the last 30 seconds."
   },
   "anprCameras": {
