@@ -326,7 +326,13 @@ DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRU
   Tidak ada timeout di DOC_CHECK: gate keeper hadir, kendaraan yang mundur lewat loop clear (ABANDONED).
   CONSUMED saat keluar. `DOC_MULTIPLE` dan `/select-document` dihapus (nomor itu unik).
   Route jalan saat lajur DOC_CHECK atau HOLD berkode `DOC_*` (ketik ulang: hold dibersihkan, cek jalan lagi, lolos →
-  lanjut ke resume hold itu); selain itu 409 NOT_AT_DOC_CHECK. type selain SPA/LO atau nomor kosong / >50 karakter → 400.
+  lanjut ke resume hold itu); selain itu 409 NOT_AT_DOC_CHECK. type selain SPA/LO atau nomor >50 karakter → 400.
+  Dokumen opsional (Abel 2026-12-22): nomor kosong (spasi saja juga) = "Lanjut tanpa dokumen" (`LaneIn.no_document`):
+  tidak dicari, tanpa klip suara (tidak ada `dokumen_valid` / `dokumen_tidak_valid`), tanpa flag `DOC_*`, lajur lanjut
+  ke langkah berikutnya seperti `doc_check` mati, visit tanpa dokumen (sync cloud sama dengan `doc_check` mati). Dari
+  HOLD `DOC_*` juga boleh: hold dan nomor gagal (`typed_document`) dibuang, lanjut ke resume hold itu (sama hasilnya
+  dengan mengosongkan dari awal). Langkah STATE_CHANGE-nya ber-reason `NO_DOCUMENT` dengan `typed.number` kosong, dan
+  baris checklist Dokumen jadi Manual dengan nama petugas (`no_doc_by`); Logbook menulis "Tanpa dokumen, <kode petugas>".
   Header `x-staff-id` wajib; siapa yang mengetik dicatat di payload `typed` (type, number, staff_id, user_code,
   document_id) pada langkah STATE_CHANGE yang ditimbulkannya.
 
@@ -502,7 +508,7 @@ State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller meny
 | Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                           |
 | Tidak dikenal (`VEHICLE_UNKNOWN`)                                                                                        | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)                    |
 | Kendaraan diblokir (`VEHICLE_BLOCKED`)                                                                                   | tidak ada                                                                                          |
-| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati: tidak ada)                              |
+| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati atau nomor kosong: tidak ada)            |
 | Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                                                            | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                               |
 | Wajah MATCH dengan crew terdaftar yang bukan kru truk ini (`crew_check` hidup)                                           | `wajah_tidak_cocok` (bukan `wajah_valid`), lalu HOLD `CREW_SUBSTITUTE`                             |
 | Baca plat lagi, plat terlambat (`ANPR_MISS`): truk ini / tidak terdaftar / lain                                          | `plat_valid` / `plat_tidak_terdaftar` / `plat_tidak_terbaca` (tidak terbaca: `plat_tidak_terbaca`) |

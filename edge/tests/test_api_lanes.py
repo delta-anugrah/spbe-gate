@@ -392,10 +392,59 @@ async def test_the_document_route_refuses_bad_input_and_a_lane_not_waiting_for_i
 
     assert idle == (409, "NOT_AT_DOC_CHECK")
     assert await send({"type": "DO", "number": "SPA-2026-000123"}) == (400, "BAD_TYPE")
-    assert await send({"type": "SPA", "number": "   "}) == (400, "BAD_NUMBER")
     assert await send({"type": "SPA", "number": "X" * 51}) == (400, "BAD_NUMBER")
     still = (await gate.http.get("/api/lanes/IN-1")).json()
     assert still["state"] == "DOC_CHECK"  # the refusals changed nothing
+
+
+def _doc_clips(lane: dict[str, Any]) -> list[str]:
+    return [v["clip"] for v in lane["voice"] if v["clip"].startswith("dokumen")]
+
+
+async def test_a_blank_number_goes_on_without_a_document_silently(gate: Gate) -> None:
+    user = await _gate_keeper(gate)
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    await gate.until("DOC_CHECK")
+    lane = await gate.type_number("SPA", "  ", staff=user.id)  # "Lanjut tanpa dokumen"
+    await gate.until("CHECKLIST")
+    checklist = (await gate.http.get("/api/lanes/IN-1")).json()["checklist"]
+    await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
+    await gate.post("leave")
+
+    assert lane["state"] in ("FACE_CHECK", "CHECKLIST") and lane["hold"] is None
+    assert (lane["document"], lane["typed_document"], _doc_clips(lane)) == (None, None, [])
+    assert not any(f.startswith("DOC_") for f in lane["flags"])
+    doc_row = next(r for r in checklist if r["key"] == "document")
+    assert (doc_row["mark"], doc_row["by"]) == ("manual", "GK-001 Gate")
+    async with gate.db() as s:
+        visit = await s.scalar(select(m.Visit))
+        assert visit is not None
+        out = (await sent(s, "visits", visit.id))[-1].payload
+        steps = await s.scalars(
+            select(m.GateEvent.payload)
+            .where(m.GateEvent.type == "STATE_CHANGE")
+            .order_by(m.GateEvent.ts)
+        )
+        skipped = [p for p in steps if p.get("reason") == "NO_DOCUMENT"]
+    assert visit.document_id is None and out.get("document_id") is None  # synced as doc_check off
+    assert len(skipped) == 1 and skipped[0]["from"] == "DOC_CHECK"
+    assert (skipped[0]["typed"]["number"], skipped[0]["typed"]["user_code"]) == ("", "GK-001")
+    assert skipped[0]["typed"]["document_id"] is None
+
+
+async def test_a_blank_number_after_a_document_hold_goes_on_without_one(gate: Gate) -> None:
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    await gate.post("plate", {"plate": "B 9123 KXA"})
+    held = await gate.paper(SKID_TAG, "SPA-0000")
+    on = await gate.type_number("SPA", "")
+
+    assert (held["hold"], _doc_clips(held)) == ("DOC_NOT_FOUND", ["dokumen_tidak_valid"])
+    assert on["state"] in ("FACE_CHECK", "CHECKLIST") and on["hold"] is None
+    assert (on["document"], on["typed_document"]) == (None, None)  # the failed number dropped
+    assert _doc_clips(on) == ["dokumen_tidak_valid"]  # nothing more said
 
 
 async def test_a_lo_taken_by_one_truck_holds_the_next_that_types_it(gate: Gate) -> None:

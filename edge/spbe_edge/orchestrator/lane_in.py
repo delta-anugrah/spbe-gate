@@ -38,6 +38,7 @@ IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
 FACILITY_WAIT = "FACILITY_WAIT"  # a skid tank waits for the facility (a wait, not a failure)
 CREW_SUBSTITUTE = "CREW_SUBSTITUTE"  # the face matched a crew of another PT than the truck's
+NO_DOCUMENT = "NO_DOCUMENT"  # the step's reason: the gate keeper went on without a document
 RESCAN_FACE = FACE_HOLDS | {CREW_SUBSTITUTE}  # what "Scan ulang Face ID" may clear
 # past identity on the tag alone (ANPR_MISS): the gate keeper may still have the plate read
 LATE_PLATE = frozenset({"DOC_CHECK", "FACE_CHECK", "CHECKLIST"})
@@ -286,6 +287,7 @@ class LaneIn:
     outcome: str | None = None  # how the attempt ends once the vehicle has left
     facility_ready: bool = True  # the Manager's switch, as the controller last read it
     typed_by: str | None = None  # who typed the plate (a manual identity), "GK-001 Nama"
+    no_doc_by: str | None = None  # who went on without a document (`no_document`), likewise
     approvers: dict[str, str] = field(default_factory=dict)  # hold code -> who allowed it
     plate_spelled: bool = False  # this attempt's plate read was spelled aloud (voice_plate_spell)
     spells_plate: ClassVar[bool] = True  # lane OUT never spells a plate
@@ -393,6 +395,18 @@ class LaneIn:
             return [Say("dokumen_tidak_valid"), *self._stop(now, code, target)]
         self.document, self.typed_document = doc, None
         return [Say("dokumen_valid"), *self._go(now, target)]
+
+    def no_document(self, now: datetime, by: str | None = None) -> list[Effect]:
+        """ "Lanjut tanpa dokumen", the number left blank by `by` (Abel 2026-12-22: the document
+        is optional): on as with the check off, nothing said, no flag; from a DOC_* hold too (its
+        failed number dropped), as a blank first answer would have gone on anyway."""
+        if not self.awaiting_number() or self.vehicle is None:
+            return []
+        target = self.resume if self.state is State.HOLD and self.resume else self._after_doc()
+        self.hold = self.resume = None
+        self.document = self.typed_document = None
+        self.no_doc_by = by
+        return self._go(now, target, NO_DOCUMENT)
 
     def awaiting_number(self) -> bool:
         """DOC_CHECK, or held on a DOC_* code: a number may be typed (again)."""
@@ -666,6 +680,6 @@ class LaneIn:
         self.typed_document = None
         self.hold = self.resume = self.outcome = None
         self.flags = []
-        self.typed_by = None
+        self.typed_by = self.no_doc_by = None
         self.approvers = {}
         self.plate_spelled = False

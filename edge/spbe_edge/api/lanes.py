@@ -344,10 +344,11 @@ async def document(
     x_staff_id: Annotated[uuid.UUID, Header()],  # the web proxy sets it from the session
 ) -> LaneSnapshot:
     """The SPA / LO number the gate keeper typed, while the lane waits at DOC_CHECK or is held on
-    a DOC_* code (a retype). Who typed it goes in the logbook."""
+    a DOC_* code (a retype). A blank number goes on without a document (Abel 2026-12-22: the
+    document is optional), silently. Who typed it goes in the logbook."""
     if body.type not in ("SPA", "LO"):
         raise HTTPException(400, {"reason": "BAD_TYPE"})
-    if not body.number.strip() or len(body.number) > 50:  # blank folds to nothing
+    if len(body.number) > 50:
         raise HTTPException(400, {"reason": "BAD_NUMBER"})
     lane = _lane(svc, lane_id)
     return await _answer(lane, lane.document(body.type, body.number, x_staff_id))

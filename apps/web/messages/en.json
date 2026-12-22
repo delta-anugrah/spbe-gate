@@ -704,6 +704,7 @@
     "QTY_MISMATCH": "The filled cylinder count differs from the LO",
     "FACILITY_WAIT": "Waiting for the facility to be ready",
     "CREW_SUBSTITUTE": "Crew of another company: not a crew of this truck's company",
+    "NO_DOCUMENT": "Without a document",
     "other": "Held, check the visit's details"
   },
   "faults": {
@@ -1440,6 +1441,8 @@
     "docType": "Document type",
     "docNumber": "SPA/LO number",
     "docCheck": "Check",
+    "docSkip": "Continue without a document",
+    "docOptional": "The SPA/LO number may be left empty when the truck carries no document.",
     "manualMake": "Make a manual document",
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",

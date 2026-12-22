@@ -89,11 +89,11 @@ function NumberFields(props: {
         placeholder={t("docNumber")}
         value={props.number}
         onChange={(e) => props.onNumber(e.target.value)}
-        required
         autoFocus // RFID and plate just read: the gate keeper types the number next (Abel 2026-12-16)
       />
-      <button type="submit" className="primary" disabled={props.number.trim() === ""}>
-        {t("docCheck")}
+      {/* optional (Abel 2026-12-22): empty, the lane goes on without a document, nothing said */}
+      <button type="submit" className="primary">
+        {props.number.trim() === "" ? t("docSkip") : t("docCheck")}
       </button>
     </div>
   );
@@ -132,6 +132,7 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
     <>
       <form className="document-input" onSubmit={(e) => void submit(e)}>
         <NumberFields type={type} number={number} onType={setType} onNumber={setNumber} />
+        <small className="muted">{t("docOptional")}</small>
         {offerManual && (
           <button type="button" onClick={() => setManual(true)} disabled={typed === ""}>
             {t("manualMake")}

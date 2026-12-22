@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · SPA/LO number optional at gate IN (branch feat/dokumen-opsional)
+
+**1. Result**
+
+- `POST /lanes/{lane}/document` takes a blank number: the lane goes on as with `doc_check` off (`LaneIn.no_document`), no voice clip, no `DOC_*` flag, visit without a document; also from a `DOC_*` hold (its failed number dropped). A non-empty number is checked as before (Abel 2026-12-22).
+- The step is logged with reason `NO_DOCUMENT` and `typed` (staff); the checklist's Dokumen row shows Manual with the staff; the Logbook writes "Tanpa dokumen, GK-001".
+- Tablet: the number field is optional with a hint, the button reads "Lanjut tanpa dokumen" while it is empty.
+- Docs: SPEC-EDGE.md DOC_CHECK and the voice table, DEVELOPMENT.md.
+
+**2. Tests**
+
+| Check                  | Result                                              |
+| ---------------------- | --------------------------------------------------- |
+| `make test-edge`       | pass: ruff, mypy, 1033 pytest                       |
+| `pnpm run typecheck`   | pass                                                |
+| `pnpm run lint`        | pass                                                |
+| `pnpm exec vitest run` | 583 pass, 1 fail: `ssrf.test.ts` (fails on dev too) |
+
+**3. Needed from you**
+
+- [ ] On the tablet after the next release: leave the SPA/LO number empty, press "Lanjut tanpa dokumen", nothing is said and the lane goes to Face ID.
+
+**4. Next**
+
+- None.
+
 ## 2026-12-22 · web, edge · Two active RFID tags per vehicle (branch feat/dua-tag-rfid)
 
 **1. Result**

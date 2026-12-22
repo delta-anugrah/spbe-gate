@@ -704,6 +704,7 @@
     "QTY_MISMATCH": "Jumlah tabung isi tidak sama dengan LO",
     "FACILITY_WAIT": "Menunggu fasilitas siap",
     "CREW_SUBSTITUTE": "Awak dari PT lain: bukan awak PT pemilik truk ini",
+    "NO_DOCUMENT": "Tanpa dokumen",
     "other": "Ditahan, periksa detail kunjungan"
   },
   "faults": {
@@ -1440,6 +1441,8 @@
     "docType": "Jenis dokumen",
     "docNumber": "Nomor SPA/LO",
     "docCheck": "Periksa",
+    "docSkip": "Lanjut tanpa dokumen",
+    "docOptional": "Nomor SPA/LO boleh dikosongkan bila truk tidak membawa dokumen.",
     "manualMake": "Buat dokumen manual",
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
