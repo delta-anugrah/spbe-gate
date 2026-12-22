@@ -1688,16 +1688,21 @@
     "empty": "Belum ada kamera. Tambah kamera pertama.",
     "addTitle": "Tambah kamera",
     "editTitle": "Ubah {code}",
-    "formHint": "CCTV Hikvision lewat RTSP. Password disimpan terenkripsi oleh edge dan tidak pernah ditampilkan lagi.",
+    "formHint": "CCTV Hikvision atau Dahua lewat RTSP. Password disimpan terenkripsi oleh edge dan tidak pernah ditampilkan lagi.",
     "name": "Nama",
     "namePlaceholder": "mis. Kamera plat gate masuk",
     "lane": "Lajur",
     "host": "Alamat IP",
     "port": "Port RTSP",
+    "brand": "Merek",
+    "brands": {
+      "hikvision": "Hikvision",
+      "dahua": "Dahua"
+    },
     "channel": "Stream",
     "channels": {
-      "101": "Stream utama (101)",
-      "102": "Sub stream (102)"
+      "101": "Stream utama",
+      "102": "Sub stream"
     },
     "username": "Username",
     "password": "Password",

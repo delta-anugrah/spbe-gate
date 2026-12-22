@@ -1,6 +1,7 @@
-"""The lanes' plate cameras set on the Kamera ANPR page (anpr_cameras; ADR 0004): a CCTV read over
-RTSP, its password sealed by the edge (devices/secrets.py). reload() follows the page's changes and
-closes a stream whose address changed; a lane with no camera there keeps its config anpr_camera."""
+"""The lanes' plate cameras set on the Kamera ANPR page (anpr_cameras; ADR 0004): a CCTV (Hikvision
+or Dahua) read over RTSP, its password sealed by the edge (devices/secrets.py). reload() follows the
+page's changes and closes a stream whose address changed; a lane with no camera there keeps its
+config anpr_camera."""
 
 import asyncio
 import logging
@@ -24,10 +25,20 @@ log = logging.getLogger(__name__)
 RELOAD_S = 5.0  # how soon a change saved on the page reaches the lanes
 
 
-def rtsp_url(host: str, port: int, username: str, password: str | None, channel: int) -> str:
-    """A Hikvision stream: channel 101 the main stream, 102 the sub stream."""
+# channel is stored as Hikvision numbers: 101 the main stream, 102 the sub stream
+STREAM = {
+    "hikvision": "/Streaming/Channels/{channel}",
+    "dahua": "/cam/realmonitor?channel=1&subtype={subtype}",
+}
+
+
+def rtsp_url(
+    host: str, port: int, username: str, password: str | None, channel: int, brand: str
+) -> str:
+    """The camera's main (101) or sub (102) stream, in its brand's RTSP path."""
     login = quote(username, safe="") + (f":{quote(password, safe='')}" if password else "")
-    return f"rtsp://{login}@{host}:{port}/Streaming/Channels/{channel}"
+    path = STREAM[brand].format(channel=channel, subtype=int(channel != 101))
+    return f"rtsp://{login}@{host}:{port}{path}"
 
 
 @dataclass(frozen=True)
@@ -50,9 +61,9 @@ class AnprCameras:
         self._finder = finder
         self._by_lane: dict[str, tuple[str, CameraConfig, bool]] = {}  # code, camera, password
         # lane -> (login, pictures): kept while the login stays, so its HTTP client lives on
-        self._snaps: dict[str, tuple[tuple[str, str, str], SnapshotSource]] = {}
-        # code -> host, port, username, password: the recording's streams, switched-on cameras only
-        self._logins: dict[str, tuple[str, int, str, str | None]] = {}
+        self._snaps: dict[str, tuple[tuple[str, str, str, str], SnapshotSource]] = {}
+        # code -> host, port, username, password, brand: the recording's streams, switched-on only
+        self._logins: dict[str, tuple[str, int, str, str | None, str]] = {}
         self._areas: dict[str, ReadArea] = {}  # lane -> its camera's read area, when set
         self._bad_areas: set[str] = set()  # codes already warned about, not every reload
         self.loaded = asyncio.Event()  # set by the first reload: for_lane follows the page now
@@ -73,7 +84,10 @@ class AnprCameras:
 
     def stream_urls(self, channel: int) -> dict[str, str]:
         """code -> the camera's stream on this channel, whatever channel the plate read uses."""
-        return {code: rtsp_url(*login, channel) for code, login in self._logins.items()}
+        return {
+            code: rtsp_url(host, port, user, password, channel, brand)
+            for code, (host, port, user, password, brand) in self._logins.items()
+        }
 
     async def run(self) -> None:
         """reload() every RELOAD_S, then each picture camera kept awake (keep_warm), until
@@ -91,7 +105,9 @@ class AnprCameras:
             rows = await anpr_setup(s)
         wanted = {lane: self._camera(cam) for lane, cam in rows}
         self._logins = {
-            c.code: (c.host, c.port, c.username, self._password(c)) for _, c in rows if c.recording
+            c.code: (c.host, c.port, c.username, self._password(c), c.brand)
+            for _, c in rows
+            if c.recording
         }
         self._areas = {lane: area for lane, cam in rows if (area := self._area(cam)) is not None}
         await self._snapshots(rows)
@@ -147,20 +163,21 @@ class AnprCameras:
         for lane, cam in rows:
             if (password := self._password(cam)) is None:
                 continue
-            login = (cam.host, cam.username, password)
+            login = (cam.host, cam.username, password, cam.brand)
             kept = old.pop(lane, None)
             if kept is not None and kept[0] == login:
                 self._snaps[lane] = kept
                 continue
             if kept is not None:
                 await kept[1].aclose()
-            self._snaps[lane] = (login, SnapshotSource(*login))
+            source = SnapshotSource(cam.host, cam.username, password, brand=cam.brand)
+            self._snaps[lane] = (login, source)
         for _, snap in old.values():  # lanes that lost their camera
             await snap.aclose()
 
     def _camera(self, cam: AnprCamera) -> tuple[str, CameraConfig, bool]:
         password = self._password(cam)
-        url = rtsp_url(cam.host, cam.port, cam.username, password, cam.channel)
+        url = rtsp_url(cam.host, cam.port, cam.username, password, cam.channel, cam.brand)
         return cam.code, CameraConfig(url=url, driver="rtsp"), password is not None
 
     def _area(self, cam: AnprCamera) -> ReadArea | None:

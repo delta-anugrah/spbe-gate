@@ -1688,16 +1688,21 @@
     "empty": "No cameras yet. Add the first one.",
     "addTitle": "Add camera",
     "editTitle": "Edit {code}",
-    "formHint": "Hikvision CCTV over RTSP. The password is stored encrypted by the edge and never shown again.",
+    "formHint": "Hikvision or Dahua CCTV over RTSP. The password is stored encrypted by the edge and never shown again.",
     "name": "Name",
     "namePlaceholder": "e.g. Entry gate plate camera",
     "lane": "Lane",
     "host": "IP address",
     "port": "RTSP port",
+    "brand": "Brand",
+    "brands": {
+      "hikvision": "Hikvision",
+      "dahua": "Dahua"
+    },
     "channel": "Stream",
     "channels": {
-      "101": "Main stream (101)",
-      "102": "Sub stream (102)"
+      "101": "Main stream",
+      "102": "Sub stream"
     },
     "username": "Username",
     "password": "Password",
