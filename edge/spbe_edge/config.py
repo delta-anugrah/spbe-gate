@@ -230,6 +230,18 @@ class CctvConfig(_Section):
     foto_dir: str | None = None
 
 
+class RecordingConfig(_Section):
+    """Continuous recording of the ANPR cameras (edge/spbe_edge/recording.py); no dir: none.
+    stream main = channel 101, sub = 102; the oldest files go once the folder passes max_gb or
+    the disk has less than min_free_gb left (the database needs room too)."""
+
+    dir: str | None = None
+    stream: Literal["main", "sub"] = "main"
+    max_gb: PositiveFloat = 100.0
+    min_free_gb: PositiveFloat = 10.0
+    segment_s: PositiveInt = 600
+
+
 class PreviewConfig(_Section):
     """The tablet's live MJPEG previews (api/stream.py): each open one sends about fps x one JPEG
     a second over the PC's hotspot (5 fps x ~150 kB at 1280 px q85; 640 px q70 blurred a plate,
@@ -283,6 +295,7 @@ class Settings(BaseSettings):
     face: FaceConfig
     evidence: EvidenceConfig = EvidenceConfig()
     cctv: CctvConfig = CctvConfig()
+    recording: RecordingConfig = RecordingConfig()
     preview: PreviewConfig = PreviewConfig()
     speaker: SpeakerConfig = SpeakerConfig()
 

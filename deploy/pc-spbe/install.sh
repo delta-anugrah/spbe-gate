@@ -134,6 +134,7 @@ bangun_app() {  # bangun_app <folder>: root-owned code the service user only rea
 pasang_layanan() {  # pasang_layanan <app folder>: that folder's units and short commands; the edge user in the update group
   install -m 0644 "$1/deploy/pc-spbe/spbe-edge.service" "$1/deploy/pc-spbe/spbe-web.service" \
     "$1/deploy/pc-spbe/spbe-tls.service" /etc/systemd/system/
+  [ ! -f "$1/deploy/pc-spbe/spbe-rekam.service" ] || install -m 0644 "$1/deploy/pc-spbe/spbe-rekam.service" /etc/systemd/system/
   install -m 0755 "$1/deploy/pc-spbe/spbe-gate" /usr/local/bin/spbe-gate  # short commands, `spbe-gate`
   if getent group "$GRUP_PEMBARUAN" >/dev/null; then usermod -aG "$GRUP_PEMBARUAN" "$USER_SVC"; fi
   systemctl daemon-reload
@@ -238,6 +239,22 @@ perbarui_cctv() {  # CCTV already set up here: its MediaMTX, template and unit t
   fi
 }
 
+REKAMAN="$DATA/data/rekaman"  # the ANPR cameras' recording (edge recording.py): at most 100 GB, oldest deleted
+rekam_ulang() {  # the recording on the release under $APP, restarted on its code; a release without it: off. Never fatal
+  if [ -f "$APP/deploy/pc-spbe/spbe-rekam.service" ]; then
+    systemctl enable spbe-rekam >/dev/null 2>&1 || true
+    systemctl restart spbe-rekam || echo "PERINGATAN: rekaman kamera tidak menyala; gate tetap berjalan (journalctl -u spbe-rekam -n 20)." >&2
+  else
+    systemctl disable --now spbe-rekam >/dev/null 2>&1 || true
+  fi
+}
+rekaman_env() {  # edge.env gets SPBE_RECORDING__DIR when it has none; status 0 only when added
+  [ -f "$ETC/edge.env" ] || return 1
+  if grep -q '^SPBE_RECORDING__DIR=' "$ETC/edge.env"; then return 1; fi
+  { cat "$ETC/edge.env"; printf 'SPBE_RECORDING__DIR=%s\n' "$REKAMAN"; } > "$SEMENTARA/edge.env.rekaman"
+  install -m 0600 -o root -g root "$SEMENTARA/edge.env.rekaman" "$ETC/edge.env"
+}
+
 perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 5 not built: nothing stopped, 11 not healthy) = layanan
   printf '%s' "$ARG" | grep -Eqx "$POLA_VERSI" || { echo "Versi tidak sah: $ARG" >&2; exit 2; }
   [ -f "$RILIS/$ARG/.siap" ] || { echo "$RILIS/$ARG belum dibangun (--perbarui-bangun dulu)." >&2; exit 5; }
@@ -250,8 +267,10 @@ perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 
   tukar_ke "$ARG"
   (cd "$APP/edge" && dengan_env "$ETC/edge.env" .venv/bin/alembic upgrade head) || { echo "Migrasi database gagal." >&2; exit 3; }
   cctv_env_berubah || true  # the gate photo's lines: a PC updated from the cloud gets them too (an older edge ignores them)
+  rekaman_env || true  # the ANPR cameras' recording, for a PC installed before it
   systemctl start spbe-edge spbe-web spbe-tls
   layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
+  rekam_ulang
   perbarui_cctv
   sisakan "$(cat "$SEBELUMNYA")"
   echo "Terpasang: $ARG"
@@ -271,6 +290,7 @@ perbarui_kembali() {  # back to the release before the last pasang (none: the on
   fi
   systemctl start spbe-edge spbe-web spbe-tls
   layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
+  rekam_ulang  # the recording of the release now under $APP (none before it: stopped)
   perbarui_cctv  # CCTV back to the release now under $APP too
   echo "Berjalan: $(berjalan)"
 }
@@ -384,7 +404,7 @@ bash "$SUMBER/deploy/pc-spbe/jaringan.sh" "$KODE"
 # ---------- the app (root-owned code; the service user only reads it) ----------
 langkah "Menyalin dan membangun aplikasi di $APP"
 # a clean copy each run, so no file a newer version dropped lingers; the gate is down until the restart below
-systemctl stop spbe-tls spbe-web spbe-edge 2>/dev/null || true
+systemctl stop spbe-tls spbe-web spbe-edge spbe-rekam 2>/dev/null || true
 rm -rf "$APP"  # a link to an update's release: only the link goes, the next update prunes the folder
 install -d -m 0755 "$APP"
 bangun_app "$APP"
@@ -413,6 +433,7 @@ tulis_edge_env() {
     "SPBE_DB__URL=postgresql+asyncpg://$USER_SVC@/$DB?host=/var/run/postgresql" \
     "FACE_TEMPLATE_KEY=$FACE_KEY" \
     "SPBE_EVIDENCE__DIR=$DATA/data/frames" \
+    "SPBE_RECORDING__DIR=$REKAMAN" \
     "SPBE_SITE__CODE=${SITE_CODE:-BELUM-AKTIVASI}" \
     ${RELAY_KEY:+"SPBE_RELAY_KEY=$RELAY_KEY"} \
     ${ANTHROPIC_KEY:+"SPBE_ANTHROPIC_KEY=$ANTHROPIC_KEY"}
@@ -465,6 +486,7 @@ pasang_layanan "$SUMBER"
 systemctl enable spbe-edge spbe-web spbe-tls >/dev/null 2>&1
 systemctl restart spbe-edge spbe-web spbe-tls
 tunggu_edge || { echo "Edge tidak menyala: journalctl -u spbe-edge." >&2; exit 1; }
+rekam_ulang
 
 if [ -t 0 ]; then
   langkah "Developer pertama (dilewati bila sudah ada)"

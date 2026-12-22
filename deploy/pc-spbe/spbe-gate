@@ -6,7 +6,7 @@ APP=/opt/spbe-gate/app
 ETC=/etc/spbe-gate
 AGEN_VERSI=/opt/agen-lokasi/.versi-bundel
 HOTSPOT_IP=10.42.0.1
-SEMUA="spbe-edge spbe-web spbe-tls agen-lokasi"
+SEMUA="spbe-edge spbe-web spbe-tls spbe-rekam agen-lokasi"
 
 bantuan() {
   cat <<'TEKS'
@@ -14,8 +14,8 @@ Penggunaan: spbe-gate <perintah>
 
   cek                      Cek kesehatan PC SPBE (layanan, aktivasi, alat, sertifikat, jam, disk)
   status                   Status semua layanan, berjalan atau mati
-  restart [nama]           Nyalakan ulang semua layanan gate, atau satu: edge, web, tls, agen, db, hotspot
-  log <nama>               Log langsung satu layanan (edge, web, tls, agen, db, hotspot); keluar dengan Ctrl+C
+  restart [nama]           Nyalakan ulang semua layanan gate, atau satu: edge, web, tls, rekam, agen, db, hotspot
+  log <nama>               Log langsung satu layanan (edge, web, tls, rekam, agen, db, hotspot); keluar dengan Ctrl+C
   sertifikat               Buat ulang sertifikat HTTPS (setelah IP PC berubah)
   ip                       Alamat PC (LAN dan hotspot) dan alat yang tersambung ke hotspot
   cari-kamera              Cari kamera di LAN (alat yang membuka port RTSP 554)
@@ -30,10 +30,11 @@ unit() {  # unit <nama pendek> -> nama layanan systemd
     edge) echo spbe-edge ;;
     web) echo spbe-web ;;
     tls) echo spbe-tls ;;
+    rekam) echo spbe-rekam ;;
     agen) echo agen-lokasi ;;
     db) echo postgresql@16-main ;;
     hotspot) echo hostapd ;;
-    *) echo "Nama layanan tidak dikenal: ${1:-<kosong>} (pilihan: edge, web, tls, agen, db, hotspot)" >&2; return 2 ;;
+    *) echo "Nama layanan tidak dikenal: ${1:-<kosong>} (pilihan: edge, web, tls, rekam, agen, db, hotspot)" >&2; return 2 ;;
   esac
 }
 

@@ -133,6 +133,13 @@ else
   baris OK "CCTV relay" "aktif"
 fi
 PAKAI="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
+if [ ! -f /etc/systemd/system/spbe-rekam.service ]; then
+  baris INFO "rekaman" "tidak dipasang"
+elif systemctl is-active --quiet spbe-rekam; then
+  baris OK "rekaman" "aktif, $(du -sh /var/lib/spbe-gate/data/rekaman 2>/dev/null | cut -f1 || echo 0) dari maks 50G"
+else
+  baris GAGAL "rekaman" "mati (journalctl -u spbe-rekam -n 20)"
+fi
 if [ "${PAKAI:-100}" -lt 90 ]; then baris OK "disk" "terpakai $PAKAI%"; else baris GAGAL "disk" "terpakai $PAKAI%, hampir penuh"; fi
 
 if [ "$MESIN" = 0 ]; then
