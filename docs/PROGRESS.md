@@ -52,7 +52,7 @@ Newest first. Every entry follows this format:
 
 **4. Next**
 
-- T-17: a trained plate detector (`plate_det.onnx`, YOLOX) replaces the generic text detector.
+- T-17: a trained plate detector (YOLOX, `tools/anpr/TRAINING.md`) replaces the generic text detector.
 - Dahua night settings if the plate saturates under IR.
 
 ## 2026-12-22 · edge, web · Kamera ANPR test: every plate read replaces the capture (branch fix/uji-plat-langsung)
