@@ -60,7 +60,7 @@ devices:
     # relay palang saja (tanpa loop): driver usb_hid, atau esp32_http dengan host/port ESP32 dan key_env (nama env var kuncinya); esp32_http dengan loop: loops: <jumlah loop di ESP32>, loop_input lajur = nomor loop 1..loops
 
 timeouts:
-  identify_s: 6
+  identify_s: 10
   face_s: 15
   checklist_s: 300
   passing_s: 60
@@ -578,7 +578,12 @@ class PlateOcr(Protocol):
   menutup stream yang alamatnya berubah; lajur tanpa kamera di tabel tetap memakai `anpr_camera` di config.
   Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`; tanpa ukuran kamera menjawab 640x360,
   HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel
-  yang punya password; bila foto gagal, bacaan yang sama jatuh ke stream RTSP. Tampilan langsung di tablet dan
+  yang punya password; bila foto gagal, bacaan yang sama jatuh ke stream RTSP (baca lokal dan percobaan Claude
+  sama-sama, `PictureOrStream`). Foto yang gagal membuat kamera itu "istirahat" `REST_S` (10 s): foto tidak
+  diminta dulu, langsung stream, karena DS-2CD1021G0 di pc-spbe-01 kadang menjawab foto pertama setelah lama
+  diam baru setelah 10 s (500) lalu 0,3 s (2026-12-21/22). Supaya foto truk bukan yang lambat itu, edge
+  meminta satu foto bila sudah `WARM_S` (60 s) tidak ada (`keep_warm`, ikut putaran muat ulang 5 s); log
+  WARNING `picture from <host> failed after <n> s (<sebab>)`. Tampilan langsung di tablet dan
   frame bukti tetap dari stream. Kamera tanpa password dan `anpr_camera` di config tetap membaca stream. Port
   HTTP kamera tetap 80 (jalan pintas, belum ada kolomnya).
   Di bawah tampilan langsung, tab itu menampilkan status deteksi tiap detik dari `GET /anpr/scan?source=`
@@ -600,7 +605,7 @@ class PlateOcr(Protocol):
 - Baca ulang (`edge/spbe_edge/vision/anpr/service.py`): selama attempt masih IDENTIFYING, pipeline diulang
   1 frame per percobaan, dengan jeda `RETRY_GAP_S` (0,3 s; OCR jalan di CPU) sampai plat terbaca, paling lama
   `identify_s`. Satu frame karena di pc-spbe-01 (Celeron N4500) satu frame makan 2-7 s, jadi voting 5 frame
-  tidak pernah selesai dalam `identify_s` 6 s (selalu `ANPR_MISS`, 2026-12-22); salah baca satu frame tetap
+  tidak pernah selesai dalam `identify_s` (waktu itu 6 s: selalu `ANPR_MISS`, 2026-12-22; kini 10 s); salah baca satu frame tetap
   ketahuan lewat cek tag (`PLATE_RFID_MISMATCH`). Plat
   pertama yang terbaca dikirim sekali untuk attempt itu; begitu attempt keluar dari IDENTIFYING, baca
   berhenti dan tidak ada yang dikirim lagi.
@@ -608,7 +613,7 @@ class PlateOcr(Protocol):
   field `fallback` di `AnprService`; pilot saja, Abel 2026-12-21; mati bawaan, `anpr: claude: enabled`): ANPR
   lokal kadang tidak pernah membaca plat walau gambarnya jelas, atau terlalu lambat di Celeron. Begitu attempt
   masuk IDENTIFYING, bersamaan dengan baca lokal (sejak v0.1.22; sebelumnya baru setelah baca lokal pertama
-  gagal, yang di Celeron tidak pernah keburu), edge mengirim satu frame kamera ANPR lajur itu langsung dari PC SPBE ke Anthropic
+  gagal, yang di Celeron tidak pernah keburu), edge mengirim satu frame kamera ANPR lajur itu (foto ISAPI, atau frame stream di percobaan yang sama bila foto gagal atau sedang istirahat, `PictureOrStream`; foto gagal tidak menghabiskan satu dari `max_tries`) langsung dari PC SPBE ke Anthropic
   Messages API (httpx biasa, model `anpr: claude: model`, bawaan `claude-sonnet-5-5`, timeout
   `anpr: claude: timeout_s` 4 s). Tanpa plat (truk belum terlihat, buram, `NONE`, gagal atau timeout):
   frame baru dikirim lagi setelah `anpr: claude: retry_gap_s` (0.5 s), paling banyak `anpr: claude: max_tries`

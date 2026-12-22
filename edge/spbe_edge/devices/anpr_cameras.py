@@ -62,12 +62,14 @@ class AnprCameras:
         return found[1] if found else None
 
     async def run(self) -> None:
-        """reload() every RELOAD_S, until cancelled."""
+        """reload() every RELOAD_S, then each picture camera kept awake (keep_warm), until
+        cancelled."""
         while True:
             try:
                 await self.reload()
             except Exception:  # the DB away for a moment: keep the cameras as they are, retry
                 log.exception("ANPR cameras reload failed")
+            await asyncio.gather(*(snap.keep_warm() for _, snap in self._snaps.values()))
             await asyncio.sleep(RELOAD_S)
 
     async def reload(self) -> None:

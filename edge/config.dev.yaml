@@ -50,7 +50,7 @@ speaker: { driver: sim } # logs each clip as a WARNING on stderr; aplay on a PC 
 # preview: { fps: 8, max_width: 640, quality: 70 }
 
 timeouts:
-  identify_s: 6
+  identify_s: 10
   face_s: 15
   checklist_s: 300
   passing_s: 60

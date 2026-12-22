@@ -25,7 +25,7 @@ The password goes from the page to the web server's route `PUT /api/anpr-cameras
 - A PC SPBE whose `FACE_TEMPLATE_KEY` changes must have its camera passwords set again; the edge logs which camera's password no longer opens.
 - The edge keeps working offline from the centre: the cameras are in its own database.
 - The status endpoint opens each enabled camera's stream, which then stays open; since 2026-12-17 the plate read opens every lane's stream at startup anyway.
-- Since 2026-12-21 the plate read fetches a still picture over ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`, HTTP port 80; without the size the camera answered 640x360, HTTP digest with the same login) for every table camera that has a password, and falls back to the RTSP stream when the fetch fails; the live view and evidence frames keep the stream. The camera's port 80 must be reachable from the PC SPBE; it is fixed at 80 until `anpr_cameras` gets a column.
+- Since 2026-12-21 the plate read fetches a still picture over ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`, HTTP port 80; without the size the camera answered 640x360, HTTP digest with the same login) for every table camera that has a password, and falls back to the RTSP stream when the fetch fails (since 2026-12-22 in the same try, for the local read and Claude alike; a failed picture rests the camera `REST_S` 10 s, stream only, and `keep_warm` fetches one picture every `WARM_S` 60 s from the 5 s reload loop); the live view and evidence frames keep the stream. The camera's port 80 must be reachable from the PC SPBE; it is fixed at 80 until `anpr_cameras` gets a column.
 
 ## Enforced by
 

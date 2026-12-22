@@ -8,13 +8,13 @@ steps:
   - { at: 0.3, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
   - { at: 0.5, anpr: { plate: "B 9124 KXA", conf: 0.88 } }
   - {
-      at: 7.0,
+      at: 11.0,
       tablet.override: { action: allow, reason: "kamera salah baca, tag cocok dengan SPA" },
     }
-  - { at: 7.5, tablet.document: { type: SPA, number: SPA-2026-000123 } }
-  - { at: 8.0, face: { crew_id: "AMT-001", score: 0.61, live_score: 0.97 } }
-  - { at: 9.0, tablet.checklist: { apd_ok: true, seal_ok: true, notes: "dicek manual" } }
-  - { at: 11.0, loop: clear }
+  - { at: 11.5, tablet.document: { type: SPA, number: SPA-2026-000123 } }
+  - { at: 12.0, face: { crew_id: "AMT-001", score: 0.61, live_score: 0.97 } }
+  - { at: 13.0, tablet.checklist: { apd_ok: true, seal_ok: true, notes: "dicek manual" } }
+  - { at: 15.0, loop: clear }
 expect:
   final_state: IDLE
   barrier_opened: true
