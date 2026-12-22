@@ -66,6 +66,16 @@ def test_letters_run_together_stay_in_the_row() -> None:
     assert row is not None and row.shape[1] >= text_w  # "KXA" is one blob, still inside the cut
 
 
+def test_a_frame_edge_taller_than_the_letters_does_not_set_the_row() -> None:
+    img = np.full((116, 448, 3), 235, np.uint8)
+    cv2.putText(img, "L 1308 DNJ", (120, 70), FONT, 1.3, (20, 20, 20), 3)
+    cv2.rectangle(img, (350, 30), (362, 100), (20, 20, 20), -1)  # the plate frame's side, 70 px
+
+    row = number_row(img)
+
+    assert row is not None and row.shape[1] > 200  # the letters' row, not the frame's edge
+
+
 def test_no_row_of_characters_gives_none() -> None:
     assert number_row(np.full((120, 300, 3), 200, np.uint8)) is None
     assert number_row(np.zeros((4, 4, 3), np.uint8)) is None

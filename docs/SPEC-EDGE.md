@@ -589,7 +589,10 @@ class PlateOcr(Protocol):
 - `mode: camera_http`: terima event dari kamera ANPR on-camera (endpoint `POST /api/anpr/hook/{lane}`).
 - Pipeline: ambil `vote_frames` frame (interval 150 ms; foto ISAPI bila kamera punya password, stream bila
   tidak atau bila foto gagal) saat lane IDENTIFYING → detect → crop → OCR →
-  normalisasi → voting (string paling sering, tie → conf tertinggi).
+  normalisasi → voting: kode wilayah + nomor paling sering (tie → conf tertinggi), lalu huruf belakang
+  ditambah satu per satu selama minimal 2 frame setuju (`SUFFIX_VOTES`). Bacaan yang terpotong ("D 8783"
+  saat plat baru masuk gambar) jadi mendukung bacaan yang lebih panjang, dan satu frame yang salah baca
+  tidak menambah huruf.
 - Baris nomor (`edge/spbe_edge/vision/anpr/number_row.py`): di tiap kotak detektor, OCR membaca dulu baris
   nomor plat yang diluruskan (karakter tertinggi pada satu garis, boleh miring), tanpa lampu, bumper dan
   baris masa berlaku; bila baris tidak ditemukan atau hasilnya bukan bentuk plat, kotak utuh dibaca.

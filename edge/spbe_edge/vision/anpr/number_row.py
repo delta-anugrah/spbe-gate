@@ -43,8 +43,11 @@ def _row(stats: Stats, box_h: int) -> tuple[Stats, float, int] | None:
     chars = stats[tall & (w >= MIN_W * h) & (w <= MAX_W * h)]
     if len(chars) < MIN_CHARS:
         return None
+    # the row's height is the one most blobs share: a lone taller blob (the plate frame) loses
+    hs = chars[:, 3]
+    _, ref = max((int(np.count_nonzero((hs >= ROW_H * x) & (hs * ROW_H <= x))), int(x)) for x in hs)
+    chars = chars[(hs >= ROW_H * ref) & (hs * ROW_H <= ref)]
     top = int(chars[:, 3].max())
-    chars = chars[chars[:, 3] >= ROW_H * top]
     slope = icept = 0.0
     for _ in range(2):  # fit the line through the centres, drop what sits off it, fit again
         if len(chars) < MIN_CHARS:

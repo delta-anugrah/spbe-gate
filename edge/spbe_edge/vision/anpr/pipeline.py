@@ -1,8 +1,7 @@
 """Plate reading over several frames (SPEC-EDGE §5): each frame votes with its best plate-shaped
-reading; the most frequent plate wins, a tie goes to the highest OCR confidence."""
+reading; the most frequent region and number win, then the series letters most frames agree on."""
 
 import asyncio
-from collections import Counter
 from dataclasses import dataclass
 
 from spbe_edge.config import AnprConfig
@@ -12,6 +11,7 @@ from spbe_edge.vision.anpr.number_row import number_row
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 FRAME_INTERVAL_MS = 150
+SUFFIX_VOTES = 2  # frames that must agree on a series letter: one misread adds none
 
 
 @dataclass(frozen=True)
@@ -60,11 +60,34 @@ async def read_plate(
         reading = await loop.run_in_executor(None, read_frame, img, detector, ocr, cfg)
         if reading is not None:
             readings.append((reading, img))
-    if not readings:
-        return None
-    votes = Counter(r.plate.key for r, _ in readings)
-    top = max(votes.values())
+    return _vote(readings) if readings else None
+
+
+def _vote(readings: list[tuple[FrameReading, Image]]) -> PlateRead:
+    """Region and number: the most frequent pair, a tie to the most confident read. The series
+    letters then grow one at a time while SUFFIX_VOTES frames agree on the next, so a frame whose
+    read stops short (the plate still driving into the picture) backs the longer read."""
+    groups: dict[tuple[str, str], list[tuple[FrameReading, Image]]] = {}
+    for item in readings:
+        groups.setdefault((item[0].plate.region, item[0].plate.number), []).append(item)
+    group = max(groups.values(), key=lambda g: (len(g), max(r.conf for r, _ in g)))
+    need = min(SUFFIX_VOTES, len(group))
+    suffix = ""
+    while True:
+        nexts: dict[str, list[float]] = {}
+        for r, _ in group:
+            if len(r.plate.suffix) > len(suffix) and r.plate.suffix.startswith(suffix):
+                nexts.setdefault(r.plate.suffix[len(suffix)], []).append(r.conf)
+        if not nexts:
+            break
+        letter, confs = max(nexts.items(), key=lambda kv: (len(kv[1]), max(kv[1])))
+        if len(confs) < need:
+            break
+        suffix += letter
     best, frame = max(
-        ((r, img) for r, img in readings if votes[r.plate.key] == top), key=lambda p: p[0].conf
+        ((r, img) for r, img in group if r.plate.suffix.startswith(suffix)), key=lambda p: p[0].conf
     )
-    return PlateRead(best.plate.display, best.plate.key, best.conf, best.raw_text, top, frame)
+    plate = Plate(best.plate.region, best.plate.number, suffix)
+    # the reads of this plate, whole, cut short of it, or with a letter past it
+    votes = sum(r.plate.suffix[: len(suffix)] == suffix[: len(r.plate.suffix)] for r, _ in group)
+    return PlateRead(plate.display, plate.key, best.conf, best.raw_text, votes, frame)
