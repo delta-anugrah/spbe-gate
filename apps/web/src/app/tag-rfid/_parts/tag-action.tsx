@@ -29,7 +29,7 @@ export function TagOwner({ vehicle }: { vehicle: Vehicle }) {
   );
 }
 
-/** The vehicle a tag is on, or a pick of one to register it to (its earlier tag is revoked). */
+/** The vehicle a tag is on, or a pick of one to register it to (its earlier tag stays; a third is refused, TAG_LIMIT). */
 export function TagAction({ read, vehicles, onRegistered, onError }: TagActionProps) {
   const t = useTranslations("rfidTags");
   const [pick, setPick] = useState("");
@@ -39,7 +39,7 @@ export function TagAction({ read, vehicles, onRegistered, onError }: TagActionPr
   if (vehicles.length === 0)
     return <EmptyHint text={t("noVehicles")} href="/kendaraan" link={t("goVehicles")} />;
   const register = () =>
-    submit(async () => onRegistered(await edge.setVehicleTag(pick, read.epc), read.epc));
+    submit(async () => onRegistered(await edge.vehicleTag(pick, read.epc), read.epc));
   return (
     <span className="row-tools">
       <Select aria-label={t("pick")} value={pick} onValue={(v) => setPick(v)}>

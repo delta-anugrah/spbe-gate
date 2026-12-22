@@ -110,6 +110,13 @@ export function repeatedAntennas(antennas: { antenna: number }[]): number[] {
 export const secondsAgo = (iso: string, now: number): number =>
   Math.max(0, Math.floor((now - Date.parse(iso)) / MS_PER_S));
 
+/** A vehicle opens the gate with any of at most this many ACTIVE tags (Abel 2026-12-22); the cloud refuses a third too. */
+export const MAX_TAGS = 2;
+
+/** The vehicle's ACTIVE tags, newest first. */
+export const activeTags = (v: Vehicle): Vehicle["tags"] =>
+  v.tags.filter((t) => t.status === "ACTIVE");
+
 /** The vehicle whose active tag this is, if any. */
 export const ownerOf = (vehicles: Vehicle[], epc: string): Vehicle | undefined =>
   vehicles.find((v) => v.tags.some((t) => t.epc === epc && t.status === "ACTIVE"));

@@ -11,7 +11,7 @@ import type { NoticeText } from "@/components/notice";
 export interface VehicleActions {
   busy: string | null;
   modal: ReactNode;
-  loseTag: (v: Vehicle) => Promise<void>;
+  loseTag: (v: Vehicle, epc: string) => Promise<void>;
   remove: (v: Vehicle) => Promise<void>;
 }
 
@@ -27,14 +27,15 @@ export function useVehicleActions(
   return {
     busy,
     modal,
-    async loseTag(v) {
+    async loseTag(v, epc) {
       const ok = await confirm({
         title: t("confirmLoseTag", { plate: v.plate }),
-        message: t("loseTagHint"),
+        message: `${epc}. ${t("loseTagHint")}`,
         confirmLabel: t("loseTag"),
         danger: true,
       });
-      if (ok) await act(v.id, () => edge.loseVehicleTag(v.id), t("tagLost", { plate: v.plate }));
+      const done = t("tagLost", { plate: v.plate });
+      if (ok) await act(v.id, () => edge.vehicleTag(v.id, epc, "DELETE"), done);
     },
     async remove(v) {
       const ok = await confirm({

@@ -12,7 +12,10 @@ export function PUT(req: Request, ctx: IdContext): Promise<Response> {
   });
 }
 
-// the active tag is lost: kept as LOST, the gate no longer knows it
-export function DELETE(_req: Request, ctx: IdContext): Promise<Response> {
-  return respond(async () => loseTag(db(), await idOf(ctx)));
+// one active tag (by epc) is lost: kept as LOST, the gate no longer knows it
+export function DELETE(req: Request, ctx: IdContext): Promise<Response> {
+  return respond(async () => {
+    const { epc } = await body(req, tagIn);
+    return loseTag(db(), await idOf(ctx), epc);
+  });
 }

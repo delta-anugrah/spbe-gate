@@ -34,6 +34,18 @@ async def test_vehicle_by_epc_resolves_active_tag_only(db: Sessions) -> None:
         assert await repo.vehicle_by_epc(s, "E28011700000020A1B2C3D01") is None
 
 
+async def test_either_of_two_active_tags_resolves_the_vehicle(db: Sessions) -> None:
+    first = "E28011700000020A1B2C3D01"
+    async with db() as s, s.begin():
+        owner = await repo.vehicle_by_epc(s, first)
+        assert owner is not None
+        s.add(m.RfidTag(epc="E28011700000020A1B2C3D99", vehicle_id=owner.id, status="ACTIVE"))
+    async with db() as s:
+        for epc in (first, "E28011700000020A1B2C3D99"):
+            v = await repo.vehicle_by_epc(s, epc)
+            assert v is not None and v.id == owner.id
+
+
 async def test_blocked_vehicle_does_not_resolve(db: Sessions) -> None:
     async with db() as s, s.begin():
         (await _vehicle(s, "D8123ABC")).status = "BLOCKED"

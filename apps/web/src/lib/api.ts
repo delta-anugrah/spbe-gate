@@ -119,7 +119,7 @@ export type Vehicle = {
   status: "ACTIVE" | "BLOCKED"; // BLOCKED: held at the gate
   kir_valid_until: string | null; // YYYY-MM-DD, the KIR's last valid day (WIB)
   capacity: number | null; // kg (skid tank) or cylinders (agent truck)
-  tags: { epc: string; status: string }[]; // RFID tags, the ACTIVE one first
+  tags: { epc: string; status: string }[]; // RFID tags, the ACTIVE ones (at most MAX_TAGS) first
 };
 
 export type VehicleDetails = Pick<Vehicle, "status" | "kir_valid_until" | "capacity">;
@@ -273,11 +273,11 @@ export const edge = {
   vehicles: () => call<Vehicle[]>("/vehicles"),
   createVehicle: (body: Pick<Vehicle, "plate" | "type" | "company_code" | "capacity">) =>
     call<Vehicle>("/vehicles", send("POST", body)),
-  setVehicleTag: (id: string, epc: string) =>
-    call<Vehicle>(`/vehicles/${id}/tag`, send("PUT", { epc })),
+  // PUT Pasang tag, DELETE Tag hilang: one tag of the vehicle's at most two, by epc
+  vehicleTag: (id: string, epc: string, method: "PUT" | "DELETE" = "PUT") =>
+    call<Vehicle>(`/vehicles/${id}/tag`, send(method, { epc })),
   setVehicleDetails: (id: string, body: VehicleDetails) =>
     call<Vehicle>(`/vehicles/${id}`, send("PATCH", body)),
-  loseVehicleTag: (id: string) => call<Vehicle>(`/vehicles/${id}/tag`, { method: "DELETE" }),
   deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),
   documents: () => call<Document[]>("/documents"),
   createDocument: (body: DocumentInput) => call<Document>("/documents", send("POST", body)),

@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import type { Vehicle } from "../lib/api";
-import type { TagUpload } from "../lib/rfid";
+import { MAX_TAGS, type TagUpload } from "../lib/rfid";
 import type { DaftarTag, TagBody } from "./agen";
 import { companyByCode } from "./companies";
 import { inTx, type Queryable } from "./db";
@@ -55,8 +55,10 @@ const LIST = `
   FROM vehicles v JOIN companies c ON c.id = v.company_id
   WHERE v.deleted_at IS NULL AND ($1::uuid[] IS NULL OR v.id = ANY($1))
   ORDER BY v.plate_key`;
-const REVOKE_OTHERS = `UPDATE rfid_tags SET status = 'REVOKED', updated_at = now()
-  WHERE vehicle_id = $1 AND status = 'ACTIVE' AND epc <> $2`;
+const REVOKE_ALL = `UPDATE rfid_tags SET status = 'REVOKED', updated_at = now()
+  WHERE vehicle_id = $1 AND status = 'ACTIVE'`;
+const OTHER_ACTIVE = `SELECT count(*)::int AS n FROM rfid_tags
+  WHERE vehicle_id = $1 AND status = 'ACTIVE' AND deleted_at IS NULL AND epc <> $2`;
 const TAKE_OVER = `UPDATE rfid_tags SET vehicle_id = $2, status = 'ACTIVE', deleted_at = NULL,
   issued_at = now(), updated_at = now() WHERE id = $1`;
 // the cloud's id too when it made one, so its master pull updates this row instead of taking it over
@@ -70,7 +72,7 @@ export function epcOf(raw: string): string {
   return epc;
 }
 
-/** The vehicles in use, by plate, each with its tags (the ACTIVE one first). */
+/** The vehicles in use, by plate, each with its tags (the ACTIVE ones first). */
 export async function listVehicles(q: Queryable, ids: string[] | null = null): Promise<Vehicle[]> {
   return (await q.query<Vehicle>(LIST, [ids])).rows;
 }
@@ -113,7 +115,13 @@ async function freeTag(
   return tag;
 }
 
-/** epc, accepted by the cloud (its id when new), becomes the vehicle's one ACTIVE tag, its others revoked; a row used before is taken over, as epc is unique. */
+/** 409 TAG_LIMIT when the vehicle already has MAX_TAGS other ACTIVE tags: one must be marked lost first. */
+async function refuseFull(q: Queryable, vehicleId: string, epc: string): Promise<void> {
+  const [row] = (await q.query<{ n: number }>(OTHER_ACTIVE, [vehicleId, epc])).rows;
+  if ((row?.n ?? 0) >= MAX_TAGS) throw new Problem(HTTP.CONFLICT, "TAG_LIMIT");
+}
+
+/** epc, accepted by the cloud (its id when new), becomes one of the vehicle's ACTIVE tags, its others kept; a row used before is taken over, as epc is unique. */
 async function attach(
   tx: PoolClient,
   vehicleId: string,
@@ -121,7 +129,7 @@ async function attach(
   cloudId: string | null,
 ): Promise<void> {
   const tag = await freeTag(tx, vehicleId, epc, true);
-  await tx.query(REVOKE_OTHERS, [vehicleId, epc]);
+  await refuseFull(tx, vehicleId, epc);
   if (tag === undefined) {
     const insert = `INSERT INTO rfid_tags (id, epc, vehicle_id, status, issued_at)
       VALUES ($1, $2, $3, 'ACTIVE', now())`;
@@ -195,7 +203,7 @@ export async function createVehicle(
   return one(pool, id);
 }
 
-/** The vehicle's RFID tag: a first one, or a new one for a lost tag; the old tag no longer opens the gate. The cloud registers it first: offline or refused, nothing changes here. */
+/** An RFID tag for the vehicle, beside its other active one if any (at most MAX_TAGS, else 409 TAG_LIMIT). The cloud registers it first: offline or refused, nothing changes here. */
 export async function setTag(
   pool: Pool,
   id: string,
@@ -205,6 +213,7 @@ export async function setTag(
   const epc = epcOf(raw);
   await one(pool, id);
   await freeTag(pool, id, epc, false); // a local clash is refused before the cloud hears of it
+  await refuseFull(pool, id, epc);
   const cloudId = accepted(await cloud({ vehicle_id: id, epc }));
   await inTx(pool, async (tx) => {
     await lock(tx, id);
@@ -252,13 +261,14 @@ export async function setDetails(pool: Pool, id: string, input: DetailsIn): Prom
   return one(pool, id);
 }
 
-/** Its ACTIVE tag is lost: the gate stops knowing it (only ACTIVE tags open it); setTag gives a new one. */
-export async function loseTag(pool: Pool, id: string): Promise<Vehicle> {
+/** One ACTIVE tag (by epc) is lost: the gate stops knowing it (only ACTIVE tags open it), the other stays; setTag gives a new one. */
+export async function loseTag(pool: Pool, id: string, raw: string): Promise<Vehicle> {
+  const epc = epcOf(raw);
   await inTx(pool, async (tx) => {
     await lock(tx, id);
     const sql = `UPDATE rfid_tags SET status = 'LOST', updated_at = now()
-      WHERE vehicle_id = $1 AND status = 'ACTIVE' AND deleted_at IS NULL`;
-    if ((await tx.query(sql, [id])).rowCount === 0)
+      WHERE vehicle_id = $1 AND epc = $2 AND status = 'ACTIVE' AND deleted_at IS NULL`;
+    if ((await tx.query(sql, [id, epc])).rowCount === 0)
       throw new Problem(HTTP.CONFLICT, "NO_ACTIVE_TAG");
   });
   return one(pool, id);
@@ -271,6 +281,6 @@ export async function deleteVehicle(pool: Pool, id: string): Promise<void> {
     await tx.query("UPDATE vehicles SET deleted_at = now(), updated_at = now() WHERE id = $1", [
       id,
     ]);
-    await tx.query(REVOKE_OTHERS, [id, ""]);
+    await tx.query(REVOKE_ALL, [id]);
   });
 }

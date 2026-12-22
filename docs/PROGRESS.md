@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · web, edge · Two active RFID tags per vehicle (branch feat/dua-tag-rfid)
+
+**1. Result**
+
+- A vehicle keeps up to 2 ACTIVE tags (`MAX_TAGS`, `apps/web/src/lib/rfid.ts`): Pasang tag no longer revokes the old one, a third is 409 `TAG_LIMIT` before the cloud is asked; `TAG_CLOUD_HAS_TAG` now reads "already 2 tags".
+- Tag hilang takes the tag's EPC (`DELETE /api/vehicles/{id}/tag` `{epc}`), one menu item per active tag; Daftar RFID offers vehicles with fewer than 2 active tags.
+- Edge unchanged: EPC lookup and the master inbox were already per tag; new tests prove either tag resolves and a pulled second tag keeps the first. No unique per-vehicle constraint, so no migration.
+- Docs: SPEC-EDGE, SPEC-DATA, DEVELOPMENT, STATUS, TODO (T-101), this entry.
+
+**2. Tests**
+
+| Check              | Result |
+| ------------------ | ------ |
+| `make test-edge`   | see PR |
+| `make test-web-db` | see PR |
+| `make check`       | see PR |
+
+**3. Needed from you**
+
+- [ ] T-101 on pc-spbe-01 after release, once bpt accepts a second tag.
+
+**4. Next**
+
+- Release bpt first, then agen-lokasi, then this.
+
+**Decisions**
+
+- Abel 2026-12-22: no MOR approval for a second tag; either active tag is enough; a third is refused.
+
 ## 2026-12-22 · edge, web · Barrier goes back up on a loop, Palang Darurat without a reason (branch feat/palang-darurat-2, v0.1.33 tagged (draft))
 
 **1. Result**
