@@ -14,6 +14,7 @@ from spbe_edge.api.deps import Svc
 from spbe_edge.db.repo import ReaderSetup
 from spbe_edge.devices.base import RfidReader
 from spbe_edge.devices.fault import fault_code
+from spbe_edge.devices.rfid_electron_net import read_network, set_network
 from spbe_edge.devices.rfid_readers import ReaderStatus
 
 log = logging.getLogger(__name__)
@@ -63,22 +64,6 @@ class ElectronControl(Protocol):
     async def test_beep(self, times: int) -> None: ...
 
 
-class NetworkInfo(Protocol):
-    ip: str
-    netmask: str
-    gateway: str
-    port: int
-    dhcp: bool
-    mac: str
-
-
-# shortcut: stand-ins until devices/rfid_electron_net.py lands, then import its two functions here
-async def read_network(host: str) -> NetworkInfo:
-    raise NotImplementedError
-
-
-async def set_network(host: str, ip: str, netmask: str, gateway: str, port: int) -> None:
-    raise NotImplementedError
 
 
 @router.get("/rfid/readers")

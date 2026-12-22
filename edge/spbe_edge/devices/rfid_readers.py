@@ -19,6 +19,7 @@ from spbe_edge.devices.base import RfidReader, TagRead
 from spbe_edge.devices.fault import Fault
 from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.rfid import Binding, TagRules, hand_out, take
+from spbe_edge.devices.rfid_electron import ElectronTcpReader
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.devices.rfid_uhf import UhfTcpReader
 
@@ -60,8 +61,18 @@ class _Running:
 def open_reader(setup: ReaderSetup, clock: Clock) -> RfidReader:
     if setup.driver == "uhf_tcp":
         return UhfTcpReader(setup.host, setup.port, clock)
-    # electron_tcp: ElectronTcpReader(setup.host, setup.port, clock, power_dbm=..., beep=...,
-    # freq_min_ch=..., freq_max_ch=..., scan_time=..., strength_window_s=...) goes here (T-102)
+    if setup.driver == "electron_tcp":
+        return ElectronTcpReader(
+            setup.host,
+            setup.port,
+            clock,
+            power_dbm=setup.power_dbm,
+            beep=setup.beep,
+            freq_min_ch=setup.freq_min_ch,
+            freq_max_ch=setup.freq_max_ch,
+            scan_time=setup.scan_time,
+            strength_window_s=setup.strength_window_s,
+        )
     return SimRfidReader(clock)  # driver sim: tags come from POST /rfid/readers/{code}/sim
 
 
