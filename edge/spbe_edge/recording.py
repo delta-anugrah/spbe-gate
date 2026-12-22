@@ -94,7 +94,7 @@ def prune(folder: Path, max_bytes: int, min_free: int) -> list[Path]:
 @dataclass
 class Recorder:
     cfg: RecordingConfig
-    urls: Callable[[int], dict[str, str]]  # channel -> {camera code: stream url}
+    urls: Callable[[int], dict[str, str]]  # each camera's stream url by its code, for one channel
     spawn: Spawn = asyncio.create_subprocess_exec
 
     async def run(self) -> None:
