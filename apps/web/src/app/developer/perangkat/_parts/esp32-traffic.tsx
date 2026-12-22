@@ -54,10 +54,10 @@ function InboxControl({ data, onChange }: { data: Esp32Traffic; onChange: (on: b
 /** What the PC sent the ESP32 and what it answered, and what the ESP32 sent the PC while the inbox listens. */
 export function Esp32TrafficPanel() {
   const t = useTranslations("barriers");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [data, setData] = useState<Esp32Traffic | null>(null);
   const [notice, setNotice] = useState<NoticeText>(null);
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
 
   useEffect(() => {
     const load = () => void barrier.traffic().then(setData).catch(onError);

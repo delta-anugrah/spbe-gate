@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useFaceCamera } from "@/components/face-camera";
 import { TextInput } from "@/components/inputs";
 import { Notice, type NoticeText, info } from "@/components/notice";
-import { type Company, type Crew, edge, type FaceDraft, type Role } from "@/lib/api";
+import { ApiError, type Company, type Crew, edge, type FaceDraft, type Role } from "@/lib/api";
 import { useSubmit } from "@/lib/use-submit";
 import { FaceStep } from "@/app/daftar/_parts/face-step";
 
@@ -83,7 +83,15 @@ function NewDriver(props: NewDriverProps) {
         setDraft={setDraft}
         onNotice={setNotice}
       />
-      <NamePanel {...props} notice={notice} draft={draft} />
+      <NamePanel
+        {...props}
+        notice={notice}
+        draft={draft}
+        onError={(e) => {
+          if (e instanceof ApiError && e.reason === "FACE_DRAFT_GONE") setDraft(null); // take the face again
+          props.onError(e);
+        }}
+      />
     </div>
   );
 }

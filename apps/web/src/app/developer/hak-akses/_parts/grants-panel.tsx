@@ -12,7 +12,7 @@ import { GrantTable } from "./grant-table";
 /** Peran & Akses's tab Hak Akses (Developer only): what each role may open, feature by feature, saved all at once. */
 export function GrantsPanel() {
   const t = useTranslations("grantsPage");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [matrix, setMatrix] = useState<Matrix | null>(null);
 
@@ -20,8 +20,8 @@ export function GrantsPanel() {
     edge
       .matrix()
       .then(setMatrix)
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
 
   return (
     <>
@@ -34,7 +34,7 @@ export function GrantsPanel() {
             setMatrix(fresh);
             setNotice(ok(t("saved")));
           }}
-          onError={(e) => setNotice(errorText(e))}
+          onError={(e) => setNotice(errorNotice(e))}
         />
       )}
     </>

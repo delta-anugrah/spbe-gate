@@ -62,10 +62,10 @@ export function DeskReads({ desk, title, action }: DeskReadsProps) {
 /** Kendaraan's tab Tag RFID: check a tag, or hold one up to a reader (its registration desk antenna) and give it to a vehicle. */
 export function TagPanel() {
   const t = useTranslations("rfidTags");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const desk = useDeskReader(onError);
 
   useEffect(() => {

@@ -24,14 +24,14 @@ function ManualDocument(props: {
   onClose: () => void;
 }) {
   const t = useTranslations("gate");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [lists, setLists] = useState<{ companies: Company[]; vehicles: Vehicle[] } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeText>(null);
   useEffect(() => {
     Promise.all([edge.companies(), edge.vehicles()])
       .then(([companies, vehicles]) => setLists({ companies, vehicles }))
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
   if (lists === null) return <Notice text={notice} />;
   const truck = lists.vehicles.find((v) => v.id === props.lane.vehicle?.id);
   return (
@@ -48,7 +48,7 @@ function ManualDocument(props: {
         plate: truck?.plate ?? "",
       }}
       onSaved={props.onSaved}
-      onError={(e) => setNotice(errorText(e))}
+      onError={(e) => setNotice(errorNotice(e))}
       onClose={props.onClose}
     />
   );

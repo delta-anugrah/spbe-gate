@@ -7,7 +7,7 @@ import { type NoticeText, info, ok } from "@/components/notice";
 
 /** One action at a time on a list (busy: the row it runs on); what it did, or why not, goes to onNotice, then the list reloads. */
 export function useBusy(reload: () => Promise<void>, onNotice: (text: NoticeText) => void) {
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [busy, setBusy] = useState<string | null>(null);
 
   async function act(
@@ -23,7 +23,7 @@ export function useBusy(reload: () => Promise<void>, onNotice: (text: NoticeText
       onNotice(ok(done));
       await reload();
     } catch (e) {
-      onNotice(errorText(e));
+      onNotice(errorNotice(e));
     } finally {
       setBusy(null);
     }

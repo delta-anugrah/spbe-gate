@@ -140,11 +140,11 @@ function Esp32State({ access }: { access: Esp32Access }) {
 /** The ESP32 bridge: the hotspot keeps its clients apart, so a tablet or laptop reaches the relay board through the PC, for 60 minutes. */
 function Esp32AccessRow() {
   const t = useTranslations("barriers");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [access, setAccess] = useState<Esp32Access | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<NoticeText>(null);
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
 
   useEffect(() => {
     barrier.esp32Access().then(setAccess).catch(onError);
@@ -246,9 +246,9 @@ function useMove(
 /** Each lane's barrier relays from the edge config, and buttons that click a raise or lower relay once (barrier_pulse_ms) to try it. */
 function BarrierRelays() {
   const t = useTranslations("barriers");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const found = usePortals(onError);
   const { relays, reload } = found;
   const portalLabel = usePortalLabel();

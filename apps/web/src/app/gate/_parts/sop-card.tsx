@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { InfoDialog } from "@/components/dialog";
 import { FormDialog } from "@/components/form-dialog";
@@ -70,12 +70,18 @@ interface StepDialogProps {
 /** A SOP step's form, recorded under the signed-in gate keeper (no second code and PIN since migration 0022). */
 export function StepDialog(props: StepDialogProps) {
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false); // two quick taps land before the disabled button is drawn
 
   async function submit() {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
-    const done = await props.onSubmit();
-    setBusy(false);
-    if (done) props.onClose();
+    try {
+      if (await props.onSubmit()) props.onClose();
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
   }
 
   // a refusal shows in the page's notice modal, above this one

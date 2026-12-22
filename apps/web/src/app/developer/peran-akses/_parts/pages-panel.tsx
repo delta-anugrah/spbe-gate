@@ -13,7 +13,7 @@ import { PageForm } from "./page-form";
 /** Peran & Akses's tab Halaman (Developer only): the pages switched off for every other role. */
 export function PagesPanel() {
   const t = useTranslations("gateSettingsPage");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [switches, setSwitches] = useState<GateSwitches | null>(null); // the pages that follow one show it
   const [pages, setPages] = useState<PagesOff | null>(null);
@@ -24,8 +24,8 @@ export function PagesPanel() {
         setSwitches(gate);
         setPages(off);
       })
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
 
   return (
     <>
@@ -38,7 +38,7 @@ export function PagesPanel() {
             setPages(fresh);
             setNotice(ok(t("pages.saved")));
           }}
-          onError={(e) => setNotice(errorText(e))}
+          onError={(e) => setNotice(errorNotice(e))}
         />
       )}
     </>

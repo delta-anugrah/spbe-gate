@@ -13,7 +13,7 @@ import { mayOpen } from "./views";
 /** "Tarik data" under the lights: agen-lokasi pulls SPA/LO and the masters now; shown to whoever may open Dokumen (the API's own rule). */
 export function PullData({ staff, onPulled }: { staff: Me | null; onPulled: () => Promise<void> }) {
   const t = useTranslations("shell");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [pulling, setPulling] = useState(false);
   const [notice, setNotice] = useState<NoticeText>(null);
   if (staff === null || !mayOpen(staff, { feature: "dokumen" })) return null;
@@ -26,7 +26,7 @@ export function PullData({ staff, onPulled }: { staff: Me | null; onPulled: () =
       setNotice(ok(t(`pulled.${pulledKey(answer)}`)));
       await onPulled(); // the Cloud light's "tarik terakhir"
     } catch (e) {
-      setNotice(errorText(e));
+      setNotice(errorNotice(e));
     } finally {
       setPulling(false);
     }

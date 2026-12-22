@@ -20,7 +20,7 @@ const EMPTY: Logbook = { visits: [], attempts: [], presses: [] };
 
 /** The day's visits and passes in `order`, asked again on reload(); a failure goes to onNotice. */
 function useLogbook(day: string, order: LogOrder, onNotice: (text: NoticeText) => void) {
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [book, setBook] = useState<Logbook>(EMPTY);
   const [version, setVersion] = useState(0);
 
@@ -33,11 +33,11 @@ function useLogbook(day: string, order: LogOrder, onNotice: (text: NoticeText) =
         setBook(b);
         onNotice(null);
       })
-      .catch((e: unknown) => active && onNotice(errorText(e)));
+      .catch((e: unknown) => active && onNotice(errorNotice(e)));
     return () => {
       active = false;
     };
-  }, [day, order, version, onNotice, errorText]);
+  }, [day, order, version, onNotice, errorNotice]);
 
   return { book, reload: () => setVersion((n) => n + 1) };
 }

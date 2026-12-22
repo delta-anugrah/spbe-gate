@@ -25,8 +25,10 @@ export function FormDialog(props: FormDialogProps) {
   const { title, hint, notice, saving, submitLabel, canSubmit = true } = props;
   const t = useTranslations("modal");
   const titleId = useId();
+  // closed while it saves, the result would land on nothing (and a reopened form could send it twice)
+  const close = () => !saving && props.onClose();
   return (
-    <Dialog titleId={titleId} onClose={props.onClose} form>
+    <Dialog titleId={titleId} onClose={close} form>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -34,14 +36,15 @@ export function FormDialog(props: FormDialogProps) {
           props.onSubmit();
         }}
       >
-        <DialogHead titleId={titleId} title={title} sub={hint} onClose={props.onClose} />
+        <DialogHead titleId={titleId} title={title} sub={hint} onClose={close} />
         <Notice text={notice} />
         <fieldset disabled={saving}>{props.children}</fieldset>
         <div className="modal-actions">
           <button
             type="button"
             className={props.cancelLabel ? undefined : "danger"}
-            onClick={props.onClose}
+            disabled={saving}
+            onClick={close}
           >
             <IconClose />
             {props.cancelLabel ?? t("cancel")}

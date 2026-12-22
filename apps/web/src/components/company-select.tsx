@@ -24,7 +24,7 @@ interface CompanySelectProps {
 function NewCompany({ kind, onCreated }: Pick<CompanySelectProps, "kind" | "onCreated">) {
   const t = useTranslations("companies");
   const kinds = useTranslations("companyKind");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<NoticeText>(null);
   return (
@@ -44,7 +44,7 @@ function NewCompany({ kind, onCreated }: Pick<CompanySelectProps, "kind" | "onCr
               setOpen(false);
               return Promise.resolve();
             }}
-            onError={(e) => setNotice(errorText(e))}
+            onError={(e) => setNotice(errorNotice(e))}
             onClose={() => setOpen(false)}
           />,
           document.body,

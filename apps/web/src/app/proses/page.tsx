@@ -49,7 +49,7 @@ function VisitDialog({ visit, notice, onSaved, onNotice, onClose }: VisitDialogP
 /** Proses: what happens to a vehicle inside, before lane OUT lets it go (SPEC-EDGE §4.2): the skid tank's unloading readings, the agent truck's QC sampling with the agent's signature. */
 export default function ProcessPage() {
   const t = useTranslations("process");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -60,8 +60,8 @@ export default function ProcessPage() {
     edge
       .visits()
       .then(setVisits)
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
 
   async function saved(v: Visit, what: string) {
     setChosen(null);
@@ -79,7 +79,7 @@ export default function ProcessPage() {
           setNotice(null); // from here the notice is the modal's own: why its save failed
           setChosen(id);
         }}
-        onReload={() => void reload().catch((e: unknown) => setNotice(errorText(e)))}
+        onReload={() => void reload().catch((e: unknown) => setNotice(errorNotice(e)))}
       />
       {visit && (
         <VisitDialog

@@ -35,10 +35,10 @@ function useStaffData(onError: (e: unknown) => void) {
 /** Petugas: who may sign in, with which role, and their PINs. */
 export default function StaffPage() {
   const t = useTranslations("staffPage");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [dialog, setDialog] = useState<"add" | StaffListed | null>(null); // a staff: its role change
-  const showError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const showError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const { staff, roles, isDeveloper, reload } = useStaffData(showError);
   const open = (next: "add" | StaffListed) => {
     setNotice(null);

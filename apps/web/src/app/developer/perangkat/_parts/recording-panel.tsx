@@ -75,7 +75,7 @@ function CameraRow({ c, busy, onSwitch }: RowProps) {
 
 /** The recorder's status every 5 s (a failure shown inline, the last answer dropped) and the switch, which fetches it again. */
 function useRecording() {
-  const { errorText } = useReasonText();
+  const { errorText, errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,7 +101,7 @@ function useRecording() {
       await recording.set(c.id, on);
       setStatus(await load());
     } catch (e) {
-      setNotice(errorText(e));
+      setNotice(errorNotice(e));
     } finally {
       setBusy(false);
     }

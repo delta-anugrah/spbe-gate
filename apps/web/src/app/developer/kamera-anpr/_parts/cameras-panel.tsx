@@ -17,12 +17,12 @@ const LIVE_MS = 3000;
 /** Perangkat's tab Kamera ANPR (Developer only): each lane's plate CCTV, used by the edge within seconds of a save. */
 export function CamerasPanel() {
   const t = useTranslations("anprCameras");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [setup, setSetup] = useState<AnprSetup>({ cameras: [], lanes: [] });
   const [editing, setEditing] = useState<AnprCamera | "new" | null>(null);
   const [live] = usePoll(anprCameras.live, LIVE_MS);
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const reload = useCallback(async () => setSetup(await anprCameras.setup()), []);
 
   useEffect(() => {

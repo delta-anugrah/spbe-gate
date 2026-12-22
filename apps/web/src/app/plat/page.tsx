@@ -16,7 +16,7 @@ import { usePlateReads } from "./_parts/use-plate-reads";
 /** Plat: the gate's ANPR camera (or a recorded gate video) and the last plate it read. */
 export default function PlatePage() {
   const t = useTranslations("plate");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [sources, setSources] = useState<AnprSource[]>([]);
   const [source, setSource] = useState<string | null>(null);
@@ -29,8 +29,8 @@ export default function PlatePage() {
         setSources(list);
         setSource(list[0]?.id ?? null);
       })
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
 
   function choose(id: string) {
     setSource(id);

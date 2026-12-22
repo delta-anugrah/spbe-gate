@@ -54,13 +54,13 @@ function LiveTags({ readers, live, vehicles, onError }: LiveProps) {
 /** Perangkat's tab Reader RFID (Developer only): the readers at the gate and at the desk, used by the edge within seconds of a save. */
 export function ReadersPanel() {
   const t = useTranslations("rfidReaders");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [setup, setSetup] = useState<RfidSetup>({ readers: [], lanes: [] });
   const [editing, setEditing] = useState<RfidReader | "new" | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const live = useRfidLive();
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const reload = useCallback(async () => setSetup(await rfid.setup()), []);
 
   useEffect(() => {

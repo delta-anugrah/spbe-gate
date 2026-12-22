@@ -7,11 +7,13 @@ import { createPortal } from "react-dom";
 import { Dialog, DialogHead } from "./dialog";
 import { IconAlert, IconCheck } from "./modal-icons";
 
-/** A page's one-line feedback: plain text is a failure (red), `ok()` a success (green), `info()` neutral guidance. */
-export type NoticeText = string | { ok: string } | { info: string } | null;
-type Popup = string | { ok: string };
+/** A page's one-line feedback: plain text or `fail()` is a failure (red), `ok()` a success (green), `info()` neutral guidance. */
+export type NoticeText = string | { ok: string } | { fail: string } | { info: string } | null;
+type Popup = string | { ok: string } | { fail: string };
 
 export const ok = (text: string): NoticeText => ({ ok: text });
+// a new object each time: the same failure again pops up again (a page holding the same string never redraws)
+export const fail = (text: string): NoticeText => ({ fail: text });
 export const info = (text: string): NoticeText => ({ info: text });
 
 const OK_CLOSE_MS = 3000;
@@ -27,15 +29,21 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
-const hide = () => show(null);
+// the last message closed (Tutup, Esc, the 3 s of a success): a form opened later with the page's notice never shows it again
+let closed: Popup | null = null;
+const hide = () => {
+  closed = shown?.text ?? closed;
+  show(null);
+};
 
 /** A failure or a success in a modal over everything, the page blurred behind it (Abel 2026-12-17): a failure stays until closed, a success closes itself after 3 s. */
 function NoticeModal({ text }: { text: Popup }) {
   const t = useTranslations("modal");
   const titleId = useId();
-  const good = typeof text !== "string";
+  const good = typeof text !== "string" && "ok" in text;
+  const body = typeof text === "string" ? text : "ok" in text ? text.ok : text.fail;
   useEffect(() => {
-    if (typeof text === "string") return;
+    if (typeof text === "string" || !("ok" in text)) return;
     const timer = setTimeout(hide, OK_CLOSE_MS);
     return () => clearTimeout(timer);
   }, [text]);
@@ -48,7 +56,7 @@ function NoticeModal({ text }: { text: Popup }) {
           <span className={good ? "modal-icon ok" : "modal-icon bad"}>
             {good ? <IconCheck /> : <IconAlert />}
           </span>
-          {good ? text.ok : text}
+          {body}
         </p>
         <div className="modal-actions">
           <button type="button" onClick={hide}>
@@ -77,10 +85,10 @@ export function Notice({ text }: { text: NoticeText }) {
   );
   const { popup, inline } = split(text);
   useEffect(() => {
-    if (popup === null) return;
+    if (popup === null || popup === closed) return;
     if (shown?.text !== popup) show({ text: popup, owner: id }); // the same message held by another Notice shows once
     return () => {
-      if (shown?.owner === id) hide();
+      if (shown?.owner === id) show(null);
     };
   }, [popup, id]);
   if (inline !== null)

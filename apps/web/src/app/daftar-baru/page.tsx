@@ -62,9 +62,9 @@ function StepBody({ step, p, data, open, setNotice, onError }: StepBodyProps) {
 /** Daftar Baru: agent or transporter, truck with its RFID tag, driver with Face ID, then SPA/LO (optional), in one flow; only while the cloud's Daftar dari tablet is on. */
 export default function RegisterFlowPage() {
   const t = useTranslations("registerFlow");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const data = useFlowData(onError);
   const p = usePicks();
   const [step, setStep] = useState<Step>("company");

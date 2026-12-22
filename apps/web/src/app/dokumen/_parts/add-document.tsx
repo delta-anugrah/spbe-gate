@@ -181,7 +181,7 @@ export function ReasonField({
         maxLength={500}
         placeholder={t("reasonPlaceholder", { min: REASON_MIN })}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))} // the server refuses a line break: the tablet's Enter types one
         required={!optional}
       />
     </label>

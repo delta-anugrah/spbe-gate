@@ -6,6 +6,7 @@ import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 export function usePoll<T>(
   load: (() => Promise<T>) | null,
   everyMs: number,
+  keep = false, // a failed poll keeps the last answer: a WiFi blip must not unmount what the screen shows over it
 ): [T | null, Dispatch<SetStateAction<T | null>>] {
   const [data, setData] = useState<T | null>(null);
   useEffect(() => {
@@ -15,7 +16,7 @@ export function usePoll<T>(
       if (document.hidden) return;
       void load().then(
         (value) => active && setData(value),
-        () => active && setData(null),
+        () => active && !keep && setData(null),
       );
     };
     poll();
@@ -26,6 +27,6 @@ export function usePoll<T>(
       clearInterval(id);
       document.removeEventListener("visibilitychange", poll);
     };
-  }, [load, everyMs]);
+  }, [load, everyMs, keep]);
   return [data, setData];
 }
