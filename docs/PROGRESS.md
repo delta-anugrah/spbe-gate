@@ -35,7 +35,7 @@ Newest first. Every entry follows this format:
 
 - Reverse while lowering (`edge/spbe_edge/devices/io.py`): for `timeouts.barrier_reverse_s` (new, default 6 s) after a lowering pulse through LaneIo.close (automatic `LEFT`, Perangkat Turun, emergency Turun), every loop of the portal is read raw every 20 ms; the first occupied read raises the just-lowered barriers at once (once per lowering), alert `BARRIER_REVERSED` (critical) and a `gate_events` BARRIER row `{action: open, basis: REVERSE, which, loop_lane, result}`. Unreadable loop: no raise. Hard rule 3 unchanged.
 - Palang Darurat: no reason any more (POST /io/barriers/{lane}/emergency body `{action, which, confirm_no_loop?}`, no `UNSAFE_TEXT`); the dialog is six buttons, Palang 1 Naik | Palang 1 Turun, Palang 2 Naik | Palang 2 Turun, Palang 1 & 2 Naik | Palang 1 & 2 Turun. X-Staff-Id, the hold, `confirm_no_loop` and the second confirmation stay. Old logbook rows with a reason still show it.
-- Plat dari RFID: the identity voice is now `rfid_valid` then `plat_valid`, no spelling (`edge/spbe_edge/orchestrator/lane_in.py` `_identify`).
+- Plat dari RFID: the identity voice is now `rfid_valid` then `plat_valid`, no spelling (`edge/spbe_edge/orchestrator/lane_in.py` `_identify`); PR #166: a plate the camera reads before the tag is not spelled either while the switch is on (LaneIn.plate, test `test_the_switch_on_never_spells_a_plate_the_camera_read_first`; Abel 2026-12-22).
 - Docs: SPEC-EDGE, SPEC-DATA, FLOW-GATE, DEVELOPMENT, STATUS, the Palang Darurat design doc (revision 2026-12-22), this entry.
 
 **2. Tests**

@@ -26,7 +26,7 @@ waits for a clip.
 ### Addendum 2026-12-17 (Abel): the plate spelled aloud
 
 - Switch `voice_plate_spell` (migration `0021`), default off: lane IN spells the attempt's first ANPR read (also a
-  truck photo; never a typed plate, never lane OUT) one character at a time before the identity clips.
+  truck photo; never a typed plate, never lane OUT, never while `plate_from_rfid` is on, Abel 2026-12-22) one character at a time before the identity clips.
 - 37 clips `eja_a`..`eja_z`, `eja_0`..`eja_9`, `eja_jeda` (0.3 s silence between groups), trimmed of silence, same
   voice and formats; plus `plat_tidak_terdaftar` (a plate read but in no register). 13 named clips in all.
 - The spelling is once per attempt by the lane (`plate_spelled`), not by `_said`, so repeated characters all play.
