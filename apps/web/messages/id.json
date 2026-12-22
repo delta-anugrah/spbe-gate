@@ -1834,7 +1834,7 @@
     "scanIdle": "Tidak mendeteksi: kamera tidak mengirim gambar",
     "scanNone": "Mendeteksi… tidak ada tulisan terlihat",
     "scanTexts": "Mendeteksi… {count} tulisan ditemukan, belum ada plat",
-    "scanPlate": "Mendeteksi… frame ini membaca {plate} (tunggu 1 frame lagi untuk pasti)",
+    "scanPlate": "Mendeteksi… frame ini membaca {plate}",
     "scanAt": "dicek {time}",
     "laneClaude": "Claude sedang membaca plat…",
     "laneClaudeRead": "Gate {lane} · Dibaca Claude: {plate}",
