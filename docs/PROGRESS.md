@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Migration 0032 (after 0031, Palang Darurat): `GATE_KEEPER` gets the Dokumen action `ubah`, still no `batal`; `sync_state` key `grants_0032` marks that this migration gave it, so a downgrade keeps a hand-ticked `ubah`. Temporary (T-99): a later migration takes it away once the cloud's Admin SPBE fills every SPA/LO field.
-- Renumbered from 0030: dev's 0030 is the anpr_cameras brand column (Dahua), and two 0030 revisions made `alembic upgrade head` fail with "Multiple head revisions".
+- Renumbered from 0030: dev's 0030 is the anpr_cameras brand column (Dahua), and two 0030 revisions made `alembic upgrade head` fail with "Multiple head revisions". Then renumbered again from 0031 to 0032 when dev's 0031_barrier_emergency took 0031 (merge into dev, 2026-12-22).
 - Docs: docs/SPEC-DATA.md, docs/SPEC-EDGE.md (Auth), docs/DEVELOPMENT.md, docs/TODO.md, this entry.
 
 **2. Tests**
@@ -42,7 +42,7 @@ Newest first. Every entry follows this format:
 | Check                                                | Result    |
 | ---------------------------------------------------- | --------- |
 | edge pytest `-k "migration or anpr or dahua"` on dev | pass: 116 |
-| CI on the PR after the renumber                      | pass: 7/7 |
+| CI on PR #154 after the second renumber (0032)       | pass: 7/7 |
 
 **3. Needed from you**
 
