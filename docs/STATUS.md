@@ -270,8 +270,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 - Kiri: video/kamera langsung tanpa kotak, tombol putar/jeda untuk video uji.
 - Kanan: frame saat plat terbaca, plat hasil normalisasi, conf, teks OCR mentah, dan status
-  _Terdaftar/Tidak terdaftar_ dari data kendaraan. Gambar baru berganti saat plat lain terbaca
-  (dikonfirmasi 2 dari 3 frame).
+  _Terdaftar/Tidak terdaftar_ dari data kendaraan. Gambar berganti setiap kali satu frame membaca
+  plat, salah baca juga (alat uji Developer, tanpa voting); frame tanpa plat membiarkan gambar terakhir.
 - Bawah: tabel plat terbaca sejak halaman dibuka (jam, plat, conf, teks OCR, data kendaraan). Edge hanya
   menyimpan bacaan terakhir, jadi tabel mulai kosong lagi setiap halaman dimuat.
 - Pipeline: detektor teks PP-OCRv4 + recognizer PP-OCRv6 small (onnxruntime) + aturan plat Indonesia.

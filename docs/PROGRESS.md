@@ -29,6 +29,28 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · Kamera ANPR test: every plate read replaces the capture (branch fix/uji-plat-langsung)
+
+**1. Result**
+
+- `PlateCaptures` (`edge/spbe_edge/vision/anpr/capture.py`) no longer votes 2 of 3 frames: every frame that reads a plate replaces the source's capture at once, misreads included; a frame without a plate keeps the last one. Only the Perangkat > Kamera ANPR tab and the Plat page use it; the gate lane's own read is untouched (Abel 2026-12-22: a developer's test should show each read as it is).
+- The scan line drops "(tunggu 1 frame lagi untuk pasti)".
+- Docs: STATUS.md Plat (ANPR).
+
+**2. Tests**
+
+| Check                                                  | Result       |
+| ------------------------------------------------------ | ------------ |
+| `uv run pytest tests/test_plate_capture.py tests/test_api_anpr.py` (edge) | pass: 17 |
+
+**3. Needed from you**
+
+- [ ] Test on pc-spbe-01 after the next release: a plate held near the bumper shows in Tertangkap on the first read.
+
+**4. Next**
+
+- Detector scale on the read area (plates under ~250 px wide in a 2560 px frame are not found at 736 px).
+
 ## 2026-12-22 · edge, web · Barrier goes back up on a loop, Palang Darurat without a reason (branch feat/palang-darurat-2, v0.1.33 tagged (draft))
 
 **1. Result**

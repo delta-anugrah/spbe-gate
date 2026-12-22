@@ -1832,7 +1832,7 @@
     "scanIdle": "Not detecting: the camera sends no picture",
     "scanNone": "Detecting… no text in view",
     "scanTexts": "Detecting… {count} text found, no plate yet",
-    "scanPlate": "Detecting… this frame reads {plate} (one more frame to confirm)",
+    "scanPlate": "Detecting… this frame reads {plate}",
     "scanAt": "checked {time}",
     "laneClaude": "Claude is reading the plate…",
     "laneClaudeRead": "Gate {lane} · Read by Claude: {plate}",
