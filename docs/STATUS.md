@@ -10,6 +10,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Reader RFID Electron, sisi edge (2026-12-22, T-103, migrasi 0035; belum dicoba di perangkat):** driver `electron_tcp`
+  boleh di `rfid_readers` dengan setelannya (daya, beep, kanal, scan time, jendela kekuatan); tiap bacaan membawa
+  kekuatan 0-100 (dari RSSI, atau persen poll untuk Electron), lajur dipilih dari kekuatan; GET /rfid/readers membawa
+  `strength`, `firmware`, `power_dbm`; rute edge relay, beep dan jaringan reader. Driver dan halaman web menyusul.
 - **Sisi tag RFID (2026-12-22, T-102, migrasi 0034):** tiap tag punya sisi truk, Sisi Sopir atau Sisi Kenek (dilihat dari
   truknya sendiri), satu tag aktif per sisi (`TAG_SIDE_TAKEN`, cloud `TAG_CLOUD_SIDE_TAKEN`); tag lama "Sisi belum
   diisi". Pasang tag selalu meminta sisi. Daftar RFID: pilih truk lalu sisi, plus panel Tag terbaca (semua tag yang
