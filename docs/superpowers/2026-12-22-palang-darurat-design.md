@@ -52,14 +52,15 @@ Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
   which is Developer only), a red button "Palang Darurat" always visible in the page header,
   whatever state the lanes are in.
 - What: a dialog per portal (a shared IN-1/OUT-1 portal is one row, "Gate 1 (masuk & keluar)", as
-  Perangkat names it): Palang 1 / Palang 2 / Keduanya, each Naik / Turun. A one-barrier portal shows
-  Naik / Turun only. A Turun without its lowering relay is greyed out, as on Perangkat. A portal
-  that cannot be held (`holdable` false) says so in the dialog: "Palang ini menutup sendiri, mode
-  darurat tidak bisa menahannya."
-- Reason, required before any button works: Evakuasi / kebakaran; Kendaraan darurat (damkar,
-  ambulans); Sistem / alat error; Lainnya (typed, `REASON_MIN`..500 characters, `aman()` text).
-  The web checks the same character rule and the 500 cap before sending (emergencySchema in
-  `apps/web/src/lib/barrier.ts`; an unsafe Lainnya is said under the field).
+  Perangkat names it): six buttons, Naik | Turun side by side in a row per barrier: Palang 1 Naik |
+  Palang 1 Turun, Palang 2 Naik | Palang 2 Turun, Palang 1 & 2 Naik | Palang 1 & 2 Turun. With one
+  shared lowering relay (`close_coils: [3, 3]`): Palang 1 Naik, Palang 2 Naik, then Palang 1 & 2
+  Naik | Turun. A one-barrier portal shows Naik | Turun only. A Turun without its lowering relay is
+  greyed out, as on Perangkat. A portal that cannot be held (`holdable` false) says so in the dialog:
+  "Palang ini menutup sendiri, mode darurat tidak bisa menahannya."
+- No reason (revision 2026-12-22, Abel): the first version asked for one (Evakuasi / kebakaran,
+  Kendaraan darurat, Sistem / alat error, Lainnya typed) before any button worked; in an emergency
+  that was one step too many. The press is still tied to the named gate keeper (`X-Staff-Id`).
 - One confirmation, then the pulse. Turun answers the refusals of Rule 1 as a warning in the dialog.
   Whenever any lane of the portal has no loop (withoutLoop in `apps/web/src/lib/emergency.ts`, also
   on Perangkat), the web asks the second confirmation before a Turun and sends `confirm_no_loop`;
@@ -80,9 +81,26 @@ Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
   `X-Staff-Id` as for overrides.
 - Record: every press (done or refused) writes a `gate_events` row, type `BARRIER`, `attempt_id`
   and `visit_id` NULL (or the lane's current visit if any), payload
-  `{"source": "EMERGENCY" | "PERANGKAT", "action": "open" | "close" | "end_hold", "which", "reason",
+  `{"source": "EMERGENCY" | "PERANGKAT", "action": "open" | "close" | "end_hold", "which",
 "result": "done" | <refusal code>, "staff_id"}`, and a `log.warning` line. The logbook lists it in
-  its own table "Tombol palang manual" (GET /api/logbook → `presses`).
+  its own table "Tombol palang manual" (GET /api/logbook → `presses`), e.g. "Palang Darurat: naik
+  oleh Budi"; a row saved before the revision still shows its `reason`.
+
+## Rule 3: the barrier goes back up when a loop fills while lowering (revision 2026-12-22, Abel)
+
+- For `timeouts.barrier_reverse_s` (default 6 s) after a successful lowering pulse through
+  LaneIo.close (automatic `LEFT`, Perangkat's Turun, Palang Darurat's Turun), every loop of the
+  portal is read raw every 20 ms (`REVERSE_POLL_S`), with no debounce. The first occupied read
+  pulses the just-lowered barriers up at once (LaneIo.open `claim=False`, no loop check), once per
+  lowering, raises the critical alert `BARRIER_REVERSED` and writes a `gate_events` BARRIER row
+  `{action: open, basis: REVERSE, which, loop_lane, result}` (no `source`, so the logbook's
+  "Tombol palang manual" table leaves it out).
+- An unreadable loop does not raise. A new lowering or any other open ends the previous window.
+  A lane without a loop has nothing to read: no reverse there.
+- On the ESP32 the speed follows the loop push to the hotspot door; without push it can take up to
+  the 5 s cache refresh.
+- Hard rule 3 is unchanged: this only adds a safety net after a lowering that the loop allowed.
+  Loop detectors still see metal only, not people.
 - Web proxy: the proxy and the /api forwarder judge one decoded path
   (`apps/web/src/server/edge-path.ts`); a segment that moves the path (`.`, `..`, or holding `/`, `\`
   or NUL once decoded, or badly encoded) answers 404, so a lanes path can never reach the emergency
@@ -91,10 +109,9 @@ Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
 ## Edge API
 
 - `POST /io/barriers/{lane_id}/emergency` body `{"action": "open" | "close" | "end_hold",
-"which": "left" | "right" | "both", "reason": str, "confirm_no_loop": bool = false}` → 204, or 409
-  with the refusal reason (`NO_LOOP_CONFIRM` included), 422 for a bad reason (`UNSAFE_TEXT`,
-  length; `reason` is whitespace-stripped before both checks) or no `X-Staff-Id` (`NO_STAFF`), 404
-  `NO_LANE`, 502 `RELAY_FAILED`.
+"which": "left" | "right" | "both", "confirm_no_loop": bool = false}` → 204, or 409
+  with the refusal reason (`NO_LOOP_CONFIRM` included), 422 for no `X-Staff-Id` (`NO_STAFF`) or a
+  bad body, 404 `NO_LANE`, 502 `RELAY_FAILED`. No `reason` since the 2026-12-22 revision.
 - `GET /io/barriers` adds `emergency: {"held": bool, "since": datetime | null}` and `holdable: bool`
   (true only with `close_coils`) per lane, so the gate page and Perangkat both show the hold.
 - Perangkat's `open`/`close` keep their paths; `close` now answers the same 409s and takes the query
@@ -104,17 +121,19 @@ Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
 
 - Sending barrier events to the cloud (bpt's `palang` jenis, Event Palang SPBE): today
   `gate_events` BARRIER rows stay on the PC. Separate task across spbe-gate and bpt.
-- A barrier already going down cannot be stopped by software; that needs the barrier controller's
-  own photocell or auto-reverse (check the UJBS unit). Loop detectors see metal only, not people.
+- A barrier already going down cannot be stopped mid-stroke by software; Rule 3 only raises it again
+  once a loop reads a vehicle. People need the barrier controller's own photocell or auto-reverse
+  (check the UJBS unit). Loop detectors see metal only, not people.
 
 ## Tests
 
 - Edge: LaneIo.close refusal codes (occupied, unreadable, portal busy, no loop input); Perangkat's
-  close refused on an occupied loop (it pulsed before); emergency open/close/end_hold, reason
-  validation, hold skips the orchestrator's `LEFT` close and ends on Turun / end_hold / restart; a
-  `gate_events` row per press. `make test-edge`.
+  close refused on an occupied loop (it pulsed before); emergency open/close/end_hold, hold skips
+  the orchestrator's `LEFT` close and ends on Turun / end_hold / restart; a `gate_events` row per
+  press; the reverse on a loop filling within `barrier_reverse_s` (`edge/tests/test_io.py`).
+  `make test-edge`.
 - Web: access (`barrier_emergency` action: gate keeper yes, a role without it no), the proxy route,
-  the dialog (reason required, refusal message shown, greyed buttons); an e2e spec on the gate page
+  the dialog (six buttons, refusal message shown, greyed buttons); an e2e spec on the gate page
   through `e2e/fake-agent.ts`. `make check`, `make e2e`. Also `apps/web/src/server/edge-path.test.ts`,
   `apps/web/src/app/logbook/_parts/press.test.ts`, `apps/web/src/lib/emergency.test.ts`,
   `apps/web/src/server/access-emergency.test.ts`, `apps/web/src/server/logbook.int.test.ts` and

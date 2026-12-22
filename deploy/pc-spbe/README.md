@@ -400,6 +400,9 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    a raised barrier still stays up until a Turun (the gate lowers only after a pass). Only a lane with lowering relays
    (`close_coils`) is held. A hand Turun on a portal where a lane has no loop: the web asks the gate keeper to confirm ("Pastikan tidak ada kendaraan di bawah palang") before sending; a call without `confirm_no_loop` gets 409 `NO_LOOP_CONFIRM`.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
+   For `timeouts.barrier_reverse_s` (default 6 s) after any lowering, a loop of that portal going occupied raises the
+   barrier again at once, with the critical alert `BARRIER_REVERSED` (docs/SPEC-EDGE.md §3.4). On an ESP32 this is
+   only as fast as its loop push to the hotspot door; without push it can take up to 5 s.
 
    **Loop detectors on the ESP32** (firmware with `GET /loop`, 2026-12-18): add `loops: <how many>` to the module
    (`- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0, key_env: SPBE_RELAY_KEY, loops: 2 }`)

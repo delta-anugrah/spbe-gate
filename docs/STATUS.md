@@ -13,7 +13,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
   Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID langsung memutuskan di gate masuk: kamera
-  plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag.
+  plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag,
+  suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.32 belum rilis).
 - **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
   sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
@@ -212,8 +213,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Lalu "Tombol palang manual" (branch feat/palang-darurat, 2026-12-22,
   `apps/web/src/app/logbook/_parts/press-row.tsx`): tiap tekan tombol palang dari Palang Darurat atau Perangkat hari
   itu, jalan atau ditolak, dengan jam, lajur dan kalimatnya (`apps/web/src/app/logbook/_parts/press.ts`), mis.
-  "Palang Darurat: naik (Evakuasi / kebakaran) oleh Budi" atau "Palang dari Perangkat: turun ditolak, masih ada
-  kendaraan". Alasan ditolak: masih ada kendaraan (`LOOP_OCCUPIED`), loop detector tidak terbaca (`LOOP_UNREADABLE`),
+  "Palang Darurat: naik oleh Budi" atau "Palang dari Perangkat: turun ditolak, masih ada kendaraan" (tekan darurat
+  sebelum 2026-12-22 masih menampilkan alasannya). Alasan ditolak: masih ada kendaraan (`LOOP_OCCUPIED`), loop detector tidak terbaca (`LOOP_UNREADABLE`),
   lajur lain masih memakai palang (`PORTAL_BUSY`), palang tidak merespons (`FAULT`). Nilai yang tidak dikenal build
   ini (edge lebih baru) jadi kata umum ("Palang", "digerakkan", "tidak bisa dijalankan"), tidak pernah kode mentah.
   Sumbernya baris `gate_events` BARRIER tanpa attempt (GET /api/logbook → `presses`). Baris BARRIER yang punya
@@ -385,19 +386,25 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   pengirim dan apakah X-Key cocok; mati sendiri, lewat **Tutup kotak masuk**, atau saat edge restart
   (`edge/spbe_edge/devices/esp32_traffic.py`, GET /api/io/esp32-traffic, POST /api/io/esp32-traffic/inbox `{on}`).
 - **Palang Darurat** (branch feat/palang-darurat, 2026-12-22, Gate Keeper dan Developer): aksi `barrier_emergency` di
-  fitur Gate / Gate Langsung (migrasi 0031 memberikannya ke GATE_KEEPER). Tombol merah di kepala halaman Gate, alasan
-  wajib, Naik/Turun per palang, kapan saja tanpa truk di jalur. Naik menahan portal (turun otomatis `LEFT` dilewati)
+  fitur Gate / Gate Langsung (migrasi 0031 memberikannya ke GATE_KEEPER). Tombol merah di kepala halaman Gate, tanpa
+  alasan (sejak branch feat/palang-darurat-2, 2026-12-22, v0.1.32 belum rilis), enam tombol: Palang 1 Naik | Palang 1
+  Turun, Palang 2 Naik | Palang 2 Turun, Palang 1 & 2 Naik | Palang 1 & 2 Turun (satu relay turun bersama: Palang 1
+  Naik, Palang 2 Naik, lalu Palang 1 & 2 Naik | Turun), kapan saja tanpa truk di jalur. Naik menahan portal (turun otomatis `LEFT` dilewati)
   hanya di lajur dengan `close_coils` (`holdable`), sampai Turun darurat menurunkan semua palang portal, "Selesai
   darurat", atau edge restart (palang yang naik tetap naik sampai ada Turun); Turun lewat LaneIo.close, jadi ditolak
   409 `LOOP_OCCUPIED` / `LOOP_UNREADABLE` / `PORTAL_BUSY` / `NO_LOOP_CONFIRM` dengan pesan; tanpa petugas 422
   `NO_STAFF`. Satu gerakan per portal (kunci asyncio bersama, LaneIo.portal_lock). POST
   /api/io/barriers/{lane}/emergency; tiap tekan, juga dari Perangkat, menulis `gate_events` BARRIER. Sinkron ke cloud
-  belum (T-97). Di web: alasan Lainnya yang memuat karakter `< > " ' &` atau backtick ditolak di bawah kolomnya
-  sebelum dikirim (edge juga menolak 422 `UNSAFE_TEXT`); Turun di portal yang salah satu lajurnya tanpa loop meminta
+  belum (T-97). Di web: Turun di portal yang salah satu lajurnya tanpa loop meminta
   konfirmasi kedua lalu mengirim `confirm_no_loop`; lajur tanpa relay turun (`holdable` false) menampilkan "Palang ini
   menutup sendiri, mode darurat tidak bisa menahannya." dan Naik-nya tidak menahan. Proxy dan forwarder /api menolak
   segmen path yang memindahkan path (404, lihat `docs/DEVELOPMENT.md`). Tiap tekan, jalan atau ditolak, tampil di
   Logbook, tabel "Tombol palang manual".
+- **Palang naik lagi saat menurunkan** (branch feat/palang-darurat-2, 2026-12-22, v0.1.32 belum rilis, belum diuji di
+  alat): selama `timeouts.barrier_reverse_s` (bawaan 6 s) setelah pulse turun lewat LaneIo.close (otomatis `LEFT`,
+  Perangkat, darurat), loop portal dibaca mentah tiap 20 ms; terisi langsung mem-pulse naik palang yang baru turun,
+  alert `BARRIER_REVERSED` (critical) dan baris `gate_events` BARRIER basis `REVERSE`. Di ESP32 tanpa push loop bisa
+  sampai 5 s. Lajur tanpa loop: tidak ada (SPEC-EDGE §3.4).
 - **Loop di ESP32, gate bersama** (branch feat/esp32-loop-gate, 2026-12-20, belum diuji di alat): modul `esp32_http` dengan
   `loops: n` membaca loop lewat `GET /loop` (dibaca ulang tepat sebelum palang turun; makin jarang saat ESP32 mati) dan
   menerima kiriman ESP32 di `http://10.42.0.1:8039/api/devices/loop` (hotspot saja, X-Key; `edge/spbe_edge/devices/esp32_loop.py`). IN dan OUT

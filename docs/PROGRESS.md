@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · Barrier goes back up on a loop, Palang Darurat without a reason (branch feat/palang-darurat-2, v0.1.32 unreleased)
+
+**1. Result**
+
+- Reverse while lowering (`edge/spbe_edge/devices/io.py`): for `timeouts.barrier_reverse_s` (new, default 6 s) after a lowering pulse through LaneIo.close (automatic `LEFT`, Perangkat Turun, emergency Turun), every loop of the portal is read raw every 20 ms; the first occupied read raises the just-lowered barriers at once (once per lowering), alert `BARRIER_REVERSED` (critical) and a `gate_events` BARRIER row `{action: open, basis: REVERSE, which, loop_lane, result}`. Unreadable loop: no raise. Hard rule 3 unchanged.
+- Palang Darurat: no reason any more (POST /io/barriers/{lane}/emergency body `{action, which, confirm_no_loop?}`, no `UNSAFE_TEXT`); the dialog is six buttons, Palang 1 Naik | Palang 1 Turun, Palang 2 Naik | Palang 2 Turun, Palang 1 & 2 Naik | Palang 1 & 2 Turun. X-Staff-Id, the hold, `confirm_no_loop` and the second confirmation stay. Old logbook rows with a reason still show it.
+- Plat dari RFID: the identity voice is now `rfid_valid` then `plat_valid`, no spelling (`edge/spbe_edge/orchestrator/lane_in.py` `_identify`).
+- Docs: SPEC-EDGE, SPEC-DATA, FLOW-GATE, DEVELOPMENT, STATUS, the Palang Darurat design doc (revision 2026-12-22), this entry.
+
+**2. Tests**
+
+| Check            | Result |
+| ---------------- | ------ |
+| `make test-edge` | see PR |
+| `make check`     | see PR |
+| `make e2e`       | see PR |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 after v0.1.32: lower the barrier with a truck rolling onto the loop and check it goes back up (ESP32 loop push on, else up to 5 s).
+
+**4. Next**
+
+- T-98: test Palang Darurat's six buttons on pc-spbe-01.
+
+**Decisions**
+
+- Abel 2026-12-22: reverse window ~6 s, six buttons without a reason, `plat_valid` without spelling for Plat dari RFID.
+
 ## 2026-12-22 · edge · Gate keeper edits SPA/LO for now (branch feat/gatekeeper-ubah-dokumen)
 
 **1. Result**
