@@ -29,6 +29,25 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · web · Gate page follows the lane whose truck just arrived (branch feat/gate-tab-otomatis)
+
+**1. Result**
+
+- The Gate page (with and without the simulation) also polls the other lanes every second and moves to one whose truck just arrived, only while the lane shown is IDLE; it moves once per arrival, so the gate keeper can go back (`apps/web/src/app/gate/_parts/follow.ts`, `apps/web/src/app/gate/_parts/gate-view.tsx`).
+- Docs: docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check                                                              | Result                                  |
+| ------------------------------------------------------------------ | --------------------------------------- |
+| `pnpm exec vitest run apps/web/src/app/gate/_parts/follow.test.ts` | pass: 3 tests                           |
+| `pnpm exec eslint apps/web/src/app/gate/_parts/`, `tsc --noEmit`   | pass                                    |
+| a real truck at pc-spbe-01's IN-1 / OUT-1                          | not tested: not installed on the PC yet |
+
+**3. Needed from you**
+
+- [ ] On the tablet: open Gate masuk, let a truck with an open visit reach the OUT antenna, and see the tablet move to Gate keluar.
+
 ## 2026-12-22 · web · Developer > Gate Keluar Saja: try the exit with a truck that never came in (branch feat/gate-keluar-saja)
 
 **1. Result**

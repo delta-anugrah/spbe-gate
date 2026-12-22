@@ -1,17 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useFaceCamera } from "@/components/face-camera";
 import { Notice, type NoticeText } from "@/components/notice";
 import { Loading } from "@/components/perta-pas-mark";
 import { Shell } from "@/components/shell";
-import { edge, type Lane, type LaneInfo, type Vehicle } from "@/lib/api";
+import { edge, type Lane, type LaneInfo, type LaneState, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { usePoll } from "@/lib/use-poll";
 
 import { DevicePanel } from "./device-panel";
+import { laneToFollow } from "./follow";
 import { LanePanel } from "./lane-panel";
 import type { Run } from "./run";
 import { dirClass } from "./steps";
@@ -89,6 +90,40 @@ function useLanes(onNotice: (text: NoticeText) => void, simulate: boolean, outOn
   return { lanes, laneId, setLaneId, vehicles };
 }
 
+/** The lane, every second: its timeouts come due on the edge as it is polled. */
+function useLane(laneId: string | null) {
+  const load = useCallback(() => edge.lane(laneId ?? ""), [laneId]);
+  return usePoll(laneId ? load : null, POLL_MS);
+}
+
+/** The other lanes, polled too: a truck arriving at one of them moves the tablet there (laneToFollow). */
+function useFollowLanes(
+  lanes: LaneInfo[],
+  laneId: string | null,
+  lane: Lane | null,
+  choose: (id: string) => void,
+) {
+  const others = useCallback(
+    () =>
+      Promise.all(lanes.filter((l) => l.id !== laneId).map((l) => edge.lane(l.id))).then((list) =>
+        Object.fromEntries(list.map((l) => [l.lane, l.state])),
+      ),
+    [lanes, laneId],
+  );
+  const [otherStates] = usePoll<Record<string, LaneState>>(
+    laneId && lanes.length > 1 ? others : null,
+    POLL_MS,
+  );
+  const seen = useRef<Record<string, LaneState>>({});
+  useEffect(() => {
+    if (!otherStates) return;
+    const shown = lane && lane.lane === laneId ? lane.state : null;
+    const next = laneToFollow(shown, seen.current, otherStates);
+    seen.current = otherStates;
+    if (next) choose(next);
+  }, [otherStates]); // eslint-disable-line react-hooks/exhaustive-deps -- once per poll of the others
+}
+
 /** Gate Keluar Saja: starts the idle lane OUT by hand, as its loop would, so the tag of a truck that never came in is taken (SPEC-EDGE §3.3). */
 function StartOut({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
@@ -156,10 +191,8 @@ export function GateView({
   const [notice, setNotice] = useState<NoticeText>(null);
   const { lanes, laneId, setLaneId, vehicles } = useLanes(setNotice, simulate, outOnly);
   const face = useFaceCamera(setNotice);
-  // the lane, every second: its timeouts come due on the edge as it is polled
-  const load = useCallback(() => edge.lane(laneId ?? ""), [laneId]);
-  const [lane, setLane] = usePoll(laneId ? load : null, POLL_MS);
-
+  const [lane, setLane] = useLane(laneId);
+  useFollowLanes(lanes, laneId, lane, choose);
   const run: Run = async (action) => {
     setNotice(null);
     try {
