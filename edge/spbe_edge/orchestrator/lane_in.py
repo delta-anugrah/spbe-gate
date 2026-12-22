@@ -342,13 +342,6 @@ class LaneIn:
         tag = self.rfid_vehicle
         return self.rules.plate_from_rfid and tag is not None and self.vehicle == tag
 
-    def plate_shown_from_tag(self) -> bool:
-        """The screen shows the tag's plate: with "Plat dari RFID" on, or, with it off, while the
-        camera read nothing and the tag named the vehicle (Abel 2026-12-22: no bare "-")."""
-        tag = self.rfid_vehicle
-        unread = self.plate_text is None and tag is not None and self.vehicle == tag
-        return self.plate_from_tag() or unread
-
     def _late_plate(self) -> bool:
         return "ANPR_MISS" in self.flags and self.state in LATE_PLATE
 

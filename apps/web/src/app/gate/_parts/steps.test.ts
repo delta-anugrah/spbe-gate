@@ -13,6 +13,7 @@ import {
   notesMissing,
   stepOf,
   stepsOf,
+  tagPlate,
   toneOf,
 } from "./steps";
 
@@ -181,5 +182,16 @@ describe("dirClass", () => {
   it("colours lane IN and lane OUT apart", () => {
     expect(dirClass("IN")).toBe("dir-in");
     expect(dirClass("OUT")).toBe("dir-out");
+  });
+});
+
+describe("tagPlate", () => {
+  const vehicle = { id: "V1", plate: "B 1234 XY", type: "SKID_TANK" };
+
+  it("shows the tag's vehicle plate only while the camera read none", () => {
+    expect(tagPlate({ plate: null, rfid_epc: "E1", vehicle })).toBe("B 1234 XY");
+    expect(tagPlate({ plate: "B 1234 XY", rfid_epc: "E1", vehicle })).toBeNull();
+    expect(tagPlate({ plate: null, rfid_epc: null, vehicle })).toBeNull();
+    expect(tagPlate({ plate: null, rfid_epc: "E1", vehicle: null })).toBeNull();
   });
 });
