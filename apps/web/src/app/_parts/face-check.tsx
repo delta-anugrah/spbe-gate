@@ -6,6 +6,7 @@ import { useState } from "react";
 import { CameraSwitch, FaceView, useFaceCamera } from "@/components/face-camera";
 import { Notice, type NoticeText } from "@/components/notice";
 import { edge, type VerifyResult } from "@/lib/api";
+import { failHint } from "@/lib/face-guide";
 import { showFaceScores } from "@/lib/gate-settings";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
@@ -18,9 +19,10 @@ const outcome = (r: VerifyResult | null) => r && (r.reason === "MATCH" ? "ok" : 
 function Verdict({ result }: { result: VerifyResult }) {
   const t = useTranslations("check");
   const role = useTranslations("role");
-  const { reason } = useReasonText();
+  const { reason, cause } = useReasonText();
   const scoresShown = showFaceScores(useMe());
   const crew = result.reason === "MATCH" ? result.crew : null;
+  const why = cause(failHint(result.hint, crew !== null));
   const scores = {
     score: result.score.toFixed(SCORE_DIGITS),
     live: result.live_score.toFixed(SCORE_DIGITS),
@@ -34,6 +36,7 @@ function Verdict({ result }: { result: VerifyResult }) {
           {t("crewLine", { code: crew.code, role: role(crew.role), company: crew.company_name })}
         </span>
       )}
+      {why && <span>{why}</span>}
       {scoresShown && <span>{t("scores", scores)}</span>}
     </div>
   );

@@ -2,9 +2,11 @@
 
 MATCH when one candidate wins >= min_votes frames at >= match_threshold and the window's median
 liveness >= live_threshold. Otherwise, at the deadline: NO_FACE (no good frame at all), TIMEOUT
-(window never filled), NOT_LIVE, or NO_MATCH."""
+(window never filled), NOT_LIVE, or NO_MATCH, with a `hint`: why most rejected frames did not
+count."""
 
 import asyncio
+import dataclasses
 import statistics
 import time
 from collections import Counter, deque
@@ -43,6 +45,7 @@ class VerifyResult:
     frames_used: int
     reason: Reason
     best_frame: Image | None = None  # evidence frame; the caller stores it
+    hint: str | None = None  # most common reason a frame did not count (quality code or NO_FACE)
 
 
 def analyze_frame(
@@ -77,6 +80,7 @@ async def verify(
     loop = asyncio.get_running_loop()
     window: deque[tuple[FrameAnalysis, Image]] = deque(maxlen=cfg.window_frames)
     used, last_ts = 0, None
+    rejected: Counter[str] = Counter()
     while time.monotonic() < deadline:
         latest = source.latest()
         if latest is None or latest[1] == last_ts:
@@ -85,12 +89,14 @@ async def verify(
         img, last_ts = latest
         a = await loop.run_in_executor(None, analyze_frame, img, candidates, cfg, engine)
         if not a.valid:
+            rejected[a.quality.reason if a.quality and a.quality.reason else "NO_FACE"] += 1
             continue
         window.append((a, img))
         used += 1
         if len(window) == cfg.window_frames and (match := _match(window, used, cfg)):
             return match
-    return _no_match(window, used, cfg)
+    hint = rejected.most_common(1)[0][0] if rejected else None
+    return dataclasses.replace(_no_match(window, used, cfg), hint=hint)
 
 
 def _match(

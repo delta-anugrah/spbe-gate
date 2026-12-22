@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · Face ID failures keep their real reason and say why (branch fix/face-alasan, T-95)
+
+**1. Result**
+
+- The lane waits `face_s` + `FACE_GRACE_S` (2 s) before `FACE_TIMEOUT`: the face service only answers a non-match at its own `face_s` deadline, which starts later, so every failure used to end as `FACE_TIMEOUT` and NO_MATCH / NOT_LIVE / NO_FACE were dropped (`edge/spbe_edge/orchestrator/lane_in.py`).
+- New `hint` (most common reason a frame did not count: TOO_SMALL, YAW, DARK, BRIGHT, BLUR, NO_FACE) on VerifyResult, topic `face`, the lane snapshot's `face` and `POST /face/verify`.
+- One INFO log line per face check (reason, hint, frames, score, live, took); no picture, template or identity.
+- Tablet: face reason and hold texts rewritten in plain Indonesian with what to do; a "Penyebab: ..." line under a failed check (gate, details, hold box, Uji tab).
+- Docs: docs/SPEC-EDGE.md, docs/DEVELOPMENT.md, docs/TODO.md (T-95), this entry.
+
+**2. Tests**
+
+| Check                                                                     | Result |
+| ------------------------------------------------------------------------- | ------ |
+| `make test-edge`                                                          | see PR |
+| `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`, web build | pass   |
+
+**3. Needed from you**
+
+- [ ] Field test T-95 on pc-spbe-01 after the release.
+
+**4. Next**
+
+- Collect a few days of `face check` log lines, then tune `live_threshold` / `min_blur_laplacian` from them.
+
 ## 2026-12-22 · edge · "Plat dari RFID" lets the tag decide at once (branch feat/plat-dari-rfid-penuh, T-93)
 
 **1. Result**
