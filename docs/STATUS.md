@@ -13,7 +13,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Reader RFID Electron, sisi edge (2026-12-22, T-103, migrasi 0035; belum dicoba di perangkat):** driver `electron_tcp`
   boleh di `rfid_readers` dengan setelannya (daya, beep, kanal, scan time, jendela kekuatan); tiap bacaan membawa
   kekuatan 0-100 (dari RSSI, atau persen poll untuk Electron), lajur dipilih dari kekuatan; GET /rfid/readers membawa
-  `strength`, `firmware`, `power_dbm`; rute edge relay, beep dan jaringan reader; driver edge (`rfid_electron.py`, `rfid_electron_net.py`) dan halaman web ada, sudah tersambung ke reader asli (firmware 3.63) tapi belum dites dengan truk.
+  `strength`, `firmware`, `power_dbm`; rute edge relay, beep dan jaringan reader; driver edge (`edge/spbe_edge/devices/rfid_electron.py`, `edge/spbe_edge/devices/rfid_electron_net.py`) dan halaman web ada, sudah tersambung ke reader asli (firmware 3.63) tapi belum dites dengan truk.
 - **Sisi tag RFID (2026-12-22, T-102, migrasi 0034):** tiap tag punya sisi truk, Sisi Sopir atau Sisi Kenek (dilihat dari
   truknya sendiri), satu tag aktif per sisi (`TAG_SIDE_TAKEN`, cloud `TAG_CLOUD_SIDE_TAKEN`); tag lama "Sisi belum
   diisi". Pasang tag selalu meminta sisi. Daftar RFID: pilih truk lalu sisi, plus panel Tag terbaca (semua tag yang
