@@ -71,7 +71,7 @@ function ScanStatus({ source }: { source: string }) {
   );
 }
 
-type LaneRead = { plate: string; source: "local" | "claude" };
+type LaneRead = { plate: string; source: "local" | "backup" };
 
 /** The last plate the lane's ANPR or Claude read, kept after the pass ends and the lane forgets it. */
 function useLastRead(snap: Lane | null): LaneRead | null {
@@ -92,14 +92,14 @@ function LaneStatus({ lane }: { lane: string }) {
   const last = useLastRead(snap);
   return (
     <>
-      {snap?.plate_claude && (
+      {snap?.plate_reading && (
         <p role="status" aria-live="polite">
           <span className="tag warn">{t("laneClaude")}</span>
         </p>
       )}
       {last && (
         <p className="muted">
-          {t(last.source === "claude" ? "laneClaudeRead" : "laneLocalRead", {
+          {t(last.source === "backup" ? "laneClaudeRead" : "laneLocalRead", {
             lane,
             plate: last.plate,
           })}

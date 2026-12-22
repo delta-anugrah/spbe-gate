@@ -77,10 +77,17 @@ class AnprService:
                     reading.cancel()
 
     async def _read(self, lane: LaneConfig, attempt_id: uuid.UUID) -> None:
+        if (got := await self.read_once(lane, attempt_id)) is not None:
+            self._publish(lane, attempt_id, *got)
+
+    async def read_once(
+        self, lane: LaneConfig, attempt_id: uuid.UUID
+    ) -> tuple[str, float, str] | None:
         """The local reads and Claude's tries (self.fallback, up to anpr.claude.max_tries fresh
-        frames) side by side from the start: first plate wins, published once. Bounded by
-        identify_s: the lane decides on the tag alone by then (flagged ANPR_MISS). Claude starts at
-        once because a local read takes 2-7 s on a site PC's Celeron (pc-spbe-01, 2026-12-22)."""
+        frames) side by side from the start: the first plate wins, as (plate, conf, raw_text).
+        Bounded by identify_s: the lane decides on the tag alone by then (flagged ANPR_MISS). Claude
+        starts at once because a local read takes 2-7 s on a site PC's Celeron (pc-spbe-01,
+        2026-12-22). Also "Baca plat lagi" (api/lanes.py reread_plate)."""
         local = asyncio.create_task(self._read_local(lane))
         claude = self._ask_claude(lane, attempt_id, self.fallback) if self.fallback else None
         try:
@@ -93,12 +100,11 @@ class AnprService:
                         )
                         if local in done:
                             r = local.result()
-                            self._publish(lane, attempt_id, r.plate, r.conf, r.raw_text)
-                            return
+                            return r.plate, r.conf, r.raw_text
                         if claude in done and (got := claude.result()):
                             plate, answer = got
-                            self._publish(lane, attempt_id, plate.display, 0.0, f"claude:{answer}")
-                            return
+                            return plate.display, 0.0, f"claude:{answer}"
+            return None
         finally:
             local.cancel()
             if claude is not None:

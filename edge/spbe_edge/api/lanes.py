@@ -32,11 +32,10 @@ from spbe_edge.evidence import EvidenceService, Kind, photo_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import LaneSnapshot
-from spbe_edge.vision.anpr.area import within
 from spbe_edge.vision.anpr.claude import build_claude_reader
-from spbe_edge.vision.anpr.pipeline import read_frame, read_plate
+from spbe_edge.vision.anpr.pipeline import read_frame
 from spbe_edge.vision.anpr.plate_rules import normalize
-from spbe_edge.vision.anpr.service import RETRY_GAP_S, AnprService
+from spbe_edge.vision.anpr.service import AnprService
 from spbe_edge.vision.face.service import FaceService
 
 log = logging.getLogger(__name__)
@@ -95,6 +94,7 @@ def start_lanes(svc: Services) -> None:
             build_claude_reader(svc.cfg.anpr.claude),
             area_for=svc.anpr_cameras.area_for,
         )
+        object.__setattr__(svc, "plate_reader", plates)  # frozen; for "Baca plat lagi"
         jobs.append(plates.run())
     for mod in svc.cfg.devices.io_modules:
         if (built := build(mod)) is not None:
@@ -307,29 +307,22 @@ async def plate_photo(
 
 @router.post("/{lane_id}/reread-plate")
 async def reread_plate(lane_id: str, svc: Svc) -> LaneSnapshot:
-    """ "Baca plat lagi" (Abel 2026-12-17): the lane's ANPR camera read again, as while IDENTIFYING,
-    for up to identify_s; the ANPR reads by itself only then. Nothing read: "plat tidak terbaca"
-    said again and 422 NO_PLATE_READ."""
+    """ "Baca plat lagi" (Abel 2026-12-17): the lane's plate read again as while IDENTIFYING
+    (AnprService.read_once: the local read and Claude side by side, up to identify_s); the ANPR
+    reads by itself only then. Nothing read: "plat tidak terbaca" again and 422 NO_PLATE_READ."""
     lane = _lane(svc, lane_id)
     if not lane.machine.rereads_plate():  # before the camera's seconds, not after
         raise HTTPException(409, {"reason": "NOT_REREADING"})
-    if svc.anpr is None:
+    if svc.plate_reader is None:
         raise HTTPException(503, {"reason": "NO_ANPR_MODELS"})
-    detector, ocr = svc.anpr
-    detector = within(detector, svc.anpr_cameras.area_for(lane.lane))
-    camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane.lane))
-    found = None
+    if lane_id in svc.rereading:  # one at a time per lane: each read can spend Claude calls
+        raise HTTPException(409, {"reason": "REREAD_BUSY"})
+    svc.rereading.add(lane_id)
     try:
-        async with asyncio.timeout(svc.cfg.timeouts.identify_s):
-            while True:
-                if (r := await read_plate(camera, detector, ocr, svc.cfg.anpr)) is not None:
-                    found = normalize(r.plate)
-                    break
-                await asyncio.sleep(RETRY_GAP_S)
-    except TimeoutError:
-        pass
-    except Exception as e:  # a camera away: the same answer as an empty read, and logged
-        log.warning("plate reread failed on lane %s: %s", lane_id, e)
+        got = await svc.plate_reader.read_once(lane.lane, lane.attempt_id or uuid.uuid4())
+    finally:
+        svc.rereading.discard(lane_id)
+    found = normalize(got[0]) if got else None
     if found is None:
         await _answer(lane, lane.plate_missed())
         raise HTTPException(422, {"reason": "NO_PLATE_READ"})

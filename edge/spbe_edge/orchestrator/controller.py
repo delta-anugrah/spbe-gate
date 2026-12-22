@@ -990,7 +990,7 @@ class LaneController:
             hold=m.hold,
             can_allow=m.state is State.HOLD and m.resume is not None,
             plate_reread=m.rereads_plate() and not from_tag,
-            plate_claude=self._claude_for is not None
+            plate_reading=self._claude_for is not None
             and self._claude_for == self.attempt_id
             and m.plate_text is None
             and not from_tag,
@@ -1017,11 +1017,11 @@ class LaneController:
             loop_sensor=self.loop_sensor,
         )
 
-    def _plate_source(self) -> Literal["local", "claude"] | None:
+    def _plate_source(self) -> Literal["local", "backup"] | None:
         read, shown = self._read_plate, self.machine.plate_text
         if read is None or shown is None or read[0] != shown:
             return None
-        return "claude" if read[1] else "local"
+        return "backup" if read[1] else "local"
 
     def _shown_inside(self) -> LaneInside | None:
         if self.machine.state is not State.IDLE:

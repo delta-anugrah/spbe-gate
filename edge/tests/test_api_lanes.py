@@ -888,6 +888,17 @@ async def test_reread_plate_that_reads_nothing_says_so_again(photo_gate: Gate) -
     )
 
 
+async def test_a_second_reread_while_one_runs_is_refused(photo_gate: Gate) -> None:
+    await _tag_only(photo_gate)  # the camera has no frame: the first read runs identify_s
+
+    first = asyncio.create_task(photo_gate.http.post("/api/lanes/IN-1/reread-plate"))
+    await asyncio.sleep(0.2)
+    second = await photo_gate.http.post("/api/lanes/IN-1/reread-plate")
+
+    assert (second.status_code, second.json()["detail"]["reason"]) == (409, "REREAD_BUSY")
+    assert (await first).json()["detail"]["reason"] == "NO_PLATE_READ"
+
+
 async def test_reread_plate_needs_the_plate_models(gate: Gate) -> None:
     await _tag_only(gate)
 
