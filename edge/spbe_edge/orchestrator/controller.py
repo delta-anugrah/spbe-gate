@@ -974,6 +974,7 @@ class LaneController:
         v, d, c, f = m.vehicle, m.document, m.crew, m.face_result
         visit = m.visit if isinstance(m, lane_out.LaneOut) else None
         from_tag = m.plate_from_tag() and v is not None
+        shown_tag = m.plate_shown_from_tag() and v is not None
         return LaneSnapshot(
             lane=self.lane.id,
             direction=self.lane.direction,
@@ -983,7 +984,7 @@ class LaneController:
             flow=m.flow,
             vehicle=LaneVehicle(id=v.id, plate=v.plate, type=v.type) if v else None,
             rfid_epc=m.rfid_epc,
-            plate=v.plate if from_tag and v else m.plate_text,
+            plate=v.plate if shown_tag and v else m.plate_text,
             document=LaneDocument(type=d.type, number=d.number, qty=d.qty, uom=d.uom)
             if d
             else None,
@@ -999,7 +1000,7 @@ class LaneController:
             and self._claude_for == self.attempt_id
             and m.plate_text is None
             and not from_tag,
-            plate_source="RFID" if from_tag else self._plate_source(),
+            plate_source="RFID" if shown_tag else self._plate_source(),
             face_rescan=m.can_rescan_face(),
             flags=list(m.flags),
             barrier=self.barrier,

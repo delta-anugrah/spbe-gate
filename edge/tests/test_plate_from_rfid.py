@@ -60,10 +60,30 @@ def test_the_snapshot_shows_the_tags_plate_from_rfid() -> None:
     assert snap.flags == [] and not snap.plate_reread
 
 
-def test_the_snapshot_without_the_switch_shows_no_plate() -> None:
+def test_the_snapshot_without_the_switch_shows_the_tags_plate_when_none_was_read() -> None:
     c = controller()
     c.machine, _ = tag_only(on=False)
     snap = c.snapshot()
 
-    assert (snap.plate, snap.plate_source) == (None, None)
-    assert snap.flags == ["ANPR_MISS"] and snap.plate_reread
+    assert (snap.plate, snap.plate_source) == (SKID.plate, "RFID")
+    assert snap.flags == ["ANPR_MISS"] and snap.plate_reread  # still flagged, still re-readable
+
+
+def test_the_snapshot_without_the_switch_keeps_a_plate_the_camera_read() -> None:
+    c = controller()
+    g = lane("warn")
+    g.arrive(at(0))
+    g.plate(at(0.1), SKID.plate, SKID)
+    g.rfid(at(0.3), "E1", SKID)
+    c.machine = g
+
+    assert c.snapshot().plate_source != "RFID"
+
+
+def test_no_tag_shows_no_plate() -> None:
+    c = controller()
+    g = lane("warn")
+    g.arrive(at(0))
+    c.machine = g
+
+    assert (c.snapshot().plate, c.snapshot().plate_source) == (None, None)
