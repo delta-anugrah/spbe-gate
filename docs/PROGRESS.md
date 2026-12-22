@@ -55,6 +55,55 @@ Newest first. Every entry follows this format:
 
 - Watch the CPU on pc-spbe-01 while a clip is read (Nice 10, CPUWeight 20).
 
+## 2026-12-22 · edge · Gate keeper edits SPA/LO for now (branch feat/gatekeeper-ubah-dokumen)
+
+**1. Result**
+
+- Migration 0032 (after 0031, Palang Darurat): `GATE_KEEPER` gets the Dokumen action `ubah`, still no `batal`; `sync_state` key `grants_0032` marks that this migration gave it, so a downgrade keeps a hand-ticked `ubah`. Temporary (T-99): a later migration takes it away once the cloud's Admin SPBE fills every SPA/LO field.
+- Renumbered from 0030: dev's 0030 is the anpr_cameras brand column (Dahua), and two 0030 revisions made `alembic upgrade head` fail with "Multiple head revisions". Then renumbered again from 0031 to 0032 when dev's 0031_barrier_emergency took 0031 (merge into dev, 2026-12-22).
+- Docs: docs/SPEC-DATA.md, docs/SPEC-EDGE.md (Auth), docs/DEVELOPMENT.md, docs/TODO.md, this entry.
+
+**2. Tests**
+
+| Check                                                | Result    |
+| ---------------------------------------------------- | --------- |
+| edge pytest `-k "migration or anpr or dahua"` on dev | pass: 116 |
+| CI on PR #154 after the second renumber (0032)       | pass: 7/7 |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- T-99: revoke `ubah` once the cloud fills every SPA/LO field.
+
+## 2026-12-22 · web · Plate shown from the tag when the camera read none (PR #160)
+
+**1. Result**
+
+- Gate page, Plat terbaca: with "Plat dari RFID" off, a lane whose tag named the vehicle but whose camera read no plate shows the tag's plate with "dari RFID" instead of "-" (`unreadTagPlate`, `apps/web/src/app/gate/_parts/steps.ts`). Display only: the edge snapshot, ID checks, `ANPR_MISS` and the plate evidence photo are unchanged. "Baca plat lagi" is hidden meanwhile (`apps/web/src/app/gate/_parts/camera-row.tsx`), as if the plate had been read.
+- Docs: DEVELOPMENT.md (Plat dari RFID), FLOW-GATE.md (Baca plat lagi), STATUS.md, SPEC-EDGE.md, TODO.md (T-93).
+
+**2. Tests**
+
+| Check                                        | Result         |
+| -------------------------------------------- | -------------- |
+| `pnpm exec vitest run apps/web/src/app/gate` | pass: 22 tests |
+| `make typecheck lint check-comments`         | pass           |
+
+**3. Needed from you**
+
+- [ ] After the release on pc-spbe-01: a truck with a known tag whose plate is not read shows its plate "dari RFID" on the Gate page.
+
+**4. Next**
+
+- Release with the next spbe-gate tag.
+
+**Decisions**
+
+- Done in the web, not the edge snapshot: filling the snapshot's `plate` would take the plate evidence photo before any read and tick the ID check's plate green.
+
 ## 2026-12-22 · dokumen · Nomor SPA/LO yang masih draf belum lengkap di cloud
 
 **1. Result**
@@ -69,7 +118,7 @@ Newest first. Every entry follows this format:
 | ----------------------------------------------------------------------------------------- | ------------------------- |
 | `pnpm exec vitest run apps/web/src/server/agen.test.ts apps/web/src/server/cloud.test.ts` | pass: 49 tests            |
 | `pnpm run typecheck`, eslint, prettier                                                    | pass                      |
-| `make test-web-db` (with `edge/.venv/bin` on PATH)                                        | pass: 25 files, 164 tests |
+| `make test-web-db`                                                                        | pass: 25 files, 164 tests |
 
 **3. Needed from you**
 
