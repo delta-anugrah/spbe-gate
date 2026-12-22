@@ -1,7 +1,6 @@
 import type { LaneState } from "@/lib/api";
 
-/** The lane the tablet moves to: another lane whose truck just arrived (IDLE before, not now), only
- * while the lane shown has no truck of its own (IDLE), so a gate keeper mid-check keeps the screen. */
+/** The lane to move to: one whose truck just arrived (IDLE before, not now), only while the lane shown is IDLE. */
 export function laneToFollow(
   shown: LaneState | null,
   before: Record<string, LaneState>,
