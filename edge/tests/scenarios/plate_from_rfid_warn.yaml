@@ -15,4 +15,4 @@ expect:
   final_state: IDLE
   barrier_opened: true
   visit: { state: IN_SITE, flow: RECEIVING }
-  flags: [ANPR_MISS] # the screen hides it; the visit keeps it for the audit
+  flags: [] # the tag decided at once, the camera ignored

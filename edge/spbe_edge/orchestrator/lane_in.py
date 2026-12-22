@@ -335,9 +335,10 @@ class LaneIn:
         return held or self._late_plate()
 
     def plate_from_tag(self) -> bool:
-        """Gone on with the tag alone while "Plat dari RFID" is on: the screen shows the tag's
-        plate as read, the flag stays for the audit (Abel 2026-12-22)."""
-        return self.rules.plate_from_rfid and "ANPR_MISS" in self.flags
+        """Identified by the tag while "Plat dari RFID" is on: the screen shows the tag's plate as
+        read (Abel 2026-12-22)."""
+        tag = self.rfid_vehicle
+        return self.rules.plate_from_rfid and tag is not None and self.vehicle == tag
 
     def _late_plate(self) -> bool:
         return "ANPR_MISS" in self.flags and self.state in LATE_PLATE
@@ -568,6 +569,8 @@ class LaneIn:
         """Tag and plate agreeing decide at once; otherwise wait for identify_s (or, in a HOLD,
         decide on the new read)."""
         tag, plate = self.rfid_vehicle, self.plate_vehicle
+        if tag and self.rules.plate_from_rfid:  # the tag decides at once, the camera is ignored
+            return self._identified(now, tag, said=(True, None))
         if tag and plate and tag.id == plate.id:
             return self._identified(now, tag, said=(True, True))
         if not final:
@@ -575,9 +578,8 @@ class LaneIn:
         if tag and plate:  # the tag wins
             return self._identified(now, tag, "PLATE_RFID_MISMATCH", said=(False, False))
         if tag:
-            self._flag("ANPR_MISS")  # kept for the audit whatever the screen shows
-            plate_ok = None if self.rules.plate_from_rfid else False
-            return self._identified(now, tag, said=(True, plate_ok))
+            self._flag("ANPR_MISS")
+            return self._identified(now, tag, said=(True, False))
         if plate:
             return self._identified(now, plate, "RFID_MISSING", said=(False, True))
         if self.state is State.HOLD:

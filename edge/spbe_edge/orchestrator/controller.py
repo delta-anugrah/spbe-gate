@@ -969,7 +969,6 @@ class LaneController:
         v, d, c, f = m.vehicle, m.document, m.crew, m.face_result
         visit = m.visit if isinstance(m, lane_out.LaneOut) else None
         from_tag = m.plate_from_tag() and v is not None
-        shown_flags = [x for x in m.flags if not (from_tag and x == "ANPR_MISS")]
         return LaneSnapshot(
             lane=self.lane.id,
             direction=self.lane.direction,
@@ -997,7 +996,7 @@ class LaneController:
             and not from_tag,
             plate_source="RFID" if from_tag else self._plate_source(),
             face_rescan=m.can_rescan_face(),
-            flags=shown_flags,
+            flags=list(m.flags),
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
             inside=self._shown_inside(),
