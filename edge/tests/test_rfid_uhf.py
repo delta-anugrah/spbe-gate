@@ -51,7 +51,7 @@ async def test_reads_tags_the_reader_sends_and_says_whether_it_is_connected() ->
 
     read = await asyncio.wait_for(anext(aiter(reader.reads())), 5)
 
-    assert read == TagRead(EPC, 1, -53, T0)
+    assert read == TagRead(EPC, 1, -53, T0, 80)
     assert (reader.connected, reader.error) == (True, None)
     await reader.stop()
     server.close()
@@ -91,7 +91,7 @@ async def test_a_connection_that_stays_silent_is_opened_again() -> None:
 
     read = await asyncio.wait_for(anext(aiter(reader.reads())), 5)
 
-    assert read == TagRead(EPC, 1, -53, T0) and sessions == 2
+    assert read == TagRead(EPC, 1, -53, T0, 80) and sessions == 2
     assert (reader.connected, reader.error) == (True, None)  # a quiet reopen: no fault, no red lamp
     await reader.stop()
     server.close()

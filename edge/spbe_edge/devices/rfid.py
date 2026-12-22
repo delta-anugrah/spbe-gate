@@ -1,7 +1,8 @@
 """RFID at the gate (SPEC-EDGE §3.3): which lane a tag read counts for, and the readers' reads on
-the bus as lane/{lane}/rfid. A read counts for the lane its (reader, antenna) serves when it is
-strong enough; the same tag read on another lane within 500 ms goes to the stronger read (as
-strong: the first); a lane hears a tag in view once every 2 s."""
+the bus as lane/{lane}/rfid. A read counts for the lane its (reader, antenna) serves when its RSSI
+reaches min_rssi (a read without RSSI always does); the same tag read on another lane within 500 ms
+goes to the read of higher strength (as strong: the first); a lane hears a tag in view once every
+2 s."""
 
 import asyncio
 from collections import deque
@@ -21,7 +22,7 @@ TICK_S = 0.1  # how often route() hands out the decided reads
 
 @dataclass(frozen=True)
 class Binding:
-    """The lane a reader's antenna serves, and how strong a read must be to count for it."""
+    """The lane a reader's antenna serves, and the RSSI a read must reach to count for it."""
 
     lane: str
     min_rssi: float
@@ -52,7 +53,7 @@ class TagRules:
 
     def offer(self, reader: str, read: TagRead) -> None:
         lane = self._lanes.get((reader, read.antenna))
-        if lane is None or read.rssi < lane.min_rssi:
+        if lane is None or (read.rssi is not None and read.rssi < lane.min_rssi):
             return
         tag = LaneTag(lane.lane, read)
         self._waiting.append(tag)
@@ -92,8 +93,8 @@ class TagRules:
                 del self._heard[key]
 
 
-def _strength(tag: LaneTag) -> tuple[float, float, str]:
-    return tag.read.rssi, -tag.read.ts.timestamp(), tag.lane  # the lane: a tie still picks one
+def _strength(tag: LaneTag) -> tuple[int, float, str]:
+    return tag.read.strength, -tag.read.ts.timestamp(), tag.lane  # the lane: a tie still picks one
 
 
 async def take(
@@ -119,7 +120,9 @@ async def hand_out(rules: TagRules, bus: Bus, clock: Clock) -> None:
         await clock.sleep(TICK_S)
         for tag in rules.due(clock.now()):
             r = tag.read
-            event = RfidRead(ts=r.ts, epc=r.epc, antenna=r.antenna, rssi=r.rssi)
+            event = RfidRead(
+                ts=r.ts, epc=r.epc, antenna=r.antenna, rssi=r.rssi, strength=r.strength
+            )
             bus.publish(tag.lane, RFID, event)
 
 

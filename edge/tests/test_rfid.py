@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
-from spbe_edge.devices.base import TagRead
+from spbe_edge.devices.base import TagRead, rssi_strength
 from spbe_edge.devices.rfid import Binding, TagRules, route
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.topics import RFID
@@ -23,7 +23,12 @@ def at(s: float) -> datetime:
 
 
 def read(antenna: int, rssi: float, s: float, epc: str = EPC) -> TagRead:
-    return TagRead(epc, antenna, rssi, at(s))
+    return TagRead(epc, antenna, rssi, at(s), rssi_strength(rssi))
+
+
+def rated(antenna: int, strength: int, s: float) -> TagRead:
+    """A read of a reader that sends no RSSI (electron_tcp): only its strength."""
+    return TagRead(EPC, antenna, None, at(s), strength)
 
 
 def counted(*reads: TagRead, until: float) -> list[tuple[str, float]]:
@@ -71,6 +76,25 @@ def test_as_strong_on_two_lanes_counts_for_the_first_read() -> None:
     assert counted(read(IN, -55, 0), read(OUT, -55, 0.1), until=1) == [("IN-1", 0.0)]
 
 
+def test_without_rssi_the_stronger_read_wins_and_min_rssi_does_not_apply() -> None:
+    assert counted(rated(IN, 40, 0), rated(OUT, 90, 0.2), until=1) == [("OUT-1", 0.2)]
+    assert counted(rated(IN, 90, 0), rated(OUT, 40, 0.2), until=1) == [("IN-1", 0.0)]
+    assert counted(rated(IN, 5, 0), until=1) == [("IN-1", 0.0)]  # weak, yet no RSSI to drop it by
+
+
+def test_strength_runs_from_minus_85_to_minus_45_dbm_and_is_clamped() -> None:
+    assert [rssi_strength(r) for r in (-100, -85, -65, -45, -20)] == [0, 0, 50, 100, 100]
+
+
+async def test_the_sim_reader_takes_a_strength_as_given() -> None:
+    reader = SimRfidReader(FakeClock(T0))
+    reader.inject(EPC, IN, -48, strength=7)
+    reader.inject(EPC, IN, None)
+    await reader.stop()
+
+    assert [(r.rssi, r.strength) async for r in reader.reads()] == [(-48, 7), (None, 0)]
+
+
 def test_reads_on_two_lanes_further_apart_count_for_both() -> None:
     got = counted(read(IN, -50, 0), read(OUT, -60, 0.6), until=2)
 
@@ -112,7 +136,7 @@ async def test_reads_reach_the_bus_on_their_lane_once_decided() -> None:
 
         got = lane_in.get_nowait()
         assert early
-        assert (got.epc, got.antenna, got.rssi, got.ts) == (EPC, IN, -48, at(0.1))
+        assert (got.epc, got.antenna, got.rssi, got.strength, got.ts) == (EPC, IN, -48, 92, at(0.1))
         assert lane_in.empty() and lane_out.empty()
 
 

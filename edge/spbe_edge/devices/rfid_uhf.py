@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
 
 from spbe_edge.clock import Clock
-from spbe_edge.devices.base import TagRead
+from spbe_edge.devices.base import TagRead, rssi_strength
 from spbe_edge.devices.fault import Fault, fault_code
 
 log = logging.getLogger(__name__)
@@ -68,6 +68,8 @@ class UhfTcpReader:
         self.host, self.port = host, port
         self.connected = False
         self.error: Fault | None = None  # a code, never the exception text (devices/fault.py)
+        self.firmware: str | None = None  # Active mode sends no version, and asking pauses it
+        self.power_dbm_actual: int | None = None
         self._clock, self._retry_s, self._idle_s, self._open = clock, retry_s, idle_s, opener
         self._writer: asyncio.StreamWriter | None = None
         self._stopped = False
@@ -121,4 +123,4 @@ class UhfTcpReader:
             for cid1, info in frames(buf):
                 if (tag := tag_of(cid1, info)) is not None:
                     antenna, epc, rssi = tag
-                    yield TagRead(epc, antenna, rssi, self._clock.now())
+                    yield TagRead(epc, antenna, rssi, self._clock.now(), rssi_strength(rssi))

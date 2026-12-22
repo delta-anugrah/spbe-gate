@@ -21,7 +21,7 @@ SNAPSHOT = Topic("snapshot", Snapshot, retained=True)  # retained, like `state`
 
 
 def tag(epc: str = "E28011700000020A1B2C3D01") -> RfidRead:
-    return RfidRead(ts=T0, epc=epc, antenna=1, rssi=-48)
+    return RfidRead(ts=T0, epc=epc, antenna=1, rssi=-48, strength=92)
 
 
 async def test_a_subscriber_gets_its_lane_and_topic_only() -> None:
