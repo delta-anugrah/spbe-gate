@@ -38,6 +38,13 @@ describe("Daftar Baru (the cloud's tablet_register)", () => {
     expect(on("POST", `/api/documents/${ID}/cancel`)).toBe(false);
   });
 
+  it("binds a tag but never marks one lost: DELETE stays tag-rfid's, Developer-only", () => {
+    expect(on("PUT", `/api/vehicles/${ID}/tag`)).toBe(true);
+    expect(on("DELETE", `/api/vehicles/${ID}/tag`)).toBe(false);
+    const all: Grants = Object.fromEntries(FEATURES.map((f) => [f.code, "EDIT"]));
+    expect(allowed("DEVELOPER", all, "DELETE", `/api/vehicles/${ID}/tag`)).toBe(true);
+  });
+
   it("hides the page from a Developer while the switch is off", () => {
     const all: Grants = Object.fromEntries(FEATURES.map((f) => [f.code, "EDIT"]));
     const dev = heldGrants(all, new Set(["daftar-baru"]));
