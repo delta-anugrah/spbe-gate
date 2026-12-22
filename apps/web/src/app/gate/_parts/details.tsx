@@ -146,7 +146,10 @@ export function Details({ lane }: { lane: Lane }) {
   return (
     <dl className="kv-tiles">
       <VehicleRow lane={lane} />
-      <Item label={t("plateRead")}>{lane.plate ?? DASH}</Item>
+      <Item label={t("plateRead")}>
+        {lane.plate ?? DASH}
+        {lane.plate_source === "RFID" && <small className="muted"> {t("plateFromRfid")}</small>}
+      </Item>
       <Item label={t("rfid")} className="epc" wide>
         {lane.rfid_epc ?? DASH}
       </Item>

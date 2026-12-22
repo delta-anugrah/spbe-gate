@@ -12,13 +12,18 @@ export type Feature = {
   // POSTs that VIEW covers: they only fetch fresh data (the agent's "Tarik sekarang"), never change what the staff made
   refresh?: RegExp[];
   developerOnly?: true; // never given to another role, whatever role_permissions holds
+  // requests this feature never covers though a write rule matches: one method of a path left to another feature
+  except?: { method: string; path: RegExp }[];
 };
 
 /** Features off while their gate switch is off (Setelan Gate), for every role, the Developer too; no row of their own. */
-export const SWITCHED: Readonly<Record<string, "doc_check" | "exit_check" | "live_gate">> = {
+export const SWITCHED: Readonly<
+  Record<string, "doc_check" | "exit_check" | "live_gate" | "tablet_register">
+> = {
   dokumen: "doc_check",
   proses: "exit_check",
   "gate-langsung": "live_gate", // the gate without simulation: once the gate's devices are installed
+  "daftar-baru": "tablet_register", // the cloud's switch (Daftar dari tablet), stored by the master pull
 };
 
 export const ALWAYS_PAGES: readonly string[] = ["/", "/akun"];
@@ -28,6 +33,7 @@ export const ALWAYS_API: readonly RegExp[] = [/^\/api\/auth\/(me|logout|pin)$/, 
 const LANES = /^\/api\/lanes(\/|$)/;
 const VEHICLES = /^\/api\/vehicles$/;
 const COMPANIES = /^\/api\/companies$/;
+const VEHICLE_TAG = /^\/api\/vehicles\/[^/]+\/tag$/; // PUT Pasang tag, DELETE Tag hilang
 const RFID_READERS = /^\/api\/rfid-readers$/; // the readers set on the Reader RFID page
 const RFID_LIVE = /^\/api\/rfid\/readers$/; // what they read lately (the edge)
 // the cameras, a lane's preview and the face in it (drawn over the preview by the tablet)
@@ -124,6 +130,32 @@ export const FEATURES: readonly Feature[] = [
     },
   },
   {
+    // Daftar Baru: agent, truck with its tag, driver with Face ID, SPA/LO in one flow; only while the cloud allows it
+    code: "daftar-baru",
+    menu: "/daftar-baru",
+    pages: ["/daftar-baru"],
+    read: [
+      COMPANIES,
+      VEHICLES,
+      /^\/api\/crews(\/licenses)?$/,
+      ...FACE_CAMERAS,
+      /^\/api\/face\/cameras\/[^/]+\/capture$/,
+      RFID_LIVE,
+      RFID_READERS,
+    ],
+    // no documents here: the SPA/LO step needs dokumen's buat_manual, so doc_check off still closes them
+    write: [
+      COMPANIES,
+      VEHICLES,
+      VEHICLE_TAG, // PUT only: binds the tag in the Kendaraan step
+      /^\/api\/crews$/,
+      /^\/api\/face\/drafts$/,
+      FACE_SWITCH,
+      FACE_FRAME,
+    ],
+    except: [{ method: "DELETE", path: VEHICLE_TAG }], // Tag hilang stays tag-rfid's (Developer-only)
+  },
+  {
     code: "petugas",
     menu: "/petugas",
     pages: ["/petugas"],
@@ -154,7 +186,7 @@ export const FEATURES: readonly Feature[] = [
     pages: ["/kendaraan"],
     read: [RFID_LIVE, RFID_READERS, VEHICLES],
     // a vehicle's tag (Pasang tag, Tag hilang) and the one-time upload of older tags
-    write: [/^\/api\/vehicles\/[^/]+\/tag$/, /^\/api\/rfid-tags\/cloud$/],
+    write: [VEHICLE_TAG, /^\/api\/rfid-tags\/cloud$/],
     developerOnly: true, // the cloud keys a truck by its tag: only our team registers one
   },
   // Perangkat: tab Reader RFID, Kamera ANPR, Palang and Loop (palang's), Rekaman (kamera-anpr's)

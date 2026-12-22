@@ -106,7 +106,7 @@ function PassPhotos({ lane, laneId }: { lane: Lane; laneId: string }) {
   if (attempt === null) return null;
   return (
     <>
-      {lane.plate !== null && (
+      {lane.plate !== null && lane.plate_source !== "RFID" && (
         <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "plate")} caption={t("photoPlate")} />
       )}
       {lane.crew !== null && (

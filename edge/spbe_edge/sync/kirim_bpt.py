@@ -21,6 +21,7 @@ JENIS = {
     "vehicles": "kendaraan",
     "companies": "perusahaan",
     "documents": "dokumen",
+    "crews": "awak",  # again since migration 0028 (contract C3)
 }
 TEMPORARY = frozenset({"tunda", "batas-harian", "bentrok", "waktu-depan"})
 

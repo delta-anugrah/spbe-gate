@@ -20,6 +20,12 @@ export function isPublic(path: string): boolean {
   return PUBLIC_PATHS.has(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
+/** Whether a write rule covers the request, but for the feature's `except` (one method of a path left to another feature). */
+function writes(feature: Feature, method: string, path: string): boolean {
+  if ((feature.except ?? []).some((e) => e.method === method && e.path.test(path))) return false;
+  return feature.write.some((rule) => rule.test(path));
+}
+
 /** Whether a feature held at this level covers the request: its pages, reads and refreshes on VIEW, its writes on EDIT too, an action's write only when that action is held. */
 function covers(
   feature: Feature,
@@ -34,7 +40,7 @@ function covers(
     rules.some((rule) => rule.test(path)),
   );
   if (action) return held.includes(action[0]);
-  return level === "EDIT" && feature.write.some((rule) => rule.test(path));
+  return level === "EDIT" && writes(feature, method, path);
 }
 
 /** A Developer may make anything (every action held) but what only features off by their gate switch cover (missing from its grants). */

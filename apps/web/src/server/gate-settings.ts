@@ -3,12 +3,15 @@ import "server-only";
 import type { Pool } from "pg";
 import { z } from "zod";
 
-import type { GateSwitches } from "../lib/gate-settings";
+import type { EditableSwitches, GateSwitches } from "../lib/gate-settings";
 import { inTx, type Queryable } from "./db";
 import { clearGrantsCache } from "./permissions";
 import { audit } from "./roles";
 
-// gate_settings' keys (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021); the edge reads them at each vehicle's arrival
+/** The cloud's "Daftar dari tablet" (migration 0028): the master inbox stores it, Setelan Gate only shows it. */
+export const TABLET_REGISTER = "tablet_register";
+
+// gate_settings' keys a Developer saves (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021, 0028); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",
@@ -25,6 +28,7 @@ export const SWITCHES = [
   "voice_apd",
   "voice_facility",
   "voice_plate_spell",
+  "plate_from_rfid",
   // SOP-OPS-002 (migration 0016), each off until the Developer switches it on
   "manager_hold",
   "facility_check",
@@ -49,6 +53,7 @@ export const switchesIn = z.object({
   voice_apd: z.boolean(),
   voice_facility: z.boolean(),
   voice_plate_spell: z.boolean(),
+  plate_from_rfid: z.boolean(),
   manager_hold: z.boolean(),
   facility_check: z.boolean(),
   crew_check: z.boolean(),
@@ -56,15 +61,26 @@ export const switchesIn = z.object({
   gi_cloud: z.boolean(),
 });
 
-/** The Developer's switches; a key with no row is off (the gate alone). */
+/** The Developer's switches and the cloud's tablet_register; a key with no row is off (the gate alone). */
 export async function gateSwitches(q: Queryable): Promise<GateSwitches> {
   const sql = "SELECT key FROM gate_settings WHERE enabled";
   const on = new Set((await q.query<{ key: string }>(sql)).rows.map((row) => row.key));
-  return Object.fromEntries(SWITCHES.map((key) => [key, on.has(key)])) as GateSwitches;
+  const keys = [...SWITCHES, TABLET_REGISTER];
+  return Object.fromEntries(keys.map((key) => [key, on.has(key)])) as GateSwitches;
 }
 
-/** Saves every switch at once and audits what changed; the next vehicle at the gate follows it. */
-export async function saveGateSwitches(pool: Pool, by: string, next: GateSwitches): Promise<void> {
+/** Whether the cloud opened registration from the tablet (Daftar Baru, reason-free manual SPA/LO). */
+export async function tabletRegister(q: Queryable): Promise<boolean> {
+  const sql = "SELECT enabled FROM gate_settings WHERE key = $1";
+  return (await q.query<{ enabled: boolean }>(sql, [TABLET_REGISTER])).rows[0]?.enabled === true;
+}
+
+/** Saves every Developer switch at once and audits what changed; the next vehicle at the gate follows it. tablet_register is the cloud's: never written here. */
+export async function saveGateSwitches(
+  pool: Pool,
+  by: string,
+  next: EditableSwitches,
+): Promise<void> {
   await inTx(pool, async (tx) => {
     const before = await gateSwitches(tx);
     const sql = `INSERT INTO gate_settings (key, enabled, updated_at, updated_by)

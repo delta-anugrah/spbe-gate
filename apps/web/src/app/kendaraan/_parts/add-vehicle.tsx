@@ -25,6 +25,7 @@ interface AddVehicleProps {
   onError: (e: unknown) => void;
   notice: NoticeText;
   onClose: () => void;
+  type?: VehicleType; // the type to start on (Daftar Baru: the one fitting its company)
 }
 
 interface TypeCompanyProps {
@@ -64,9 +65,9 @@ function TypeCompany(props: TypeCompanyProps) {
 }
 
 /** The form's state and its save. */
-function useVehicleForm({ companies, onSaved, onError }: AddVehicleProps) {
+function useVehicleForm({ companies, onSaved, onError, type: start }: AddVehicleProps) {
   const [plate, setPlate] = useState("");
-  const [type, setType] = useState<VehicleType>("SKID_TANK");
+  const [type, setType] = useState<VehicleType>(start ?? "SKID_TANK");
   const [companyCode, setCompanyCode] = useState("");
   const [capacity, setCapacity] = useState("");
   const [made, setMade] = useState<Company[]>([]); // made here from the empty dropdown (T-67)

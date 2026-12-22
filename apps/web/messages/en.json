@@ -106,7 +106,8 @@
       "devAccess": "Roles & Access",
       "devDevices": "Devices",
       "devPcs": "PC activation",
-      "devGateSettings": "Gate Settings"
+      "devGateSettings": "Gate Settings",
+      "register": "New registration"
     },
     "account": "Account",
     "toDark": "Dark mode",
@@ -135,7 +136,8 @@
     "kamera-anpr": "ANPR cameras",
     "palang": "Barriers",
     "setelan-gate": "Gate Settings",
-    "aktivasi-pc": "PC activation"
+    "aktivasi-pc": "PC activation",
+    "daftar-baru": "New registration"
   },
   "faceIdPage": {
     "title": "Face ID",
@@ -487,6 +489,17 @@
       "label": "Check the plate at the exit gate",
       "hint": "The exit gate reads the plate too, and it must match the RFID tag. Off: the exit gate needs the RFID tag alone (at once, without waiting for the plate); without a tag the vehicle is held first, the gate keeper types the plate or allows it with a reason."
     },
+    "plate_from_rfid": {
+      "label": "Plate from RFID (hide failed reads)",
+      "hint": "When the camera reads no plate but the RFID tag is known, the screen shows the tag vehicle's plate with a small \"from RFID\" note, no \"plate unreadable\" voice and no override row. The failed read is still logged for audit."
+    },
+    "tablet_register": {
+      "label": "Register from the tablet",
+      "hint": "Set from the cloud (Lokasi page). On: the New registration menu shows for gate keepers, and a manual SPA/LO may have no reason. Drivers registered on the tablet go up to the cloud without face data."
+    },
+    "cloud": {
+      "title": "From the cloud"
+    },
     "live_gate": {
       "label": "Gate devices installed",
       "hint": "Opens the Gate page (without simulation buttons); off: hidden from every role, the Developer too, by address and API too. Leave it off for a demo; the Gate menu marked demo keeps its simulation."
@@ -837,6 +850,52 @@
     "scores": "score {score} · live {live} · {frames} frames",
     "checking": "Recognising… look at the camera",
     "check": "Check face"
+  },
+  "registerFlow": {
+    "title": "New registration",
+    "subtitle": "Agent, truck with its RFID tag, driver with Face ID, then SPA/LO, in one flow",
+    "steps": {
+      "company": "Agent (company)",
+      "vehicle": "Vehicle",
+      "driver": "Driver",
+      "document": "SPA/LO document",
+      "summary": "Summary"
+    },
+    "hints": {
+      "company": "Search for the company. Not there? Press Add company.",
+      "vehicle": "Pick this company's truck or add one, then hold its RFID tag to the reader.",
+      "driver": "Pick this company's driver or add one with Face ID.",
+      "document": "May be skipped when the SPA/LO already came from the cloud.",
+      "summary": "Saved; it goes up to the cloud."
+    },
+    "search": "Search",
+    "empty": "Nothing yet.",
+    "notFound": "Not found.",
+    "pick": "Pick",
+    "picked": "Picked",
+    "addCompany": "Add company",
+    "addVehicle": "Add truck",
+    "addDriver": "Add driver",
+    "addDocument": "Add SPA/LO",
+    "tagSet": "RFID tag set",
+    "tagMissing": "No RFID tag yet",
+    "tagTap": "Hold the RFID tag",
+    "tagChange": "Change the RFID tag",
+    "driverName": "Driver's name",
+    "sameName": "A driver named {name} ({code}) already exists at this company. Pick them from the list if it is the same person.",
+    "faceFirst": "Take the face first (with the driver's consent), then save.",
+    "saveDriver": "Save driver",
+    "saving": "Saving…",
+    "backToList": "Back to the driver list",
+    "companySaved": "Company {name} saved",
+    "driverSaved": "Driver {name} saved",
+    "docMade": "{type} {number} made",
+    "docSkipped": "Skipped",
+    "docOff": "The document check is off or this role may not make an SPA/LO, so this step is skipped.",
+    "back": "Back",
+    "next": "Next",
+    "skip": "Skip",
+    "again": "Register another"
   },
   "register": {
     "title": "Driver Face ID registration",
@@ -1397,6 +1456,7 @@
     "flow": "Flow",
     "rfid": "RFID tag",
     "plateRead": "Plate read",
+    "plateFromRfid": "from RFID",
     "document": "Document",
     "documentLine": "{document} · {amount}",
     "crew": "Crew",

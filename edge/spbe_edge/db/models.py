@@ -239,6 +239,10 @@ GATE_SWITCHES = (
 # SOP-OPS-002 gate flow (migration 0016), all off until a Developer switches them on
 SOP_SWITCHES = ("manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud")
 FACILITY_READY = "facility_ready"  # the Manager's facility switch: a gate_settings row, not a check
+# lane IN on the tag alone shows the tag's plate (migration 0028); off by default, not in full_flow
+PLATE_FROM_RFID = "plate_from_rfid"
+# the cloud's "Daftar dari tablet" for this SPBE, stored by the master inbox (0028): read-only here
+TABLET_REGISTER = "tablet_register"
 AUDIO_OUTPUTS = ("tablet", "gate", "both")
 VOICE_SPEEDS = (75, 85, 100)  # percent, the tablet's clip playback speed (migration 0023)
 VOICE_SPEED = 85
@@ -248,7 +252,11 @@ class GateSetting(Base):
     """A Developer's switch for an optional gate check; no row reads as off (migration 0006)."""
 
     __tablename__ = "gate_settings"
-    __table_args__ = (one_of("key", *GATE_SWITCHES, *SOP_SWITCHES, FACILITY_READY),)
+    __table_args__ = (
+        one_of(
+            "key", *GATE_SWITCHES, *SOP_SWITCHES, FACILITY_READY, PLATE_FROM_RFID, TABLET_REGISTER
+        ),
+    )
 
     key: Mapped[str] = mapped_column(primary_key=True)
     enabled: Mapped[bool]

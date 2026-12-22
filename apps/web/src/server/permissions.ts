@@ -1,5 +1,7 @@
 import "server-only";
 
+import { type Clock, systemClock } from "@spbe-gate/core";
+
 import { FEATURES, type Level } from "../lib/features";
 import type { Queryable } from "./db";
 
@@ -19,7 +21,9 @@ type Cache = {
   actions?: Map<string, Actions>; // optional: a cache made before actions existed lives on in a dev server
   generation: number;
   off?: ReadonlySet<string>;
+  offAt?: number; // when off was read: tablet_register is written by the edge's master pull, which never clears this cache
 };
+const OFF_TTL_MS = 10_000;
 const shared = globalThis as { spbeGrantsCache?: Cache };
 const cache = (shared.spbeGrantsCache ??= { grants: new Map<string, Grants>(), generation: 0 });
 
@@ -52,14 +56,19 @@ export async function grantsOf(q: Queryable, role: string): Promise<Grants> {
   return grants;
 }
 
-/** The features switched off (page-settings.ts), from load once, then kept until the next clear, as the grants are. */
+/** The features switched off (page-settings.ts), from load once, then kept until the next clear or OFF_TTL_MS, whichever comes first. */
 export async function cachedOff(
   load: () => Promise<ReadonlySet<string>>,
+  clock: Clock = systemClock,
 ): Promise<ReadonlySet<string>> {
-  if (cache.off) return cache.off;
+  const now = clock.now().getTime();
+  if (cache.off && now - (cache.offAt ?? 0) < OFF_TTL_MS) return cache.off;
   const generation = cache.generation;
   const off = await load();
-  if (generation === cache.generation) cache.off = off;
+  if (generation === cache.generation) {
+    cache.off = off;
+    cache.offAt = now;
+  }
   return off;
 }
 

@@ -121,6 +121,7 @@ class Amplop(BaseModel):
     awak: list[Any]
     tag: list[Any]
     waktu_server: AwareDatetime
+    setelan: Any = None  # C2, optional: a malformed one is ignored, never refuses the page
 
     def jumlah(self) -> int:
         return len(self.perusahaan) + len(self.kendaraan) + len(self.awak) + len(self.tag)
@@ -132,6 +133,32 @@ class Halaman(BaseModel):
     awak: list[Awak]
     tag: list[Tag]
     waktu_server: AwareDatetime
+
+
+def daftar_tablet(setelan: Any) -> bool | None:
+    """The cloud's "Daftar dari tablet" from the envelope's `setelan`; None: none sent (an older
+    agent or cloud) or malformed, so the stored value stays."""
+    if setelan is None:
+        return None
+    value = setelan.get("daftar_tablet") if isinstance(setelan, dict) else None
+    if isinstance(value, bool):
+        return value
+    log.warning("inbox master: setelan ignored, not {daftar_tablet: bool}")
+    return None
+
+
+async def simpan_setelan(s: AsyncSession, on: bool) -> None:
+    """Stores the switch (gate_settings tablet_register); a value already stored is not rewritten,
+    so updated_at says when the cloud last changed it."""
+    await s.execute(
+        pg_insert(m.GateSetting)
+        .values(key=m.TABLET_REGISTER, enabled=on)
+        .on_conflict_do_update(
+            index_elements=["key"],
+            set_={"enabled": on, "updated_at": func.now(), "updated_by": None},
+            where=m.GateSetting.enabled.is_distinct_from(on),
+        )
+    )
 
 
 async def _repoint(s: AsyncSession, table: str, old: uuid.UUID, new: uuid.UUID) -> None:

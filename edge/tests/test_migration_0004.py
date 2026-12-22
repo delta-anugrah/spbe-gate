@@ -39,7 +39,7 @@ def test_0004_marks_retired_rows_sent_and_downgrades() -> None:
     cfg.set_main_option("sqlalchemy.url", alembic_url(url))
     try:
         command.upgrade(cfg, "0003")
-        for kind in (*BERHENTI, "visits"):
+        for kind in (*BERHENTI, "crews", "visits"):  # crews retired here, back in 0028
             asyncio.run(
                 _sql(
                     url,

@@ -34,7 +34,7 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
 1. Device publish ke event bus in-process, topik `lane/{lane}/{rfid|anpr|face|loop}`.
 2. Orchestrator lane subscribe, menjalankan state machine, membaca master data dari DB lokal.
 3. Keputusan → barrier/cmd, update `visits`, tulis `gate_events`, kirim state ke tablet via WS.
-4. Setiap perubahan pada lima tabel kontrak (visits, overrides, vehicles, companies, documents; sejak migrasi 0004)
+4. Setiap perubahan pada enam tabel kontrak (visits, overrides, vehicles, companies, documents; sejak migrasi 0028 juga crews sebagai `awak`)
    masuk `outbox` (trigger DB) → `agen-lokasi` mengambilnya lewat serah
    `127.0.0.1:8471` dan mengirim batch ke cloud bpt (SPEC-SYNC-BPT).
 5. Downlink dokumen: SPA/LO yang dibuat di cloud ditarik `agen-lokasi` per halaman dan diserahkan ke

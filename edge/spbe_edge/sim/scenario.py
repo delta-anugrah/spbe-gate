@@ -153,6 +153,7 @@ class Scenario(_Strict):
     seed: str  # the seed the DB holds
     enforcement: Literal["warn", "block"] | None = None  # None: the config's
     full_flow: bool = True  # every optional check on (gate_settings); false: the gate alone
+    switches: dict[str, bool] = {}  # gate_settings rows over full_flow, e.g. plate_from_rfid
     start: AwareDatetime = START
     given: Given = Given()
     steps: list[Step]
@@ -364,7 +365,8 @@ async def play(sc: Scenario, sessions: Sessions, cfg: Settings) -> Outcome:
 async def _switches(sc: Scenario, sessions: Sessions) -> None:
     async with sessions() as s, s.begin():
         await s.execute(delete(m.GateSetting))
-        s.add_all(m.GateSetting(key=k, enabled=sc.full_flow) for k in m.GATE_SWITCHES)
+        on = dict.fromkeys(m.GATE_SWITCHES, sc.full_flow) | sc.switches
+        s.add_all(m.GateSetting(key=k, enabled=v) for k, v in on.items())
 
 
 async def _given(sc: Scenario, sessions: Sessions, cfg: Settings) -> uuid.UUID | None:

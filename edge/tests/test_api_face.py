@@ -207,15 +207,21 @@ async def test_enroll_from_camera_replaces_all_templates_with_encrypted_ones(
 REGISTER = {"name": "Andi Saputra", "role": "AMT", "company_code": "TRP-001", "consent": True}
 
 
-async def test_crew_writes_stay_on_the_pc(api: Api) -> None:
-    """bpt contract v1 section 11 (migration 0004): no crew row leaves the PC."""
+FACE_KEYS = {"face", "face_token", "embedding", "templates", "license_no", "consent"}
+
+
+async def test_crew_writes_go_up_without_face_or_licence(api: Api) -> None:
+    """Migration 0028: a crew goes up by name; its face and licence stay on the PC (UU PDP)."""
     crew = (await api.http.post("/api/crews", json=REGISTER)).json()
     crew_id = uuid.UUID(crew["id"])
     await api.http.put(f"/api/crews/{crew_id}/consent", json={"consent": False})
     await api.http.delete(f"/api/crews/{crew_id}")
 
     async with api.db() as s:
-        assert await sent(s, "crews", crew_id) == []
+        rows = await sent(s, "crews", crew_id)
+    assert rows and rows[0].payload["name"] == "Andi Saputra"
+    assert all(FACE_KEYS.isdisjoint(r.payload) for r in rows)
+    assert rows[-1].payload["deleted_at"] is not None
 
 
 async def test_consent_withdrawn_goes_out_without_face_data(api: Api) -> None:
@@ -228,7 +234,8 @@ async def test_consent_withdrawn_goes_out_without_face_data(api: Api) -> None:
     assert r.status_code == 200
     assert await api.templates(crew_id) == []
     async with api.db() as s:
-        assert await sent(s, "crews", crew_id) == []  # nothing of the crew leaves the PC
+        rows = await sent(s, "crews", crew_id)
+    assert all(FACE_KEYS.isdisjoint(r.payload) for r in rows)  # no face data leaves the PC
 
 
 async def test_crew_name_refuses_unsafe_text(api: Api) -> None:

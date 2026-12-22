@@ -19,6 +19,7 @@ REQUIRED = {  # SPEC-EDGE §9 but offline_then_sync, which comes with the sync (
     "exit_receiving_happy",
     "exit_dispatch_happy",
     "anpr_miss_warn",
+    "plate_from_rfid_warn",  # the same pass, its plate shown from the tag (2026-12-22)
     "plate_rfid_mismatch_override_allow",
     "vehicle_unknown_reject",
     "doc_expired_hold",

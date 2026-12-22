@@ -106,7 +106,8 @@
       "devAccess": "Peran & Akses",
       "devDevices": "Perangkat",
       "devPcs": "Aktivasi PC",
-      "devGateSettings": "Setelan Gate"
+      "devGateSettings": "Setelan Gate",
+      "register": "Daftar Baru"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
@@ -135,7 +136,8 @@
     "kamera-anpr": "Kamera ANPR",
     "palang": "Palang",
     "setelan-gate": "Setelan Gate",
-    "aktivasi-pc": "Aktivasi PC"
+    "aktivasi-pc": "Aktivasi PC",
+    "daftar-baru": "Daftar Baru"
   },
   "faceIdPage": {
     "title": "Face ID",
@@ -487,6 +489,17 @@
       "label": "Cek plat di gate keluar",
       "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (langsung, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
     },
+    "plate_from_rfid": {
+      "label": "Plat dari RFID (sembunyikan gagal baca)",
+      "hint": "Kalau kamera tidak membaca plat tapi tag RFID dikenal, layar menampilkan plat kendaraan dari tag dengan catatan kecil \"dari RFID\", tanpa suara \"plat tidak terbaca\" dan tidak dihitung sebagai izin. Gagal baca plat tetap dicatat untuk audit."
+    },
+    "tablet_register": {
+      "label": "Daftar dari tablet",
+      "hint": "Diatur dari cloud (halaman Lokasi). Hidup: menu Daftar Baru muncul untuk gate keeper, dan alasan SPA/LO manual boleh kosong. Driver yang didaftarkan di tablet naik ke cloud tanpa data wajah."
+    },
+    "cloud": {
+      "title": "Dari cloud"
+    },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
       "hint": "Membuka halaman Gate (tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate dengan tanda demo tetap memakai simulasi."
@@ -837,6 +850,52 @@
     "scores": "skor {score} · live {live} · {frames} frame",
     "checking": "Mengenali… lihat ke kamera",
     "check": "Cek wajah"
+  },
+  "registerFlow": {
+    "title": "Daftar Baru",
+    "subtitle": "Agen, truk dengan tag RFID, driver dengan Face ID, lalu SPA/LO, dalam satu alur",
+    "steps": {
+      "company": "Agen (PT)",
+      "vehicle": "Kendaraan",
+      "driver": "Driver",
+      "document": "Dokumen SPA/LO",
+      "summary": "Ringkasan"
+    },
+    "hints": {
+      "company": "Cari PT-nya. Belum ada? Tekan Tambah PT.",
+      "vehicle": "Pilih truk PT ini atau tambah baru, lalu tempelkan tag RFID-nya ke reader.",
+      "driver": "Pilih driver PT ini atau tambah baru dengan Face ID.",
+      "document": "Boleh dilewati kalau SPA/LO sudah datang dari cloud.",
+      "summary": "Data sudah tersimpan dan akan naik ke cloud."
+    },
+    "search": "Cari",
+    "empty": "Belum ada data.",
+    "notFound": "Tidak ditemukan.",
+    "pick": "Pilih",
+    "picked": "Dipilih",
+    "addCompany": "Tambah PT",
+    "addVehicle": "Tambah truk",
+    "addDriver": "Tambah driver",
+    "addDocument": "Tambah SPA/LO",
+    "tagSet": "Tag RFID terpasang",
+    "tagMissing": "Belum ada tag RFID",
+    "tagTap": "Tempel tag RFID",
+    "tagChange": "Ganti tag RFID",
+    "driverName": "Nama driver",
+    "sameName": "Sudah ada driver bernama {name} ({code}) di PT ini. Pilih dari daftar kalau orangnya sama.",
+    "faceFirst": "Ambil wajah dulu (dengan persetujuan driver), baru simpan.",
+    "saveDriver": "Simpan driver",
+    "saving": "Menyimpan…",
+    "backToList": "Kembali ke daftar driver",
+    "companySaved": "PT {name} disimpan",
+    "driverSaved": "Driver {name} disimpan",
+    "docMade": "{type} {number} dibuat",
+    "docSkipped": "Dilewati",
+    "docOff": "Cek dokumen mati atau peran ini tidak boleh membuat SPA/LO, jadi langkah ini dilewati.",
+    "back": "Kembali",
+    "next": "Lanjut",
+    "skip": "Lewati",
+    "again": "Daftar lagi"
   },
   "register": {
     "title": "Daftar Face ID Driver",
@@ -1397,6 +1456,7 @@
     "flow": "Alur",
     "rfid": "Tag RFID",
     "plateRead": "Plat terbaca",
+    "plateFromRfid": "dari RFID",
     "document": "Dokumen",
     "documentLine": "{document} · {amount}",
     "crew": "Awak",

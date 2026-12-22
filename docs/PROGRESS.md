@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · web, edge · Daftar Baru on the tablet, plate from RFID (PR #140, branch feat/daftar-tablet, T-93)
+
+**1. Result**
+
+- Migration 0028 (0027 before the merge of dev's camera recording): crews reach the outbox again as jenis `awak` (name only, cleaned like `driver_name`; never `license_no` or a face), hard delete refused like the other five tables; gate_settings keys `tablet_register` (the cloud's "Daftar dari tablet", stored by the master inbox) and `plate_from_rfid`; GATE_KEEPER gets feature `daftar-baru` at EDIT.
+- /daftar-baru: Agen, Kendaraan + tag, Driver + Face ID, SPA/LO, Ringkasan, each step with a search over known rows; open only while `tablet_register` is on (`SWITCHED`).
+- `plate_from_rfid` (Setelan Gate, off by default): the tablet shows the tag's plate with "dari RFID" (`plate_source` `RFID`) when the camera reads nothing.
+- The tag route's DELETE (Tag hilang) stays Developer-only: feature `daftar-baru` covers only its PUT (new `except` field in `apps/web/src/lib/features.ts`, checked in `covers`).
+- Docs: README.md, docs/ARCHITECTURE.md, docs/SPEC-EDGE.md, docs/SPEC-DATA.md, docs/STATUS.md, docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check              | Result                                           |
+| ------------------ | ------------------------------------------------ |
+| `make test-edge`   | pass: 966 passed                                 |
+| `make test-web-db` | pass: 161 tests                                  |
+| `make test`        | 542 passed, 1 failed (known DNS test, ssrf.test) |
+
+**3. Needed from you**
+
+- [ ] Merge the bpt and agen-lokasi halves (PR #29) before switching `daftar_tablet` on for an SPBE.
+
+**4. Next**
+
+- Field test at pc-spbe-01 with the cloud switch on.
+
 ## 2026-12-22 · edge+web · per-camera recording switch and tab Rekaman (branch feat/rekaman-tablet)
 
 **1. Result**

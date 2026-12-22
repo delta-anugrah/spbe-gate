@@ -75,7 +75,8 @@ function useLastRead(snap: Lane | null): LaneRead | null {
   const [last, setLast] = useState<LaneRead | null>(null);
   const plate = snap?.plate;
   const source = snap?.plate_source;
-  if (plate && source && (last?.plate !== plate || last.source !== source))
+  // RFID: no camera read at all (plate_from_rfid), so it is not this camera's last read
+  if (plate && source && source !== "RFID" && (last?.plate !== plate || last.source !== source))
     setLast({ plate, source });
   return last;
 }

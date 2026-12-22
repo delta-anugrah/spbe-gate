@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "./db";
-import { gateSwitches, saveGateSwitches } from "./gate-settings";
+import { gateSwitches, saveGateSwitches, tabletRegister } from "./gate-settings";
 import { newStaff } from "./testing";
 
 afterAll(() => db().end());
@@ -22,6 +22,7 @@ const ALL = (on: boolean) => ({
   voice_apd: on,
   voice_facility: on,
   voice_plate_spell: on,
+  plate_from_rfid: on,
   manager_hold: on,
   facility_check: on,
   crew_check: on,
@@ -41,7 +42,11 @@ describe("Setelan Gate (gate_settings)", () => {
     const before = (await audits(dev.id)).length;
 
     await saveGateSwitches(db(), dev.id, { ...ALL(false), exit_check: true });
-    expect(await gateSwitches(db())).toEqual({ ...ALL(false), exit_check: true });
+    expect(await gateSwitches(db())).toEqual({
+      ...ALL(false),
+      exit_check: true,
+      tablet_register: false,
+    });
     await saveGateSwitches(db(), dev.id, { ...ALL(false), exit_check: true }); // no change, no audit
     await saveGateSwitches(db(), dev.id, ALL(false));
 
@@ -49,6 +54,21 @@ describe("Setelan Gate (gate_settings)", () => {
       { exit_check: true },
       { exit_check: false },
     ]);
-    expect(await gateSwitches(db())).toEqual(ALL(false));
+    expect(await gateSwitches(db())).toEqual({ ...ALL(false), tablet_register: false });
+  });
+
+  it("reads the cloud's tablet_register and never writes it from a Developer save", async () => {
+    const dev = await newStaff("DEVELOPER", "246810");
+    const set =
+      "INSERT INTO gate_settings (key, enabled) VALUES ('tablet_register', true) ON CONFLICT (key) DO UPDATE SET enabled = true";
+    await db().query(set);
+    try {
+      await saveGateSwitches(db(), dev.id, ALL(false));
+      expect(await tabletRegister(db())).toBe(true);
+      expect((await gateSwitches(db())).tablet_register).toBe(true);
+    } finally {
+      await db().query("DELETE FROM gate_settings WHERE key = 'tablet_register'");
+    }
+    expect(await tabletRegister(db())).toBe(false);
   });
 });
