@@ -1210,20 +1210,18 @@ a.button.add-face {
 .emergency-button {
   font-weight: 800;
 }
-.emergency-reason {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.emergency-reason .choices {
-  margin-bottom: 0;
-}
 .emergency-portal {
   display: grid;
   gap: 8px;
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+/* Naik | Turun side by side, one row per barrier */
+.emergency-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 .emergency-portal-head,
 .emergency-portal .actions {

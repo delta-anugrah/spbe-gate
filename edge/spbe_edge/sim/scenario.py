@@ -228,9 +228,9 @@ class _Run:
         return next(ln for ln in self.cfg.lanes if ln.id == self.sc.lane)
 
     def jobs(self) -> list[Coroutine[Any, Any, None]]:
-        pulse = self.cfg.timeouts.barrier_pulse_ms
+        pulse, rev = self.cfg.timeouts.barrier_pulse_ms, self.cfg.timeouts.barrier_reverse_s
         ios = [
-            LaneIo(ln, self.modules[ln.io.module], pulse, self.bus, self.clock)
+            LaneIo(ln, self.modules[ln.io.module], pulse, self.bus, self.clock, reverse_s=rev)
             for ln in self.cfg.lanes
         ]
         return [

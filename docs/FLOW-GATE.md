@@ -89,14 +89,17 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.
    Gate yang terpicu tidak sengaja (tag atau loop): tombol Reset di halaman Gate mengosongkan lajur, kapan pun selama ada kendaraan.
    Darurat (evakuasi, damkar/ambulans, alat error): tombol merah **Palang Darurat** di kepala halaman Gate, tampil untuk
-   yang memegang aksi `barrier_emergency` (Gate Keeper dan Developer). Pilih alasan dulu: Evakuasi / kebakaran,
-   Kendaraan darurat (damkar, ambulans), Sistem / alat error, atau Lainnya diketik (tanpa karakter `< > " ' &` dan
-   backtick). Lalu per palang Naik / Turun (Palang 1, Palang 2, Keduanya), satu konfirmasi. Naik membuat portal
+   yang memegang aksi `barrier_emergency` (Gate Keeper dan Developer). Tanpa alasan: enam tombol, Palang 1 Naik |
+   Palang 1 Turun, Palang 2 Naik | Palang 2 Turun, Palang 1 & 2 Naik | Palang 1 & 2 Turun (satu relay turun bersama:
+   Palang 1 Naik, Palang 2 Naik, lalu Palang 1 & 2 Naik | Turun; portal satu palang: Naik | Turun), satu konfirmasi. Naik membuat portal
    "Mode darurat aktif": palang tidak turun otomatis sampai Turun atau **Selesai darurat**. Portal tanpa relay turun
    menampilkan "Palang ini menutup sendiri, mode darurat tidak bisa menahannya." dan Naik-nya membuka tanpa menahan.
    Turun ditolak selama loop melihat kendaraan, loop tidak terbaca, atau lajur lain portal itu masih memakai palang.
    Bila salah satu lajur portal itu tanpa loop, Turun (juga dari Perangkat > Palang) meminta konfirmasi kedua
-   "Pastikan tidak ada kendaraan di bawah palang", lalu dikirim dengan `confirm_no_loop`. Tiap tekan, jalan atau
+   "Pastikan tidak ada kendaraan di bawah palang", lalu dikirim dengan `confirm_no_loop`. Palang naik lagi saat
+   menurunkan: selama `timeouts.barrier_reverse_s` (bawaan 6 s) setelah palang turun (otomatis, Perangkat, atau
+   darurat), loop portal itu terisi langsung menaikkan palang lagi, dengan alert `BARRIER_REVERSED` dan baris
+   `gate_events` BARRIER (basis `REVERSE`, tidak tampil di tabel "Tombol palang manual"; SPEC-EDGE §3.4). Tiap tekan, jalan atau
    ditolak, tampil di Logbook, tabel "Tombol palang manual" (desain
    docs/superpowers/2026-12-22-palang-darurat-design.md).
 

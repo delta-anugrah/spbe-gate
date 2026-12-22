@@ -481,3 +481,118 @@ async def test_an_emergency_hold_skips_the_automatic_close_until_it_ends(
     assert skipped == []
     assert "automatic close skipped" in caplog.text
     assert sorted(module.pulsed) == [2, 4]  # lowered once the hold ended
+
+
+class Recorded(TwoLoops):
+    """Two loops, every pulse counted."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        super().__init__(clock)
+        self.pulsed: list[int] = []
+
+    async def pulse(self, coil: int, ms: int) -> None:
+        self.pulsed.append(coil)
+        await super().pulse(coil, ms)
+
+
+OUT_LOOP = LOOP_INPUT + 1
+
+
+@dataclass
+class Lowered:
+    """IN-1 and OUT-1 sharing PORTAL, IN-1 just lowered it at T0 + 0.5 s."""
+
+    a: LaneIo
+    module: Recorded
+    clock: FakeClock
+    bus: Bus
+    rows: list[tuple[str, dict[str, str | None]]]
+
+
+async def lowered(watch: bool = True, fail_record: bool = False) -> Lowered:
+    clock, bus = FakeClock(T0), Bus()
+    module = Recorded(clock)
+    rows: list[tuple[str, dict[str, str | None]]] = []
+
+    async def record(lane_id: str, payload: dict[str, str | None]) -> None:
+        if fail_record:
+            raise OSError("db down")
+        rows.append((lane_id, payload))
+
+    out = PORTAL.model_copy(
+        update={"id": "OUT-1", "io": PORTAL.io.model_copy(update={"loop_input": OUT_LOOP})}
+    )
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch, reverse_s=6, record=record)
+    b = LaneIo(out, module, PULSE_MS, bus, clock, watch)
+    a.sharing, b.sharing = [b], [a]
+    closing = asyncio.create_task(a.close())
+    await clock.advance(0.5)
+    assert await closing is None
+    module.pulsed.clear()
+    return Lowered(a, module, clock, bus, rows)
+
+
+@pytest.mark.parametrize("loop", [LOOP_INPUT, OUT_LOOP])
+async def test_a_loop_occupied_while_lowering_raises_the_barriers_at_once(loop: int) -> None:
+    """Either lane's loop of the portal: the first raw read, no 200 ms debounce."""
+    g = await lowered()
+    with g.bus.subscribe(LANE.id, ALERT) as alerts:
+        await g.clock.advance(2)
+        g.module.inputs[loop] = True
+        await g.clock.advance(0.03)  # one REVERSE_POLL_S
+        raised = list(g.module.pulsed)
+        await g.clock.advance(1)
+        alert = alerts.get_nowait()
+    assert raised == [1, 3]  # the raise relays, mid-pulse already
+    assert (alert.code, alert.severity) == ("BARRIER_REVERSED", "critical")
+    expected = "IN-1" if loop == LOOP_INPUT else "OUT-1"
+    assert g.rows == [
+        (
+            LANE.id,
+            {
+                "action": "open",
+                "basis": "REVERSE",
+                "which": "both",
+                "loop_lane": expected,
+                "result": "done",
+            },
+        )
+    ]
+
+
+async def test_a_reversal_happens_once_per_lowering() -> None:
+    g = await lowered()
+    for _ in range(3):
+        g.module.inputs[LOOP_INPUT] = True
+        await g.clock.advance(0.6)
+        g.module.inputs[LOOP_INPUT] = False
+        await g.clock.advance(0.6)
+    assert g.module.pulsed == [1, 3]
+    assert len(g.rows) == 1
+
+
+async def test_no_reversal_after_the_window_or_on_a_clear_loop() -> None:
+    g = await lowered()
+    await g.clock.advance(6.1)  # the loop stayed clear the whole window
+    g.module.inputs[LOOP_INPUT] = True
+    await g.clock.advance(1)
+    assert g.module.pulsed == []
+    assert g.rows == []
+
+
+async def test_a_lane_with_no_loop_input_never_reverses() -> None:
+    g = await lowered(watch=False)
+    g.module.inputs[LOOP_INPUT] = True
+    await g.clock.advance(1)
+    assert g.module.pulsed == []
+
+
+async def test_a_failed_logbook_row_still_leaves_the_barriers_up(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    g = await lowered(fail_record=True)
+    with caplog.at_level(logging.WARNING):
+        g.module.inputs[LOOP_INPUT] = True
+        await g.clock.advance(1)
+    assert g.module.pulsed == [1, 3]
+    assert "reversal not recorded" in caplog.text

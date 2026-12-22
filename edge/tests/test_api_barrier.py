@@ -351,10 +351,8 @@ async def test_perangkat_close_is_refused_onto_an_occupied_or_unreadable_loop(
     assert relay.pulses == [(2, CFG.timeouts.barrier_pulse_ms), (4, CFG.timeouts.barrier_pulse_ms)]
 
 
-def emergency(
-    action: str, which: str = "both", reason: str = "Evakuasi / kebakaran"
-) -> dict[str, str]:
-    return {"action": action, "which": which, "reason": reason}
+def emergency(action: str, which: str = "both") -> dict[str, str]:
+    return {"action": action, "which": which}
 
 
 async def test_emergency_open_holds_close_ends_it_once_down(relay: Relay) -> None:
@@ -448,14 +446,9 @@ async def test_a_perangkat_raise_leaves_the_shared_portal_free() -> None:
 @pytest.mark.parametrize(
     ("body", "reason"),
     [
-        (emergency("open", reason="x"), None),  # under REASON_MIN
-        (emergency("open", reason="     "), None),  # spaces alone are no reason
-        (emergency("open", reason="  x  "), None),
-        (emergency("open", reason="a" * 501), None),
-        (emergency("open", reason="<b>api</b>"), "UNSAFE_TEXT"),
         (emergency("lift"), None),
         (emergency("open", which="up"), None),
-        ({"action": "open"}, None),  # no reason
+        ({"which": "both"}, None),  # no action
     ],
 )
 async def test_emergency_refuses_a_bad_body(
@@ -513,7 +506,6 @@ async def test_every_press_is_a_barrier_gate_event(
             "source": "EMERGENCY",
             "action": "open",
             "which": "left",
-            "reason": "Evakuasi / kebakaran",
             "result": "done",
             "staff_id": str(STAFF),
         },
@@ -521,7 +513,6 @@ async def test_every_press_is_a_barrier_gate_event(
             "source": "EMERGENCY",
             "action": "close",
             "which": "both",
-            "reason": "Evakuasi / kebakaran",
             "result": "LOOP_OCCUPIED",
             "staff_id": str(STAFF),
         },
@@ -529,7 +520,6 @@ async def test_every_press_is_a_barrier_gate_event(
             "source": "EMERGENCY",
             "action": "end_hold",
             "which": "both",
-            "reason": "Evakuasi / kebakaran",
             "result": "done",
             "staff_id": str(STAFF),
         },

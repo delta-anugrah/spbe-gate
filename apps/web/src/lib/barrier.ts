@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { BARRIER_CHOICES, type BarrierChoice } from "./barrier-rules";
 import { call, send } from "./call";
-import { REASON_MIN, UNSAFE } from "./reason-min";
 
 export type BarrierRelay = {
   lane: string;
@@ -134,16 +133,9 @@ export const noCloseRelay = (r: BarrierRelay, a: BarrierAction): boolean =>
 
 /** Palang Darurat's press: raise (and hold), lower, or end the hold without moving anything. */
 export type EmergencyAction = BarrierMove | "end_hold";
-export const EMERGENCY_REASON_MAX = 500;
 export const emergencySchema = z.object({
   action: z.enum(["open", "close", "end_hold"]),
   which: z.enum(BARRIER_CHOICES),
-  reason: z
-    .string()
-    .trim()
-    .min(REASON_MIN)
-    .max(EMERGENCY_REASON_MAX)
-    .refine((text) => !UNSAFE.test(text), "UNSAFE_TEXT"), // as the edge's aman()
   // a close on a portal with a lane that reads no loop: true only after the gate keeper looked (else 409 NO_LOOP_CONFIRM)
   confirm_no_loop: z.boolean().optional(),
 });

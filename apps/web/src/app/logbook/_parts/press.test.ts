@@ -13,19 +13,19 @@ const say: Say = (key, values = {}) => {
 };
 
 describe("pressText", () => {
-  it("names the source, the move, the reason and who pressed", () => {
-    const p = {
-      source: "EMERGENCY",
-      action: "open",
-      result: "done",
-      reason: "Evakuasi / kebakaran",
-    };
-    expect(pressText(say, p, "Budi")).toBe("Palang Darurat: naik (Evakuasi / kebakaran) oleh Budi");
+  it("names the source, the move and who pressed", () => {
+    const p = { source: "EMERGENCY", action: "open", which: "left", result: "done" };
+    expect(pressText(say, p, "Budi")).toBe("Palang Darurat: naik oleh Budi");
   });
 
   it("says a refused lowering and why, not that it lowered", () => {
-    const p = { source: "EMERGENCY", action: "close", result: "LOOP_OCCUPIED", reason: "Uji" };
-    expect(pressText(say, p)).toBe("Palang Darurat: turun ditolak, masih ada kendaraan (Uji)");
+    const p = { source: "EMERGENCY", action: "close", result: "LOOP_OCCUPIED" };
+    expect(pressText(say, p)).toBe("Palang Darurat: turun ditolak, masih ada kendaraan");
+  });
+
+  it("still shows the reason of a press saved before the reason was dropped", () => {
+    const p = { source: "EMERGENCY", action: "open", result: "done", reason: "Uji" };
+    expect(pressText(say, p, "Budi")).toBe("Palang Darurat: naik (Uji) oleh Budi");
   });
 
   it("says an end of the hold as such, and a Perangkat press without a reason", () => {

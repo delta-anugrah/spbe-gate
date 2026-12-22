@@ -160,9 +160,9 @@ function loops(): Answer {
 
 /** The edge's emergency press: a raise holds the portal, Selesai darurat ends the hold, a lowering meets the truck. */
 async function emergency(req: IncomingMessage): Promise<Answer> {
-  const { action, reason } = await readJson(req);
-  if (typeof reason !== "string" || reason.trim().length < 2)
-    return [UNPROCESSABLE, { detail: { reason: "UNSAFE_TEXT" } }];
+  const { action } = await readJson(req);
+  if (action !== "open" && action !== "close" && action !== "end_hold")
+    return [UNPROCESSABLE, { detail: { reason: "BAD_ACTION" } }];
   if (action === "close") return [CONFLICT, { detail: { reason: "LOOP_OCCUPIED" } }];
   portal.since = action === "open" ? new Date().toISOString() : null;
   return [NO_CONTENT, null];

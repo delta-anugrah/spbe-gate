@@ -4,11 +4,13 @@ barrier opens with a pulse and closes by itself once the loop is clear (OQ #4), 
 its lowering relay (close_coils). A close is refused while the loop is occupied, still settling,
 or unreadable: hard rule 3, checked here again after the orchestrator. Every lowering, automatic or
 by hand (Perangkat, Palang Darurat), goes through LaneIo.close. Palang Darurat's hold (in memory,
-per portal) skips the orchestrator's automatic close until it ends."""
+per portal) skips the orchestrator's automatic close until it ends. For reverse_s after a lowering,
+a loop of the portal going occupied raises the just-lowered barriers at once: the first raw read,
+polled every REVERSE_POLL_S, no debounce."""
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Coroutine, Iterable
+from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -32,6 +34,9 @@ from spbe_edge.topics import (
 CloseRefusal = Literal["LOOP_OCCUPIED", "LOOP_UNREADABLE", "PORTAL_BUSY", "FAULT"]
 POLL_S = 0.1
 DEBOUNCE = timedelta(milliseconds=200)
+REVERSE_POLL_S = 0.02  # an ESP32's read_input is its cache, which its pushes update: no HTTP
+# a reversal for the logbook: (lane id, gate_events BARRIER payload); api/lanes.py writes the row
+Recorder = Callable[[str, dict[str, str | None]], Awaitable[None]]
 log = logging.getLogger(__name__)
 
 
@@ -63,6 +68,8 @@ class LaneIo:
         bus: Bus,
         clock: Clock,
         watch_loop: bool = True,  # False: a relay board, no inputs; the tablet is the loop
+        reverse_s: float = 0,  # 0: no reversal (timeouts.barrier_reverse_s)
+        record: Recorder | None = None,
     ) -> None:
         self._lane, self._module, self._pulse_ms = lane, module, pulse_ms
         self._watch_loop = watch_loop
@@ -76,6 +83,8 @@ class LaneIo:
         self.portal_lock = asyncio.Lock()  # shared by the portal's lanes (link_portals)
         self.fault: Exception | None = None  # the last failed move's error, for the page's code
         self._emergency: datetime | None = None  # Palang Darurat's hold, from when
+        self._reverse_s, self._record = reverse_s, record
+        self._reverse: asyncio.Task[None] | None = None  # the watch after the last lowering
 
     @property
     def lane(self) -> LaneConfig:
@@ -118,6 +127,8 @@ class LaneIo:
         claim=False (a hand press): the portal stays free for the other lane, whose own loop is
         still checked."""
         coils = chosen_coils(self._lane.io.barrier_coils, which)
+        if self._reverse is not asyncio.current_task():
+            self._stop_reverse()  # going up anyway: nothing left to reverse
         async with self.portal_lock:
             pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
             done = await self._drive(_all(pulses), "open")
@@ -168,7 +179,53 @@ class LaneIo:
             moves = [self._module.pulse(c, self._pulse_ms) for c in coils]
         else:
             moves = [self._module.set_coil(c, False) for c in io.barrier_coils]
-        return None if await self._drive(_all(moves), "closed") else "FAULT"
+        if not await self._drive(_all(moves), "closed"):
+            return "FAULT"
+        loops = [o for o in (self, *self.sharing) if o._watch_loop]
+        if self._reverse_s > 0 and loops:
+            self._stop_reverse()
+            # starts once close() lets go of the portal lock, which the raise then takes
+            self._reverse = asyncio.create_task(self._reverse_on_loop(which, loops))
+        return None
+
+    def _stop_reverse(self) -> None:
+        if self._reverse is not None:
+            self._reverse.cancel()
+            self._reverse = None
+
+    async def _reverse_on_loop(self, which: Barriers, loops: list["LaneIo"]) -> None:
+        """Watch the portal's loops for reverse_s; the first occupied read raises the barriers
+        (once, never through the close check) and is an alert and a logbook row."""
+        end = self._clock.now() + timedelta(seconds=self._reverse_s)
+        while self._clock.now() < end:
+            for o in loops:
+                if await o._loop():  # unreadable (None) is no truck seen: nothing to raise for
+                    self._reverse = None  # from here no open or lowering cancels it mid-pulse
+                    await self._reversed(which, o)
+                    return
+            await self._clock.sleep(REVERSE_POLL_S)
+
+    async def _reversed(self, which: Barriers, by: "LaneIo") -> None:
+        done = await self.open(which, claim=False)  # first: every millisecond counts
+        message = f"barrier raised again: lane {by._lane.id}'s loop occupied while lowering"
+        log.warning("lane %s: %s", self._lane.id, message)
+        alert = Alert(
+            ts=self._clock.now(), code="BARRIER_REVERSED", message=message, severity="critical"
+        )
+        self._bus.publish(self._lane.id, ALERT, alert)
+        if self._record is None:
+            return
+        payload: dict[str, str | None] = {
+            "action": "open",
+            "basis": "REVERSE",
+            "which": which,
+            "loop_lane": by._lane.id,
+            "result": "done" if done else "FAULT",
+        }
+        try:
+            await self._record(self._lane.id, payload)
+        except Exception:  # the barrier is already up: a lost row must not undo that
+            log.exception("lane %s: barrier reversal not recorded", self._lane.id)
 
     async def _loop_clear(self) -> CloseRefusal | None:
         """None if the loop read clear now (afresh, past a module's cache) and as last

@@ -12,21 +12,13 @@ import {
   type BarrierAction,
   barrierActions,
   type BarrierPortal,
-  EMERGENCY_REASON_MAX,
   type EmergencyAction,
   type LoopView,
   noCloseRelay,
   portals,
 } from "@/lib/barrier";
 import type { BarrierChoice } from "@/lib/barrier-rules";
-import {
-  EMERGENCY_REASONS,
-  type EmergencyReason,
-  emergencyReason,
-  UNSAFE_CHARS,
-  unsafeReason,
-  withoutLoop,
-} from "@/lib/emergency";
+import { withoutLoop } from "@/lib/emergency";
 import { usePortalLabel } from "@/lib/portal-label";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
@@ -34,50 +26,42 @@ import { useMe } from "@/lib/use-switches";
 type Result = { ok: boolean; text: string } | null;
 type Step = { action: EmergencyAction; which: BarrierChoice; label: string };
 
-/** The reason, required before any barrier button works: three presets, or Lainnya typed. */
-function ReasonPicker(props: {
-  pick: EmergencyReason | null;
-  typed: string;
-  onPick: (p: EmergencyReason) => void;
-  onType: (text: string) => void;
+/** Naik | Turun side by side, a row per barrier, then both at once (a Turun without its relay greyed out). */
+function BarrierRows(props: {
+  r: BarrierPortal;
+  disabled: boolean;
+  onPress: (step: Step) => void;
 }) {
+  const { r, disabled, onPress } = props;
   const t = useTranslations("emergency");
-  return (
-    <section className="emergency-reason">
-      <strong>{t("reasonLabel")}</strong>
-      <div className="choices" role="group" aria-label={t("reasonLabel")}>
-        {EMERGENCY_REASONS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={props.pick === p}
-            onClick={() => props.onPick(p)}
-          >
-            {t(`reasons.${p}`)}
-          </button>
-        ))}
-      </div>
-      {props.pick === "other" && (
-        <input
-          type="text"
-          aria-label={t("otherLabel")}
-          placeholder={t("otherPlaceholder")}
-          maxLength={EMERGENCY_REASON_MAX}
-          value={props.typed}
-          aria-invalid={unsafeReason(props.typed)}
-          onChange={(e) => props.onType(e.target.value)}
-        />
-      )}
-      {props.pick === "other" && unsafeReason(props.typed) && (
-        <p className="notice warn" role="alert">
-          {t("unsafe", { chars: UNSAFE_CHARS })}
-        </p>
-      )}
-    </section>
-  );
+  const names = useTranslations("barriers");
+  const rows = (["left", "right", "both"] as const)
+    .map((w) => barrierActions(r).filter((a) => a.which === w))
+    .filter((row) => row.length > 0);
+  const step = (a: BarrierAction): Step => ({
+    action: a.move,
+    which: a.which,
+    label: t(`buttons.${a.label}`),
+  });
+  return rows.map((row) => (
+    <div key={row[0]!.which} className="emergency-row">
+      {row.map((a) => (
+        <button
+          key={`${a.move}/${a.which}`}
+          type="button"
+          className={a.move === "open" ? "primary" : "danger"}
+          disabled={disabled || noCloseRelay(r, a)}
+          title={noCloseRelay(r, a) ? names("noCloseRelay") : undefined}
+          onClick={() => onPress(step(a))}
+        >
+          {t(`buttons.${a.label}`)}
+        </button>
+      ))}
+    </div>
+  ));
 }
 
-/** One portal: its name, its hold, and Naik / Turun per barrier (a Turun without its relay greyed out). */
+/** One portal: its name, its hold, its barrier buttons and, while held, Selesai darurat. */
 function PortalRow(props: {
   r: BarrierPortal;
   name: string;
@@ -86,12 +70,6 @@ function PortalRow(props: {
 }) {
   const { r, name, disabled, onPress } = props;
   const t = useTranslations("emergency");
-  const names = useTranslations("barriers");
-  const step = (a: BarrierAction): Step => ({
-    action: a.move,
-    which: a.which,
-    label: names(a.label),
-  });
   return (
     <section className="emergency-portal" aria-label={name}>
       <div className="emergency-portal-head">
@@ -99,20 +77,9 @@ function PortalRow(props: {
         {r.emergency.held && <span className="tag bad">{t("held")}</span>}
       </div>
       {!r.holdable && <p className="hint">{t("notHoldable")}</p>}
-      <div className="actions">
-        {barrierActions(r).map((a) => (
-          <button
-            key={`${a.move}/${a.which}`}
-            type="button"
-            className={a.move === "open" ? "primary" : "danger"}
-            disabled={disabled || noCloseRelay(r, a)}
-            title={noCloseRelay(r, a) ? names("noCloseRelay") : undefined}
-            onClick={() => onPress(r, name, step(a))}
-          >
-            {names(a.label)}
-          </button>
-        ))}
-        {r.emergency.held && (
+      <BarrierRows r={r} disabled={disabled} onPress={(step) => onPress(r, name, step)} />
+      {r.emergency.held && (
+        <div className="actions">
           <button
             type="button"
             disabled={disabled}
@@ -122,8 +89,8 @@ function PortalRow(props: {
           >
             {t("endHold")}
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -160,7 +127,7 @@ const CONFIRM: Record<EmergencyAction, "confirmOpen" | "confirmClose" | "confirm
 };
 
 /** One press: its confirmation (twice for a Turun with no loop to read), the call, and its answer in the dialog. */
-function usePress(reason: string | null, onResult: (result: Result) => void) {
+function usePress(onResult: (result: Result) => void) {
   const t = useTranslations("emergency");
   const { errorText } = useReasonText();
   const { confirm, modal } = useModal();
@@ -171,10 +138,9 @@ function usePress(reason: string | null, onResult: (result: Result) => void) {
 
   // a shared portal is driven through its first lane, as on Perangkat: the relays are the same
   async function press(r: BarrierPortal, name: string, step: Step) {
-    if (reason === null) return;
     const asked = await confirm({
       title: t("confirmTitle", { action: step.label, name }),
-      message: t(CONFIRM[step.action], { reason }),
+      message: t(CONFIRM[step.action]),
       confirmLabel: step.label,
       danger: step.action === "close",
     });
@@ -198,7 +164,6 @@ function usePress(reason: string | null, onResult: (result: Result) => void) {
       await barrier.emergency(r.lane, {
         action: step.action,
         which: step.which,
-        reason,
         confirm_no_loop: confirmNoLoop,
       });
       const done =
@@ -217,17 +182,12 @@ function usePress(reason: string | null, onResult: (result: Result) => void) {
 function EmergencyDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslations("emergency");
   const portalLabel = usePortalLabel();
-  const [pick, setPick] = useState<EmergencyReason | null>(null);
-  const [typed, setTyped] = useState("");
   const [result, setResult] = useState<Result>(null);
-  const reason = emergencyReason(pick, typed, (p) => t(`reasons.${p}`));
-  const { rows, busy, press, modal } = usePress(reason, setResult);
+  const { rows, busy, press, modal } = usePress(setResult);
 
   return (
     <>
       <InfoDialog title={t("title")} sub={t("sub")} onClose={onClose} wide>
-        <ReasonPicker pick={pick} typed={typed} onPick={setPick} onType={setTyped} />
-        {reason === null && <p className="hint">{t("reasonFirst")}</p>}
         {result && (
           <p className={result.ok ? "notice" : "notice warn"} role={result.ok ? "status" : "alert"}>
             {result.text}
@@ -240,7 +200,7 @@ function EmergencyDialog({ onClose }: { onClose: () => void }) {
             key={r.lane}
             r={r}
             name={portalLabel(r.lanes, i + 1)}
-            disabled={busy || reason === null}
+            disabled={busy}
             onPress={(row, name, step) => void press(row, name, step)}
           />
         ))}

@@ -85,12 +85,12 @@ describe("barrierActions", () => {
 });
 
 describe("emergencySchema", () => {
-  it("takes a reason of 2 to 500 characters and the edge's actions only", () => {
-    const ok = { action: "open", which: "both", reason: "Evakuasi / kebakaran" };
+  it("takes the edge's actions and barriers only, and sends no reason", () => {
+    const ok = { action: "open", which: "both" };
     expect(emergencySchema.safeParse(ok).success).toBe(true);
-    expect(emergencySchema.safeParse({ ...ok, reason: " " }).success).toBe(false);
-    expect(emergencySchema.safeParse({ ...ok, reason: "x".repeat(501) }).success).toBe(false);
+    expect(emergencySchema.parse({ ...ok, reason: "x" })).toEqual(ok);
     expect(emergencySchema.safeParse({ ...ok, action: "pulse" }).success).toBe(false);
+    expect(emergencySchema.safeParse({ ...ok, which: "up" }).success).toBe(false);
   });
 });
 
