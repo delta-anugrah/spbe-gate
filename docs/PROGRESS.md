@@ -39,8 +39,8 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                                                  | Result       |
-| ------------------------------------------------------ | ------------ |
+| Check                                                                     | Result   |
+| ------------------------------------------------------------------------- | -------- |
 | `uv run pytest tests/test_plate_capture.py tests/test_api_anpr.py` (edge) | pass: 17 |
 
 **3. Needed from you**
