@@ -1897,13 +1897,13 @@
     }
   },
   "recording": {
-    "subtitle": "Continuous recording of the plate cameras (Full HD, one file per 10 minutes). A switch takes effect within about 35 seconds. Files are kept until the recording folder passes its maximum, then the oldest go (about one day for two cameras).",
+    "subtitle": "Recording of the plate cameras (Full HD): by default only 30-second clips when a truck passes and its plate is read (mode terus: everything, one file per 10 minutes). A switch takes effect within about 35 seconds. Clips are kept until the recording folder passes its maximum, then the oldest go.",
     "notConfigured": "The recorder is not set up on this PC.",
     "total": "Recordings {used} GB of max {max} GB, free disk {free} GB",
     "listTitle": "Plate cameras",
     "count": "{count} cameras",
     "empty": "No plate camera yet.",
-    "noFile": "No file yet",
+    "noFile": "No clip yet",
     "file": "{at} · {mb} MB",
     "gb": "{gb} GB",
     "switchOn": "Record",
@@ -1912,7 +1912,7 @@
       "lane": "Lane",
       "camera": "Camera",
       "status": "Status",
-      "newest": "Newest file",
+      "newest": "Newest clip",
       "size": "Folder size",
       "switch": "Switch"
     },

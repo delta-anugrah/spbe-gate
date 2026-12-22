@@ -124,7 +124,7 @@ function Summary({ status }: { status: RecordingStatus }) {
   );
 }
 
-/** Perangkat's tab Rekaman (Developer only): the continuous plate camera recording, and a switch per camera. */
+/** Perangkat's tab Rekaman (Developer only): the plate camera recording (clips with a plate by default), and a switch per camera. */
 export function RecordingPanel() {
   const t = useTranslations("recording");
   const { status, notice, loadError, busy, onSwitch } = useRecording();
