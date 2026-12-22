@@ -14,7 +14,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
   Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID langsung memutuskan di gate masuk: kamera
   plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag,
-  suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.32 belum rilis).
+  suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.32 belum rilis). Saklar mati: kolom Plat terbaca tetap
+  menampilkan plat dari tag ("dari RFID") selama kamera belum membaca, bukan "-"; tanda `ANPR_MISS` tetap, tombol Baca plat lagi
+  disembunyikan.
 - **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
   sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
