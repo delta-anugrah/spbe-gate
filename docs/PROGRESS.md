@@ -29,6 +29,27 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · Plate shown from the tag when the camera read nothing (branch feat/plat-tampil-dari-tag)
+
+**1. Result**
+
+- With "Plat dari RFID" off, a lane whose tag named the vehicle but whose camera read no plate now shows the tag's plate with "dari RFID" instead of "-" (`plate_shown_from_tag`, `edge/spbe_edge/orchestrator/lane_in.py`). `ANPR_MISS` and "Baca plat lagi" stay; a later camera read replaces it. Lane OUT too.
+- Docs: SPEC-EDGE.md (Plat dari RFID).
+
+**2. Tests**
+
+| Check            | Result                       |
+| ---------------- | ---------------------------- |
+| `make test-edge` | pass: 1022 passed, 11 skipped |
+
+**3. Needed from you**
+
+- [ ] After the release on pc-spbe-01: a truck with a known tag whose plate is not read shows its plate "dari RFID" on the Gate page.
+
+**4. Next**
+
+- Release with the next spbe-gate tag.
+
 ## 2026-12-22 · edge, web · Palang Darurat and the safe lowering rule (branch feat/palang-darurat)
 
 **1. Result**
