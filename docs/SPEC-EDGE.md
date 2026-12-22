@@ -610,7 +610,7 @@ class PlateOcr(Protocol):
   telepon, nomor lambung dan baris masa berlaku diabaikan; jawaban `NONE` bila tidak terbaca. Jawaban harus
   lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Baca lokal tetap
   diulang; plat pertama yang lolos (lokal atau Claude) dikirim sekali di `anpr`. Bacaan dari Claude punya
-  `conf` 0.0 dan `raw_text` `"claude:<jawaban>"`; log edge menulis `claude plate read: <plat>`. Tetap dibatasi
+  `conf` 0.0 dan `raw_text` `"claude:<jawaban>"`; log edge menulis `claude plate read: <plat>` (baris INFO; sejak v0.1.22 `spbe-edge` memasang logging INFO, sebelumnya hanya WARNING ke atas yang sampai ke journal). Tetap dibatasi
   `timeouts.identify_s`; jawaban yang terlambat dibatalkan bersama attempt-nya. Hanya baca otomatis saat
   IDENTIFYING: uji tab Kamera ANPR dan "Baca plat lagi" tidak memakai Claude.
   - Kunci API di env var `anpr: claude: key_env` (bawaan `SPBE_ANTHROPIC_KEY`, di /etc/spbe-gate/edge.env,
