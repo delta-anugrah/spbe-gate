@@ -39,11 +39,11 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                                                                                     | Result                                                    |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `pnpm exec vitest run apps/web/src/server/agen.test.ts apps/web/src/server/cloud.test.ts` | pass: 49 tests                                            |
-| `pnpm run typecheck`, eslint, prettier                                                    | pass                                                      |
-| `documents.int.test.ts`                                                                   | not run locally: needs the project's Postgres; CI runs it |
+| Check                                                                                     | Result                    |
+| ----------------------------------------------------------------------------------------- | ------------------------- |
+| `pnpm exec vitest run apps/web/src/server/agen.test.ts apps/web/src/server/cloud.test.ts` | pass: 49 tests            |
+| `pnpm run typecheck`, eslint, prettier                                                    | pass                      |
+| `make test-web-db` (with `edge/.venv/bin` on PATH)                                        | pass: 25 files, 164 tests |
 
 **3. Needed from you**
 
