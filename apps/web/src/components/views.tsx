@@ -168,6 +168,18 @@ export const VIEWS = [
     ),
   },
   {
+    id: "rfid",
+    href: "/daftar-rfid",
+    group: "master",
+    feature: "daftar-rfid",
+    icon: (
+      <>
+        <rect x="3" y="6" width="12" height="12" rx="2" />
+        <path d="M18 9a4 4 0 0 1 0 6M20.5 7a7 7 0 0 1 0 10M7 12h4" />
+      </>
+    ),
+  },
+  {
     id: "documents",
     href: "/dokumen",
     group: "master",

@@ -166,6 +166,15 @@ export const FEATURES: readonly Feature[] = [
     except: [{ method: "DELETE", path: VEHICLE_TAG }], // Tag hilang stays tag-rfid's (Developer-only)
   },
   {
+    // Daftar RFID: every reader (IN, OUT, the desk) waits for one new tag, then a confirmation binds it to an untagged vehicle; the cloud still refuses a tagged one
+    code: "daftar-rfid",
+    menu: "/daftar-rfid",
+    pages: ["/daftar-rfid"],
+    read: [VEHICLES, RFID_LIVE, RFID_READERS],
+    write: [VEHICLE_TAG], // PUT only: Tag hilang stays tag-rfid's (Developer-only)
+    except: [{ method: "DELETE", path: VEHICLE_TAG }],
+  },
+  {
     code: "petugas",
     menu: "/petugas",
     pages: ["/petugas"],

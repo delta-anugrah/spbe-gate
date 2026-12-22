@@ -108,7 +108,8 @@
       "devPcs": "PC activation",
       "devGateSettings": "Gate Settings",
       "devGateOut": "Gate Out Only",
-      "register": "New registration"
+      "register": "New registration",
+      "rfid": "Register RFID"
     },
     "account": "Account",
     "toDark": "Dark mode",
@@ -129,6 +130,7 @@
     "perusahaan": "Companies",
     "kendaraan": "Vehicles",
     "dokumen": "Documents",
+    "daftar-rfid": "Register RFID",
     "petugas": "Staff",
     "hak-akses": "Permissions",
     "peran": "Roles",
@@ -1731,6 +1733,30 @@
       "baru": "registered on the cloud",
       "sudah": "already on the cloud"
     }
+  },
+  "rfidRegister": {
+    "title": "Register RFID",
+    "subtitle": "Pick a vehicle, then hold the tag up to any reader: IN, OUT or the desk",
+    "vehicleTitle": "1. Pick a vehicle",
+    "vehicleHint": "Only vehicles without an active tag. A vehicle whose tag was lost or broken: mark the old tag in Master SPBE (cloud) first.",
+    "pick": "Pick a vehicle",
+    "noVehicles": "Every vehicle already has an active tag.",
+    "goVehicles": "See the Vehicles page",
+    "readersTitle": "2. Hold the tag up to a reader",
+    "noReader": "No reader is on yet. A Developer adds one in Devices, RFID Reader.",
+    "desk": "desk",
+    "pickFirst": "Pick a vehicle first. Then every reader waits for a tag.",
+    "waiting": "Every reader is ready. Hold the tag for {plate} up to the IN, OUT or desk reader, preferably while the lane is empty.",
+    "asking": "Tag detected. Check the confirmation.",
+    "taken": "Tag {epc} was read at {where} but belongs to {plate}. Use another tag.",
+    "many": "{count} new tags were read at once. Move the others away and keep one tag near the reader.",
+    "changed": "Another tag was read too. The tag was not set. Keep one tag near the reader.",
+    "whereLane": "{reader} lane {lane}",
+    "whereDesk": "{reader} (desk)",
+    "confirmTitle": "Set the tag on {plate}?",
+    "confirmMessage": "Tag {epc} was read at {where}. Make sure this is the tag stuck on vehicle {plate}.",
+    "confirmYes": "Yes, set it",
+    "saved": "Tag {epc} set on {plate}"
   },
   "rfidReads": {
     "epc": "EPC",

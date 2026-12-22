@@ -7,9 +7,13 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
-  Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
+  Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Daftar RFID (2026-12-22, T-100):** menu Daftar RFID untuk Gate Keeper (fitur `daftar-rfid`, migrasi 0033, tanpa
+  saklar). Pilih kendaraan tanpa tag aktif, semua reader aktif (antena lajur IN/OUT dan meja) dibaca sekaligus; satu tag
+  baru yang bebas memunculkan konfirmasi yang menyebut reader dan lajurnya, hanya Ya yang memasang (lewat cloud dulu).
+  Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Tag RFID (Developer).
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
   Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID langsung memutuskan di gate masuk: kamera
@@ -145,7 +149,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   tetapi punya kapasitas.
   Sejak 2026-12-19 tag lewat cloud dulu dan hanya Developer (fitur `tag-rfid` jadi fitur Developer; Pasang tag dan Tag hilang
   tidak tampil untuk Gate Keeper), kecuali di Daftar Baru selama `tablet_register` nyala (Gate Keeper memasang tag di
-  langkah Kendaraan; Tag hilang tetap hanya Developer): Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
+  langkah Kendaraan) dan di halaman Daftar RFID (fitur `daftar-rfid`, migrasi 0033, tanpa saklar); Tag hilang tetap hanya Developer: Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
   hanya bila cloud menerima. Cloud tidak tersambung, tag dipakai truk lain, truk sudah punya tag (lepas dulu di Master SPBE di
   cloud), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
   **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22

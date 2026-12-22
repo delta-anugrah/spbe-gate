@@ -114,6 +114,11 @@ Migrasi 0032 (sementara, Abel 2026-12-22): `GATE_KEEPER` dapat aksi Dokumen `uba
 melengkapi SPA/LO dari cloud yang belum punya kendaraan atau jumlah; `batal` tidak diberikan. Downgrade mencabutnya
 hanya kalau migrasi ini yang memberinya (`sync_state` `grants_0032`).
 
+Migrasi 0033 (Daftar RFID, Abel 2026-12-22): `GATE_KEEPER` dapat feature `daftar-rfid` EDIT, yaitu halaman Daftar
+RFID dan Pasang tag (`PUT /vehicles/{id}/tag`) saja; Tag hilang tetap milik `tag-rfid` (Developer). Cloud tetap
+menolak kendaraan yang sudah punya tag aktif (`TAG_CLOUD_HAS_TAG`). Downgrade mencabutnya hanya kalau migrasi ini
+yang memberinya (`sync_state` `grants_0033`).
+
 ## Index penting
 
 - `vehicles(plate_key)`, `rfid_tags(epc)`, `documents(site_id, type, status, valid_to)`

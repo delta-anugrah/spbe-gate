@@ -3520,6 +3520,26 @@ th[aria-sort="descending"] .sort-icon .down {
   }
 }
 
+/* ---- Daftar RFID: every reader on standby (daftar-rfid/page.tsx) ---- */
+.standby-readers {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.standby-readers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+
 /* ---- Pasang tag: the desk reader's tags as a short list (kendaraan/_parts/tag-dialog.tsx) ---- */
 .tag-picks {
   display: grid;
