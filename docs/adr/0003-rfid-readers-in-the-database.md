@@ -24,6 +24,7 @@ The readers and their antennas live in `rfid_readers` and `rfid_antennas` (edge 
 - The edge keeps working offline from the centre: the readers are in its own database.
 - Reading the tables every 5 s is one small query; a reader saved with a wrong address shows its error on the page instead of stopping the edge.
 - The reader's frame format (antenna from 0, signed RSSI byte) comes from one firmware; OQ #21 until checked on site.
+- A second driver, `electron_tcp` (Electron HW-VX6346KL, migration 0035), sends no RSSI: a read's `strength` (0-100) is what lanes compare, from RSSI for `uhf_tcp` and from the read rate for `electron_tcp`; its settings (power, beep, channels, scan time, strength window) are columns of `rfid_readers`, so the page sets them like the address. OQ #29 until checked on site.
 
 ## Enforced by
 

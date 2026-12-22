@@ -6,7 +6,7 @@ lately, desk antennas too, is kept for the Reader RFID and Tag RFID pages."""
 import asyncio
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -19,6 +19,7 @@ from spbe_edge.devices.base import RfidReader, TagRead
 from spbe_edge.devices.fault import Fault
 from spbe_edge.devices.finder import Finder
 from spbe_edge.devices.rfid import Binding, TagRules, hand_out, take
+from spbe_edge.devices.rfid_electron import ElectronTcpReader
 from spbe_edge.devices.rfid_sim import SimRfidReader
 from spbe_edge.devices.rfid_uhf import UhfTcpReader
 
@@ -32,7 +33,8 @@ RECENT = timedelta(seconds=30)  # how long a read stays on the pages' list
 class SeenTag:
     epc: str
     antenna: int
-    rssi: float
+    rssi: float | None  # the latest read's; None: the reader sends no RSSI
+    strength: int  # the latest read's, 0..100
     count: int
     first: datetime
     last: datetime
@@ -43,6 +45,8 @@ class ReaderStatus:
     code: str
     connected: bool
     error: Fault | None  # devices/fault.py: a code, not the exception text
+    firmware: str | None  # None: unknown
+    power_dbm: int | None  # what the reader reports it is set to; None: unknown
     reads: list[SeenTag]  # the latest first
 
 
@@ -57,6 +61,18 @@ class _Running:
 def open_reader(setup: ReaderSetup, clock: Clock) -> RfidReader:
     if setup.driver == "uhf_tcp":
         return UhfTcpReader(setup.host, setup.port, clock)
+    if setup.driver == "electron_tcp":
+        return ElectronTcpReader(
+            setup.host,
+            setup.port,
+            clock,
+            power_dbm=setup.power_dbm,
+            beep=setup.beep,
+            freq_min_ch=setup.freq_min_ch,
+            freq_max_ch=setup.freq_max_ch,
+            scan_time=setup.scan_time,
+            strength_window_s=setup.strength_window_s,
+        )
     return SimRfidReader(clock)  # driver sim: tags come from POST /rfid/readers/{code}/sim
 
 
@@ -137,13 +153,24 @@ class RfidReaders:
                 del running.seen[epc]
             reads = sorted(running.seen.values(), key=lambda t: t.last, reverse=True)
             connected, error = _state(running.reader)
-            out.append(ReaderStatus(code, connected, error, reads))
+            reader = running.reader
+            out.append(
+                ReaderStatus(
+                    code, connected, error, reader.firmware, reader.power_dbm_actual, reads
+                )
+            )
         return out
 
     def sim(self, code: str) -> SimRfidReader | None:
         """The running sim reader with this code, to put a tag in front of (dev and tests)."""
         running = self._running.get(code)
         return running.reader if running and isinstance(running.reader, SimRfidReader) else None
+
+    def running(self, code: str) -> tuple[ReaderSetup, RfidReader, bool] | None:
+        """The running reader with this code: its setup, the driver, and whether it is connected."""
+        if (running := self._running.get(code)) is None:
+            return None
+        return running.setup, running.reader, _state(running.reader)[0]
 
     def _start(self, setup: ReaderSetup) -> None:
         reader = self._open(setup, self._clock)
@@ -164,18 +191,23 @@ class RfidReaders:
             oldest = min(running.seen.values(), key=lambda t: t.last)
             del running.seen[oldest.epc]
         if seen is None:
-            running.seen[read.epc] = SeenTag(read.epc, read.antenna, read.rssi, 1, read.ts, read.ts)
+            running.seen[read.epc] = SeenTag(
+                read.epc, read.antenna, read.rssi, read.strength, 1, read.ts, read.ts
+            )
         else:
-            seen.antenna, seen.rssi, seen.last = read.antenna, read.rssi, read.ts
+            seen.antenna, seen.rssi, seen.strength = read.antenna, read.rssi, read.strength
+            seen.last = read.ts
             seen.count += 1
 
 
 def _same_reader(a: ReaderSetup, b: ReaderSetup) -> bool:
-    """The same connection: only antennas, lanes or the name changed, so it keeps running."""
-    return (a.driver, a.host, a.port) == (b.driver, b.host, b.port)
+    """The same connection and settings: only antennas, lanes or the name changed, so it keeps
+    running; any other change (driver, address, power, beep, ...) restarts it."""
+    return replace(a, antennas=()) == replace(b, antennas=())
 
 
 def _state(reader: RfidReader) -> tuple[bool, Fault | None]:
-    if isinstance(reader, UhfTcpReader):
-        return reader.connected, reader.error
-    return True, None  # a sim reader has nothing to connect to
+    """A driver that connects says so in connected and error; a sim has nothing to connect to."""
+    connected: bool = getattr(reader, "connected", True)
+    error: Fault | None = getattr(reader, "error", None)
+    return connected, error

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { ExpiryTag } from "@/components/expiry-tag";
+import { StrengthBadge } from "@/components/rfid-reads";
 import { useSideLabel } from "@/components/tag-side";
 import type { Vehicle } from "@/lib/api";
 
@@ -49,7 +50,8 @@ export function SeenTags({ tags }: { tags: Detected[] }) {
         <ul className="modal-list" aria-label={t("seenTitle")}>
           {tags.map((d) => (
             <li key={d.epc}>
-              <span className="epc">{d.epc}</span> · {where(d)}
+              <span className="epc">{d.epc}</span> · {where(d)} ·{" "}
+              <StrengthBadge strength={d.strength} rssi={d.rssi} />
               <div>
                 {d.owner ? (
                   <Owner d={d} owner={d.owner} />

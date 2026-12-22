@@ -4,7 +4,13 @@ import { newId } from "@spbe-gate/core";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import { repeatedAntennas, type RfidReader, type RfidReaderIn, type RfidSetup } from "../lib/rfid";
+import {
+  ELECTRON_LIMITS,
+  repeatedAntennas,
+  type RfidReader,
+  type RfidReaderIn,
+  type RfidSetup,
+} from "../lib/rfid";
 import { nextCode } from "./codes";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
@@ -25,21 +31,47 @@ const antennaIn = z.object({
   min_rssi: z.number().min(RSSI.min).max(RSSI.max),
 });
 
-export const readerIn = z.object({
-  name: safeText(z.string().trim().min(NAME_MIN).max(NAME_MAX)),
-  driver: z.enum(["uhf_tcp", "sim"]),
-  host: z.string().trim().regex(HOST),
-  port: z.number().int().min(1).max(PORT_MAX),
-  enabled: z.boolean(),
-  antennas: z
-    .array(antennaIn)
-    .min(1)
-    .max(ANTENNAS.max)
-    .refine((list) => repeatedAntennas(list).length === 0, "an antenna is set twice"),
-});
+const L = ELECTRON_LIMITS;
+const channel = z.number().int().min(0).max(L.channelMax);
+
+export const readerIn = z
+  .object({
+    name: safeText(z.string().trim().min(NAME_MIN).max(NAME_MAX)),
+    driver: z.enum(["uhf_tcp", "electron_tcp", "sim"]),
+    host: z.string().trim().regex(HOST),
+    port: z.number().int().min(1).max(PORT_MAX),
+    enabled: z.boolean(),
+    // stored for every reader, applied by an Electron one only (migration 0035's CHECKs)
+    power_dbm: z.number().int().min(0).max(L.powerMax),
+    beep: z.boolean(),
+    freq_min_ch: channel,
+    freq_max_ch: channel,
+    scan_time: z.number().int().min(L.scanMin).max(L.scanMax),
+    strength_window_s: z.number().min(L.windowMin).max(L.windowMax),
+    antennas: z
+      .array(antennaIn)
+      .min(1)
+      .max(ANTENNAS.max)
+      .refine((list) => repeatedAntennas(list).length === 0, "an antenna is set twice"),
+  })
+  .refine((r) => r.freq_min_ch <= r.freq_max_ch, {
+    message: "the lowest frequency is above the highest",
+    path: ["freq_min_ch"],
+  });
+
+const SETTINGS = "power_dbm, beep, freq_min_ch, freq_max_ch, scan_time, strength_window_s";
+const settingsOf = (r: RfidReaderIn) => [
+  r.power_dbm,
+  r.beep,
+  r.freq_min_ch,
+  r.freq_max_ch,
+  r.scan_time,
+  r.strength_window_s,
+];
 
 const LIST = `
   SELECT r.id, r.code, r.name, r.driver, r.host, r.port, r.enabled,
+    r.power_dbm, r.beep, r.freq_min_ch, r.freq_max_ch, r.scan_time, r.strength_window_s,
     COALESCE((SELECT json_agg(json_build_object('antenna', a.antenna, 'lane_id', a.lane_id,
                 'lane_code', l.code, 'min_rssi', a.min_rssi) ORDER BY a.antenna)
               FROM rfid_antennas a LEFT JOIN lanes l ON l.id = a.lane_id
@@ -87,10 +119,12 @@ export async function createReader(
   const id = await inTx(pool, async (tx) => {
     const code = await nextCode(tx, "rfid_readers", "RFID");
     const readerId = newId();
-    const sql = `INSERT INTO rfid_readers (id, code, name, driver, host, port, enabled, updated_by)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
+    const sql = `INSERT INTO rfid_readers
+        (id, code, name, driver, host, port, enabled, updated_by, ${SETTINGS})
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`;
     const { name, driver, host, port, enabled } = input;
-    await tx.query(sql, [readerId, code, name, driver, host, port, enabled, by]);
+    const row = [readerId, code, name, driver, host, port, enabled, by, ...settingsOf(input)];
+    await tx.query(sql, row);
     await saveAntennas(tx, readerId, input);
     await audit(tx, by, "RFID_READER_SAVED", detail(code, input));
     return readerId;
@@ -107,12 +141,12 @@ export async function updateReader(
 ): Promise<RfidReader> {
   await inTx(pool, async (tx) => {
     const sql = `UPDATE rfid_readers SET name = $2, driver = $3, host = $4, port = $5, enabled = $6,
-        updated_at = now(), updated_by = $7
+        updated_at = now(), updated_by = $7, power_dbm = $8, beep = $9, freq_min_ch = $10,
+        freq_max_ch = $11, scan_time = $12, strength_window_s = $13
       WHERE id = $1 AND deleted_at IS NULL RETURNING code`;
     const { name, driver, host, port, enabled } = input;
-    const [row] = (
-      await tx.query<{ code: string }>(sql, [id, name, driver, host, port, enabled, by])
-    ).rows;
+    const values = [id, name, driver, host, port, enabled, by, ...settingsOf(input)];
+    const [row] = (await tx.query<{ code: string }>(sql, values)).rows;
     if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "RFID_READER_NOT_FOUND");
     await saveAntennas(tx, id, input);
     await audit(tx, by, "RFID_READER_SAVED", detail(row.code, input));

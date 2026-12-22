@@ -21,7 +21,8 @@ class _Event(_Payload):
 class RfidRead(_Event):
     epc: str
     antenna: int
-    rssi: float  # dBm
+    rssi: float | None  # dBm; None: the reader sends none (electron_tcp)
+    strength: int  # 0..100 (devices/base.py TagRead)
 
 
 class LoopState(_Event):

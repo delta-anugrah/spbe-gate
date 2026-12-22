@@ -137,7 +137,7 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   Batalkan kunjungan lifts it.
 - An RFID reader shows connected but a tap reads nothing (`curl -s http://127.0.0.1:8011/api/rfid/readers` lists no tag): the
   edge reopens a link silent for 60 s by itself (`spbe-gate log edge`: `silent 60 s, reconnecting`). If taps still read
-  nothing after that, the reader is not sending: power-cycle it, check it is in TCP Server + Active mode;
+  nothing after that, the reader is not sending: power-cycle it; a `uhf_tcp` (GRIT) reader must be in TCP Server + Active mode. An `electron_tcp` reader is polled, so a poll without a reply reconnects within seconds; check its port (6000), `error` and `firmware` in that same list, and `curl -s http://127.0.0.1:8011/api/rfid/readers/<code>/network`;
   `sudo systemctl restart spbe-edge` is the last resort.
 - Barrier will not lower from the tablet or Perangkat > Palang: read the 409 reason it shows (`LOOP_OCCUPIED`,
   `LOOP_UNREADABLE`, `PORTAL_BUSY`; `NO_LOOP_CONFIRM` on a portal with a lane without a loop: confirm it is clear). A
