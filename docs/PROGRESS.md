@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · Gate keeper edits SPA/LO for now (branch feat/gatekeeper-ubah-dokumen)
+
+**1. Result**
+
+- Migration 0031: `GATE_KEEPER` gets the Dokumen action `ubah`, still no `batal`; `sync_state` key `grants_0031` marks that this migration gave it, so a downgrade keeps a hand-ticked `ubah`. Temporary (T-97): a later migration takes it away once the cloud's Admin SPBE fills every SPA/LO field.
+- Renumbered from 0030: dev's 0030 is the anpr_cameras brand column (Dahua), and two 0030 revisions made `alembic upgrade head` fail with "Multiple head revisions".
+- Docs: docs/SPEC-DATA.md, docs/SPEC-EDGE.md (Auth), docs/DEVELOPMENT.md, docs/TODO.md, this entry.
+
+**2. Tests**
+
+| Check                                                | Result    |
+| ---------------------------------------------------- | --------- |
+| edge pytest `-k "migration or anpr or dahua"` on dev | pass: 116 |
+| CI on the PR after the renumber                      | pass: 7/7 |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- T-97: revoke `ubah` once the cloud fills every SPA/LO field.
+
 ## 2026-12-22 · edge, web · Dahua plate cameras next to Hikvision (branch feat/anpr-dahua)
 
 **1. Result**
