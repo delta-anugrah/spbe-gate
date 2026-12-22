@@ -633,9 +633,11 @@ class PlateOcr(Protocol):
   Area baca (`read_area`, migrasi 0029, `edge/spbe_edge/vision/anpr/area.py`): kotak pecahan 0-1 dari gambar yang
   ditarik di tampilan langsung tab itu (PUT /api/anpr-cameras/{id}/read-area, Developer, diaudit). Detektor hanya melihat
   kotak itu (baca lajur saat IDENTIFYING, Baca plat lagi, dan uji tab Kamera ANPR); kotak hasilnya dikembalikan ke piksel
-  gambar utuh, jadi crop OCR dan frame bukti tetap gambar utuh. Area dideteksi pada skala yang sama dengan seluruh gambar (sisi
-  terpanjang gambar utuh ke 736 px), jadi biayanya sebanding luas area, tidak pernah lebih (video HP 720x1280, area bawah
-  55%: 85 ms vs 131 ms seluruh gambar). Null = seluruh gambar. Area yang tidak valid di DB
+  gambar utuh, jadi crop OCR dan frame bukti tetap gambar utuh. Sisi terpanjang area itu sendiri dikecilkan ke 736 px
+  (tidak pernah diperbesar), jadi area sempit di sekitar bumper menyimpan lebih banyak piksel dan plat kecil tetap
+  terdeteksi (Abel 2026-12-22: gambar 2560 px yang dikecilkan utuh menyisakan plat ~65 px, tidak terlihat). Biayanya
+  paling besar kotak 736x736, ~1,8x seluruh gambar 16:9 (pc-spbe-01: 0,30 s seluruh gambar 2560x1440, 0,38 s area
+  50% x 60%). Null = seluruh gambar. Area yang tidak valid di DB
   (keluar gambar, sisi < 0,05) diabaikan dengan satu peringatan log: lajur membaca seluruh gambar.
   Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`; tanpa ukuran kamera menjawab 640x360,
   HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel
@@ -659,7 +661,10 @@ class PlateOcr(Protocol):
   (`SUFFIX_VOTES`; dengan 1 frame cukup 1). Bacaan yang terpotong ("D 8783" saat plat baru masuk gambar) jadi
   mendukung bacaan yang lebih panjang, dan satu frame yang salah baca tidak menambah huruf. Per frame hanya
   `MAX_BOXES` (3) kotak teks tertinggi yang di-OCR: tiap kotak ~1 s di Celeron PC SPBE, dan teks OSD kamera
-  (jam, "Camera 01") atau papan nama ikut terdeteksi. Baca otomatis lajur saat IDENTIFYING memakai 1 frame per
+  (jam, "Camera 01") atau papan nama ikut terdeteksi. Sebelumnya kotak yang tidak mungkin berisi plat dibuang
+  (`plate_shaped`: tinggi < 10 px, atau lebar < 1,5x tinggi seperti logo atau huruf tunggal), supaya jatah OCR
+  untuk baris plat. Foto "Tertangkap" (GET /anpr/capture.jpg) memuat plat yang terbaca diperbesar di pojok kanan
+  atas (hanya bila plat lebih kecil dari sepertiga gambar). Baca otomatis lajur saat IDENTIFYING memakai 1 frame per
   percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji tab Kamera ANPR; "Baca plat lagi" membaca seperti IDENTIFYING.
 - Baris nomor (`edge/spbe_edge/vision/anpr/number_row.py`): di tiap kotak detektor, OCR membaca dulu baris
   nomor plat yang diluruskan (karakter tertinggi pada satu garis, boleh miring), tanpa lampu, bumper dan

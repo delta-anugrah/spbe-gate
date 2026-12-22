@@ -13,6 +13,8 @@ from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 FRAME_INTERVAL_MS = 150
 # each box costs ~1 s of OCR on a site PC's Celeron; the plate is among the tallest text lines
 MAX_BOXES = 3
+# a plate line is ~4:1 (a whole plate ~2.4:1): a lone glyph, logo or sliver gets no OCR slot
+MIN_ASPECT, MIN_HEIGHT_PX = 1.5, 10
 SUFFIX_VOTES = 2  # frames that must agree on a series letter: one misread adds none
 
 
@@ -38,7 +40,7 @@ def read_frame(
     img: Image, detector: PlateDetector, ocr: PlateOcr, cfg: AnprConfig
 ) -> FrameReading | None:
     """The tallest plate-shaped text line in the frame (plate characters dwarf the expiry row)."""
-    boxes = [b for b in detector.detect(img) if b.conf >= cfg.detector.conf]
+    boxes = [b for b in detector.detect(img) if b.conf >= cfg.detector.conf and plate_shaped(b)]
     for box in sorted(boxes, key=lambda b: (b.bbox[3], b.conf), reverse=True)[:MAX_BOXES]:
         x, y, w, h = box.bbox
         crop = img[max(y, 0) : y + h, max(x, 0) : x + w]
@@ -50,6 +52,11 @@ def read_frame(
             if conf >= cfg.min_text_conf and (plate := normalize(text)) is not None:
                 return FrameReading(plate, conf, text, box)
     return None
+
+
+def plate_shaped(box: PlateBox) -> bool:
+    _, _, w, h = box.bbox
+    return h >= MIN_HEIGHT_PX and w >= MIN_ASPECT * h
 
 
 async def read_plate(
