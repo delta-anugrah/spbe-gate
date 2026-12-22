@@ -178,8 +178,8 @@ function LaneBody({
   );
 }
 
-/** A gate action: the lane it answers is shown, a failure goes to the notice; a second tap while one runs is dropped (it would fail as already done). */
-/** Runs one lane action at a time, and none while the last lane poll failed: the screen may show a truck that is no longer there. */ function useRun(
+/** A gate action: the lane it answers is shown, a failure goes to the notice; a second tap while one runs is dropped, and none runs while the last lane poll failed (the screen may show a truck that has left). */
+function useRun(
   setNotice: (n: NoticeText) => void,
   setLane: (l: Lane) => void,
   stale: boolean,
