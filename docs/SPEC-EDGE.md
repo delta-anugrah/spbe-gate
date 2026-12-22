@@ -191,6 +191,11 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
   pertama. Reader tanpa antena berlajur membaca tag tapi tidak pernah memicu gate.
 - Map `(reader, antenna)` → lane dari tabel itu. Antena tanpa lajur = meja pendaftaran: bacaannya hanya
   tampil di Perangkat (tab Reader RFID) dan Kendaraan (tab Tag RFID, dialog Pasang tag) (30 s terakhir, `GET /rfid/readers`), tidak pernah ke lajur.
+  Halaman Daftar RFID (web, feature `daftar-rfid`, GATE_KEEPER sejak migrasi 0033) membaca semua reader aktif
+  sekaligus, antena meja maupun antena lajur: tag yang baru muncul sesudah kendaraan dipilih, tepat satu dan belum
+  dipakai, ditanyakan dulu ("Pasang tag … terbaca di RFID-001 jalur IN-1 ke …?") baru dipasang lewat
+  `PUT /vehicles/{id}/tag`; lebih dari satu tag baru tidak ditebak. Tag di antena lajur tetap diteruskan ke
+  lajurnya seperti biasa, jadi daftarkan saat jalur kosong.
 - Buang read dengan `rssi < min_rssi`.
 - Dedup EPC yang sama di lane yang sama dalam 2 s: tag yang tetap terbaca diteruskan lagi tiap 2 s (OQ #17).
 - Kalau 1 EPC terbaca di 2 lane dalam 500 ms → assign ke lane dengan RSSI tertinggi (RSSI sama: read pertama). Karena itu read diteruskan 500 ms setelah terbaca.

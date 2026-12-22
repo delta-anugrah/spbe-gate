@@ -108,7 +108,8 @@
       "devPcs": "Aktivasi PC",
       "devGateSettings": "Setelan Gate",
       "devGateOut": "Gate Keluar Saja",
-      "register": "Daftar Baru"
+      "register": "Daftar Baru",
+      "rfid": "Daftar RFID"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
@@ -129,6 +130,7 @@
     "perusahaan": "Perusahaan",
     "kendaraan": "Kendaraan",
     "dokumen": "Dokumen",
+    "daftar-rfid": "Daftar RFID",
     "petugas": "Petugas",
     "hak-akses": "Hak Akses",
     "peran": "Peran",
@@ -1731,6 +1733,30 @@
       "baru": "terdaftar di cloud",
       "sudah": "sudah ada di cloud"
     }
+  },
+  "rfidRegister": {
+    "title": "Daftar RFID",
+    "subtitle": "Pilih kendaraan, lalu dekatkan tag ke reader mana saja: IN, OUT, atau meja",
+    "vehicleTitle": "1. Pilih kendaraan",
+    "vehicleHint": "Hanya kendaraan yang belum punya tag aktif. Kendaraan yang tag-nya hilang atau rusak: tandai dulu tag lamanya di Master SPBE (cloud).",
+    "pick": "Pilih kendaraan",
+    "noVehicles": "Semua kendaraan sudah punya tag aktif.",
+    "goVehicles": "Lihat halaman Kendaraan",
+    "readersTitle": "2. Dekatkan tag ke reader",
+    "noReader": "Belum ada reader aktif. Developer menambahkannya di menu Perangkat, Reader RFID.",
+    "desk": "meja",
+    "pickFirst": "Pilih kendaraan dulu. Setelah itu semua reader siap mendeteksi tag.",
+    "waiting": "Semua reader siap. Dekatkan tag untuk {plate} ke reader IN, OUT, atau meja. Sebaiknya saat jalur kosong.",
+    "asking": "Tag terdeteksi. Cek konfirmasinya.",
+    "taken": "Tag {epc} terbaca di {where}, tapi sudah dipakai {plate}. Pakai tag lain.",
+    "many": "Terbaca {count} tag baru sekaligus. Jauhkan tag lain, sisakan satu tag di dekat reader.",
+    "changed": "Ada tag lain yang ikut terbaca. Tag belum dipasang. Sisakan satu tag di dekat reader.",
+    "whereLane": "{reader} jalur {lane}",
+    "whereDesk": "{reader} (meja)",
+    "confirmTitle": "Pasang tag ke {plate}?",
+    "confirmMessage": "Tag {epc} terbaca di {where}. Pastikan tag ini yang ditempel di kendaraan {plate}.",
+    "confirmYes": "Ya, pasang",
+    "saved": "Tag {epc} terpasang di {plate}"
   },
   "rfidReads": {
     "epc": "EPC",
