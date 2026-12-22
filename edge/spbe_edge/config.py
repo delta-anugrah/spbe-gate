@@ -179,6 +179,7 @@ class TimeoutsConfig(_Section):
     checklist_s: PositiveFloat
     passing_s: PositiveFloat
     barrier_pulse_ms: PositiveInt
+    barrier_reverse_s: PositiveFloat = 6.0  # after a lowering: a loop going occupied raises it
 
 
 class AnprDetectorConfig(_Section):

@@ -35,7 +35,8 @@ def test_the_switch_on_goes_on_with_the_tag_at_once() -> None:
     clips = said(g.rfid(at(0.3), "E1", SKID))
 
     assert g.state is not State.IDENTIFYING  # no identify_s wait
-    assert clips == ["rfid_valid"] and g.flags == [] and g.plate_from_tag()
+    assert clips == ["rfid_valid", "plat_valid"]  # no spelling: no plate was read
+    assert g.flags == [] and g.plate_from_tag()
     assert rows(g)[0].mark == "ok"
 
 

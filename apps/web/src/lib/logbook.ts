@@ -32,7 +32,7 @@ export type LogPress = {
   id: string;
   ts: string;
   lane: string;
-  payload: Record<string, unknown>; // source, action, which, result, reason, staff_id (edge api/barrier.py)
+  payload: Record<string, unknown>; // source, action, which, result, staff_id (edge api/barrier.py); reason on rows before 2026-12-22
   staff: string | null; // the staff's name, null when unknown
 };
 

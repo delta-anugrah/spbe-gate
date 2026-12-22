@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, status
-from pydantic import BaseModel, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import insert
 
@@ -24,7 +24,6 @@ from spbe_edge.devices.fault import fault_code
 from spbe_edge.devices.io import LaneIo, link_portals
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.relays import rewired, with_saved
-from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import Barriers, chosen_coils
 
 router = APIRouter()
@@ -136,10 +135,6 @@ Action = Literal["open", "close", "end_hold"]
 class EmergencyIn(BaseModel):
     action: Action
     which: Barriers = "both"
-    # says why, for the logbook; spaces alone are no reason
-    reason: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=REASON_MIN, max_length=500)
-    ]
     confirm_no_loop: bool = False  # a close on a portal with a lane that reads no loop
 
 
@@ -157,15 +152,13 @@ async def emergency(
     moving anything. Always by a named gate keeper (X-Staff-Id, set by the web)."""
     if x_staff_id is None:
         raise HTTPException(422, {"reason": "NO_STAFF"})
-    if not aman(body.reason):
-        raise HTTPException(422, {"reason": "UNSAFE_TEXT"})
     await _press(
         svc,
         lane_id,
         body.which,
         x_staff_id,
         body.action,
-        body.reason,
+        emergency=True,
         confirm_no_loop=body.confirm_no_loop,
     )
 
@@ -179,8 +172,8 @@ async def _press(
     which: Barriers,
     staff: uuid.UUID | None,
     action: Action,
-    reason: str | None = None,  # Palang Darurat's; None: Perangkat
     *,
+    emergency: bool = False,  # Palang Darurat's; False: Perangkat
     confirm_no_loop: bool = False,
 ) -> None:
     lane = next((ln for ln in svc.cfg.lanes if ln.id == lane_id), None)
@@ -196,20 +189,17 @@ async def _press(
     if action == "close" and io.blind() and not confirm_no_loop:
         # no loop to read on this portal: only the person pressing can see it is clear
         raise HTTPException(409, {"reason": "NO_LOOP_CONFIRM"})
-    source = "PERANGKAT" if reason is None else "EMERGENCY"
+    source = "EMERGENCY" if emergency else "PERANGKAT"
     log.warning(
-        "lane %s: barrier %s %s by hand from %s (staff %s, reason %r)",
+        "lane %s: barrier %s %s by hand from %s (staff %s)",
         lane.id,
         which,
         VERB[action],
         source,
         staff,
-        reason,
     )
-    result = await _move(io, action, which, emergency=reason is not None)
+    result = await _move(io, action, which, emergency=emergency)
     payload = {"source": source, "action": action, "which": which, "result": result}
-    if reason is not None:
-        payload["reason"] = reason
     await _record(svc, lane.id, {**payload, "staff_id": str(staff) if staff else None})
     if result == "FAULT":  # the page gets a code only, the log keeps the exception and traceback
         fault = fault_code(io.fault) if io.fault else "FAILED"

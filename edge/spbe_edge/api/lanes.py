@@ -110,11 +110,18 @@ def start_lanes(svc: Services) -> None:
     if modbus:
         jobs.append(follow(svc.finder, modbus, IO_KEY))
     pulse_ms = svc.cfg.timeouts.barrier_pulse_ms
+
+    async def record(lane_id: str, payload: dict[str, str | None]) -> None:
+        from spbe_edge.api.barrier import _record  # barrier.py imports this module
+
+        await _record(svc, lane_id, payload)
+
     for lane in svc.cfg.lanes:
         if (module := svc.io.get(lane.io.module)) is not None:
             loop = has_loop(module, lane.io.loop_input)  # none: the tablet stays the loop
             svc.lanes[lane.id].loop_sensor = loop  # the tablet's Selesai shows only without it
-            io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop)
+            reverse_s = svc.cfg.timeouts.barrier_reverse_s
+            io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop, reverse_s, record)
             svc.lane_io[lane.id] = io
             jobs.append(io.run())
     link_portals(svc.lane_io.values())

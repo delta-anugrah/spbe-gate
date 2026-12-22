@@ -5,8 +5,8 @@ import { TEXT } from "./i18n.ts";
 import { type Account, signIn } from "./session.ts";
 
 const E = TEXT.emergency;
-const B = TEXT.barriers;
-const PORTAL = B.shared.replace("{n}", "1"); // "Gate 1 (masuk & keluar)": IN-1 and OUT-1 on one portal
+const B = E.buttons;
+const PORTAL = TEXT.barriers.shared.replace("{n}", "1"); // "Gate 1 (masuk & keluar)": IN-1 and OUT-1 on one portal
 
 /** A message with its {placeholders} filled in. */
 function fill(text: string, values: Record<string, string>): string {
@@ -75,7 +75,7 @@ async function confirm(page: Page, title: string, button: string): Promise<void>
 
 test.use({ allowedConsoleErrors: /status of 409/ }); // the refused Turun
 
-test("Palang Darurat needs a reason, raises and holds the portal, and refuses a Turun onto a truck", async ({
+test("Palang Darurat shows six buttons, raises and holds the portal with no reason, and refuses a Turun onto a truck", async ({
   page,
   request,
 }) => {
@@ -88,18 +88,11 @@ test("Palang Darurat needs a reason, raises and holds the portal, and refuses a 
   await page.getByRole("button", { name: E.button, exact: true }).click();
   const dialog = page.getByRole("dialog", { name: E.title });
   const portal = dialog.getByRole("region", { name: PORTAL });
+  // Palang 1 Naik | Turun, Palang 2 Naik | Turun, Palang 1 & 2 Naik | Turun; no reason to pick
+  for (const label of [B.left_up, B.left_down, B.right_up, B.right_down, B.both_up, B.both_down])
+    await expect(portal.getByRole("button", { name: label, exact: true })).toBeEnabled();
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
   const up = portal.getByRole("button", { name: B.both_up, exact: true });
-  await expect(up).toBeDisabled(); // no reason yet
-  await expect(dialog.getByText(E.reasonFirst)).toBeVisible();
-
-  // Lainnya with a character the edge refuses: said under the field, nothing can be pressed
-  await dialog.getByRole("button", { name: E.reasons.other, exact: true }).click();
-  await dialog.getByRole("textbox", { name: E.otherLabel }).fill("Api di pos Ma'ruf");
-  await expect(dialog.getByRole("alert")).toHaveText(fill(E.unsafe, { chars: "< > \" ' & `" }));
-  await expect(up).toBeDisabled();
-
-  const reason = E.reasons.evacuation;
-  await dialog.getByRole("button", { name: reason, exact: true }).click();
   await up.click();
   await confirm(page, fill(E.confirmTitle, { action: B.both_up, name: PORTAL }), B.both_up);
   await expect(dialog.getByRole("status")).toHaveText(

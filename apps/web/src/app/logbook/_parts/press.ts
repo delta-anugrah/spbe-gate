@@ -11,7 +11,7 @@ const WHY = ["LOOP_OCCUPIED", "LOOP_UNREADABLE", "PORTAL_BUSY", "FAULT"] as cons
 const known = (value: unknown, list: readonly string[]): string =>
   typeof value === "string" && list.includes(value) ? value : "other";
 
-/** "Palang Darurat: naik (Evakuasi / kebakaran) oleh Budi", or "Palang Darurat: turun ditolak, masih ada kendaraan". */
+/** "Palang Darurat: naik oleh Budi", or "Palang Darurat: turun ditolak, masih ada kendaraan". */
 export function pressText(
   say: Say,
   p: Record<string, unknown>,
@@ -23,6 +23,7 @@ export function pressText(
     p.result === "done"
       ? say("press.done", { source, action })
       : say("press.refused", { source, action, why: say(`press.why.${known(p.result, WHY)}`) });
+  // a press saved before Palang Darurat dropped its reason (2026-12-22) still shows it
   if (typeof p.reason === "string" && p.reason !== "")
     text = say("press.withReason", { text, reason: p.reason });
   return staff ? say("press.by", { text, staff }) : text;

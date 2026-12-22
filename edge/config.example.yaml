@@ -68,6 +68,7 @@ timeouts:
   checklist_s: 300
   passing_s: 60
   barrier_pulse_ms: 500
+  barrier_reverse_s: 6 # palang turun: loop terisi dalam waktu ini, palang naik lagi
 
 anpr:
   mode: local # local | camera_http (pakai ANPR on-camera)

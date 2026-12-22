@@ -574,7 +574,8 @@ class LaneIn:
         decide on the new read)."""
         tag, plate = self.rfid_vehicle, self.plate_vehicle
         if tag and self.rules.plate_from_rfid:  # the tag decides at once, the camera is ignored
-            return self._identified(now, tag, said=(True, None))
+            # the tag's plate counts as read: "rfid valid, plat valid", unspelled (Abel 2026-12-22)
+            return self._identified(now, tag, said=(True, True))
         if tag and plate and tag.id == plate.id:
             return self._identified(now, tag, said=(True, True))
         if not final:
