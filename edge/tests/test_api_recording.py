@@ -91,3 +91,18 @@ async def test_a_growing_file_is_active_a_stale_one_is_not(
     assert live["total_bytes"] == 550 and isinstance(live["free_bytes"], int)
     [off] = stale["cameras"]
     assert (off["recording"], off["active"]) == (False, False)
+
+
+async def test_mode_gerakan_is_active_while_its_pieces_are_fresh(
+    db: Sessions, face_key: bytes, tmp_path: Path
+) -> None:
+    await add_camera(db, face_key)
+    now = int(time.time())
+    _file(tmp_path / "ANPR-001" / "20261222T010000Z.mp4", 300, now - 3600)  # the last kept clip
+    _file(tmp_path / "ANPR-001" / "tmp" / "20261222T020000Z.mp4", 40, now - 5)  # still judged
+
+    body = await _get(db, face_key, RecordingConfig(dir=str(tmp_path)))
+
+    [cam] = body["cameras"]
+    assert body["mode"] == "gerakan" and cam["active"] is True
+    assert cam["bytes"] == 300 and cam["newest"]["file"] == "20261222T010000Z.mp4"

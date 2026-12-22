@@ -232,11 +232,15 @@ class CctvConfig(_Section):
 
 
 class RecordingConfig(_Section):
-    """Continuous recording of the ANPR cameras (edge/spbe_edge/recording.py); no dir: none.
-    stream main = channel 101, sub = 102; the oldest files go once the folder passes max_gb or
-    the disk has less than min_free_gb left (the database needs room too)."""
+    """Recording of the ANPR cameras (edge/spbe_edge/recording.py); no dir: none. Mode terus keeps
+    every segment_s file; gerakan keeps only the clip_s pieces with motion and a plate read
+    (recording_clips.py). stream main = channel 101, sub = 102; the oldest files go once the
+    folder passes max_gb or the disk has less than min_free_gb left (the database needs room
+    too)."""
 
     dir: str | None = None
+    mode: Literal["terus", "gerakan"] = "gerakan"
+    clip_s: PositiveInt = 30
     stream: Literal["main", "sub"] = "main"
     max_gb: PositiveFloat = 100.0
     min_free_gb: PositiveFloat = 10.0
