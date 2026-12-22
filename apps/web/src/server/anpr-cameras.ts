@@ -155,7 +155,7 @@ export async function setCameraRecording(
 }
 
 const fraction = z.number().min(0).max(1);
-export const readAreaIn = z.object({
+export const readAreaIn = z.strictObject({
   area: z
     .strictObject({ x: fraction, y: fraction, w: fraction, h: fraction })
     .refine(validArea, "READ_AREA")

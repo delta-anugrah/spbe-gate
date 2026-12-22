@@ -1,6 +1,6 @@
 """A plate camera's read area (anpr_cameras.read_area, set on the Kamera ANPR page): the detector
-looks only inside it, so the camera's clock, the truck's lettering and signs elsewhere cost no OCR,
-and the part it sees keeps more pixels once the detector shrinks it."""
+looks only inside it, so the camera's clock, the truck's lettering and signs elsewhere cost no
+OCR."""
 
 from typing import Self, cast
 
@@ -12,6 +12,7 @@ from spbe_edge.vision.anpr.base import PlateBox, PlateDetector
 from spbe_edge.vision.anpr.ppocr import DET_MAX_SIDE
 
 MIN_SIDE = 0.05  # the web page's floor too: a sliver could never hold a plate
+EDGE_SLACK = 1e-6  # float sums of the page's rounded fractions
 
 
 class ReadArea(BaseModel):
@@ -26,7 +27,7 @@ class ReadArea(BaseModel):
 
     @model_validator(mode="after")
     def _inside(self) -> Self:
-        if self.x + self.w > 1 + 1e-6 or self.y + self.h > 1 + 1e-6:
+        if self.x + self.w > 1 + EDGE_SLACK or self.y + self.h > 1 + EDGE_SLACK:
             raise ValueError("read area runs past the frame")
         return self
 

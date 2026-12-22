@@ -171,16 +171,7 @@ function ReadAreaSummary({ area, onEdit }: { area: ReadArea | null; onEdit: () =
   );
 }
 
-/** Under the live view: the saved area in words, or the editor (the box dragged on the picture, or typed). */
-export function ReadAreaPanel({
-  camera,
-  draft,
-  editing,
-  onEdit,
-  onDraft,
-  reload,
-  onNotice,
-}: {
+type PanelProps = {
   camera: AnprCamera;
   draft: ReadArea | null;
   editing: boolean;
@@ -188,12 +179,19 @@ export function ReadAreaPanel({
   onDraft: (area: ReadArea | null) => void;
   reload: () => Promise<void>;
   onNotice: (text: NoticeText) => void;
-}) {
+};
+
+/** Under the live view: the saved area in words, or the editor (the box dragged on the picture, or typed). */
+export function ReadAreaPanel(props: PanelProps) {
+  const { camera, draft, editing, onEdit, onDraft, reload, onNotice } = props;
   const t = useTranslations("anprCameras");
   const { busy, act } = useBusy(reload, onNotice);
   async function save(area: ReadArea | null) {
-    await act(camera.id, () => anprCameras.setReadArea(camera.id, area), t("readAreaSaved"));
-    onEdit(false);
+    const saved = async () => {
+      await anprCameras.setReadArea(camera.id, area);
+      onEdit(false); // only once saved: a refused save keeps the drawn box to fix
+    };
+    await act(camera.id, saved, t("readAreaSaved"));
   }
   if (!editing) return <ReadAreaSummary area={camera.read_area} onEdit={() => onEdit(true)} />;
   return (
