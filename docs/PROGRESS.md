@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · ANPR focuses on the plate: read area at its own scale, plate-shaped boxes, zoomed capture (branch feat/anpr-fokus-plat)
+
+**1. Result**
+
+- `AreaDetector` shrinks the read area by its own longer side to 736 px, not by the whole frame's: a narrow area around the bumper keeps up to 2x the pixels, so a small plate is found. Cost measured on pc-spbe-01: 0.30 s whole 2560x1440 frame, 0.38 s for a 50% x 60% area (0.55 s at 960, 0.91 s at 1280, so 736 stays).
+- `read_frame` drops boxes that cannot hold a plate before OCR (`plate_shaped`: under 10 px tall, or narrower than 1.5x their height), so the 3 OCR slots go to plate-like lines.
+- The Kamera ANPR capture picture shows the read plate enlarged in its top-right corner.
+- Docs: SPEC-EDGE.md (read area, pipeline), STATUS.md.
+
+**2. Tests**
+
+| Check                                                     | Result                                                           |
+| --------------------------------------------------------- | ---------------------------------------------------------------- |
+| `uv run pytest -k "anpr or plate"` (edge)                 | pass: 221, 3 skipped                                             |
+| `uv run ruff check`, `ruff format --check`, `mypy` (edge) | clean                                                            |
+| Real camera frame                                         | not tested: no recording on the Mac; after release on pc-spbe-01 |
+
+**3. Needed from you**
+
+- [ ] After the release: narrow IN-1's read area to where the bumper stops (full width gains nothing), then hold a plate at bumper height.
+
+**4. Next**
+
+- T-17: a trained plate detector (`plate_det.onnx`, YOLOX) replaces the generic text detector.
+- Dahua night settings if the plate saturates under IR.
+
 ## 2026-12-22 · edge, web · Kamera ANPR test: every plate read replaces the capture (branch fix/uji-plat-langsung)
 
 **1. Result**
