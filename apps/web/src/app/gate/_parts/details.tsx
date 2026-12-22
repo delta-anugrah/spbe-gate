@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 
 import { mayOpen } from "@/components/views";
 import type { Lane } from "@/lib/api";
+import { failHint } from "@/lib/face-guide";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
 
@@ -106,7 +107,7 @@ function AddFace() {
 
 function CrewRow({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
-  const { reason } = useReasonText();
+  const { reason, cause } = useReasonText();
   if (lane.direction !== "IN") return null;
   if (lane.crew)
     return (
@@ -114,9 +115,18 @@ function CrewRow({ lane }: { lane: Lane }) {
         {t("crewLine", { name: lane.crew.name, code: lane.crew.code })}
       </Item>
     );
+  const why = cause(failHint(lane.face?.hint, false));
   return (
     <Item label={t("crew")} className="crew-missing" wide>
-      <span>{lane.face ? reason(lane.face.reason) : DASH}</span>
+      <span>
+        {lane.face ? reason(lane.face.reason) : DASH}
+        {why && (
+          <>
+            <br />
+            <small className="muted">{why}</small>
+          </>
+        )}
+      </span>
       {lane.face && <AddFace />}
     </Item>
   );

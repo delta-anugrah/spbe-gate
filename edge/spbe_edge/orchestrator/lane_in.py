@@ -48,6 +48,7 @@ FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be c
     "NO_FACE": "FACE_TIMEOUT",
     "NO_CANDIDATES": "NO_ENROLLED_CREW",
 }
+FACE_GRACE_S = 2.0  # the service's face_s deadline starts later; a non-match answers only at it
 
 
 @dataclass(frozen=True)
@@ -236,7 +237,7 @@ class Rules:
     face_required: bool
     identify_s: float
     checklist_s: float
-    face_s: float  # no answer from the face service by then: FACE_TIMEOUT
+    face_s: float  # no answer from the face service by then (+ FACE_GRACE_S): FACE_TIMEOUT
     # the optional checks (gate_settings); the controller sets them from the DB per attempt
     doc_check: bool = True  # an OPEN SPA / LO is needed to come in
     cargo_check: bool = True  # the checklist's seal (skid tank) or cylinder count (agent truck)
@@ -262,6 +263,7 @@ class FaceResult:
     reason: str
     score: float
     live: float
+    hint: str | None = None  # why frames did not count (verifier.VerifyResult.hint)
 
 
 @dataclass
@@ -422,10 +424,11 @@ class LaneIn:
         score: float = 0.0,
         live: float = 0.0,
         substitute: bool = False,  # the crew belongs to another PT than the truck
+        hint: str | None = None,
     ) -> list[Effect]:
         if self.state is not State.FACE_CHECK:
             return []
-        self.face_result = FaceResult(reason, score, live)
+        self.face_result = FaceResult(reason, score, live, hint)
         if reason == "MATCH":
             self.crew = crew
             other = substitute and self.rules.crew_check  # a known face of another PT
@@ -552,7 +555,8 @@ class LaneIn:
         waited = now - self.since
         if self.state is State.IDENTIFYING and waited >= timedelta(seconds=self.rules.identify_s):
             return self._identify(now, final=True)
-        if self.state is State.FACE_CHECK and waited >= timedelta(seconds=self.rules.face_s):
+        face_wait = timedelta(seconds=self.rules.face_s + FACE_GRACE_S)
+        if self.state is State.FACE_CHECK and waited >= face_wait:
             return self.face(now, "TIMEOUT", None)
         if self.state is State.CHECKLIST and waited >= timedelta(seconds=self.rules.checklist_s):
             return self._stop(now, "CHECKLIST_TIMEOUT", State.CHECKLIST)

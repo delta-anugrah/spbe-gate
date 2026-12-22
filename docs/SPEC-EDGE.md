@@ -128,17 +128,17 @@ cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_di
 
 Prefix: `lane/{lane}/`
 
-| Topic         | Publisher    | Payload                                                                                                                                                                                      |
-| ------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rfid`        | devices/rfid | `{event_id, ts, epc, antenna, rssi}`                                                                                                                                                         |
-| `loop`        | devices/io   | `{event_id, ts, state: "occupied"\|"clear"}`                                                                                                                                                 |
-| `anpr`        | vision/anpr  | `{event_id, ts, plate, conf, raw_text, frame_ref, attempt_id}`; attempt_id = pass yang dibaca (null dari ANPR on-camera)                                                                     |
-| `face`        | vision/face  | `{event_id, ts, attempt_id, reason, crew_id\|null, score, live_score}`; reason `MATCH\|NO_MATCH\|NOT_LIVE\|NO_FACE\|TIMEOUT\|NO_CANDIDATES`. Tanpa frame: foto wajah tidak disimpan (UU PDP) |
-| face/request  | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}`                                                                                                                                       |
-| barrier/cmd   | orchestrator | `{event_id, action: "open"\|"close", reason, which: "both"\|"left"\|"right"}` (palang ganda: `which` dari `barrier_rules` per jenis kendaraan, bawaan both)                                  |
-| barrier/state | devices/io   | `{ts, state: "open"\|"closed"\|"fault"}`                                                                                                                                                     |
-| `state`       | orchestrator | snapshot lane (lihat §4.4), sama dengan jawaban GET /lanes/{lane}; nilai terakhir disimpan untuk subscriber baru                                                                             |
-| `alert`       | orchestrator | `{event_id, ts, code, message, severity}`                                                                                                                                                    |
+| Topic         | Publisher    | Payload                                                                                                                                                                                                                                                             |
+| ------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rfid`        | devices/rfid | `{event_id, ts, epc, antenna, rssi}`                                                                                                                                                                                                                                |
+| `loop`        | devices/io   | `{event_id, ts, state: "occupied"\|"clear"}`                                                                                                                                                                                                                        |
+| `anpr`        | vision/anpr  | `{event_id, ts, plate, conf, raw_text, frame_ref, attempt_id}`; attempt_id = pass yang dibaca (null dari ANPR on-camera)                                                                                                                                            |
+| `face`        | vision/face  | `{event_id, ts, attempt_id, reason, crew_id\|null, score, live_score, hint\|null}`; reason `MATCH\|NO_MATCH\|NOT_LIVE\|NO_FACE\|TIMEOUT\|NO_CANDIDATES`; hint `TOO_SMALL\|YAW\|DARK\|BRIGHT\|BLUR\|NO_FACE` (§6.3). Tanpa frame: foto wajah tidak disimpan (UU PDP) |
+| face/request  | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}`                                                                                                                                                                                                              |
+| barrier/cmd   | orchestrator | `{event_id, action: "open"\|"close", reason, which: "both"\|"left"\|"right"}` (palang ganda: `which` dari `barrier_rules` per jenis kendaraan, bawaan both)                                                                                                         |
+| barrier/state | devices/io   | `{ts, state: "open"\|"closed"\|"fault"}`                                                                                                                                                                                                                            |
+| `state`       | orchestrator | snapshot lane (lihat §4.4), sama dengan jawaban GET /lanes/{lane}; nilai terakhir disimpan untuk subscriber baru                                                                                                                                                    |
+| `alert`       | orchestrator | `{event_id, ts, code, message, severity}`                                                                                                                                                                                                                           |
 
 `frame_ref` belum diisi: foto bukti dicari dari attempt lewat GET `/lanes/{lane}/photo/{attempt}/{plate,face}.jpg` (§4).
 
@@ -327,6 +327,11 @@ FACE_CHECK  publish face/request dengan kandidat:
   no match              → HOLD(FACE_MISMATCH)
   timeout tanpa wajah   → HOLD(FACE_TIMEOUT)
   kandidat kosong       → HOLD(NO_ENROLLED_CREW)
+  Lane menunggu jawaban `face` sampai `timeouts.face_s` + FACE_GRACE_S (2 s, lane_in.py); baru setelah itu
+  FACE_TIMEOUT sendiri. Deadline face service tetap `face_s`, tapi mulainya lebih lambat (bus + muat template),
+  dan hasil tidak cocok baru dijawab di deadline itu: tanpa grace alasan aslinya (NO_MATCH/NOT_LIVE/NO_FACE)
+  tertimpa FACE_TIMEOUT. Berlaku juga untuk Scan ulang Face ID.
+  Hasil wajah di snapshot (`face`: reason, score, live, hint) membawa `hint` dari §6.3.
   POST /retry-face ("Scan ulang Face ID", Abel 2026-12-17; snapshot face_rescan):
     dari HOLD(FACE_MISMATCH|FACE_TIMEOUT|LIVENESS_FAIL|NO_ENROLLED_CREW|CREW_SUBSTITUTE), atau dari CHECKLIST
     dengan salah satu kode itu sebagai flag (mode warn atau diizinkan) → FACE_CHECK; crew dan hasil wajah dikosongkan,
@@ -441,7 +446,7 @@ detik) dihapus, dan baris yang filenya hilang ditandai terkirim (menyerah) denga
   "reads": { "rfid": { "epc": "…", "rssi": -48 }, "anpr": { "plate": "B 9123 KXA", "conf": 0.93 } },
   "document": { "type": "SPA", "number": "SPA-2026-000123", "qty": 15000, "uom": "KG" },
   "typed_document": null,
-  "face": { "crew": null, "score": null },
+  "face": null,
   "hold": null,
   "flags": ["ANPR_MISS"],
   "inside": null
@@ -716,10 +721,18 @@ Crop untuk blur diskalakan ke 112×112 (ukuran input SFace) — lihat OPEN_QUEST
 class VerifyResult:
     crew_id: str | None; score: float; live_score: float
     frames_used: int; reason: Literal["MATCH","NO_MATCH","NOT_LIVE","NO_FACE","TIMEOUT"]
+    hint: str | None   # TOO_SMALL | YAW | DARK | BRIGHT | BLUR | NO_FACE
 
 async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
                  cfg: FaceConfig, deadline: float) -> VerifyResult
 ```
+
+- `hint`: alasan terbanyak frame tidak dihitung selama cek: alasan quality gate (§6.2) atau `NO_FACE` kalau
+  tidak ada wajah terdeteksi. None kalau MATCH atau tidak ada frame yang ditolak. Diteruskan lewat
+  field `hint` di FaceResult (topik `face`) dan di `face` snapshot lane, dan `POST /face/verify` (`hint`), supaya tablet
+  bisa bilang kenapa gagal (wajah terlalu kecil, menoleh, gelap, terang, buram).
+- Face service menulis satu baris log INFO per cek: lane, reason, hint, frames, score, live (2 desimal),
+  durasi. Tidak pernah gambar, template, nama atau id kru.
 
 - Ambil frame berulang sampai deadline; per frame lolos quality gate: wajah terbesar → liveness → embed →
   skor cosine max per kandidat.

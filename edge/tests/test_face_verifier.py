@@ -72,7 +72,29 @@ async def test_no_face_when_nothing_is_ever_detected() -> None:
 
     r = await verify(ListSource(frames(1, 7)), CANDIDATES, FACE_CFG, deadline(), engine)
 
-    assert (r.reason, r.frames_used) == ("NO_FACE", 0)
+    assert (r.reason, r.frames_used, r.hint) == ("NO_FACE", 0, "NO_FACE")
+
+
+async def test_hint_is_the_most_common_reason_frames_did_not_count() -> None:
+    engine = Scripted({1: (0, A, 0.95), 2: (1, A, 0.95)}).engine()
+    images = frames(1, 1) + [flat(tag=2) for _ in range(3)]  # 1 without a face, 3 blurry
+
+    r = await verify(ListSource(images), CANDIDATES, FACE_CFG, deadline(), engine)
+
+    assert (r.reason, r.hint) == ("NO_FACE", "BLUR")
+
+
+async def test_no_hint_on_a_match_or_when_no_frame_was_rejected() -> None:
+    engine = Scripted({1: (1, A, 0.95), 2: (1, A, 0.95)}).engine()
+    blurry = [flat(tag=2) for _ in range(3)]
+
+    source = ListSource(blurry + frames(1, 7))
+
+    match = await verify(source, CANDIDATES, FACE_CFG, deadline(5.0), engine)
+    short = await verify(ListSource(frames(1, 3)), CANDIDATES, FACE_CFG, deadline(), engine)
+
+    assert (match.reason, match.hint) == ("MATCH", None)
+    assert (short.reason, short.hint) == ("TIMEOUT", None)
 
 
 async def test_timeout_when_too_few_valid_frames_arrive_before_the_deadline() -> None:

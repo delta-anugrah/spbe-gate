@@ -1,6 +1,7 @@
 """The face check of the gate lanes (SPEC-EDGE §2, §6.3): each face/request on the bus is answered
 with the lane camera's frames checked against the candidates' templates (verifier.py), published
-on `face`. Frames stay in memory; nothing about a face is logged."""
+on `face`. Frames stay in memory; each check logs one line of its outcome and figures, never a
+picture, a template or who it was."""
 
 import asyncio
 import logging
@@ -20,7 +21,8 @@ from spbe_edge.vision.face.templates import load_templates
 from spbe_edge.vision.face.verifier import verify
 
 log = logging.getLogger(__name__)
-Answer = tuple[str, uuid.UUID | None, float, float]  # reason, crew, score, live score
+# reason, crew, score, live score, hint, frames used
+Answer = tuple[str, uuid.UUID | None, float, float, str | None, int]
 
 
 @dataclass(frozen=True)
@@ -46,11 +48,22 @@ class FaceService:
                 await self._answer(lane, ask)
 
     async def _answer(self, lane: LaneConfig, ask: FaceRequest) -> None:
+        start = time.monotonic()
         try:
-            reason, crew_id, score, live = await self._check(lane, ask)
+            reason, crew_id, score, live, hint, used = await self._check(lane, ask)
         except Exception:  # the lane must not wait for an answer that never comes
             log.exception("face check failed on lane %s", lane.id)
-            reason, crew_id, score, live = "TIMEOUT", None, 0.0, 0.0
+            reason, crew_id, score, live, hint, used = "TIMEOUT", None, 0.0, 0.0, None, 0
+        log.info(
+            "face check lane=%s reason=%s hint=%s frames=%d score=%.2f live=%.2f took=%.2fs",
+            lane.id,
+            reason,
+            hint,
+            used,
+            score,
+            live,
+            time.monotonic() - start,
+        )
         answer = FaceResult(
             ts=self.clock.now(),
             attempt_id=ask.visit_attempt_id,
@@ -58,6 +71,7 @@ class FaceService:
             crew_id=crew_id,
             score=score,
             live_score=live,
+            hint=hint,
         )
         self.bus.publish(lane.id, FACE, answer)
 
@@ -65,8 +79,9 @@ class FaceService:
         async with self.sessions() as s:
             templates = await load_templates(s, self.engine.embedder.name, self.key, ask.candidates)
         if not templates or lane.face_camera is None:
-            return "NO_CANDIDATES", None, 0.0, 0.0
+            return "NO_CANDIDATES", None, 0.0, 0.0, None, 0
         camera = self.cameras.get(lane.face_camera)
         deadline = time.monotonic() + ask.timeout_s
         r = await verify(camera, templates, self.cfg.face, deadline, self.engine)
-        return r.reason, uuid.UUID(r.crew_id) if r.crew_id else None, r.score, r.live_score
+        crew = uuid.UUID(r.crew_id) if r.crew_id else None
+        return r.reason, crew, r.score, r.live_score, r.hint, r.frames_used
