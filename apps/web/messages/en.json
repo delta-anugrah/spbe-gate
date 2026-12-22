@@ -1729,7 +1729,22 @@
     "scanAt": "checked {time}",
     "laneClaude": "Claude is reading the plate…",
     "laneClaudeRead": "Gate {lane} · Read by Claude: {plate}",
-    "laneLocalRead": "Gate {lane} · Read locally: {plate}"
+    "laneLocalRead": "Gate {lane} · Read locally: {plate}",
+    "readArea": "Read area",
+    "readAreaAll": "Read area: the whole picture.",
+    "readAreaSet": "Read area: left {x}%, top {y}%, width {w}%, height {h}% of the picture.",
+    "readAreaEdit": "Set read area",
+    "readAreaHint": "Drag a box on the picture where the plate shows when a truck stops at the gate. Only this part is read: the camera's clock, the truck's lettering and signs outside it are skipped, and plates read faster. The edge uses it within about 5 seconds.",
+    "readAreaField": {
+      "x": "Left (%)",
+      "y": "Top (%)",
+      "w": "Width (%)",
+      "h": "Height (%)"
+    },
+    "readAreaSave": "Save area",
+    "readAreaClear": "Read the whole picture",
+    "readAreaCancel": "Cancel",
+    "readAreaSaved": "Read area saved"
   },
   "sop": {
     "checklist": "SOP checklist",

@@ -123,6 +123,9 @@ describe("who may do what", () => {
     );
     expect(allowed("DEVELOPER", {}, "PUT", `/api/anpr-cameras/${ID}/password`)).toBe(true);
     expect(allowed("DEVELOPER", {}, "DELETE", `/api/anpr-cameras/${ID}`)).toBe(true);
+    const area = `/api/anpr-cameras/${ID}/read-area`;
+    expect(allowed("SITE_SUPERVISOR", plate, "PUT", area)).toBe(false);
+    expect(allowed("DEVELOPER", {}, "PUT", area)).toBe(true);
   });
 
   it("keeps the recordings (drivers' faces) and their switch for a Developer, plat or not", () => {

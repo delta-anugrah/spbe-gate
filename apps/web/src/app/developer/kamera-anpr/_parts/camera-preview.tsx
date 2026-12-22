@@ -3,8 +3,9 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { NoticeText } from "@/components/notice";
 import { Viewer } from "@/components/viewer";
-import { type AnprCamera, laneSource } from "@/lib/anpr-cameras";
+import { type AnprCamera, laneSource, type ReadArea } from "@/lib/anpr-cameras";
 import { edge, type Lane, platePreviewUrl } from "@/lib/api";
 import { call } from "@/lib/call";
 import { SECONDS } from "@/lib/format";
@@ -16,6 +17,8 @@ import { Select } from "@/components/inputs";
 import { CaptureView } from "@/app/plat/_parts/capture-view";
 import { ReadList, type Speak } from "@/app/plat/_parts/read-list";
 import { usePlateReads } from "@/app/plat/_parts/use-plate-reads";
+
+import { ReadAreaMarks, ReadAreaPanel } from "./read-area";
 
 /** "Bacakan": a plate spelled on this tablet's speaker only (never the gate's), at Setelan Gate's tablet speed. */
 function usePlateSpeech(): Speak {
@@ -106,15 +109,44 @@ function LaneStatus({ lane }: { lane: string }) {
   );
 }
 
-/** One camera's live view and the plates it reads while the view plays, to try the camera at the gate. */
-function LiveCamera({ camera }: { camera: AnprCamera }) {
+type Saving = { reload: () => Promise<void>; onNotice: (text: NoticeText) => void };
+
+/** One camera's live view, its read area, and the plates it reads while the view plays, to try the camera at the gate. */
+function LiveCamera({ camera, reload, onNotice }: { camera: AnprCamera } & Saving) {
   const t = useTranslations("anprCameras");
   const source = laneSource(camera.lane_code);
   const { capture, reads } = usePlateReads(source);
   const speak = usePlateSpeech();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ReadArea | null>(camera.read_area);
+  function edit(on: boolean) {
+    setDraft(camera.read_area);
+    setEditing(on);
+  }
   return (
     <>
-      <Viewer src={platePreviewUrl(source)} label={camera.name} empty={t("previewEmpty")} live />
+      <Viewer
+        src={platePreviewUrl(source)}
+        label={camera.name}
+        empty={t("previewEmpty")}
+        live
+        marks={
+          <ReadAreaMarks
+            area={editing ? draft : camera.read_area}
+            editing={editing}
+            onDraw={setDraft}
+          />
+        }
+      />
+      <ReadAreaPanel
+        camera={camera}
+        draft={draft}
+        editing={editing}
+        onEdit={edit}
+        onDraft={setDraft}
+        reload={reload}
+        onNotice={onNotice}
+      />
       <p className="muted">{t("previewHint")}</p>
       <ScanStatus source={source} />
       <LaneStatus lane={camera.lane_code} />
@@ -131,7 +163,7 @@ function LiveCamera({ camera }: { camera: AnprCamera }) {
 }
 
 /** Perangkat's tab Kamera ANPR: the picked camera live, as the gate sees it. */
-export function CameraPreview({ cameras }: { cameras: AnprCamera[] }) {
+export function CameraPreview({ cameras, ...saving }: { cameras: AnprCamera[] } & Saving) {
   const t = useTranslations("anprCameras");
   const [code, setCode] = useState<string | null>(null);
   const ready = cameras.filter((c) => c.enabled && c.has_password);
@@ -149,7 +181,7 @@ export function CameraPreview({ cameras }: { cameras: AnprCamera[] }) {
           ))}
         </Select>
       </div>
-      <LiveCamera key={picked.code} camera={picked} />
+      <LiveCamera key={picked.code} camera={picked} {...saving} />
     </section>
   );
 }

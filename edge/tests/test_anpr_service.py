@@ -2,6 +2,7 @@
 identifying, the first plate published once for that pass; each lane's camera open from startup."""
 
 import asyncio
+import dataclasses
 import time
 import uuid
 from datetime import UTC, datetime
@@ -18,6 +19,7 @@ from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, LaneSnapshot
 from spbe_edge.vision.anpr import service as service_mod
+from spbe_edge.vision.anpr.area import ReadArea
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.fakes import FakeDetector, FakeOcr
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
@@ -436,3 +438,27 @@ async def test_a_lane_reads_one_frame_a_try_whatever_vote_frames_says() -> None:
 
     assert CFG.anpr.vote_frames > 1
     assert detector.calls == 1
+
+
+class ShapeDetector(LateDetector):
+    def __init__(self) -> None:
+        super().__init__()
+        self.found, self.shapes = True, list[tuple[int, ...]]()
+
+    def detect(self, img: Image) -> list[PlateBox]:
+        self.shapes.append(img.shape)
+        return super().detect(img)
+
+
+async def test_a_lane_reads_only_its_camera_s_read_area() -> None:
+    bus, detector = Bus(), ShapeDetector()
+    area = ReadArea(x=0.5, y=0.5, w=0.5, h=0.5)
+    svc = dataclasses.replace(_service(detector, bus, _still_camera()), area_for=lambda ln: area)
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(svc.run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
+        await asyncio.wait_for(reads.get(), timeout=5)
+        task.cancel()
+
+    assert detector.shapes == [(60, 80, 3)]  # the 120x160 frame's bottom-right quarter

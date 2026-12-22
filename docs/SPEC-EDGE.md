@@ -599,6 +599,11 @@ class PlateOcr(Protocol):
   0011, ADR 0004): CCTV Hikvision lewat RTSP (`rtsp://user:pass@host:port/Streaming/Channels/{101|102}`),
   satu kamera per lajur. Edge (`edge/spbe_edge/devices/anpr_cameras.py`) membaca tabel itu tiap 5 s dan
   menutup stream yang alamatnya berubah; lajur tanpa kamera di tabel tetap memakai `anpr_camera` di config.
+  Area baca (`read_area`, migrasi 0029, `edge/spbe_edge/vision/anpr/area.py`): kotak pecahan 0-1 dari gambar yang
+  ditarik di tampilan langsung tab itu (PUT /api/anpr-cameras/{id}/read-area, Developer, diaudit). Detektor hanya melihat
+  kotak itu (baca lajur saat IDENTIFYING, Baca plat lagi, dan uji tab Kamera ANPR); kotak hasilnya dikembalikan ke piksel
+  gambar utuh, jadi crop OCR dan frame bukti tetap gambar utuh. Null = seluruh gambar. Area yang tidak valid di DB
+  (keluar gambar, sisi < 0,05) diabaikan dengan satu peringatan log: lajur membaca seluruh gambar.
   Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`; tanpa ukuran kamera menjawab 640x360,
   HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel
   yang punya password; bila foto gagal, bacaan yang sama jatuh ke stream RTSP (baca lokal dan percobaan Claude

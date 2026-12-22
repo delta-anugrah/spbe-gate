@@ -211,7 +211,7 @@ export const FEATURES: readonly Feature[] = [
       /^\/api\/anpr\/scan$/, // whether the live view is still detecting, plate or not
       /^\/api\/recording$/, // tab Rekaman; never under /api/anpr/ (plat's): recordings show drivers' faces
     ],
-    write: [/^\/api\/anpr-cameras(\/[^/]+(\/(password|recording))?)?$/],
+    write: [/^\/api\/anpr-cameras(\/[^/]+(\/(password|recording|read-area))?)?$/],
     developerOnly: true,
   },
   {
