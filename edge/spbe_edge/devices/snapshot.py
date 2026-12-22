@@ -18,9 +18,7 @@ from spbe_edge.devices.base import FrameSource, Image
 log = logging.getLogger(__name__)
 
 TIMEOUT_S = 2.0
-# After a failed picture the plate read takes the stream for this long: a Hikvision DS-2CD1021G0
-# answered its first picture after a quiet spell only after 10 s, with a 500, then 0.3 s
-# (pc-spbe-01 IN-1, 2026-12-21/22), so retrying at once would cost TIMEOUT_S on every try.
+# stream only this long after a failed picture: IN-1's first one after idle took 10 s (2026-12-21)
 REST_S = 10.0
 # keep_warm() fetches a picture when none was fetched for this long, so a truck's is not that one.
 WARM_S = 60.0
