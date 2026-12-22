@@ -338,8 +338,11 @@ class LaneController:
 
     async def document(self, type_: str, number: str, staff_id: uuid.UUID | None = None) -> None:
         """The SPA / LO number the gate keeper typed (again, after a DOC_* hold): found, and
-        judged against the vehicle. Who typed it goes in the logbook step it causes."""
+        judged against the vehicle; blank: on without a document, nothing said. Who typed it
+        goes in the logbook step it causes."""
         found: list[DocRef | None] = []
+        by: list[str | None] = []
+        blank = not number.strip()  # "Lanjut tanpa dokumen" (Abel 2026-12-22)
 
         def check(m: LaneIn) -> None:
             if not m.rules.doc_check:
@@ -348,22 +351,23 @@ class LaneController:
                 raise Refused(409, "NOT_AT_DOC_CHECK")
 
         async def save(s: AsyncSession) -> None:
-            row = await repo.document_by_number(s, type_, number, lock=True)
+            row = None if blank else await repo.document_by_number(s, type_, number, lock=True)
             found.append(_doc(row) if row else None)
             user = await s.get(User, staff_id) if staff_id else None  # unknown: stays empty
+            by.append(user.label if user else None)
             self._typed = {
                 "type": type_,
-                "number": number,
+                "number": "" if blank else number,
                 "staff_id": str(staff_id) if staff_id else None,
                 "user_code": user.code if user else None,
                 "document_id": str(row.id) if row else None,
             }
 
+        def event(m: LaneIn, now: datetime) -> list[Effect]:
+            return m.no_document(now, by[0]) if blank else m.number(now, found[0], (type_, number))
+
         try:
-            typed = (type_, number)
-            await self.act(
-                lambda m, now: m.number(now, found[0], typed), check, save, again=RETRY_DOC
-            )
+            await self.act(event, check, save, again=frozenset() if blank else RETRY_DOC)
         finally:
             self._typed = None
 

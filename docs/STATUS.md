@@ -107,6 +107,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Langkah Face ID Driver hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
   Langkah Dokumen juga tetap merah bila lolos dengan nomor SPA/LO yang gagal dicek (diizinkan gate keeper, catatan DOC_*);
   baris Dokumen lalu menampilkan nomor yang diketik plus tag merah alasannya (mis. "Dokumen ini sudah dipakai"), tanpa ditautkan ke kunjungan.
+  Nomor SPA/LO boleh dikosongkan (Abel 2026-12-22): tombolnya jadi "Lanjut tanpa dokumen", lajur lanjut tanpa suara dan tanpa
+  catatan `DOC_*` (juga dari tahanan `DOC_*`), baris Dokumen "-", langkah Dokumen Manual dengan nama petugas, Logbook "Tanpa dokumen, <kode petugas>".
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
   catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke Face ID tab Daftar (/?tab=daftar; hanya bagi peran yang boleh
   membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE
