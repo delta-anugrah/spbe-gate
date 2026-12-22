@@ -1,4 +1,4 @@
-"""Migration 0030: the gate keeper edits documents (ubah), still never cancels; downgrade keeps a
+"""Migration 0031: the gate keeper edits documents (ubah), still never cancels; downgrade keeps a
 hand-ticked ubah."""
 
 import asyncio
@@ -16,17 +16,17 @@ def _actions(url: str) -> list[str]:
     return [r.action for r in asyncio.run(_sql(url, ACTIONS))]
 
 
-def test_0030_gate_keeper_ubah() -> None:
+def test_0031_gate_keeper_ubah() -> None:
     server, name, url, cfg = _db()
     try:
-        command.upgrade(cfg, "0030")
+        command.upgrade(cfg, "0031")
         assert _actions(url) == ["buat_manual", "ubah"]
-        command.downgrade(cfg, "0029")
+        command.downgrade(cfg, "0030")
         assert _actions(url) == ["buat_manual"]
 
         asyncio.run(_sql(url, TICK))  # a Developer ticked it before the upgrade
-        command.upgrade(cfg, "0030")
-        command.downgrade(cfg, "0029")
+        command.upgrade(cfg, "0031")
+        command.downgrade(cfg, "0030")
         assert _actions(url) == ["buat_manual", "ubah"]
     finally:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))

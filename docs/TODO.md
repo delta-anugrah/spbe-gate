@@ -5,7 +5,7 @@ milestone tetap di [TASKS](TASKS.md); yang sudah jalan ada di [STATUS](STATUS.md
 
 ## Now
 
-- [ ] T-97 **Gate keeper boleh Ubah SPA/LO, sementara (migrasi 0030, branch feat/gatekeeper-ubah-dokumen, Abel 2026-12-22):** cabut lagi (migrasi baru yang menghapus `ubah` GATE_KEEPER) begitu Admin SPBE di cloud mengisi semua kolom SPA/LO (kendaraan, jumlah); lihat bpt docs/TODO.md. `batal` tetap tidak.
+- [ ] T-97 **Gate keeper boleh Ubah SPA/LO, sementara (migrasi 0031, branch feat/gatekeeper-ubah-dokumen, Abel 2026-12-22):** cabut lagi (migrasi baru yang menghapus `ubah` GATE_KEEPER) begitu Admin SPBE di cloud mengisi semua kolom SPA/LO (kendaraan, jumlah); lihat bpt docs/TODO.md. `batal` tetap tidak.
 - [ ] T-96 **Tab lajur ikut truk dan Gate Keluar Saja (PR #151, #152, 2026-12-22):** setelah rilis di pc-spbe-01: (1) buka Gate masuk, truk dengan kunjungan terbuka di antena keluar: tablet pindah ke Gate keluar; tidak pindah selama lajur yang tampil masih memegang truk; (2) sebagai Developer buka Gate Keluar Saja, truk tanpa catatan masuk di antena keluar, tekan "Mulai gate keluar": HOLD `NO_OPEN_VISIT`, Izinkan dengan alasan, palang terbuka; Gate Keeper tidak melihat menunya dan URL-nya ditolak.
 - [ ] T-95 **Alasan gagal Face ID (branch fix/face-alasan, 2026-12-22):** setelah rilis di pc-spbe-01: (1) truk masuk, wajah orang lain di depan tablet: tablet menampilkan "Wajah tidak cocok", bukan waktu habis; (2) tutup kamera tablet atau tutup wajah: muncul baris "Penyebab: ..." (gelap, buram, terlalu jauh, miring, tidak ada wajah); (3) `journalctl -u spbe-edge | grep "face check"` menulis satu baris per cek (reason, hint, frames, score, live, took); kumpulkan beberapa hari lalu setel `live_threshold` / `min_blur_laplacian` dari datanya.
 

@@ -77,7 +77,7 @@ describe("a role's actions", () => {
   it("are every action for a Developer, and the gate keeper's manual document and edit, never cancel", async () => {
     expect(await actionsOf(db(), "DEVELOPER")).toEqual(ALL_ACTIONS);
     clearGrantsCache();
-    // ubah from migration 0030 (temporary, until the cloud fills every SPA/LO field)
+    // ubah from migration 0031 (temporary, until the cloud fills every SPA/LO field)
     expect((await actionsOf(db(), "GATE_KEEPER")).dokumen).toEqual(["buat_manual", "ubah"]);
   });
 });
