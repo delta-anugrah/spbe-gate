@@ -242,6 +242,14 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
+    // Gate Keluar Saja: lane OUT started by hand, to try the exit with a truck that never came in (Abel 2026-12-22)
+    code: "gate-keluar-saja",
+    menu: "/developer/gate-keluar-saja",
+    pages: ["/developer/gate-keluar-saja"],
+    ...GATE,
+    developerOnly: true,
+  },
+  {
     code: "aktivasi-pc",
     menu: "/developer/aktivasi-pc",
     pages: ["/developer/aktivasi-pc"],

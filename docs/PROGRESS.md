@@ -48,6 +48,27 @@ Newest first. Every entry follows this format:
 
 - [ ] On the tablet: open Gate masuk, let a truck with an open visit reach the OUT antenna, and see the tablet move to Gate keluar.
 
+## 2026-12-22 · web · Developer > Gate Keluar Saja: try the exit with a truck that never came in (branch feat/gate-keluar-saja)
+
+**1. Result**
+
+- New Developer-only page Gate Keluar Saja (`apps/web/src/app/developer/gate-keluar-saja/page.tsx`): the live Gate page with lanes OUT only and a "Mulai gate keluar" button that starts the lane by hand; the truck's tag is then taken even without an open visit, held at `NO_OPEN_VISIT`, and Izinkan with a reason opens the barrier.
+- No edge change: a started lane already takes such a tag (docs/SPEC-EDGE.md §3.3); a new test pins it (`edge/tests/test_gate_portal.py`).
+- Docs: docs/SPEC-EDGE.md, docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check                                           | Result                        |
+| ----------------------------------------------- | ----------------------------- |
+| `pnpm exec vitest run apps/web/src`             | pass: 367 tests               |
+| `pnpm exec eslint apps/web/src`, `tsc --noEmit` | pass                          |
+| `uv run pytest tests/test_gate_portal.py`       | pass: 8 tests                 |
+| a real truck at pc-spbe-01's OUT-1              | not tested: not installed yet |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 as a Developer: put a truck at the OUT antenna, press Mulai gate keluar, Izinkan with a reason.
+
 **4. Next**
 
 - Release with the next spbe-gate version.
