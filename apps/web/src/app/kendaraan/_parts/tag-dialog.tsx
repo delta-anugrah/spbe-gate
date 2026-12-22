@@ -7,8 +7,9 @@ import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
 import { ReaderPick } from "@/components/rfid-reads";
+import { ActiveTags, SidePick } from "@/components/tag-side";
 import { edge, type Vehicle } from "@/lib/api";
-import { activeTags, secondsAgo } from "@/lib/rfid";
+import { activeTags, onlySide, secondsAgo, type TagSide } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
 import { useDeskReader } from "@/app/tag-rfid/_parts/tag-panel";
 
@@ -87,10 +88,12 @@ export function TagDialog({
 }: TagDialogProps) {
   const t = useTranslations("vehicles");
   const [epc, setEpc] = useState("");
+  const [side, setSide] = useState<TagSide | "">(() => onlySide(vehicle));
   const desk = useDeskReader(onError);
   const { saving, submit } = useSubmit(onError);
   const second = activeTags(vehicle).length > 0;
-  const save = () => submit(async () => onSaved(await edge.vehicleTag(vehicle.id, epc.trim())));
+  const save = (s: TagSide) =>
+    submit(async () => onSaved(await edge.vehicleTag(vehicle.id, epc.trim(), s)));
   return (
     <FormDialog
       title={t(second ? "tagTitleAdd" : "tagTitleSet", { plate: vehicle.plate })}
@@ -98,11 +101,13 @@ export function TagDialog({
       notice={notice}
       saving={saving}
       submitLabel={saving ? t("saving") : t("saveTag")}
-      canSubmit={epc.trim() !== ""}
-      onSubmit={() => void save()}
+      canSubmit={epc.trim() !== "" && side !== ""}
+      onSubmit={() => side && void save(side)}
       onClose={onClose}
       cancelLabel={cancelLabel}
     >
+      <ActiveTags vehicle={vehicle} />
+      <SidePick vehicle={vehicle} value={side} onValue={setSide} />
       <TextInput
         name="epc"
         className="epc"

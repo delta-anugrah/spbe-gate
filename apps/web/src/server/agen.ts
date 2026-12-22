@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { loadProcessConfig } from "@spbe-gate/core";
 import { z } from "zod";
 
+import type { TagSide } from "../lib/rfid";
 import { frontendLogger } from "../platform/frontend-log";
 import { HTTP, Problem } from "./http";
 
@@ -186,12 +187,12 @@ const daftarTagIn = z.union([
   z.object({
     online: z.literal(true),
     hasil: z.literal("tolak"),
-    alasan: z.enum(["tag-dipakai", "tag-ada", "kendaraan-tidak-ada", "batas"]),
+    alasan: z.enum(["tag-dipakai", "tag-ada", "sisi-dipakai", "kendaraan-tidak-ada", "batas"]),
   }),
 ]);
 export type DaftarTag = z.output<typeof daftarTagIn>;
-// tid stays out until the gate's reader reports one: never sent made up
-export type TagBody = { vehicle_id: string; epc: string; oleh?: string };
+// tid stays out until the gate's reader reports one: never sent made up; sisi: the truck's side
+export type TagBody = { vehicle_id: string; epc: string; oleh?: string; sisi?: TagSide };
 
 /** The cloud registers a tag on a vehicle first (bpt, through the agent); `{online: false}` when the cloud is out of reach, AGEN_DOWN when the agent is. */
 export async function agenDaftarTag(

@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · web, edge · RFID tag side and the Tag terbaca panel (branch feat/sisi-tag-rfid)
+
+**1. Result**
+
+- Each tag has a side of the truck, `SOPIR` or `KENEK` (column `side` of `rfid_tags`, migration 0034; older tags NULL, "Sisi belum diisi"). Pasang tag requires it (`PUT /api/vehicles/{id}/tag` `{epc, side}`); a second active tag on the same side is 409 `TAG_SIDE_TAKEN` before the cloud is asked, the cloud's `sisi-dipakai` is 409 `TAG_CLOUD_SIDE_TAKEN`; `sisi` goes to `daftar_tag`.
+- Daftar RFID: pick the vehicle, then the side (only free sides, the one left preselected); standby starts once both are picked; the confirmation names the side. New panel Tag terbaca: every tag read now with its reader and lane or desk, and for a registered one plate, company, type, status, KIR and side.
+- Kendaraan's tag dialog lists the active tags with their sides and asks for the side; the Tag RFID tab asks too. The master inbox stores the cloud row's `sisi`, keeping the stored side when absent.
+- Docs: SPEC-EDGE, SPEC-DATA, DEVELOPMENT, STATUS, TODO (T-102), this entry.
+
+**2. Tests**
+
+| Check              | Result |
+| ------------------ | ------ |
+| `make test-edge`   | see PR |
+| `make test-web-db` | see PR |
+| `make check`       | see PR |
+
+**3. Needed from you**
+
+- [ ] T-102 on pc-spbe-01 after release, once bpt and agen-lokasi accept `sisi`.
+
+**4. Next**
+
+- Release bpt first, then agen-lokasi, then this.
+
+**Decisions**
+
+- Abel 2026-12-22: sides named from the truck (Sisi Sopir, Sisi Kenek), never from the viewer; one active tag per side.
+
 ## 2026-12-22 · edge, web · SPA/LO number optional at gate IN (branch feat/dokumen-opsional)
 
 **1. Result**

@@ -13,6 +13,7 @@ import type { Level } from "./features";
 import type { Health } from "./health";
 import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
+import type { TagSide } from "./rfid";
 import type { FaceHint, LaneHints } from "./lane-hints";
 import type { LanePlate } from "./lane-retry";
 import type { LaneSop } from "./sop";
@@ -119,7 +120,8 @@ export type Vehicle = {
   status: "ACTIVE" | "BLOCKED"; // BLOCKED: held at the gate
   kir_valid_until: string | null; // YYYY-MM-DD, the KIR's last valid day (WIB)
   capacity: number | null; // kg (skid tank) or cylinders (agent truck)
-  tags: { epc: string; status: string }[]; // RFID tags, the ACTIVE ones (at most MAX_TAGS) first
+  // RFID tags, the ACTIVE ones (at most MAX_TAGS) first; side null: an older tag, not set yet
+  tags: { epc: string; status: string; side: TagSide | null }[];
 };
 
 export type VehicleDetails = Pick<Vehicle, "status" | "kir_valid_until" | "capacity">;
@@ -273,9 +275,9 @@ export const edge = {
   vehicles: () => call<Vehicle[]>("/vehicles"),
   createVehicle: (body: Pick<Vehicle, "plate" | "type" | "company_code" | "capacity">) =>
     call<Vehicle>("/vehicles", send("POST", body)),
-  // PUT Pasang tag, DELETE Tag hilang: one tag of the vehicle's at most two, by epc
-  vehicleTag: (id: string, epc: string, method: "PUT" | "DELETE" = "PUT") =>
-    call<Vehicle>(`/vehicles/${id}/tag`, send(method, { epc })),
+  // with a side: Pasang tag on that side of the truck; without: Tag hilang of that tag, by epc
+  vehicleTag: (id: string, epc: string, side?: TagSide) =>
+    call<Vehicle>(`/vehicles/${id}/tag`, send(side ? "PUT" : "DELETE", { epc, side })),
   setVehicleDetails: (id: string, body: VehicleDetails) =>
     call<Vehicle>(`/vehicles/${id}`, send("PATCH", body)),
   deleteVehicle: (id: string) => call<void>(`/vehicles/${id}`, { method: "DELETE" }),

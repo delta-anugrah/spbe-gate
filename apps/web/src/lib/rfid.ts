@@ -117,6 +117,20 @@ export const MAX_TAGS = 2;
 export const activeTags = (v: Vehicle): Vehicle["tags"] =>
   v.tags.filter((t) => t.status === "ACTIVE");
 
+/** The side of the truck a tag is stuck on, named from the truck (never flips with the viewer): the driver's or the co-driver's (Abel 2026-12-22). */
+export const TAG_SIDES = ["SOPIR", "KENEK"] as const;
+export type TagSide = (typeof TAG_SIDES)[number];
+
+/** The sides no ACTIVE tag of the vehicle holds yet; a tag with no side (older) takes none. */
+export const freeSides = (v: Vehicle): TagSide[] =>
+  TAG_SIDES.filter((s) => !activeTags(v).some((t) => t.side === s));
+
+/** The side to preselect: the one free side, else none (the person picks). */
+export const onlySide = (v: Vehicle): TagSide | "" => {
+  const free = freeSides(v);
+  return free.length === 1 ? (free[0] ?? "") : "";
+};
+
 /** The vehicle whose active tag this is, if any. */
 export const ownerOf = (vehicles: Vehicle[], epc: string): Vehicle | undefined =>
   vehicles.find((v) => v.tags.some((t) => t.epc === epc && t.status === "ACTIVE"));

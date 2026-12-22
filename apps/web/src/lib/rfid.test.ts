@@ -48,7 +48,7 @@ describe("readerInput", () => {
   });
 });
 
-const vehicle = (plate: string, tags: Vehicle["tags"]): Vehicle => ({
+const vehicle = (plate: string, tags: { epc: string; status: string }[]): Vehicle => ({
   id: plate,
   plate,
   plate_key: plate,
@@ -58,7 +58,7 @@ const vehicle = (plate: string, tags: Vehicle["tags"]): Vehicle => ({
   status: "ACTIVE",
   kir_valid_until: null,
   capacity: null,
-  tags,
+  tags: tags.map((t) => ({ ...t, side: null })),
 });
 
 describe("RFID helpers", () => {
