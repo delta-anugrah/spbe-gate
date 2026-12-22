@@ -77,7 +77,7 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
    pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
    ke cek wajah dan kamera besar tampil lagi (flag wajah dihapus, OVERRIDE tetap).
    Plat belum terbaca (HOLD identitas `VEHICLE_UNKNOWN` / `RFID_MISSING` / `PLATE_RFID_MISMATCH`, atau lajur lanjut
-   dengan tag saja, flag `ANPR_MISS`, dan masih di dokumen, wajah atau checklist; tidak ada bila Plat dari RFID nyala. Dengan saklar mati, selama plat belum terbaca kolom Plat terbaca menampilkan plat dari tag dengan catatan "dari RFID", bukan "-"): tombol **Baca plat lagi** di bawah
+   dengan tag saja, flag `ANPR_MISS`, dan masih di dokumen, wajah atau checklist; tidak ada bila Plat dari RFID nyala. Dengan saklar mati, selama plat belum terbaca kolom Plat terbaca menampilkan plat dari tag dengan catatan "dari RFID", bukan "-", dan tombol di bawah ini tidak muncul): tombol **Baca plat lagi** di bawah
    Kamera plat membaca plat seperti saat tiba (paling lama `timeouts.identify_s`); tekan lagi saat masih membaca ditolak
    ("Plat sedang dibaca ulang, tunggu sebentar"). Dari HOLD identitas, hasilnya
    diperiksa seperti saat tiba. Setelah `ANPR_MISS`: plat truk itu sendiri: "Plat valid",

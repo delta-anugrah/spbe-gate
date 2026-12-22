@@ -12,7 +12,7 @@ import { laneRetry } from "@/lib/lane-retry";
 
 import { FaceVerdict } from "./face-verdict";
 import type { Run } from "./run";
-import { faceResult } from "./steps";
+import { faceResult, unreadTagPlate } from "./steps";
 
 /** The Gate page's face camera and its switches (gate-view's useFaceCamera). */
 export type FaceControl = {
@@ -53,7 +53,7 @@ export function GateFace({
 // the lane's plate camera, not analysed: the Gate page's small preview
 const lanePlatePreviewUrl = (lane: string) => `/api/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
 
-/** The lane's plate camera, small, so the gate keeper sees the truck the plate is read from (Abel 2026-12-16); "Baca plat lagi" while the plate is missing or the vehicle not known (Abel 2026-12-17). */
+/** The lane's plate camera, small, so the gate keeper sees the truck the plate is read from (Abel 2026-12-16); "Baca plat lagi" while the plate is missing or the vehicle not known (Abel 2026-12-17), not while the tag's plate stands in (Abel 2026-12-22). */
 function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
   const [reading, setReading] = useState(false);
@@ -75,7 +75,7 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
           {t("plateReading")}
         </p>
       )}
-      {lane.plate_reread && (
+      {lane.plate_reread && unreadTagPlate(lane) === null && (
         <button type="button" disabled={reading} onClick={() => void reread()}>
           {reading ? t("rereading") : t("rereadPlate")}
         </button>
