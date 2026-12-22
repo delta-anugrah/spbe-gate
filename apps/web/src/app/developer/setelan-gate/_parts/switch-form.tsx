@@ -13,6 +13,7 @@ const KEYS = [
   "kir_check",
   "tag_check",
   "exit_plate_check",
+  "plate_from_rfid",
   "live_gate",
 ] as const;
 const VOICE_KEYS = [
@@ -39,12 +40,14 @@ export function SwitchForm({ saved, onSaved, onError }: SwitchFormProps) {
   const t = useTranslations("gateSettingsPage");
   const [draft, setDraft] = useState(saved);
   const { saving, submit } = useSubmit(onError);
+  // tablet_register is the cloud's (Lokasi page on BPT Auto): shown, never saved from here
   const check = (key: keyof GateSwitches) => (
     <label key={key} className="check">
       <input
         type="checkbox"
         name={key}
         checked={draft[key]}
+        disabled={key === "tablet_register"}
         onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
       />
       <span>
@@ -69,6 +72,8 @@ export function SwitchForm({ saved, onSaved, onError }: SwitchFormProps) {
         <h3>{t("sop.title")}</h3>
         <p className="muted">{t("sop.hint")}</p>
         {SOP_KEYS.map(check)}
+        <h3>{t("cloud.title")}</h3>
+        {check("tablet_register")}
         <p className="muted">{t("note")}</p>
         <button type="submit" className="primary" disabled={saving}>
           {saving ? t("saving") : t("save")}

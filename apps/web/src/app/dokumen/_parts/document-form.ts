@@ -6,7 +6,7 @@ import type { Company, DocumentType, Vehicle } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { localDate, wholeDays } from "@/lib/days";
 import { isClearReason } from "@/lib/reason-min";
-import { useSiteZone } from "@/lib/use-switches";
+import { useSiteZone, useSwitches } from "@/lib/use-switches";
 
 const CYLINDERS = ["LPG_3KG", "LPG_5_5KG", "LPG_12KG", "LPG_50KG"];
 
@@ -67,12 +67,18 @@ export function qtyOk(qty: string): boolean {
   return Number(qty) >= 0;
 }
 
-/** Every other field filled as the server will take it. */
-function filled(f: { number: string; qty: string; reason: string }) {
-  return f.number.trim() !== "" && qtyOk(f.qty) && isClearReason(f.reason);
+/** Whether a new document's reason may stay blank: the cloud's tablet_register is on. */
+export function useReasonFree(): boolean {
+  return useSwitches()?.tablet_register === true;
 }
 
-/** The form's state; the dates start at today on the site's clock; `initial` prefills it (the gate's truck and typed number). */
+/** Every other field filled as the server will take it; the reason may stay blank while tablet_register is on (server fills it). */
+function filled(f: { number: string; qty: string; reason: string; reasonFree: boolean }) {
+  const reasonOk = isClearReason(f.reason) || (f.reasonFree && f.reason.trim() === "");
+  return f.number.trim() !== "" && qtyOk(f.qty) && reasonOk;
+}
+
+/** The form's state; the dates start at today on the site's clock; `initial` prefills it (the gate's truck and typed number). `ready` calls useReasonFree first, so the hook runs on every render. */
 export function useDocumentForm(
   companies: Company[],
   vehicles: Vehicle[],
@@ -89,7 +95,7 @@ export function useDocumentForm(
   const [reason, setReason] = useState("");
   const c = choices({ type, companyCode, plate, product }, companies, vehicles);
   const owned = c.spa ? c.vehicle !== undefined : c.company !== "";
-  const ready = days.valid && owned && filled({ number, qty, reason });
+  const ready = filled({ number, qty, reason, reasonFree: useReasonFree() }) && days.valid && owned;
   const [validFrom, validTo] = days.span();
   const body = () => ({
     type,

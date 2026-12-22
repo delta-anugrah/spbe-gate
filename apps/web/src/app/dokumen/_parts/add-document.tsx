@@ -7,7 +7,12 @@ import { type Company, type Document, type DocumentType, edge, type Vehicle } fr
 import { REASON_MIN } from "@/lib/reason-min";
 import { useSubmit } from "@/lib/use-submit";
 
-import { type DocumentForm, type FormInitial, useDocumentForm } from "./document-form";
+import {
+  type DocumentForm,
+  type FormInitial,
+  useDocumentForm,
+  useReasonFree,
+} from "./document-form";
 import type { NoticeText } from "@/components/notice";
 import { EmptyHint } from "@/components/empty-hint";
 import { DateInput, Select } from "@/components/inputs";
@@ -157,10 +162,12 @@ export function ReasonField({
   value,
   onChange,
   label,
+  optional = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   label: string;
+  optional?: boolean; // Daftar dari tablet on: blank is allowed for a new document
 }) {
   const t = useTranslations("documents");
   return (
@@ -175,7 +182,7 @@ export function ReasonField({
         placeholder={t("reasonPlaceholder", { min: REASON_MIN })}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        required
+        required={!optional}
       />
     </label>
   );
@@ -197,6 +204,7 @@ interface AddDocumentProps {
 export function AddDocument(props: AddDocumentProps) {
   const t = useTranslations("documents");
   const f = useDocumentForm(props.companies, props.vehicles, props.initial);
+  const reasonFree = useReasonFree();
   const { saving, submit } = useSubmit(props.onError);
   const save = () => submit(async () => props.onSaved(await edge.createDocument(f.body())));
   return (
@@ -214,7 +222,12 @@ export function AddDocument(props: AddDocumentProps) {
       {f.spa ? <SkidTank f={f} /> : <CompanyVehicle f={f} />}
       <ProductQty f={f} />
       <Validity f={f} />
-      <ReasonField value={f.reason} onChange={f.setReason} label={t("reason")} />
+      <ReasonField
+        value={f.reason}
+        onChange={f.setReason}
+        label={t("reason")}
+        optional={reasonFree}
+      />
     </FormDialog>
   );
 }

@@ -9,7 +9,7 @@ import { companyIn, createCompany, deleteCompany, renameCompany } from "./compan
 import { licenseIn, setLicense } from "./crews";
 import { db } from "./db";
 import { cancelDocument } from "./document-edits";
-import { createDocument, documentIn } from "./documents";
+import { createDocument, documentIn, TABLET_REASON } from "./documents";
 import { parse } from "./http";
 import { newCrew, newStaff, nowIso, passIn, refusal, testPlates, unique } from "./testing";
 import { createVehicle, deleteVehicle, setDetails } from "./vehicles";
@@ -136,11 +136,37 @@ describe("one outbox row per web write", () => {
     expect(await outboxOf(qcRows[0]?.id ?? "")).toEqual([]);
   });
 
-  it("crews: a licence change stays on the PC", async () => {
+  // migration 0027 (daftar tablet): a crew goes up by name, its licence and face never
+  it("crews: go up as awak, a licence change carries no licence", async () => {
     const id = await newCrew();
     await setLicense(db(), id, { license_no: "1234567890123", license_valid_until: "2030-01-01" });
+    const rows = await outboxOf(id);
 
-    expect(await outboxOf(id)).toEqual([]);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(new Set(kinds(rows))).toEqual(new Set(["crews"]));
+    for (const row of rows) {
+      expect(JSON.stringify(row.payload)).not.toContain("1234567890123");
+      expect(Object.keys(row.payload)).not.toContain("license_no");
+    }
+  });
+
+  it("documents: with tablet_register on, a blank reason is stored as the tablet's text", async () => {
+    const on =
+      "INSERT INTO gate_settings (key, enabled) VALUES ('tablet_register', true) ON CONFLICT (key) DO UPDATE SET enabled = true";
+    const vehicle = await createVehicle(
+      db(),
+      { plate: `T ${unique()}`, type: "SKID_TANK", company_code: "TRP-001" },
+      testPlates,
+    );
+    const body = { ...doc(`SPA-${unique()}`), vehicle_plate: vehicle.plate, reason: "" };
+    const hand = { staff: by, plates: testPlates, check: offline };
+    expect(await refusal(createDocument(db(), body, hand))).toEqual([400, "REASON_REQUIRED"]);
+    await db().query(on);
+    try {
+      expect((await createDocument(db(), body, hand)).reason).toBe(TABLET_REASON);
+    } finally {
+      await db().query("DELETE FROM gate_settings WHERE key = 'tablet_register'");
+    }
   });
 });
 

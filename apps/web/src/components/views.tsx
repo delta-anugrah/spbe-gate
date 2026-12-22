@@ -127,6 +127,18 @@ export const VIEWS = [
     ),
   },
   {
+    id: "register",
+    href: "/daftar-baru",
+    group: "master",
+    feature: "daftar-baru", // shown only while the cloud's tablet_register switch is on
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v8M8 12h8" />
+      </>
+    ),
+  },
+  {
     id: "companies",
     href: "/perusahaan",
     group: "master",

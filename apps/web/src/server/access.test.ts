@@ -227,7 +227,7 @@ describe("who may do what", () => {
   });
 
   it("refuses a page switched off and the APIs only it covers, keeps shared ones and the Developer", () => {
-    const off = new Set(["logbook", "perusahaan"]);
+    const off = new Set(["logbook", "perusahaan", "daftar-baru"]); // daftar-baru: tablet_register off, as by default
     const held = heldGrants(SUPERVISOR, off);
     const supervisor = (method: string, path: string) =>
       allowed("SITE_SUPERVISOR", held, method, path);

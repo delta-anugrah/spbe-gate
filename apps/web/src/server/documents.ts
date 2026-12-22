@@ -17,6 +17,7 @@ import {
   staffName,
   usableVehicle,
 } from "./document-rules";
+import { tabletRegister } from "./gate-settings";
 import { HTTP, Problem } from "./http";
 import { audit } from "./roles";
 import { theSite } from "./site";
@@ -118,13 +119,22 @@ async function refuseTaken(q: Queryable, type: string, number: string, hand: Gat
   return cloud.online;
 }
 
+/** The text stored when Daftar dari tablet is on and no reason was typed: the DB and the cloud both need one. */
+export const TABLET_REASON = "Dibuat lewat Daftar Baru di tablet";
+
+/** A typed reason as clearReason judges it; blank is allowed while the cloud's tablet_register switch is on (spec goal 7). */
+async function reasonOf(q: Queryable, typed: string | undefined): Promise<string> {
+  if ((typed ?? "").trim() === "" && (await tabletRegister(q))) return TABLET_REASON;
+  return clearReason(typed);
+}
+
 /** An SPA/LO made at the gate by hand, with who and why; its number free here and at every SPBE the cloud answers for (offline: saved unchecked, the cloud flags a clash later). */
 export async function createDocument(
   pool: Pool,
   input: DocumentIn,
   hand: GateHand,
 ): Promise<Document> {
-  const why = clearReason(input.reason);
+  const why = await reasonOf(pool, input.reason);
   checkTerms(input, (await theSite(pool)).timezone);
   const number = input.number.toUpperCase(); // as printed on the document
   const vehicle = await usableVehicle(pool, hand.plates, input.vehicle_plate);

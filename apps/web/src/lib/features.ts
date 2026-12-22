@@ -15,10 +15,13 @@ export type Feature = {
 };
 
 /** Features off while their gate switch is off (Setelan Gate), for every role, the Developer too; no row of their own. */
-export const SWITCHED: Readonly<Record<string, "doc_check" | "exit_check" | "live_gate">> = {
+export const SWITCHED: Readonly<
+  Record<string, "doc_check" | "exit_check" | "live_gate" | "tablet_register">
+> = {
   dokumen: "doc_check",
   proses: "exit_check",
   "gate-langsung": "live_gate", // the gate without simulation: once the gate's devices are installed
+  "daftar-baru": "tablet_register", // the cloud's switch (Daftar dari tablet), stored by the master pull
 };
 
 export const ALWAYS_PAGES: readonly string[] = ["/", "/akun"];
@@ -122,6 +125,31 @@ export const FEATURES: readonly Feature[] = [
       ubah: [/^\/api\/documents\/[^/]+\/edit$/],
       batal: [/^\/api\/documents\/[^/]+\/cancel$/],
     },
+  },
+  {
+    // Daftar Baru: agent, truck with its tag, driver with Face ID, SPA/LO in one flow; only while the cloud allows it
+    code: "daftar-baru",
+    menu: "/daftar-baru",
+    pages: ["/daftar-baru"],
+    read: [
+      COMPANIES,
+      VEHICLES,
+      /^\/api\/crews(\/licenses)?$/,
+      ...FACE_CAMERAS,
+      /^\/api\/face\/cameras\/[^/]+\/capture$/,
+      RFID_LIVE,
+      RFID_READERS,
+    ],
+    // no documents here: the SPA/LO step needs dokumen's buat_manual, so doc_check off still closes them
+    write: [
+      COMPANIES,
+      VEHICLES,
+      /^\/api\/vehicles\/[^/]+\/tag$/, // shortcut: DELETE (Tag hilang) passes too; split by method if it must stay Developer-only
+      /^\/api\/crews$/,
+      /^\/api\/face\/drafts$/,
+      FACE_SWITCH,
+      FACE_FRAME,
+    ],
   },
   {
     code: "petugas",

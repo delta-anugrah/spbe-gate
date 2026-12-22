@@ -3716,3 +3716,65 @@ th[aria-sort="descending"] .sort-icon .down {
     justify-self: start;
   }
 }
+
+/* ---- Daftar Baru (daftar-baru/page.tsx): big touch targets for the tablet ---- */
+.flow-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.flow-steps button {
+  min-height: 48px;
+  padding: 0 16px;
+}
+.flow-steps li.on button {
+  border-width: 2px;
+  font-weight: 700;
+}
+.flow-steps li.done button {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.flow-pick,
+.flow-body {
+  display: grid;
+  gap: 12px;
+}
+.flow-pick-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.flow-pick-head .table-search {
+  flex: 1 1 240px;
+}
+.flow-pick li button,
+.flow-nav button,
+.flow-body button.wide {
+  min-height: 52px;
+  font-size: 1.05rem;
+}
+.flow-nav {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+.flow-nav button {
+  flex: 1;
+}
+.flow-summary {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+.flow-summary dt {
+  color: var(--muted);
+}
+.flow-summary dd {
+  margin: 0;
+  font-weight: 700;
+}
