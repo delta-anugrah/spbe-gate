@@ -40,12 +40,12 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                  | Result                                              |
-| ---------------------- | --------------------------------------------------- |
-| `make test-edge`       | pass: ruff, mypy, 1033 pytest                       |
-| `pnpm run typecheck`   | pass                                                |
-| `pnpm run lint`        | pass                                                |
-| `pnpm exec vitest run` | 583 pass, 1 fail: `ssrf.test.ts` (fails on dev too) |
+| Check                  | Result                                                                     |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `make test-edge`       | pass: ruff, mypy, 1033 pytest                                              |
+| `pnpm run typecheck`   | pass                                                                       |
+| `pnpm run lint`        | pass                                                                       |
+| `pnpm exec vitest run` | 583 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (fails on dev too) |
 
 **3. Needed from you**
 
