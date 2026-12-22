@@ -28,6 +28,9 @@ def test_the_picture_is_the_main_stream_s() -> None:
         "http://10.43.0.11:80/ISAPI/Streaming/channels/101/picture"
         "?videoResolutionWidth=1920&videoResolutionHeight=1080"
     )
+    assert snapshot_url("192.168.1.108", "dahua") == (
+        "http://192.168.1.108:80/cgi-bin/snapshot.cgi?channel=1"
+    )
 
 
 async def test_frames_are_full_resolution_pictures_signed_in_by_digest() -> None:

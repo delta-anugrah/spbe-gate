@@ -425,7 +425,7 @@ async def test_a_typed_plate_says_a_failed_identity_again_an_anpr_read_does_not(
     ]
 
 
-async def test_the_snapshot_says_who_read_the_plate_claude_the_local_anpr_or_nobody(
+async def test_the_snapshot_says_who_read_the_plate_backup_the_local_anpr_or_nobody(
     db: async_sessionmaker[AsyncSession],
 ) -> None:
     clock = FakeClock(SEED_DAY)
@@ -439,7 +439,7 @@ async def test_the_snapshot_says_who_read_the_plate_claude_the_local_anpr_or_nob
     await c.arrive()
     assert c.snapshot().plate_source is None  # nothing read yet
     await c._anpr(read("claude:B9123KXA"))
-    assert (c.snapshot().plate, c.snapshot().plate_source) == ("B 9123 KXA", "claude")
+    assert (c.snapshot().plate, c.snapshot().plate_source) == ("B 9123 KXA", "backup")
     await c._anpr(read("B9123KXA"))
     assert c.snapshot().plate_source == "local"
     typed = normalize("B 9123 KXA")

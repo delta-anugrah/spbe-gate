@@ -5,6 +5,7 @@ import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import {
+  ANPR_BRANDS,
   ANPR_CHANNELS,
   type AnprCamera,
   type AnprCameraIn,
@@ -35,12 +36,13 @@ export const cameraIn = z.object({
   port: z.number().int().min(1).max(PORT_MAX),
   username: z.string().trim().min(1).max(USER_MAX).regex(LOGIN),
   channel: z.literal(ANPR_CHANNELS),
+  brand: z.enum(ANPR_BRANDS),
   enabled: z.boolean(),
 });
 
 const LIST = `
   SELECT c.id, c.code, c.name, c.lane_id, l.code AS lane_code, c.host, c.port, c.username,
-    c.channel, c.enabled, c.password_enc IS NOT NULL AS has_password, c.read_area
+    c.channel, c.brand, c.enabled, c.password_enc IS NOT NULL AS has_password, c.read_area
   FROM anpr_cameras c JOIN lanes l ON l.id = c.lane_id
   WHERE c.deleted_at IS NULL AND ($1::uuid IS NULL OR c.id = $1)
   ORDER BY c.code`;
@@ -82,6 +84,7 @@ const fields = (i: AnprCameraIn) => [
   i.username,
   i.channel,
   i.enabled,
+  i.brand,
 ];
 
 /** A new camera, its code the next ANPR-NNN; it reads once the edge has its password. */
@@ -95,8 +98,8 @@ export async function createCamera(
     await checkLane(tx, input, null);
     const cameraId = newId();
     const sql = `INSERT INTO anpr_cameras
-        (id, code, name, lane_id, host, port, username, channel, enabled, updated_by)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`;
+        (id, code, name, lane_id, host, port, username, channel, enabled, brand, updated_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`;
     await tx.query(sql, [cameraId, code, ...fields(input), by]);
     await audit(tx, by, "ANPR_CAMERA_SAVED", { code, ...input });
     return cameraId;
@@ -115,7 +118,7 @@ export async function updateCamera(
     await tx.query("LOCK TABLE anpr_cameras IN SHARE ROW EXCLUSIVE MODE"); // one camera per lane
     await checkLane(tx, input, id);
     const sql = `UPDATE anpr_cameras SET name = $2, lane_id = $3, host = $4, port = $5,
-        username = $6, channel = $7, enabled = $8, updated_at = now(), updated_by = $9,
+        username = $6, channel = $7, enabled = $8, brand = $9, updated_at = now(), updated_by = $10,
         password_enc = CASE WHEN (host, port, username) = ($4, $5, $6) THEN password_enc END
       WHERE id = $1 AND deleted_at IS NULL RETURNING code`;
     const [row] = (await tx.query<{ code: string }>(sql, [id, ...fields(input), by])).rows;

@@ -781,6 +781,7 @@
     "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
     "NOT_A_FACE_HOLD": "Face ID hanya bisa di-scan ulang setelah wajah gagal",
     "NOT_REREADING": "Plat hanya bisa dibaca ulang saat plat belum terbaca atau kendaraan belum dikenali",
+    "REREAD_BUSY": "Plat sedang dibaca ulang, tunggu sebentar",
     "NO_PLATE_READ": "Kamera plat tetap tidak membaca plat. Coba lagi atau ketik platnya.",
     "MAINTENANCE": "Sedang pembaruan, tunggu sebentar",
     "UPDATER_MISSING": "Pembaru aplikasi belum terpasang di PC ini. Hubungi Tim Perta Solusi Energi.",
@@ -1376,7 +1377,7 @@
     "rescanFace": "Scan ulang Face ID",
     "rereadPlate": "Baca plat lagi",
     "rereading": "Membaca plat…",
-    "plateClaude": "Membaca plat lewat Claude, silakan tunggu…",
+    "plateReading": "Membaca plat, silakan tunggu…",
     "photoPlate": "Foto plat",
     "photoFace": "Foto wajah",
     "idChecks": "Hasil identifikasi",
@@ -1687,16 +1688,21 @@
     "empty": "Belum ada kamera. Tambah kamera pertama.",
     "addTitle": "Tambah kamera",
     "editTitle": "Ubah {code}",
-    "formHint": "CCTV Hikvision lewat RTSP. Password disimpan terenkripsi oleh edge dan tidak pernah ditampilkan lagi.",
+    "formHint": "CCTV Hikvision atau Dahua lewat RTSP. Password disimpan terenkripsi oleh edge dan tidak pernah ditampilkan lagi.",
     "name": "Nama",
     "namePlaceholder": "mis. Kamera plat gate masuk",
     "lane": "Lajur",
     "host": "Alamat IP",
     "port": "Port RTSP",
+    "brand": "Merek",
+    "brands": {
+      "hikvision": "Hikvision",
+      "dahua": "Dahua"
+    },
     "channel": "Stream",
     "channels": {
-      "101": "Stream utama (101)",
-      "102": "Sub stream (102)"
+      "101": "Stream utama",
+      "102": "Sub stream"
     },
     "username": "Username",
     "password": "Password",

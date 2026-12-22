@@ -781,6 +781,7 @@
     "NOTES_REQUIRED": "Some checks failed: write a note before the barrier opens",
     "NOT_A_FACE_HOLD": "Face ID can only be scanned again after the face failed",
     "NOT_REREADING": "The plate can only be read again while it is missing or the vehicle is unknown",
+    "REREAD_BUSY": "The plate is already being read again, please wait",
     "NO_PLATE_READ": "The plate camera still read no plate. Try again or type the plate.",
     "MAINTENANCE": "Updating, please wait a moment",
     "UPDATER_MISSING": "The app updater is not installed on this PC yet. Contact the Perta Solusi Energi team.",
@@ -1376,7 +1377,7 @@
     "rescanFace": "Scan Face ID again",
     "rereadPlate": "Read the plate again",
     "rereading": "Reading the plate…",
-    "plateClaude": "Reading the plate with Claude, please wait…",
+    "plateReading": "Reading the plate, please wait…",
     "photoPlate": "Plate photo",
     "photoFace": "Face photo",
     "idChecks": "Identification",
@@ -1687,16 +1688,21 @@
     "empty": "No cameras yet. Add the first one.",
     "addTitle": "Add camera",
     "editTitle": "Edit {code}",
-    "formHint": "Hikvision CCTV over RTSP. The password is stored encrypted by the edge and never shown again.",
+    "formHint": "Hikvision or Dahua CCTV over RTSP. The password is stored encrypted by the edge and never shown again.",
     "name": "Name",
     "namePlaceholder": "e.g. Entry gate plate camera",
     "lane": "Lane",
     "host": "IP address",
     "port": "RTSP port",
+    "brand": "Brand",
+    "brands": {
+      "hikvision": "Hikvision",
+      "dahua": "Dahua"
+    },
     "channel": "Stream",
     "channels": {
-      "101": "Main stream (101)",
-      "102": "Sub stream (102)"
+      "101": "Main stream",
+      "102": "Sub stream"
     },
     "username": "Username",
     "password": "Password",

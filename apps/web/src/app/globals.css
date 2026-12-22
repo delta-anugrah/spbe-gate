@@ -3468,8 +3468,8 @@ th[aria-sort="descending"] .sort-icon .down {
   color: var(--muted);
   font-size: 0.8rem;
 }
-/* Claude reads the plate the local OCR missed (edge vision/anpr/claude.py): a short wait */
-.plate-claude {
+/* Claude reads the plate (edge vision/anpr/claude.py), shown only as a neutral wait */
+.plate-reading {
   margin: 6px 0 0;
   padding: 6px 8px;
   border-radius: 8px;
@@ -3477,15 +3477,15 @@ th[aria-sort="descending"] .sort-icon .down {
   color: #92400e;
   font-size: 0.85rem;
   font-weight: 600;
-  animation: plate-claude-pulse 1.2s ease-in-out infinite;
+  animation: plate-reading-pulse 1.2s ease-in-out infinite;
 }
-@keyframes plate-claude-pulse {
+@keyframes plate-reading-pulse {
   50% {
     opacity: 0.55;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .plate-claude {
+  .plate-reading {
     animation: none;
   }
 }

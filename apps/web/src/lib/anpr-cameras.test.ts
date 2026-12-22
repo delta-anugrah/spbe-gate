@@ -9,6 +9,7 @@ const form: CameraForm = {
   port: "554",
   username: "admin",
   channel: 101,
+  brand: "hikvision",
   enabled: true,
   password: "",
 };

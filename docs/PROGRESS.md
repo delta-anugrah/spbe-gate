@@ -29,6 +29,56 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge, web · Dahua plate cameras next to Hikvision (branch feat/anpr-dahua)
+
+**1. Result**
+
+- New column `brand` on anpr_cameras (`hikvision` | `dahua`, default hikvision, migration 0030); the Kamera ANPR form picks it (Merek) and the list shows it.
+- The edge builds each brand's addresses: Dahua RTSP cam/realmonitor (subtype 0 or 1), picture cgi-bin snapshot.cgi (`edge/spbe_edge/devices/anpr_cameras.py`, `edge/spbe_edge/devices/snapshot.py`); the recording follows. `channel` keeps 101 main / 102 sub for both brands.
+- Tried on the site's Dahua IPC-HFW1431S1 (192.168.1.108): main 2560x1440 and sub 704x576 over RTSP/TCP, picture 2560x1440 in 0.3 s.
+- Docs: docs/SPEC-DATA.md, docs/SPEC-EDGE.md, docs/STATUS.md, docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check                                                                                      | Result                       |
+| ------------------------------------------------------------------------------------------ | ---------------------------- |
+| edge pytest `-k "anpr or plate or camera or snapshot or recording or migration or lane"`   | pass: 458, 3 skipped         |
+| `vitest` anpr-cameras (unit) and `apps/web/src/server/anpr-cameras.int.test.ts` (Postgres) | pass: 6 and 6                |
+| ruff, mypy, tsc, eslint, prettier, check-doc-links, check-docs-impact                      | pass                         |
+| a truck's plate read through the Dahua at the gate                                         | not tested: no truck in view |
+
+**3. Needed from you**
+
+- [ ] On Perangkat > Kamera ANPR: edit IN-1's camera, set Merek Dahua, IP 192.168.1.108, password again (it is cleared when the address changes), then draw the read area.
+
+**4. Next**
+
+- Set the Dahua for ANPR: shutter at most 1/500, OSD off, and check its fixed lens covers the plate large enough at the stop line.
+
+## 2026-12-22 · edge, web · "Baca plat lagi" reads with Claude too; the tablet never names Claude (branch fix/plat-sumber-rahasia)
+
+**1. Result**
+
+- "Baca plat lagi" reads like IDENTIFYING (`AnprService.read_once`: 1-frame local reads and Claude side by side, up to `identify_s`); before, it ran 5 local frames only, which never finished on pc-spbe-01's Celeron, so it always answered "Kamera plat tetap tidak membaca plat."
+- The Gate page says "Membaca plat, silakan tunggu…" while Claude reads; the lane snapshot field is `plate_reading` (was `plate_claude`) and `plate_source` says `backup` (was `claude`). Only the Developer's Kamera ANPR tab says "Dibaca Claude" (Abel 2026-12-22).
+- Docs: SPEC-EDGE (§4.1 Baca plat lagi, §5 Claude, snapshot fields), DEVELOPMENT, STATUS.
+
+**2. Tests**
+
+| Check                                                                       | Result                       |
+| --------------------------------------------------------------------------- | ---------------------------- |
+| `make test-edge`                                                            | pass: 989 passed, 11 skipped |
+| `make check`                                                                | see the PR                   |
+| Gate page before/after screenshots (temporary Playwright spec, mocked lane) | text neutral after           |
+
+**3. Needed from you**
+
+- [ ] One truck at IN-1 whose plate the camera misses: press "Baca plat lagi", the plate should come within 10 s.
+
+**4. Next**
+
+- Release, then update pc-spbe-01.
+
 ## 2026-12-22 · edge · the plate recognizer is PP-OCRv6 small (branch feat/anpr-ppocrv6)
 
 **1. Result**

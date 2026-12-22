@@ -70,9 +70,9 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
         <Picture src={lanePlatePreviewUrl(laneId)} alt="" />
       </div>
       <figcaption>{t("platePreview")}</figcaption>
-      {lane.plate_claude && (
-        <p className="plate-claude" role="status">
-          {t("plateClaude")}
+      {lane.plate_reading && (
+        <p className="plate-reading" role="status">
+          {t("plateReading")}
         </p>
       )}
       {lane.plate_reread && (
