@@ -12,7 +12,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   laptop, kamera ANPR = video rekaman gate.
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
-  Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) menampilkan plat dari RFID saat kamera gagal baca.
+  Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID langsung memutuskan di gate masuk: kamera
+  plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag.
 - **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
   sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
@@ -382,7 +383,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028;
-  mati: `ANPR_MISS` tampil seperti sebelumnya; nyala: tablet menampilkan plat milik tag dengan tanda "dari RFID"), mati
+  mati: menunggu kamera, tag saja `ANPR_MISS` seperti sebelumnya; nyala: tag langsung memutuskan, kamera plat diabaikan,
+  tablet menampilkan plat milik tag dengan tanda "dari RFID"), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya

@@ -490,8 +490,8 @@
       "hint": "The exit gate reads the plate too, and it must match the RFID tag. Off: the exit gate needs the RFID tag alone (at once, without waiting for the plate); without a tag the vehicle is held first, the gate keeper types the plate or allows it with a reason."
     },
     "plate_from_rfid": {
-      "label": "Plate from RFID (hide failed reads)",
-      "hint": "When the camera reads no plate but the RFID tag is known, the screen shows the tag vehicle's plate with a small \"from RFID\" note, no \"plate unreadable\" voice and no override row. The failed read is still logged for audit."
+      "label": "Plate from RFID (the tag decides)",
+      "hint": "At the entry gate, a known RFID tag decides the vehicle at once and all visit data comes from the tag. The plate camera result is ignored: no waiting, no \"plate unreadable\" or plate mismatch flag. The camera photo is still kept as evidence. Risk: a tag moved to another truck goes unnoticed."
     },
     "tablet_register": {
       "label": "Register from the tablet",

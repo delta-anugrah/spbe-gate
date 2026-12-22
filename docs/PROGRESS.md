@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · "Plat dari RFID" lets the tag decide at once (branch feat/plat-dari-rfid-penuh, T-93)
+
+**1. Result**
+
+- `plate_from_rfid` on: at gate IN a tag that names a vehicle decides at once (`edge/spbe_edge/orchestrator/lane_in.py`); the plate camera is ignored, no wait for `identify_s`, no `ANPR_MISS`, no `PLATE_RFID_MISMATCH` even when the camera reads another plate. The screen shows the tag's plate, `plate_source` `RFID`, `flags` `[]`; the plate-camera evidence frame is still saved.
+- Off: unchanged (wait up to `identify_s` for the camera; tag only ends with `ANPR_MISS`).
+- Docs: docs/SPEC-EDGE.md, docs/STATUS.md, docs/DEVELOPMENT.md, docs/TODO.md (T-93 point 3), this entry.
+
+**2. Tests**
+
+| Check            | Result                                  |
+| ---------------- | --------------------------------------- |
+| `make test-edge` | not run in this entry: see the PR's run |
+
+**3. Needed from you**
+
+- [ ] Field test T-93 point 3 at pc-spbe-01, including a truck whose camera reads another plate.
+
+**4. Next**
+
+- Merge after feat/daftar-tablet.
+
+**Decisions**
+
+- The tag wins outright and a different camera plate is not recorded (Abel 2026-12-22). Risk: a tag moved to another truck goes unnoticed while the switch is on.
+
 ## 2026-12-22 · web, edge · Daftar Baru on the tablet, plate from RFID (PR #140, branch feat/daftar-tablet, T-93)
 
 **1. Result**
