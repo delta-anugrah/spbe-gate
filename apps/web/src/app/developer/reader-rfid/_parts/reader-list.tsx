@@ -22,6 +22,16 @@ const VALUE: Record<(typeof COLUMNS)[number], (r: RfidReader) => string | number
   antennas: (r) => r.antennas.length,
 };
 
+/** The firmware and the power the reader itself reports, when it does (Electron). */
+function ReaderReport({ live }: { live?: ReaderLive }) {
+  const t = useTranslations("rfidReaders");
+  const parts = [
+    live?.firmware ? t("firmware", { v: live.firmware }) : null,
+    typeof live?.power_dbm === "number" ? t("powerNow", { dbm: live.power_dbm }) : null,
+  ].filter((p) => p !== null);
+  return parts.length > 0 ? <small className="muted"> {parts.join(" · ")}</small> : null;
+}
+
 interface ReaderRowProps {
   r: RfidReader;
   live?: ReaderLive;
@@ -49,6 +59,7 @@ function ReaderRow({ r, live, busy, onEdit, onRemove }: ReaderRowProps) {
       </td>
       <td>
         <ReaderState enabled={r.enabled} live={live} />
+        <ReaderReport live={live} />
       </td>
       <td>{antennas}</td>
       <td className="actions">

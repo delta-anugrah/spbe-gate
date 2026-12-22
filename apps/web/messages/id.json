@@ -1678,6 +1678,7 @@
     "driver": "Driver",
     "drivers": {
       "uhf_tcp": "UHF TCP (reader gate)",
+      "electron_tcp": "Electron (TCP)",
       "sim": "Simulasi (tanpa alat)"
     },
     "host": "Alamat IP",
@@ -1717,7 +1718,52 @@
     "reader": "Reader",
     "simTitle": "Uji tag (reader simulasi)",
     "simEpc": "EPC tag",
-    "simSend": "Tempel tag"
+    "simSend": "Tempel tag",
+    "firmware": "Firmware {v}",
+    "powerNow": "daya {dbm} dBm",
+    "electron": {
+      "title": "Setelan reader Electron",
+      "power": "Daya (dBm)",
+      "beep": "Bunyi beep saat tag terbaca",
+      "freqMin": "Frekuensi terendah",
+      "freqMax": "Frekuensi tertinggi",
+      "mhz": "{mhz} MHz",
+      "fixed": "Satu frekuensi tetap.",
+      "hopping": "Frekuensi berpindah-pindah (hopping) di antara keduanya.",
+      "freqReversed": "Frekuensi terendah lebih tinggi dari yang tertinggi.",
+      "scan": "Waktu scan (detik, 0,3 sampai 25,5)",
+      "window": "Jendela kekuatan (detik, 0,5 sampai 10)",
+      "hint": "Dikirim ke reader setiap edge menyambung. Kekuatan tag (%) dihitung dari bacaan selama jendela kekuatan.",
+      "toolsTitle": "Alat reader {code}",
+      "relay": "Relay {n}: {state}",
+      "relayOn": "Aktif",
+      "relayOff": "Lepas",
+      "relayDone": "Relay {n} {state}",
+      "relayHint": "Status relay tidak disimpan: reader yang menyala ulang melepas kedua relay.",
+      "beepTest": "Tes bunyi",
+      "beepDone": "Reader berbunyi",
+      "netLoad": "Baca jaringan",
+      "netRead": "Jaringan reader terbaca",
+      "netEdit": "Ubah jaringan",
+      "netNow": "IP {ip} · netmask {netmask} · gateway {gateway} · port {port} · {dhcp} · MAC {mac}",
+      "dhcpOn": "DHCP aktif",
+      "dhcpOff": "IP tetap",
+      "netTitle": "Ubah jaringan {code}",
+      "netWarning": "Hati-hati: IP yang salah membuat reader hilang dari jaringan dan harus disetel ulang di lokasi. Pakai IP di jaringan perangkat yang sama dengan PC.",
+      "netSure": "Saya sudah cek: IP, netmask, gateway, dan port ini benar",
+      "netSave": "Kirim ke reader",
+      "net": {
+        "ip": "IP baru",
+        "netmask": "Netmask",
+        "gateway": "Gateway",
+        "port": "Port"
+      },
+      "fail": {
+        "notFound": "Reader ini tidak dikenal edge. Tunggu beberapa detik lalu coba lagi.",
+        "notElectron": "Fitur ini hanya untuk reader Electron.",
+        "offline": "Reader tidak tersambung atau tidak menjawab. Cek kabel dan alamatnya."
+      }
+    }
   },
   "rfidTags": {
     "title": "Tag RFID",
@@ -1786,11 +1832,16 @@
     "plateUnknown": "Belum terdaftar",
     "plateBlocked": "{plate} (diblokir)",
     "antenna": "Antena",
-    "rssi": "RSSI",
+    "strength": "Kekuatan",
+    "level": {
+      "weak": "Lemah",
+      "medium": "Sedang",
+      "strong": "Kuat"
+    },
     "count": "Jumlah",
     "last": "Terakhir",
     "ago": "{s} dtk lalu",
-    "line": "Antena {antenna} · {rssi} dBm · {s} dtk lalu",
+    "line": "Antena {antenna} · {s} dtk lalu ·",
     "empty": "Belum ada tag terbaca dalam 30 detik terakhir."
   },
   "anprCameras": {

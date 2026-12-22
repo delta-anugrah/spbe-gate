@@ -6,22 +6,46 @@ import type { ReactNode } from "react";
 import { DataTable } from "@/components/data-table";
 import { browserClock } from "@/lib/clock";
 import { useReasonText } from "@/lib/reasons";
-import { type ReaderLive, rfid, type SeenTag, secondsAgo } from "@/lib/rfid";
+import {
+  type ReaderLive,
+  rfid,
+  rssiText,
+  type SeenTag,
+  secondsAgo,
+  type StrengthLevel,
+  strengthLevel,
+} from "@/lib/rfid";
 import { usePoll } from "@/lib/use-poll";
 import { useTable } from "@/lib/use-table";
 import { Select } from "./inputs";
 
 const LIVE_POLL_MS = 1000;
-const WITH_PLATE = ["epc", "plate", "antenna", "rssi", "count", "last"] as const;
+const WITH_PLATE = ["epc", "plate", "antenna", "strength", "count", "last"] as const;
 const COLUMNS = WITH_PLATE.filter((c) => c !== "plate");
 type Column = (typeof WITH_PLATE)[number];
 const VALUE: Record<Exclude<Column, "plate">, (r: SeenTag) => string | number> = {
   epc: (r) => r.epc,
   antenna: (r) => r.antenna,
-  rssi: (r) => r.rssi,
+  strength: (r) => r.strength,
   count: (r) => r.count,
   last: (r) => r.last,
 };
+const TONE: Record<StrengthLevel, string> = { weak: "bad", medium: "warn", strong: "ok" };
+
+/** How strongly a tag is read: Lemah, Sedang or Kuat with its %, and the dBm when the reader sends one. */
+export function StrengthBadge({ strength, rssi }: { strength: number; rssi: number | null }) {
+  const t = useTranslations("rfidReads");
+  const level = strengthLevel(strength);
+  const dbm = rssiText(rssi);
+  return (
+    <span>
+      <span className={`tag ${TONE[level]}`} title={t("strength")}>
+        {t(`level.${level}`)} {Math.round(strength)}%
+      </span>
+      {dbm && <small className="muted"> {dbm}</small>}
+    </span>
+  );
+}
 
 const loadLive = async () => ({ readers: await rfid.live(), at: browserClock.now().getTime() });
 
@@ -99,7 +123,9 @@ export function RfidReads({ title, reads, now, tools, action, plateOf }: RfidRea
           </td>
           {plateOf && <td>{plate(r)}</td>}
           <td>{r.antenna}</td>
-          <td>{r.rssi}</td>
+          <td>
+            <StrengthBadge strength={r.strength} rssi={r.rssi} />
+          </td>
           <td>{r.count}</td>
           <td>{t("ago", { s: secondsAgo(r.last, now) })}</td>
           {action && <td className="actions">{action(r)}</td>}

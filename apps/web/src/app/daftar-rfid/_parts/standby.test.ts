@@ -13,13 +13,15 @@ const reader = (code: string, enabled: boolean, lanes: (string | null)[]): RfidR
     enabled,
     antennas: lanes.map((lane_code, i) => ({ antenna: i + 1, lane_code })),
   }) as unknown as RfidReader;
-const read = (epc: string, antenna: number, rssi: number) =>
-  ({ epc, antenna, rssi, count: 1, first: "", last: "" }) as const;
+const read = (epc: string, antenna: number, strength: number) =>
+  ({ epc, antenna, strength, rssi: null, count: 1, first: "", last: "" }) as const;
 const live = (code: string, reads: ReturnType<typeof read>[]): ReaderLive => ({
   code,
   connected: true,
   error: null,
   reads,
+  firmware: null,
+  power_dbm: null,
 });
 type TestTag = { epc: string; status: string; side?: string | null };
 const truck = (id: string, tags: TestTag[], status = "ACTIVE") =>
@@ -31,9 +33,9 @@ describe("Daftar RFID's standby", () => {
   it("takes every enabled reader at once, each tag once at its strongest read, with its lane", () => {
     const found = detected(
       [
-        live("RFID-001", [read("AA", 1, -60), read("BB", 2, -50)]),
-        live("RFID-001", [read("AA", 2, -40)]),
-        live("RFID-002", [read("CC", 1, -30)]), // disabled: never counts
+        live("RFID-001", [read("AA", 1, 40), read("BB", 2, 50)]),
+        live("RFID-001", [read("AA", 2, 90)]),
+        live("RFID-002", [read("CC", 1, 100)]), // disabled: never counts
       ],
       READERS,
       [truck("D 1", [{ epc: "BB", status: "ACTIVE" }])],
@@ -45,7 +47,7 @@ describe("Daftar RFID's standby", () => {
   });
 
   it("counts only tags that came after standby started and were not set aside", () => {
-    const now = detected([live("RFID-001", [read("AA", 1, -60), read("BB", 1, -60)])], READERS, []);
+    const now = detected([live("RFID-001", [read("AA", 1, 40), read("BB", 1, 40)])], READERS, []);
     expect(arrivals(now, new Set(["AA"]), new Set()).map((d) => d.epc)).toEqual(["BB"]);
     expect(arrivals(now, new Set(["AA"]), new Set(["BB"]))).toEqual([]);
   });
@@ -58,7 +60,7 @@ describe("Daftar RFID's standby", () => {
 
   it("waits, confirms one free tag, names a taken one, and refuses to guess between several", () => {
     const [free, taken] = detected(
-      [live("RFID-001", [read("AA", 1, -60), read("BB", 1, -60)])],
+      [live("RFID-001", [read("AA", 1, 40), read("BB", 1, 40)])],
       READERS,
       [truck("D 1", [{ epc: "BB", status: "ACTIVE" }])],
     ) as [never, never];
@@ -99,7 +101,7 @@ describe("Daftar RFID's standby", () => {
       { epc: "CC", status: "ACTIVE", side: null },
     ]);
     const found = detected(
-      [live("RFID-001", [read("AA", 1, -60), read("BB", 1, -60), read("CC", 1, -60)])],
+      [live("RFID-001", [read("AA", 1, 40), read("BB", 1, 40), read("CC", 1, 40)])],
       READERS,
       [owner],
     );

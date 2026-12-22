@@ -6,6 +6,8 @@ import { useState } from "react";
 import { DeviceFormDialog, EnabledCheck, HostPort } from "@/components/device-form";
 import { NumberInput, Select, TextInput } from "@/components/inputs";
 import {
+  ELECTRON_DEFAULTS,
+  formOfReader,
   type ReaderForm,
   readerInput,
   repeatedAntennas,
@@ -17,7 +19,13 @@ import {
 import { useSubmit } from "@/lib/use-submit";
 import type { NoticeText } from "@/components/notice";
 
-const DEFAULT_PORT = "49152"; // the gate's UHF reader in TCP Server mode
+import { ElectronFields } from "./electron-fields";
+
+// the port a driver's reader listens on: GRIT in TCP Server mode; Electron's 6000 checked on the site's reader (2026-12-22)
+const DEFAULT_PORT: Partial<Record<RfidDriver, string>> = {
+  uhf_tcp: "49152",
+  electron_tcp: "6000",
+};
 const DEFAULT_RSSI = "-65";
 const ANTENNA_MAX = 16;
 
@@ -28,23 +36,25 @@ type Set = (patch: Partial<ReaderForm>) => void;
 // a new reader starts with antenna 1 on the first lane: a reader with no lane never moves the gate
 const formOf = (r: RfidReader | null, lanes: Lanes): ReaderForm =>
   r
-    ? {
-        ...r,
-        port: String(r.port),
-        antennas: r.antennas.map((a) => ({
-          antenna: String(a.antenna),
-          lane_id: a.lane_id ?? "",
-          min_rssi: String(a.min_rssi),
-        })),
-      }
-    : {
+    ? formOfReader(r)
+    : formOfReader({
+        ...ELECTRON_DEFAULTS,
+        id: "",
+        code: "",
         name: "",
         driver: "uhf_tcp",
         host: "",
-        port: DEFAULT_PORT,
+        port: Number(DEFAULT_PORT.uhf_tcp),
         enabled: true,
-        antennas: [{ antenna: "1", lane_id: lanes[0]?.id ?? "", min_rssi: DEFAULT_RSSI }],
-      };
+        antennas: [
+          {
+            antenna: 1,
+            lane_id: lanes[0]?.id ?? null,
+            lane_code: null,
+            min_rssi: Number(DEFAULT_RSSI),
+          },
+        ],
+      });
 
 /** The lowest antenna number no row has yet. */
 function nextAntenna(rows: Rows): string {
@@ -56,12 +66,13 @@ function nextAntenna(rows: Rows): string {
 interface AntennaRowProps {
   row: Rows[number];
   lanes: Lanes;
+  rssi: boolean; // false: the reader sends no RSSI (Electron), the stored value stays
   onChange: (patch: Partial<Rows[number]>) => void;
   onRemove: () => void;
 }
 
 /** One antenna: its number, the lane it serves or the registration desk, how strong a read must be. */
-function AntennaRow({ row, lanes, onChange, onRemove }: AntennaRowProps) {
+function AntennaRow({ row, lanes, rssi, onChange, onRemove }: AntennaRowProps) {
   const t = useTranslations("rfidReaders");
   return (
     <div className="row-tools">
@@ -78,11 +89,13 @@ function AntennaRow({ row, lanes, onChange, onRemove }: AntennaRowProps) {
           </option>
         ))}
       </Select>
-      <NumberInput
-        aria-label={t("minRssi")}
-        value={row.min_rssi}
-        onValue={(min_rssi) => onChange({ min_rssi })}
-      />
+      {rssi && (
+        <NumberInput
+          aria-label={t("minRssi")}
+          value={row.min_rssi}
+          onValue={(min_rssi) => onChange({ min_rssi })}
+        />
+      )}
       <button type="button" aria-label={t("removeAntenna", { n: row.antenna })} onClick={onRemove}>
         {t("remove")}
       </button>
@@ -94,10 +107,12 @@ function AntennaRow({ row, lanes, onChange, onRemove }: AntennaRowProps) {
 function AntennaRows({
   rows,
   lanes,
+  rssi,
   onRows,
 }: {
   rows: Rows;
   lanes: Lanes;
+  rssi: boolean;
   onRows: (rows: Rows) => void;
 }) {
   const t = useTranslations("rfidReaders");
@@ -112,6 +127,7 @@ function AntennaRows({
           key={k} // rows have no id: a row keeps its place while it is edited
           row={row}
           lanes={lanes}
+          rssi={rssi}
           onChange={(patch) => onRows(rows.map((r, i) => (i === k ? { ...r, ...patch } : r)))}
           onRemove={() => onRows(rows.filter((_, i) => i !== k))}
         />
@@ -142,9 +158,13 @@ function ReaderFields({ form, set }: { form: ReaderForm; set: Set }) {
         name="driver"
         aria-label={t("driver")}
         value={form.driver}
-        onValue={(v) => set({ driver: v as RfidDriver })}
+        onValue={(v) => {
+          const driver = v as RfidDriver;
+          set({ driver, port: DEFAULT_PORT[driver] ?? form.port });
+        }}
       >
         <option value="uhf_tcp">{t("drivers.uhf_tcp")}</option>
+        <option value="electron_tcp">{t("drivers.electron_tcp")}</option>
         <option value="sim">{t("drivers.sim")}</option>
       </Select>
       <HostPort labels={{ host: t("host"), port: t("port") }} value={form} set={set} />
@@ -183,6 +203,7 @@ function useReaderForm({ reader, lanes, onSaved, onError }: ReaderFormProps) {
 export function ReaderFormDialog(props: ReaderFormProps) {
   const t = useTranslations("rfidReaders");
   const f = useReaderForm(props);
+  const electron = f.form.driver === "electron_tcp";
   return (
     <DeviceFormDialog
       labels={{
@@ -200,9 +221,11 @@ export function ReaderFormDialog(props: ReaderFormProps) {
       onClose={props.onClose}
     >
       <ReaderFields form={f.form} set={f.set} />
+      {electron && <ElectronFields form={f.form} set={f.set} />}
       <AntennaRows
         rows={f.form.antennas}
         lanes={props.lanes}
+        rssi={!electron}
         onRows={(antennas) => f.set({ antennas })}
       />
     </DeviceFormDialog>
