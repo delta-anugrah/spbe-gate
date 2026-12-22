@@ -1,7 +1,7 @@
 """The outbox (SPEC-SYNC-BPT): every write to the five contract tables leaves one outbox row in the
 bpt contract's `data` shape, written by DB triggers in the same transaction as the row itself. Since
 migration 0004 transactions and the proses records stay on the PC; a visit carries its crew's name
-as `driver_name`. Crews (jenis awak) go up again since 0027, with their name and no licence."""
+as `driver_name`. Crews (jenis awak) go up again since 0028, with their name and no licence."""
 
 import asyncio
 import uuid

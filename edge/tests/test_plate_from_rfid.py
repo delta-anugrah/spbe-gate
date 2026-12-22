@@ -1,4 +1,4 @@
-"""Setelan Gate "Plat dari RFID" (plate_from_rfid, migration 0027): a lane IN identified by the
+"""Setelan Gate "Plat dari RFID" (plate_from_rfid, migration 0028): a lane IN identified by the
 tag alone shows the tag's plate as if read, says nothing about the camera and marks no override,
 while ANPR_MISS stays in the flags for the audit (spec 2026-12-22-daftar-tablet-design, goal 7)."""
 

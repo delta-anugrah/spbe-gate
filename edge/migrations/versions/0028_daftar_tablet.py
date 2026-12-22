@@ -1,8 +1,8 @@
 """registration from the tablet: crews to the cloud again, the cloud's and the plate switches
 (spec bpt 2026-12-22-daftar-tablet-design)
 
-Revision ID: 0027
-Revises: 0026
+Revision ID: 0028
+Revises: 0027
 Create Date: 2026-12-22 12:00:00
 
 - crews reach the outbox again (contract C3, kontrak-spbe-v1 section 4.9 revived): the trigger 0004
@@ -23,8 +23,8 @@ from types import ModuleType
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "0027"
-down_revision: str | Sequence[str] | None = "0026"
+revision: str = "0028"
+down_revision: str | Sequence[str] | None = "0027"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -54,7 +54,7 @@ def _crews(v4: ModuleType) -> str:
     old = v4._v3().BRANCHES["crews"]
     name = v4.DRIVER_NAME.replace("cr.name", "x.name")
     new = old.replace("'code', x.code,", f"'code', x.code, 'name', {name},")
-    assert new != old and "license_no" not in new, "0003's crews SELECT changed: update 0027"
+    assert new != old and "license_no" not in new, "0003's crews SELECT changed: update 0028"
     return str(new)
 
 

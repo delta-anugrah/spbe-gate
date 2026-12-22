@@ -211,7 +211,7 @@ FACE_KEYS = {"face", "face_token", "embedding", "templates", "license_no", "cons
 
 
 async def test_crew_writes_go_up_without_face_or_licence(api: Api) -> None:
-    """Migration 0027: a crew goes up by name; its face and licence stay on the PC (UU PDP)."""
+    """Migration 0028: a crew goes up by name; its face and licence stay on the PC (UU PDP)."""
     crew = (await api.http.post("/api/crews", json=REGISTER)).json()
     crew_id = uuid.UUID(crew["id"])
     await api.http.put(f"/api/crews/{crew_id}/consent", json={"consent": False})

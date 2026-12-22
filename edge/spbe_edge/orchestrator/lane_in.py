@@ -245,7 +245,7 @@ class Rules:
     tag_check: bool = False  # a tag of another vehicle holds it even in warn mode (a swapped tag)
     # lane OUT: the plate is read too, and must agree with the tag; off: the tag alone (0018)
     exit_plate_check: bool = True
-    # identified by the tag alone: the tag's plate is shown and nothing is said of the camera (0027)
+    # identified by the tag alone: the tag's plate is shown and nothing is said of the camera (0028)
     plate_from_rfid: bool = False
     # SOP-OPS-002 (migration 0016), off by default
     manager_hold: bool = False  # not offered since migration 0022 (the controller checks who)

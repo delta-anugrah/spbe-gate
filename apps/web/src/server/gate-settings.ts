@@ -8,10 +8,10 @@ import { inTx, type Queryable } from "./db";
 import { clearGrantsCache } from "./permissions";
 import { audit } from "./roles";
 
-/** The cloud's "Daftar dari tablet" (migration 0027): the master inbox stores it, Setelan Gate only shows it. */
+/** The cloud's "Daftar dari tablet" (migration 0028): the master inbox stores it, Setelan Gate only shows it. */
 export const TABLET_REGISTER = "tablet_register";
 
-// gate_settings' keys a Developer saves (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021, 0027); the edge reads them at each vehicle's arrival
+// gate_settings' keys a Developer saves (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021, 0028); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",

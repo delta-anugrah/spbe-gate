@@ -1,4 +1,4 @@
-"""Migration 0027 (contract C3): a crew reaches the outbox again, its new gate_settings keys are
+"""Migration 0028 (contract C3): a crew reaches the outbox again, its new gate_settings keys are
 accepted, and a downgrade retires crews as 0004 did and drops the keys."""
 
 import asyncio
@@ -24,7 +24,7 @@ CREW = (
 SETTING = "INSERT INTO gate_settings (key, enabled) VALUES (:k, true)"
 
 
-def test_0027_sends_crews_and_downgrades() -> None:
+def test_0028_sends_crews_and_downgrades() -> None:
     server = _server_url()
     name = f"spbe_mig_{uuid.uuid4().hex[:8]}"
     asyncio.run(_admin(server, f'CREATE DATABASE "{name}"'))
@@ -32,7 +32,7 @@ def test_0027_sends_crews_and_downgrades() -> None:
     cfg = Config(str(EDGE / "alembic.ini"))
     cfg.set_main_option("sqlalchemy.url", alembic_url(url))
     try:
-        command.upgrade(cfg, "0027")
+        command.upgrade(cfg, "0028")
         cid = asyncio.run(_sql(url, COMPANY))[0].id
         asyncio.run(_sql(url, CREW, {"c": cid}))
         for key in ("tablet_register", "plate_from_rfid"):
@@ -41,7 +41,7 @@ def test_0027_sends_crews_and_downgrades() -> None:
         with pytest.raises(DBAPIError, match="hard delete"):
             asyncio.run(_sql(url, "DELETE FROM crews"))
 
-        command.downgrade(cfg, "0026")
+        command.downgrade(cfg, "0027")
         assert unsent(url) == {"companies"}  # the crew never leaves the PC
         asyncio.run(_sql(url, "UPDATE crews SET name = 'Budi Dua' WHERE code = 'DRV-9'"))
         assert unsent(url) == {"companies"}

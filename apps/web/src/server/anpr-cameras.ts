@@ -134,6 +134,24 @@ export async function deleteCamera(pool: Pool, by: string, id: string): Promise<
   });
 }
 
+export const recordingIn = z.object({ recording: z.boolean() });
+
+/** Tab Rekaman's switch: the recorder (its own service) starts or stops this camera within ~35 s. */
+export async function setCameraRecording(
+  pool: Pool,
+  by: string,
+  id: string,
+  recording: boolean,
+): Promise<void> {
+  await inTx(pool, async (tx) => {
+    const sql = `UPDATE anpr_cameras SET recording = $2, updated_at = now(), updated_by = $3
+      WHERE id = $1 AND deleted_at IS NULL RETURNING code`;
+    const [row] = (await tx.query<{ code: string }>(sql, [id, recording, by])).rows;
+    if (row === undefined) throw new Problem(HTTP.NOT_FOUND, "ANPR_CAMERA_NOT_FOUND");
+    await audit(tx, by, "ANPR_CAMERA_RECORDING", { code: row.code, recording });
+  });
+}
+
 export const passwordIn = z.object({ password: z.string().min(1).max(PASSWORD_MAX) });
 
 /** Hands a camera's password to the edge, which seals it; 404 for a camera the edge does not know. */

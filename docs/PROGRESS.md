@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Migration 0027: crews reach the outbox again as jenis `awak` (name only, cleaned like `driver_name`; never `license_no` or a face), hard delete refused like the other five tables; gate_settings keys `tablet_register` (the cloud's "Daftar dari tablet", stored by the master inbox) and `plate_from_rfid`; GATE_KEEPER gets feature `daftar-baru` at EDIT.
+- Migration 0028 (0027 before the merge of dev's camera recording): crews reach the outbox again as jenis `awak` (name only, cleaned like `driver_name`; never `license_no` or a face), hard delete refused like the other five tables; gate_settings keys `tablet_register` (the cloud's "Daftar dari tablet", stored by the master inbox) and `plate_from_rfid`; GATE_KEEPER gets feature `daftar-baru` at EDIT.
 - /daftar-baru: Agen, Kendaraan + tag, Driver + Face ID, SPA/LO, Ringkasan, each step with a search over known rows; open only while `tablet_register` is on (`SWITCHED`).
 - `plate_from_rfid` (Setelan Gate, off by default): the tablet shows the tag's plate with "dari RFID" (`plate_source` `RFID`) when the camera reads nothing.
 - The tag route's DELETE (Tag hilang) stays Developer-only: feature `daftar-baru` covers only its PUT (new `except` field in `apps/web/src/lib/features.ts`, checked in `covers`).
@@ -54,6 +54,57 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Field test at pc-spbe-01 with the cloud switch on.
+
+## 2026-12-22 · edge+web · per-camera recording switch and tab Rekaman (branch feat/rekaman-tablet)
+
+**1. Result**
+
+- Migration 0027: anpr_cameras.recording (default true). AnprCameras.reload leaves a switched-off camera out of `stream_urls`, so `spbe-rekam` stops its ffmpeg in about 35 s; the plate read is unchanged.
+- `GET /api/recording` (`edge/spbe_edge/api/recording.py`): per camera the switch, active (newest file under 90 s old), newest file and folder size; total, max and free disk. Deliberately not under /api/anpr/, which the non-developer feature `plat` reads: recordings show drivers' faces.
+- Web: `PUT /api/anpr-cameras/{id}/recording {recording}` (audit `ANPR_CAMERA_RECORDING`) and tab Rekaman on Developer > Perangkat, polling every 5 s; feature `kamera-anpr` (developerOnly).
+- Docs: this entry; `docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md`, `docs/DEVELOPMENT.md`, `docs/STATUS.md`, `deploy/pc-spbe/README.md`.
+
+**2. Tests**
+
+| Check                                                  | Result                                 |
+| ------------------------------------------------------ | -------------------------------------- |
+| `make test-edge`                                       | pass: 956, 11 skipped                  |
+| `pnpm exec vitest run --project web`                   | pass: 354                              |
+| `make test-web-db`                                     | pass: 160 (the switch against 0027)    |
+| `pnpm run lint`, `pnpm run typecheck`                  | pass                                   |
+| The tab on a real tablet, ffmpeg stopping on a real PC | not run: needs a release on pc-spbe-01 |
+
+**3. Needed from you**
+
+- [ ] After the release: open Developer > Perangkat > Rekaman, switch IN-1 off and on, watch `spbe-gate rekaman`.
+
+**4. Next**
+
+- A page to list and download recordings.
+
+## 2026-12-22 · deploy · `spbe-gate rekaman` for the plate cameras' recording (branch feat/cli-rekaman)
+
+**1. Result**
+
+- `deploy/pc-spbe/spbe-gate rekaman [status|mulai|berhenti]`: status shows whether `spbe-rekam` records, the 4 newest MP4s, the folder's size and free disk, the last log lines; `mulai`/`berhenti` enable or disable the unit (an update enables it again). It replaces the hand-made `~/bin/rekam-plat` on pc-spbe-01, which records IN-1 a second time when both run.
+- `deploy/pc-spbe/cek.sh`: the "rekaman" line says `maks 100G` (PR #142 raised the cap but missed this text).
+- Docs: this entry; `deploy/pc-spbe/README.md` (command table).
+
+**2. Tests**
+
+| Check                                                               | Result                                                                      |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `pytest tests/test_spbe_gate_cli.py` (edge)                         | pass: 10                                                                    |
+| `spbe-gate rekaman status` on pc-spbe-01 (script sent on SSH stdin) | "tidak merekam", no files, 208G free: right, `spbe-rekam` not installed yet |
+| `mulai` / `berhenti` on a PC                                        | not run: needs a release with `spbe-rekam`                                  |
+
+**3. Needed from you**
+
+- [ ] After the release on pc-spbe-01: `spbe-gate rekaman`, then remove `~/bin/rekam-plat` and its lines in `~/bin/shortcut`.
+
+**4. Next**
+
+- A Developer page to list and download recordings.
 
 ## 2026-12-22 · edge · the plate camera's picture kept awake, the stream when it fails (branch fix/anpr-foto-siaga)
 
@@ -128,6 +179,64 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Point and zoom the IN-1 camera at the stopped truck's bumper (the recording shows a wide CCTV view).
+
+## 2026-12-21 · edge · The ANPR cameras record continuously, at most 100 GB, oldest deleted
+
+**1. Result**
+
+- `edge/spbe_edge/recording.py`: ffmpeg per camera on the Kamera ANPR page copies its stream (video only, no re-encode) into 10-minute fragmented MP4s in the recording folder, one folder per camera code, named by their UTC start. Every 30 s the oldest files go while the folder holds over `max_gb` (100; 50 on Vicki's branch, raised 2026-12-22: pc-spbe-01's disk is 233 GB with 208 GB free) or the disk has under `min_free_gb` (10) left. A camera changed on the page restarts its ffmpeg; a stopped one starts again after 10 s.
+- Its own service, `spbe-rekam` (`deploy/pc-spbe/spbe-rekam.service`, `python -m spbe_edge.recording`), not part of the edge: an edge restart no longer cuts the recording. It reads the same edge.env (config, database, key for the camera passwords), runs at low CPU priority, and `spbe-gate` (status, restart, log rekam) and `cek` (line "rekaman") know it. An update restarts it on the new release; a rollback to a release without it turns it off.
+- recording stream: `main` (channel 101, the default for now) or `sub` (102); `AnprCameras.stream_urls` gives either, whatever channel the plate read uses.
+- The camera password never reaches ffmpeg's command line (`ps`): ffmpeg reads the URL from a 0600 ffconcat file, deleted when ffmpeg stops; ffmpeg's errors are logged with the password masked.
+- `deploy/pc-spbe/install.sh`: SPBE_RECORDING__DIR (/var/lib/spbe-gate/data/rekaman) in edge.env, also added on an update from the cloud when missing.
+- Docs: this entry; `docs/SPEC-EDGE.md` §1, `docs/SPEC-DATA.md` Retensi, `deploy/pc-spbe/README.md`, `edge/config.example.yaml`.
+
+**2. Tests**
+
+| Check                                                              | Result                                                                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `pytest tests/test_recording.py tests/test_anpr_cameras.py` (edge) | pass: 13                                                                                  |
+| `pytest --continue-on-collection-errors` (edge, Windows)           | 636 pass; 2 fail and 22 collection errors, all Windows-only (`fcntl`, CRLF into bash)     |
+| `ruff check`, `ruff format --check`, `mypy --strict` (new files)   | pass                                                                                      |
+| ffmpeg against a real or MediaMTX RTSP stream                      | not run: no ffmpeg on this laptop; the ffconcat `option rtsp_transport` trick is untested |
+
+**3. Needed from you**
+
+- [ ] On a PC SPBE: check `/var/lib/spbe-gate/data/rekaman/<kode>/` fills with playable MP4s, and the disk size (100 GB + 10 GB free).
+
+**4. Next**
+
+- A setting on the web (Setelan Gate) to switch main and sub stream.
+- A page to list and download recordings.
+- At IN-1's 4096 kbps main stream two cameras write about 88 GB a day, so 100 GB keeps about one day; the sub stream or a larger cap keeps longer.
+
+## 2026-12-21 · edge · The plate's frame no longer hides the number row; the vote keeps the series letters (branch fix/anpr-row-height)
+
+**1. Result**
+
+- `edge/spbe_edge/vision/anpr/number_row.py` took the tallest character-shaped blob as the row's height; the side of a white or yellow plate's frame is taller than the letters and passed as one, so every letter was dropped and nothing was read. The row's height is now the one most blobs share.
+- Measured on 300 synthetic gate frames (the gate truck with its plate replaced by random plates, white, yellow and black, with blur, noise, light and distance varied; local only): 30% read right before, 63% after (white 21% to 60%, yellow 19% to 59%, black 76% to 82%). The real truck still reads 6/6; on 50 Commons photos 6 more plates read right and 3 more misread.
+- Vote (`edge/spbe_edge/vision/anpr/pipeline.py`): the most frequent whole string won, so on a phone video of the same truck driving in, "D 8783" (plate half in the picture) outvoted every longer read. Now region and number win by count, then the series letters grow one at a time while 2 frames agree (`SUFFIX_VOTES`): that video now votes "D 8783 FH" (the W is too small there to read; 1080p frames read D 8783 FW).
+- Tried and dropped: cutting the row tight at the letters and padding it with the plate's colour. On 1000 synthetic frames it read fewer plates (new font 203 to 150 of 700: the cut fell inside blurred end letters), and on the real case it was meant for (N 9951 UI, plate 28 px tall in a compressed video) the "U" and "I" are 1 px slivers, so the end of the row is set by the bumper whatever the cut.
+- Docs: this entry; `docs/SPEC-EDGE.md` §5 (the vote rule).
+
+**2. Tests**
+
+| Check                                                                                     | Result                                                  |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `pytest` ANPR tests (number_row, pipeline, models, plate_capture, api_anpr, anpr_cameras) | pass: 44; the new frame-edge test fails without the fix |
+| `pytest` ANPR, plate and lane tests (13 files, after the vote change)                     | pass: 290; the 2 new vote tests fail on the old vote    |
+| `ruff check .`, `ruff format --check .` (edge)                                            | pass                                                    |
+| `mypy .` (edge)                                                                           | 3 Windows-only errors, none in the changed files        |
+| Full `pytest -q` (edge)                                                                   | not run: CI runs it on Linux                            |
+
+**3. Needed from you**
+
+- [ ] Pass more real vehicles on the gate camera, day and night.
+
+**4. Next**
+
+- The commonest error left is a dropped last letter ("F 1966 N" for F 1966 NH); a trained recognizer (`tools/anpr/TRAINING.md`).
 
 ## 2026-12-21 · edge · Claude plate fallback retries on a fresh frame (branch feat/anpr-claude-retry)
 

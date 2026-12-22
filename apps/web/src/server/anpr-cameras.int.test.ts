@@ -5,6 +5,7 @@ import {
   createCamera,
   deleteCamera,
   setCameraPassword,
+  setCameraRecording,
   updateCamera,
 } from "./anpr-cameras";
 import { db } from "./db";
@@ -98,6 +99,38 @@ describe("Kamera ANPR (anpr_cameras)", () => {
     expect(down).toEqual([502, "PROCESS_DOWN"]);
     expect(audits.rows.map((r) => r.detail)).toEqual([{ code: saved.code }]);
     expect(await refusal(setCameraPassword(db(), dev.id, pw))).toEqual([
+      404,
+      "ANPR_CAMERA_NOT_FOUND",
+    ]);
+  });
+
+  it("switches a camera's recording off and on, audited, and refuses a deleted camera", async () => {
+    const dev = await newStaff("DEVELOPER", "246810");
+    const saved = await createCamera(db(), dev.id, camera(`Rec ${unique()}`, await lane("IN-1")));
+    const stored = async () =>
+      (
+        await db().query<{ recording: boolean }>(
+          "SELECT recording FROM anpr_cameras WHERE id = $1",
+          [saved.id],
+        )
+      ).rows[0]?.recording;
+
+    const before = await stored();
+    await setCameraRecording(db(), dev.id, saved.id, false);
+    const off = await stored();
+    await setCameraRecording(db(), dev.id, saved.id, true);
+    const audits = await db().query<{ detail: object }>(
+      "SELECT detail FROM audit_akses WHERE action = 'ANPR_CAMERA_RECORDING' AND \"by\" = $1 ORDER BY id",
+      [dev.id],
+    );
+    await deleteCamera(db(), dev.id, saved.id);
+
+    expect([before, off, await stored()]).toEqual([true, false, true]);
+    expect(audits.rows.map((r) => r.detail)).toEqual([
+      { code: saved.code, recording: false },
+      { code: saved.code, recording: true },
+    ]);
+    expect(await refusal(setCameraRecording(db(), dev.id, saved.id, false))).toEqual([
       404,
       "ANPR_CAMERA_NOT_FOUND",
     ]);

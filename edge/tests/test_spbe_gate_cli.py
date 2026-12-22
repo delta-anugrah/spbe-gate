@@ -21,7 +21,8 @@ def _cli(*args: str) -> subprocess.CompletedProcess[str]:
 def test_no_argument_shows_every_command() -> None:
     out = _cli()
     assert out.returncode == 0
-    for cmd in "cek status restart log sertifikat ip cari-kamera palang versi update".split():
+    cmds = "cek status restart log sertifikat ip cari-kamera palang versi update rekaman"
+    for cmd in cmds.split():
         assert f"  {cmd}" in out.stdout
 
 
@@ -35,6 +36,7 @@ def test_no_argument_shows_every_command() -> None:
         (["palang", "IN-1", "atas"], 2),
         (["update"], 2),
         (["update", "/tidak/ada.run"], 1),
+        (["rekaman", "hapus"], 2),
     ],
 )
 def test_refused(args: list[str], code: int) -> None:

@@ -14,14 +14,14 @@ nginx takes the gate secret as `X-BPT-Gerbang-Perangkat`), with its client certi
 `unloading_params`, `qc_samplings` and `crews` stay on the PC (their unsent rows were marked sent by 0004). Deploy
 order: the bpt cloud v0.0.34 first, then 0004 on a PC (an older cloud refuses `driver_name` with `field-asing`).
 
-**Since migration 0027 (2026-12-22, bpt spec `2026-12-22-daftar-tablet-design`, contract C3): six kinds.** `crews`
+**Since migration 0028 (2026-12-22, bpt spec `2026-12-22-daftar-tablet-design`, contract C3): six kinds.** `crews`
 reach the outbox again as jenis `awak` (create, edit, deactivate), with the cleaned `name` (the `driver_name` rule)
-and never `license_no` or a face. Rows stored before 0027 are not queued until they change (or a resend). Deploy order:
-the bpt cloud that accepts `awak` again first, then 0027 on a PC.
+and never `license_no` or a face. Rows stored before 0028 are not queued until they change (or a resend). Deploy order:
+the bpt cloud that accepts `awak` again first, then 0028 on a PC.
 
 ## What spbe-gate must do (Task 4.1)
 
-- Every write to `visits`, `overrides`, `vehicles`, `companies`, `documents`, `crews` (0027) adds one `outbox` row **in the same SQL
+- Every write to `visits`, `overrides`, `vehicles`, `companies`, `documents`, `crews` (0028) adds one `outbox` row **in the same SQL
   transaction** (web and edge alike; before 0004 also `transactions`, `unloading_params`, `qc_samplings`, `crews`): `kind` = the table
   name, `payload` = the row as the schema's `data` for its jenis: excluded keys left out, display fields added,
   decimals (`Numeric`) as JSON strings, uuids lowercase, timestamps ISO 8601 with zone, dates `YYYY-MM-DD`.
@@ -34,7 +34,7 @@ the bpt cloud that accepts `awak` again first, then 0027 on a PC.
 - Never in a payload: `face_templates`/`embedding_enc`, `frame_ref`, `photo_ref(s)`, `signature_ref`, a crew's
   `license_no`, QC `agent_rep_name`, `pin_hash`, `notes` (the cloud answers `field-asing`).
   A crew's name goes only cut to 100 characters with `<`, `>` and control characters removed, null when nothing is
-  left: a visit's `driver_name` (0004) and, since 0027, the `awak` row's own `name`.
+  left: a visit's `driver_name` (0004) and, since 0028, the `awak` row's own `name`.
 - Hand-off (the agent never touches PostgreSQL): spbe-edge serves a loopback-only HTTP hand-off on
   `127.0.0.1:8471`, outside the web's /api proxy, `Authorization: Bearer <64 hex>` from a token file (0600, path
   configurable). `GET /v1/outbox/events?limit=1..500` -> `{"events": [{"event_id", "seq", "kind", "payload"}]}`:
@@ -42,12 +42,12 @@ the bpt cloud that accepts `awak` again first, then 0027 on a PC.
   contract `jenis`, table below), `payload` = contract `data`. An unsent row of another kind is refused when written (CHECK `ck_outbox_unsent_kind`, migration 0008); one that is still there makes `ambil` answer 503
   `OUTBOX_KIND`. `POST /v1/outbox/acks {"event_ids": [...]}` (1..500) -> `{"acknowledged": n}`, sets `sent_at = now()`
   (= handed over), idempotent. `POST /v1/outbox/resends` (no body) runs `outbox_isi_awal()` and answers
-  201 `{"queued": n}`: every row of the six tables (five before 0027) enqueued again with new event_ids; the agent calls it once per new
+  201 `{"queued": n}`: every row of the six tables (five before 0028) enqueued again with new event_ids; the agent calls it once per new
   PC identity (re-activation, a replaced PC, another SPBE code), since the cloud never saw what the old identity sent.
   The cloud answers a row it already holds `baru` again (a higher `seq`, same `updated_at`), counted in its daily cap. Errors 401, 422, 503 (a token file that is missing, open to group/other or not 64 hex
   is 503 `OUTBOX_TOKEN_FILE`; a wrong bearer 401 `OUTBOX_TOKEN`; English names since 2026-12-01, serah ambil, tandai and ulang before). `attempts`, `gate_events`, `checklists` are no longer enqueued. Never a seq cursor or
   range: a bigserial is taken at insert and committed later.
-- One-off fill of existing rows (`outbox_isi_awal()`), in order: `companies`, `vehicles`, `crews` (since 0027),
+- One-off fill of existing rows (`outbox_isi_awal()`), in order: `companies`, `vehicles`, `crews` (since 0028),
   `documents`, `visits`, `overrides`.
 - Gate photos (migration 0026, `edge/spbe_edge/foto_gate.py`; bpt spec 2026-12-21-spbe-foto-gate-twin): one gate
   CCTV frame per pass, WebP at most 960 px wide (never enlarged), kept in `gate_photos` and a file until acked; never in the outbox and never

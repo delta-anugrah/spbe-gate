@@ -465,7 +465,7 @@ AKTIF="$(curl -fsS --max-time 5 -H "@$SEMENTARA/loket.h" "$LOKET" 2>/dev/null \
 echo
 echo "=============================================="
 echo "PC SPBE terpasang."
-for s in agen-lokasi spbe-edge spbe-web spbe-tls; do
+for s in agen-lokasi spbe-edge spbe-web spbe-tls spbe-rekam; do
   printf '  %-12s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
 done
 echo "  Aktivasi PC  $AKTIF"

@@ -29,7 +29,7 @@ from spbe_edge.db import models as m
 from spbe_edge.sync import inbox_master
 from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
 
-# Edge table names (agent maps them to jenis); five since 0004, crews (awak) again since 0027.
+# Edge table names (agent maps them to jenis); five since 0004, crews (awak) again since 0028.
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents", "crews"})
 MAX_BATCH = 500
 MAX_PHOTOS = 50  # a page of gate photos; agen-lokasi posts each one on its own

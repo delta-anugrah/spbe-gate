@@ -239,9 +239,9 @@ GATE_SWITCHES = (
 # SOP-OPS-002 gate flow (migration 0016), all off until a Developer switches them on
 SOP_SWITCHES = ("manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud")
 FACILITY_READY = "facility_ready"  # the Manager's facility switch: a gate_settings row, not a check
-# lane IN on the tag alone shows the tag's plate (migration 0027); off by default, not in full_flow
+# lane IN on the tag alone shows the tag's plate (migration 0028); off by default, not in full_flow
 PLATE_FROM_RFID = "plate_from_rfid"
-# the cloud's "Daftar dari tablet" for this SPBE, stored by the master inbox (0027): read-only here
+# the cloud's "Daftar dari tablet" for this SPBE, stored by the master inbox (0028): read-only here
 TABLET_REGISTER = "tablet_register"
 AUDIO_OUTPUTS = ("tablet", "gate", "both")
 VOICE_SPEEDS = (75, 85, 100)  # percent, the tablet's clip playback speed (migration 0023)
@@ -353,6 +353,7 @@ class AnprCamera(Entity):
     password_enc: Mapped[bytes | None]  # devices/secrets.py, the row id as AAD
     channel: Mapped[int] = mapped_column(server_default=text("101"))
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    recording: Mapped[bool] = mapped_column(server_default=text("true"))  # migration 0027
     updated_by: Mapped[uuid.UUID | None]
 
 

@@ -33,6 +33,26 @@ async def test_tie_goes_to_the_most_confident_reading() -> None:
     assert r is not None and (r.plate, r.conf, r.votes) == ("B 2 A", 0.9, 1)
 
 
+async def test_frames_cut_short_back_the_longer_read() -> None:
+    # the plate drives into the picture: the first frames miss the series letters
+    reads = [("D 8783", 0.97), ("D 8783", 0.95), ("D 8783 F", 0.9), ("D 8783 FW", 0.9)]
+    ocr = FakeOcr([*reads, ("D 8783 FW", 0.85)])
+
+    r = await read_plate(frames(5), FakeDetector(PLATE_BOX), ocr, CFG)
+
+    assert r is not None and (r.plate, r.votes, r.conf) == ("D 8783 FW", 5, 0.9)
+
+
+async def test_a_letter_one_frame_adds_is_left_out() -> None:
+    reads = [("D 8783 FW", 0.9), ("D 8783 FWX", 0.99), ("D 8783 FW", 0.9), ("D 8783 FH", 0.9)]
+    cfg = CFG.model_copy(update={"vote_frames": 5})
+    ocr = FakeOcr([*reads, ("D 8783 W", 0.9)])  # "W" alone is no start of "FW": no vote for it
+
+    r = await read_plate(frames(5), FakeDetector(PLATE_BOX), ocr, cfg)
+
+    assert r is not None and (r.plate, r.votes) == ("D 8783 FW", 3)
+
+
 async def test_low_confidence_text_and_words_do_not_vote() -> None:
     reads = [("B 9124 KXA", 0.55), ("SOLAR", 0.99), ("B 9123 KXA", 0.95), ("TOTAL", 0.9)]
     ocr = FakeOcr([*reads, ("B 9124 KXA", 0.4)])

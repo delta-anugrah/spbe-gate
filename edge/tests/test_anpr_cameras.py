@@ -61,6 +61,25 @@ async def test_a_lane_with_a_camera_uses_it_the_others_keep_the_config(
     assert cams.for_lane(LANE_OUT) == LANE_OUT.anpr_camera
     [status] = cams.status()
     assert (status.code, status.lane, status.has_password) == ("ANPR-001", "IN-1", True)
+    assert cams.stream_urls(102) == {
+        "ANPR-001": "rtsp://admin:rahasia%401@192.168.1.64:554/Streaming/Channels/102"
+    }  # the recording's stream, whatever channel the plate read uses
+
+
+async def test_a_camera_switched_off_for_recording_still_reads_plates(
+    db: Sessions, face_key: bytes
+) -> None:
+    row = await add_camera(db, face_key)
+    async with db() as s:
+        assert await s.scalar(select(m.AnprCamera.recording)) is True  # the column's default
+        await s.execute(update(m.AnprCamera).where(m.AnprCamera.id == row).values(recording=False))
+        await s.commit()
+    cams = AnprCameras(db, face_key, _registry())
+
+    await cams.reload()
+
+    assert cams.stream_urls(101) == {}
+    assert cams.for_lane(LANE_IN).url.startswith("rtsp://admin:rahasia%401@192.168.1.64")
 
 
 async def test_a_changed_or_removed_camera_closes_the_old_stream(

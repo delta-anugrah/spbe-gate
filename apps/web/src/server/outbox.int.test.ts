@@ -136,7 +136,7 @@ describe("one outbox row per web write", () => {
     expect(await outboxOf(qcRows[0]?.id ?? "")).toEqual([]);
   });
 
-  // migration 0027 (daftar tablet): a crew goes up by name, its licence and face never
+  // migration 0028 (daftar tablet): a crew goes up by name, its licence and face never
   it("crews: go up as awak, a licence change carries no licence", async () => {
     const id = await newCrew();
     await setLicense(db(), id, { license_no: "1234567890123", license_valid_until: "2030-01-01" });

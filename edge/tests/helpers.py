@@ -14,7 +14,7 @@ from spbe_edge.config import AnprConfig, FaceConfig
 from spbe_edge.vision.face.base import Embedding, FaceBox, FaceEngine, Image
 
 SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "spbe-kirim-v1.json").read_text())
-# outbox kind -> jenis, the site agent's map (five since 0004, crews again since 0027)
+# outbox kind -> jenis, the site agent's map (five since 0004, crews again since 0028)
 JENIS = {
     "visits": "visit",
     "overrides": "override",

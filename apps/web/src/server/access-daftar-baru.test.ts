@@ -5,7 +5,7 @@ import { allowed, heldGrants } from "./access";
 import type { Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
-// migration 0027 gives GATE_KEEPER daftar-baru at EDIT; heldGrants drops it while tablet_register is off
+// migration 0028 gives GATE_KEEPER daftar-baru at EDIT; heldGrants drops it while tablet_register is off
 const KEEPER: Grants = { gate: "EDIT", "gate-langsung": "EDIT", "daftar-baru": "EDIT" };
 
 describe("Daftar Baru (the cloud's tablet_register)", () => {
