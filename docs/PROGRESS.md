@@ -36,16 +36,17 @@ Newest first. Every entry follows this format:
 - Every barrier lowering goes through LaneIo.close (`edge/spbe_edge/devices/io.py`): automatic `LEFT`, Perangkat > Palang Turun and Palang Darurat Turun are refused 409 `LOOP_OCCUPIED` / `LOOP_UNREADABLE` / `PORTAL_BUSY`; only the bench tool `io_check --close` pulses `close_coils` outside it, after its own loop check (skipped with `--force`).
 - Palang Darurat: a red button in the Gate page header for whoever holds action `barrier_emergency` (features gate, gate-langsung, gate-keluar-saja; migration 0031 grants GATE_KEEPER on gate and gate-langsung). Reason required, Naik/Turun per barrier at any time; an emergency raise holds the portal (automatic `LEFT` skipped) until Turun, "Selesai darurat" (`end_hold`) or an edge restart.
 - POST /api/io/barriers/{lane}/emergency; GET /api/io/barriers adds `emergency {held, since}`; a Perangkat raise does not hold the portal (`claim=False`); each manual press writes a `gate_events` BARRIER row.
-- Security-review fixes: a hand close on a portal with a lane without a loop needs `confirm_no_loop` (else 409 `NO_LOOP_CONFIRM`); emergency without X-Staff-Id is 422 `NO_STAFF`; `reason` is stripped before its checks; GET adds `holdable` (only with `close_coils`, else an emergency raise sets no hold); the hold ends only once every barrier of the portal is down; one asyncio lock per portal around check and pulse; the shared-portal check reads the other lane's loop afresh; a refused hand close keeps the lane's claim; `io_check --close` reads the portal's loops first unless `--force`; web: proxy refuses dot segments.
-- Docs: STATUS, SPEC-EDGE, SPEC-DATA, FLOW-GATE, the design doc, deploy/pc-spbe/README, setup-pc-spbe skill, TODO (T-98).
+- Security-review fixes: a hand close on a portal with a lane without a loop needs `confirm_no_loop` (else 409 `NO_LOOP_CONFIRM`); emergency without X-Staff-Id is 422 `NO_STAFF`; `reason` is stripped before its checks; GET adds `holdable` (only with `close_coils`, else an emergency raise sets no hold); the hold ends only once every barrier of the portal is down; one asyncio lock per portal around check and pulse; the shared-portal check reads the other lane's loop afresh; a refused hand close keeps the lane's claim; `io_check --close` reads the portal's loops first unless `--force`; web: the proxy and the /api forwarder refuse segments that move the path (%2e%2e, %2f, %5c, %00, bad encoding; `apps/web/src/server/edge-path.ts`).
+- Web: the Logbook lists every press (done or refused, Palang Darurat and Perangkat) in its own table "Tombol palang manual" with reason and staff name; an unsafe Lainnya reason is refused before sending; a Turun on a portal where any lane has no loop asks the second confirmation on the gate and on Perangkat; a portal without lowering relays says it cannot be held; the e2e fake agent answers `holdable` true.
+- Docs: STATUS, SPEC-EDGE, SPEC-DATA, FLOW-GATE, DEVELOPMENT, CLAUDE.md, the design doc, deploy/pc-spbe/README, setup-pc-spbe skill, TODO (T-97, T-98).
 
 **2. Tests**
 
-| Check            | Result                                                                      |
-| ---------------- | --------------------------------------------------------------------------- |
-| `make test-edge` | pass: 1017 passed, 11 skipped                                               |
-| `make check`     | web half pass, except the known `packages/core/src/http/ssrf.test.ts`       |
-| `make e2e`       | 61 pass, 2 fail in `e2e/swipe.spec.ts` (unrelated, not yet verified on dev) |
+| Check            | Result |
+| ---------------- | ------ |
+| `make test-edge` | see PR |
+| `make check`     | see PR |
+| `make e2e`       | see PR |
 
 **3. Needed from you**
 

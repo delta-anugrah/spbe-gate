@@ -48,14 +48,22 @@ Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
 
 ## Rule 2: Palang Darurat (gate keeper)
 
-- Where: the gate page (/gate-langsung, and /gate while the live gate is off), a red button
-  "Palang Darurat" always visible in the page header, whatever state the lanes are in.
+- Where: the gate page (/gate-langsung, and /gate while the live gate is off; also Gate Keluar Saja,
+  which is Developer only), a red button "Palang Darurat" always visible in the page header,
+  whatever state the lanes are in.
 - What: a dialog per portal (a shared IN-1/OUT-1 portal is one row, "Gate 1 (masuk & keluar)", as
   Perangkat names it): Palang 1 / Palang 2 / Keduanya, each Naik / Turun. A one-barrier portal shows
-  Naik / Turun only. A Turun without its lowering relay is greyed out, as on Perangkat.
+  Naik / Turun only. A Turun without its lowering relay is greyed out, as on Perangkat. A portal
+  that cannot be held (`holdable` false) says so in the dialog: "Palang ini menutup sendiri, mode
+  darurat tidak bisa menahannya."
 - Reason, required before any button works: Evakuasi / kebakaran; Kendaraan darurat (damkar,
   ambulans); Sistem / alat error; Lainnya (typed, `REASON_MIN`..500 characters, `aman()` text).
+  The web checks the same character rule and the 500 cap before sending (emergencySchema in
+  `apps/web/src/lib/barrier.ts`; an unsafe Lainnya is said under the field).
 - One confirmation, then the pulse. Turun answers the refusals of Rule 1 as a warning in the dialog.
+  Whenever any lane of the portal has no loop (withoutLoop in `apps/web/src/lib/emergency.ts`, also
+  on Perangkat), the web asks the second confirmation before a Turun and sends `confirm_no_loop`;
+  the edge's 409 `NO_LOOP_CONFIRM` is the backstop.
 - Emergency hold: a Palang Darurat Naik puts the portal on hold. While held, the orchestrator's
   automatic close (`LEFT`) is skipped (logged), so an evacuation keeps the barrier up after a truck
   passes. The skip is judged in close(auto=True) under the portal lock, which the emergency raise
@@ -68,12 +76,17 @@ Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
   edge restart ends it, but a raised barrier then stays up until a Turun (the orchestrator closes
   only after a pass).
 - Who: a new action `barrier_emergency` on the gate feature in `apps/web/src/lib/features.ts`,
-  given to GATE_KEEPER by default; Developer holds every action already. The web proxy sets
+  given to GATE_KEEPER by migration 0031 (`edge/migrations/versions/0031_barrier_emergency.py`); Developer holds every action already. The web proxy sets
   `X-Staff-Id` as for overrides.
 - Record: every press (done or refused) writes a `gate_events` row, type `BARRIER`, `attempt_id`
   and `visit_id` NULL (or the lane's current visit if any), payload
   `{"source": "EMERGENCY" | "PERANGKAT", "action": "open" | "close" | "end_hold", "which", "reason",
-"result": "done" | <refusal code>, "staff_id"}`, and a `log.warning` line. The logbook shows it.
+"result": "done" | <refusal code>, "staff_id"}`, and a `log.warning` line. The logbook lists it in
+  its own table "Tombol palang manual" (GET /api/logbook → `presses`).
+- Web proxy: the proxy and the /api forwarder judge one decoded path
+  (`apps/web/src/server/edge-path.ts`); a segment that moves the path (`.`, `..`, or holding `/`, `\`
+  or NUL once decoded, or badly encoded) answers 404, so a lanes path can never reach the emergency
+  route or another edge path.
 
 ## Edge API
 
@@ -102,4 +115,7 @@ Owner: Abel. Branch feat/palang-darurat from `dev`, one PR to `dev`.
   `gate_events` row per press. `make test-edge`.
 - Web: access (`barrier_emergency` action: gate keeper yes, a role without it no), the proxy route,
   the dialog (reason required, refusal message shown, greyed buttons); an e2e spec on the gate page
-  through `e2e/fake-agent.ts`. `make check`, `make e2e`.
+  through `e2e/fake-agent.ts`. `make check`, `make e2e`. Also `apps/web/src/server/edge-path.test.ts`,
+  `apps/web/src/app/logbook/_parts/press.test.ts`, `apps/web/src/lib/emergency.test.ts`,
+  `apps/web/src/server/access-emergency.test.ts`, `apps/web/src/server/logbook.int.test.ts` and
+  `e2e/logbook.spec.ts`.
