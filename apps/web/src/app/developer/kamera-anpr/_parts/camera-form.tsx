@@ -6,7 +6,9 @@ import { useState } from "react";
 import { DeviceFormDialog, EnabledCheck, HostPort } from "@/components/device-form";
 import { Select, TextInput } from "@/components/inputs";
 import {
+  ANPR_BRANDS,
   ANPR_CHANNELS,
+  type AnprBrand,
   type AnprCamera,
   anprCameras,
   type AnprChannel,
@@ -32,6 +34,7 @@ const formOf = (c: AnprCamera | null, lanes: Lanes): CameraForm =>
         port: DEFAULT_PORT,
         username: "admin",
         channel: ANPR_CHANNELS[0],
+        brand: ANPR_BRANDS[0],
         enabled: true,
         password: "",
       };
@@ -49,6 +52,25 @@ function ChannelSelect({ form, set }: { form: CameraForm; set: Set }) {
       {ANPR_CHANNELS.map((c) => (
         <option key={c} value={c}>
           {t(`channels.${c}`)}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** The camera's maker: the edge builds its RTSP and picture address from it. */
+function BrandSelect({ form, set }: { form: CameraForm; set: Set }) {
+  const t = useTranslations("anprCameras");
+  return (
+    <Select
+      name="brand"
+      aria-label={t("brand")}
+      value={form.brand}
+      onValue={(v) => set({ brand: v as AnprBrand })}
+    >
+      {ANPR_BRANDS.map((b) => (
+        <option key={b} value={b}>
+          {t(`brands.${b}`)}
         </option>
       ))}
     </Select>
@@ -80,6 +102,7 @@ function WhereFields({ form, set, lanes }: { form: CameraForm; set: Set; lanes: 
           </option>
         ))}
       </Select>
+      <BrandSelect form={form} set={set} />
       <HostPort labels={{ host: t("host"), port: t("port") }} value={form} set={set} />
       <ChannelSelect form={form} set={set} />
     </>

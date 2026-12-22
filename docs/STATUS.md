@@ -147,7 +147,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   cloud), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
   **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22
   dan bpt v0.0.112.
-- **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision RTSP, stream 101
+- **Kamera ANPR** (menu Developer > Perangkat, tab Kamera ANPR, fitur `kamera-anpr`): CCTV plat tiap lajur (Hikvision atau Dahua, RTSP; merek dipilih di form, stream 101
   atau 102) diatur di halaman web; satu kamera per lajur, lajur tanpa kamera tetap memakai config. Baca plat memakai foto
   diam ISAPI resolusi penuh (port HTTP 80, login yang sama) untuk kamera yang punya password, cadangan stream RTSP bila foto
   gagal; tampilan langsung dan frame bukti tetap stream. Password

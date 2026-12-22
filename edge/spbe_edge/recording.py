@@ -1,7 +1,7 @@
-"""Continuous recording of the lanes' ANPR cameras (Hikvision, the Kamera ANPR page): ffmpeg copies
-each camera's stream, video only and not re-encoded, into fragmented MP4 files of segment_s in
-recording.dir/<camera code>/, named by their start in UTC. The oldest files go once the folder holds
-more than max_gb. No dir: nothing recorded.
+"""Continuous recording of the lanes' ANPR cameras (Hikvision or Dahua, the Kamera ANPR page):
+ffmpeg copies each camera's stream, video only and not re-encoded, into fragmented MP4 files of
+segment_s in recording.dir/<camera code>/, named by their start in UTC. The oldest files go once
+the folder holds more than max_gb. No dir: nothing recorded.
 
 Its own service on a PC SPBE (`python -m spbe_edge.recording`, unit spbe-rekam), so a restart of the
 edge does not cut the recording; it reads the edge's config and env for the cameras and key."""
@@ -27,7 +27,7 @@ from spbe_edge.vision.face.crypto import load_face_key
 
 log = logging.getLogger(__name__)
 
-CHANNEL = {"main": 101, "sub": 102}  # Hikvision's main and sub stream
+CHANNEL = {"main": 101, "sub": 102}  # main and sub stream, as anpr_cameras.channel stores them
 CHECK_S = 30.0  # how often the camera list and the folder's size are looked at
 RETRY_S = 10.0  # a stopped ffmpeg is started again after this
 GB = 1_000_000_000
@@ -47,7 +47,7 @@ def command(script: Path, out: Path, segment_s: int) -> list[str]:
         "ffmpeg", "-nostdin", "-loglevel", "error",
         "-f", "concat", "-safe", "0", "-protocol_whitelist", "file,rtsp,rtp,tcp,udp",
         "-i", str(script),
-        "-map", "0:v", "-c", "copy",  # Hikvision audio (G.711) does not fit in MP4
+        "-map", "0:v", "-c", "copy",  # the cameras' audio (G.711) does not fit in MP4
         "-f", "segment", "-segment_time", str(segment_s), "-reset_timestamps", "1",
         "-segment_format", "mp4",
         # fragmented: a file cut short by a power loss still plays

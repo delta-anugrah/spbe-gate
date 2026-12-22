@@ -56,6 +56,55 @@ Newest first. Every entry follows this format:
 - T-97: send barrier events to the cloud.
 - T-98: field test on pc-spbe-01.
 
+## 2026-12-22 · edge · Plain log lines for a dark plate camera and a refused Claude call (branch fix/anpr-error-messages)
+
+**1. Result**
+
+- With the plate camera off (pc-spbe-01, 192.168.1.64, v0.1.28) each Claude try logged `failed: IndexError`; it now logs `the plate camera sent no picture` and Claude is not called.
+- A Claude call the API refuses logs `claude plate read failed: HTTP <code>` (401 key, 429 limit), never the body or the key.
+- Docs: docs/SPEC-EDGE.md, deploy/pc-spbe/README.md, this entry.
+
+**2. Tests**
+
+| Check                                                              | Result   |
+| ------------------------------------------------------------------ | -------- |
+| edge pytest `tests/test_anpr_service.py tests/test_anpr_claude.py` | pass: 28 |
+| ruff, ruff format, mypy --strict on vision and the two test files  | pass     |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Bring the plate camera at 192.168.1.64 back (power, cable or IP).
+
+## 2026-12-22 · edge, web · Dahua plate cameras next to Hikvision (branch feat/anpr-dahua)
+
+**1. Result**
+
+- New column `brand` on anpr_cameras (`hikvision` | `dahua`, default hikvision, migration 0030); the Kamera ANPR form picks it (Merek) and the list shows it.
+- The edge builds each brand's addresses: Dahua RTSP cam/realmonitor (subtype 0 or 1), picture cgi-bin snapshot.cgi (`edge/spbe_edge/devices/anpr_cameras.py`, `edge/spbe_edge/devices/snapshot.py`); the recording follows. `channel` keeps 101 main / 102 sub for both brands.
+- Tried on the site's Dahua IPC-HFW1431S1 (192.168.1.108): main 2560x1440 and sub 704x576 over RTSP/TCP, picture 2560x1440 in 0.3 s.
+- Docs: docs/SPEC-DATA.md, docs/SPEC-EDGE.md, docs/STATUS.md, docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check                                                                                      | Result                       |
+| ------------------------------------------------------------------------------------------ | ---------------------------- |
+| edge pytest `-k "anpr or plate or camera or snapshot or recording or migration or lane"`   | pass: 458, 3 skipped         |
+| `vitest` anpr-cameras (unit) and `apps/web/src/server/anpr-cameras.int.test.ts` (Postgres) | pass: 6 and 6                |
+| ruff, mypy, tsc, eslint, prettier, check-doc-links, check-docs-impact                      | pass                         |
+| a truck's plate read through the Dahua at the gate                                         | not tested: no truck in view |
+
+**3. Needed from you**
+
+- [ ] On Perangkat > Kamera ANPR: edit IN-1's camera, set Merek Dahua, IP 192.168.1.108, password again (it is cleared when the address changes), then draw the read area.
+
+**4. Next**
+
+- Set the Dahua for ANPR: shutter at most 1/500, OSD off, and check its fixed lens covers the plate large enough at the stop line.
+
 ## 2026-12-22 · edge, web · "Baca plat lagi" reads with Claude too; the tablet never names Claude (branch fix/plat-sumber-rahasia)
 
 **1. Result**

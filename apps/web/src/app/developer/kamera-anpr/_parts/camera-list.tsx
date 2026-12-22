@@ -50,7 +50,7 @@ function CameraRow({ c, live, busy, onEdit, onRemove }: CameraRowProps) {
       </td>
       <td>{c.lane_code}</td>
       <td>
-        {address(c)} · {t(`channels.${c.channel}`)}
+        {address(c)} · {t(`brands.${c.brand}`)} · {t(`channels.${c.channel}`)}
       </td>
       <td>
         <CameraState camera={c} live={live} />

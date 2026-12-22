@@ -23,6 +23,7 @@ const camera = (name: string, laneId: string) => ({
   port: 554,
   username: "admin",
   channel: 101 as const,
+  brand: "hikvision" as const,
   enabled: true,
 });
 
@@ -42,13 +43,15 @@ describe("Kamera ANPR (anpr_cameras)", () => {
     const moved = await updateCamera(db(), dev.id, saved.id, {
       ...camera(saved.name, laneOut),
       channel: 102,
+      brand: "dahua",
     });
     await deleteCamera(db(), dev.id, saved.id);
 
     expect(saved).toMatchObject({ lane_code: "IN-1", has_password: false });
     expect(saved.code).toMatch(/^ANPR-\d{3,}$/);
     expect(twice).toEqual([409, "LANE_HAS_CAMERA"]);
-    expect(moved).toMatchObject({ lane_code: "OUT-1", channel: 102 });
+    expect(saved).toMatchObject({ brand: "hikvision" });
+    expect(moved).toMatchObject({ lane_code: "OUT-1", channel: 102, brand: "dahua" });
     expect((await anprSetup(db())).cameras.map((c) => c.id)).not.toContain(saved.id);
     expect(await refusal(deleteCamera(db(), dev.id, saved.id))).toEqual([
       404,
