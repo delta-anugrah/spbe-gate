@@ -135,6 +135,10 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   posting to http://10.42.0.1:8039/api/devices/loop (not 8010 or the LAN address); a push with a wrong key shows red on
   Lalu lintas ESP32. A truck that just passed is ignored by the gate's readers for 60 s on purpose (`TAG_REST`);
   Batalkan kunjungan lifts it.
+- An RFID reader shows connected but a tap reads nothing (`curl -s http://127.0.0.1:8011/api/rfid/readers` lists no tag): the
+  edge reopens a link silent for 60 s by itself (`spbe-gate log edge`: `silent 60 s, reconnecting`). If taps still read
+  nothing after that, the reader is not sending: power-cycle it, check it is in TCP Server + Active mode;
+  `sudo systemctl restart spbe-edge` is the last resort.
 - Barrier stays up until the tablet's Selesai, and the OUT tablet says "Jalur masuk masih dipakai…": no loop is
   configured. Since the installer's "Relay WiFi ESP32" choice it is asked; on a PC installed before, edit
   /etc/spbe-gate/config.yaml by hand (relay numbers as the Palang tab's Nomor relay shows):

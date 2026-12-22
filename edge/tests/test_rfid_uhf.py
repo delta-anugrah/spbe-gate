@@ -71,3 +71,27 @@ async def test_a_reader_it_cannot_reach_is_an_error_not_a_crash() -> None:
 
     assert reader.connected is False and reader.error == "UNREACHABLE"  # a code, not the errno text
     pending.cancel()
+
+
+async def test_a_connection_that_stays_silent_is_opened_again() -> None:
+    sessions = 0
+
+    async def serve(_r: asyncio.StreamReader, w: asyncio.StreamWriter) -> None:
+        nonlocal sessions
+        sessions += 1
+        if sessions > 1:  # the first link stays up and mute, as on pc-spbe-01
+            w.write(REAL)
+            await w.drain()
+        await asyncio.sleep(1)
+        w.close()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    reader = UhfTcpReader("127.0.0.1", port, FakeClock(T0), retry_s=0.01, idle_s=0.1)
+
+    read = await asyncio.wait_for(anext(aiter(reader.reads())), 5)
+
+    assert read == TagRead(EPC, 1, -53, T0) and sessions == 2
+    assert (reader.connected, reader.error) == (True, None)  # a quiet reopen: no fault, no red lamp
+    await reader.stop()
+    server.close()
