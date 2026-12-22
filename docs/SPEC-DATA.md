@@ -112,6 +112,7 @@ terkirim ditandai terkirim, jadi tidak pernah keluar dari PC. `visits` membawa `
 ## Retensi
 
 - Foto bukti lintasan (plat, wajah) di folder `SPBE_EVIDENCE__DIR` (installer: data/frames): 90 hari (`SPBE_EVIDENCE__RETENTION_DAYS`); tanpa folder tidak disimpan. Foto CCTV gate (`gate_photos`, `SPBE_CCTV__FOTO_DIR`, installer: data/foto-gate): sampai agen-lokasi meng-ack-nya, lalu file dihapus (cloud yang menyimpan); paling lama 7 hari belum terkirim, paling banyak 5000 foto atau 500 MB. `gate_events`: 2 tahun di pusat, 90 hari di edge.
+- Rekaman kamera ANPR (`SPBE_RECORDING__DIR`, installer: data/rekaman, satu folder per kode kamera, file MP4 bernama waktu mulai UTC, 10 menit per file): file terlama dihapus begitu folder lewat 100 GB (`recording.max_gb`) atau sisa disk di bawah 10 GB; tidak dikirim ke cloud. Main stream 4096 kbps per kamera (IN-1, 2026-12-22) ≈ 44 GB sehari: 100 GB ≈ 2 hari untuk satu kamera, sekitar 1 hari untuk dua.
 - `face_templates`: hapus saat crew `status=INACTIVE` > 30 hari atau consent dicabut.
 
 ## Seed dev (`edge/tests/fixtures/seed_basic.yaml`)

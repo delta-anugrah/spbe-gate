@@ -49,6 +49,8 @@ class AnprCameras:
         self._by_lane: dict[str, tuple[str, CameraConfig, bool]] = {}  # code, camera, password
         # lane -> (login, pictures): kept while the login stays, so its HTTP client lives on
         self._snaps: dict[str, tuple[tuple[str, str, str], SnapshotSource]] = {}
+        # code -> host, port, username, password: the recording's streams
+        self._logins: dict[str, tuple[str, int, str, str | None]] = {}
         self.loaded = asyncio.Event()  # set by the first reload: for_lane follows the page now
 
     def for_lane(self, lane: LaneConfig) -> CameraConfig:
@@ -60,6 +62,10 @@ class AnprCameras:
         or no password to sign in with)."""
         found = self._snaps.get(lane.id)
         return found[1] if found else None
+
+    def stream_urls(self, channel: int) -> dict[str, str]:
+        """code -> the camera's stream on this channel, whatever channel the plate read uses."""
+        return {code: rtsp_url(*login, channel) for code, login in self._logins.items()}
 
     async def run(self) -> None:
         """reload() every RELOAD_S, then each picture camera kept awake (keep_warm), until
@@ -76,6 +82,7 @@ class AnprCameras:
         async with self._sessions() as s:
             rows = await anpr_setup(s)
         wanted = {lane: self._camera(cam) for lane, cam in rows}
+        self._logins = {c.code: (c.host, c.port, c.username, self._password(c)) for _, c in rows}
         await self._snapshots(rows)
         kept = {cfg.url for _, cfg, _ in wanted.values()}
         # swapped first: the plate read keeping a lane's camera open must not reopen a dropped one

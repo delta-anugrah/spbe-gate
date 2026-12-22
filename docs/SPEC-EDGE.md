@@ -96,6 +96,13 @@ preview: # preview MJPEG ke tablet (kamera wajah, plat); tiap preview terbuka ~f
   max_width: 1280
   quality: 85 # 30-95
 
+recording: # rekaman terus-menerus kamera ANPR (edge/spbe_edge/recording.py); layanan sendiri spbe-rekam, bukan proses edge
+  dir: null # installer: /var/lib/spbe-gate/data/rekaman; null = tidak merekam
+  stream: main # main = channel 101, sub = 102 (sub ~4x lebih hemat)
+  max_gb: 100 # lewat ini file terlama dihapus
+  min_free_gb: 10 # sisa disk di bawah ini: file terlama juga dihapus (ruang untuk Postgres)
+  segment_s: 600 # satu file MP4 per 10 menit
+
 evidence: # foto bukti per lintasan (T-66)
   dir: null # installer: /var/lib/spbe-gate/data/frames; null = tidak disimpan
   retention_days: 90
