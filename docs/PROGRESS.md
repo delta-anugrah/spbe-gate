@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-21 · edge · The ANPR cameras record continuously, at most 50 GB, oldest deleted
+
+**1. Result**
+
+- `edge/spbe_edge/recording.py`: ffmpeg per camera on the Kamera ANPR page copies its stream (video only, no re-encode) into 10-minute fragmented MP4s in the recording folder, one folder per camera code, named by their UTC start. Every 30 s the oldest files go while the folder holds over `max_gb` (50) or the disk has under `min_free_gb` (10) left. A camera changed on the page restarts its ffmpeg; a stopped one starts again after 10 s.
+- Its own service, `spbe-rekam` (`deploy/pc-spbe/spbe-rekam.service`, `python -m spbe_edge.recording`), not part of the edge: an edge restart no longer cuts the recording. It reads the same edge.env (config, database, key for the camera passwords), runs at low CPU priority, and `spbe-gate` (status, restart, log rekam) and `cek` (line "rekaman") know it. An update restarts it on the new release; a rollback to a release without it turns it off.
+- recording stream: `main` (channel 101, the default for now) or `sub` (102); `AnprCameras.stream_urls` gives either, whatever channel the plate read uses.
+- The camera password never reaches ffmpeg's command line (`ps`): ffmpeg reads the URL from a 0600 ffconcat file, deleted when ffmpeg stops; ffmpeg's errors are logged with the password masked.
+- `deploy/pc-spbe/install.sh`: SPBE_RECORDING__DIR (/var/lib/spbe-gate/data/rekaman) in edge.env, also added on an update from the cloud when missing.
+- Docs: this entry; `docs/SPEC-EDGE.md` §1, `docs/SPEC-DATA.md` Retensi, `deploy/pc-spbe/README.md`, `edge/config.example.yaml`.
+
+**2. Tests**
+
+| Check                                                              | Result                                                                                    |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `pytest tests/test_recording.py tests/test_anpr_cameras.py` (edge) | pass: 13                                                                                  |
+| `pytest --continue-on-collection-errors` (edge, Windows)           | 636 pass; 2 fail and 22 collection errors, all Windows-only (`fcntl`, CRLF into bash)     |
+| `ruff check`, `ruff format --check`, `mypy --strict` (new files)   | pass                                                                                      |
+| ffmpeg against a real or MediaMTX RTSP stream                      | not run: no ffmpeg on this laptop; the ffconcat `option rtsp_transport` trick is untested |
+
+**3. Needed from you**
+
+- [ ] On a PC SPBE: check `/var/lib/spbe-gate/data/rekaman/<kode>/` fills with playable MP4s, and the disk size (50 GB + 10 GB free).
+
+**4. Next**
+
+- A setting on the web (Setelan Gate) to switch main and sub stream.
+- A page to list and download recordings.
+
 ## 2026-12-21 · edge · Claude plate fallback retries on a fresh frame (branch feat/anpr-claude-retry)
 
 **1. Result**

@@ -61,6 +61,9 @@ async def test_a_lane_with_a_camera_uses_it_the_others_keep_the_config(
     assert cams.for_lane(LANE_OUT) == LANE_OUT.anpr_camera
     [status] = cams.status()
     assert (status.code, status.lane, status.has_password) == ("ANPR-001", "IN-1", True)
+    assert cams.stream_urls(102) == {
+        "ANPR-001": "rtsp://admin:rahasia%401@192.168.1.64:554/Streaming/Channels/102"
+    }  # the recording's stream, whatever channel the plate read uses
 
 
 async def test_a_changed_or_removed_camera_closes_the_old_stream(

@@ -56,6 +56,12 @@ speaker: { driver: aplay, device: "" }
 # foto_dir (SPBE_CCTV__FOTO_DIR). Gagal ambil foto tidak pernah menahan palang.
 cctv: { url: "", timeout_s: 4, foto_dir: null }
 
+# Rekaman terus-menerus kamera ANPR (Hikvision, halaman Kamera ANPR), disalin tanpa encode ulang, file MP4 per
+# segment_s. stream: main (101) | sub (102). File terlama dihapus bila folder > max_gb atau sisa disk < min_free_gb.
+# dir null = tidak merekam; installer mengisi SPBE_RECORDING__DIR=/var/lib/spbe-gate/data/rekaman.
+# Jalan sebagai layanan sendiri (python -m spbe_edge.recording, unit spbe-rekam), bukan di proses edge.
+recording: { dir: null, stream: main, max_gb: 50, min_free_gb: 10, segment_s: 600 }
+
 timeouts:
   identify_s: 6
   face_s: 15

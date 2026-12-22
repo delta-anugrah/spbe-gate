@@ -1,0 +1,31 @@
+[Unit]
+Description=SPBE Gate recording (the ANPR cameras, at most 50 GB, oldest deleted)
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=spbegate
+Group=spbegate
+# the edge's env: SPBE_CONFIG, SPBE_DB__URL, FACE_TEMPLATE_KEY (the cameras' passwords), SPBE_RECORDING__DIR
+EnvironmentFile=/etc/spbe-gate/edge.env
+WorkingDirectory=/opt/spbe-gate/app/edge
+ExecStart=/opt/spbe-gate/app/edge/.venv/bin/python -m spbe_edge.recording
+Restart=always
+RestartSec=10
+# SIGTERM to ffmpeg too: it closes the file it is writing
+KillMode=control-group
+TimeoutStopSec=15
+Environment=PYTHONUNBUFFERED=1
+# ffmpeg only copies the stream; it still yields the CPU to the gate's face and plate inference
+CPUWeight=20
+Nice=10
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/spbe-gate
+
+[Install]
+WantedBy=multi-user.target
