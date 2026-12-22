@@ -548,7 +548,7 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
 When the local ANPR fails a read during a pass, the edge can send one frame of the lane's ANPR camera to the
 Anthropic API and take the plate from Claude's answer (`docs/SPEC-EDGE.md` §5). Off by default. To switch it on:
 
-1. Make a key in a dedicated Anthropic workspace with a spend limit (each pass the local read fails costs at most one call).
+1. Make a key in a dedicated Anthropic workspace with a spend limit (every pass costs one to `max_tries` (3) calls: Claude reads alongside the local read).
 2. Add it to `/etc/spbe-gate/edge.env` by hand, like `SPBE_RELAY_KEY`: `SPBE_ANTHROPIC_KEY=<key>` (the file stays
    0600 root). Never put the key in config.yaml. The installer keeps it when run again or updated.
 3. In `/etc/spbe-gate/config.yaml` under `anpr:`: `claude: { enabled: true }` (model `claude-sonnet-5-5`,

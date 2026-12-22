@@ -69,7 +69,7 @@ anpr:
   ocr: { engine: paddle_rec, model_dir: models/plate_rec }
   min_text_conf: 0.6
   vote_frames: 5
-  # Cadangan baca plat lewat Claude (pilot): bila baca lokal gagal, frame ke Anthropic API (butuh internet),
+  # Cadangan baca plat lewat Claude (pilot): bersamaan dengan baca lokal, frame ke Anthropic API (butuh internet),
   # sampai max_tries kali (tiap kali frame baru, jeda retry_gap_s), tetap dalam timeouts.identify_s.
   # Kunci di env var key_env (/etc/spbe-gate/edge.env), tidak pernah di sini.
   claude:

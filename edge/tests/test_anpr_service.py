@@ -2,6 +2,7 @@
 identifying, the first plate published once for that pass; each lane's camera open from startup."""
 
 import asyncio
+import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -376,3 +377,46 @@ async def test_the_lane_is_told_claude_is_reading_until_the_call_ends(
 
     assert (on.attempt_id, on.pending) == (attempt, True)
     assert (off.attempt_id, off.pending) == (attempt, False)
+
+
+class SlowDetector(LateDetector):
+    """A site PC's Celeron: every frame takes `delay_s` of CPU before it finds the plate."""
+
+    def __init__(self, delay_s: float) -> None:
+        super().__init__()
+        self.found, self.delay_s = True, delay_s
+
+    def detect(self, img: Image) -> list[PlateBox]:
+        time.sleep(self.delay_s)  # in the executor thread, as the real OCR
+        return super().detect(img)
+
+
+async def test_claude_reads_alongside_a_slow_local_read_and_wins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    bus, fallback = Bus(), FakeFallback("D 8783 FW")
+    attempt = uuid.uuid4()
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(_blind_service(bus, fallback, SlowDetector(1.0)).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
+        read = await asyncio.wait_for(reads.get(), timeout=0.5)  # before the local read ends
+        task.cancel()
+
+    assert (read.plate, read.raw_text) == ("D 8783 FW", "claude:D 8783 FW")
+    assert fallback.calls == 1
+
+
+async def test_a_lane_reads_one_frame_a_try_whatever_vote_frames_says() -> None:
+    bus, detector = Bus(), LateDetector()
+    detector.found = True
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(_service(detector, bus, _still_camera()).run())
+        await asyncio.sleep(0.05)
+        bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
+        await asyncio.wait_for(reads.get(), timeout=5)
+        task.cancel()
+
+    assert CFG.anpr.vote_frames > 1
+    assert detector.calls == 1

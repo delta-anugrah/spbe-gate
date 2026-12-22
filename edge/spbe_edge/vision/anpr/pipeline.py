@@ -12,6 +12,8 @@ from spbe_edge.vision.anpr.number_row import number_row
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 FRAME_INTERVAL_MS = 150
+# each box costs ~1 s of OCR on a site PC's Celeron; the plate is among the tallest text lines
+MAX_BOXES = 3
 
 
 @dataclass(frozen=True)
@@ -36,9 +38,8 @@ def read_frame(
     img: Image, detector: PlateDetector, ocr: PlateOcr, cfg: AnprConfig
 ) -> FrameReading | None:
     """The tallest plate-shaped text line in the frame (plate characters dwarf the expiry row)."""
-    for box in sorted(detector.detect(img), key=lambda b: (b.bbox[3], b.conf), reverse=True):
-        if box.conf < cfg.detector.conf:
-            continue
+    boxes = [b for b in detector.detect(img) if b.conf >= cfg.detector.conf]
+    for box in sorted(boxes, key=lambda b: (b.bbox[3], b.conf), reverse=True)[:MAX_BOXES]:
         x, y, w, h = box.bbox
         crop = img[max(y, 0) : y + h, max(x, 0) : x + w]
         if crop.size == 0:

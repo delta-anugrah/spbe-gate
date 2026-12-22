@@ -588,20 +588,27 @@ class PlateOcr(Protocol):
   AAD; `edge/spbe_edge/devices/secrets.py`): server web hanya meneruskannya, tidak pernah memegang kunci, menyimpan, atau membaca password.
 - `mode: camera_http`: terima event dari kamera ANPR on-camera (endpoint `POST /api/anpr/hook/{lane}`).
 - Pipeline: ambil `vote_frames` frame (interval 150 ms; foto ISAPI bila kamera punya password, stream bila
-  tidak atau bila foto gagal) saat lane IDENTIFYING → detect → crop → OCR →
-  normalisasi → voting (string paling sering, tie → conf tertinggi).
+  tidak atau bila foto gagal) → detect → crop → OCR → normalisasi → voting (string paling sering, tie → conf
+  tertinggi). Per frame hanya `MAX_BOXES` (3) kotak teks tertinggi yang di-OCR: tiap kotak ~1 s di Celeron PC
+  SPBE, dan teks OSD kamera (jam, "Camera 01") atau papan nama ikut terdeteksi. Baca otomatis lajur saat
+  IDENTIFYING memakai 1 frame per percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji
+  tab Kamera ANPR.
 - Baris nomor (`edge/spbe_edge/vision/anpr/number_row.py`): di tiap kotak detektor, OCR membaca dulu baris
   nomor plat yang diluruskan (karakter tertinggi pada satu garis, boleh miring), tanpa lampu, bumper dan
   baris masa berlaku; bila baris tidak ditemukan atau hasilnya bukan bentuk plat, kotak utuh dibaca.
   Tambalan sampai detektor plat terlatih ada (`tools/anpr/TRAINING.md`).
 - Baca ulang (`edge/spbe_edge/vision/anpr/service.py`): selama attempt masih IDENTIFYING, pipeline diulang
-  dengan jeda `RETRY_GAP_S` (0,3 s; OCR jalan di CPU) sampai plat terbaca, paling lama `identify_s`. Plat
+  1 frame per percobaan, dengan jeda `RETRY_GAP_S` (0,3 s; OCR jalan di CPU) sampai plat terbaca, paling lama
+  `identify_s`. Satu frame karena di pc-spbe-01 (Celeron N4500) satu frame makan 2-7 s, jadi voting 5 frame
+  tidak pernah selesai dalam `identify_s` 6 s (selalu `ANPR_MISS`, 2026-12-22); salah baca satu frame tetap
+  ketahuan lewat cek tag (`PLATE_RFID_MISMATCH`). Plat
   pertama yang terbaca dikirim sekali untuk attempt itu; begitu attempt keluar dari IDENTIFYING, baca
   berhenti dan tidak ada yang dikirim lagi.
 - Cadangan Claude (`edge/spbe_edge/vision/anpr/claude.py`, `ClaudePlateReader`, dibuat `build_claude_reader`,
   field `fallback` di `AnprService`; pilot saja, Abel 2026-12-21; mati bawaan, `anpr: claude: enabled`): ANPR
-  lokal kadang tidak pernah membaca plat walau gambarnya jelas. Begitu baca lokal gagal sekali selama
-  attempt IDENTIFYING, edge mengirim satu frame kamera ANPR lajur itu langsung dari PC SPBE ke Anthropic
+  lokal kadang tidak pernah membaca plat walau gambarnya jelas, atau terlalu lambat di Celeron. Begitu attempt
+  masuk IDENTIFYING, bersamaan dengan baca lokal (sejak v0.1.22; sebelumnya baru setelah baca lokal pertama
+  gagal, yang di Celeron tidak pernah keburu), edge mengirim satu frame kamera ANPR lajur itu langsung dari PC SPBE ke Anthropic
   Messages API (httpx biasa, model `anpr: claude: model`, bawaan `claude-sonnet-5-5`, timeout
   `anpr: claude: timeout_s` 4 s). Tanpa plat (truk belum terlihat, buram, `NONE`, gagal atau timeout):
   frame baru dikirim lagi setelah `anpr: claude: retry_gap_s` (0.5 s), paling banyak `anpr: claude: max_tries`

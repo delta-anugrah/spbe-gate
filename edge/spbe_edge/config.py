@@ -193,7 +193,7 @@ class AnprOcrConfig(_Section):
 
 
 class AnprClaudeConfig(_Section):
-    """Claude reads the plate when the local OCR fails (vision/anpr/claude.py); off by default."""
+    """Claude reads the plate alongside the local OCR (vision/anpr/claude.py); off by default."""
 
     enabled: bool = False
     model: str = "claude-sonnet-5-5"
