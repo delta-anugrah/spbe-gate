@@ -556,7 +556,7 @@ Anthropic API and take the plate from Claude's answer (`docs/SPEC-EDGE.md` §5).
    `timeout_s: 4` and `key_env: SPBE_ANTHROPIC_KEY` are the defaults), then `sudo systemctl restart spbe-edge`.
    Enabled without the key, the edge logs a warning on start and runs without the fallback.
 4. Check: `journalctl -u spbe-edge -f | grep claude`. Each try writes `claude try 1/3 on lane IN-1: <plate>`
-   (or `no plate`, `the plate camera sent no picture` when the camera is off or unreachable, or `failed: <error>`;
+   (or `no plate`, `the plate camera sent no picture` when the camera is off or unreachable, or `failed: <ExceptionType>`;
    a refused call reads `claude plate read failed: HTTP <code>`, 401 wrong key, 429 limit), plus `claude plate read: ...` (the edge logs INFO since v0.1.22; before,
    only warnings reached the journal).
 
