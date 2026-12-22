@@ -662,7 +662,7 @@ class PlateOcr(Protocol):
   `anpr: claude: timeout_s` 4 s). Tanpa plat (truk belum terlihat, buram, `NONE`, gagal atau timeout):
   frame baru dikirim lagi setelah `anpr: claude: retry_gap_s` (0.5 s), paling banyak `anpr: claude: max_tries`
   (3) kali per attempt; `ANPR_PENDING` tetap true selama rangkaian itu. Log edge per percobaan:
-  `claude try n/N on lane <lajur>: <plat | no plate>`. Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
+  `claude try n/N on lane <lajur>: <plat | no plate>`, atau `the plate camera sent no picture` bila kamera plat mati (Claude tidak dipanggil); panggilan yang ditolak ditulis `claude plate read failed: HTTP <kode>`. Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
   telepon, nomor lambung dan baris masa berlaku diabaikan; jawaban `NONE` bila tidak terbaca. Jawaban harus
   lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Baca lokal tetap
   diulang; plat pertama yang lolos (lokal atau Claude) dikirim sekali di `anpr`. Bacaan dari Claude punya

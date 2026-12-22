@@ -306,6 +306,23 @@ async def test_claude_s_first_try_reads_the_stream_when_the_picture_fails(
     assert fallback.calls == 1  # the first try, not a wasted one
 
 
+async def test_a_dark_plate_camera_is_logged_as_no_picture_and_claude_is_not_called(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Camera 192.168.1.64 off (pc-spbe-01, 2026-12-22): the log said IndexError."""
+    service = AnprService(
+        FAST, LateDetector(), FakeOcr([]), CameraRegistry(lambda _c: ListSource([])), Bus(),
+        FakeClock(T0), fallback=(fallback := FakeFallback("B 9123 KXA")),
+    )  # fmt: skip
+
+    got = await service.read_once(FAST.lanes[0], uuid.uuid4())
+
+    assert got is None
+    assert fallback.calls == 0
+    assert "the plate camera sent no picture" in caplog.text
+    assert "IndexError" not in caplog.text
+
+
 async def test_claude_tries_a_fresh_frame_after_a_no_plate_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge · Plain log lines for a dark plate camera and a refused Claude call (branch fix/anpr-error-messages)
+
+**1. Result**
+
+- With the plate camera off (pc-spbe-01, 192.168.1.64, v0.1.28) each Claude try logged `failed: IndexError`; it now logs `the plate camera sent no picture` and Claude is not called.
+- A Claude call the API refuses logs `claude plate read failed: HTTP <code>` (401 key, 429 limit), never the body or the key.
+- Docs: docs/SPEC-EDGE.md, deploy/pc-spbe/README.md, this entry.
+
+**2. Tests**
+
+| Check                                                              | Result   |
+| ------------------------------------------------------------------ | -------- |
+| edge pytest `tests/test_anpr_service.py tests/test_anpr_claude.py` | pass: 28 |
+| ruff, ruff format, mypy --strict on vision and the two test files  | pass     |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Bring the plate camera at 192.168.1.64 back (power, cable or IP).
+
 ## 2026-12-22 · edge, web · Dahua plate cameras next to Hikvision (branch feat/anpr-dahua)
 
 **1. Result**
