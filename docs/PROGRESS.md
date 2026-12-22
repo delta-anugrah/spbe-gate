@@ -103,6 +103,34 @@ Newest first. Every entry follows this format:
 
 - Point and zoom the IN-1 camera at the stopped truck's bumper (the recording shows a wide CCTV view).
 
+## 2026-12-21 · edge · The plate's frame no longer hides the number row; the vote keeps the series letters (branch fix/anpr-row-height)
+
+**1. Result**
+
+- `edge/spbe_edge/vision/anpr/number_row.py` took the tallest character-shaped blob as the row's height; the side of a white or yellow plate's frame is taller than the letters and passed as one, so every letter was dropped and nothing was read. The row's height is now the one most blobs share.
+- Measured on 300 synthetic gate frames (the gate truck with its plate replaced by random plates, white, yellow and black, with blur, noise, light and distance varied; local only): 30% read right before, 63% after (white 21% to 60%, yellow 19% to 59%, black 76% to 82%). The real truck still reads 6/6; on 50 Commons photos 6 more plates read right and 3 more misread.
+- Vote (`edge/spbe_edge/vision/anpr/pipeline.py`): the most frequent whole string won, so on a phone video of the same truck driving in, "D 8783" (plate half in the picture) outvoted every longer read. Now region and number win by count, then the series letters grow one at a time while 2 frames agree (`SUFFIX_VOTES`): that video now votes "D 8783 FH" (the W is too small there to read; 1080p frames read D 8783 FW).
+- Tried and dropped: cutting the row tight at the letters and padding it with the plate's colour. On 1000 synthetic frames it read fewer plates (new font 203 to 150 of 700: the cut fell inside blurred end letters), and on the real case it was meant for (N 9951 UI, plate 28 px tall in a compressed video) the "U" and "I" are 1 px slivers, so the end of the row is set by the bumper whatever the cut.
+- Docs: this entry; `docs/SPEC-EDGE.md` §5 (the vote rule).
+
+**2. Tests**
+
+| Check                                                                                     | Result                                                  |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `pytest` ANPR tests (number_row, pipeline, models, plate_capture, api_anpr, anpr_cameras) | pass: 44; the new frame-edge test fails without the fix |
+| `pytest` ANPR, plate and lane tests (13 files, after the vote change)                     | pass: 290; the 2 new vote tests fail on the old vote    |
+| `ruff check .`, `ruff format --check .` (edge)                                            | pass                                                    |
+| `mypy .` (edge)                                                                           | 3 Windows-only errors, none in the changed files        |
+| Full `pytest -q` (edge)                                                                   | not run: CI runs it on Linux                            |
+
+**3. Needed from you**
+
+- [ ] Pass more real vehicles on the gate camera, day and night.
+
+**4. Next**
+
+- The commonest error left is a dropped last letter ("F 1966 N" for F 1966 NH); a trained recognizer (`tools/anpr/TRAINING.md`).
+
 ## 2026-12-21 · edge · Claude plate fallback retries on a fresh frame (branch feat/anpr-claude-retry)
 
 **1. Result**
