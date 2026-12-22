@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useReasonText } from "@/lib/reasons";
 import { rfid, type TagUpload } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
 
@@ -11,12 +12,12 @@ const ACCEPTED = new Set(["baru", "sudah"]);
 /** One-time: the tags registered here before the cloud did it go to the cloud, with its answer per tag. */
 export function TagUploadPanel({ onError }: { onError: (e: unknown) => void }) {
   const t = useTranslations("rfidTags");
-  const errors = useTranslations("errors");
+  const { reason } = useReasonText(); // TAG_CLOUD_* and AGEN_DOWN live in "reasons"
   const [sent, setSent] = useState<TagUpload[] | null>(null);
   const { saving, submit } = useSubmit(onError);
   const upload = () => submit(async () => setSent(await rfid.uploadTags()));
   const text = (outcome: string) =>
-    ACCEPTED.has(outcome) ? t(`upload.${outcome}`) : errors(outcome);
+    ACCEPTED.has(outcome) ? t(`upload.${outcome}`) : reason(outcome);
   return (
     <section className="panel">
       <div className="panel-head">

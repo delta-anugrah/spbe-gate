@@ -23,7 +23,7 @@ function onThisDevice(camera: FaceCamera, facing: Facing | null): FaceCamera {
 /** The lane's face camera and its switches. The edge's own camera (webcam, gate camera) is switched on the edge: it closes at once, whatever else reads it. The tablet's own camera is switched on this device, and the choice is kept across reloads. onNotice must be stable (a state setter). */
 export function useFaceCamera(onNotice: (text: NoticeText) => void) {
   const [camera, setCamera] = useState<FaceCamera | null>(null);
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
 
   useEffect(() => {
     edge
@@ -32,8 +32,8 @@ export function useFaceCamera(onNotice: (text: NoticeText) => void) {
         const first = list.at(0);
         setCamera(first ? onThisDevice(first, savedFacing(first.lane)) : null);
       })
-      .catch((e: unknown) => onNotice(errorText(e)));
-  }, [onNotice, errorText]);
+      .catch((e: unknown) => onNotice(errorNotice(e)));
+  }, [onNotice, errorNotice]);
 
   /** This device's own camera on a side, or off (null). */
   function setSide(facing: Facing | null) {
@@ -52,7 +52,7 @@ export function useFaceCamera(onNotice: (text: NoticeText) => void) {
     try {
       setCamera(await edge.setFaceCamera(camera.lane, !camera.on));
     } catch (e) {
-      onNotice(errorText(e));
+      onNotice(errorNotice(e));
     }
   }
 

@@ -774,6 +774,9 @@
     "PLATE_TAKEN": "Plat ini sudah terdaftar",
     "BAD_EPC": "Kode RFID tidak valid (heksadesimal, 8–64 karakter)",
     "EPC_TAKEN": "Tag RFID ini sudah dipakai kendaraan lain",
+    "NO_VEHICLE_INSIDE": "Kendaraan yang tampil sudah berganti. Tunggu layar diperbarui, lalu pilih lagi.",
+    "VISIT_NOT_OPEN": "Kunjungan ini sudah tidak terbuka. Tunggu layar diperbarui, lalu pilih lagi.",
+    "LANE_BUSY": "Lajur sedang dipakai truk lain. Tunggu sampai lajur kosong.",
     "VEHICLE_NOT_FOUND": "Kendaraan tidak ditemukan",
     "NO_ACTIVE_TAG": "Kendaraan ini tidak punya tag RFID aktif",
     "TAG_CLOUD_OFFLINE": "Tidak tersambung ke cloud. Tag belum didaftarkan, coba lagi saat online.",
@@ -1581,6 +1584,7 @@
     "liveSubtitle": "Lajur {lane}",
     "outOnlySubtitle": "Lajur {lane} · tes gate keluar tanpa gate masuk",
     "startOut": "Mulai gate keluar",
+    "stale": "Koneksi ke PC terputus, layar mungkin sudah lama. Tunggu sampai tersambung lagi, lalu coba lagi.",
     "startOutHint": "Tekan saat truk sudah di antena keluar. Truk tanpa catatan masuk tertahan \"Tidak ada catatan kendaraan ini masuk\": Izinkan dengan alasan untuk membuka palang. Selama dipakai, gate masuk menunggu."
   },
   "gateVoice": {

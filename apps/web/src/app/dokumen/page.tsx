@@ -63,7 +63,7 @@ function useDocuments(onError: (text: string) => void) {
 /** Dokumen: the SPA (skid tank, penerimaan) and LO (agen, penyaluran) the gate checks a vehicle against, plus DO/SPP/BPPK. */
 export default function DocumentsPage() {
   const t = useTranslations("documents");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const me = useMe();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [open, setOpen] = useState<Open>(null);
@@ -88,7 +88,7 @@ export default function DocumentsPage() {
     companies,
     vehicles,
     notice,
-    onError: (e: unknown) => setNotice(errorText(e)),
+    onError: (e: unknown) => setNotice(errorNotice(e)),
     onClose: () => setOpen(null),
   };
 

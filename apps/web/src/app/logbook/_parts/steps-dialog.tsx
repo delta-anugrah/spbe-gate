@@ -55,7 +55,7 @@ export function StepsDialog({
   onNotice: (text: NoticeText) => void;
   onClose: () => void;
 }) {
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [steps, setSteps] = useState<LogStep[][] | null>(null);
 
   useEffect(() => {
@@ -64,13 +64,13 @@ export function StepsDialog({
       .then((all) => active && setSteps(all))
       .catch((e: unknown) => {
         if (!active) return;
-        onNotice(errorText(e));
+        onNotice(errorNotice(e));
         onClose();
       });
     return () => {
       active = false;
     };
-  }, [passes, onNotice, onClose, errorText]);
+  }, [passes, onNotice, onClose, errorNotice]);
 
   return (
     <InfoDialog title={title} onClose={onClose} wide>

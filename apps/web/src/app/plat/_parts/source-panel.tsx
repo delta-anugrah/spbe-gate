@@ -21,7 +21,7 @@ function usePlayback(
   isVideo: boolean,
   onNotice: (text: NoticeText) => void,
 ) {
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [playing, setPlaying] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -29,15 +29,15 @@ function usePlayback(
     edge
       .playback(source)
       .then((p) => setPlaying(p.playing))
-      .catch((e: unknown) => onNotice(errorText(e)));
-  }, [source, isVideo, onNotice, errorText]);
+      .catch((e: unknown) => onNotice(errorNotice(e)));
+  }, [source, isVideo, onNotice, errorNotice]);
 
   async function toggle() {
     if (!source || playing === null) return;
     try {
       setPlaying((await edge.setPlayback(source, !playing)).playing);
     } catch (e) {
-      onNotice(errorText(e));
+      onNotice(errorNotice(e));
     }
   }
 

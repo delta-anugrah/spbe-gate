@@ -115,7 +115,7 @@ function useCancel(
   onDone: () => void,
 ) {
   const t = useTranslations("documents");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [busy, setBusy] = useState<string | null>(null);
   const { prompt, modal } = useModal();
 
@@ -141,7 +141,7 @@ function useCancel(
       onNotice(ok(t("cancelled", what)));
       await reload();
     } catch (e) {
-      onNotice(errorText(e));
+      onNotice(errorNotice(e));
     } finally {
       setBusy(null);
     }

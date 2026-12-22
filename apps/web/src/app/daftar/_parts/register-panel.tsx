@@ -33,7 +33,7 @@ function useCrewData(onError: (e: unknown) => void) {
 /** A new crew's steps: the consent and the face draft, reset once the crew is saved. */
 function useRegistration(reload: () => Promise<void>, setNotice: (text: NoticeText) => void) {
   const t = useTranslations("register");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [consent, setConsent] = useState(false);
   const [draft, setDraft] = useState<FaceDraft | null>(null);
 
@@ -45,7 +45,7 @@ function useRegistration(reload: () => Promise<void>, setNotice: (text: NoticeTe
   }
 
   function failed(e: unknown) {
-    setNotice(errorText(e));
+    setNotice(errorNotice(e));
     if (e instanceof ApiError && e.reason === "FACE_DRAFT_GONE") setDraft(null);
   }
 
@@ -54,11 +54,11 @@ function useRegistration(reload: () => Promise<void>, setNotice: (text: NoticeTe
 
 /** Face ID's tab Daftar: the face first (with the crew's consent), then the crew's data. */
 export function RegisterPanel() {
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const face = useFaceCamera(setNotice);
   const { camera } = face;
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const { crews, companies, reload } = useCrewData(onError);
   const r = useRegistration(reload, setNotice);
   const lane = camera?.on ? camera.lane : null; // taking a face needs the camera on

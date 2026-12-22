@@ -64,7 +64,7 @@ function BastFields({ value, onChange }: { value: BastInput; onChange: (v: BastI
 const filled = (b: BastInput): boolean =>
   b.number.trim() !== "" &&
   b.finished_at !== "" &&
-  Number(b.kg) > 0 &&
+  Number(b.kg.trim().replace(",", ".")) > 0 &&
   (b.photos_jpeg.length > 0 ||
     ((b.signers ?? "").trim() !== "" && (b.reason ?? "").trim().length >= REASON_MIN));
 

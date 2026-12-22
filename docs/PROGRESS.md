@@ -58,6 +58,18 @@ Newest first. Every entry follows this format:
 
 - Abel 2026-12-22: reverse window ~6 s, six buttons without a reason, `plat_valid` without spelling for Plat dari RFID.
 
+## 2026-12-22 · web · tablet modal fixes (branch fix/modal-tablet)
+
+**1. Result**
+
+- Failures pop up every time: `fail()` and `errorNotice(e)` give each failure a fresh notice, so the same error twice shows twice; a closed notice is not shown again by a form opened later.
+- Modals: a prompt does not close on a backdrop tap (`Dialog` `stay`), a new `useModal` question answers the open one with null, `FormDialog` cannot be closed while it saves, and the Gate page and the SOP step dialog drop a second tap while an action runs.
+- Gate lane: a failed poll keeps the last screen (`usePoll` `keep`), but no action runs until a poll succeeds again (`stale`). SOP exit kg accepts a comma. A reason field takes no line breaks. Tag upload outcomes show the reason text. New reason texts NO_VEHICLE_INSIDE, VISIT_NOT_OPEN, LANE_BUSY. Daftar Baru starts over when its face draft is gone (FACE_DRAFT_GONE).
+
+**2. Tests**
+
+- tsc and eslint clean; `make check` 579 passed, 1 failed (ssrf.test.ts, fails on dev too); `make web-build` passed. Tablet not tested by hand yet.
+
 ## 2026-12-22 · edge · recording mode gerakan: only the clips with motion and a plate (branch feat/rekam-gerakan)
 
 **1. Result**

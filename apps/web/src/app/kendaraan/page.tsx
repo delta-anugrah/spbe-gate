@@ -95,10 +95,10 @@ function VehicleForm(props: VehicleFormProps) {
 /** Kendaraan's tab Kendaraan: the plate (ANPR) and the RFID tag the gate knows a vehicle by. */
 function VehiclesPanel() {
   const t = useTranslations("vehicles");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [form, setForm] = useState<Form | null>(null);
-  const onError = useCallback((e: unknown) => setNotice(errorText(e)), [errorText]);
+  const onError = useCallback((e: unknown) => setNotice(errorNotice(e)), [errorNotice]);
   const { vehicles, companies, kir, tags, reload } = useVehiclesData(onError);
 
   function open(f: Form) {

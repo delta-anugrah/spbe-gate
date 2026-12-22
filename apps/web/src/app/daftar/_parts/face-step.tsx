@@ -34,7 +34,7 @@ function useCapture({
   onNotice,
 }: Pick<FaceStepProps, "consent" | "setDraft" | "onNotice">) {
   const t = useTranslations("register");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [capturing, setCapturing] = useState(false);
 
   async function capture(lane: string) {
@@ -44,7 +44,7 @@ function useCapture({
       setDraft(await edge.captureFace(lane, consent));
       onNotice(ok(t("faceReady")));
     } catch (e) {
-      onNotice(errorText(e));
+      onNotice(errorNotice(e));
     } finally {
       setCapturing(false);
     }

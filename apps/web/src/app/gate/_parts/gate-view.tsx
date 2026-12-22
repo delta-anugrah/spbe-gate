@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useFaceCamera } from "@/components/face-camera";
-import { Notice, type NoticeText } from "@/components/notice";
+import { fail, Notice, type NoticeText } from "@/components/notice";
 import { Loading } from "@/components/perta-pas-mark";
 import { Shell } from "@/components/shell";
 import { VIEWS } from "@/components/views";
@@ -72,7 +72,7 @@ function LaneChoices({
 
 /** The site's lanes (the one last worked on picked again) and, to simulate tags, the vehicles. */
 function useLanes(onNotice: (text: NoticeText) => void, simulate: boolean, outOnly: boolean) {
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [lanes, setLanes] = useState<LaneInfo[]>([]);
   const [laneId, setLaneId] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -86,8 +86,8 @@ function useLanes(onNotice: (text: NoticeText) => void, simulate: boolean, outOn
         setLaneId(laneList.find((l) => l.id === last)?.id ?? laneList[0]?.id ?? null);
         setVehicles(vehicleList);
       })
-      .catch((e: unknown) => onNotice(errorText(e)));
-  }, [onNotice, errorText, simulate, outOnly]);
+      .catch((e: unknown) => onNotice(errorNotice(e)));
+  }, [onNotice, errorNotice, simulate, outOnly]);
 
   return { lanes, laneId, setLaneId, vehicles };
 }
@@ -95,7 +95,7 @@ function useLanes(onNotice: (text: NoticeText) => void, simulate: boolean, outOn
 /** The lane, every second: its timeouts come due on the edge as it is polled. */
 function useLane(laneId: string | null) {
   const load = useCallback(() => edge.lane(laneId ?? ""), [laneId]);
-  return usePoll(laneId ? load : null, POLL_MS);
+  return usePoll(laneId ? load : null, POLL_MS, true);
 }
 
 /** The other lanes, polled too: a truck arriving at one of them moves the tablet there (laneToFollow). */
@@ -178,6 +178,35 @@ function LaneBody({
   );
 }
 
+/** A gate action: the lane it answers is shown, a failure goes to the notice; a second tap while one runs is dropped, and none runs while the last lane poll failed (the screen may show a truck that has left). */
+function useRun(
+  setNotice: (n: NoticeText) => void,
+  setLane: (l: Lane) => void,
+  stale: boolean,
+): Run {
+  const { errorNotice } = useReasonText();
+  const running = useRef(false);
+  const t = useTranslations("gate");
+  return async (action) => {
+    if (running.current) return false;
+    if (stale) {
+      setNotice(fail(t("stale")));
+      return false;
+    }
+    running.current = true;
+    setNotice(null);
+    try {
+      setLane(await action());
+      return true;
+    } catch (e) {
+      setNotice(errorNotice(e));
+      return false;
+    } finally {
+      running.current = false;
+    }
+  };
+}
+
 /** The gate page, with the device simulation (simulate) or without it, as it will run on real devices. The vehicle at a lane, from tag and plate to the open barrier. In (SPEC-EDGE §4.1): its document, its crew's face, the checklist. Out (§4.2): its visit, what was recorded inside, the amount for the Good Received / Good Issue. */
 export function GateView({
   view,
@@ -189,22 +218,12 @@ export function GateView({
   outOnly?: boolean; // Gate Keluar Saja: lanes OUT only, each started by hand
 }) {
   const t = useTranslations("gate");
-  const { errorText } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const { lanes, laneId, setLaneId, vehicles } = useLanes(setNotice, simulate, outOnly);
   const face = useFaceCamera(setNotice);
-  const [lane, setLane] = useLane(laneId);
+  const [lane, setLane, stale] = useLane(laneId);
   useFollowLanes(lanes, laneId, lane, choose);
-  const run: Run = async (action) => {
-    setNotice(null);
-    try {
-      setLane(await action());
-      return true;
-    } catch (e) {
-      setNotice(errorText(e));
-      return false;
-    }
-  };
+  const run = useRun(setNotice, setLane, stale);
 
   function choose(id: string) {
     setNotice(null);

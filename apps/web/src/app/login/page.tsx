@@ -58,9 +58,9 @@ function LoginFields({ busy }: { busy: boolean }) {
 export default function LoginPage() {
   const t = useTranslations("login");
   const shell = useTranslations("shell");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
-  const { saving, submit } = useSubmit((e) => setNotice(errorText(e)));
+  const { saving, submit } = useSubmit((e) => setNotice(errorNotice(e)));
   const [leaving, setLeaving] = useState(false); // signed in: the button stays off while the next page loads
   const signIn = (form: HTMLFormElement) =>
     submit(async () => {

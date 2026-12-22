@@ -45,7 +45,7 @@ function Verdict({ result }: { result: VerifyResult }) {
 /** Face ID's tab Uji: a registered driver looks at the camera, the edge says who it is (1:N); a test of the face check. */
 export function FaceCheck() {
   const t = useTranslations("check");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const { camera, toggle, flip } = useFaceCamera(setNotice);
   const [checking, setChecking] = useState(false);
@@ -58,7 +58,7 @@ export function FaceCheck() {
     try {
       setResult(await edge.verify(lane));
     } catch (e) {
-      setNotice(errorText(e));
+      setNotice(errorNotice(e));
     } finally {
       setChecking(false);
     }

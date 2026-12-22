@@ -16,7 +16,7 @@ interface DetailProps {
 
 /** The company's vehicles and crews from the edge; a failure closes the detail and says why. */
 function useDetail({ company, onNotice, onClose }: DetailProps): Detail | null {
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [detail, setDetail] = useState<Detail | null>(null);
   useEffect(() => {
     let active = true;
@@ -25,13 +25,13 @@ function useDetail({ company, onNotice, onClose }: DetailProps): Detail | null {
       .then((d) => active && setDetail(d))
       .catch((e: unknown) => {
         if (!active) return;
-        onNotice(errorText(e));
+        onNotice(errorNotice(e));
         onClose();
       });
     return () => {
       active = false;
     };
-  }, [company.id, onNotice, onClose, errorText]);
+  }, [company.id, onNotice, onClose, errorNotice]);
   return detail;
 }
 

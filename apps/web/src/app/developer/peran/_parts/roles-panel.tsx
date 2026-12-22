@@ -13,7 +13,7 @@ import { RoleList } from "./role-list";
 /** Peran & Akses's tab Peran (Developer only): the roles accounts can hold, and the prefix of their staff codes. */
 export function RolesPanel() {
   const t = useTranslations("rolesPage");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [adding, setAdding] = useState(false);
   const [roles, setRoles] = useState<RoleRow[]>([]);
@@ -24,8 +24,8 @@ export function RolesPanel() {
     edge
       .roles()
       .then(setRoles)
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
 
   async function saved(r: RoleInfo) {
     setAdding(false);
@@ -51,7 +51,7 @@ export function RolesPanel() {
           roles={roles}
           notice={notice}
           onSaved={saved}
-          onError={(e) => setNotice(errorText(e))}
+          onError={(e) => setNotice(errorNotice(e))}
           onClose={() => setAdding(false)}
         />
       )}

@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useMemo } from "react";
 
+import { fail, type NoticeText } from "../components/notice";
 import { ApiError } from "./api";
 import { type Device, FAULT_DEVICE, faultKey } from "./device-fault";
 
@@ -14,6 +15,7 @@ export interface ReasonText {
   cause: (hint: string | null) => string | null;
   fault: (device: Device, code: unknown) => string;
   errorText: (e: unknown) => string;
+  errorNotice: (e: unknown) => NoticeText; // a failure for <Notice>: the same one twice pops up twice
 }
 
 /** Indonesian text for the edge's reason codes, its HOLD codes and flags, a device's failure, and any failed call; stable across renders. */
@@ -50,6 +52,8 @@ export function useReasonText(): ReasonText {
       if (Object.keys(params).length === 0 && t.has(plain)) return t(plain);
       return t.has(code) ? t(code, params) : t("unknown"); // the code stays in the server's log, never on screen (spec 5.5)
     };
+    const errorText = (e: unknown): string =>
+      e instanceof ApiError ? reason(e.reason, e.params) : t("unreachable");
     return {
       reason,
       // a code this build no longer knows (an old logbook flag): a plain word, never the code
@@ -58,8 +62,8 @@ export function useReasonText(): ReasonText {
       cause: (hint: string | null): string | null =>
         hint !== null && t.has(hint) ? t("cause", { text: t(hint) }) : null,
       fault,
-      errorText: (e: unknown): string =>
-        e instanceof ApiError ? reason(e.reason, e.params) : t("unreachable"),
+      errorText,
+      errorNotice: (e: unknown): NoticeText => fail(errorText(e)),
     };
   }, [t, holds, faults, roles, locale]);
 }

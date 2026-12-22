@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 
 import { Dialog } from "./dialog";
 import { IconAlert, IconCheck, IconClose, IconInfo, IconLock } from "./modal-icons";
@@ -17,26 +17,33 @@ type Ask = {
   input?: { label: string; placeholder?: string; minLength?: number; secret?: boolean };
 };
 
+let asked = 0; // each question's key: a new one starts empty
+
 /** The app's own dialogs, centered over the page, instead of the browser's confirm/prompt that drop from the top of the window (lint: no-alert). Render `modal`; the promises settle on close. */
 export function useModal() {
-  const [open, setOpen] = useState<(Ask & { done: (value: string | null) => void }) | null>(null);
+  type Open = Ask & { done: (value: string | null) => void; id: number };
+  const [open, setOpen] = useState<Open | null>(null);
+  const pending = useRef<Open["done"] | null>(null); // the question on screen, answered "no" if another replaces it
 
   function ask(a: Ask): Promise<string | null> {
-    return new Promise((resolve) =>
-      setOpen({
-        ...a,
-        done: (value) => {
+    pending.current?.(null); // never leave a caller awaiting a question nobody can answer
+    return new Promise((resolve) => {
+      const done = (value: string | null) => {
+        if (pending.current === done) {
+          pending.current = null;
           setOpen(null);
-          resolve(value);
-        },
-      }),
-    );
+        }
+        resolve(value);
+      };
+      pending.current = done;
+      setOpen({ ...a, done, id: ++asked });
+    });
   }
 
   return {
     confirm: async (a: Omit<Ask, "input">) => (await ask(a)) !== null,
     prompt: (a: Ask & { input: NonNullable<Ask["input"]> }) => ask(a),
-    modal: open && <Modal ask={open} onClose={open.done} />,
+    modal: open && <Modal key={open.id} ask={open} onClose={open.done} />, // a new question starts empty
   };
 }
 
@@ -52,7 +59,7 @@ function Modal({ ask, onClose }: { ask: Ask; onClose: (value: string | null) => 
   }
 
   return (
-    <Dialog titleId={titleId} onClose={() => onClose(null)}>
+    <Dialog titleId={titleId} onClose={() => onClose(null)} stay={ask.input !== undefined}>
       <form onSubmit={submit}>
         <ModalHead ask={ask} titleId={titleId} />
         {ask.items && (

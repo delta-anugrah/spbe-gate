@@ -39,11 +39,11 @@ function PinField({ name, label, value, onValue, auto }: PinFieldProps) {
 /** The form's state and its save: the current PIN, then the new one twice. */
 function usePinForm(onNotice: (text: NoticeText) => void) {
   const t = useTranslations("account");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
-  const { saving, submit } = useSubmit((e) => onNotice(errorText(e)));
+  const { saving, submit } = useSubmit((e) => onNotice(errorNotice(e)));
   const save = () =>
     submit(async () => {
       onNotice(null);

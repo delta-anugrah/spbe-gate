@@ -14,7 +14,7 @@ import { ThemeChoice } from "./_parts/theme-choice";
 /** Akun: who is signed in, how the app looks on this device, and the staff's own PIN. */
 export default function AccountPage() {
   const t = useTranslations("account");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [staff, setStaff] = useState<Me | null>(null);
 
@@ -22,8 +22,8 @@ export default function AccountPage() {
     edge
       .me()
       .then(setStaff)
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
 
   return (
     <Shell view="account" title={t("title")} subtitle={t("subtitle")}>

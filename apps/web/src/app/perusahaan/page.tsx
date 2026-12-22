@@ -14,7 +14,7 @@ import { CompanyList } from "./_parts/company-list";
 /** Perusahaan: the transporters and agents that vehicles, crews and documents belong to. */
 export default function CompaniesPage() {
   const t = useTranslations("companies");
-  const { errorText } = useReasonText();
+  const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [adding, setAdding] = useState(false);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -25,8 +25,8 @@ export default function CompaniesPage() {
     edge
       .companies()
       .then(setCompanies)
-      .catch((e: unknown) => setNotice(errorText(e)));
-  }, [errorText]);
+      .catch((e: unknown) => setNotice(errorNotice(e)));
+  }, [errorNotice]);
 
   async function saved(c: Company) {
     setAdding(false);
@@ -50,7 +50,7 @@ export default function CompaniesPage() {
         <AddCompany
           notice={notice}
           onSaved={saved}
-          onError={(e) => setNotice(errorText(e))}
+          onError={(e) => setNotice(errorNotice(e))}
           onClose={() => setAdding(false)}
         />
       )}

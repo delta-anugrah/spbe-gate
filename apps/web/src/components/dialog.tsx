@@ -11,12 +11,14 @@ interface DialogProps {
   form?: boolean; // wider, and a click on the dimmed page leaves it open: typed data is not lost
   wide?: boolean; // wider only: a record's details
   still?: boolean; // nothing to type: the dialog itself takes the focus, not its close button
+  stay?: boolean; // a question that asks for a value: the dimmed page leaves it open, like a form
   children: ReactNode;
 }
 
 /** The platform's modal dialog, centered: it dims and locks the page and keeps focus inside; Esc closes it, and so does the dimmed page around a question. */
 export function Dialog(props: DialogProps) {
   const { titleId, onClose, form = false, wide = false, still = false, children } = props;
+  const stays = form || props.stay === true;
   const ref = useRef<HTMLDialogElement>(null);
 
   useLayoutEffect(() => {
@@ -37,7 +39,7 @@ export function Dialog(props: DialogProps) {
         e.preventDefault(); // Esc: closed through state, like the buttons
         onClose();
       }}
-      onClick={(e) => !form && e.target === e.currentTarget && onClose()} // the dimmed page around it
+      onClick={(e) => !stays && e.target === e.currentTarget && onClose()} // the dimmed page around it
     >
       {children}
     </dialog>
