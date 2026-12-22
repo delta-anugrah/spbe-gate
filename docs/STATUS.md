@@ -7,7 +7,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
-  Dokumen, Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
+  Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang, Loop), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
@@ -137,7 +137,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
   tetapi punya kapasitas.
   Sejak 2026-12-19 tag lewat cloud dulu dan hanya Developer (fitur `tag-rfid` jadi fitur Developer; Pasang tag dan Tag hilang
-  tidak tampil untuk Gate Keeper): Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
+  tidak tampil untuk Gate Keeper), kecuali di Daftar Baru selama `tablet_register` nyala (Gate Keeper memasang tag di
+  langkah Kendaraan; Tag hilang tetap hanya Developer): Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
   hanya bila cloud menerima. Cloud tidak tersambung, tag dipakai truk lain, truk sudah punya tag (lepas dulu di Master SPBE di
   cloud), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
   **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22
@@ -280,7 +281,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   1-4 angka tanpa 0 di depan, 0-3 huruf, paling banyak 11 karakter, kalau tidak kolomnya merah dengan
   penjelasan, dan server menolak `BAD_PLATE`; disimpan dalam format plat Indonesia, sama seperti hasil
   ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kapasitas (kg skid tank / tabung truk agen); tag
-  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB; hanya Developer, lewat cloud). Setelah Simpan kendaraan, dialog Pasang
+  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB; hanya Developer, lewat cloud, kecuali di
+  Daftar Baru selama `tablet_register` nyala: Gate Keeper memasang tag di langkah Kendaraan; Tag hilang tetap hanya Developer). Setelah Simpan kendaraan, dialog Pasang
   tag untuk kendaraan baru itu langsung terbuka bagi Developer; Nanti saja menutupnya dan kendaraan tetap tersimpan tanpa tag.
 - Ganti tag (dialog Pasang tag): tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
   tagnya dicabut; plat dan tag bisa didaftarkan lagi.
@@ -371,17 +373,20 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
   `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
   selalu membuka palangnya.
-- **Setelan Gate** (/developer/setelan-gate, hanya Developer): tujuh saklar "Cek dokumen SPA / LO" (`doc_check`),
+- **Setelan Gate** (/developer/setelan-gate, hanya Developer): delapan saklar yang bisa disimpan, "Cek dokumen SPA / LO" (`doc_check`),
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
-  sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), mati bawaan kecuali tukar tag (nyala, migrasi 0009); API
+  sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0027;
+  mati: `ANPR_MISS` tampil seperti sebelumnya; nyala: tablet menampilkan plat milik tag dengan tanda "dari RFID"), mati
+  bawaan kecuali tukar tag (nyala, migrasi 0009); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
+  di cloud, tampil hanya-baca); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,
   GR/GI di Logbook, KIR di Kendaraan. **Halaman** (2026-12-15, sejak 2026-12-16 tab di Peran & Akses; migrasi 0012 `disabled_features`, GET/PUT
   /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per fitur non-Developer (halaman gabungan: satu per tab); halaman yang dimatikan ditolak untuk
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
-  Dokumen, Proses dan Gate (alat asli) terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate`, yang
+  Dokumen, Proses, Gate (alat asli) dan Daftar Baru terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate` / `tablet_register`, yang
   kini juga menutup URL dan API-nya, untuk Developer juga (sejak 2026-12-16: menu hilang, URL dialihkan ke halaman pertama yang boleh).
   Uji Face ID tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
   terlihat oleh Developer di menu dengan tanda "Nonaktif".

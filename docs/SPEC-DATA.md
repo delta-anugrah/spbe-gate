@@ -97,7 +97,7 @@ hanya untuk urutan; penanda terkirim per `event_id`. Isi awal (`outbox_isi_awal`
 unloading_params, qc_samplings. Fungsi `outbox_waktu` STABLE sejak migrasi 0008 (dulu IMMUTABLE, padahal `to_char`
 STABLE; tidak dipakai di indeks atau kolom generated, jadi tidak berdampak).
 
-Sejak migrasi 0004 (2026-11-17, kontrak bpt §11) tinggal lima tabel yang masuk outbox: `companies`, `vehicles`,
+Dari migrasi 0004 sampai 0026 (2026-11-17, kontrak bpt §11) tinggal lima tabel yang masuk outbox: `companies`, `vehicles`,
 `documents`, `visits`, `overrides` (urutan isi awal juga begitu). `crews`, `transactions`, `unloading_params`,
 `qc_samplings` tidak lagi punya trigger `outbox_tulis` (trigger `outbox_jam` tetap) dan baris outbox mereka yang belum
 terkirim ditandai terkirim, jadi tidak pernah keluar dari PC. `visits` membawa `driver_name` = `crews`.`name` awaknya
