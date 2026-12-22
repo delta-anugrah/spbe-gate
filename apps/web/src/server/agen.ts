@@ -119,6 +119,8 @@ const cekIn = z.union([
     di_spbe_ini: z.boolean(),
     status: STATUS_DOKUMEN.nullable(),
     spbe_nama: text.nullable(),
+    // an Import Excel draft the cloud has not sent yet (bpt 0.0.134, agen-lokasi 1.4.1); an older agent leaves it out
+    belum_lengkap: z.boolean().optional(),
   }),
 ]);
 export type CekDokumen = z.output<typeof cekIn>;

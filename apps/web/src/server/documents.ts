@@ -112,6 +112,8 @@ async function refuseTaken(q: Queryable, type: string, number: string, hand: Gat
   if ((await q.query(TAKEN, [type, number])).rowCount)
     throw new Problem(HTTP.CONFLICT, "DOCUMENT_TAKEN");
   const cloud = await (hand.check ?? cekCloud)(type, number);
+  if (cloud.online && cloud.ada && cloud.belum_lengkap === true)
+    throw new Problem(HTTP.CONFLICT, "DOCUMENT_INCOMPLETE_CLOUD", { type, number });
   if (cloud.online && cloud.ada) {
     const where = { spbe_nama: cloud.spbe_nama ?? "-", status: cloud.status ?? "-" };
     throw new Problem(HTTP.CONFLICT, "DOCUMENT_TAKEN_CLOUD", { type, number, ...where });

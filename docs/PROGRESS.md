@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · dokumen · Nomor SPA/LO yang masih draf belum lengkap di cloud
+
+**1. Result**
+
+- Buat dokumen manual: nomor yang di cloud masih draf Import Excel (belum lengkap) sekarang ditolak dengan pesan sendiri, `DOCUMENT_INCOMPLETE_CLOUD`: minta Admin SPBE atau MOR melengkapi di BPT Auto, lalu tekan Simpan lagi.
+- Butuh bpt 0.0.134 (cloud mengirim `belum_lengkap`) dan agen-lokasi 1.4.1 (meneruskannya). Dengan agen lama nomor itu tetap terbaca "sudah terdaftar".
+- Docs: docs/DEVELOPMENT.md (Web, cek nomor ke cloud).
+
+**2. Tests**
+
+| Check                                                                                     | Result                                                    |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `pnpm exec vitest run apps/web/src/server/agen.test.ts apps/web/src/server/cloud.test.ts` | pass: 49 tests                                            |
+| `pnpm run typecheck`, eslint, prettier                                                    | pass                                                      |
+| `documents.int.test.ts`                                                                   | not run locally: needs the project's Postgres; CI runs it |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- Rilis bersama agen-lokasi 1.4.1.
+
 ## 2026-12-22 · edge · Plain log lines for a dark plate camera and a refused Claude call (branch fix/anpr-error-messages)
 
 **1. Result**

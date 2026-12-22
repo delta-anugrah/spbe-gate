@@ -246,10 +246,11 @@ describe("agenAktivasi", () => {
 
 describe("cekDokumen", () => {
   const TAKEN = { ada: true, di_spbe_ini: false, status: "OPEN", spbe_nama: "SPBE Cianjur" };
+  const DRAFT = { ...TAKEN, belum_lengkap: true }; // bpt 0.0.134's extra key passes through
 
   it("asks the agent for one number and returns the cloud's answer", async () => {
-    handler = (_req, res) => send(res, HTTP.OK, { ...TAKEN, online: true, extra: 1 });
-    expect(await cekDokumen("LO", "LO/9/1")).toEqual({ ...TAKEN, online: true });
+    handler = (_req, res) => send(res, HTTP.OK, { ...DRAFT, online: true, extra: 1 });
+    expect(await cekDokumen("LO", "LO/9/1")).toEqual({ ...DRAFT, online: true });
     expect(seen).toMatchObject({ method: "POST", url: "/v1/agent/dokumen/cek" });
     expect(JSON.parse(seen.body)).toEqual({ type: "LO", number: "LO/9/1" });
   });

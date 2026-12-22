@@ -23,13 +23,14 @@ let truck = "";
 let staff = { id: "", name: "" };
 
 const offline = (): Promise<CekDokumen> => Promise.resolve({ online: false });
-const online = (ada: boolean) => (): Promise<CekDokumen> =>
+const online = (ada: boolean, belum_lengkap?: boolean) => (): Promise<CekDokumen> =>
   Promise.resolve({
     online: true,
     ada,
     di_spbe_ini: false,
     status: ada ? "IN_USE" : null,
     spbe_nama: ada ? "SPBE Cianjur" : null,
+    ...(belum_lengkap === undefined ? {} : { belum_lengkap }),
   });
 
 const spa = (over: Partial<DocumentIn> = {}): DocumentIn => ({
@@ -126,11 +127,12 @@ describe("documents made at the gate", () => {
     const error = await make(input, online(true)).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(Problem);
-    expect([(error as Problem).status, (error as Problem).reason]).toEqual([
-      409,
-      "DOCUMENT_TAKEN_CLOUD",
-    ]);
-    expect((error as Problem).extra).toMatchObject({ spbe_nama: "SPBE Cianjur", status: "IN_USE" });
+    const { status, reason, extra } = error as Problem;
+    expect([status, reason]).toEqual([409, "DOCUMENT_TAKEN_CLOUD"]);
+    expect(extra).toMatchObject({ spbe_nama: "SPBE Cianjur", status: "IN_USE" });
+    // an Import Excel draft the cloud has not sent yet: its own refusal; neither makes a row
+    const draft = await refusal(make(input, online(true, true)));
+    expect(draft).toEqual([409, "DOCUMENT_INCOMPLETE_CLOUD"]);
     expect(await rowsWithNumber("LO", input.number)).toBe(0);
   });
 
