@@ -20,6 +20,7 @@ from spbe_edge.db import repo
 from spbe_edge.db.models import Company
 from spbe_edge.devices.base import Image, Playable
 from spbe_edge.devices.camera import VIDEO_SUFFIXES
+from spbe_edge.vision.anpr.area import ReadArea, within
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.capture import PlateCaptures
 from spbe_edge.vision.anpr.fakes import FakeDetector
@@ -86,17 +87,21 @@ class ScanOut(BaseModel):
     plate: str | None
 
 
-def _sources(svc: Services) -> dict[str, tuple[str, CameraConfig]]:
-    """id -> (label, camera). Lanes that share one physical camera are listed once."""
-    out: dict[str, tuple[str, CameraConfig]] = {}
+Source = tuple[str, CameraConfig, ReadArea | None]  # label, camera, the part the read looks at
+
+
+def _sources(svc: Services) -> dict[str, Source]:
+    """id -> source. Lanes that share one physical camera are listed once, with the first's area."""
+    out: dict[str, Source] = {}
     first: dict[tuple[str, str], str] = {}
     for lane in svc.cfg.lanes:
         cam = svc.anpr_cameras.for_lane(lane)
         if (sid := first.get((cam.driver, cam.url))) is not None:
-            out[sid] = (f"{out[sid][0]}, {lane.id}", cam)
+            label, _, area = out[sid]
+            out[sid] = (f"{label}, {lane.id}", cam, area)
             continue
         sid = first[(cam.driver, cam.url)] = f"lane:{lane.id}"
-        out[sid] = (f"Kamera {lane.id}", cam)
+        out[sid] = (f"Kamera {lane.id}", cam, svc.anpr_cameras.area_for(lane))
     folder = os.environ.get(TEST_VIDEOS_ENV)
     if folder and Path(folder).is_dir():
         for p in sorted(Path(folder).iterdir()):
@@ -104,14 +109,19 @@ def _sources(svc: Services) -> dict[str, tuple[str, CameraConfig]]:
                 out[f"video:{p.name}"] = (
                     f"Video {p.name}",
                     CameraConfig(url=str(p), driver="file"),
+                    None,
                 )
     return out
 
 
-def _camera(svc: Services, source: str) -> CameraConfig:
+def _source(svc: Services, source: str) -> Source:
     if (found := _sources(svc).get(source)) is None:  # only listed ids: no path from the client
         raise HTTPException(404, {"reason": "UNKNOWN_SOURCE"})
-    return found[1]
+    return found
+
+
+def _camera(svc: Services, source: str) -> CameraConfig:
+    return _source(svc, source)[1]
 
 
 def _is_video(cam: CameraConfig) -> bool:
@@ -190,7 +200,7 @@ def _draw_plates(img: Image, found: Found) -> Image:
 async def list_sources(svc: Svc) -> list[SourceOut]:
     return [
         SourceOut(id=sid, label=label, video=_is_video(cam))
-        for sid, (label, cam) in _sources(svc).items()
+        for sid, (label, cam, _) in _sources(svc).items()
     ]
 
 
@@ -213,12 +223,13 @@ async def set_playback(body: PlaybackIn, svc: Svc) -> PlaybackOut:
 @router.get("/preview.mjpg")
 async def preview(source: str, svc: Svc) -> StreamingResponse:
     detector, ocr = _models(svc)
-    camera = svc.cameras.get(_camera(svc, source))
+    _, cam, area = _source(svc, source)
+    camera = svc.cameras.get(cam)
     find = partial(
         _find_and_capture,
         source=source,
         plates=svc.plates,
-        detector=detector,
+        detector=within(detector, area),
         ocr=ocr,
         cfg=svc.cfg.anpr,
     )
@@ -279,7 +290,8 @@ async def plate(text: str) -> PlateOut:
 async def read(body: ReadIn, svc: Svc) -> ReadOut:
     detector, ocr = _models(svc)
     cfg = svc.cfg.anpr
-    r = await read_plate(svc.cameras.get(_camera(svc, body.source)), detector, ocr, cfg)
+    _, cam, area = _source(svc, body.source)
+    r = await read_plate(svc.cameras.get(cam), within(detector, area), ocr, cfg)
     if r is None:
         return ReadOut(
             plate=None,

@@ -211,7 +211,7 @@ export const FEATURES: readonly Feature[] = [
       /^\/api\/anpr\/scan$/, // whether the live view is still detecting, plate or not
       /^\/api\/recording$/, // tab Rekaman; never under /api/anpr/ (plat's): recordings show drivers' faces
     ],
-    write: [/^\/api\/anpr-cameras(\/[^/]+(\/(password|recording))?)?$/],
+    write: [/^\/api\/anpr-cameras(\/[^/]+(\/(password|recording|read-area))?)?$/],
     developerOnly: true,
   },
   {
@@ -239,6 +239,14 @@ export const FEATURES: readonly Feature[] = [
       /^\/api\/(barrier-rules|audio-output)$/,
       /^\/api\/speaker\/test$/, // "Tes suara" (edge)
     ],
+    developerOnly: true,
+  },
+  {
+    // Gate Keluar Saja: lane OUT started by hand, to try the exit with a truck that never came in (Abel 2026-12-22)
+    code: "gate-keluar-saja",
+    menu: "/developer/gate-keluar-saja",
+    pages: ["/developer/gate-keluar-saja"],
+    ...GATE,
     developerOnly: true,
   },
   {

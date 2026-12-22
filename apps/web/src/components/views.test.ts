@@ -39,6 +39,7 @@ describe("the sidebar's entries", () => {
       "/developer/peran-akses",
       "/developer/perangkat",
       "/developer/setelan-gate",
+      "/developer/gate-keluar-saja",
       "/developer/aktivasi-pc",
     ]);
     expect(GROUPS.at(-1)).toBe("developer");

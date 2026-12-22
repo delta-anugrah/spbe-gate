@@ -12,6 +12,10 @@ export type CaptureProgress = {
   hint: string | null; // why the last frame did not count, as a reason code
 };
 
+/** A failed face check's hint code, for its "Penyebab" line: none on a match, nor from an older edge that sends no hint. */
+export const failHint = (hint: string | null | undefined, matched: boolean): string | null =>
+  matched ? null : (hint ?? null);
+
 const FRONT_SHARE = 0.6; // the frontal photos; the head turns share the rest of the ring
 
 /** The guided capture running on the lane's face camera, or null. */

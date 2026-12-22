@@ -123,6 +123,9 @@ describe("who may do what", () => {
     );
     expect(allowed("DEVELOPER", {}, "PUT", `/api/anpr-cameras/${ID}/password`)).toBe(true);
     expect(allowed("DEVELOPER", {}, "DELETE", `/api/anpr-cameras/${ID}`)).toBe(true);
+    const area = `/api/anpr-cameras/${ID}/read-area`;
+    expect(allowed("SITE_SUPERVISOR", plate, "PUT", area)).toBe(false);
+    expect(allowed("DEVELOPER", {}, "PUT", area)).toBe(true);
   });
 
   it("keeps the recordings (drivers' faces) and their switch for a Developer, plat or not", () => {
@@ -187,6 +190,17 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/permissions")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "POST", "/api/pc/activation")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/pc/status")).toBe(false);
+  });
+
+  it("keeps Gate Keluar Saja (lane OUT started by hand) for a Developer", () => {
+    const greedy: Grants = { ...GATE_KEEPER, "gate-keluar-saja": "EDIT" };
+    expect(allowed("GATE_KEEPER", greedy, "GET", "/developer/gate-keluar-saja")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", SUPERVISOR, "GET", "/developer/gate-keluar-saja")).toBe(
+      false,
+    );
+    expect(allowed("DEVELOPER", {}, "GET", "/developer/gate-keluar-saja")).toBe(true);
+    // with live_gate off its lanes stay open to a Developer: this page, not gate-langsung, covers them
+    expect(allowed("DEVELOPER", { gate: "EDIT" }, "POST", "/api/lanes/OUT-1/arrive")).toBe(true);
   });
 
   it("keeps the app update card for a Developer: a gate keeper neither reads it nor asks", () => {

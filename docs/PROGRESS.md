@@ -55,6 +55,101 @@ Newest first. Every entry follows this format:
 
 - Collect real crops at the gate (`tools/anpr/collect.py`) and fine-tune v6 on them; synthetic data alone does not transfer.
 
+## 2026-12-22 · edge, web · read area per plate camera (branch feat/anpr-read-area)
+
+**1. Result**
+
+- Perangkat > Kamera ANPR: **Atur area baca** under the live view; drag a box (or type left, top, width, height in %), **Simpan area**, or **Baca seluruh gambar** to clear it. The rest of the picture is dimmed.
+- `anpr_cameras.read_area` (migration 0029, fractions 0-1, null = whole picture), `PUT /api/anpr-cameras/{id}/read-area` (Developer, zod, audited `ANPR_CAMERA_READ_AREA`).
+- The edge's detector sees only that area on the lane read while IDENTIFYING, Baca plat lagi and the tab's test; boxes go back to whole-frame pixels, so OCR crops and evidence frames are unchanged. A bad stored area is logged once and the lane reads the whole picture.
+- Docs: docs/SPEC-EDGE.md §5, docs/SPEC-DATA.md (`anpr_cameras`), docs/STATUS.md, this entry.
+
+**2. Tests**
+
+| Check                                                   | Result                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| edge pytest, full suite                                 | 984 passed, 6 failed (bash deploy scripts, file modes: fail on dev too under Windows) |
+| `vitest run` (unit)                                     | 543 passed, 6 failed in packages/core (also fail on the main folder: laptop)          |
+| `vitest.int.config.ts` anpr-cameras (Postgres)          | pass: 6 passed                                                                        |
+| Headless Chrome on a built app: drag, type, save, clear | pass, no console errors; 422 for an area past the frame                               |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 after the update: draw IN-1's read area around where the plate stops, then time a read.
+
+**4. Next**
+
+- Non-Hikvision cameras (RTSP path, ONVIF snapshot) for the Tiandy.
+
+## 2026-12-22 · web · Gate page follows the lane whose truck just arrived (branch feat/gate-tab-otomatis)
+
+**1. Result**
+
+- The Gate page (with and without the simulation) also polls the other lanes every second and moves to one whose truck just arrived, only while the lane shown is IDLE; it moves once per arrival, so the gate keeper can go back (`apps/web/src/app/gate/_parts/follow.ts`, `apps/web/src/app/gate/_parts/gate-view.tsx`).
+- Docs: docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check                                                              | Result                                  |
+| ------------------------------------------------------------------ | --------------------------------------- |
+| `pnpm exec vitest run apps/web/src/app/gate/_parts/follow.test.ts` | pass: 3 tests                           |
+| `pnpm exec eslint apps/web/src/app/gate/_parts/`, `tsc --noEmit`   | pass                                    |
+| a real truck at pc-spbe-01's IN-1 / OUT-1                          | not tested: not installed on the PC yet |
+
+**3. Needed from you**
+
+- [ ] On the tablet: open Gate masuk, let a truck with an open visit reach the OUT antenna, and see the tablet move to Gate keluar.
+
+## 2026-12-22 · web · Developer > Gate Keluar Saja: try the exit with a truck that never came in (branch feat/gate-keluar-saja)
+
+**1. Result**
+
+- New Developer-only page Gate Keluar Saja (`apps/web/src/app/developer/gate-keluar-saja/page.tsx`): the live Gate page with lanes OUT only and a "Mulai gate keluar" button that starts the lane by hand; the truck's tag is then taken even without an open visit, held at `NO_OPEN_VISIT`, and Izinkan with a reason opens the barrier.
+- No edge change: a started lane already takes such a tag (docs/SPEC-EDGE.md §3.3); a new test pins it (`edge/tests/test_gate_portal.py`).
+- Docs: docs/SPEC-EDGE.md, docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check                                           | Result                        |
+| ----------------------------------------------- | ----------------------------- |
+| `pnpm exec vitest run apps/web/src`             | pass: 367 tests               |
+| `pnpm exec eslint apps/web/src`, `tsc --noEmit` | pass                          |
+| `uv run pytest tests/test_gate_portal.py`       | pass: 8 tests                 |
+| a real truck at pc-spbe-01's OUT-1              | not tested: not installed yet |
+
+**3. Needed from you**
+
+- [ ] On pc-spbe-01 as a Developer: put a truck at the OUT antenna, press Mulai gate keluar, Izinkan with a reason.
+
+**4. Next**
+
+- Release with the next spbe-gate version.
+
+## 2026-12-22 · edge, web · Face ID failures keep their real reason and say why (branch fix/face-alasan, T-95)
+
+**1. Result**
+
+- The lane waits `face_s` + `FACE_GRACE_S` (2 s) before `FACE_TIMEOUT`: the face service only answers a non-match at its own `face_s` deadline, which starts later, so every failure used to end as `FACE_TIMEOUT` and NO_MATCH / NOT_LIVE / NO_FACE were dropped (`edge/spbe_edge/orchestrator/lane_in.py`).
+- New `hint` (most common reason a frame did not count: TOO_SMALL, YAW, DARK, BRIGHT, BLUR, NO_FACE) on VerifyResult, topic `face`, the lane snapshot's `face` and `POST /face/verify`.
+- One INFO log line per face check (reason, hint, frames, score, live, took); no picture, template or identity.
+- Tablet: face reason and hold texts rewritten in plain Indonesian with what to do; a "Penyebab: ..." line under a failed check (gate, details, hold box, Uji tab).
+- Docs: docs/SPEC-EDGE.md, docs/DEVELOPMENT.md, docs/TODO.md (T-95), this entry.
+
+**2. Tests**
+
+| Check                                                                     | Result |
+| ------------------------------------------------------------------------- | ------ |
+| `make test-edge`                                                          | see PR |
+| `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`, web build | pass   |
+
+**3. Needed from you**
+
+- [ ] Field test T-95 on pc-spbe-01 after the release.
+
+**4. Next**
+
+- Collect a few days of `face check` log lines, then tune `live_threshold` / `min_blur_laplacian` from them.
+
 ## 2026-12-22 · edge · "Plat dari RFID" lets the tag decide at once (branch feat/plat-dari-rfid-penuh, T-93)
 
 **1. Result**

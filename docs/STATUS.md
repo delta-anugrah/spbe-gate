@@ -7,8 +7,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
-  Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
+  Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
@@ -46,9 +46,12 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   terpasang (M7).
 - Gate (/gate-langsung/): lajur yang sama tanpa panel simulasi, untuk alat asli; gate
   keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, untuk semua role termasuk Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
+- Gate Keluar Saja (/developer/gate-keluar-saja/, Developer saja, 2026-12-22): lajur keluar dengan alat asli dan tombol "Mulai gate keluar", untuk tes gate keluar dengan truk yang tidak lewat gate masuk: truk tertahan "Tidak ada catatan kendaraan ini masuk", lalu Izinkan dengan alasan.
+- Tab lajur ikut truk (2026-12-22): halaman Gate pindah sendiri ke lajur yang baru kedatangan truk (tag di antena masuk: Gate masuk, di antena keluar: Gate keluar), hanya selama lajur yang tampil kosong; gate keeper yang sedang mengecek truk tidak dipindah.
 - Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/lanes/{lane}/plate.mjpg, 5 fps, tanpa analisis).
 - Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
 - Dropdown kosong tidak buntu: perusahaan dibuat lewat modal "Buat baru" dari form Kendaraan dan Daftar wajah; kendaraan dan perusahaan kosong di Dokumen dan Tag RFID memberi tautan ke halamannya (T-67).
+- Face ID gagal (2026-12-22, T-95): alasan asli tercatat (wajah tidak cocok, dikira foto/layar, tidak ada wajah, waktu habis), tidak lagi selalu "waktu habis"; teks alasan menyebut apa yang harus dilakukan, dan baris "Penyebab: ..." (gelap, silau, buram, terlalu jauh, menoleh, tidak ada wajah) tampil di Gate, detail, kotak HOLD dan tab Uji. Edge menulis satu baris log `face check` per cek (tanpa foto atau identitas).
 - Setelah wajah driver cocok (dan 3 detik), kamera wajah diganti kartu "Face ID driver cocok" dengan nama dan kode driver, misal Driver tester [AMT-001].
   Gambar kamera (`Picture`) menyambung ulang sendiri setelah error dan saat layar tablet kembali aktif.
 - Langkah Identifikasi menulis jumlah bacaan yang masuk, "Identifikasi 1/2" sampai "2/2" (lajur keluar dengan Cek plat di gate keluar mati: "1/1", RFID saja). Begitu SPA/LO diminta,
@@ -150,7 +153,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   gagal; tampilan langsung dan frame bukti tetap stream. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu, dengan plat yang terbaca
-  di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera. Di atasnya baris status dari GET /api/anpr/scan tiap detik: "Mendeteksi…" (dengan jumlah tulisan atau plat di frame terakhir) atau "Tidak mendeteksi" bila analisis terakhir lebih dari 5 s. Di bawahnya lajur kamera itu dari GET /api/lanes/{lane} tiap detik: lencana "Claude sedang membaca plat…" selama `plate_claude`, lalu plat terakhir yang dibaca lajur dan siapa yang membacanya ("Dibaca Claude" atau "Dibaca lokal", `plate_source`). Tiap plat di daftar itu punya tombol **Bacakan**: platnya dieja di speaker tablet (tidak pernah speaker gate) dengan klip `eja_*` yang sama dan pengelompokan yang sama dengan edge (`apps/web/src/lib/plate-speech.ts`, fixture bersama `edge/tests/fixtures/eja-plat.json`), pada kecepatan tablet dari Setelan Gate, tidak tergantung saklar `voice_plate_spell`; satu plat sekali jalan, tekan lagi untuk berhenti.
+  di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera. Di atasnya baris status dari GET /api/anpr/scan tiap detik: "Mendeteksi…" (dengan jumlah tulisan atau plat di frame terakhir) atau "Tidak mendeteksi" bila analisis terakhir lebih dari 5 s. Di bawahnya lajur kamera itu dari GET /api/lanes/{lane} tiap detik: lencana "Claude sedang membaca plat…" selama `plate_claude`, lalu plat terakhir yang dibaca lajur dan siapa yang membacanya ("Dibaca Claude" atau "Dibaca lokal", `plate_source`). Tiap plat di daftar itu punya tombol **Bacakan**: platnya dieja di speaker tablet (tidak pernah speaker gate) dengan klip `eja_*` yang sama dan pengelompokan yang sama dengan edge (`apps/web/src/lib/plate-speech.ts`, fixture bersama `edge/tests/fixtures/eja-plat.json`), pada kecepatan tablet dari Setelan Gate, tidak tergantung saklar `voice_plate_spell`; satu plat sekali jalan, tekan lagi untuk berhenti. **Atur area baca**: tarik kotak di tampilan langsung (atau isi kiri, atas, lebar, tinggi dalam %) ke tempat plat muncul saat truk berhenti; hanya bagian itu yang dibaca plat (jam kamera, tulisan badan truk, papan di luarnya tidak), bagian lain digelapkan, edge memakainya dalam ±5 detik; **Baca seluruh gambar** menghapusnya.
 - Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, ESP32 WiFi dengan loop, atau relay USB HID untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
@@ -328,9 +331,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Layar Petugas (/petugas): kolom Peran menampilkan nama role; pilihan role diambil dari tabel `roles` (Developer hanya
   muncul untuk Developer; fitur Petugas boleh membaca `GET /api/roles` untuk pilihan ini). Menu baris (Ganti PIN,
   Nonaktifkan, Ganti role) hanya tampil untuk Developer; Gate Keeper melihat daftar dan menambah petugas saja.
-- Menu Developer (hanya Developer): **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
+- Menu Developer (hanya Developer): Peran & Akses, Perangkat, Setelan Gate, Gate Keluar Saja (lihat "Gate (demo) dan Gate" di atas), Aktivasi PC. **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
-  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`); kolom Developer dan baris Hak Akses, Peran, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`); kolom Developer dan baris Hak Akses, Peran, Tag RFID, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Gate Keluar Saja, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").

@@ -4,7 +4,9 @@ import {
   anprSetup,
   createCamera,
   deleteCamera,
+  readAreaIn,
   setCameraPassword,
+  setCameraReadArea,
   setCameraRecording,
   updateCamera,
 } from "./anpr-cameras";
@@ -134,5 +136,44 @@ describe("Kamera ANPR (anpr_cameras)", () => {
       404,
       "ANPR_CAMERA_NOT_FOUND",
     ]);
+  });
+
+  it("sets and clears a camera's read area, audited, the list showing it", async () => {
+    const dev = await newStaff("DEVELOPER", "246810");
+    const saved = await createCamera(db(), dev.id, camera(`Area ${unique()}`, await lane("IN-1")));
+    const area = { x: 0.25, y: 0.5, w: 0.5, h: 0.4 };
+    const listed = async () =>
+      (await anprSetup(db())).cameras.find((c) => c.id === saved.id)?.read_area;
+
+    await setCameraReadArea(db(), dev.id, saved.id, area);
+    const set = await listed();
+    await setCameraReadArea(db(), dev.id, saved.id, null);
+    const cleared = await listed();
+    const audits = await db().query<{ detail: object }>(
+      "SELECT detail FROM audit_akses WHERE action = 'ANPR_CAMERA_READ_AREA' AND \"by\" = $1 ORDER BY id",
+      [dev.id],
+    );
+    await deleteCamera(db(), dev.id, saved.id);
+
+    expect([saved.read_area, set, cleared]).toEqual([null, area, null]);
+    expect(audits.rows.map((r) => r.detail)).toEqual([
+      { code: saved.code, area },
+      { code: saved.code, area: null },
+    ]);
+    expect(await refusal(setCameraReadArea(db(), dev.id, saved.id, area))).toEqual([
+      404,
+      "ANPR_CAMERA_NOT_FOUND",
+    ]);
+  });
+
+  it("refuses a read area past the picture, too thin, or with other fields", () => {
+    for (const area of [
+      { x: 0.6, y: 0, w: 0.5, h: 1 },
+      { x: 0, y: 0, w: 0.01, h: 1 },
+      { x: 0, y: 0, w: 1, h: 1, extra: 1 },
+      { x: "0", y: 0, w: 1, h: 1 },
+    ])
+      expect(readAreaIn.safeParse({ area }).success).toBe(false);
+    expect(readAreaIn.safeParse({ area: null }).success).toBe(true);
   });
 });

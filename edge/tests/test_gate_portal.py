@@ -128,3 +128,19 @@ async def test_a_tag_not_counted_is_logged_once_per_reason_while_it_stays(
 
     assert len(once) == 1 and once[0].levelno == logging.INFO
     assert "has a truck" in once[0].getMessage() and len(again) == 2
+
+
+async def test_out_takes_a_truck_never_seen_coming_in_only_once_started_by_hand(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    """Developer > Gate Keluar Saja: the tablet's arrive starts lane OUT, and the tag of a truck
+    with no open visit (dropped alone) then holds it at NO_OPEN_VISIT, to allow with a reason."""
+    _, lane_out, _ = gate(db)
+    await lane_out.rfid(OUTSIDE)
+    alone = lane_out.machine.state
+
+    await lane_out.arrive()
+    await lane_out.rfid(OUTSIDE)
+
+    assert alone is State.IDLE
+    assert (lane_out.machine.state, lane_out.machine.hold) == (State.HOLD, "NO_OPEN_VISIT")

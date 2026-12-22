@@ -18,6 +18,7 @@ from spbe_edge.devices.base import FrameSource
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.snapshot import PictureOrStream
 from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, AnprPending, AnprRead
+from spbe_edge.vision.anpr.area import ReadArea, within
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.claude import PlateFallback
 from spbe_edge.vision.anpr.pipeline import PlateRead, read_plate
@@ -41,6 +42,7 @@ class AnprService:
     # the camera's full-resolution still pictures, read before the stream; None: the stream only
     snapshot_for: Callable[[LaneConfig], FrameSource | None] = lambda lane: None
     fallback: PlateFallback | None = None  # one series of tries per pass, alongside the local read
+    area_for: Callable[[LaneConfig], ReadArea | None] = lambda lane: None  # None: whole picture
 
     async def run(self) -> None:
         """Read every lane's plate as its vehicles come, until cancelled."""
@@ -110,7 +112,8 @@ class AnprService:
         failed = False
         while True:
             try:
-                r = await read_plate(self._source(lane), self.detector, self.ocr, cfg)
+                detector = within(self.detector, self.area_for(lane))
+                r = await read_plate(self._source(lane), detector, self.ocr, cfg)
             except Exception:  # a camera away: try again, logged once per pass
                 if not failed:
                     log.exception("plate read failed on lane %s", lane.id)

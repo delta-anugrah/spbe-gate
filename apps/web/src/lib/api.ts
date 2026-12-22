@@ -13,7 +13,7 @@ import type { Level } from "./features";
 import type { Health } from "./health";
 import type { Logbook, LogOrder, LogStep } from "./logbook";
 import type { PcContext } from "./pc";
-import type { LaneHints } from "./lane-hints";
+import type { FaceHint, LaneHints } from "./lane-hints";
 import type { LanePlate } from "./lane-retry";
 import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
@@ -94,7 +94,7 @@ export type CompanyDetail = Company & {
   crew_list: { code: string; name: string; role: string }[];
 };
 
-export type VerifyResult = {
+export type VerifyResult = FaceHint & {
   reason: string;
   crew: Crew | null;
   score: number;
@@ -153,7 +153,7 @@ export type Lane = LaneVoice & {
   // a typed number that failed the check (code DOC_*): shown only, never the visit's document
   typed_document?: { type: string; number: string; code: string } | null;
   crew: { code: string; name: string } | null;
-  face: { reason: string; score: number; live: number } | null;
+  face: ({ reason: string; score: number; live: number } & FaceHint) | null;
   hold: string | null;
   can_allow: boolean;
   flags: string[];

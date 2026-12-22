@@ -47,7 +47,7 @@ export function CamerasPanel() {
         onAdd={() => setEditing("new")}
         onEdit={setEditing}
       />
-      <CameraPreview cameras={setup.cameras} />
+      <CameraPreview cameras={setup.cameras} reload={reload} onNotice={setNotice} />
       {editing && (
         <CameraFormDialog
           camera={editing === "new" ? null : editing}
