@@ -161,7 +161,8 @@
       "rfid": "Reader RFID",
       "anpr": "Kamera ANPR",
       "barrier": "Palang",
-      "loop": "Loop"
+      "loop": "Loop",
+      "recording": "Rekaman"
     }
   },
   "barriers": {
@@ -1740,6 +1741,32 @@
       "unreadable": "Tidak terbaca",
       "none": "Tanpa loop (pakai tombol tablet)",
       "waiting": "Menunggu baca"
+    }
+  },
+  "recording": {
+    "subtitle": "Rekaman terus-menerus kamera plat (Full HD, file per 10 menit). Saklar berlaku paling lambat sekitar 35 detik. File disimpan sampai folder rekaman melewati batas maks, lalu yang paling lama dihapus (dua kamera kira-kira satu hari).",
+    "notConfigured": "Perekam belum diatur di PC ini.",
+    "total": "Total rekaman {used} GB dari maks {max} GB, disk kosong {free} GB",
+    "listTitle": "Kamera plat",
+    "count": "{count} kamera",
+    "empty": "Belum ada kamera plat.",
+    "noFile": "Belum ada file",
+    "file": "{at} · {mb} MB",
+    "gb": "{gb} GB",
+    "switchOn": "Rekam",
+    "switchOff": "Tidak direkam",
+    "col": {
+      "lane": "Lajur",
+      "camera": "Kamera",
+      "status": "Status",
+      "newest": "File terbaru",
+      "size": "Ukuran folder",
+      "switch": "Saklar"
+    },
+    "look": {
+      "on": "Merekam",
+      "idle": "Tidak merekam",
+      "off": "Mati (saklar off)"
     }
   }
 }

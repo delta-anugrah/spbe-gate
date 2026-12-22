@@ -345,6 +345,7 @@ class AnprCamera(Entity):
     password_enc: Mapped[bytes | None]  # devices/secrets.py, the row id as AAD
     channel: Mapped[int] = mapped_column(server_default=text("101"))
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    recording: Mapped[bool] = mapped_column(server_default=text("true"))  # migration 0027
     updated_by: Mapped[uuid.UUID | None]
 
 

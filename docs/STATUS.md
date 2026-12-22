@@ -8,7 +8,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
   Dokumen, Petugas, Akun; dan 4 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR, Palang, Loop), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
   sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
@@ -328,6 +328,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
+- **Rekaman** (Developer > Perangkat, tab Rekaman, fitur `kamera-anpr`, hanya Developer): status rekaman terus-menerus kamera plat per kamera
+  (Merekam / Tidak merekam / Mati, file terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk), dicek tiap 5 s dari edge `GET /api/recording`
+  (sengaja bukan `/api/anpr/*`, yang terbuka untuk fitur `plat`: rekaman memuat wajah pengemudi), dan saklar per kamera `PUT /api/anpr-cameras/{id}/recording`
+  (kolom `recording` di tabel `anpr_cameras`, migrasi 0027, audit `ANPR_CAMERA_RECORDING`; perekam mengikutinya dalam ~35 s). Unduh belum ada.
 - **Loop** (Developer > Perangkat, tab Loop, fitur `palang`, hanya Developer, baca saja): loop detector tiap lajur seperti yang dipakai gate
   (Ada kendaraan / Kosong / Tidak terbaca / Tanpa loop, sejak jam berapa), dicek tiap 500 ms (cepatnya ikut edge: langsung bila ESP32 mengirim perubahan, paling lambat 5 s), plus perubahan terakhir sejak tab dibuka (perubahan loop berjam `since` edge, Tidak terbaca dan pulihnya berjam saat tab melihatnya; `apps/web/src/lib/loops.ts`)
   (GET /api/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.

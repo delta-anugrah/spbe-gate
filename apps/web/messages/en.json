@@ -161,7 +161,8 @@
       "rfid": "RFID readers",
       "anpr": "ANPR cameras",
       "barrier": "Barrier",
-      "loop": "Loop"
+      "loop": "Loop",
+      "recording": "Recording"
     }
   },
   "barriers": {
@@ -1740,6 +1741,32 @@
       "unreadable": "Unreadable",
       "none": "No loop (tablet buttons)",
       "waiting": "Waiting for a read"
+    }
+  },
+  "recording": {
+    "subtitle": "Continuous recording of the plate cameras (Full HD, one file per 10 minutes). A switch takes effect within about 35 seconds. Files are kept until the recording folder passes its maximum, then the oldest go (about one day for two cameras).",
+    "notConfigured": "The recorder is not set up on this PC.",
+    "total": "Recordings {used} GB of max {max} GB, free disk {free} GB",
+    "listTitle": "Plate cameras",
+    "count": "{count} cameras",
+    "empty": "No plate camera yet.",
+    "noFile": "No file yet",
+    "file": "{at} · {mb} MB",
+    "gb": "{gb} GB",
+    "switchOn": "Record",
+    "switchOff": "Not recorded",
+    "col": {
+      "lane": "Lane",
+      "camera": "Camera",
+      "status": "Status",
+      "newest": "Newest file",
+      "size": "Folder size",
+      "switch": "Switch"
+    },
+    "look": {
+      "on": "Recording",
+      "idle": "Not recording",
+      "off": "Off (switched off)"
     }
   }
 }

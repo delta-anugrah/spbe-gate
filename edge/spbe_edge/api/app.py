@@ -21,6 +21,7 @@ from spbe_edge.api import (
     lanes,
     pembaruan,
     receipts,
+    recording,
     rfid,
     speaker,
 )
@@ -123,6 +124,7 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
     app.include_router(barrier.router, prefix="/api")
     app.include_router(esp32_traffic.router, prefix="/api")
     app.include_router(receipts.router, prefix="/api")
+    app.include_router(recording.router, prefix="/api")
     app.include_router(speaker.router, prefix="/api")
     for r in pembaruan.routers(services.cfg.serah.token_file):
         app.include_router(r, prefix="/api")

@@ -157,7 +157,7 @@ export const FEATURES: readonly Feature[] = [
     write: [/^\/api\/vehicles\/[^/]+\/tag$/, /^\/api\/rfid-tags\/cloud$/],
     developerOnly: true, // the cloud keys a truck by its tag: only our team registers one
   },
-  // Perangkat: tab Reader RFID, Kamera ANPR, Palang and Loop (palang's)
+  // Perangkat: tab Reader RFID, Kamera ANPR, Palang and Loop (palang's), Rekaman (kamera-anpr's)
   {
     code: "reader-rfid",
     menu: PERANGKAT,
@@ -177,8 +177,9 @@ export const FEATURES: readonly Feature[] = [
       /^\/api\/anpr\/preview\.mjpg$/,
       /^\/api\/anpr\/capture(\.jpg)?$/, // the plates the live view reads, to try the camera
       /^\/api\/anpr\/scan$/, // whether the live view is still detecting, plate or not
+      /^\/api\/recording$/, // tab Rekaman; never under /api/anpr/ (plat's): recordings show drivers' faces
     ],
-    write: [/^\/api\/anpr-cameras(\/[^/]+(\/password)?)?$/],
+    write: [/^\/api\/anpr-cameras(\/[^/]+(\/(password|recording))?)?$/],
     developerOnly: true,
   },
   {

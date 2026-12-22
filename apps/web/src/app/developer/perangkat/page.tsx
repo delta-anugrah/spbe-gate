@@ -9,8 +9,9 @@ import { ReadersPanel } from "@/app/developer/reader-rfid/_parts/readers-panel";
 
 import { BarriersPanel } from "./_parts/barriers-panel";
 import { LoopsPanel } from "./_parts/loops-panel";
+import { RecordingPanel } from "./_parts/recording-panel";
 
-/** Perangkat (Developer only): tab Reader RFID, tab Kamera ANPR, tab Palang and tab Loop; /developer/reader-rfid and /developer/kamera-anpr redirect here. */
+/** Perangkat (Developer only): tab Reader RFID, tab Kamera ANPR, tab Palang, tab Loop and tab Rekaman (the plate cameras' recording); /developer/reader-rfid and /developer/kamera-anpr redirect here. */
 export default function DevicesPage() {
   const t = useTranslations("devicesPage");
   return (
@@ -22,6 +23,7 @@ export default function DevicesPage() {
           { id: "anpr", label: t("tabs.anpr"), content: <CamerasPanel /> },
           { id: "palang", label: t("tabs.barrier"), content: <BarriersPanel /> },
           { id: "loop", label: t("tabs.loop"), content: <LoopsPanel /> },
+          { id: "rekaman", label: t("tabs.recording"), content: <RecordingPanel /> },
         ]}
       />
     </Shell>
