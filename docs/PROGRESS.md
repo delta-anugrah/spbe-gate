@@ -87,7 +87,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- New page Daftar RFID (`/daftar-rfid`, sidebar Data master after Kendaraan, feature `daftar-rfid`): pick a vehicle without an active tag, then every enabled reader (lane IN/OUT antennas and the desk) waits for one new tag; a free one opens a confirmation naming its reader and lane, and only Ya binds it (`PUT /api/vehicles/{id}/tag`, cloud first). Two new tags at once are never guessed; Batal sets a tag aside until it is taken away.
+- New page Daftar RFID (route /daftar-rfid, sidebar Data master after Kendaraan, feature `daftar-rfid`): pick a vehicle without an active tag, then every enabled reader (lane IN/OUT antennas and the desk) waits for one new tag; a free one opens a confirmation naming its reader and lane, and only Ya binds it (`PUT /api/vehicles/{id}/tag`, cloud first). Two new tags at once are never guessed; Batal sets a tag aside until it is taken away.
 - Migration 0033: `GATE_KEEPER` gets `daftar-rfid` EDIT (`sync_state` `grants_0033`); Tag hilang stays the Developer's `tag-rfid`.
 - Docs: DEVELOPMENT.md, SPEC-EDGE.md, SPEC-DATA.md, STATUS.md, TODO.md (T-100, T-93), this entry.
 
@@ -96,7 +96,7 @@ Newest first. Every entry follows this format:
 | Check                                                                   | Result                                   |
 | ----------------------------------------------------------------------- | ---------------------------------------- |
 | `pnpm exec vitest run apps/web/src/app/daftar-rfid` (and views, access) | pass: 37                                 |
-| `make check`                                                            | fail: only `ssrf.test.ts` (fails on dev) |
+| `make check`                                                            | fail: only ssrf.test.ts (fails on dev)   |
 | `make web-build`                                                        | pass                                     |
 | migration 0033 upgrade/downgrade, tablet with real readers              | not run: edge tests and a release needed |
 
