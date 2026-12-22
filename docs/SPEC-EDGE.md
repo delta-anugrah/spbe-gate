@@ -97,7 +97,7 @@ preview: # preview MJPEG ke tablet (kamera wajah, plat); tiap preview terbuka ~f
   quality: 85 # 30-95
 
 recording: # rekaman terus-menerus kamera ANPR (edge/spbe_edge/recording.py); layanan sendiri spbe-rekam, bukan proses edge
-  # hanya kamera aktif yang saklar rekamannya hidup (anpr_cameras.recording, tab Rekaman tablet); dimatikan: ffmpeg berhenti dalam 30 s, baca plat tetap jalan
+  # hanya kamera aktif yang saklar rekamannya hidup (anpr_cameras.recording, tab Rekaman tablet); dimatikan: ffmpeg berhenti dalam ~35 s, baca plat tetap jalan
   dir: null # installer: /var/lib/spbe-gate/data/rekaman; null = tidak merekam
   stream: main # main = channel 101, sub = 102 (sub ~4x lebih hemat)
   max_gb: 100 # lewat ini file terlama dihapus

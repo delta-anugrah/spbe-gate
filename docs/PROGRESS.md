@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-22 · edge+web · per-camera recording switch and tab Rekaman (branch feat/rekaman-tablet)
+
+**1. Result**
+
+- Migration 0027: anpr_cameras.recording (default true). AnprCameras.reload leaves a switched-off camera out of `stream_urls`, so `spbe-rekam` stops its ffmpeg in about 35 s; the plate read is unchanged.
+- `GET /api/recording` (`edge/spbe_edge/api/recording.py`): per camera the switch, active (newest file under 90 s old), newest file and folder size; total, max and free disk. Deliberately not under /api/anpr/, which the non-developer feature `plat` reads: recordings show drivers' faces.
+- Web: `PUT /api/anpr-cameras/{id}/recording {recording}` (audit `ANPR_CAMERA_RECORDING`) and tab Rekaman on Developer > Perangkat, polling every 5 s; feature `kamera-anpr` (developerOnly).
+- Docs: this entry; `docs/SPEC-EDGE.md`, `docs/SPEC-DATA.md`, `docs/DEVELOPMENT.md`, `docs/STATUS.md`, `deploy/pc-spbe/README.md`.
+
+**2. Tests**
+
+| Check                                                  | Result                                 |
+| ------------------------------------------------------ | -------------------------------------- |
+| `make test-edge`                                       | pass: 956, 11 skipped                  |
+| `pnpm exec vitest run --project web`                   | pass: 354                              |
+| `make test-web-db`                                     | pass: 160 (the switch against 0027)    |
+| `pnpm run lint`, `pnpm run typecheck`                  | pass                                   |
+| The tab on a real tablet, ffmpeg stopping on a real PC | not run: needs a release on pc-spbe-01 |
+
+**3. Needed from you**
+
+- [ ] After the release: open Developer > Perangkat > Rekaman, switch IN-1 off and on, watch `spbe-gate rekaman`.
+
+**4. Next**
+
+- A page to list and download recordings.
+
 ## 2026-12-22 · deploy · `spbe-gate rekaman` for the plate cameras' recording (branch feat/cli-rekaman)
 
 **1. Result**
