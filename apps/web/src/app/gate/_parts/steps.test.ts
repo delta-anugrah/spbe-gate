@@ -8,6 +8,7 @@ import {
   faceResult,
   faceShown,
   failedChecks,
+  holdHint,
   identifying,
   notesMissing,
   stepOf,
@@ -26,6 +27,25 @@ describe("faceResult", () => {
     );
     expect(faceResult({ state: "FACE_CHECK", face, crew })).toBeNull();
     expect(faceResult({ state: "DOC_CHECK", face: null, crew: null })).toBeNull();
+  });
+});
+
+describe("holdHint", () => {
+  const face = { reason: "NOT_LIVE", score: 0.4, live: 0.2, hint: "BRIGHT" };
+
+  it("shows the face check's hint under a face hold only", () => {
+    expect(holdHint({ face, crew: null }, "LIVENESS_FAIL")).toBe("BRIGHT");
+    expect(holdHint({ face, crew: null }, "CHECKLIST_TIMEOUT")).toBeNull();
+    expect(
+      holdHint({ face, crew: { code: "AMT-001", name: "Budi" } }, "LICENSE_EXPIRED"),
+    ).toBeNull();
+  });
+
+  it("shows nothing for an older edge's face without a hint", () => {
+    expect(
+      holdHint({ face: { reason: "TIMEOUT", score: 0, live: 0 }, crew: null }, "FACE_TIMEOUT"),
+    ).toBeNull();
+    expect(holdHint({ face: null, crew: null }, "NO_ENROLLED_CREW")).toBeNull();
   });
 });
 

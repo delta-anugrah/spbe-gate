@@ -7,7 +7,7 @@ import { REASON_MIN } from "@/lib/reason-min";
 import { useReasonText } from "@/lib/reasons";
 
 import type { Run } from "./run";
-import { VISIT_HOLDS } from "./steps";
+import { holdHint, VISIT_HOLDS } from "./steps";
 
 interface HoldProps {
   lane: Lane;
@@ -39,8 +39,9 @@ function SecondChances({ hold, laneId, run }: Omit<HoldProps, "lane">) {
 /** A HOLD: the problem in words and the gate keeper's answer, allow or reject with a reason for the logbook. */
 export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
   const t = useTranslations("gate");
-  const { hold: holdText } = useReasonText();
+  const { hold: holdText, cause } = useReasonText();
   const { prompt, modal } = useModal();
+  const why = cause(holdHint(lane, hold));
 
   async function decide(action: "allow" | "reject") {
     const reason = await prompt({
@@ -57,6 +58,7 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
   return (
     <div className="hold">
       <strong>{holdText(hold)}</strong>
+      {why && <span>{why}</span>}
       <div className="acts">
         {lane.can_allow && (
           <button className="primary" onClick={() => void decide("allow")}>

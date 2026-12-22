@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from spbe_edge.orchestrator.lane_in import (
+    FACE_GRACE_S,
     SPELL,
     CheckFace,
     CrewRef,
@@ -78,14 +79,25 @@ def test_a_skid_tank_with_its_spa_and_amt_passes_the_gate() -> None:
     assert (g.state, g.vehicle) == (State.IDLE, None)  # ready for the next vehicle
 
 
-def test_no_face_answer_within_face_s_is_a_face_timeout() -> None:
+def test_no_face_answer_within_face_s_and_its_grace_is_a_face_timeout() -> None:
     g = lane(enforcement="block")
     at_face_check(g)  # since 1 s
 
-    early = g.tick(at(15.9))
-    g.tick(at(16))
+    early = g.tick(at(1 + 15 + FACE_GRACE_S - 0.1))
+    g.tick(at(1 + 15 + FACE_GRACE_S))
 
     assert early == [] and (g.state, g.hold) == (State.HOLD, "FACE_TIMEOUT")
+
+
+def test_a_face_answer_after_face_s_but_within_the_grace_keeps_its_reason() -> None:
+    g = lane(enforcement="block")
+    at_face_check(g)  # since 1 s
+
+    g.tick(at(16.5))  # past face_s: the service's own deadline started later
+    g.face(at(16.8), "NOT_LIVE", None, 0.4, 0.2, hint="DARK")
+
+    assert (g.state, g.hold) == (State.HOLD, "LIVENESS_FAIL")
+    assert g.face_result is not None and g.face_result.hint == "DARK"
 
 
 def test_an_agent_truck_needs_its_lo_and_the_cylinder_count_of_the_lo() -> None:

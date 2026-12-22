@@ -55,6 +55,7 @@ class FaceResult(_Event):
     crew_id: uuid.UUID | None
     score: float
     live_score: float
+    hint: str | None = None  # why frames did not count: TOO_SMALL|YAW|DARK|BRIGHT|BLUR|NO_FACE
 
 
 Barriers = Literal["both", "left", "right"]  # which of a lane's barriers; barrier_rules' values
@@ -123,6 +124,7 @@ class LaneFace(_Payload):
     reason: str
     score: float
     live: float
+    hint: str | None = None  # FaceResult.hint
 
 
 class LaneVoice(_Payload):

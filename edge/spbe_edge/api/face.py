@@ -98,6 +98,7 @@ class VerifyOut(BaseModel):
     score: float
     live_score: float
     frames_used: int
+    hint: str | None = None  # why frames did not count: TOO_SMALL|YAW|DARK|BRIGHT|BLUR|NO_FACE
 
 
 class FaceCameraOut(BaseModel):
@@ -485,6 +486,7 @@ async def face_test(body: VerifyIn, svc: Svc) -> VerifyOut:
         score=r.score,
         live_score=r.live_score,
         frames_used=r.frames_used,
+        hint=r.hint,
     )
 
 

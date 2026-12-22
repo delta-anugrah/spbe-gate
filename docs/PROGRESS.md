@@ -55,6 +55,54 @@ Newest first. Every entry follows this format:
 
 - Non-Hikvision cameras (RTSP path, ONVIF snapshot) for the Tiandy.
 
+## 2026-12-22 · web · Gate page follows the lane whose truck just arrived (branch feat/gate-tab-otomatis)
+
+**1. Result**
+
+- The Gate page (with and without the simulation) also polls the other lanes every second and moves to one whose truck just arrived, only while the lane shown is IDLE; it moves once per arrival, so the gate keeper can go back (`apps/web/src/app/gate/_parts/follow.ts`, `apps/web/src/app/gate/_parts/gate-view.tsx`).
+- Docs: docs/DEVELOPMENT.md, this entry.
+
+**2. Tests**
+
+| Check                                                              | Result                                  |
+| ------------------------------------------------------------------ | --------------------------------------- |
+| `pnpm exec vitest run apps/web/src/app/gate/_parts/follow.test.ts` | pass: 3 tests                           |
+| `pnpm exec eslint apps/web/src/app/gate/_parts/`, `tsc --noEmit`   | pass                                    |
+| a real truck at pc-spbe-01's IN-1 / OUT-1                          | not tested: not installed on the PC yet |
+
+**3. Needed from you**
+
+- [ ] On the tablet: open Gate masuk, let a truck with an open visit reach the OUT antenna, and see the tablet move to Gate keluar.
+
+**4. Next**
+
+- Release with the next spbe-gate version.
+
+## 2026-12-22 · edge, web · Face ID failures keep their real reason and say why (branch fix/face-alasan, T-95)
+
+**1. Result**
+
+- The lane waits `face_s` + `FACE_GRACE_S` (2 s) before `FACE_TIMEOUT`: the face service only answers a non-match at its own `face_s` deadline, which starts later, so every failure used to end as `FACE_TIMEOUT` and NO_MATCH / NOT_LIVE / NO_FACE were dropped (`edge/spbe_edge/orchestrator/lane_in.py`).
+- New `hint` (most common reason a frame did not count: TOO_SMALL, YAW, DARK, BRIGHT, BLUR, NO_FACE) on VerifyResult, topic `face`, the lane snapshot's `face` and `POST /face/verify`.
+- One INFO log line per face check (reason, hint, frames, score, live, took); no picture, template or identity.
+- Tablet: face reason and hold texts rewritten in plain Indonesian with what to do; a "Penyebab: ..." line under a failed check (gate, details, hold box, Uji tab).
+- Docs: docs/SPEC-EDGE.md, docs/DEVELOPMENT.md, docs/TODO.md (T-95), this entry.
+
+**2. Tests**
+
+| Check                                                                     | Result |
+| ------------------------------------------------------------------------- | ------ |
+| `make test-edge`                                                          | see PR |
+| `pnpm run lint`, `pnpm run typecheck`, `pnpm run format:check`, web build | pass   |
+
+**3. Needed from you**
+
+- [ ] Field test T-95 on pc-spbe-01 after the release.
+
+**4. Next**
+
+- Collect a few days of `face check` log lines, then tune `live_threshold` / `min_blur_laplacian` from them.
+
 ## 2026-12-22 · edge · "Plat dari RFID" lets the tag decide at once (branch feat/plat-dari-rfid-penuh, T-93)
 
 **1. Result**

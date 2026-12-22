@@ -327,7 +327,7 @@ class LaneController:
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if self.attempt_id != r.attempt_id:
                 return []
-            return m.face(now, r.reason, crew, r.score, r.live_score, substitute)
+            return m.face(now, r.reason, crew, r.score, r.live_score, substitute, r.hint)
 
         await self.act(event)
 
@@ -986,7 +986,7 @@ class LaneController:
             if (t := m.typed_document)
             else None,
             crew=LaneCrew(code=c.code, name=c.name) if c else None,
-            face=LaneFace(reason=f.reason, score=f.score, live=f.live) if f else None,
+            face=LaneFace(reason=f.reason, score=f.score, live=f.live, hint=f.hint) if f else None,
             hold=m.hold,
             can_allow=m.state is State.HOLD and m.resume is not None,
             plate_reread=m.rereads_plate() and not from_tag,

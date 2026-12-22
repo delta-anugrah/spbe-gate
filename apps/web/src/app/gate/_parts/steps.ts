@@ -1,4 +1,5 @@
 import type { Lane, LaneState } from "@/lib/api";
+import { failHint } from "../../../lib/face-guide";
 
 // the edge's lane_in.FACE_HOLDS, CREW_SUBSTITUTE and LICENSE_EXPIRED: the holds at the face step
 const FACE_HOLDS = [
@@ -91,6 +92,10 @@ export function faceResult(lane: Pick<Lane, "state" | "face" | "crew">): "ok" | 
   if (lane.state === "FACE_CHECK" || !lane.face) return null;
   return lane.crew ? "ok" : "bad";
 }
+
+/** The hint under a HOLD's text: only at a face hold the face check caused. */
+export const holdHint = (lane: Pick<Lane, "face" | "crew">, hold: string): string | null =>
+  FACE_HOLDS.includes(hold) ? failHint(lane.face?.hint, lane.crew !== null) : null;
 
 export const faceShown = (lane: Pick<Lane, "direction" | "state">): boolean =>
   lane.direction === "IN" && FACE_SHOWN.includes(lane.state);

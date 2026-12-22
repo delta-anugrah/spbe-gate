@@ -31,3 +31,5 @@ The `CLAUDE.md`, agents, skills, rules and hooks under `.claude` are checked by 
 ## Workflows and hooks
 
 The workflows under `.github` and the hooks in `.husky` are owned by project-template, except `.github/workflows/python.yml`, which belongs to this project and has an `e2e` job that runs every Playwright spec with the edge installed, and `.github/workflows/rilis.yml`, also this project's: a vX.Y.Z tag on `dev` builds the PC SPBE bundle and its unsigned manifest into a draft release (secret `AGEN_LOKASI_TOKEN`; signing and publishing: `deploy/pc-spbe/README.md`, Release). Change the template-owned ones upstream, not here.
+
+`.husky/pre-push` is this project's too. Before a push it runs Prettier on the files changed since origin/dev (`PRE_PUSH_BASE=main` for a hotfix), then the doc link check. When the branch has a PR, it also runs `check-pr` and `check-docs-impact` on the PR's title and body; without a PR the docs check only warns. These are the pr-lint and verify failures that cost a CI round. Skip it with `git push --no-verify`.

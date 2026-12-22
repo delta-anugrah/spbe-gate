@@ -1,0 +1,20 @@
+# Owned by the project: the checks pr-lint and verify fail on most, run before the push. Skip with git push --no-verify.
+base="origin/${PRE_PUSH_BASE:-dev}"
+changed="$(mktemp)"
+pr="$(mktemp)"
+trap 'rm -f "$changed" "$pr"' EXIT
+git diff --name-only --diff-filter=d "$base"...HEAD > "$changed"
+[ -s "$changed" ] || exit 0
+
+tr '\n' '\0' < "$changed" | xargs -0 pnpm exec prettier --check --ignore-unknown --log-level warn
+node scripts/check-doc-links.mjs
+
+# Without gh or a PR for this branch the PR checks are skipped and the docs check only warns.
+if ! gh pr view --json title,body,author > "$pr" 2>/dev/null; then
+  PR_BODY="" PR_AUTHOR="" node scripts/check-docs-impact.mjs --changed "$changed" ||
+    echo "pre-push: no PR yet, so this only warns; add the docs, or 'Docs: not needed: <why>' to the PR body." >&2
+  exit 0
+fi
+field() { node -e 'const p = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(process.argv[2] === "author" ? p.author.login : p[process.argv[2]] ?? "")' "$pr" "$1"; }
+PR_TITLE="$(field title)" PR_BODY="$(field body)" PR_AUTHOR="$(field author)" node scripts/check-pr.mjs
+PR_BODY="$(field body)" PR_AUTHOR="$(field author)" node scripts/check-docs-impact.mjs --changed "$changed"

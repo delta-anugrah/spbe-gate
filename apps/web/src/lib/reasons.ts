@@ -11,6 +11,7 @@ type Params = Record<string, string | number>;
 export interface ReasonText {
   reason: (code: string, params?: Params) => string;
   hold: (code: string) => string;
+  cause: (hint: string | null) => string | null;
   fault: (device: Device, code: unknown) => string;
   errorText: (e: unknown) => string;
 }
@@ -53,6 +54,9 @@ export function useReasonText(): ReasonText {
       reason,
       // a code this build no longer knows (an old logbook flag): a plain word, never the code
       hold: (code: string): string => (holds.has(code) ? holds(code) : holds("other")),
+      // "Penyebab: …" for a failed face check's hint; an unknown hint shows nothing rather than "unknown"
+      cause: (hint: string | null): string | null =>
+        hint !== null && t.has(hint) ? t("cause", { text: t(hint) }) : null,
       fault,
       errorText: (e: unknown): string =>
         e instanceof ApiError ? reason(e.reason, e.params) : t("unreachable"),
