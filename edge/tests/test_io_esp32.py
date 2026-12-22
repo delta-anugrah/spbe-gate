@@ -98,13 +98,21 @@ def test_build_reads_the_key_from_its_env_var(monkeypatch: pytest.MonkeyPatch) -
     assert isinstance(relay, Esp32HttpRelay) and relay.key == "k1" and not has_loop(relay, 1)
 
 
-def portal_config(tmp_path: Path, db_url: str | None = None) -> str:
-    """IN-1 and OUT-1 through one portal on the ESP32: raise 1 and 3, lower 2 and 4."""
+def portal_config(tmp_path: Path, db_url: str | None = None, loops: int = 0) -> str:
+    """IN-1 and OUT-1 through one portal on the ESP32: raise 1 and 3, lower 2 and 4; loops 1
+    and 2 wired when loops=2."""
     data = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
     if db_url:
         data["db"]["url"] = db_url
     data["devices"]["io_modules"] = [
-        {"id": "relay-wifi", "driver": "esp32_http", "host": "10.42.0.37", "port": 80, "unit": 0}
+        {
+            "id": "relay-wifi",
+            "driver": "esp32_http",
+            "host": "10.42.0.37",
+            "port": 80,
+            "unit": 0,
+            "loops": loops,
+        }
     ]
     for lane, loop in zip(data["lanes"], (1, 2), strict=True):
         lane["io"] = {
@@ -121,9 +129,11 @@ def portal_config(tmp_path: Path, db_url: str | None = None) -> str:
 async def test_io_check_close_pulses_the_lowering_relays(
     board: list[httpx.Request], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    config = portal_config(tmp_path)
-    both = await io_check.check(config, None, watch=False, close_lane="IN-1")
-    left = await io_check.check(config, None, watch=False, which="left", close_lane="OUT-1")
+    config = portal_config(tmp_path)  # no loop wired: a lowering only with --force
+    both = await io_check.check(config, None, watch=False, close_lane="IN-1", force=True)
+    left = await io_check.check(
+        config, None, watch=False, which="left", close_lane="OUT-1", force=True
+    )
     raised = await io_check.check(config, "IN-1", watch=False, which="right")
 
     assert (both, left, raised) == (0, 0, 0)
@@ -143,9 +153,33 @@ async def test_io_check_uses_the_relays_saved_on_the_palang_tab(
             s.add(BarrierRelays(lane_id=lane, barrier_coils=[2, 4], close_coils=[3, 3]))
     config = portal_config(tmp_path, pg_url)
 
-    assert await io_check.check(config, None, watch=False, close_lane="IN-1") == 0
+    assert await io_check.check(config, None, watch=False, close_lane="IN-1", force=True) == 0
     assert await io_check.check(config, "IN-1", watch=False, which="left") == 0
     assert [form(r) for r in board] == ["pulse 3 500", "pulse 2 500"]
+
+
+async def test_io_check_close_refuses_unless_every_loop_of_the_portal_reads_clear(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--close reads IN-1's and OUT-1's loops (one portal) first; --force skips that."""
+    loops = LoopBoard(monkeypatch)
+    blind = portal_config(tmp_path)
+    assert await io_check.check(blind, None, watch=False, close_lane="IN-1") == 1
+    assert loops.seen == [] and "pakai --force" in capsys.readouterr().out
+    wired = portal_config(tmp_path, loops=2)
+
+    def pulses() -> list[str]:
+        return [form(r) for r in loops.seen if r.url.path == "/cmd"]
+
+    loops.state = "01"  # a truck on OUT-1's loop, under the shared barriers
+    assert await io_check.check(str(wired), None, watch=False, close_lane="IN-1") == 1
+    assert pulses() == [] and "OUT-1: loop ADA kendaraan" in capsys.readouterr().out
+    loops.up = False
+    assert await io_check.check(str(wired), None, watch=False, close_lane="IN-1") == 1
+    assert pulses() == [] and "GAGAL dibaca" in capsys.readouterr().out
+    loops.up, loops.state = True, "00"
+    assert await io_check.check(str(wired), None, watch=False, close_lane="IN-1") == 0
+    assert sorted(pulses()) == ["pulse 2 500", "pulse 4 500"]
 
 
 async def test_io_check_close_refuses_a_lane_with_no_lowering_relay(

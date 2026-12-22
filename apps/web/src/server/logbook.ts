@@ -10,6 +10,7 @@ import {
   type Logbook,
   LOG_ORDERS,
   type LogOrder,
+  type LogPress,
   type LogStep,
   type LogVisit,
 } from "../lib/logbook";
@@ -52,10 +53,18 @@ const ATTEMPTS = `
     AND NOT EXISTS (SELECT 1 FROM visits vi
                     WHERE vi.in_attempt_id = a.id OR vi.out_attempt_id = a.id)
   ORDER BY a.started_at`;
+// a press by hand is recorded outside any pass (edge api/barrier.py _record); ix_gate_events_attempt_ts serves attempt_id IS NULL
+const PRESSES = `
+  SELECT e.id, to_json(e.ts) #>> '{}' AS ts, l.code AS lane, e.payload, u.name AS staff
+  FROM gate_events e
+  JOIN lanes l ON l.id = e.lane_id
+  LEFT JOIN users u ON u.id::text = e.payload ->> 'staff_id'
+  WHERE e.type = 'BARRIER' AND e.attempt_id IS NULL AND e.ts >= $1 AND e.ts < $2
+  ORDER BY e.ts`;
 const STEPS = `SELECT e.type, e.payload, to_json(e.ts) #>> '{}' AS ts
   FROM gate_events e WHERE e.attempt_id = $1 ORDER BY e.ts`;
 
-/** The gates of the site on `day` (midnight to midnight site time, today by default), newest first unless `order` says oldest: each visit that entered or left that day, and the passes that became no visit. */
+/** The gates of the site on `day` (midnight to midnight site time, today by default), newest first unless `order` says oldest: each visit that entered or left that day, the passes that became no visit, and the barrier presses by hand. */
 export async function logbook(
   q: Queryable,
   day: string | null,
@@ -76,7 +85,8 @@ export async function logbook(
     return v ? [{ ...v, ...r }] : [];
   });
   const attempts = (await q.query<LogAttempt>(`${ATTEMPTS} ${dir}`, bounds)).rows;
-  return { visits, attempts };
+  const presses = (await q.query<LogPress>(`${PRESSES} ${dir}`, bounds)).rows;
+  return { visits, attempts, presses };
 }
 
 /** The steps of one pass, in order: state changes, barrier, overrides. */

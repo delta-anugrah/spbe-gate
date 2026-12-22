@@ -89,7 +89,7 @@ async def test_close_is_refused_while_the_loop_is_occupied(
     ):
         closed = await gate.io.close()
 
-        assert not closed
+        assert closed == "LOOP_OCCUPIED"
         assert gate.module.coils[COIL] is True
         assert alerts.get_nowait().code == "BARRIER_CLOSE_BLOCKED"
         assert barrier.empty()
@@ -101,7 +101,7 @@ async def test_close_goes_ahead_on_a_clear_loop(gate: Gate) -> None:
     with gate.bus.subscribe(LANE.id, BARRIER_STATE) as barrier:
         closed = await gate.io.close()
 
-        assert closed
+        assert closed is None
         assert gate.module.coils[COIL] is False
         assert barrier.get_nowait().state == "closed"
 
@@ -113,7 +113,7 @@ async def test_close_is_refused_when_the_loop_cannot_be_read() -> None:
         closed = await gate.io.close()
         again = await gate.io.close()
 
-        assert not closed and not again
+        assert closed == again == "LOOP_UNREADABLE"
         assert gate.module.coils[COIL] is True
         codes = [alerts.get_nowait().code for _ in range(3)]
         assert codes == ["IO_UNREACHABLE", "BARRIER_CLOSE_BLOCKED", "BARRIER_CLOSE_BLOCKED"]
@@ -162,8 +162,8 @@ async def test_close_waits_until_the_loop_settled_clear(gate: Gate) -> None:
     settled = await gate.io.close()
     running.cancel()
 
-    assert not settling
-    assert settled
+    assert settling == "LOOP_OCCUPIED"
+    assert settled is None
 
 
 async def test_the_barrier_follows_the_commands_on_the_bus(gate: Gate) -> None:
@@ -246,7 +246,7 @@ async def test_open_pulses_the_chosen_barriers(
     await opening
     assert during == coils  # pulsed together
     module.coils.update(dict.fromkeys(lane.io.barrier_coils, True))
-    assert await lane_io.close()
+    assert await lane_io.close() is None
     assert not any(module.coils.values())  # close sets every coil off
 
 
@@ -271,7 +271,7 @@ async def test_close_pulses_the_chosen_lowering_relays(which: Barriers, coils: s
     await clock.advance(0.25)
     during = {c for c, on in module.coils.items() if on}
     await clock.advance(0.25)
-    assert await closing
+    assert await closing is None
     assert during == coils
     assert not any(module.coils.values())
 
@@ -298,7 +298,7 @@ async def test_one_shared_lowering_relay_pulses_once(which: Barriers) -> None:
     lane_io = LaneIo(SHARED, module, PULSE_MS, bus, clock)
     closing = asyncio.create_task(lane_io.close(which))
     await clock.advance(0.5)
-    assert await closing
+    assert await closing is None
     assert module.pulsed == [3]  # either side lowers both: relay 3, one pulse
 
 
@@ -341,9 +341,101 @@ async def test_a_shared_portal_stays_up_while_the_other_lane_still_uses_it() -> 
     with bus.subscribe(LANE.id, ALERT) as alerts:
         await done(a.open())
         await done(b.open())
-        assert await done(a.close()) is False
+        assert await done(a.close(auto=True)) == "PORTAL_BUSY"
         assert "OUT-1" in alerts.get_nowait().message
-        assert await done(b.close()) is True
+        assert await done(b.close(auto=True)) is None
+
+
+async def test_a_refused_hand_close_keeps_the_lanes_claim() -> None:
+    """A Perangkat or Palang Darurat close refused (the other lane uses the portal) must not
+    drop this lane's own claim: the other lane's close stays refused too."""
+    clock, bus = FakeClock(T0), Bus()
+    module = NoInputs(clock)
+    out = PORTAL.model_copy(update={"id": "OUT-1"})
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+    b = LaneIo(out, module, PULSE_MS, bus, clock, watch_loop=False)
+    a.sharing, b.sharing = [b], [a]
+
+    async def done(step: Coroutine[Any, Any, Any]) -> Any:
+        task = asyncio.create_task(step)
+        await clock.advance(0.6)
+        return await task
+
+    await done(a.open())
+    await done(b.open())
+    assert await done(a.close()) == "PORTAL_BUSY"
+    assert await done(b.close()) == "PORTAL_BUSY"  # a still holds it
+    assert module.coils == {1: False, 3: False}  # raised, never lowered
+
+
+class TwoLoops(SimIoModule):
+    """IN-1's and OUT-1's loops on one module; a loop in `dead` cannot be read."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        super().__init__(clock)
+        self.dead: set[int] = set()
+
+    async def read_input(self, idx: int) -> bool:
+        if idx in self.dead:
+            raise OSError("io module unreachable")
+        return await super().read_input(idx)
+
+
+@pytest.mark.parametrize(("other", "refused"), [("occupied", "PORTAL_BUSY"), ("dead", None)])
+async def test_the_other_lanes_loop_is_read_afresh_before_a_shared_close(
+    other: str, refused: str | None
+) -> None:
+    """OUT-1's truck under the shared barriers, its loop never published (its watch is down, or
+    its module just dropped out): IN-1 must not lower onto it."""
+    clock, bus = FakeClock(T0), Bus()
+    module = TwoLoops(clock)
+    out_loop = LOOP_INPUT + 1
+    out = PORTAL.model_copy(
+        update={"id": "OUT-1", "io": PORTAL.io.model_copy(update={"loop_input": out_loop})}
+    )
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock)
+    b = LaneIo(out, module, PULSE_MS, bus, clock)
+    a.sharing, b.sharing = [b], [a]
+    if other == "occupied":
+        module.inputs[out_loop] = True
+    else:
+        module.dead.add(out_loop)
+    with bus.subscribe(LANE.id, ALERT) as alerts:
+        assert await a.close() == (refused or "LOOP_UNREADABLE")
+        assert "OUT-1" in alerts.get_nowait().message
+    assert module.coils == {}  # nothing pulsed
+    module.inputs[out_loop] = False
+    module.dead.clear()
+    closing = asyncio.create_task(a.close())
+    await clock.advance(0.6)
+    assert await closing is None
+
+
+async def test_an_emergency_raise_and_an_automatic_close_never_interleave() -> None:
+    """The hold is judged under the portal's lock: a LEFT close arriving while Palang Darurat
+    raises waits for the raise, then is skipped; one already lowering finishes before the
+    raise, which then leaves the barriers up."""
+    clock, bus = FakeClock(T0), Bus()
+    module = Counting(clock)
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+
+    a.hold()
+    raising = asyncio.create_task(a.open())
+    await clock.advance(0.1)  # mid-pulse
+    closing = asyncio.create_task(a.close(auto=True))
+    await clock.advance(1.2)
+    assert await raising and await closing is None
+    assert sorted(module.pulsed) == [1, 3]  # the close was skipped
+
+    a.end_hold()
+    module.pulsed.clear()
+    closing = asyncio.create_task(a.close(auto=True))
+    await clock.advance(0.1)  # lowering, no hold yet
+    a.hold()
+    raising = asyncio.create_task(a.open())
+    await clock.advance(1.2)
+    assert await closing is None and await raising
+    assert module.pulsed == [2, 4, 1, 3]  # down first, then up: never up then down
 
 
 async def test_the_loop_view_shows_the_published_loop_and_when(gate: Gate) -> None:
@@ -353,3 +445,39 @@ async def test_the_loop_view_shows_the_published_loop_and_when(gate: Gate) -> No
     await gate.clock.advance(0.05)
     running.cancel()
     assert gate.io.loop_view() == (True, True, False, T0)
+
+
+async def test_a_failed_close_says_fault_and_keeps_the_error() -> None:
+    clock, bus = FakeClock(T0), Bus()
+    lane_io = LaneIo(PORTAL, DeadModule(clock), PULSE_MS, bus, clock, watch_loop=False)
+    assert await lane_io.close() == "FAULT"
+    assert isinstance(lane_io.fault, OSError)
+
+
+async def test_an_emergency_hold_skips_the_automatic_close_until_it_ends(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Palang Darurat: the portal's hold (either lane) keeps the LEFT close from lowering."""
+    clock, bus = FakeClock(T0), Bus()
+    module = Counting(clock)
+    out = PORTAL.model_copy(update={"id": "OUT-1"})
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+    b = LaneIo(out, module, PULSE_MS, bus, clock, watch_loop=False)
+    a.sharing, b.sharing = [b], [a]
+    left = BarrierCmd(action="close", reason="LEFT")
+    with caplog.at_level(logging.WARNING):
+        running = asyncio.create_task(b.run())
+        await clock.advance(0.05)
+        a.hold()
+        assert b.emergency() == a.emergency() == T0 + timedelta(seconds=0.05)
+        bus.publish(out.id, BARRIER_CMD, left)
+        await clock.advance(0.6)
+        skipped = list(module.pulsed)
+        b.end_hold()  # from the other lane: the portal's hold
+        assert a.emergency() is None
+        bus.publish(out.id, BARRIER_CMD, left)
+        await clock.advance(0.6)
+        running.cancel()
+    assert skipped == []
+    assert "automatic close skipped" in caplog.text
+    assert sorted(module.pulsed) == [2, 4]  # lowered once the hold ended

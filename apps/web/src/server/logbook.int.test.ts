@@ -3,7 +3,16 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { db } from "./db";
 import { logbook, steps } from "./logbook";
-import { allowed, attemptOnly, nowIso, passIn, passOut, step } from "./testing";
+import {
+  allowed,
+  attemptOnly,
+  barrierPress,
+  newStaff,
+  nowIso,
+  passIn,
+  passOut,
+  step,
+} from "./testing";
 
 afterAll(() => db().end());
 
@@ -88,6 +97,41 @@ describe("logbook", () => {
       direction: "OUT",
       outcome: null,
       ended_at: null,
+    });
+  });
+
+  it("lists the day's barrier presses by hand with who pressed, never a pass's own barrier step", async () => {
+    const keeper = await newStaff("GATE_KEEPER", "246802");
+    const open = { source: "EMERGENCY", action: "open", which: "both", result: "done" };
+    const pressed = await barrierPress("IN-1", "2026-06-01T03:00:00Z", {
+      ...open,
+      reason: "Evakuasi / kebakaran",
+      staff_id: keeper.id,
+    });
+    const refused = await barrierPress("OUT-1", "2026-06-01T03:05:00Z", {
+      ...open,
+      action: "close",
+      result: "LOOP_OCCUPIED",
+      staff_id: null,
+    });
+    const other = await barrierPress("IN-1", "2026-06-02T03:00:00Z", { ...open, staff_id: null });
+    const pass = await passIn("RECEIVING", "2026-06-01T04:00:00Z");
+    await step(pass.attempt, "PASSING", "2026-06-01T04:00:01Z");
+
+    const { presses } = await logbook(db(), "2026-06-01", systemClock, "oldest");
+    const ids = presses.map((p) => p.id);
+
+    expect(ids.indexOf(pressed)).toBeLessThan(ids.indexOf(refused));
+    expect(ids).not.toContain(other);
+    expect(presses.find((p) => p.id === pressed)).toMatchObject({
+      lane: "IN-1",
+      staff: keeper.name,
+      payload: { source: "EMERGENCY", action: "open", reason: "Evakuasi / kebakaran" },
+    });
+    expect(presses.find((p) => p.id === refused)).toMatchObject({
+      lane: "OUT-1",
+      staff: null,
+      payload: { action: "close", result: "LOOP_OCCUPIED" },
     });
   });
 

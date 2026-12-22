@@ -147,6 +147,7 @@ interface HeaderProps {
   menuOpen: boolean;
   onMenu: () => void;
   menuButton: RefObject<HTMLButtonElement | null>;
+  actions?: ReactNode;
 }
 
 function Header({
@@ -158,6 +159,7 @@ function Header({
   menuOpen,
   onMenu,
   menuButton,
+  actions,
 }: HeaderProps) {
   const t = useTranslations("shell");
   const site = useSiteCode(staff);
@@ -190,6 +192,7 @@ function Header({
         <h1>{title}</h1>
         <span className="muted">{subtitle}</span>
       </div>
+      {actions}
       <StatusRow staff={staff} health={health} />
     </header>
   );
@@ -223,17 +226,15 @@ function MaintenanceNotice() {
   );
 }
 
-export function Shell({
-  view,
-  title,
-  subtitle,
-  children,
-}: {
+interface ShellProps {
   view: ShellView;
   title: string;
   subtitle: string;
+  actions?: ReactNode; // in the page header, always in view (the gate's Palang Darurat)
   children: ReactNode;
-}) {
+}
+
+export function Shell({ view, title, subtitle, actions, children }: ShellProps) {
   const [folded, onFold] = useFold();
   const staff = useMe(); // the proxy has already let only a signed-in staff in
   const [health, refreshHealth] = useHealth();
@@ -261,6 +262,7 @@ export function Shell({
           menuOpen={open}
           onMenu={toggle}
           menuButton={button}
+          actions={actions}
         />
         <main className="view">
           {health?.pemeliharaan && <MaintenanceNotice />}

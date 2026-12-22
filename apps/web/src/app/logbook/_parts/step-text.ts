@@ -5,10 +5,19 @@ import { useTranslations } from "next-intl";
 import type { LogStep } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
 
-/** One logbook step in words: a state change (and why), the barrier, a gate keeper's decision. */
+import { isPress, pressText, type Say } from "./press";
+
+/** The logbook's translator as pressText takes it. */
+export function usePressSay(): Say {
+  const t = useTranslations("logbook");
+  return (key, values) => t(key, values);
+}
+
+/** One logbook step in words: a state change (and why), the barrier (a press by hand with its source and result), a gate keeper's decision. */
 export function useStepText(): (e: LogStep) => string {
   const t = useTranslations("logbook");
   const { hold } = useReasonText();
+  const say = usePressSay();
   return (e) => {
     const p = e.payload;
     if (e.type === "STATE_CHANGE") {
@@ -18,6 +27,7 @@ export function useStepText(): (e: LogStep) => string {
         ? t("stepWithReason", { state, reason: hold(p.reason) })
         : state;
     }
+    if (e.type === "BARRIER" && isPress(p)) return pressText(say, p);
     if (e.type === "BARRIER") return p.action === "open" ? t("barrierOpen") : t("barrierClose");
     if (e.type === "OVERRIDE") {
       const said = { hold: hold(String(p.hold)), reason: String(p.reason) };
