@@ -44,7 +44,15 @@ const PERAN_AKSES = "/developer/peran-akses";
 const PERANGKAT = "/developer/perangkat";
 const RECEIPT = /^\/api\/receipts\/[^/]+$/; // the bon's preview (edge)
 const GATE = {
-  read: [LANES, VEHICLES, ...FACE_CAMERAS, /^\/api\/sop\/facility$/, RECEIPT],
+  // the barriers and loops: Palang Darurat's portals, their hold, and whether a loop is wired
+  read: [
+    LANES,
+    VEHICLES,
+    ...FACE_CAMERAS,
+    /^\/api\/sop\/facility$/,
+    RECEIPT,
+    /^\/api\/io\/(?:barriers|loops)$/,
+  ],
   write: [
     LANES,
     FACE_SWITCH,
@@ -53,6 +61,8 @@ const GATE = {
     /^\/api\/sop\/(facility|visits\/[^/]+\/(bast|verify|gi))$/,
     /^\/api\/receipts\/[^/]+\/print$/,
   ],
+  // Palang Darurat: a barrier raised or lowered by hand at any time, with a reason (edge refuses a lowering onto a vehicle)
+  actions: { barrier_emergency: [/^\/api\/io\/barriers\/[^/]+\/emergency$/] },
 };
 
 export const FEATURES: readonly Feature[] = [
@@ -215,7 +225,7 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
-    // tab Palang and tab Loop: each lane's barrier relays and loop, and one click of a raise or lower relay to try it (no truck check)
+    // tab Palang and tab Loop: each lane's barrier relays and loop, and one click of a raise or lower relay to try it (a lowering onto a vehicle is refused)
     code: "palang",
     menu: PERANGKAT,
     pages: [PERANGKAT],

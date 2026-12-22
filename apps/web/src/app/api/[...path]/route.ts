@@ -1,4 +1,6 @@
-import { processUrl } from "@/server/config";
+// relative, not @/: its unit test (server/edge-path.test.ts) runs under vitest, which has no @ alias
+import { processUrl } from "../../../server/config";
+import { safeSegments } from "../../../server/edge-path";
 
 // the /api routes with no handler here go on to the edge processing service, streamed both ways
 export const dynamic = "force-dynamic";
@@ -9,9 +11,10 @@ async function forward(
   req: Request,
   ctx: { params: Promise<{ path: string[] }> },
 ): Promise<Response> {
-  const { path } = await ctx.params;
+  // a segment that would move the rebuilt path (%2e%2e, %2f) was refused by the proxy already; refused again here
+  const path = safeSegments((await ctx.params).path);
   // the web server's own call (server/anpr-cameras.ts), audited there: never straight from a browser
-  if (path[0] === "anpr-secrets")
+  if (path === null || path[0] === "anpr-secrets")
     return Response.json({ detail: { reason: "NOT_FOUND" } }, { status: 404 });
   const target = processUrl(`/${path.map(encodeURIComponent).join("/")}${new URL(req.url).search}`);
   const headers = new Headers(req.headers);

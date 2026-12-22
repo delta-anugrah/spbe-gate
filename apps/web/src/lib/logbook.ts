@@ -27,7 +27,16 @@ export type LogAttempt = {
 export const LOG_ORDERS = ["newest", "oldest"] as const;
 export type LogOrder = (typeof LOG_ORDERS)[number];
 
-/** The Logbook of a day: its visits, and apart the passes that became no visit. */
-export type Logbook = { visits: LogVisit[]; attempts: LogAttempt[] };
+/** A barrier button pressed by hand outside any pass (Palang Darurat, Perangkat's tab Palang): a gate_events BARRIER row with no attempt. */
+export type LogPress = {
+  id: string;
+  ts: string;
+  lane: string;
+  payload: Record<string, unknown>; // source, action, which, result, reason, staff_id (edge api/barrier.py)
+  staff: string | null; // the staff's name, null when unknown
+};
+
+/** The Logbook of a day: its visits, apart the passes that became no visit, and the barrier presses by hand. */
+export type Logbook = { visits: LogVisit[]; attempts: LogAttempt[]; presses: LogPress[] };
 
 export type LogStep = { type: string; payload: Record<string, unknown>; ts: string };

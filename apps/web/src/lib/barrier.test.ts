@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  barrierActions,
   type BarrierRelay,
+  emergencySchema,
+  noCloseRelay,
   portalNumber,
   portals,
   relayDraft,
@@ -22,6 +25,8 @@ const relay = (
   close_coils: close,
   ok: true,
   relays: "0000",
+  emergency: { held: false, since: null },
+  holdable: close.length > 0,
 });
 
 describe("portals", () => {
@@ -38,6 +43,54 @@ describe("portals", () => {
       relay("IN-2", [1], [], "io-2"),
     ]);
     expect(rows.map((r) => r.lanes)).toEqual([["IN-1"], ["OUT-1"], ["IN-2"]]);
+  });
+});
+
+describe("portals' emergency hold", () => {
+  it("is held when any of its lanes is", () => {
+    const out = {
+      ...relay("OUT-1", [1, 3], [2, 4]),
+      emergency: { held: true, since: "2026-12-22T01:00:00Z" },
+    };
+    const [row] = portals([relay("IN-1", [1, 3], [2, 4]), out]);
+    expect(row!.emergency).toEqual({ held: true, since: "2026-12-22T01:00:00Z" });
+  });
+});
+
+describe("barrierActions", () => {
+  it("gives each barrier and both their raise and lower, a shared lower once, one barrier two", () => {
+    expect(barrierActions(relay("IN-1", [1, 3], [2, 4])).map((a) => a.label)).toEqual([
+      "left_up",
+      "left_down",
+      "right_up",
+      "right_down",
+      "both_up",
+      "both_down",
+    ]);
+    expect(barrierActions(relay("IN-1", [2, 4], [3, 3])).map((a) => a.label)).toEqual([
+      "left_up",
+      "right_up",
+      "both_up",
+      "both_down",
+    ]);
+    expect(barrierActions(relay("IN-1", [1], [])).map((a) => a.label)).toEqual(["raise", "lower"]);
+  });
+
+  it("greys a lowering with no relay", () => {
+    const [up, down] = barrierActions(relay("IN-1", [1], []));
+    expect(noCloseRelay(relay("IN-1", [1], []), down!)).toBe(true);
+    expect(noCloseRelay(relay("IN-1", [1], []), up!)).toBe(false);
+    expect(noCloseRelay(relay("IN-1", [1], [2]), down!)).toBe(false);
+  });
+});
+
+describe("emergencySchema", () => {
+  it("takes a reason of 2 to 500 characters and the edge's actions only", () => {
+    const ok = { action: "open", which: "both", reason: "Evakuasi / kebakaran" };
+    expect(emergencySchema.safeParse(ok).success).toBe(true);
+    expect(emergencySchema.safeParse({ ...ok, reason: " " }).success).toBe(false);
+    expect(emergencySchema.safeParse({ ...ok, reason: "x".repeat(501) }).success).toBe(false);
+    expect(emergencySchema.safeParse({ ...ok, action: "pulse" }).success).toBe(false);
   });
 });
 
