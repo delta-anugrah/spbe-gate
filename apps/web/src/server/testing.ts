@@ -116,6 +116,19 @@ export async function passIn(
   return { attempt, visit, plate: vehicle.plate, vehicle: vehicle.id };
 }
 
+/** A barrier press by hand at `lane`, outside any pass, as the edge records it (api/barrier.py _record). */
+export async function barrierPress(
+  lane: string,
+  at: string,
+  payload: Record<string, string | null>,
+): Promise<string> {
+  const id = newId();
+  const sql = `INSERT INTO gate_events (id, attempt_id, lane_id, type, payload, ts)
+    SELECT $1, NULL, id, 'BARRIER', $3, $4 FROM lanes WHERE code = $2`;
+  await db().query(sql, [id, lane, JSON.stringify(payload), at]);
+  return id;
+}
+
 /** A STATE_CHANGE of the pass to `to`, as the lane logs it. */
 export async function step(attempt: string, to: string, at: string): Promise<void> {
   const sql = `INSERT INTO gate_events (id, attempt_id, lane_id, type, payload, ts)

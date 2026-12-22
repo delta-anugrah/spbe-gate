@@ -1200,6 +1200,38 @@ a.button.add-face {
   color: var(--warn);
   font-weight: 600;
 }
+/* a refusal shown where it happened, inside a dialog (Palang Darurat's Turun) */
+.notice.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-weight: 600;
+}
+/* Palang Darurat: red in the page header, then one block per portal in its dialog */
+.emergency-button {
+  font-weight: 800;
+}
+.emergency-reason {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.emergency-reason .choices {
+  margin-bottom: 0;
+}
+.emergency-portal {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.emergency-portal-head,
+.emergency-portal .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .hint {
   margin: 10px 2px 14px;
   color: var(--muted);

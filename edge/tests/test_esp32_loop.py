@@ -160,7 +160,7 @@ async def test_the_barrier_lowers_only_on_the_loop_read_this_moment(board: LoopB
     board.state = "00"
     closed = await lane_io.close()
 
-    assert (refused, closed) == (False, True)
+    assert (refused, closed) == ("LOOP_OCCUPIED", None)
     assert board.loops_asked() == 3  # each close asked the board itself
 
 
@@ -196,7 +196,7 @@ async def test_the_whole_chain_with_a_fake_board_over_real_sockets() -> None:
         task.cancel()
         board_srv.close()
 
-    assert (pushed, cached, refused, closed) == (204, True, False, True)
+    assert (pushed, cached, refused, closed) == (204, True, "LOOP_OCCUPIED", None)
     assert sorted(fake.seen[-3:-1]) == ["POST /cmd c=pulse+2+500", "POST /cmd c=pulse+4+500"]
 
 

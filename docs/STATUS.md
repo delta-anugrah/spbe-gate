@@ -209,6 +209,16 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   menurut jam masuk kunjungan dan jam mulai attempt). Pilihan tanggal dan urutan tidak disimpan di URL.
 - Di bawahnya "Tidak jadi masuk atau keluar": attempt yang tidak membuka atau menutup kunjungan (ditolak, mundur,
   masih di gate) dengan jam, plat, lajur, hasil dan HOLD-nya.
+- Lalu "Tombol palang manual" (branch feat/palang-darurat, 2026-12-22,
+  `apps/web/src/app/logbook/_parts/press-row.tsx`): tiap tekan tombol palang dari Palang Darurat atau Perangkat hari
+  itu, jalan atau ditolak, dengan jam, lajur dan kalimatnya (`apps/web/src/app/logbook/_parts/press.ts`), mis.
+  "Palang Darurat: naik (Evakuasi / kebakaran) oleh Budi" atau "Palang dari Perangkat: turun ditolak, masih ada
+  kendaraan". Alasan ditolak: masih ada kendaraan (`LOOP_OCCUPIED`), loop detector tidak terbaca (`LOOP_UNREADABLE`),
+  lajur lain masih memakai palang (`PORTAL_BUSY`), palang tidak merespons (`FAULT`). Nilai yang tidak dikenal build
+  ini (edge lebih baru) jadi kata umum ("Palang", "digerakkan", "tidak bisa dijalankan"), tidak pernah kode mentah.
+  Sumbernya baris `gate_events` BARRIER tanpa attempt (GET /api/logbook → `presses`). Baris BARRIER yang punya
+  `source` di dalam Riwayat sebuah attempt dibaca dengan kalimat yang sama (tanpa nama petugas); edge saat ini selalu
+  mencatat tekan di luar attempt.
 - _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
   keputusan gate keeper beserta alasannya, palang).
 
@@ -333,7 +343,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Nonaktifkan, Ganti role) hanya tampil untuk Developer; Gate Keeper melihat daftar dan menambah petugas saja.
 - Menu Developer (hanya Developer): Peran & Akses, Perangkat, Setelan Gate, Gate Keluar Saja (lihat "Gate (demo) dan Gate" di atas), Aktivasi PC. **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
-  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`); kolom Developer dan baris Hak Akses, Peran, Tag RFID, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Gate Keluar Saja, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`), begitu juga Palang Darurat untuk Gate dan Gate Langsung; kolom Developer dan baris Hak Akses, Peran, Tag RFID, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Gate Keluar Saja, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
@@ -346,10 +356,17 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (GET /api/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.
 - **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
   (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)", lajur lain "Palang 1", "Palang 2" menurut urutan config, tanpa kode lajur; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi", modul yang tidak menjawab "Tidak tersambung") dan tombol
-  Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun, dan Palang 1 & 2 naik/turun sekaligus, `which=both`, Abel 2026-12-21): satu pulse `barrier_pulse_ms` tanpa cek truk, dicatat di log edge dengan id petugas (GET /api/io/barriers,
+  Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun, dan Palang 1 & 2 naik/turun sekaligus, `which=both`, Abel 2026-12-21): satu pulse `barrier_pulse_ms`, dicatat di log edge dengan id petugas dan sejak 2026-12-22 juga di `gate_events` (BARRIER, `source` PERANGKAT; tampil di Logbook, "Tombol palang manual") (GET /api/io/barriers,
   POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
+  Naik dari Perangkat tidak menahan portal bersama, jadi turun otomatis tetap jalan.
   Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
-  dengan cara yang sama (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); GET menambah `close_coils`.
+  (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); sejak 2026-12-22 lewat LaneIo.close, jadi ditolak 409
+  `LOOP_OCCUPIED` (loop melihat kendaraan), `LOOP_UNREADABLE` (loop tidak terbaca) atau `PORTAL_BUSY` (lajur lain
+  portal itu masih memakai palang), dan `NO_LOOP_CONFIRM` di portal dengan lajur tanpa loop sampai dikonfirmasi
+  (`confirm_no_loop`). Turun di portal yang salah satu lajurnya tanpa loop meminta konfirmasi kedua di web ("Pastikan
+  tidak ada kendaraan di bawah palang") lalu mengirim `confirm_no_loop`; tanpa itu edge menjawab 409 `NO_LOOP_CONFIRM`.
+  GET menambah `close_coils`, `emergency {held, since}` dan `holdable`; portal yang ditahan
+  Palang Darurat menampilkan baris "Mode darurat aktif".
   Nomor relay (2026-12-19, migrasi 0025): formulir di bawah tabel mengganti relay naik dan turun tiap palang untuk
   seluruh portal lajur itu (IN dan OUT yang berbagi ikut) lewat PUT /api/io/barriers/{lane}/relays `{coils, close_coils}`;
   dicek seperti config (409 `RELAYS_CLASH`, di luar nomor papan 422 `RELAY_OUT_OF_RANGE`), disimpan di tabel
@@ -367,6 +384,20 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   masuk HTTP di `http://10.42.0.1:8038/` (metode dan path bebas, dijawab `OK`), pesan mentah dicatat dengan alamat
   pengirim dan apakah X-Key cocok; mati sendiri, lewat **Tutup kotak masuk**, atau saat edge restart
   (`edge/spbe_edge/devices/esp32_traffic.py`, GET /api/io/esp32-traffic, POST /api/io/esp32-traffic/inbox `{on}`).
+- **Palang Darurat** (branch feat/palang-darurat, 2026-12-22, Gate Keeper dan Developer): aksi `barrier_emergency` di
+  fitur Gate / Gate Langsung (migrasi 0031 memberikannya ke GATE_KEEPER). Tombol merah di kepala halaman Gate, alasan
+  wajib, Naik/Turun per palang, kapan saja tanpa truk di jalur. Naik menahan portal (turun otomatis `LEFT` dilewati)
+  hanya di lajur dengan `close_coils` (`holdable`), sampai Turun darurat menurunkan semua palang portal, "Selesai
+  darurat", atau edge restart (palang yang naik tetap naik sampai ada Turun); Turun lewat LaneIo.close, jadi ditolak
+  409 `LOOP_OCCUPIED` / `LOOP_UNREADABLE` / `PORTAL_BUSY` / `NO_LOOP_CONFIRM` dengan pesan; tanpa petugas 422
+  `NO_STAFF`. Satu gerakan per portal (kunci asyncio bersama, LaneIo.portal_lock). POST
+  /api/io/barriers/{lane}/emergency; tiap tekan, juga dari Perangkat, menulis `gate_events` BARRIER. Sinkron ke cloud
+  belum (T-97). Di web: alasan Lainnya yang memuat karakter `< > " ' &` atau backtick ditolak di bawah kolomnya
+  sebelum dikirim (edge juga menolak 422 `UNSAFE_TEXT`); Turun di portal yang salah satu lajurnya tanpa loop meminta
+  konfirmasi kedua lalu mengirim `confirm_no_loop`; lajur tanpa relay turun (`holdable` false) menampilkan "Palang ini
+  menutup sendiri, mode darurat tidak bisa menahannya." dan Naik-nya tidak menahan. Proxy dan forwarder /api menolak
+  segmen path yang memindahkan path (404, lihat `docs/DEVELOPMENT.md`). Tiap tekan, jalan atau ditolak, tampil di
+  Logbook, tabel "Tombol palang manual".
 - **Loop di ESP32, gate bersama** (branch feat/esp32-loop-gate, 2026-12-20, belum diuji di alat): modul `esp32_http` dengan
   `loops: n` membaca loop lewat `GET /loop` (dibaca ulang tepat sebelum palang turun; makin jarang saat ESP32 mati) dan
   menerima kiriman ESP32 di `http://10.42.0.1:8039/api/devices/loop` (hotspot saja, X-Key; `edge/spbe_edge/devices/esp32_loop.py`). IN dan OUT
@@ -374,8 +405,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - **Palang naik dan turun, dua portal bersama** (relay ESP32 Vicki, 2026-12-16): gate punya dua portal (Palang 1,
   Palang 2; bukan kiri/kanan, karena kiri truk masuk = kanan truk keluar) untuk lajur IN dan OUT; relay 1 naik palang 1, 2 turun palang 1, 3 naik palang 2, 4 turun palang 2 (`barrier_coils: [1, 3]`,
   `close_coils: [2, 4]`, sama persis di kedua lajur; relay lain yang dipakai dua lajur tetap ditolak config). Kendaraan
-  yang dibukakan palang lalu lewat (tablet) menurunkan palang (barrier/cmd `close`, reason `LEFT`); lajur tanpa loop
-  tidak lagi menolak `close` dengan `IO_UNREACHABLE`. `io_check --close LAJUR [--which 1|2|keduanya]` (`kiri`/`kanan` tetap diterima).
+  yang dibukakan palang lalu lewat (tablet) menurunkan palang (barrier/cmd `close`, reason `LEFT`; dilewati selama Palang Darurat menahan portal); lajur tanpa loop
+  tidak lagi menolak `close` dengan `IO_UNREACHABLE`. `io_check --close LAJUR [--which 1|2|keduanya]` (`kiri`/`kanan` tetap diterima; sejak 2026-12-22 membaca loop semua lajur portal dulu dan menolak bila terisi, tidak terbaca atau tanpa loop, kecuali `--force`).
 - **Palang per jenis kendaraan** (Developer > Setelan Gate, Abel 2026-12-16): lajur boleh punya dua palang
   berdampingan (`io.barrier_coils: [palang 1, palang 2]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
   Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
@@ -406,7 +437,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
   polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
   lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke Tim Perta Solusi Energi."
-  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi Tim Perta Solusi Energi." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat, kartu pembaruan; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
+  Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi Tim Perta Solusi Energi." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat, kartu pembaruan, rute palang Palang Darurat; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
 - Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
   (tersembunyi, 4-8 angka, hanya dari terminal) lalu membuat `DEV-001` (atau kode berikutnya) dan mencatat `DEVELOPER_CREATED`
   di `audit_akses` (`by` kosong, `via: setup`). Bila sudah ada Developer aktif: "Developer sudah ada. Tambah Developer berikutnya

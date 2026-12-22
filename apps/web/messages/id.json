@@ -170,7 +170,8 @@
     }
   },
   "barriers": {
-    "subtitle": "Relay palang tiap lajur dari config edge. Tombol Naik dan Turun menyalakan relay sebentar (seperti menekan tombol) tanpa cek truk, jadi pastikan jalur kosong.",
+    "subtitle": "Relay palang tiap lajur dari config edge. Tombol Naik dan Turun menyalakan relay sebentar (seperti menekan tombol). Turun ditolak selama loop detector melihat kendaraan di bawah palang.",
+    "emergencyHeld": "Mode darurat aktif",
     "listTitle": "Relay palang",
     "count": "{count} lajur",
     "empty": "Belum ada lajur di config edge.",
@@ -462,7 +463,39 @@
       "buat_manual": "Buat manual",
       "ubah": "Ubah",
       "batal": "Batalkan"
-    }
+    },
+    "gate": { "barrier_emergency": "Palang Darurat" },
+    "gate-langsung": { "barrier_emergency": "Palang Darurat" },
+    "gate-keluar-saja": { "barrier_emergency": "Palang Darurat" }
+  },
+  "emergency": {
+    "button": "Palang Darurat",
+    "title": "Palang Darurat",
+    "sub": "Naikkan atau turunkan palang kapan pun, ada truk atau tidak. Turun tetap ditolak selama ada kendaraan di bawah palang.",
+    "reasonLabel": "Alasan",
+    "reasonFirst": "Pilih alasan dulu, baru tombol palang bisa ditekan.",
+    "reasons": {
+      "evacuation": "Evakuasi / kebakaran",
+      "emergency_vehicle": "Kendaraan darurat (damkar, ambulans)",
+      "system_error": "Sistem / alat error",
+      "other": "Lainnya"
+    },
+    "otherLabel": "Alasan lainnya",
+    "otherPlaceholder": "Tulis alasannya",
+    "unsafe": "Alasan tidak boleh memuat tanda {chars}. Hapus tanda itu dulu.",
+    "held": "Mode darurat aktif",
+    "notHoldable": "Palang ini menutup sendiri, mode darurat tidak bisa menahannya.",
+    "endHold": "Selesai darurat",
+    "empty": "Belum ada palang di config edge.",
+    "confirmTitle": "{action} di {name}?",
+    "confirmOpen": "Palang naik dan tetap naik (mode darurat) sampai Turun atau Selesai darurat. Alasan: {reason}",
+    "confirmClose": "Palang turun. Alasan: {reason}",
+    "confirmEnd": "Gate kembali otomatis, palang tidak digerakkan. Alasan: {reason}",
+    "noLoopTitle": "Pastikan tidak ada kendaraan di bawah palang",
+    "noLoopMessage": "Lajur ini tidak punya loop detector, jadi sistem tidak bisa memeriksa. Lihat sendiri dulu.",
+    "yes": "Ya, lanjutkan",
+    "done": "{action} di {name}: selesai.",
+    "ended": "Mode darurat {name} selesai. Palang tetap naik. Turunkan dengan tombol Turun bila sudah aman."
   },
   "gateSettingsPage": {
     "title": "Setelan Gate",
@@ -759,6 +792,7 @@
     "VEHICLE_COMPANY_MISMATCH": "Kendaraan bukan milik perusahaan ini",
     "DOCUMENT_TAKEN": "Nomor dokumen ini sudah ada",
     "DOCUMENT_TAKEN_CLOUD": "Nomor {type} {number} sudah terdaftar di {spbe_nama} (status {status, select, OPEN {Terbuka} IN_USE {Sedang dipakai} CONSUMED {Selesai} CANCELLED {Dibatalkan} other {tidak diketahui}}). Dokumen tidak dibuat.",
+    "DOCUMENT_INCOMPLETE_CLOUD": "Nomor {type} {number} sudah ada di cloud tapi datanya belum lengkap. Minta Admin SPBE atau MOR melengkapinya di BPT Auto (Dokumen SPA/LO, tombol Ubah), lalu tekan Simpan lagi.",
     "DOCUMENT_NOT_FOUND": "Dokumen tidak ditemukan",
     "DOCUMENT_IN_USE": "Dokumen sedang dipakai truk {plate} (masuk {since}). Tunggu truknya keluar.",
     "DOCUMENT_IN_USE_ANY": "Dokumen sedang dipakai truk di dalam SPBE. Tunggu truknya keluar.",
@@ -832,6 +866,11 @@
     "NO_RELAY": "Lajur ini memakai IO simulasi, tidak ada relay",
     "NO_CLOSE_RELAY": "Jalur ini belum punya relay turun",
     "RELAY_FAILED": "Palang tidak merespons. Coba lagi.",
+    "LOOP_OCCUPIED": "Palang tidak bisa ditutup: masih ada kendaraan di bawah palang.",
+    "LOOP_UNREADABLE": "Palang tidak bisa ditutup: loop detector tidak terbaca. Tutup langsung di unit palang.",
+    "PORTAL_BUSY": "Palang tidak bisa ditutup: lajur lain masih memakai palang ini.",
+    "NO_LOOP_CONFIRM": "Konfirmasi dulu: lajur ini tanpa loop detector.",
+    "NO_STAFF": "Sesi tidak dikenali, masuk ulang.",
     "RELAYS_CLASH": "Nomor relay bentrok dengan lajur lain, atau jumlah relay turun tidak sama dengan naik",
     "RELAY_OUT_OF_RANGE": "Nomor relay harus {min} sampai {max}",
     "SPEAKER_OFF": "Speaker gate belum diaktifkan di config mini PC",
@@ -1227,6 +1266,32 @@
     "attemptsTitle": "Tidak jadi masuk atau keluar",
     "attemptsCount": "{count} kendaraan ditolak, mundur, atau masih di gate",
     "attemptsEmpty": "Tidak ada di tanggal ini.",
+    "pressesTitle": "Tombol palang manual",
+    "pressesCount": "{count} kali tombol palang ditekan (Palang Darurat atau Perangkat)",
+    "press": {
+      "source": {
+        "EMERGENCY": "Palang Darurat",
+        "PERANGKAT": "Palang dari Perangkat",
+        "other": "Palang"
+      },
+      "action": {
+        "open": "naik",
+        "close": "turun",
+        "end_hold": "selesai darurat",
+        "other": "digerakkan"
+      },
+      "done": "{source}: {action}",
+      "refused": "{source}: {action} ditolak, {why}",
+      "why": {
+        "LOOP_OCCUPIED": "masih ada kendaraan",
+        "LOOP_UNREADABLE": "loop detector tidak terbaca",
+        "PORTAL_BUSY": "lajur lain masih memakai palang",
+        "FAULT": "palang tidak merespons",
+        "other": "tidak bisa dijalankan"
+      },
+      "withReason": "{text} ({reason})",
+      "by": "{text} oleh {staff}"
+    },
     "status": {
       "PASSING": "Menunggu lewat",
       "IN_SITE": "Di dalam",
@@ -1288,7 +1353,8 @@
       "duration": "Durasi",
       "transaction": "Transaksi",
       "status": "Status",
-      "outcome": "Hasil"
+      "outcome": "Hasil",
+      "event": "Kejadian"
     }
   },
   "process": {

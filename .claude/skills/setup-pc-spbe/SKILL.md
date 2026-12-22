@@ -139,6 +139,11 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   edge reopens a link silent for 60 s by itself (`spbe-gate log edge`: `silent 60 s, reconnecting`). If taps still read
   nothing after that, the reader is not sending: power-cycle it, check it is in TCP Server + Active mode;
   `sudo systemctl restart spbe-edge` is the last resort.
+- Barrier will not lower from the tablet or Perangkat > Palang: read the 409 reason it shows (`LOOP_OCCUPIED`,
+  `LOOP_UNREADABLE`, `PORTAL_BUSY`; `NO_LOOP_CONFIRM` on a portal with a lane without a loop: confirm it is clear). A
+  portal that stays up after a truck passed: a Palang Darurat hold ("Mode darurat aktif"); press "Selesai darurat" on
+  the Gate page (a restart of spbe-edge also ends the hold, but the barrier stays up until a Turun). From the shell,
+  `io_check --close` refuses the same way unless `--force`.
 - Barrier stays up until the tablet's Selesai, and the OUT tablet says "Jalur masuk masih dipakai…": no loop is
   configured. Since the installer's "Relay WiFi ESP32" choice it is asked; on a PC installed before, edit
   /etc/spbe-gate/config.yaml by hand (relay numbers as the Palang tab's Nomor relay shows):

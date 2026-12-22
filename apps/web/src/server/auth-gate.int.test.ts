@@ -69,6 +69,26 @@ describe("document actions at the proxy", () => {
   });
 });
 
+describe("a path that would move on the way to the edge", () => {
+  it("is refused 404 before any role check when a decoded segment holds '/', '\\' or NUL", async () => {
+    const cookie = await signedInWith(["buat_manual"]);
+    for (const path of [
+      "/api/documents/x%2f..%2f..%2fio/barriers/IN-1/close",
+      "/api/documents/x%5c..%5cio",
+      "/api/documents/x%00",
+    ])
+      expect(await post(cookie, path), path).toBe(404);
+    expect(await post(cookie, "/api/documents")).toBe(200);
+  });
+
+  it("judges %2e%2e as the path it becomes, never as the path it is written under", async () => {
+    const cookie = await signedInWith(["buat_manual"]);
+    // the URL folds %2e%2e as it does .. (WHATWG): this is a POST to /api/io/barriers/IN-1/close
+    for (const path of ["/api/documents/%2e%2e/io/barriers/IN-1/close", "/api/documents/%2E%2E"])
+      expect(await post(cookie, path), path).not.toBe(200);
+  });
+});
+
 /** Where the proxy sends a GET of `path`: its redirect target (path and query), or null when it lets it through. */
 async function landing(cookie: string | null, path: string): Promise<string | null> {
   const headers: Record<string, string> = cookie ? { cookie: `${SESSION_COOKIE}=${cookie}` } : {};

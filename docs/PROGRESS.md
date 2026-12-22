@@ -33,7 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- Migration 0031: `GATE_KEEPER` gets the Dokumen action `ubah`, still no `batal`; `sync_state` key `grants_0031` marks that this migration gave it, so a downgrade keeps a hand-ticked `ubah`. Temporary (T-97): a later migration takes it away once the cloud's Admin SPBE fills every SPA/LO field.
+- Migration 0032 (after 0031, Palang Darurat): `GATE_KEEPER` gets the Dokumen action `ubah`, still no `batal`; `sync_state` key `grants_0032` marks that this migration gave it, so a downgrade keeps a hand-ticked `ubah`. Temporary (T-99): a later migration takes it away once the cloud's Admin SPBE fills every SPA/LO field.
 - Renumbered from 0030: dev's 0030 is the anpr_cameras brand column (Dahua), and two 0030 revisions made `alembic upgrade head` fail with "Multiple head revisions".
 - Docs: docs/SPEC-DATA.md, docs/SPEC-EDGE.md (Auth), docs/DEVELOPMENT.md, docs/TODO.md, this entry.
 
@@ -50,7 +50,82 @@ Newest first. Every entry follows this format:
 
 **4. Next**
 
-- T-97: revoke `ubah` once the cloud fills every SPA/LO field.
+- T-99: revoke `ubah` once the cloud fills every SPA/LO field.
+
+## 2026-12-22 · dokumen · Nomor SPA/LO yang masih draf belum lengkap di cloud
+
+**1. Result**
+
+- Buat dokumen manual: nomor yang di cloud masih draf Import Excel (belum lengkap) sekarang ditolak dengan pesan sendiri, `DOCUMENT_INCOMPLETE_CLOUD`: minta Admin SPBE atau MOR melengkapi di BPT Auto, lalu tekan Simpan lagi.
+- Butuh bpt 0.0.134 (cloud mengirim `belum_lengkap`) dan agen-lokasi 1.4.1 (meneruskannya). Dengan agen lama nomor itu tetap terbaca "sudah terdaftar".
+- Docs: docs/DEVELOPMENT.md (Web, cek nomor ke cloud).
+
+**2. Tests**
+
+| Check                                                                                     | Result                    |
+| ----------------------------------------------------------------------------------------- | ------------------------- |
+| `pnpm exec vitest run apps/web/src/server/agen.test.ts apps/web/src/server/cloud.test.ts` | pass: 49 tests            |
+| `pnpm run typecheck`, eslint, prettier                                                    | pass                      |
+| `make test-web-db`                                                                        | pass: 25 files, 164 tests |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- Rilis bersama agen-lokasi 1.4.1.
+
+## 2026-12-22 · edge, web · Palang Darurat and the safe lowering rule (branch feat/palang-darurat)
+
+**1. Result**
+
+- Every barrier lowering goes through LaneIo.close (`edge/spbe_edge/devices/io.py`): automatic `LEFT`, Perangkat > Palang Turun and Palang Darurat Turun are refused 409 `LOOP_OCCUPIED` / `LOOP_UNREADABLE` / `PORTAL_BUSY`; only the bench tool `io_check --close` pulses `close_coils` outside it, after its own loop check (skipped with `--force`).
+- Palang Darurat: a red button in the Gate page header for whoever holds action `barrier_emergency` (features gate, gate-langsung, gate-keluar-saja; migration 0031 grants GATE_KEEPER on gate and gate-langsung). Reason required, Naik/Turun per barrier at any time; an emergency raise holds the portal (automatic `LEFT` skipped) until Turun, "Selesai darurat" (`end_hold`) or an edge restart.
+- POST /api/io/barriers/{lane}/emergency; GET /api/io/barriers adds `emergency {held, since}`; a Perangkat raise does not hold the portal (`claim=False`); each manual press writes a `gate_events` BARRIER row.
+- Security-review fixes: a hand close on a portal with a lane without a loop needs `confirm_no_loop` (else 409 `NO_LOOP_CONFIRM`); emergency without X-Staff-Id is 422 `NO_STAFF`; `reason` is stripped before its checks; GET adds `holdable` (only with `close_coils`, else an emergency raise sets no hold); the hold ends only once every barrier of the portal is down; one asyncio lock per portal around check and pulse; the shared-portal check reads the other lane's loop afresh; a refused hand close keeps the lane's claim; `io_check --close` reads the portal's loops first unless `--force`; web: the proxy and the /api forwarder refuse segments that move the path (%2e%2e, %2f, %5c, %00, bad encoding; `apps/web/src/server/edge-path.ts`).
+- Web: the Logbook lists every press (done or refused, Palang Darurat and Perangkat) in its own table "Tombol palang manual" with reason and staff name; an unsafe Lainnya reason is refused before sending; a Turun on a portal where any lane has no loop asks the second confirmation on the gate and on Perangkat; a portal without lowering relays says it cannot be held; the e2e fake agent answers `holdable` true.
+- Docs: STATUS, SPEC-EDGE, SPEC-DATA, FLOW-GATE, DEVELOPMENT, CLAUDE.md, the design doc, deploy/pc-spbe/README, setup-pc-spbe skill, TODO (T-97, T-98).
+
+**2. Tests**
+
+| Check            | Result |
+| ---------------- | ------ |
+| `make test-edge` | see PR |
+| `make check`     | see PR |
+| `make e2e`       | see PR |
+
+**3. Needed from you**
+
+- [ ] T-98: test Palang Darurat on pc-spbe-01 after migration 0031.
+
+**4. Next**
+
+- T-97: send barrier events to the cloud.
+- T-98: field test on pc-spbe-01.
+
+## 2026-12-22 · edge · Plain log lines for a dark plate camera and a refused Claude call (branch fix/anpr-error-messages)
+
+**1. Result**
+
+- With the plate camera off (pc-spbe-01, 192.168.1.64, v0.1.28) each Claude try logged `failed: IndexError`; it now logs `the plate camera sent no picture` and Claude is not called.
+- A Claude call the API refuses logs `claude plate read failed: HTTP <code>` (401 key, 429 limit), never the body or the key.
+- Docs: docs/SPEC-EDGE.md, deploy/pc-spbe/README.md, this entry.
+
+**2. Tests**
+
+| Check                                                              | Result   |
+| ------------------------------------------------------------------ | -------- |
+| edge pytest `tests/test_anpr_service.py tests/test_anpr_claude.py` | pass: 28 |
+| ruff, ruff format, mypy --strict on vision and the two test files  | pass     |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Bring the plate camera at 192.168.1.64 back (power, cable or IP).
 
 ## 2026-12-22 · edge, web · Dahua plate cameras next to Hikvision (branch feat/anpr-dahua)
 

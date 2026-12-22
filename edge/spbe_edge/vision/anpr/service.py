@@ -157,11 +157,15 @@ class AnprService:
             if n > 1:
                 await asyncio.sleep(cfg.retry_gap_s)
             try:  # a missing frame or a failed call counts as a try
-                img, _ts = (await self._source(lane).frames(1, 0))[0]
-                got = await reader.read(img)
-            except Exception as e:
-                log.info("claude try %d/%d on lane %s failed: %s", n, cfg.max_tries, lane.id,
-                         type(e).__name__)  # fmt: skip
+                frames = await self._source(lane).frames(1, 0)
+                if not frames:  # camera off or unreachable: said so, not as an IndexError
+                    log.warning("claude try %d/%d on lane %s: the plate camera sent no picture",
+                                n, cfg.max_tries, lane.id)  # fmt: skip
+                    continue
+                got = await reader.read(frames[0][0])
+            except Exception as e:  # the type only: a camera URL in the text can hold its password
+                log.warning("claude try %d/%d on lane %s failed: %s", n, cfg.max_tries, lane.id,
+                            type(e).__name__)  # fmt: skip
                 continue
             log.info("claude try %d/%d on lane %s: %s", n, cfg.max_tries, lane.id,
                      got[0].display if got else "no plate")  # fmt: skip

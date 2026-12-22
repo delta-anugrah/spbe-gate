@@ -7,11 +7,13 @@ import { useFaceCamera } from "@/components/face-camera";
 import { Notice, type NoticeText } from "@/components/notice";
 import { Loading } from "@/components/perta-pas-mark";
 import { Shell } from "@/components/shell";
+import { VIEWS } from "@/components/views";
 import { edge, type Lane, type LaneInfo, type LaneState, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { usePoll } from "@/lib/use-poll";
 
 import { DevicePanel } from "./device-panel";
+import { EmergencyButton } from "./emergency";
 import { laneToFollow } from "./follow";
 import { LanePanel } from "./lane-panel";
 import type { Run } from "./run";
@@ -216,6 +218,7 @@ export function GateView({
       view={view}
       title={t(`title.${lanes.find((l) => l.id === laneId)?.direction ?? "none"}`)}
       subtitle={laneId ? t(subtitleKey(simulate, outOnly), { lane: laneId }) : t("laneGeneric")}
+      actions={<EmergencyButton feature={VIEWS.find((v) => v.id === view)?.feature ?? "gate"} />}
     >
       <LaneChoices lanes={lanes} laneId={laneId} onChoose={choose} />
       <Notice text={notice} />

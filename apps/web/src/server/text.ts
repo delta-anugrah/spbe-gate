@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
-/** Free text typed into a form never holds these (SEC-1), for text that stays at the gate. */
-export const UNSAFE = /[<>"'&`]/;
+import { UNSAFE } from "../lib/reason-min";
+
 /** What the cloud refuses in any text it stores (teks-tidak-aman): < >, control characters, U+2028 (Zl), U+2029 (Zp), lone surrogates. */
 export const CLOUD_UNSAFE = /[<>\p{Cc}\p{Zl}\p{Zp}\p{Cs}]/u;
 

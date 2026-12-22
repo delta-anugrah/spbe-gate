@@ -6,6 +6,10 @@ before trucks come, on the PC SPBE (a relay board has no loop: --open and --clos
     python -m spbe_edge.devices.io_check --open IN-1     # pulse IN-1's barrier relays once
     python -m spbe_edge.devices.io_check --open IN-1 --which 1   # only barrier 1 (relay left)
     python -m spbe_edge.devices.io_check --close IN-1    # pulse its lowering relays (close_coils)
+    python -m spbe_edge.devices.io_check --close IN-1 --force    # also with no clear loop read
+
+--close reads the loops of the lane's portal first and refuses unless all read clear (hard rule
+3); --force skips that, for a technician who sees the portal clear at a broken or missing loop.
 
 The config is SPBE_CONFIG's file (the edge's own), else config.yaml; --config names another. The
 relay numbers saved on the Palang tab win over the file's, as in the edge: the DB is the config's
@@ -19,6 +23,7 @@ import sys
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from spbe_edge.config import LaneConfig, Settings, load_config
+from spbe_edge.devices.base import FreshInput
 from spbe_edge.devices.io_build import Module, build, has_loop
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
@@ -41,6 +46,7 @@ async def check(
     watch: bool,
     which: Barriers = "both",
     close_lane: str | None = None,
+    force: bool = False,
 ) -> int:
     cfg = await _saved(load_config(config))
     modules: dict[str, Module] = {}
@@ -48,7 +54,7 @@ async def check(
         if (built := build(m)) is not None:
             modules[m.id] = built
     try:
-        return await _check(cfg, modules, open_lane, watch, which, close_lane)
+        return await _check(cfg, modules, open_lane, watch, which, close_lane, force)
     finally:
         for mod in modules.values():
             mod.close()
@@ -61,6 +67,7 @@ async def _check(
     watch: bool,
     which: Barriers,
     close_lane: str | None = None,
+    force: bool = False,
 ) -> int:
     lanes = [lane for lane in cfg.lanes if lane.io.module in modules]
     if not lanes:
@@ -70,7 +77,7 @@ async def _check(
     for lane_id, close in ((open_lane, False), (close_lane, True)):
         if lane_id is None:
             continue
-        pressed = await _press(cfg, modules, lanes, lane_id, which, close)
+        pressed = await _press(cfg, modules, lanes, lane_id, which, close, force)
         if pressed is None:
             return 1
         failed = failed or not pressed
@@ -98,6 +105,7 @@ async def _press(
     lane_id: str,
     which: Barriers,
     close: bool,
+    force: bool = False,
 ) -> bool | None:
     """Pulse a lane's raise (or lower) relays once: True done, False failed, None refused."""
     lane = next((ln for ln in lanes if ln.id == lane_id), None)
@@ -110,6 +118,8 @@ async def _press(
     if close and not lane.io.close_coils:
         print(f"{lane.id}: lajur ini tidak punya relay turun (close_coils), palang turun sendiri.")
         return None
+    if close and not force and not await _portal_clear(modules, lanes, lane):
+        return None
     mod, ms = modules[lane.io.module], cfg.timeouts.barrier_pulse_ms
     coils = chosen_coils(lane.io.close_coils if close else lane.io.barrier_coils, which)
     try:
@@ -118,6 +128,35 @@ async def _press(
     except Exception as e:  # what the technician needs is the reason, not a traceback
         print(f"{lane.id}: palang GAGAL ({_where(mod)}): {e!r}")
         return False
+    return True
+
+
+async def _portal_clear(
+    modules: dict[str, Module], lanes: list[LaneConfig], lane: LaneConfig
+) -> bool:
+    """Every loop under the lane's barriers (IN and OUT may share them) read clear now; else
+    print why not. A lane with no loop counts as not clear: only --force lowers there."""
+    portal = [
+        ln
+        for ln in lanes
+        if (ln.io.module, ln.io.barrier_coils) == (lane.io.module, lane.io.barrier_coils)
+    ]
+    for ln in portal:
+        mod = modules[ln.io.module]
+        if not has_loop(mod, ln.io.loop_input):
+            print(f"{ln.id}: tidak ada loop yang bisa dibaca. Pastikan kosong, lalu pakai --force.")
+            return False
+        idx = ln.io.loop_input
+        try:  # afresh, past an ESP32's cached loops
+            on = await (
+                mod.read_input_now(idx) if isinstance(mod, FreshInput) else mod.read_input(idx)
+            )
+        except Exception as e:  # unreadable counts as occupied
+            print(f"{ln.id}: loop GAGAL dibaca ({_where(mod)}): {e!r}. Palang tidak diturunkan.")
+            return False
+        if on:
+            print(f"{ln.id}: loop ADA kendaraan. Palang tidak diturunkan.")
+            return False
     return True
 
 
@@ -151,10 +190,17 @@ def main() -> None:
         help="palang mana yang di-pulse dengan --open atau --close: 1, 2 atau keduanya (bawaan)",
     )
     p.add_argument("--watch", action="store_true", help="baca loop terus tiap 0,5 detik")
+    p.add_argument(
+        "--force",
+        action="store_true",
+        help="--close tanpa loop kosong (loop rusak atau tidak ada): pastikan sendiri tidak ada "
+        "kendaraan di bawah palang",
+    )
     args = p.parse_args()
     try:
+        which = WHICH[args.which]
         sys.exit(
-            asyncio.run(check(args.config, args.open, args.watch, WHICH[args.which], args.close))
+            asyncio.run(check(args.config, args.open, args.watch, which, args.close, args.force))
         )
     except KeyboardInterrupt:
         sys.exit(0)

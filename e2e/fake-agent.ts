@@ -18,9 +18,11 @@ import {
 
 const OK = 200;
 const CREATED = 201;
+const NO_CONTENT = 204;
 const BAD_REQUEST = 400;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
+const CONFLICT = 409;
 const UNPROCESSABLE = 422;
 const SERVER_ERROR = 500;
 const BAD_GATEWAY = 502;
@@ -124,9 +126,60 @@ function pcUpdate(): Answer {
   ];
 }
 
-/** The edge: its typed-plate rules (the web app checked the pattern first), the update card, and down for everything else, as when absent. */
-function edgeCall(req: IncomingMessage): Answer {
+// Palang Darurat's portal: Gate 1 shared by IN-1 and OUT-1, a truck on its loop, so every Turun is refused
+const portal: { since: string | null } = { since: null };
+const EMERGENCY = /^\/api\/io\/barriers\/(IN|OUT)-1\/emergency$/;
+
+function barriers(): Answer {
+  const lane = (id: string) => ({
+    lane: id,
+    module: "relay-wifi",
+    driver: "esp32_http",
+    coils: [1, 3],
+    close_coils: [2, 4],
+    ok: true,
+    relays: "0000",
+    emergency: { held: portal.since !== null, since: portal.since },
+    holdable: true, // it has lowering relays
+  });
+  return [OK, [lane("IN-1"), lane("OUT-1")]];
+}
+
+function loops(): Answer {
+  const loop = (id: string, state: string) => ({
+    lane: id,
+    module: "relay-wifi",
+    loop_input: 1,
+    sensor: true,
+    state,
+    unreadable: false,
+    since: "2026-12-22T01:00:00Z",
+  });
+  return [OK, [loop("IN-1", "occupied"), loop("OUT-1", "clear")]];
+}
+
+/** The edge's emergency press: a raise holds the portal, Selesai darurat ends the hold, a lowering meets the truck. */
+async function emergency(req: IncomingMessage): Promise<Answer> {
+  const { action, reason } = await readJson(req);
+  if (typeof reason !== "string" || reason.trim().length < 2)
+    return [UNPROCESSABLE, { detail: { reason: "UNSAFE_TEXT" } }];
+  if (action === "close") return [CONFLICT, { detail: { reason: "LOOP_OCCUPIED" } }];
+  portal.since = action === "open" ? new Date().toISOString() : null;
+  return [NO_CONTENT, null];
+}
+
+// Palang Darurat's routes: method, path, answer
+const IO: [string, RegExp, (req: IncomingMessage) => Answer | Promise<Answer>][] = [
+  ["GET", /^\/api\/io\/barriers$/, barriers],
+  ["GET", /^\/api\/io\/loops$/, loops],
+  ["POST", EMERGENCY, emergency],
+];
+
+/** The edge: its typed-plate rules (the web app checked the pattern first), the update card, Palang Darurat, and down for everything else, as when absent. */
+async function edgeCall(req: IncomingMessage): Promise<Answer> {
   const url = new URL(req.url ?? "/", AGEN_URL);
+  const io = IO.find(([method, path]) => method === req.method && path.test(url.pathname));
+  if (io) return io[2](req);
   if (url.pathname === "/api/pembaruan" && req.method === "GET") return pcUpdate();
   if (url.pathname === "/api/pembaruan/cek" && req.method === "POST") {
     const first = update.asked === null;
@@ -145,6 +198,10 @@ async function answer(req: IncomingMessage): Promise<Answer> {
   if (req.url === "/test/mode" && req.method === "POST") {
     state.down = (await readJson(req)).mode === "down";
     state.active = false;
+    return [OK, {}];
+  }
+  if (req.url === "/test/barriers" && req.method === "POST") {
+    portal.since = null; // palang-darurat's start: no hold left by an earlier run
     return [OK, {}];
   }
   return req.url?.startsWith(`${AGENT}/`) ? agentCall(req) : [NOT_FOUND, {}];

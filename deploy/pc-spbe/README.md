@@ -395,6 +395,10 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
 
    The barriers go down once the vehicle that was let through passes (Kendaraan lewat on the tablet). A vehicle that
    backs out before the barrier opened lowers nothing, so the other lane's truck is never under a falling barrier.
+   A Palang Darurat raise (the red button on the Gate page) holds the portal: the automatic lowering is skipped until
+   the emergency Turun or "Selesai darurat". The hold lives in the edge's memory only, so restarting spbe-edge ends it;
+   a raised barrier still stays up until a Turun (the gate lowers only after a pass). Only a lane with lowering relays
+   (`close_coils`) is held. A hand Turun on a portal where a lane has no loop: the web asks the gate keeper to confirm ("Pastikan tidak ada kendaraan di bawah palang") before sending; a call without `confirm_no_loop` gets 409 `NO_LOOP_CONFIRM`.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
 
    **Loop detectors on the ESP32** (firmware with `GET /loop`, 2026-12-18): add `loops: <how many>` to the module
@@ -435,8 +439,8 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
 
 4. Check it: `sudo .venv/bin/python -m spbe_edge.devices.io_check --config /etc/spbe-gate/config.yaml --open IN-1`
    (two barriers: add `--which 1`, `2` or `keduanya`, the default (`kiri`/`kanan` still work); `--close IN-1` pulses the lowering
-   relays the same way), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
-   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)"; any other lane is "Palang 1", "Palang 2" by its place in the config; no lane codes are shown. Tab Loop shows each lane's loop as the gate reads it (Ada kendaraan / Kosong), live: step on the loop to check it.
+   relays the same way, after reading the loops of every lane on the portal: refused while one reads a vehicle, cannot be read, or the lane has no loop; add `--force` only when you stand at the barrier and see it clear), then `sudo systemctl restart spbe-edge`. Developer > Perangkat, tab Palang shows whether it answers and its relays
+   (`1000` = relay 1 on) and has the raise and lower buttons per barrier (Palang 1, Palang 2); IN and OUT sharing one portal show as one row, "Gate 1 (masuk & keluar)"; any other lane is "Palang 1", "Palang 2" by its place in the config; no lane codes are shown. Turun is refused (409, shown in words) while the loop sees a vehicle, cannot be read, or the portal's other lane still uses the barrier; a portal held by Palang Darurat shows "Mode darurat aktif". Every press, from this tab or Palang Darurat, is listed in the web Logbook, table "Tombol palang manual". Tab Loop shows each lane's loop as the gate reads it (Ada kendaraan / Kosong), live: step on the loop to check it.
 
 ESP32 from a tablet or laptop (development): the hotspot keeps its clients apart (`ap_isolate=1`, so someone
 who learnt the WiFi password cannot reach the relay), so only the PC reaches the ESP32. A Developer opens
@@ -556,7 +560,8 @@ Anthropic API and take the plate from Claude's answer (`docs/SPEC-EDGE.md` §5).
    `timeout_s: 4` and `key_env: SPBE_ANTHROPIC_KEY` are the defaults), then `sudo systemctl restart spbe-edge`.
    Enabled without the key, the edge logs a warning on start and runs without the fallback.
 4. Check: `journalctl -u spbe-edge -f | grep claude`. Each try writes `claude try 1/3 on lane IN-1: <plate>`
-   (or `no plate`, or `failed: <error>`), plus `claude plate read: ...` (the edge logs INFO since v0.1.22; before,
+   (or `no plate`, `the plate camera sent no picture` when the camera is off or unreachable, or `failed: <ExceptionType>`;
+   a refused call reads `claude plate read failed: HTTP <code>`, 401 wrong key, 429 limit), plus `claude plate read: ...` (the edge logs INFO since v0.1.22; before,
    only warnings reached the journal).
 
 Limits: it needs internet (offline the gate works as before: the tag decides, `ANPR_MISS`); the whole frame goes to

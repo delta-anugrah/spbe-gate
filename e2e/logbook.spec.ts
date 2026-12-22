@@ -62,6 +62,22 @@ const BOOK = {
       vehicle_type: null,
     },
   ],
+  presses: [
+    {
+      id: "press-1",
+      ts: IN_AT,
+      lane: "IN-1",
+      payload: {
+        source: "EMERGENCY",
+        action: "close",
+        which: "both",
+        result: "LOOP_OCCUPIED",
+        reason: "Evakuasi / kebakaran",
+        staff_id: null,
+      },
+      staff: "Budi Santoso",
+    },
+  ],
 };
 
 const STEPS: Record<string, unknown[]> = {
@@ -119,6 +135,20 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   const away = page.getByRole("row", { name: new RegExp(L.unknownVehicle) });
   await expect(away).toContainText(L.outcome.REJECTED);
   await expect(away).toContainText(fill(L.laneIn, { lane: "IN-1" }));
+
+  // a refused Palang Darurat lowering is said as refused, with its reason and who pressed
+  const press = page.getByRole("row", { name: /Evakuasi/ });
+  const P = L.press;
+  const refused = fill(P.refused, {
+    source: P.source.EMERGENCY,
+    action: P.action.close,
+    why: P.why.LOOP_OCCUPIED,
+  });
+  const said = fill(P.by, {
+    text: fill(P.withReason, { text: refused, reason: "Evakuasi / kebakaran" }),
+    staff: "Budi Santoso",
+  });
+  await expect(press).toContainText(said);
 
   await done.getByRole("button", { name: L.steps }).click();
   const dialog = page.getByRole("dialog", { name: fill(L.stepsOf, { plate: "B 1002 AA" }) });

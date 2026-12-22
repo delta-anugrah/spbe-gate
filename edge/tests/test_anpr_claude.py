@@ -63,8 +63,12 @@ async def test_no_plate_or_a_non_plate_answer_is_dropped(text: str) -> None:
     assert await _reader(lambda _r: _answer(text)).read(FRAME) is None
 
 
-async def test_an_http_error_reads_nothing() -> None:
-    assert await _reader(lambda _r: httpx.Response(500, text="overloaded")).read(FRAME) is None
+async def test_an_http_error_reads_nothing_and_logs_its_code_not_the_body(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    assert await _reader(lambda _r: httpx.Response(401, text="bad key")).read(FRAME) is None
+    assert "HTTP 401" in caplog.text
+    assert "bad key" not in caplog.text and "sk-test" not in caplog.text
 
 
 async def test_a_timeout_reads_nothing() -> None:

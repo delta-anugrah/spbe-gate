@@ -55,6 +55,9 @@ class ClaudePlateReader:
             # Sonnet 5.5 may put a (blank) thinking block first: take the text block
             answer = next((b["text"] for b in body["content"] if b.get("type") == "text"), "")
             answer = str(answer).strip()
+        except httpx.HTTPStatusError as e:  # 401 key, 429 limit, 529 overloaded: the code tells
+            log.warning("claude plate read failed: HTTP %d", e.response.status_code)
+            return None
         except Exception as e:  # never the key or the body in the log
             log.warning("claude plate read failed: %s", type(e).__name__)
             return None
