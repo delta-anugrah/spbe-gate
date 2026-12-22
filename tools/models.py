@@ -39,7 +39,7 @@ FILES = {
         "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1",
     ),
 }
-# earlier downloads the engine would otherwise still load (it takes the first .onnx in plate_rec)
+# earlier downloads: the engine loads the first .onnx in plate_rec, whose order differs by OS
 STALE = ("plate_rec/en_PP-OCRv3_rec_infer.onnx",)
 
 
