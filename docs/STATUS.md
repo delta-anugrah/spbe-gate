@@ -124,7 +124,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   wajah di checklist mode warn): kamera wajah kecil di baris kamera di samping Kamera plat dengan tombol _Scan ulang
   Face ID_ (lajur kembali ke cek wajah, kamera besar tampil lagi; tombol lama _Ulangi cek wajah_ di kotak HOLD dihapus).
   Plat belum terbaca (HOLD identitas, atau lanjut dengan tag saja `ANPR_MISS` sampai checklist): _Baca plat lagi_ di
-  bawah Kamera plat membaca kamera plat sekali lagi (SPEC-EDGE §4.1). Wajah kru truk lain (`crew_check`) berbunyi
+  bawah Kamera plat membaca plat seperti saat IDENTIFYING (baca lokal dan cadangan bersamaan, paling lama identify_s; satu per lajur sekaligus, SPEC-EDGE §4.1). Wajah kru truk lain (`crew_check`) berbunyi
   "Wajah tidak cocok"; klip suara dipangkas ~1 detik supaya APD, fasilitas dan palang terdengar saat itu juga.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
   dan logbook (`gate_events` per tahap).
