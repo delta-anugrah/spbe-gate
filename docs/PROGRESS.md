@@ -83,6 +83,7 @@ Newest first. Every entry follows this format:
 **4. Next**
 
 - Watch the CPU on pc-spbe-01 while a clip is read (Nice 10, CPUWeight 20).
+
 ## 2026-12-22 · web · Daftar RFID (branch feat/daftar-rfid)
 
 **1. Result**
