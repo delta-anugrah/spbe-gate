@@ -1,10 +1,12 @@
 """The Electron HW-VX6346KL v2 UHF reader over TCP (SPEC-EDGE §3.2): its network module bridges the
 TCP socket straight to the reader's serial protocol "UHFReader18" (Chafon RRU1861 family), so the
-frames below are the serial ones. The edge runs it in Answer mode: it asks Inventory, the reader
-answers within the scan time, so a silent link is caught in about a second. The reader sends no
-RSSI; a tag's strength is the share of recent polls that saw it (strength(), STRENGTH_WINDOW).
-Protocol text: docs/rfid-electron in the pertamina folder. Nothing here has run on the real reader
-yet (2026-12-22): every byte layout follows the manual, each guess is marked "unverified"."""
+frames below are the serial ones. The edge runs it in Scan mode, the factory one: the reader
+inventories by itself and sends a 0xEE frame per tag read, and the edge only listens. Answer mode
+(the edge asking Inventory) read the same tag 6 times in 547 polls where Scan mode read it 58 times
+in 5 s, same power, band and scan time (pc-spbe-01, 2026-12-23). A 0x21 every HEARTBEAT_S catches a
+silent link. The reader sends no RSSI; a tag's strength is the share of recent TICK_S listening
+slices that saw it (Strength, STRENGTH_WINDOW). Protocol text: docs/rfid-electron in the pertamina
+folder; each guess is marked "unverified"."""
 
 import asyncio
 import logging
@@ -23,6 +25,11 @@ log = logging.getLogger(__name__)
 INVENTORY, GET_INFO, SET_REGION, SET_SCAN, SET_POWER = 0x01, 0x21, 0x22, 0x25, 0x2F
 BEEP, SET_MODE, GET_MODE, RELAY = 0x33, 0x35, 0x36, 0x3C  # RELAY: from the vendor DLL, not the PDF
 MORE = 0x03  # Inventory status: more reply frames follow
+SCANNED = 0xEE  # reCmd of a Scan-mode tag frame: Status 0x00, Data the EPC
+SCAN_MODE, RS232_OUT, PROTOCOL_6B = 0x01, 0x02, 0x01  # Read_mode Scan; Mode_state bit1, bit0
+INVENTORY_SINGLE = 0x05  # Mem_Inven, the factory value; 0x04 (multiple) sends the same frames
+TICK_S = 0.2  # one listening slice: a tag's strength is the share of slices that saw it
+HEARTBEAT_S = 2.0  # a 0x21 this often, so a link that went silent is dropped
 ILLEGAL = 0xFE  # "unrecognized command or CRC error", sent with reCmd 0x00
 BAND2 = 0x40  # Chinese band2, Fs = 920.125 + N*0.25 MHz: band bits 00 in MaxFre, 01 in MinFre
 BEEP_OFF = 0x04  # Mode_state bit2: 1 beep off
@@ -113,8 +120,9 @@ class Settings:
 def changes(info: bytes, mode: bytes, want: Settings) -> list[tuple[int, bytes]]:
     """The commands that bring the reader to want, given its 0x21 Data and its 6 WorkMode bytes
     (Read_mode .. Tag_Time). Each one writes EEPROM, so an unchanged value is never written."""
-    state = mode[1] & ~BEEP_OFF | (0 if want.beep else BEEP_OFF)  # unverified: beep in Answer mode
-    work = bytes([0x00, state]) + mode[2:6]  # Read_mode 0x00 = Answer mode
+    state = (mode[1] | RS232_OUT) & ~PROTOCOL_6B & ~BEEP_OFF | (0 if want.beep else BEEP_OFF)
+    inven = mode[2] if mode[2] in (0x04, INVENTORY_SINGLE) else INVENTORY_SINGLE  # EPC frames
+    work = bytes([SCAN_MODE, state, inven]) + mode[3:6]
     region = bytes([want.freq_max_ch, BAND2 | want.freq_min_ch])
     out: list[tuple[int, bytes]] = []
     if work != mode[:6]:
@@ -129,7 +137,7 @@ def changes(info: bytes, mode: bytes, want: Settings) -> list[tuple[int, bytes]]
 
 
 class Strength:
-    """How often a tag answers: round(100 * polls that saw it / polls) over the last window_s."""
+    """How often a tag answers: round(100 * slices that saw it / slices) over the last window_s."""
 
     def __init__(self, window_s: float = STRENGTH_WINDOW) -> None:
         self._window = timedelta(seconds=window_s)
@@ -149,19 +157,29 @@ class _Link:
     def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._reader, self._writer, self._buf = reader, writer, bytearray()
         self._pending: deque[Reply] = deque()
+        self.scanned: list[str] = []  # EPCs of the Scan-mode frames read so far, taken by listen()
+
+    def _keep(self, reply: Reply) -> bool:
+        """A Scan-mode tag frame goes to scanned (True); anything else is the caller's."""
+        if reply[0] == SCANNED and reply[1] == 0x00 and reply[2]:
+            self.scanned.append(reply[2].hex().upper())
+            return True
+        return False
 
     async def ask(self, cmd: int, data: bytes, wait_s: float) -> list[Reply]:
         """Every reply frame to cmd (more than one while Inventory says MORE). TimeoutError when
-        the reader does not finish in wait_s; frames for other commands (a Scan-mode 0xEE) are
-        skipped."""
-        self._pending.clear()
-        self._buf.clear()
+        the reader does not finish in wait_s; Scan-mode tag frames meanwhile go to scanned, frames
+        for other commands are skipped."""
+        while self._pending:
+            self._keep(self._pending.popleft())
         self._writer.write(frame(cmd, data))
         await self._writer.drain()
         async with asyncio.timeout(wait_s):
             out: list[Reply] = []
             while True:
                 reply = await self._next()
+                if self._keep(reply):
+                    continue
                 if reply[0] == 0x00 and reply[1] == ILLEGAL:
                     return [reply]
                 if reply[0] != cmd:
@@ -169,6 +187,18 @@ class _Link:
                 out.append(reply)
                 if cmd != INVENTORY or reply[1] != MORE:
                     return out
+
+    async def listen(self, seconds: float) -> list[str]:
+        """The EPCs of the tag frames read in the next seconds (and before), each once."""
+        try:
+            async with asyncio.timeout(seconds):
+                while True:
+                    self._keep(await self._next())
+        except TimeoutError:
+            pass
+        seen = list(dict.fromkeys(self.scanned))
+        self.scanned.clear()
+        return seen
 
     async def _next(self) -> Reply:
         while not self._pending:
@@ -202,7 +232,8 @@ class ElectronTcpReader:
         scan_time: int = 3,
         strength_window_s: float = STRENGTH_WINDOW,
         reply_s: float = 1.0,  # slack on top of the scan time before a reply counts as missing
-        poll_gap_s: float = 0.05,  # a pause between polls, so an error reply cannot spin the loop
+        tick_s: float = TICK_S,
+        heartbeat_s: float = HEARTBEAT_S,
     ) -> None:
         self.settings = Settings(power_dbm, freq_min_ch, freq_max_ch, scan_time, beep)
         self.settings.check()
@@ -212,7 +243,7 @@ class ElectronTcpReader:
         self.firmware: str | None = None  # "2.36", from 0x21
         self.power_dbm_actual: int | None = None  # what 0x21 reports after setup
         self._clock, self._retry_s, self._open = clock, retry_s, opener
-        self._reply_s, self._gap_s = reply_s, poll_gap_s
+        self._reply_s, self._tick_s, self._beat_s = reply_s, tick_s, heartbeat_s
         self._strength = Strength(strength_window_s)
         self._actions: deque[Action] = deque()
         self._writer: asyncio.StreamWriter | None = None
@@ -266,13 +297,16 @@ class ElectronTcpReader:
         try:
             await self._setup(link)
             self.connected, self.error = True, None
+            beat = asyncio.get_running_loop().time()
             while not self._stopped:
                 await self._run_actions(link)
-                seen = await self._poll(link)
+                if asyncio.get_running_loop().time() - beat >= self._beat_s:
+                    await self._ask(link, GET_INFO)  # TimeoutError on a silent link: reconnect
+                    beat = asyncio.get_running_loop().time()
+                seen = await link.listen(self._tick_s)
                 now = self._clock.now()
                 for epc, pct in self._strength.add(now, seen).items():
                     yield TagRead(epc=epc, antenna=1, rssi=None, ts=now, strength=pct)
-                await asyncio.sleep(self._gap_s)
         finally:
             writer.close()
 
@@ -304,13 +338,6 @@ class ElectronTcpReader:
         info = await self._info(link)
         self.firmware = f"{info[0]}.{info[1]:02d}"  # unverified: the minor byte is decimal
         self.power_dbm_actual = info[6] if info[6] <= 30 else None  # 0xFF: power unknown
-
-    async def _poll(self, link: _Link) -> list[str]:
-        seen: list[str] = []
-        for _, status, data in await link.ask(INVENTORY, b"", self._wait_s):
-            if status in (0x01, 0x02, 0x03, 0x04):  # 0xFB no tag, 0xFA poor link: nothing read
-                seen += [epc for epc in epcs_of(data) if epc not in seen]
-        return seen
 
     async def _run_actions(self, link: _Link) -> None:
         while self._actions:

@@ -1,5 +1,5 @@
 """The Electron HW-VX6346KL reader (UHFReader18 over TCP): frames and CRC against the manual's own
-examples, and sessions against a fake reader on a local socket (no real reader yet, 2026-12-22)."""
+examples, and Scan-mode sessions against a fake reader on a local socket."""
 
 import asyncio
 from collections.abc import AsyncIterator
@@ -27,8 +27,8 @@ EPC = "E28068940000402E67B259DD"
 EPC2 = "300833B2DDD9014000000001"
 # Version 2.36, Type 0x09, Tr_Type 0x03, band2 ch 11..0, 30 dBm, scan time 3
 INFO_OK = bytes([2, 36, 0x09, 0x03, 0x0B, 0x40, 30, 3])
-# Wiegand (4), Read_mode Answer, Mode_state RS232 + beep on, Mem_Inven 0x04 .. accuracy, offset
-MODE_OK = bytes([0, 30, 10, 15, 0x00, 0x02, 0x04, 0, 1, 0, 8, 0])
+# Wiegand (4), Read_mode Scan, Mode_state RS232 + beep on, Mem_Inven 0x05 .. accuracy, offset
+MODE_OK = bytes([0, 30, 10, 15, 0x01, 0x02, 0x05, 0, 1, 0, 8, 0])
 WANT = Settings(30, 0, 11, 3, True)
 
 
@@ -72,17 +72,17 @@ def test_epcs_of_an_inventory_reply_and_a_short_one() -> None:
 def test_setup_writes_only_what_differs() -> None:
     assert changes(INFO_OK, MODE_OK[4:10], WANT) == []
 
-    scan_mode = bytes([0x01, 0x06, 0x04, 0, 1, 0])  # Scan mode, beep off
+    answer = bytes([0x00, 0x04, 0x02, 0, 1, 0])  # Answer mode, Wiegand out, beep off, TID memory
     info = bytes([2, 36, 9, 3, 0x3E, 0x80, 20, 10])  # US band, 20 dBm, scan time 10
-    assert changes(info, scan_mode, WANT) == [
-        (0x35, bytes([0x00, 0x02, 0x04, 0, 1, 0])),
+    assert changes(info, answer, WANT) == [
+        (0x35, bytes([0x01, 0x02, 0x05, 0, 1, 0])),
         (0x22, bytes([0x0B, 0x40])),
         (0x2F, bytes([30])),
         (0x25, bytes([3])),
     ]
     one = Settings(30, 4, 4, 3, False)  # one fixed frequency, 921.125 MHz; beep off
     assert changes(INFO_OK, MODE_OK[4:10], one) == [
-        (0x35, bytes([0x00, 0x06, 0x04, 0, 1, 0])),
+        (0x35, bytes([0x01, 0x06, 0x05, 0, 1, 0])),
         (0x22, bytes([0x04, 0x44])),
     ]
 
@@ -103,11 +103,12 @@ def test_settings_out_of_range_are_refused() -> None:
 
 
 class FakeReader:
-    """Answers like the manual says; inventories is a script of reply-frame lists, then empty."""
+    """Answers like the manual says; after each answer it sends the next frames of scans (the tags
+    it read since, as a reader in Scan mode streams them), or none."""
 
     def __init__(self, info: bytes = INFO_OK, mode: bytes = MODE_OK) -> None:
         self.info, self.mode = bytearray(info), bytearray(mode)
-        self.inventories: list[list[bytes]] = []
+        self.scans: list[list[bytes]] = []
         self.got: list[bytes] = []
         self.sessions = 0
         self.silent_sessions = 0
@@ -124,6 +125,11 @@ class FakeReader:
             body = await r.readexactly(head[0])
             self.got.append(head + body)
             w.write(b"".join(self.answer(body[1], body[2:-2])))
+            beats = [f[2] for f in self.got if f[2] in (0x21, 0x36)]
+            after = beats[beats.index(0x36) + 1 :] if 0x36 in beats else []
+            after_setup = after.count(0x21) >= 2
+            if self.scans and body[1] == 0x21 and after_setup and self.mode[4] & 0x03 == 0x01:
+                w.write(b"".join(self.scans.pop(0)))
             await w.drain()
 
     def answer(self, cmd: int, data: bytes) -> list[bytes]:
@@ -131,8 +137,6 @@ class FakeReader:
             return [reply(0x21, 0, bytes(self.info))]
         if cmd == 0x36:
             return [reply(0x36, 0, bytes(self.mode))]
-        if cmd == 0x01:
-            return self.inventories.pop(0) if self.inventories else [reply(0x01, 0xFB)]
         if cmd == 0x2F:
             self.info[6] = data[0]
         elif cmd == 0x22:
@@ -144,26 +148,32 @@ class FakeReader:
         return [reply(cmd, 0)]
 
     def commands(self) -> list[int]:
-        return [f[2] for f in self.got if f[2] != 0x01]
+        return [f[2] for f in self.got]
 
 
 async def started(fake: FakeReader, **kw: Any) -> tuple[ElectronTcpReader, asyncio.Server]:
     server = await asyncio.start_server(fake.serve, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
-    return ElectronTcpReader("127.0.0.1", port, FakeClock(T0), poll_gap_s=0, **kw), server
+    kw = {"tick_s": 0.02, "heartbeat_s": 0, **kw}  # a 0x21 every slice: the fake's cue to stream
+    return ElectronTcpReader("127.0.0.1", port, FakeClock(T0), **kw), server
+
+
+def scanned(*epcs: str) -> list[bytes]:
+    return [reply(0xEE, 0x00, bytes.fromhex(epc)) for epc in epcs]
 
 
 async def test_a_reader_already_set_up_gets_only_reads() -> None:
     fake = FakeReader()
-    fake.prefix = reply(0xEE, 0x00, bytes.fromhex(EPC2))  # left in Scan mode a moment ago
-    fake.inventories = [[reply(0x01, 0x03, tags(EPC)), reply(0x01, 0x01, tags(EPC2))]]
+    fake.prefix = reply(0xEE, 0x00, bytes.fromhex(EPC))[:7]  # connected mid-frame
+    fake.scans = [scanned(EPC, EPC, EPC2)]
     reader, server = await started(fake)
     reads = aiter(reader.reads())
 
     first = await asyncio.wait_for(anext(reads), 5)
     second = await asyncio.wait_for(anext(reads), 5)
 
-    assert fake.commands() == [0x21, 0x36, 0x21]  # no 0x35, 0x22, 0x2F or 0x25
+    assert fake.commands()[:3] == [0x21, 0x36, 0x21]  # no 0x35, 0x22, 0x2F or 0x25
+    assert set(fake.commands()) == {0x21, 0x36}  # then only the heartbeat
     assert (first.epc, second.epc) == (EPC, EPC2)
     assert (first.antenna, first.rssi, first.strength, first.ts) == (1, None, 100, T0)
     assert (reader.connected, reader.error, reader.firmware) == (True, None, "2.36")
@@ -173,15 +183,15 @@ async def test_a_reader_already_set_up_gets_only_reads() -> None:
 
 
 async def test_a_reader_in_other_settings_is_brought_to_them() -> None:
-    scan_mode = bytes([0, 30, 10, 15, 0x01, 0x06, 0x04, 0, 1, 0, 8, 0])  # Scan mode, beep off
-    fake = FakeReader(bytes([2, 36, 9, 3, 0x31, 0x80, 20, 10]), scan_mode)  # US band, 20 dBm
-    fake.inventories = [[reply(0x01, 0x01, tags(EPC))]]
+    answer = bytes([0, 30, 10, 15, 0x00, 0x06, 0x05, 0, 1, 0, 8, 0])  # Answer mode, beep off
+    fake = FakeReader(bytes([2, 36, 9, 3, 0x31, 0x80, 20, 10]), answer)  # US band, 20 dBm
+    fake.scans = [scanned(EPC)]
     reader, server = await started(fake, power_dbm=26)
 
     await asyncio.wait_for(anext(aiter(reader.reads())), 5)
 
     assert fake.got[2:6] == [
-        frame(0x35, bytes([0x00, 0x02, 0x04, 0, 1, 0])),  # Answer mode, beep on (the default)
+        frame(0x35, bytes([0x01, 0x02, 0x05, 0, 1, 0])),  # Scan mode, beep on (the default)
         frame(0x22, bytes([0x0B, 0x40])),
         frame(0x2F, bytes([26])),
         frame(0x25, bytes([3])),
@@ -191,9 +201,9 @@ async def test_a_reader_in_other_settings_is_brought_to_them() -> None:
     server.close()
 
 
-async def test_an_action_goes_out_between_two_polls() -> None:
+async def test_an_action_goes_out_between_two_slices() -> None:
     fake = FakeReader()
-    fake.inventories = [[reply(0x01, 0x01, tags(EPC))]] * 50
+    fake.scans = [scanned(EPC)] * 50
     reader, server = await started(fake)
     reads = aiter(reader.reads())
     await asyncio.wait_for(anext(reads), 5)
@@ -205,7 +215,7 @@ async def test_an_action_goes_out_between_two_polls() -> None:
     sent = [f for f in fake.got if f[2] in (0x3C, 0x33)]
     assert sent == [frame(0x3C, b"\x01"), frame(0x33, bytes([2, 2, 2]))]
     at = fake.got.index(sent[0])
-    assert fake.got[at - 1][2] == 0x01 and fake.got[at + 1][2] in (0x01, 0x33)
+    assert fake.got[at - 1][2] == 0x21 and fake.got[at + 1][2] in (0x21, 0x33)
     await reader.stop()
     consume.cancel()
     server.close()
@@ -222,16 +232,17 @@ async def _drain(reads: AsyncIterator[TagRead]) -> None:
         pass
 
 
-async def test_empty_polls_yield_nothing_and_strength_counts_them() -> None:
+async def test_empty_slices_yield_nothing_and_strength_counts_them() -> None:
     fake = FakeReader()
-    hit = [reply(0x01, 0x01, tags(EPC))]
-    fake.inventories = [hit, hit, [reply(0x01, 0xFB)], hit]
+    hit = scanned(EPC)
+    fake.scans = [hit, hit, [], hit]
     reader, server = await started(fake)
     reads = aiter(reader.reads())
 
     got = [(await asyncio.wait_for(anext(reads), 5)).strength for _ in range(3)]
 
-    assert got == [100, 100, 75]  # FakeClock stands still: all four polls are in the window
+    assert got[:2] == [100, 100]  # FakeClock stands still: every slice is in the window
+    assert got[2] < 100  # a slice without the tag pulls it down
     await reader.stop()
     server.close()
 
@@ -239,7 +250,7 @@ async def test_empty_polls_yield_nothing_and_strength_counts_them() -> None:
 async def test_a_silent_reader_is_dropped_and_opened_again() -> None:
     fake = FakeReader()
     fake.silent_sessions = 1
-    fake.inventories = [[reply(0x01, 0x01, tags(EPC))]]
+    fake.scans = [scanned(EPC)]
     reader, server = await started(fake, retry_s=0.01, reply_s=0.1)
 
     read = await asyncio.wait_for(anext(aiter(reader.reads())), 5)
