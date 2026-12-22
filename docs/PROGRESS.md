@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Gate page, Plat terbaca: with "Plat dari RFID" off, a lane whose tag named the vehicle but whose camera read no plate shows the tag's plate with "dari RFID" instead of "-" (`unreadTagPlate`, `apps/web/src/app/gate/_parts/steps.ts`). Display only: the edge snapshot, ID checks, `ANPR_MISS`, "Baca plat lagi" and the plate evidence photo are unchanged.
-- Docs: DEVELOPMENT.md (Plat dari RFID), FLOW-GATE.md (Baca plat lagi).
+- Docs: DEVELOPMENT.md (Plat dari RFID), FLOW-GATE.md (Baca plat lagi), STATUS.md, SPEC-EDGE.md, TODO.md (T-93).
 
 **2. Tests**
 

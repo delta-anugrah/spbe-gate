@@ -291,7 +291,8 @@ lajur memberi `plate` = plat kendaraan tag itu dengan `plate_source` `"RFID"`, `
 `plate_reading` false (tidak ada "Baca plat lagi"), dan klip identitasnya hanya `rfid_valid`. Foto bukti kamera plat
 tetap diambil (plat dari tag dihitung sebagai plat snapshot, `evidence.py`). Tablet menampilkan plat itu biasa dengan
 catatan kecil "dari RFID" dan tanpa foto plat. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
-Mati: seperti sebelumnya (menunggu kamera sampai `identify_s`; tag saja berakhir dengan `ANPR_MISS`).
+Mati: seperti sebelumnya (menunggu kamera sampai `identify_s`; tag saja berakhir dengan `ANPR_MISS`). Tablet (web saja, bukan snapshot): kolom Plat terbaca
+menampilkan plat kendaraan tag dengan catatan "dari RFID" selama kamera belum membaca (`unreadTagPlate`); snapshot `plate` tetap null.
 
 DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRUCK
   KIR lewat tanggal → HOLD(KIR_EXPIRED), hanya bila kir_check hidup (bisa diizinkan)
