@@ -58,6 +58,58 @@ Newest first. Every entry follows this format:
 
 - Abel 2026-12-22: sides named from the truck (Sisi Sopir, Sisi Kenek), never from the viewer; one active tag per side.
 
+## 2026-12-22 · edge, web · SPA/LO number optional at gate IN (branch feat/dokumen-opsional)
+
+**1. Result**
+
+- `POST /lanes/{lane}/document` takes a blank number: the lane goes on as with `doc_check` off (`LaneIn.no_document`), no voice clip, no `DOC_*` flag, visit without a document; also from a `DOC_*` hold (its failed number dropped). A non-empty number is checked as before (Abel 2026-12-22).
+- The step is logged with reason `NO_DOCUMENT` and `typed` (staff); the checklist's Dokumen row shows Manual with the staff; the Logbook writes "Tanpa dokumen, GK-001".
+- Tablet: the number field is optional with a hint, the button reads "Lanjut tanpa dokumen" while it is empty.
+- Docs: SPEC-EDGE.md DOC_CHECK and the voice table, DEVELOPMENT.md.
+
+**2. Tests**
+
+| Check                  | Result                                                                     |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `make test-edge`       | pass: ruff, mypy, 1033 pytest                                              |
+| `pnpm run typecheck`   | pass                                                                       |
+| `pnpm run lint`        | pass                                                                       |
+| `pnpm exec vitest run` | 583 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (fails on dev too) |
+
+**3. Needed from you**
+
+- [ ] On the tablet after the next release: leave the SPA/LO number empty, press "Lanjut tanpa dokumen", nothing is said and the lane goes to Face ID.
+
+**4. Next**
+
+- None.
+
+## 2026-12-22 · edge · ANPR focuses on the plate: read area at its own scale, plate-shaped boxes, zoomed capture (branch feat/anpr-fokus-plat)
+
+**1. Result**
+
+- `AreaDetector` shrinks the read area by its own longer side to 736 px, not by the whole frame's: a narrow area around the bumper keeps up to 2x the pixels, so a small plate is found. Cost measured on pc-spbe-01: 0.30 s whole 2560x1440 frame, 0.38 s for a 50% x 60% area (0.55 s at 960, 0.91 s at 1280, so 736 stays).
+- `read_frame` drops boxes that cannot hold a plate before OCR (`plate_shaped`: under 10 px tall, or narrower than 1.5x their height), so the 3 OCR slots go to plate-like lines.
+- The Kamera ANPR capture picture shows the read plate enlarged in its top-right corner.
+- Docs: SPEC-EDGE.md (read area, pipeline), STATUS.md.
+
+**2. Tests**
+
+| Check                                                     | Result                                                           |
+| --------------------------------------------------------- | ---------------------------------------------------------------- |
+| `uv run pytest -k "anpr or plate"` (edge)                 | pass: 221, 3 skipped                                             |
+| `uv run ruff check`, `ruff format --check`, `mypy` (edge) | clean                                                            |
+| Real camera frame                                         | not tested: no recording on the Mac; after release on pc-spbe-01 |
+
+**3. Needed from you**
+
+- [ ] After the release: narrow IN-1's read area to where the bumper stops (full width gains nothing), then hold a plate at bumper height.
+
+**4. Next**
+
+- T-17: a trained plate detector (YOLOX, `tools/anpr/TRAINING.md`) replaces the generic text detector.
+- Dahua night settings if the plate saturates under IR.
+
 ## 2026-12-22 · web, edge · Two active RFID tags per vehicle (branch feat/dua-tag-rfid)
 
 **1. Result**

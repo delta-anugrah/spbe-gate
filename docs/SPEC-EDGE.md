@@ -329,7 +329,13 @@ DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRU
   Tidak ada timeout di DOC_CHECK: gate keeper hadir, kendaraan yang mundur lewat loop clear (ABANDONED).
   CONSUMED saat keluar. `DOC_MULTIPLE` dan `/select-document` dihapus (nomor itu unik).
   Route jalan saat lajur DOC_CHECK atau HOLD berkode `DOC_*` (ketik ulang: hold dibersihkan, cek jalan lagi, lolos →
-  lanjut ke resume hold itu); selain itu 409 NOT_AT_DOC_CHECK. type selain SPA/LO atau nomor kosong / >50 karakter → 400.
+  lanjut ke resume hold itu); selain itu 409 NOT_AT_DOC_CHECK. type selain SPA/LO atau nomor >50 karakter → 400.
+  Dokumen opsional (Abel 2026-12-22): nomor kosong (spasi saja juga) = "Lanjut tanpa dokumen" (`LaneIn.no_document`):
+  tidak dicari, tanpa klip suara (tidak ada `dokumen_valid` / `dokumen_tidak_valid`), tanpa flag `DOC_*`, lajur lanjut
+  ke langkah berikutnya seperti `doc_check` mati, visit tanpa dokumen (sync cloud sama dengan `doc_check` mati). Dari
+  HOLD `DOC_*` juga boleh: hold dan nomor gagal (`typed_document`) dibuang, lanjut ke resume hold itu (sama hasilnya
+  dengan mengosongkan dari awal). Langkah STATE_CHANGE-nya ber-reason `NO_DOCUMENT` dengan `typed.number` kosong, dan
+  baris checklist Dokumen jadi Manual dengan nama petugas (`no_doc_by`); Logbook menulis "Tanpa dokumen, <kode petugas>".
   Header `x-staff-id` wajib; siapa yang mengetik dicatat di payload `typed` (type, number, staff_id, user_code,
   document_id) pada langkah STATE_CHANGE yang ditimbulkannya.
 
@@ -505,7 +511,7 @@ State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller meny
 | Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                           |
 | Tidak dikenal (`VEHICLE_UNKNOWN`)                                                                                        | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)                    |
 | Kendaraan diblokir (`VEHICLE_BLOCKED`)                                                                                   | tidak ada                                                                                          |
-| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati: tidak ada)                              |
+| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati atau nomor kosong: tidak ada)            |
 | Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                                                            | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                               |
 | Wajah MATCH dengan crew terdaftar yang bukan kru truk ini (`crew_check` hidup)                                           | `wajah_tidak_cocok` (bukan `wajah_valid`), lalu HOLD `CREW_SUBSTITUTE`                             |
 | Baca plat lagi, plat terlambat (`ANPR_MISS`): truk ini / tidak terdaftar / lain                                          | `plat_valid` / `plat_tidak_terdaftar` / `plat_tidak_terbaca` (tidak terbaca: `plat_tidak_terbaca`) |
@@ -630,9 +636,11 @@ class PlateOcr(Protocol):
   Area baca (`read_area`, migrasi 0029, `edge/spbe_edge/vision/anpr/area.py`): kotak pecahan 0-1 dari gambar yang
   ditarik di tampilan langsung tab itu (PUT /api/anpr-cameras/{id}/read-area, Developer, diaudit). Detektor hanya melihat
   kotak itu (baca lajur saat IDENTIFYING, Baca plat lagi, dan uji tab Kamera ANPR); kotak hasilnya dikembalikan ke piksel
-  gambar utuh, jadi crop OCR dan frame bukti tetap gambar utuh. Area dideteksi pada skala yang sama dengan seluruh gambar (sisi
-  terpanjang gambar utuh ke 736 px), jadi biayanya sebanding luas area, tidak pernah lebih (video HP 720x1280, area bawah
-  55%: 85 ms vs 131 ms seluruh gambar). Null = seluruh gambar. Area yang tidak valid di DB
+  gambar utuh, jadi crop OCR dan frame bukti tetap gambar utuh. Sisi terpanjang area itu sendiri dikecilkan ke 736 px
+  (tidak pernah diperbesar), jadi area sempit di sekitar bumper menyimpan lebih banyak piksel dan plat kecil tetap
+  terdeteksi (Abel 2026-12-22: gambar 2560 px yang dikecilkan utuh menyisakan plat ~65 px, tidak terlihat). Biayanya
+  paling besar kotak 736x736, ~1,8x seluruh gambar 16:9 (pc-spbe-01: 0,30 s seluruh gambar 2560x1440, 0,38 s area
+  50% x 60%). Null = seluruh gambar. Area yang tidak valid di DB
   (keluar gambar, sisi < 0,05) diabaikan dengan satu peringatan log: lajur membaca seluruh gambar.
   Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`; tanpa ukuran kamera menjawab 640x360,
   HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel
@@ -656,7 +664,10 @@ class PlateOcr(Protocol):
   (`SUFFIX_VOTES`; dengan 1 frame cukup 1). Bacaan yang terpotong ("D 8783" saat plat baru masuk gambar) jadi
   mendukung bacaan yang lebih panjang, dan satu frame yang salah baca tidak menambah huruf. Per frame hanya
   `MAX_BOXES` (3) kotak teks tertinggi yang di-OCR: tiap kotak ~1 s di Celeron PC SPBE, dan teks OSD kamera
-  (jam, "Camera 01") atau papan nama ikut terdeteksi. Baca otomatis lajur saat IDENTIFYING memakai 1 frame per
+  (jam, "Camera 01") atau papan nama ikut terdeteksi. Sebelumnya kotak yang tidak mungkin berisi plat dibuang
+  (`plate_shaped`: tinggi < 10 px, atau lebar < 1,5x tinggi seperti logo atau huruf tunggal), supaya jatah OCR
+  untuk baris plat. Foto "Tertangkap" (GET /anpr/capture.jpg) memuat plat yang terbaca diperbesar di pojok kanan
+  atas (hanya bila plat lebih kecil dari sepertiga gambar). Baca otomatis lajur saat IDENTIFYING memakai 1 frame per
   percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji tab Kamera ANPR; "Baca plat lagi" membaca seperti IDENTIFYING.
 - Baris nomor (`edge/spbe_edge/vision/anpr/number_row.py`): di tiap kotak detektor, OCR membaca dulu baris
   nomor plat yang diluruskan (karakter tertinggi pada satu garis, boleh miring), tanpa lampu, bumper dan

@@ -38,10 +38,13 @@ class ReadArea(BaseModel):
 
 
 class AreaDetector:
-    """The inner detector on the area only, at the scale the whole frame would get: the area costs
-    its share of a whole-frame detection, never more (a 720x704 bottom of a portrait 720x1280 frame
-    went unshrunk, 1.65x the pixels). Its boxes come back in the whole frame's pixels, so the OCR
-    crops (full resolution), the drawn boxes and the evidence frame stay as they were."""
+    """The inner detector on the area only, its longer side shrunk to DET_MAX_SIDE like a whole
+    frame's: a narrow area around the bumper keeps more of its pixels, so a plate stays big enough
+    to find (Abel 2026-12-22: a 2560 px frame shrunk whole left a held plate ~65 px wide, unseen).
+    The cost: at most a DET_MAX_SIDE square, ~1.8x a whole 16:9 frame (pc-spbe-01's Celeron: 0.30 s
+    for a whole 2560x1440 frame, 0.38 s for a 50% x 60% area). Its boxes come back in the whole
+    frame's pixels, so the OCR crops (full resolution), the drawn boxes and the evidence frame stay
+    as they were."""
 
     def __init__(self, inner: PlateDetector, area: ReadArea) -> None:
         self.inner, self.area = inner, area
@@ -52,7 +55,7 @@ class AreaDetector:
         part = img[y0:y1, x0:x1]
         if part.size == 0:
             return []
-        scale = min(DET_MAX_SIDE / max(height, width), 1.0)
+        scale = min(DET_MAX_SIDE / max(x1 - x0, y1 - y0), 1.0)
         if scale < 1.0:
             size = (max(1, round((x1 - x0) * scale)), max(1, round((y1 - y0) * scale)))
             part = cast(Image, cv2.resize(part, size, interpolation=cv2.INTER_AREA))

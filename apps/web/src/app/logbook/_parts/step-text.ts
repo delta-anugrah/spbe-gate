@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { LogStep } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
 
+import { withNoDocumentBy } from "./no-document";
 import { isPress, pressText, type Say } from "./press";
 
 /** The logbook's translator as pressText takes it. */
@@ -23,9 +24,8 @@ export function useStepText(): (e: LogStep) => string {
     if (e.type === "STATE_CHANGE") {
       const to = String(p.to);
       const state = t.has(`state.${to}`) ? t(`state.${to}`) : to;
-      return typeof p.reason === "string"
-        ? t("stepWithReason", { state, reason: hold(p.reason) })
-        : state;
+      if (typeof p.reason !== "string") return state;
+      return t("stepWithReason", { state, reason: withNoDocumentBy(hold(p.reason), p) });
     }
     if (e.type === "BARRIER" && isPress(p)) return pressText(say, p);
     if (e.type === "BARRIER") return p.action === "open" ? t("barrierOpen") : t("barrierClose");

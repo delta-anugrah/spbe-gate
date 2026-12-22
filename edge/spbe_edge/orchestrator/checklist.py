@@ -129,6 +129,8 @@ def rows(m: LaneIn) -> list[Row]:
             out.append(done)
         elif passed and key == "identity" and m.typed_by:
             out.append(Row(key, "manual", m.typed_by))
+        elif passed and key == "document" and m.no_doc_by:  # "Lanjut tanpa dokumen"
+            out.append(Row(key, "manual", m.no_doc_by))
         elif key == "facility" and m.facility_ready:  # ticked once the Manager says so, any step
             out.append(Row(key, "ok"))
         else:
