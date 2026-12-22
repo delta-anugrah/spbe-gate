@@ -602,7 +602,9 @@ class PlateOcr(Protocol):
   Area baca (`read_area`, migrasi 0029, `edge/spbe_edge/vision/anpr/area.py`): kotak pecahan 0-1 dari gambar yang
   ditarik di tampilan langsung tab itu (PUT /api/anpr-cameras/{id}/read-area, Developer, diaudit). Detektor hanya melihat
   kotak itu (baca lajur saat IDENTIFYING, Baca plat lagi, dan uji tab Kamera ANPR); kotak hasilnya dikembalikan ke piksel
-  gambar utuh, jadi crop OCR dan frame bukti tetap gambar utuh. Null = seluruh gambar. Area yang tidak valid di DB
+  gambar utuh, jadi crop OCR dan frame bukti tetap gambar utuh. Area dideteksi pada skala yang sama dengan seluruh gambar (sisi
+  terpanjang gambar utuh ke 736 px), jadi biayanya sebanding luas area, tidak pernah lebih (video HP 720x1280, area bawah
+  55%: 85 ms vs 131 ms seluruh gambar). Null = seluruh gambar. Area yang tidak valid di DB
   (keluar gambar, sisi < 0,05) diabaikan dengan satu peringatan log: lajur membaca seluruh gambar.
   Baca plat memakai foto diam resolusi penuh lewat ISAPI (`http://<host>:80/ISAPI/Streaming/channels/101/picture?videoResolutionWidth=1920&videoResolutionHeight=1080`; tanpa ukuran kamera menjawab 640x360,
   HTTP digest dengan login kamera di halaman, `edge/spbe_edge/devices/snapshot.py`) untuk tiap kamera di tabel

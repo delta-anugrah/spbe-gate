@@ -33,6 +33,16 @@ def test_the_detector_sees_the_area_only_and_its_boxes_land_in_the_whole_frame()
     assert boxes == [PlateBox((205, 106, 30, 10), 0.8)]
 
 
+def test_a_big_frame_s_area_is_detected_at_the_whole_frame_s_scale_never_more_pixels() -> None:
+    frame = np.zeros((1080, 1920, 3), np.uint8)  # the gate camera: shrunk to 736 wide whole
+    inner = SeenDetector()
+
+    boxes = within(inner, ReadArea(x=0, y=0.5, w=1, h=0.5)).detect(frame)
+
+    assert inner.seen[0].shape == (207, 736, 3)  # the bottom half at 736/1920, not 540x1920
+    assert boxes == [PlateBox((13, 556, 78, 26), 0.8)]  # (5, 6, 30, 10) back in frame pixels
+
+
 def test_no_area_keeps_the_detector_as_it_is() -> None:
     detector = FakeDetector([])
 

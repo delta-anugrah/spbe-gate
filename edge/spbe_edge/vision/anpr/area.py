@@ -2,12 +2,14 @@
 looks only inside it, so the camera's clock, the truck's lettering and signs elsewhere cost no OCR,
 and the part it sees keeps more pixels once the detector shrinks it."""
 
-from typing import Self
+from typing import Self, cast
 
+import cv2
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from spbe_edge.devices.base import Image
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector
+from spbe_edge.vision.anpr.ppocr import DET_MAX_SIDE
 
 MIN_SIDE = 0.05  # the web page's floor too: a sliver could never hold a plate
 
@@ -35,19 +37,29 @@ class ReadArea(BaseModel):
 
 
 class AreaDetector:
-    """The inner detector on the area only; its boxes come back in the whole frame's pixels, so
-    the OCR crops, the drawn boxes and the evidence frame stay as they were."""
+    """The inner detector on the area only, at the scale the whole frame would get: the area costs
+    its share of a whole-frame detection, never more (a 720x704 bottom of a portrait 720x1280 frame
+    went unshrunk, 1.65x the pixels). Its boxes come back in the whole frame's pixels, so the OCR
+    crops (full resolution), the drawn boxes and the evidence frame stay as they were."""
 
     def __init__(self, inner: PlateDetector, area: ReadArea) -> None:
         self.inner, self.area = inner, area
 
     def detect(self, img: Image) -> list[PlateBox]:
-        x0, y0, x1, y1 = self.area.pixels(img.shape[1], img.shape[0])
+        height, width = img.shape[:2]
+        x0, y0, x1, y1 = self.area.pixels(width, height)
         part = img[y0:y1, x0:x1]
         if part.size == 0:
             return []
+        scale = min(DET_MAX_SIDE / max(height, width), 1.0)
+        if scale < 1.0:
+            size = (max(1, round((x1 - x0) * scale)), max(1, round((y1 - y0) * scale)))
+            part = cast(Image, cv2.resize(part, size, interpolation=cv2.INTER_AREA))
         return [
-            PlateBox((x + x0, y + y0, w, h), b.conf)
+            PlateBox(
+                (round(x / scale) + x0, round(y / scale) + y0, round(w / scale), round(h / scale)),
+                b.conf,
+            )
             for b in self.inner.detect(part)
             for x, y, w, h in [b.bbox]
         ]
