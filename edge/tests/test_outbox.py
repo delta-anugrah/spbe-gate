@@ -1,7 +1,7 @@
 """The outbox (SPEC-SYNC-BPT): every write to the five contract tables leaves one outbox row in the
 bpt contract's `data` shape, written by DB triggers in the same transaction as the row itself. Since
-migration 0004 crews, transactions and the proses records stay on the PC; a visit carries its
-crew's name as `driver_name`."""
+migration 0004 transactions and the proses records stay on the PC; a visit carries its crew's name
+as `driver_name`. Crews (jenis awak) go up again since 0027, with their name and no licence."""
 
 import asyncio
 import uuid
@@ -32,7 +32,7 @@ EXCLUDED = {
     "payload",
     "notes",
 }
-CONTRACT_ORDER = ["companies", "vehicles", "documents", "visits", "overrides"]
+CONTRACT_ORDER = ["companies", "vehicles", "crews", "documents", "visits", "overrides"]
 T0 = datetime(2026, 11, 4, 3, 0, tzinfo=UTC)
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -125,7 +125,7 @@ async def test_seed_rows_reach_the_outbox_in_contract_shape(db: Sessions) -> Non
     async with db() as s:
         rows = list(await s.scalars(select(m.Outbox)))
 
-    assert {r.kind for r in rows} == {"companies", "vehicles", "documents"}
+    assert {r.kind for r in rows} == {"companies", "vehicles", "crews", "documents"}
     for r in rows:
         valid(JENIS[r.kind], r.payload)
         assert EXCLUDED.isdisjoint(r.payload)
@@ -156,21 +156,34 @@ async def test_each_kind_matches_the_contract(db: Sessions) -> None:
     assert got["visits"]["driver_name"] == crew.name  # the crew's name, nothing else of the crew
 
 
-async def test_crews_transactions_and_proses_records_stay_on_the_pc(db: Sessions) -> None:
+async def test_transactions_and_proses_records_stay_on_the_pc(db: Sessions) -> None:
     async with db() as s, s.begin():
         rows = await operations(s)
-        crew = await s.get(m.Crew, rows["visit"].crew_id)
-        assert crew is not None
-        crew.license_no = "3201234567890123"  # an update: still no crews row
-        await s.flush()
         kinds = set(await s.scalars(select(m.Outbox.kind)))
         pairs = (("transaction", "transactions"), ("unloading", "unloading_params"))
         for key, table in (*pairs, ("qc", "qc_samplings")):
             assert await sent(s, table, rows[key].id) == []
-        assert await sent(s, "crews", crew.id) == []
 
     assert kinds.isdisjoint(BERHENTI)
     assert kinds <= set(JENIS)
+
+
+async def test_a_crew_goes_up_with_its_name_never_its_licence_or_face(db: Sessions) -> None:
+    async with db() as s, s.begin():
+        crew = await s.scalar(select(m.Crew).where(m.Crew.code == "AMT-001"))
+        assert crew is not None
+        crew.license_no = "3201234567890123"  # an edit: a new version, still no licence number
+        crew.name = "Budi <Santoso>"
+        await s.flush()
+        payload = await newest(s, "crews", crew.id)
+        crew.deleted_at = T0  # deactivated: the cloud hears of it too
+        await s.flush()
+        gone = await newest(s, "crews", crew.id)
+
+    valid("awak", payload)
+    assert EXCLUDED.isdisjoint(payload)
+    assert (payload["name"], payload["code"], payload["role"]) == ("Budi Santoso", "AMT-001", "AMT")
+    assert gone["deleted_at"] is not None
 
 
 @pytest.mark.parametrize(
@@ -301,6 +314,6 @@ async def test_an_unsent_row_of_another_kind_is_refused(db: Sessions) -> None:
     """Migration 0008: a wrong kind fails when written, not later as 503 OUTBOX_KIND."""
     with pytest.raises(IntegrityError):
         async with db() as s, s.begin():
-            s.add(m.Outbox(kind="crews", payload={}))
+            s.add(m.Outbox(kind="transactions", payload={}))
     async with db() as s, s.begin():  # a sent row of a retired kind (0004) may stay
-        s.add(m.Outbox(kind="crews", payload={}, sent_at=T0))
+        s.add(m.Outbox(kind="transactions", payload={}, sent_at=T0))

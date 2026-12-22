@@ -29,8 +29,8 @@ from spbe_edge.db import models as m
 from spbe_edge.sync import inbox_master
 from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
 
-# Edge table names (agent maps them to jenis); five since 0004, bpt contract v1 section 11.
-KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents"})
+# Edge table names (agent maps them to jenis); five since 0004, crews (awak) again since 0027.
+KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents", "crews"})
 MAX_BATCH = 500
 MAX_PHOTOS = 50  # a page of gate photos; agen-lokasi posts each one on its own
 PHOTO_GIVE_UP = timedelta(days=7)  # an unsent gate photo this old is dropped, with a log line
@@ -102,7 +102,7 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
             )
             baris = rows.all()
         if any(r.kind not in KINDS for r in baris):
-            raise _refuse(503, "OUTBOX_KIND")  # a server bug: only the five kinds are written
+            raise _refuse(503, "OUTBOX_KIND")  # a server bug: only the contract kinds are written
         return {
             "events": [
                 {
@@ -128,7 +128,7 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
 
     @router.post("/resends", status_code=201)
     async def resends() -> dict[str, int]:
-        """Every row of the five tables enqueued again with new event_ids, for a new PC identity
+        """Every row of the contract tables enqueued again with new event_ids, for a new PC identity
         (re-activation, another SPBE code): the cloud never saw what the old identity sent."""
         async with sessions() as s, s.begin():
             before = await s.scalar(select(func.max(m.Outbox.seq)))
@@ -251,6 +251,8 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
         try:
             async with sessions() as s, s.begin():
                 await inbox_master.terapkan(s, page)
+                if (on := inbox_master.daftar_tablet(env.setelan)) is not None:
+                    await inbox_master.simpan_setelan(s, on)
         except LookupError:
             raise _refuse(503, "INBOX_NO_SITE") from None
         except (IntegrityError, OperationalError):

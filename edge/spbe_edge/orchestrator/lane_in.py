@@ -245,6 +245,8 @@ class Rules:
     tag_check: bool = False  # a tag of another vehicle holds it even in warn mode (a swapped tag)
     # lane OUT: the plate is read too, and must agree with the tag; off: the tag alone (0018)
     exit_plate_check: bool = True
+    # identified by the tag alone: the tag's plate is shown and nothing is said of the camera (0027)
+    plate_from_rfid: bool = False
     # SOP-OPS-002 (migration 0016), off by default
     manager_hold: bool = False  # not offered since migration 0022 (the controller checks who)
     facility_check: bool = False  # a skid tank waits until the Manager says the facility is ready
@@ -331,6 +333,11 @@ class LaneIn:
         not at the barrier yet. While IDENTIFYING the ANPR reads by itself."""
         held = self.state is State.HOLD and self.hold in IDENTITY_HOLDS
         return held or self._late_plate()
+
+    def plate_from_tag(self) -> bool:
+        """Gone on with the tag alone while "Plat dari RFID" is on: the screen shows the tag's
+        plate as read, the flag stays for the audit (Abel 2026-12-22)."""
+        return self.rules.plate_from_rfid and "ANPR_MISS" in self.flags
 
     def _late_plate(self) -> bool:
         return "ANPR_MISS" in self.flags and self.state in LATE_PLATE
@@ -568,8 +575,9 @@ class LaneIn:
         if tag and plate:  # the tag wins
             return self._identified(now, tag, "PLATE_RFID_MISMATCH", said=(False, False))
         if tag:
-            self._flag("ANPR_MISS")
-            return self._identified(now, tag, said=(True, False))
+            self._flag("ANPR_MISS")  # kept for the audit whatever the screen shows
+            plate_ok = None if self.rules.plate_from_rfid else False
+            return self._identified(now, tag, said=(True, plate_ok))
         if plate:
             return self._identified(now, plate, "RFID_MISSING", said=(False, True))
         if self.state is State.HOLD:

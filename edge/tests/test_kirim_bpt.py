@@ -188,7 +188,7 @@ def test_unknown_kind_is_skipped_without_ack() -> None:
     assert s_seen["tandai"] == {"event_ids": [IDS[1]]}
 
 
-@pytest.mark.parametrize("kind", ["crews", "transactions", "unloading_params", "qc_samplings"])
+@pytest.mark.parametrize("kind", ["transactions", "unloading_params", "qc_samplings"])
 def test_a_retired_kind_is_never_sent(kind: str) -> None:
     answers = [{"event_id": IDS[1], "hasil": "baru"}]
     counts, s_seen, b_seen = run([kind, "visits"], answers)

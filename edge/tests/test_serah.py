@@ -57,9 +57,9 @@ async def tandai(http: httpx.AsyncClient, ids: list[str]) -> int:
     return n
 
 
-def test_kinds_are_the_five_tables() -> None:
+def test_kinds_are_the_six_tables() -> None:
     assert KINDS == set(JENIS)
-    assert len(KINDS) == 5
+    assert len(KINDS) == 6  # five since 0004, crews again since 0027
 
 
 async def test_ambil_returns_unsent_rows_by_seq(http: httpx.AsyncClient) -> None:
@@ -132,7 +132,7 @@ async def test_ulang_enqueues_every_row_again(db: Sessions, http: httpx.AsyncCli
         live = sum(
             [
                 await s.scalar(select(func.count()).select_from(t)) or 0
-                for t in (m.Company, m.Vehicle, m.Document, m.Visit, m.Override)
+                for t in (m.Company, m.Vehicle, m.Crew, m.Document, m.Visit, m.Override)
             ]
         )
     assert r.json() == {"queued": live} and len(again) == min(live, 500)

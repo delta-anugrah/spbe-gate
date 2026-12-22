@@ -14,16 +14,17 @@ from spbe_edge.config import AnprConfig, FaceConfig
 from spbe_edge.vision.face.base import Embedding, FaceBox, FaceEngine, Image
 
 SCHEMA = json.loads((Path(__file__).parent / "fixtures" / "spbe-kirim-v1.json").read_text())
-# outbox kind -> jenis, the site agent's map (five since 0004); oracle of the schema checks.
+# outbox kind -> jenis, the site agent's map (five since 0004, crews again since 0027)
 JENIS = {
     "visits": "visit",
     "overrides": "override",
     "vehicles": "kendaraan",
     "companies": "perusahaan",
     "documents": "dokumen",
+    "crews": "awak",
 }
 # the tables that no longer reach the outbox
-BERHENTI = ("transactions", "unloading_params", "qc_samplings", "crews")
+BERHENTI = ("transactions", "unloading_params", "qc_samplings")
 
 
 def valid(jenis: str, data: dict[str, Any]) -> None:

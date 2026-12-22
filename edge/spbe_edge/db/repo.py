@@ -10,6 +10,7 @@ from spbe_edge.db.models import (
     AUDIO_OUTPUTS,
     FACILITY_READY,
     GATE_SWITCHES,
+    PLATE_FROM_RFID,
     SOP_SWITCHES,
     VOICE_SPEED,
     VOICE_SPEEDS,
@@ -185,7 +186,7 @@ async def open_visit(s: AsyncSession, vehicle_id: uuid.UUID) -> Visit | None:
 async def gate_switches(s: AsyncSession) -> dict[str, bool]:
     """The optional gate checks the Developer switched on; a missing row is off."""
     on = set(await s.scalars(select(GateSetting.key).where(GateSetting.enabled)))
-    return {key: key in on for key in (*GATE_SWITCHES, *SOP_SWITCHES)}
+    return {key: key in on for key in (*GATE_SWITCHES, *SOP_SWITCHES, PLATE_FROM_RFID)}
 
 
 async def barrier_rules(s: AsyncSession) -> dict[str, str]:

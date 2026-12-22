@@ -118,7 +118,8 @@ def rows(m: LaneIn) -> list[Row]:
     out: list[Row] = []
     for i, key in enumerate(keys):
         passed = i < at or m.state is State.PASSING
-        allowed = [f for f in m.flags if _key(f) == key]
+        hidden = "ANPR_MISS" if m.plate_from_tag() else None
+        allowed = [f for f in m.flags if _key(f) == key and f != hidden]
         if i == at and m.state is State.HOLD:
             out.append(Row(key, "wait" if m.hold == FACILITY_WAIT else "fail"))
         elif i == at and m.state is State.REJECTED:

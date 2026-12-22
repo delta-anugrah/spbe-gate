@@ -421,3 +421,36 @@ async def test_too_many_rows_is_400(http: httpx.AsyncClient) -> None:
 )
 async def test_bad_envelope_is_400(http: httpx.AsyncClient, bad: dict[str, Any]) -> None:
     assert (await kirim(http, **bad)).status_code == 400
+
+
+async def tablet_register(db: Sessions) -> bool | None:
+    async with db() as s:
+        return await s.scalar(
+            select(m.GateSetting.enabled).where(m.GateSetting.key == m.TABLET_REGISTER)
+        )
+
+
+async def test_setelan_stores_the_clouds_switch_even_on_an_empty_page(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    """Contract C2: every page carries it, so a flip reaches the gate while no data changes."""
+    assert await tablet_register(db) is None  # no row: off
+    assert (await kirim(http, setelan={"daftar_tablet": True})).status_code == 200
+    assert await tablet_register(db) is True
+    assert (await kirim(http)).status_code == 200  # an older agent: no setelan, the value stays
+    assert await tablet_register(db) is True
+    assert (await kirim(http, setelan={"daftar_tablet": False})).status_code == 200
+    assert await tablet_register(db) is False
+
+
+@pytest.mark.parametrize("bad", ["ya", None, [], {"daftar_tablet": "true"}, {"lain": True}])
+async def test_a_malformed_setelan_is_ignored_never_refused(
+    db: Sessions, http: httpx.AsyncClient, bad: Any
+) -> None:
+    await kirim(http, setelan={"daftar_tablet": True})
+    c = pt()
+
+    r = await kirim(http, perusahaan=[c], setelan=bad)
+
+    assert r.status_code == 200 and await get(db, m.Company, c["id"]) is not None
+    assert await tablet_register(db) is True

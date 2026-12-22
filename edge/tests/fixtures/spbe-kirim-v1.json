@@ -319,16 +319,19 @@
     "awak": {
       "$ref": "#/$defs/baris",
       "unevaluatedProperties": false,
-      "required": ["code", "role", "company_id", "status", "company_code", "company_name"],
+      "required": ["name", "role", "company_id", "status"],
       "properties": {
-        "code": { "$ref": "#/$defs/kode" },
+        "code": { "$ref": "#/$defs/kode_n" },
+        "name": { "$ref": "#/$defs/nama_pt" },
         "role": { "enum": ["AMT", "DRIVER"] },
         "company_id": { "$ref": "#/$defs/uuid" },
         "license_valid_until": { "$ref": "#/$defs/tanggal_n" },
         "status": { "enum": ["ACTIVE", "INACTIVE"] },
         "consent_at": { "$ref": "#/$defs/waktu_n" },
-        "company_code": { "$ref": "#/$defs/kode" },
-        "company_name": { "$ref": "#/$defs/nama_pt" }
+        "company_code": { "$ref": "#/$defs/kode_n" },
+        "company_name": {
+          "anyOf": [{ "$ref": "#/$defs/nama_pt" }, { "type": "null" }]
+        }
       }
     },
     "jawaban": {

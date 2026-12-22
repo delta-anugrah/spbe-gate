@@ -764,6 +764,7 @@ class LaneController:
             kir_check=on["kir_check"],
             tag_check=on["tag_check"],
             exit_plate_check=on["exit_plate_check"],
+            plate_from_rfid=on["plate_from_rfid"],
             manager_hold=on["manager_hold"],
             facility_check=on["facility_check"],
             crew_check=on["crew_check"],
@@ -967,6 +968,8 @@ class LaneController:
         m = self.machine
         v, d, c, f = m.vehicle, m.document, m.crew, m.face_result
         visit = m.visit if isinstance(m, lane_out.LaneOut) else None
+        from_tag = m.plate_from_tag() and v is not None
+        shown_flags = [x for x in m.flags if not (from_tag and x == "ANPR_MISS")]
         return LaneSnapshot(
             lane=self.lane.id,
             direction=self.lane.direction,
@@ -976,7 +979,7 @@ class LaneController:
             flow=m.flow,
             vehicle=LaneVehicle(id=v.id, plate=v.plate, type=v.type) if v else None,
             rfid_epc=m.rfid_epc,
-            plate=m.plate_text,
+            plate=v.plate if from_tag and v else m.plate_text,
             document=LaneDocument(type=d.type, number=d.number, qty=d.qty, uom=d.uom)
             if d
             else None,
@@ -987,13 +990,14 @@ class LaneController:
             face=LaneFace(reason=f.reason, score=f.score, live=f.live) if f else None,
             hold=m.hold,
             can_allow=m.state is State.HOLD and m.resume is not None,
-            plate_reread=m.rereads_plate(),
+            plate_reread=m.rereads_plate() and not from_tag,
             plate_claude=self._claude_for is not None
             and self._claude_for == self.attempt_id
-            and m.plate_text is None,
-            plate_source=self._plate_source(),
+            and m.plate_text is None
+            and not from_tag,
+            plate_source="RFID" if from_tag else self._plate_source(),
             face_rescan=m.can_rescan_face(),
-            flags=list(m.flags),
+            flags=shown_flags,
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
             inside=self._shown_inside(),
