@@ -51,7 +51,10 @@ def tag_of(cid1: int, info: bytes) -> tuple[int, str, int] | None:
 
 class UhfTcpReader:
     """One reader at host:port. reads() connects, and after a dropped or refused connection tries
-    again every retry_s until stop(); connected and error tell the Reader RFID page how it goes."""
+    again every retry_s until stop(); connected and error tell the Reader RFID page how it goes.
+    A connection silent for idle_s is opened again: on pc-spbe-01 a reader twice kept its TCP link
+    up yet sent nothing until spbe-edge restarted (2026-12-22). Silence is also normal with no tag
+    in the field, so this costs one quiet reconnect every idle_s while the gate is empty."""
 
     def __init__(
         self,
@@ -59,14 +62,16 @@ class UhfTcpReader:
         port: int,
         clock: Clock,
         retry_s: float = 2.0,
+        idle_s: float = 60.0,
         opener: Opener = asyncio.open_connection,
     ) -> None:
         self.host, self.port = host, port
         self.connected = False
         self.error: Fault | None = None  # a code, never the exception text (devices/fault.py)
-        self._clock, self._retry_s, self._open = clock, retry_s, opener
+        self._clock, self._retry_s, self._idle_s, self._open = clock, retry_s, idle_s, opener
         self._writer: asyncio.StreamWriter | None = None
         self._stopped = False
+        self._reopen = False  # the last session ended silent: reopen at once, still connected
 
     async def start(self) -> None:
         """Nothing to do: reads() connects, so a reader that is off does not hold the others up."""
@@ -85,16 +90,31 @@ class UhfTcpReader:
                 if self.error is None:  # once per outage, not every retry
                     log.warning("RFID reader %s:%s: %r", self.host, self.port, e)
                 self.error = fault_code(e)
+            if self._reopen:  # no red RFID lamp for a quiet reopen
+                self._reopen = False
+                continue
             self.connected = False
             if not self._stopped:
                 await asyncio.sleep(self._retry_s)
 
     async def _session(self) -> AsyncIterator[TagRead]:
-        reader, self._writer = await self._open(self.host, self.port)
+        reader, writer = await self._open(self.host, self.port)
+        self._writer = writer
         self.connected, self.error = True, None
         buf = bytearray()
         while not self._stopped:
-            data = await reader.read(1024)
+            try:
+                data = await asyncio.wait_for(reader.read(1024), self._idle_s)
+            except TimeoutError:  # before OSError in reads(): TimeoutError is one, but no fault
+                log.info(
+                    "RFID reader %s:%s: silent %.0f s, reconnecting",
+                    self.host,
+                    self.port,
+                    self._idle_s,
+                )
+                writer.close()
+                self._reopen = True
+                return
             if not data:
                 raise ConnectionResetError("the reader closed the connection")
             buf += data
