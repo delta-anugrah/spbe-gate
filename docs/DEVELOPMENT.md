@@ -69,7 +69,7 @@ make edge-install    # cd edge && uv sync (make setup runs it outside CI)
 make test-edge       # ruff + mypy + pytest
 make test-web-db     # web data routes on a real Postgres with the edge schema (apps/web/.pgtest)
 make edge-dev        # Postgres lokal (pgserver) + migrate + seed + FastAPI proses (python tools/dev.py)
-make models          # download model ONNX (YuNet, SFace, MiniFASNet); make setup runs it outside CI
+make models          # download model ONNX (YuNet, SFace, MiniFASNet, PP-OCRv6 small plate reader); make setup runs it outside CI
 make central-install # central/api: uv sync
 make test-central    # central/api: ruff + mypy + pytest
 ```

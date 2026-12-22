@@ -595,7 +595,7 @@ class PlateOcr(Protocol):
 ```
 
 - `mode: local`: detector ONNX (YOLOX, Apache-2.0) + OCR PaddleOCR recognition model: PP-OCRv6 small
-  (`make models`, `edge/models/plate_rec/`; karakter dari metadata model, dict.txt, lalu inference.yml).
+  (`make models`, folder edge/models/plate_rec; karakter dari metadata model, dict.txt, lalu inference.yml).
   Pada 144 crop plat asli yang tidak dipakai menyetel apa pun ia membaca 49% utuh (PP-OCRv3 en: 23%).
 - Kamera plat tiap lajur diatur di halaman web **Perangkat**, tab Kamera ANPR (/developer/perangkat?tab=anpr; Developer; tabel `anpr_cameras`, migrasi
   0011, ADR 0004): CCTV Hikvision lewat RTSP (`rtsp://user:pass@host:port/Streaming/Channels/{101|102}`),
