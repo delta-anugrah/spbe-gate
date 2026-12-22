@@ -25,6 +25,7 @@ make/**
 db/init/**
 compose.yml
 .husky/**
+!.husky/pre-push
 lint-staged.config.mjs
 commitlint.config.mjs
 .gitleaks.toml
