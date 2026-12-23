@@ -38,7 +38,7 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-- `pnpm exec vitest run apps/web`: 416 passed (`doc-picks.test.ts` 4 new); `make typecheck`, `make lint`, `make check-comments` pass.
+- `pnpm exec vitest run apps/web`: 416 passed (`apps/web/src/lib/doc-picks.test.ts` 4 new); `make typecheck`, `make lint`, `make check-comments` pass.
 
 **3. Needed from you**
 
