@@ -29,6 +29,25 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-23 · web · Pick an open SPA/LO on the gate screen (branch feat/pilih-dokumen-gate, PR #177)
+
+**1. Result**
+
+- Under the gate's SPA/LO number field, the open documents valid now of the type picked, one Pakai button each that checks the number at once; a known truck sees only its own, an unknown one every one; typing filters by number, company or plate; at most 30, soonest to expire first; no list when `edge.documents()` fails.
+- Docs: DEVELOPMENT, STATUS, FLOW-GATE, this entry.
+
+**2. Tests**
+
+- `pnpm exec vitest run apps/web`: 416 passed (`doc-picks.test.ts` 4 new); `make typecheck`, `make lint`, `make check-comments` pass.
+
+**3. Needed from you**
+
+- Try it on the tablet after the release.
+
+**4. Next**
+
+- Merge, release, test on pc-spbe-01.
+
 ## 2026-12-22 · edge, web · Electron RFID reader driver and read strength (branch feat/rfid-electron)
 
 **1. Result**
