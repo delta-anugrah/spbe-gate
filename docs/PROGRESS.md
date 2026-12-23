@@ -56,6 +56,7 @@ Newest first. Every entry follows this format:
 **Decisions**
 
 - Abel 2026-12-23: hide a camera miss completely. Risk: a tag moved to another truck goes unnoticed; the plate photo is the only evidence.
+
 ## 2026-12-23 · edge, web · Face ID matches early, enrollment shows it is scanning (branch fix/face-cepat)
 
 **1. Result**
