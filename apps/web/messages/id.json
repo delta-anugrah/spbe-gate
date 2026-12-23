@@ -1444,6 +1444,8 @@
     "docNumber": "Nomor SPA/LO",
     "docCheck": "Periksa",
     "docSkip": "Lanjut tanpa dokumen",
+    "docPick": "Pakai",
+    "docPickHint": "Pencet nomor di bawah, atau ketik untuk mencari.",
     "docOptional": "Nomor SPA/LO boleh dikosongkan bila truk tidak membawa dokumen.",
     "manualMake": "Buat dokumen manual",
     "manualTitle": "Dokumen manual",

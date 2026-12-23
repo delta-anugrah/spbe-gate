@@ -10,7 +10,7 @@ import { Picture } from "@/components/viewer";
 import type { FaceCamera, Lane } from "@/lib/api";
 import { laneRetry } from "@/lib/lane-retry";
 
-import { FaceVerdict } from "./face-verdict";
+import { FaceResult, FaceVerdict } from "./face-verdict";
 import type { Run } from "./run";
 import { faceResult, unreadTagPlate } from "./steps";
 
@@ -46,6 +46,7 @@ export function GateFace({
         <FaceVerdict lane={lane} />
         {matched && <FaceMark result="ok" />}
       </FaceView>
+      <FaceResult lane={lane} />
     </div>
   );
 }
