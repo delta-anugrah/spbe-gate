@@ -125,7 +125,7 @@
     "skid-tank": "Skid tank",
     "truk-agen": "Truk agen",
     "uji-wajah": "Uji Face ID",
-    "daftar-wajah": "Daftar Face ID Driver",
+    "daftar-wajah": "Daftar Face ID AMT",
     "plat": "Plat",
     "perusahaan": "Perusahaan",
     "kendaraan": "Kendaraan",
@@ -145,7 +145,7 @@
   },
   "faceIdPage": {
     "title": "Face ID",
-    "subtitle": "Uji pengenalan wajah driver, dan daftarkan wajah driver baru",
+    "subtitle": "Uji pengenalan wajah AMT, dan daftarkan wajah AMT baru",
     "tabs": {
       "uji": "Uji",
       "daftar": "Daftar"
@@ -294,7 +294,7 @@
   },
   "role": {
     "AMT": "AMT",
-    "DRIVER": "Driver"
+    "DRIVER": "AMT"
   },
   "vehicleType": {
     "SKID_TANK": "Skid tank",
@@ -531,7 +531,7 @@
     },
     "tablet_register": {
       "label": "Daftar dari tablet",
-      "hint": "Diatur dari cloud (halaman Lokasi). Hidup: menu Daftar Baru muncul untuk gate keeper, dan alasan SPA/LO manual boleh kosong. Driver yang didaftarkan di tablet naik ke cloud tanpa data wajah."
+      "hint": "Diatur dari cloud (halaman Lokasi). Hidup: menu Daftar Baru muncul untuk gate keeper, dan alasan SPA/LO manual boleh kosong. AMT yang didaftarkan di tablet naik ke cloud tanpa data wajah."
     },
     "cloud": {
       "title": "Dari cloud"
@@ -690,10 +690,10 @@
     "DOC_WRONG_VEHICLE": "Dokumen ini untuk kendaraan lain",
     "DOC_WRONG_COMPANY": "Dokumen ini untuk perusahaan lain",
     "KIR_EXPIRED": "Masa berlaku KIR kendaraan sudah habis",
-    "FACE_MISMATCH": "Wajah driver tidak cocok dengan awak terdaftar truk ini. Pastikan driver yang benar menghadap kamera, lalu Scan ulang Face ID",
-    "FACE_TIMEOUT": "Wajah driver tidak terlihat jelas sampai waktu habis. Minta driver mendekat dan diam menghadap kamera, lalu Scan ulang Face ID",
-    "LIVENESS_FAIL": "Wajah dikira foto atau layar. Minta driver lepas masker atau kacamata gelap, hindari cahaya dari belakang, lalu Scan ulang Face ID",
-    "NO_ENROLLED_CREW": "Truk ini belum punya awak dengan wajah terdaftar. Daftarkan wajah driver dulu (Face ID, tab Daftar), lalu Scan ulang Face ID",
+    "FACE_MISMATCH": "Wajah AMT tidak cocok dengan awak terdaftar truk ini. Pastikan AMT yang benar menghadap kamera, lalu Scan ulang Face ID",
+    "FACE_TIMEOUT": "Wajah AMT tidak terlihat jelas sampai waktu habis. Minta AMT mendekat dan diam menghadap kamera, lalu Scan ulang Face ID",
+    "LIVENESS_FAIL": "Wajah dikira foto atau layar. Minta AMT lepas masker atau kacamata gelap, hindari cahaya dari belakang, lalu Scan ulang Face ID",
+    "NO_ENROLLED_CREW": "Truk ini belum punya awak dengan wajah terdaftar. Daftarkan wajah AMT dulu (Face ID, tab Daftar), lalu Scan ulang Face ID",
     "LICENSE_EXPIRED": "SIM awak sudah habis masa berlakunya",
     "CHECKLIST_TIMEOUT": "Checklist belum diisi",
     "ANPR_MISS": "Plat tidak terbaca kamera",
@@ -721,10 +721,10 @@
   "reasons": {
     "NO_SUCH_BARRIER": "Lajur ini tidak punya palang itu (hanya satu palang)",
     "MATCH": "Cocok",
-    "NO_MATCH": "Wajah tidak cocok dengan awak terdaftar. Pastikan driver yang benar menghadap kamera, lalu coba lagi",
-    "NOT_LIVE": "Wajah dikira foto atau layar. Minta driver lepas masker atau kacamata gelap, hindari cahaya dari belakang, lalu coba lagi",
-    "NO_FACE": "Tidak ada wajah di kamera. Minta driver berdiri di depan kamera dan menghadap lurus",
-    "TIMEOUT": "Waktu habis, wajah tidak cukup lama terlihat jelas. Minta driver mendekat dan diam menghadap kamera, lalu coba lagi",
+    "NO_MATCH": "Wajah tidak cocok dengan awak terdaftar. Pastikan AMT yang benar menghadap kamera, lalu coba lagi",
+    "NOT_LIVE": "Wajah dikira foto atau layar. Minta AMT lepas masker atau kacamata gelap, hindari cahaya dari belakang, lalu coba lagi",
+    "NO_FACE": "Tidak ada wajah di kamera. Minta AMT berdiri di depan kamera dan menghadap lurus",
+    "TIMEOUT": "Waktu habis, wajah tidak cukup lama terlihat jelas. Minta AMT mendekat dan diam menghadap kamera, lalu coba lagi",
     "TOO_SMALL": "Wajah terlalu jauh, mendekat ke kamera",
     "YAW": "Wajah menoleh, hadapkan lurus ke kamera",
     "DARK": "Terlalu gelap, nyalakan lampu atau pindah ke tempat lebih terang",
@@ -737,7 +737,7 @@
     "PHOTO_TOO_LARGE": "Foto terlalu besar (maks 10 MB)",
     "NO_CONSENT": "Crew belum memberi persetujuan data biometrik",
     "NO_ENROLLED_FACE": "Belum ada wajah yang terdaftar",
-    "NO_CANDIDATES": "Truk ini belum punya awak dengan wajah terdaftar. Daftarkan wajah driver dulu (Face ID, tab Daftar)",
+    "NO_CANDIDATES": "Truk ini belum punya awak dengan wajah terdaftar. Daftarkan wajah AMT dulu (Face ID, tab Daftar)",
     "NO_FACE_CAMERA": "Kamera wajah tidak ditemukan",
     "CAMERA_OFF": "Kamera wajah sedang dimatikan, nyalakan dulu",
     "CAMERA_NOT_SWITCHABLE": "Kamera ini tidak bisa dimatikan",
@@ -756,7 +756,7 @@
     "NOT_SAME_FACE": "Wajah yang menoleh bukan wajah yang difoto",
     "CAPTURE_BUSY": "Kamera ini sedang mengambil wajah, tunggu sampai selesai",
     "CREW_NOT_FOUND": "Crew tidak ditemukan",
-    "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT di transportir, driver di agen)",
+    "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT skid tank di transportir, AMT truk agen di agen)",
     "TEMPLATE_KEY_MISMATCH": "Data wajah tidak bisa dibaca. Hubungi teknisi.",
     "INVALID_INPUT": "Isian belum lengkap atau tidak valid",
     "UNSAFE_TEXT": "Teks berisi tanda yang tidak boleh dipakai, misalnya < > atau baris baru.",
@@ -818,6 +818,8 @@
     "NO_SITE": "Data site belum ada di edge",
     "UNKNOWN_LANE": "Lajur gate tidak dikenal",
     "NOT_IN_HOLD": "Lajur tidak sedang menunggu keputusan",
+    "NOT_MANUAL": "Mulai scan hanya untuk lajur mode Manual",
+    "SCAN_PORTAL_BUSY": "Lajur lain di palang ini masih dipakai truk. Tunggu truknya lewat, lalu tekan Mulai scan.",
     "NOTHING_TO_ALLOW": "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
     "NOT_AT_CHECKLIST": "Lajur tidak sedang di checklist",
     "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
@@ -893,8 +895,8 @@
     "ESP32_ACCESS_FAILED": "Akses ESP32 gagal dibuka: hotspot PC tidak aktif atau port 8037 sedang dipakai"
   },
   "check": {
-    "title": "Uji Face ID Driver",
-    "subtitle": "Uji pengenalan wajah driver yang sudah terdaftar",
+    "title": "Uji Face ID AMT",
+    "subtitle": "Uji pengenalan wajah AMT yang sudah terdaftar",
     "camera": "Kamera wajah",
     "match": "Cocok: {name}",
     "crewLine": "{code} · {role} · {company}",
@@ -904,18 +906,18 @@
   },
   "registerFlow": {
     "title": "Daftar Baru",
-    "subtitle": "Agen, truk dengan tag RFID, driver dengan Face ID, lalu SPA/LO, dalam satu alur",
+    "subtitle": "Agen, truk dengan tag RFID, AMT dengan Face ID, lalu SPA/LO, dalam satu alur",
     "steps": {
       "company": "Agen (PT)",
       "vehicle": "Kendaraan",
-      "driver": "Driver",
+      "driver": "AMT",
       "document": "Dokumen SPA/LO",
       "summary": "Ringkasan"
     },
     "hints": {
       "company": "Cari PT-nya. Belum ada? Tekan Tambah PT.",
       "vehicle": "Pilih truk PT ini atau tambah baru, lalu tempelkan tag RFID-nya ke reader.",
-      "driver": "Pilih driver PT ini atau tambah baru dengan Face ID.",
+      "driver": "Pilih AMT PT ini atau tambah baru dengan Face ID.",
       "document": "Boleh dilewati kalau SPA/LO sudah datang dari cloud.",
       "summary": "Data sudah tersimpan dan akan naik ke cloud."
     },
@@ -926,20 +928,20 @@
     "picked": "Dipilih",
     "addCompany": "Tambah PT",
     "addVehicle": "Tambah truk",
-    "addDriver": "Tambah driver",
+    "addDriver": "Tambah AMT",
     "addDocument": "Tambah SPA/LO",
     "tagSet": "Tag RFID terpasang",
     "tagMissing": "Belum ada tag RFID",
     "tagTap": "Tempel tag RFID",
     "tagChange": "Ganti tag RFID",
-    "driverName": "Nama driver",
-    "sameName": "Sudah ada driver bernama {name} ({code}) di PT ini. Pilih dari daftar kalau orangnya sama.",
-    "faceFirst": "Ambil wajah dulu (dengan persetujuan driver), baru simpan.",
-    "saveDriver": "Simpan driver",
+    "driverName": "Nama AMT",
+    "sameName": "Sudah ada AMT bernama {name} ({code}) di PT ini. Pilih dari daftar kalau orangnya sama.",
+    "faceFirst": "Ambil wajah dulu (dengan persetujuan AMT), baru simpan.",
+    "saveDriver": "Simpan AMT",
     "saving": "Menyimpan…",
-    "backToList": "Kembali ke daftar driver",
+    "backToList": "Kembali ke daftar AMT",
     "companySaved": "PT {name} disimpan",
-    "driverSaved": "Driver {name} disimpan",
+    "driverSaved": "AMT {name} disimpan",
     "docMade": "{type} {number} dibuat",
     "docSkipped": "Dilewati",
     "docOff": "Cek dokumen mati atau peran ini tidak boleh membuat SPA/LO, jadi langkah ini dilewati.",
@@ -949,7 +951,7 @@
     "again": "Daftar lagi"
   },
   "register": {
-    "title": "Daftar Face ID Driver",
+    "title": "Daftar Face ID AMT",
     "subtitle": "Wajah dulu, lalu data crew",
     "saved": "{name} ({code}) terdaftar dengan {count} foto wajah",
     "look": "Ikuti petunjuk di lingkaran wajah, foto diambil otomatis…",
@@ -975,7 +977,7 @@
     "role": "Peran",
     "company": "Perusahaan",
     "roleAmt": "AMT (skid tank)",
-    "roleDriver": "Driver (truk agen)",
+    "roleDriver": "AMT (truk agen)",
     "saving": "Menyimpan…",
     "save": "Simpan crew",
     "listTitle": "Crew terdaftar",
@@ -1048,7 +1050,7 @@
     "subtitle": "Transportir dan agen",
     "saved": "{name} terdaftar dengan kode {code}",
     "addTitle": "Tambah perusahaan",
-    "addHint": "Transportir punya skid tank dan AMT, agen punya truk agen dan driver. Kode dibuat otomatis.",
+    "addHint": "Transportir punya skid tank dan AMT-nya, agen punya truk agen dan AMT-nya. Kode dibuat otomatis.",
     "namePlaceholder": "Nama perusahaan, mis. PT Trans Gas Nusantara",
     "name": "Nama perusahaan",
     "kind": "Jenis perusahaan",
@@ -1489,7 +1491,7 @@
     "step": {
       "IDENTIFYING": "Identifikasi",
       "DOC_CHECK": "Dokumen",
-      "FACE_CHECK": "Face ID Driver",
+      "FACE_CHECK": "Face ID AMT",
       "CHECKLIST": "Checklist",
       "PASSING": "Gerbang",
       "VISIT_CHECK": "Kunjungan",
@@ -1498,7 +1500,7 @@
     "stepHint": {
       "IDENTIFYING": "RFID dan plat kendaraan",
       "DOC_CHECK": "SPA / LO",
-      "FACE_CHECK": "Wajah driver",
+      "FACE_CHECK": "Wajah AMT",
       "PASSING": "Checklist dan palang",
       "VISIT_CHECK": "Cek data masuk",
       "EXIT_CHECK": "Bongkar, QC, jumlah",
@@ -1520,6 +1522,15 @@
       "EXIT_CHECK": "Isi jumlah yang dibawa keluar"
     },
     "atGate": "Kendaraan di gate",
+    "mode": {
+      "label": "Mode gate",
+      "AUTO": "Otomatis",
+      "MANUAL": "Manual",
+      "banner": "Mode Manual: tag RFID dan sensor loop diabaikan. Tekan Mulai scan saat truk sudah di gate.",
+      "start": "Mulai scan",
+      "scanning": "Scan aktif, {s} dtk",
+      "cancel": "Batal"
+    },
     "barrierOpen": "Palang terbuka",
     "barrierClosed": "Palang tertutup",
     "allowTitle": "Izinkan kendaraan lewat?",
@@ -1544,8 +1555,8 @@
     "documentLine": "{document} · {amount}",
     "crew": "Awak",
     "crewLine": "{name} [{code}]",
-    "faceDone": "Face ID driver cocok",
-    "addFace": "Daftarkan wajah driver",
+    "faceDone": "Face ID AMT cocok",
+    "addFace": "Daftarkan wajah AMT",
     "notes": "Catatan",
     "notOk": "Ada yang belum sesuai",
     "notOkMessage": "Kendaraan akan ditolak dan palang tetap tertutup.",
@@ -1929,7 +1940,7 @@
     "stepName": {
       "identity": "Identitas (RFID dan plat)",
       "document": "Dokumen SPA/LO",
-      "face": "Face ID pengemudi",
+      "face": "Face ID AMT",
       "checklist": "Checklist APD",
       "facility": "Fasilitas siap",
       "visit": "Kunjungan",

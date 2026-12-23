@@ -125,7 +125,7 @@
     "skid-tank": "Skid tank",
     "truk-agen": "Agent truck",
     "uji-wajah": "Face ID test",
-    "daftar-wajah": "Driver Face ID",
+    "daftar-wajah": "AMT Face ID",
     "plat": "Plate",
     "perusahaan": "Companies",
     "kendaraan": "Vehicles",
@@ -145,7 +145,7 @@
   },
   "faceIdPage": {
     "title": "Face ID",
-    "subtitle": "Test drivers' face recognition, and register a new driver's face",
+    "subtitle": "Test AMTs' face recognition, and register a new AMT's face",
     "tabs": {
       "uji": "Test",
       "daftar": "Register"
@@ -294,7 +294,7 @@
   },
   "role": {
     "AMT": "AMT",
-    "DRIVER": "Driver"
+    "DRIVER": "AMT"
   },
   "vehicleType": {
     "SKID_TANK": "Skid tank",
@@ -531,7 +531,7 @@
     },
     "tablet_register": {
       "label": "Register from the tablet",
-      "hint": "Set from the cloud (Lokasi page). On: the New registration menu shows for gate keepers, and a manual SPA/LO may have no reason. Drivers registered on the tablet go up to the cloud without face data."
+      "hint": "Set from the cloud (Lokasi page). On: the New registration menu shows for gate keepers, and a manual SPA/LO may have no reason. AMTs registered on the tablet go up to the cloud without face data."
     },
     "cloud": {
       "title": "From the cloud"
@@ -690,10 +690,10 @@
     "DOC_WRONG_VEHICLE": "This document is for another vehicle",
     "DOC_WRONG_COMPANY": "This document is for another company",
     "KIR_EXPIRED": "The vehicle's KIR has expired",
-    "FACE_MISMATCH": "The driver's face does not match this truck's registered crew. Make sure the right driver faces the camera, then Scan Face ID again",
-    "FACE_TIMEOUT": "The driver's face was not clear before the time ran out. Ask the driver to come closer and hold still facing the camera, then Scan Face ID again",
-    "LIVENESS_FAIL": "The face looked like a photo or a screen. Ask the driver to take off a mask or dark glasses, avoid light from behind, then Scan Face ID again",
-    "NO_ENROLLED_CREW": "This truck has no crew with a registered face. Register the driver's face first (Face ID, tab Register), then Scan Face ID again",
+    "FACE_MISMATCH": "The AMT's face does not match this truck's registered crew. Make sure the right AMT faces the camera, then Scan Face ID again",
+    "FACE_TIMEOUT": "The AMT's face was not clear before the time ran out. Ask the AMT to come closer and hold still facing the camera, then Scan Face ID again",
+    "LIVENESS_FAIL": "The face looked like a photo or a screen. Ask the AMT to take off a mask or dark glasses, avoid light from behind, then Scan Face ID again",
+    "NO_ENROLLED_CREW": "This truck has no crew with a registered face. Register the AMT's face first (Face ID, tab Register), then Scan Face ID again",
     "LICENSE_EXPIRED": "The crew's driving licence has expired",
     "CHECKLIST_TIMEOUT": "The checklist has not been filled in",
     "ANPR_MISS": "The camera did not read the plate",
@@ -721,10 +721,10 @@
   "reasons": {
     "NO_SUCH_BARRIER": "This lane has no such barrier (it has one barrier only)",
     "MATCH": "Match",
-    "NO_MATCH": "The face does not match a registered crew. Make sure the right driver faces the camera, then try again",
-    "NOT_LIVE": "The face looked like a photo or a screen. Ask the driver to take off a mask or dark glasses, avoid light from behind, then try again",
-    "NO_FACE": "No face on the camera. Ask the driver to stand in front of the camera and face it straight on",
-    "TIMEOUT": "Time ran out before the face was clear long enough. Ask the driver to come closer and hold still facing the camera, then try again",
+    "NO_MATCH": "The face does not match a registered crew. Make sure the right AMT faces the camera, then try again",
+    "NOT_LIVE": "The face looked like a photo or a screen. Ask the AMT to take off a mask or dark glasses, avoid light from behind, then try again",
+    "NO_FACE": "No face on the camera. Ask the AMT to stand in front of the camera and face it straight on",
+    "TIMEOUT": "Time ran out before the face was clear long enough. Ask the AMT to come closer and hold still facing the camera, then try again",
     "TOO_SMALL": "The face is too far away, come closer",
     "YAW": "The face is turned, face the camera straight on",
     "DARK": "Too dark, switch on a light or move somewhere brighter",
@@ -737,7 +737,7 @@
     "PHOTO_TOO_LARGE": "Photo too large (max 10 MB)",
     "NO_CONSENT": "The crew has not consented to biometric data",
     "NO_ENROLLED_FACE": "No face registered yet",
-    "NO_CANDIDATES": "This truck has no crew with a registered face. Register the driver's face first (Face ID, tab Register)",
+    "NO_CANDIDATES": "This truck has no crew with a registered face. Register the AMT's face first (Face ID, tab Register)",
     "NO_FACE_CAMERA": "No face camera found",
     "CAMERA_OFF": "The face camera is switched off, switch it on first",
     "CAMERA_NOT_SWITCHABLE": "This camera cannot be switched off",
@@ -756,7 +756,7 @@
     "NOT_SAME_FACE": "The face turning is not the face photographed",
     "CAPTURE_BUSY": "This camera is already taking a face, wait until it is done",
     "CREW_NOT_FOUND": "Crew not found",
-    "COMPANY_ROLE_MISMATCH": "Role does not fit the company (AMT at a transporter, driver at an agent)",
+    "COMPANY_ROLE_MISMATCH": "Role does not fit the company (skid tank AMT at a transporter, agent truck AMT at an agent)",
     "TEMPLATE_KEY_MISMATCH": "The face data cannot be read. Contact a technician.",
     "INVALID_INPUT": "Incomplete or invalid input",
     "UNSAFE_TEXT": "Text holds a character that is not allowed, such as < > or a line break.",
@@ -818,6 +818,8 @@
     "NO_SITE": "The site's data is not on the edge yet",
     "UNKNOWN_LANE": "Unknown gate lane",
     "NOT_IN_HOLD": "The lane is not waiting for a decision",
+    "NOT_MANUAL": "Start scan is only for a lane in Manual mode",
+    "SCAN_PORTAL_BUSY": "The other lane at this barrier still has a truck. Wait until it has passed, then press Start scan.",
     "NOTHING_TO_ALLOW": "An unknown vehicle cannot be allowed: read its tag or type its plate, or reject it",
     "NOT_AT_CHECKLIST": "The lane is not at the checklist",
     "NOTES_REQUIRED": "Some checks failed: write a note before the barrier opens",
@@ -893,8 +895,8 @@
     "ESP32_ACCESS_FAILED": "ESP32 access could not open: the PC's hotspot is off or port 8037 is in use"
   },
   "check": {
-    "title": "Driver Face ID test",
-    "subtitle": "Test the recognition of a registered driver's face",
+    "title": "AMT Face ID test",
+    "subtitle": "Test the recognition of a registered AMT's face",
     "camera": "Face camera",
     "match": "Match: {name}",
     "crewLine": "{code} · {role} · {company}",
@@ -904,18 +906,18 @@
   },
   "registerFlow": {
     "title": "New registration",
-    "subtitle": "Agent, truck with its RFID tag, driver with Face ID, then SPA/LO, in one flow",
+    "subtitle": "Agent, truck with its RFID tag, AMT with Face ID, then SPA/LO, in one flow",
     "steps": {
       "company": "Agent (company)",
       "vehicle": "Vehicle",
-      "driver": "Driver",
+      "driver": "AMT",
       "document": "SPA/LO document",
       "summary": "Summary"
     },
     "hints": {
       "company": "Search for the company. Not there? Press Add company.",
       "vehicle": "Pick this company's truck or add one, then hold its RFID tag to the reader.",
-      "driver": "Pick this company's driver or add one with Face ID.",
+      "driver": "Pick this company's AMT or add one with Face ID.",
       "document": "May be skipped when the SPA/LO already came from the cloud.",
       "summary": "Saved; it goes up to the cloud."
     },
@@ -926,20 +928,20 @@
     "picked": "Picked",
     "addCompany": "Add company",
     "addVehicle": "Add truck",
-    "addDriver": "Add driver",
+    "addDriver": "Add AMT",
     "addDocument": "Add SPA/LO",
     "tagSet": "RFID tag set",
     "tagMissing": "No RFID tag yet",
     "tagTap": "Hold the RFID tag",
     "tagChange": "Change the RFID tag",
-    "driverName": "Driver's name",
-    "sameName": "A driver named {name} ({code}) already exists at this company. Pick them from the list if it is the same person.",
-    "faceFirst": "Take the face first (with the driver's consent), then save.",
-    "saveDriver": "Save driver",
+    "driverName": "AMT's name",
+    "sameName": "An AMT named {name} ({code}) already exists at this company. Pick them from the list if it is the same person.",
+    "faceFirst": "Take the face first (with the AMT's consent), then save.",
+    "saveDriver": "Save AMT",
     "saving": "Saving…",
-    "backToList": "Back to the driver list",
+    "backToList": "Back to the AMT list",
     "companySaved": "Company {name} saved",
-    "driverSaved": "Driver {name} saved",
+    "driverSaved": "AMT {name} saved",
     "docMade": "{type} {number} made",
     "docSkipped": "Skipped",
     "docOff": "The document check is off or this role may not make an SPA/LO, so this step is skipped.",
@@ -949,7 +951,7 @@
     "again": "Register another"
   },
   "register": {
-    "title": "Driver Face ID registration",
+    "title": "AMT Face ID registration",
     "subtitle": "The face first, then the crew's data",
     "saved": "{name} ({code}) registered with {count} face photos",
     "look": "Follow the guide in the face circle, photos are taken automatically…",
@@ -975,7 +977,7 @@
     "role": "Role",
     "company": "Company",
     "roleAmt": "AMT (skid tank)",
-    "roleDriver": "Driver (agent truck)",
+    "roleDriver": "AMT (agent truck)",
     "saving": "Saving…",
     "save": "Save crew",
     "listTitle": "Registered crews",
@@ -1048,7 +1050,7 @@
     "subtitle": "Transporters and agents",
     "saved": "{name} registered as {code}",
     "addTitle": "Add a company",
-    "addHint": "A transporter has skid tanks and AMTs, an agent has agent trucks and drivers. The code is made automatically.",
+    "addHint": "A transporter has skid tanks and their AMTs, an agent has agent trucks and their AMTs. The code is made automatically.",
     "namePlaceholder": "Company name, e.g. PT Trans Gas Nusantara",
     "name": "Company name",
     "kind": "Company type",
@@ -1489,7 +1491,7 @@
     "step": {
       "IDENTIFYING": "Identification",
       "DOC_CHECK": "Document",
-      "FACE_CHECK": "Driver Face ID",
+      "FACE_CHECK": "AMT Face ID",
       "CHECKLIST": "Checklist",
       "PASSING": "Gate",
       "VISIT_CHECK": "Visit",
@@ -1498,7 +1500,7 @@
     "stepHint": {
       "IDENTIFYING": "RFID and plate",
       "DOC_CHECK": "SPA / LO",
-      "FACE_CHECK": "Driver's face",
+      "FACE_CHECK": "AMT's face",
       "PASSING": "Checklist and barrier",
       "VISIT_CHECK": "Entry record check",
       "EXIT_CHECK": "Unloading, QC, amount",
@@ -1520,6 +1522,15 @@
       "EXIT_CHECK": "Enter the amount taken out"
     },
     "atGate": "Vehicle at the gate",
+    "mode": {
+      "label": "Gate mode",
+      "AUTO": "Automatic",
+      "MANUAL": "Manual",
+      "banner": "Manual mode: RFID tags and the loop sensor are ignored. Press Start scan once the truck is at the gate.",
+      "start": "Start scan",
+      "scanning": "Scanning, {s} s",
+      "cancel": "Cancel"
+    },
     "barrierOpen": "Barrier open",
     "barrierClosed": "Barrier closed",
     "allowTitle": "Let the vehicle through?",
@@ -1544,8 +1555,8 @@
     "documentLine": "{document} · {amount}",
     "crew": "Crew",
     "crewLine": "{name} [{code}]",
-    "faceDone": "Driver face matched",
-    "addFace": "Register driver face",
+    "faceDone": "AMT face matched",
+    "addFace": "Register AMT face",
     "notes": "Notes",
     "notOk": "Something is not right",
     "notOkMessage": "The vehicle will be rejected and the barrier stays closed.",
@@ -1929,7 +1940,7 @@
     "stepName": {
       "identity": "Identity (RFID and plate)",
       "document": "SPA/LO document",
-      "face": "Driver Face ID",
+      "face": "AMT Face ID",
       "checklist": "PPE checklist",
       "facility": "Facility ready",
       "visit": "Visit",

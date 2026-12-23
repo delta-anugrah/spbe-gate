@@ -190,6 +190,9 @@ class LaneSnapshot(_Payload):
     facility_ready: bool = True  # the Manager's facility switch
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
     loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does
+    # MANUAL (migration 0036): an idle lane takes a tag or the loop only in the "Mulai scan" window
+    mode: Literal["AUTO", "MANUAL"] = "AUTO"
+    scan_left_s: int | None = None  # the open "Mulai scan" window's seconds left; None: closed
 
 
 RFID = Topic("rfid", RfidRead)

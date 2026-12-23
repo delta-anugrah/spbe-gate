@@ -271,7 +271,7 @@ tambah_lajur() {  # tambah_lajur <IN|OUT> <n>
   [ "$anpr" = sim ] && anpr="{ url: $KAMERA_SIM, driver: file }"
   wajah=null
   if [ "$1" = IN ]; then
-    kamera wajah "Kamera wajah pengemudi" "Belum ada (tanpa cek wajah)" tablet
+    kamera wajah "Kamera wajah AMT" "Belum ada (tanpa cek wajah)" tablet
     if [ "$wajah" = sim ]; then wajah=null; else wajib=true; fi
   fi
   LANES+="  - id: $id

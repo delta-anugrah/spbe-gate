@@ -297,6 +297,22 @@ class BarrierRelays(Base):
     updated_by: Mapped[uuid.UUID | None]
 
 
+LANE_MODES = ("AUTO", "MANUAL")
+
+
+class LaneMode(Base):
+    """A lane's gate mode set on the Gate page (migration 0036); no row reads as AUTO. MANUAL: a
+    tag or the loop starts a pass only in the window the gate keeper's "Mulai scan" opens."""
+
+    __tablename__ = "lane_modes"
+    __table_args__ = (one_of("mode", *LANE_MODES),)
+
+    lane_id: Mapped[str] = mapped_column(primary_key=True)
+    mode: Mapped[str]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
 class AudioOutput(Base):
     """Where the gate's voice clips play, one row (id 1); no row reads as 'tablet'
     (migration 0015)."""

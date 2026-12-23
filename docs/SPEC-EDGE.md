@@ -490,6 +490,18 @@ jadi `document`, tidak masuk `Visit.document_id` atau jumlah muatan. Dikosongkan
 
 `inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`. `portal_busy` (bool, bawaan `false`): lajur kosong, tag terbaca tapi lajur lain di gate yang sama masih memegang truk (§3.3).
 
+`mode` (`AUTO` | `MANUAL`, bawaan `AUTO`) dan `scan_left_s` (int | null): mode gate lajur itu (tabel `lane_modes`, migrasi 0036,
+Abel 2026-12-23; tidak ada baris = AUTO). MANUAL: lajur IDLE tidak memulai lintasan dari tag RFID atau dari loop (tag dicatat
+log `dropped manual`); `POST /lanes/{lane}/scan` ("Mulai scan") membuka jendela 15 detik (`scan_left_s` = sisa detik,
+dibulatkan ke atas) di mana tag berikutnya (atau loop) memulai lintasan seperti AUTO. Jendela tertutup saat lintasan mulai, saat
+habis (diam, tanpa suara), dengan `DELETE /lanes/{lane}/scan` (Batal), saat mode diganti, dan saat edge restart (jendela hanya di
+memori). Lintasan yang sedang jalan tidak terpengaruh. Mode dibaca dari DB sebelum tag atau loop pertama sesudah start
+(DB tidak terbaca: event itu dibuang, gagal tertutup). `PUT /lanes/{lane}/mode {mode}` menyimpan mode (header `X-Staff-Id`
+dicatat di `updated_by`), 422 untuk nilai lain. `POST /scan`: 409 `NOT_MANUAL` (lajur AUTO), 409 `LANE_BUSY` (lajur tidak
+IDLE), 409 `SCAN_PORTAL_BUSY` (lajur lain di gate yang sama masih memegang truk: tag-nya toh dibuang, §3.3), 503 `MAINTENANCE`.
+Hak akses: fitur GATE di web (`/api/lanes`), sama dengan aksi lajur lain. Tombol Datang di tablet (`/arrive`) tidak dibatasi
+MANUAL; hanya loop detector yang diabaikan.
+
 `voice`: `[{seq, clip, attempt_id}]`, 40 klip suara terakhir lajur itu (lama dulu); `audio_output`: `tablet` | `gate` | `both`
 (Setelan Gate, selalu ada, bawaan `tablet`); `voice_speed`: 75 | 85 | 100, kecepatan putar klip di tablet dalam persen
 (Setelan Gate, migrasi 0023, bawaan 85; tidak ada atau nilai lain = 100 di tablet); `voice_epoch`: uuid4 hex (32 karakter), dibuat sekali tiap proses edge
