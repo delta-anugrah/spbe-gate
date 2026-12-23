@@ -2662,6 +2662,7 @@ pre.bon {
   border-color: var(--bad);
 }
 .gate-face .verdict {
+  justify-self: stretch;
   padding: 8px 12px;
 }
 .gate-face .verdict strong {
