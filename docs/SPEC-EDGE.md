@@ -499,26 +499,26 @@ mulai, sama untuk semua lajur. Lihat §4.5.
 
 State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller menyimpannya setelah commit:
 
-| Keputusan                                                                                                                | Klip                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Bacaan plat pertama attempt dari ANPR atau foto truk (lajur IN, `voice_plate_spell`; tidak bila `plate_from_rfid` hidup) | `eja_*` per karakter, `eja_jeda` di antara kelompok (lihat bawah)                                  |
-| Tag dan plat cocok                                                                                                       | `rfid_valid`, `plat_valid`                                                                         |
-| Tag saja (kamera gagal; plat tag dipakai, 2026-12-23)                                                                    | `rfid_valid`, `plat_valid`                                                                         |
-| Tag dikenal dengan `plate_from_rfid` hidup (kamera plat diabaikan)                                                       | `rfid_valid`, `plat_valid` (tanpa eja)                                                             |
-| Plat saja (`RFID_MISSING`, HOLD atau flag)                                                                               | `rfid_tidak_valid`, `plat_valid`                                                                   |
-| Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                           |
-| Tidak dikenal (`VEHICLE_UNKNOWN`)                                                                                        | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)                    |
-| Kendaraan diblokir (`VEHICLE_BLOCKED`)                                                                                   | tidak ada                                                                                          |
-| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati atau nomor kosong: tidak ada)            |
-| Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                                                            | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                               |
-| Wajah MATCH dengan crew terdaftar yang bukan kru truk ini (`crew_check` hidup)                                           | `wajah_tidak_cocok` (bukan `wajah_valid`), lalu HOLD `CREW_SUBSTITUTE`                             |
-| Kotak APD dicentang di CHECKLIST (`POST /lanes/{id}/apd`, `apd()`)                                                       | `apd_lengkap` (state lain atau hapus centang: tidak ada)                                           |
-| Checklist disimpan dengan `apd_ok` benar (lajur IN)                                                                      | `apd_lengkap` (juga bila segel gagal; `apd_ok` salah: tidak ada)                                   |
-| Skid tank sebelum OPENING, gate keeper menandai siap (`facility_ready` mati → hidup)                                     | `fasilitas_bongkar_siap` saat itu juga (`facility()`)                                              |
-| Skid tank, `facility_check` hidup, fasilitas siap saat checklist lolos                                                   | `fasilitas_bongkar_siap`, tepat sesudah `apd_lengkap`                                              |
-| Skid tank menunggu `FACILITY_WAIT`, gate keeper menandai siap (`facility()` → OPENING)                                   | `fasilitas_bongkar_siap` (izinkan dari wait: tidak ada)                                            |
-| OPENING → PASSING (IN dan OUT)                                                                                           | `gerbang_terbuka`                                                                                  |
-| PASSING → IDLE                                                                                                           | `gerbang_tertutup`                                                                                 |
+| Keputusan                                                                                                                | Klip                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Bacaan plat pertama attempt dari ANPR atau foto truk (lajur IN, `voice_plate_spell`; tidak bila `plate_from_rfid` hidup) | `eja_*` per karakter, `eja_jeda` di antara kelompok (lihat bawah)                       |
+| Tag dan plat cocok                                                                                                       | `rfid_valid`, `plat_valid`                                                              |
+| Tag saja (kamera gagal; plat tag dipakai, 2026-12-23)                                                                    | `rfid_valid`, `plat_valid`                                                              |
+| Tag dikenal dengan `plate_from_rfid` hidup (kamera plat diabaikan)                                                       | `rfid_valid`, `plat_valid` (tanpa eja)                                                  |
+| Plat saja (`RFID_MISSING`, HOLD atau flag)                                                                               | `rfid_tidak_valid`, `plat_valid`                                                        |
+| Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                |
+| Tidak dikenal (`VEHICLE_UNKNOWN`)                                                                                        | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)         |
+| Kendaraan diblokir (`VEHICLE_BLOCKED`)                                                                                   | tidak ada                                                                               |
+| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati atau nomor kosong: tidak ada) |
+| Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                                                            | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                    |
+| Wajah MATCH dengan crew terdaftar yang bukan kru truk ini (`crew_check` hidup)                                           | `wajah_tidak_cocok` (bukan `wajah_valid`), lalu HOLD `CREW_SUBSTITUTE`                  |
+| Kotak APD dicentang di CHECKLIST (`POST /lanes/{id}/apd`, `apd()`)                                                       | `apd_lengkap` (state lain atau hapus centang: tidak ada)                                |
+| Checklist disimpan dengan `apd_ok` benar (lajur IN)                                                                      | `apd_lengkap` (juga bila segel gagal; `apd_ok` salah: tidak ada)                        |
+| Skid tank sebelum OPENING, gate keeper menandai siap (`facility_ready` mati → hidup)                                     | `fasilitas_bongkar_siap` saat itu juga (`facility()`)                                   |
+| Skid tank, `facility_check` hidup, fasilitas siap saat checklist lolos                                                   | `fasilitas_bongkar_siap`, tepat sesudah `apd_lengkap`                                   |
+| Skid tank menunggu `FACILITY_WAIT`, gate keeper menandai siap (`facility()` → OPENING)                                   | `fasilitas_bongkar_siap` (izinkan dari wait: tidak ada)                                 |
+| OPENING → PASSING (IN dan OUT)                                                                                           | `gerbang_terbuka`                                                                       |
+| PASSING → IDLE                                                                                                           | `gerbang_tertutup`                                                                      |
 
 Urutan satu checklist yang lolos: `apd_lengkap`, `fasilitas_bongkar_siap` (hanya skid tank dengan `facility_check`
 hidup dan fasilitas siap), lalu `gerbang_terbuka`. Checklist yang menunggu fasilitas hanya menyuarakan `apd_lengkap`;

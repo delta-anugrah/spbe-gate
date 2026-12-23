@@ -40,10 +40,10 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check | Result |
-| --- | --- |
-| `cd edge && uv run ruff check . && uv run mypy . && uv run pytest` | pass: 1059 passed, 11 skipped |
-| web vitest/lint/tsc | not run locally (no node_modules in the worktree): CI |
+| Check                                                              | Result                                                |
+| ------------------------------------------------------------------ | ----------------------------------------------------- |
+| `cd edge && uv run ruff check . && uv run mypy . && uv run pytest` | pass: 1059 passed, 11 skipped                         |
+| web vitest/lint/tsc                                                | not run locally (no node_modules in the worktree): CI |
 
 **3. Needed from you**
 
