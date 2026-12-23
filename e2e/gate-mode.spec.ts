@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { EMPTY_LANE, fakeGate } from "./fake-lane.ts";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 import { type Account, signIn } from "./session.ts";
@@ -15,40 +16,8 @@ const SHOTS = process.env.GATE_MODE_SHOTS;
 
 /** An empty lane IN-1 whose mode and "Mulai scan" window answer as the edge's would (docs/SPEC-EDGE.md §4.4). */
 async function fakeLane(page: Page): Promise<void> {
-  let lane = {
-    lane: "IN-1",
-    direction: "IN",
-    state: "IDLE",
-    since: "2026-12-23T01:00:00Z",
-    flow: null,
-    vehicle: null,
-    rfid_epc: null,
-    plate: null,
-    document: null,
-    crew: null,
-    face: null,
-    hold: null,
-    can_allow: false,
-    flags: [],
-    barrier: "closed",
-    visit_id: null,
-    doc_check: false,
-    cargo_check: false,
-    exit_check: false,
-    kir_check: false,
-    exit_plate_check: true,
-    tag_check: true,
-    sop: false,
-    manager_hold: false,
-    facility_ready: true,
-    checklist: [],
-    mode: "AUTO",
-    scan_left_s: null as number | null,
-  };
-  await page.route(
-    (url) => url.pathname === "/api/lanes",
-    (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
-  );
+  let lane = EMPTY_LANE;
+  await fakeGate(page);
   await page.route(
     (url) => url.pathname.startsWith("/api/lanes/"),
     (route) => {
@@ -60,17 +29,6 @@ async function fakeLane(page: Page): Promise<void> {
         lane = { ...lane, scan_left_s: method === "POST" ? 12 : null };
       return route.fulfill({ json: lane });
     },
-  );
-  await page.route(
-    (url) =>
-      [
-        "/api/face/cameras",
-        "/api/crews",
-        "/api/rfid/readers",
-        "/api/anpr/cameras",
-        "/api/anpr/sources",
-      ].includes(url.pathname),
-    (route) => route.fulfill({ json: [] }),
   );
 }
 
