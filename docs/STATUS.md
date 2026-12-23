@@ -88,6 +88,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Antrean RFID (2026-12-23, T-108, belum dites dengan truk): hanya tag terdaftar yang memulai lintasan; beberapa truk
   terbaca tanpa plat = gate keeper memilih (`TAG_CHOICE`); lintasan yang ditinggal batal sendiri setelah 5 menit
   (`TAG_GONE`); peringatan truk ikut lewat (`TAILGATE`). SPEC-EDGE §3.3 dan §4.1.
+- "Update sekarang" dari cloud langsung mengosongkan lajur (alasan `UPDATE` di logbook, truk mengulang setelah
+  pembaruan); truk yang palangnya sedang atau sudah terbuka diselesaikan dulu. Update terjadwal tetap menunggu.
 - Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
   di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 2 huruf). Kunjungan jadi
   Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.

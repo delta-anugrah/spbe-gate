@@ -252,7 +252,9 @@ its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
   `Authorization: Bearer <serah-token>` (`/etc/spbe-gate/serah-token`, the outbox token; 401 otherwise), body
   `{"aktif": true, "ttl": 1200}` (ttl 1-3600 s) or `{"aktif": false, "ttl": 0}`. Answer `{"aktif", "siap", "sampai",
 "lajur"}`: `siap` is true when held and every lane is IDLE. A lane at rest refuses a new `arrive` or `rfid` (503
-  `MAINTENANCE`, "Sedang pembaruan, tunggu sebentar"), a truck already inside finishes. The hold is kept in
+  `MAINTENANCE`, "Sedang pembaruan, tunggu sebentar"), a truck already in a lane finishes. "Update
+  sekarang" on the cloud adds `"kosongkan": true` (agen-lokasi 1.6.0): every pass whose barrier was not told to open
+  ends at once (Logbook reason `UPDATE`), and that truck starts again after the update. The hold is kept in
   `/var/lib/spbe-gate/pemeliharaan.json` (`SPBE_PEMBARUAN__HOLD_FILE`), so the edge restarted by the swap comes up
   still held until its TTL. `/api/health` adds `pemeliharaan` (the tablet's banner) and `versi` (the tablet reloads
   itself, when idle, once it changes).
