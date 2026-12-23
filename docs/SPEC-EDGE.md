@@ -499,7 +499,7 @@ memori). Lintasan yang sedang jalan tidak terpengaruh. Mode dibaca dari DB sebel
 (DB tidak terbaca: event itu dibuang, gagal tertutup). `PUT /lanes/{lane}/mode {mode}` menyimpan mode (header `X-Staff-Id`
 dicatat di `updated_by`), 422 untuk nilai lain. `POST /scan`: 409 `NOT_MANUAL` (lajur AUTO), 409 `LANE_BUSY` (lajur tidak
 IDLE), 409 `SCAN_PORTAL_BUSY` (lajur lain di gate yang sama masih memegang truk: tag-nya toh dibuang, §3.3), 503 `MAINTENANCE`.
-Hak akses: fitur GATE di web (`/api/lanes`), sama dengan aksi lajur lain. Tombol Datang di tablet (`POST /lanes/{id}/arrive`) tidak dibatasi
+Hak akses: fitur GATE di web (`/api/lanes/*`), sama dengan aksi lajur lain. Tombol Datang di tablet (`POST /lanes/{id}/arrive`) tidak dibatasi
 MANUAL; hanya loop detector yang diabaikan.
 
 `voice`: `[{seq, clip, attempt_id}]`, 40 klip suara terakhir lajur itu (lama dulu); `audio_output`: `tablet` | `gate` | `both`
