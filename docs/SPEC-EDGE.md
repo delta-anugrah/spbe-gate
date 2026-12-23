@@ -303,8 +303,8 @@ plat diabaikan: tidak menunggu `identify_s`, tanpa flag `ANPR_MISS`, dan tanpa `
 membaca plat lain (tidak ada catatan selisihnya; risiko: tag yang dipindah ke truk lain tidak ketahuan). Snapshot
 lajur memberi `plate` = plat kendaraan tag itu dengan `plate_source` `"RFID"`, `flags` `[]`, `plate_reread` dan
 `plate_reading` false (tidak ada "Baca plat lagi"), dan klip identitasnya `rfid_valid` lalu `plat_valid` (tanpa eja plat). Foto bukti kamera plat
-tetap diambil (plat dari tag dihitung sebagai plat snapshot, `evidence.py`). Tablet menampilkan plat itu biasa dengan
-catatan kecil "dari RFID" dan tanpa foto plat. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
+tetap diambil (plat dari tag dihitung sebagai plat snapshot, `evidence.py`). Tablet menampilkan plat itu biasa, tanpa
+catatan apa pun, dengan foto kamera plat. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
 Mati: menunggu kamera sampai `identify_s`; bila kamera tidak membaca plat yang dikenal, tag yang menunjuk kendaraan
 dipakai sama seperti saklar nyala (Abel 2026-12-23, `plate_by_tag`): `plate` = plat tag, `plate_source` `"RFID"`, tanpa
 flag, klip `rfid_valid` lalu `plat_valid`, foto bukti kamera plat diambil saat itu, bacaan kamera sesudahnya diabaikan.
@@ -417,7 +417,7 @@ Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `exit_plate_che
 Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.ts`): Logbook tanpa kolom Dokumen (`doc_check` mati) dan GR/GI
 (`exit_check` mati), Perusahaan tanpa kolom Dokumen (`doc_check` mati).
 
-**Mode `enforcement: warn`**: HOLD karena `ANPR_MISS`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `FACE_*`,
+**Mode `enforcement: warn`**: HOLD karena `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `FACE_*`,
 `LIVENESS_FAIL`, `NO_ENROLLED_CREW` TIDAK berhenti — dicatat sebagai flag dan lanjut. Yang tetap HOLD
 di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), semua `DOC_*` (bila `doc_check` hidup), `PLATE_RFID_MISMATCH` (bila `tag_check` hidup), `RFID_MISSING` di lane OUT (bila `exit_plate_check` mati). Checklist tetap wajib.
 
@@ -469,7 +469,7 @@ detik) dihapus, dan baris yang filenya hilang ditandai terkirim (menyerah) denga
   "typed_document": null,
   "face": null,
   "hold": null,
-  "flags": ["ANPR_MISS"],
+  "flags": [],
   "inside": null
 }
 ```
@@ -696,7 +696,7 @@ class PlateOcr(Protocol):
   - Kunci API di env var `anpr: claude: key_env` (bawaan `SPBE_ANTHROPIC_KEY`, di /etc/spbe-gate/edge.env,
     diisi tangan seperti `SPBE_RELAY_KEY`), tidak pernah di YAML atau log. `enabled: true` tanpa kunci:
     peringatan saat start, tanpa cadangan. Pakai kunci workspace Anthropic khusus dengan batas belanja.
-  - Batasan: butuh internet (offline gate jalan seperti sebelumnya: tag yang memutuskan, flag `ANPR_MISS`);
+  - Batasan: butuh internet (offline: plat tag dipakai seolah terbaca, `plate_by_tag`, tanpa flag);
     seluruh frame dikirim ke Anthropic (wajah pengemudi bisa terlihat lewat kaca depan, pertanyaan PDP di
     `docs/OPEN_QUESTIONS.md`); ada biaya per panggilan; kunci per PC adalah jalan pintas pilot, sebelum
     rollout lewat cloud (bptauto), lihat `docs/TODO.md`.

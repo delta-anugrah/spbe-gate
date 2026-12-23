@@ -147,7 +147,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - **Scan ulang Face ID dan Baca plat lagi (2026-12-17):** wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau flag
   wajah di checklist mode warn): kamera wajah kecil di baris kamera di samping Kamera plat dengan tombol _Scan ulang
   Face ID_ (lajur kembali ke cek wajah, kamera besar tampil lagi; tombol lama _Ulangi cek wajah_ di kotak HOLD dihapus).
-  Plat belum terbaca (HOLD identitas, atau lanjut dengan tag saja `ANPR_MISS` sampai checklist): _Baca plat lagi_ di
+  Plat belum terbaca di HOLD identitas (`VEHICLE_UNKNOWN` / `RFID_MISSING` / `PLATE_RFID_MISMATCH`): _Baca plat lagi_ di
   bawah Kamera plat membaca plat seperti saat IDENTIFYING (baca lokal dan cadangan bersamaan, paling lama identify_s; satu per lajur sekaligus, SPEC-EDGE §4.1). Wajah kru truk lain (`crew_check`) berbunyi
   "Wajah tidak cocok"; klip suara dipangkas ~1 detik supaya APD, fasilitas dan palang terdengar saat itu juga.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
@@ -447,8 +447,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028;
-  mati: menunggu kamera, tag saja `ANPR_MISS` seperti sebelumnya; nyala: tag langsung memutuskan, kamera plat diabaikan,
-  tablet menampilkan plat milik tag dengan tanda "dari RFID"), mati
+  mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag langsung
+  memutuskan, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
