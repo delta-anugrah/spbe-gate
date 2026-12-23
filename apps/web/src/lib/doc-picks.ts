@@ -6,9 +6,7 @@ export type Truck = { plate: string; companyCode: string };
 const key = (s: string) => s.replace(/\s+/g, "").toUpperCase();
 const MAX = 30; // a long list is no faster than typing
 
-/** The SPA/LO numbers the gate keeper can tap (Abel 2026-12-23): open and valid now, of the type picked, matching
- * what is typed (number, company or plate). A known truck sees only its own: an SPA naming its plate, or any of its
- * company's documents that name no truck; the check at Periksa decides the rest either way. */
+// open, valid now, of the type, matching the typed text; a known truck sees only its own (Abel 2026-12-23)
 export function docPicks(
   docs: readonly Document[],
   pick: { type: string; typed: string; truck: Truck | null; now: Date },
