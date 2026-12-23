@@ -7,6 +7,8 @@ import { Select } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
 import { mayDo } from "@/components/views";
 import { type Company, type Document, edge, type Lane, type Vehicle } from "@/lib/api";
+import { browserClock } from "@/lib/clock";
+import { docPicks } from "@/lib/doc-picks";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
 
@@ -99,6 +101,56 @@ function NumberFields(props: {
   );
 }
 
+/** The open SPA/LO of the truck (every one while it is unknown), filtered by what is typed: one tap checks it. */
+function DocPicks(props: {
+  lane: Lane;
+  type: DocType;
+  typed: string;
+  onPick: (n: string) => void;
+}) {
+  const t = useTranslations("gate");
+  const [lists, setLists] = useState<{ docs: Document[]; vehicles: Vehicle[] } | null>(null);
+  useEffect(() => {
+    // no list, no harm: the number can still be typed
+    Promise.all([edge.documents(), edge.vehicles()])
+      .then(([docs, vehicles]) => setLists({ docs, vehicles }))
+      .catch(() => setLists(null));
+  }, []);
+  if (lists === null) return null;
+  const v = lists.vehicles.find((x) => x.id === props.lane.vehicle?.id);
+  const truck = v ? { plate: v.plate, companyCode: v.company_code } : null;
+  const now = browserClock.now();
+  const shown = docPicks(lists.docs, { type: props.type, typed: props.typed, truck, now });
+  if (shown.length === 0) return null;
+  return (
+    <div className="tag-picks">
+      <small className="muted">{t("docPickHint")}</small>
+      <ul>
+        {shown.map((d) => (
+          <li key={d.id}>
+            <span>
+              <span className="epc">{d.number}</span>
+              <small>
+                {d.company_name}
+                {d.vehicle_plate ? ` · ${d.vehicle_plate}` : ""}
+              </small>
+            </span>
+            <button type="button" className="primary" onClick={() => props.onPick(d.number)}>
+              {t("docPick")}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** "Buat dokumen manual" is offered on a document hold to who may make one. */
+function mayMakeManual(lane: Lane, me: ReturnType<typeof useMe>): boolean {
+  const held = lane.state === "HOLD" && lane.hold === "DOC_NOT_FOUND";
+  return held && me !== null && mayDo(me, "dokumen", "buat_manual");
+}
+
 /** The SPA/LO number the gate keeper reads off the paper: typed and checked (Periksa); typed again after a document hold. */
 export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
@@ -110,11 +162,7 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
   const [manual, setManual] = useState(false);
   const [hint, setHint] = useState<NoticeText>(null);
   const typed = number.trim();
-  const offerManual =
-    lane.state === "HOLD" &&
-    lane.hold === "DOC_NOT_FOUND" &&
-    me !== null &&
-    mayDo(me, "dokumen", "buat_manual");
+  const offerManual = mayMakeManual(lane, me);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -132,6 +180,12 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
     <>
       <form className="document-input" onSubmit={(e) => void submit(e)}>
         <NumberFields type={type} number={number} onType={setType} onNumber={setNumber} />
+        <DocPicks
+          lane={lane}
+          type={type}
+          typed={number}
+          onPick={(n) => void run(() => edge.laneDocument(laneId, type, n))}
+        />
         <small className="muted">{t("docOptional")}</small>
         {offerManual && (
           <button type="button" onClick={() => setManual(true)} disabled={typed === ""}>

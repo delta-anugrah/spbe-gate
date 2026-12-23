@@ -1444,6 +1444,8 @@
     "docNumber": "SPA/LO number",
     "docCheck": "Check",
     "docSkip": "Continue without a document",
+    "docPick": "Use",
+    "docPickHint": "Tap a number below, or type to search.",
     "docOptional": "The SPA/LO number may be left empty when the truck carries no document.",
     "manualMake": "Make a manual document",
     "manualTitle": "Manual document",
