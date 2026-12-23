@@ -297,11 +297,11 @@ Satu instance `LaneController` per lane. Murni async, semua waktu lewat `Clock` 
 
 ```
 IDLE
-  on loop=occupied OR rfid → IDENTIFYING (start timer identify_s)
+  on loop=occupied OR tag terdaftar → IDENTIFYING (start timer identify_s)
 
 IDENTIFYING  kumpulkan RFID (EPC, RSSI terbaik) + voting plat ANPR
   resolve (saat timer habis, ATAU segera jika RFID & plat sudah cocok,
-           ATAU segera jika rfid→V dan plate_from_rfid hidup: lihat "Plat dari RFID" di bawah):
+           ATAU setelah tag_settle_s jika hanya satu truk terbaca dan plate_from_rfid hidup: lihat "Plat dari RFID" di bawah):
     rfid→V  & plate→V          → DOC_CHECK
     rfid→V  & plate kosong     → DOC_CHECK, plat tag dipakai seolah terbaca (plate_by_tag, Abel 2026-12-23)
     rfid kosong & plate→V      → HOLD(RFID_MISSING)
@@ -424,11 +424,11 @@ langsung ikut sebelum kendaraan datang:
 - `kir_check` mati: KIR lewat tanggal tidak jadi `KIR_EXPIRED`; halaman Kendaraan menyembunyikan kolom dan isian KIR
   (tanggal yang tersimpan tetap ada).
 - `tag_check` hidup: `PLATE_RFID_MISMATCH` (tag milik kendaraan lain dari plat) tetap HOLD di mode warn, bisa diizinkan dengan alasan; mati: flag saja di mode warn. `RFID_MISSING` tidak terpengaruh.
-- `exit_plate_check` mati (lane OUT, bawaan, Abel 2026-12-17): kendaraan dikenali dari tag RFID saja, langsung (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: plat (ANPR atau diketik gate keeper) yang menunjuk kendaraan → HOLD `RFID_MISSING` walau mode warn (bisa diizinkan dengan alasan); tidak ada → `VEHICLE_UNKNOWN`. Hidup: seperti lane IN (tag dan plat harus cocok). Lane IN tidak terpengaruh.
+- `exit_plate_check` mati (lane OUT, bawaan, Abel 2026-12-17): kendaraan dikenali dari tag RFID saja, setelah `tag_settle_s` (plat tidak ditunggu, tidak dibandingkan, tanpa `PLATE_RFID_MISMATCH`, tanpa klip plat). Tanpa tag dikenal: plat (ANPR atau diketik gate keeper) yang menunjuk kendaraan → HOLD `RFID_MISSING` walau mode warn (bisa diizinkan dengan alasan); tidak ada → `VEHICLE_UNKNOWN`. Hidup: seperti lane IN (tag dan plat harus cocok). Lane IN tidak terpengaruh.
 - `live_gate` mati: hanya web, halaman Gate (alat asli) dan API-nya ditutup untuk semua role, Developer juga (menu hilang, URL dialihkan, API 403; demo memakai simulasi di Gate); edge tidak membacanya.
 - `voice_rfid` / `voice_plate` / `voice_doc` / `voice_face` / `voice_gate` / `voice_apd` / `voice_facility` mati: klip langkah itu tidak dimasukkan ke `voice` (§4.5); nyala bawaan sejak 0015 (lima pertama) dan 0017 (`voice_apd`, `voice_facility`).
 - `voice_plate_spell` hidup (lane IN, 0021, mati bawaan): bacaan plat pertama dari ANPR dieja huruf demi huruf (§4.5); tidak pernah selama `plate_from_rfid` hidup (Abel 2026-12-22).
-- `plate_from_rfid` hidup (lane IN, 0028, mati bawaan): tag langsung memutuskan, kamera plat diabaikan (lihat "Plat dari RFID" di §4.1). Mati: menunggu kamera, lalu plat tag dipakai seolah terbaca (2026-12-23).
+- `plate_from_rfid` hidup (lane IN, 0028, mati bawaan): tag memutuskan setelah `tag_settle_s`, kamera plat diabaikan (lihat "Plat dari RFID" di §4.1). Mati: menunggu kamera, lalu plat tag dipakai seolah terbaca (2026-12-23).
 - `tablet_register` (milik cloud, "Daftar dari tablet"): ditulis inbox master dari `setelan.daftar_tablet`, tidak bisa diubah di Setelan Gate; hanya web (halaman Daftar Baru dan API-nya, feature `daftar-baru`), edge tidak membacanya.
 
 Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `exit_plate_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati (`exit_plate_check` mati: lajur OUT tanpa baris plat di Identifikasi, "n/1", petunjuk dan status `IDENTIFYING_RFID`).
@@ -442,7 +442,7 @@ di mode warn: `VEHICLE_UNKNOWN` (tanpa RFID & plat dikenal), semua `DOC_*` (bila
 ### 4.2 State — lane OUT
 
 ```
-IDLE → IDENTIFYING (sama seperti IN bila exit_plate_check hidup; mati, bawaan: tag RFID saja, langsung;
+IDLE → IDENTIFYING (sama seperti IN bila exit_plate_check hidup; mati, bawaan: tag RFID saja, setelah tag_settle_s;
               tanpa tag dikenal → HOLD(RFID_MISSING) bila plat menunjuk kendaraan, else HOLD(VEHICLE_UNKNOWN))
   → cari Visit IN_SITE untuk vehicle; tidak ada → HOLD(NO_OPEN_VISIT)
 EXIT_CHECK
@@ -613,7 +613,7 @@ kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama skid tan
   `crew_check`: HOLD `CREW_SUBSTITUTE` (2026-12-17: tidak pakai `crew_vehicle_links` lagi; jaga-jaga, karena kandidat
   sudah hanya kru PT truk itu), lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu OPENING.
 - `manager_hold` (tidak ditawarkan sejak migrasi 0022): override dari selain `GATE_KEEPER` atau `DEVELOPER` ditolak 403
-  `MANAGER_ONLY`. Tiap HOLD (kecuali `FACILITY_WAIT`) menulis `nonconformities`; jawaban petugas mengisi keputusannya.
+  `MANAGER_ONLY`. Tiap HOLD (kecuali `FACILITY_WAIT` dan `TAG_CHOICE`) menulis `nonconformities`; jawaban petugas mengisi keputusannya.
 - OUT dengan `sop_exit`: skid tank tetap EXIT_CHECK sampai `visits.bast_recorded_at` terisi (web, gate
   keeper); truk agen sampai verifikasi muatan, hitungan (`/lanes/{lane}/exit-qty`, beda dengan LO: `QTY_MISMATCH`) dan
   GI (`gi_number` atau `gi_state` QUEUED). Tanpa transaksi GR/GI di mode ini. Edge membaca ulang kunjungan tiap 2 s

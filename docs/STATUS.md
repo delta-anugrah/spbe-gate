@@ -27,7 +27,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Tag RFID (Developer).
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
-  Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID langsung memutuskan di gate masuk: kamera
+  Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID memutuskan sendiri (sekitar 2,5 detik) di gate masuk: kamera
   plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag,
   suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.33, tag 2026-12-22, draft belum ditandatangani). Saklar mati (2026-12-23): kamera
   ditunggu sampai `identify_s`, lalu kalau tidak terbaca plat dari tag dipakai seolah terbaca: tanpa `ANPR_MISS`, tanpa
@@ -204,7 +204,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 ### Gate keluar (lane OUT-1)
 
 - Palang keluar dibuka: satu foto CCTV `keluar`, sama seperti gate masuk (`gate_photos`, tidak pernah menahan palang).
-- Kendaraan dikenali dari tag RFID saja, langsung (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
+- Kendaraan dikenali dari tag RFID saja, sekitar 2,5 detik (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
 - Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
   yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
 - Truk agen: QC sampling harus sudah dicatat; jumlah tabung isi wajib diisi dan harus sama dengan
@@ -451,8 +451,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028;
-  mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag langsung
-  memutuskan, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
+  mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag
+  memutuskan setelah sekitar 2,5 detik, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya

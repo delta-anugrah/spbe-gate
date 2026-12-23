@@ -649,8 +649,9 @@ class LaneIn:
         return self._stop(now, TAG_CHOICE, None)
 
     def _identify(self, now: datetime, final: bool) -> list[Effect]:
-        """Tag and plate agreeing decide at once; otherwise wait for identify_s (or, in a HOLD,
-        decide on the new read)."""
+        """Tag and plate agreeing decide at once; a tag alone, where that is enough, once settled;
+        otherwise wait for identify_s (or, in a HOLD, decide on the new read). Several trucks and
+        no plate: the gate keeper picks (TAG_CHOICE)."""
         tag, plate = self.rfid_vehicle, self.plate_vehicle
         if tag and self.rules.plate_from_rfid and not self._several():
             # the camera is ignored, the tag's plate counts as read, unspelled (Abel 2026-12-22)

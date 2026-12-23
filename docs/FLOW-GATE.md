@@ -130,13 +130,13 @@ Manager SPBE, Kepala Regu dan Petugas Administrasi dihapus (akunnya jadi Gate Ke
 memegang semua hak Supervisor lama kecuali Dokumen (tetap Lihat + buat manual); Peran, Hak Akses, Aktivasi PC tetap
 Developer.
 
-| Saklar           | Nyala                                                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manager_hold`   | Tidak ditawarkan lagi (0022 menghapus barisnya): Gate Keeper dan Developer menjawab HOLD. Tiap HOLD tetap jadi baris `nonconformities`       |
-| `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai gate keeper menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap) |
-| `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` (2026-12-17; kru PT lain biasanya sudah bukan kandidat)         |
-| `sop_exit`       | Keluar skid tank menunggu BAST (foto atau form manual); truk agen menunggu verifikasi muatan, hitung tabung, GI                              |
-| `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                  |
+| Saklar           | Nyala                                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manager_hold`   | Tidak ditawarkan lagi (0022 menghapus barisnya): Gate Keeper dan Developer menjawab HOLD. Tiap HOLD (kecuali `FACILITY_WAIT` dan `TAG_CHOICE`) tetap jadi baris `nonconformities` |
+| `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai gate keeper menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap)                                      |
+| `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` (2026-12-17; kru PT lain biasanya sudah bukan kandidat)                                              |
+| `sop_exit`       | Keluar skid tank menunggu BAST (foto atau form manual); truk agen menunggu verifikasi muatan, hitung tabung, GI                                                                   |
+| `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                                                       |
 
 - Tablet menampilkan checklist per kendaraan (Lolos hijau, Manual biru + siapa, Menunggu abu-abu, Gagal merah,
   Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang. Baris langsung ikut tiap aksi: APD

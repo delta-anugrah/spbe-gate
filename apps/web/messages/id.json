@@ -523,11 +523,11 @@
     },
     "exit_plate_check": {
       "label": "Cek plat di gate keluar",
-      "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (langsung, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
+      "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (sekitar 2,5 detik, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
     },
     "plate_from_rfid": {
       "label": "Plat dari RFID (tag yang menentukan)",
-      "hint": "Di gate masuk, kalau tag RFID dikenal, tag langsung menentukan kendaraan dan semua data kunjungan diambil dari tag. Hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain tidak ketahuan."
+      "hint": "Di gate masuk, tag RFID yang terdaftar menentukan kendaraan (sekitar 2,5 detik) dan semua data kunjungan diambil dari tag. Beberapa truk terbaca sekaligus: plat atau gate keeper yang memilih. Selain itu hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain tidak ketahuan."
     },
     "tablet_register": {
       "label": "Daftar dari tablet",
