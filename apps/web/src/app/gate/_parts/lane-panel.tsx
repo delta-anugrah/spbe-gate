@@ -113,7 +113,6 @@ function IdChecks({ lane }: { lane: Lane }) {
               <b>{t(`idCheck.${r.key}`)}</b>
               <small>
                 {r.value ?? t(tone === "now" ? "idWaiting" : "idMissing")}
-                {r.key === "plate" && lane.plate_source === "RFID" && ` · ${t("plateFromRfid")}`}
               </small>
             </span>
           </li>

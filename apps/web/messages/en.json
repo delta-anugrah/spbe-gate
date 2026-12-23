@@ -1539,7 +1539,6 @@
     "flow": "Flow",
     "rfid": "RFID tag",
     "plateRead": "Plate read",
-    "plateFromRfid": "from RFID",
     "document": "Document",
     "documentLine": "{document} · {amount}",
     "crew": "Crew",

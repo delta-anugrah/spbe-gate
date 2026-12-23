@@ -76,14 +76,11 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
    Wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau di mode warn lolos ke checklist dengan flag wajah): kamera wajah
    pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
    ke cek wajah dan kamera besar tampil lagi (flag wajah dihapus, OVERRIDE tetap).
-   Plat belum terbaca (HOLD identitas `VEHICLE_UNKNOWN` / `RFID_MISSING` / `PLATE_RFID_MISMATCH`, atau lajur lanjut
-   dengan tag saja, flag `ANPR_MISS`, dan masih di dokumen, wajah atau checklist; tidak ada bila Plat dari RFID nyala. Dengan saklar mati, selama plat belum terbaca kolom Plat terbaca menampilkan plat dari tag dengan catatan "dari RFID", bukan "-", dan tombol di bawah ini tidak muncul): tombol **Baca plat lagi** di bawah
+   Kamera tidak membaca plat tapi tag menunjuk kendaraan: plat dari tag dipakai seolah terbaca, tanpa tanda apa pun
+   di tablet (suara "RFID valid, plat valid", kolom Plat terbaca dan foto Kamera plat terisi; Abel 2026-12-23).
+   Plat belum terbaca di HOLD identitas `VEHICLE_UNKNOWN` / `RFID_MISSING` / `PLATE_RFID_MISMATCH`: tombol **Baca plat lagi** di bawah
    Kamera plat membaca plat seperti saat tiba (paling lama `timeouts.identify_s`); tekan lagi saat masih membaca ditolak
-   ("Plat sedang dibaca ulang, tunggu sebentar"). Dari HOLD identitas, hasilnya
-   diperiksa seperti saat tiba. Setelah `ANPR_MISS`: plat truk itu sendiri: "Plat valid",
-   lajur tetap di langkahnya. Plat tidak terdaftar: "Plat tidak terdaftar", tidak ada yang berubah. Plat kendaraan lain:
-   "Plat tidak terbaca" lalu `PLATE_RFID_MISMATCH` (mode warn tanpa Blokir tukar tag: hanya dicatat; selain itu HOLD
-   yang kembali ke langkah tempat ia berhenti). Tidak terbaca apa pun: "Plat tidak terbaca" lagi.
+   ("Plat sedang dibaca ulang, tunggu sebentar"); hasilnya diperiksa seperti saat tiba. Tidak terbaca apa pun: "Plat tidak terbaca" lagi.
 3. Gate keeper mencentang APD.
 4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.

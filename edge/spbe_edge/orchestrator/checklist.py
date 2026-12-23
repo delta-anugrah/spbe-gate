@@ -19,7 +19,7 @@ Mark = Literal["ok", "manual", "wait", "fail", "override"]
 
 # which hold codes (and warn-mode flags) belong to which step
 CODES: dict[str, set[str]] = {
-    "identity": IDENTITY_HOLDS | {"VEHICLE_BLOCKED", "ANPR_MISS"},
+    "identity": IDENTITY_HOLDS | {"VEHICLE_BLOCKED"},
     "document": {"KIR_EXPIRED"},  # and every DOC_* code, see _key
     "face": FACE_HOLDS | {"LICENSE_EXPIRED", CREW_SUBSTITUTE},
     "checklist": {"CHECKLIST_TIMEOUT", "CHECKLIST_FAIL"},

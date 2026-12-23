@@ -40,8 +40,6 @@ FACILITY_WAIT = "FACILITY_WAIT"  # a skid tank waits for the facility (a wait, n
 CREW_SUBSTITUTE = "CREW_SUBSTITUTE"  # the face matched a crew of another PT than the truck's
 NO_DOCUMENT = "NO_DOCUMENT"  # the step's reason: the gate keeper went on without a document
 RESCAN_FACE = FACE_HOLDS | {CREW_SUBSTITUTE}  # what "Scan ulang Face ID" may clear
-# past identity on the tag alone (ANPR_MISS): the gate keeper may still have the plate read
-LATE_PLATE = frozenset({"DOC_CHECK", "FACE_CHECK", "CHECKLIST"})
 FACE_CODES = {  # verify() reasons, plus the service's own when no crew can be checked
     "NO_MATCH": "FACE_MISMATCH",
     "NOT_LIVE": "LIVENESS_FAIL",
@@ -290,6 +288,7 @@ class LaneIn:
     no_doc_by: str | None = None  # who went on without a document (`no_document`), likewise
     approvers: dict[str, str] = field(default_factory=dict)  # hold code -> who allowed it
     plate_spelled: bool = False  # this attempt's plate read was spelled aloud (voice_plate_spell)
+    plate_by_tag: bool = False  # the camera missed, the tag's plate stands in (plate_from_tag)
     spells_plate: ClassVar[bool] = True  # lane OUT never spells a plate
 
     @property
@@ -320,51 +319,26 @@ class LaneIn:
         """A plate the ANPR read (`read`: also a truck photo), or one the gate keeper typed. Lane IN
         spells the attempt's first read aloud, before the tag's and the plate's clips; a later,
         better read is not spelled again."""
-        late = self._late_plate()
-        if not self._identifying() and not late:
-            return []
+        if not self._identifying():
+            return []  # a read after the tag decided is ignored
         self.plate_text, self.plate_vehicle = text, vehicle
         spell: list[Effect] = []
         # "Plat dari RFID" never spells: the tag names the plate (Abel 2026-12-22)
         if read and self.spells_plate and not self.plate_spelled and not self.rules.plate_from_rfid:
             self.plate_spelled = True
             spell = _spelled(text)
-        if late:
-            return [*spell, *self._plate_after(now)]
         return [*spell, *self._identify(now, final=self.state is State.HOLD)]
 
     def rereads_plate(self) -> bool:
-        """ "Baca plat lagi": held on the identity, or gone on with the tag alone (ANPR_MISS) and
-        not at the barrier yet. While IDENTIFYING the ANPR reads by itself."""
-        held = self.state is State.HOLD and self.hold in IDENTITY_HOLDS
-        return held or self._late_plate()
+        """ "Baca plat lagi": held on the identity. While IDENTIFYING the ANPR reads by itself."""
+        return self.state is State.HOLD and self.hold in IDENTITY_HOLDS
 
     def plate_from_tag(self) -> bool:
-        """Identified by the tag while "Plat dari RFID" is on: the screen shows the tag's plate as
-        read (Abel 2026-12-22)."""
+        """Identified by the tag while "Plat dari RFID" is on, or by the tag alone once the camera
+        read nothing it knows: the screen shows the tag's plate as read (Abel 2026-12-22/23)."""
         tag = self.rfid_vehicle
-        return self.rules.plate_from_rfid and tag is not None and self.vehicle == tag
-
-    def _late_plate(self) -> bool:
-        return "ANPR_MISS" in self.flags and self.state in LATE_PLATE
-
-    def _plate_after(self, now: datetime) -> list[Effect]:
-        """A plate read after the lane went on with the tag alone (Abel 2026-12-17): the truck's
-        own clears ANPR_MISS where the lane stands; another vehicle's is PLATE_RFID_MISMATCH, as
-        at arrival, held at this step; an unregistered one changes nothing."""
-        plate, v = self.plate_vehicle, self.vehicle
-        if plate is None:
-            return [Say("plat_tidak_terdaftar")]
-        self.flags.remove("ANPR_MISS")
-        if v is not None and plate.id == v.id:
-            return [Say("plat_valid")]
-        said: list[Effect] = [Say("plat_tidak_terbaca")]
-        code = "PLATE_RFID_MISMATCH"
-        if self.rules.enforcement == "warn" and not self._strict(code):
-            self._flag(code)  # noted; the lane stays at its step (no second face request)
-            return said
-        self.hold, self.resume = code, self.state
-        return [*said, *self._go(now, State.HOLD, code)]
+        on = self.rules.plate_from_rfid or self.plate_by_tag
+        return on and tag is not None and self.vehicle == tag
 
     def documents(self, now: datetime) -> list[Effect]:
         """Entering DOC_CHECK: the KIR first; then, with the document check off, on at once, else
@@ -597,9 +571,9 @@ class LaneIn:
             return []
         if tag and plate:  # the tag wins
             return self._identified(now, tag, "PLATE_RFID_MISMATCH", said=(False, False))
-        if tag:
-            self._flag("ANPR_MISS")
-            return self._identified(now, tag, said=(True, False))
+        if tag:  # the camera missed: the tag's plate, as if read (Abel 2026-12-23)
+            self.plate_by_tag = True
+            return self._identified(now, tag, said=(True, True))
         if plate:
             return self._identified(now, plate, "RFID_MISSING", said=(False, True))
         if self.state is State.HOLD:
@@ -682,4 +656,4 @@ class LaneIn:
         self.flags = []
         self.typed_by = self.no_doc_by = None
         self.approvers = {}
-        self.plate_spelled = False
+        self.plate_spelled = self.plate_by_tag = False

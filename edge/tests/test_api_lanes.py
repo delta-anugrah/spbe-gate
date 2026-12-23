@@ -889,56 +889,64 @@ async def test_a_photo_on_an_idle_lane_brings_the_vehicle_to_the_gate(photo_gate
     assert (r.json()["state"], r.json()["plate"]) == ("IDENTIFYING", "B 9123 KXA")  # tag awaited
 
 
-async def _tag_only(g: Gate) -> dict[str, Any]:
-    """Every switch on (the voice too); the skid tank's tag alone: DOC_CHECK with ANPR_MISS."""
+async def _unknown(g: Gate) -> dict[str, Any]:
+    """Every switch on (the voice too); a truck with no tag and no plate read: HOLD VEHICLE_UNKNOWN.
+    A known tag never needs the plate read again: its plate stands in (Abel 2026-12-23)."""
     async with g.db() as s, s.begin():
         for k in m.GATE_SWITCHES:
             await s.merge(m.GateSetting(key=k, enabled=True))
     await g.post("arrive")
-    await g.post("rfid", {"epc": SKID_TAG})
-    return await g.until("DOC_CHECK")
+    return await g.until("HOLD")
 
 
 def _step_clips(lane: dict[str, Any]) -> list[str]:
     return [v["clip"] for v in lane["voice"] if not v["clip"].startswith("eja_")]
 
 
-async def test_reread_plate_reads_the_lanes_camera_and_clears_anpr_miss(photo_gate: Gate) -> None:
+async def test_a_known_tag_with_no_plate_read_shows_its_plate_and_needs_no_reread(
+    photo_gate: Gate,
+) -> None:
+    async with photo_gate.db() as s, s.begin():
+        for k in m.GATE_SWITCHES:
+            await s.merge(m.GateSetting(key=k, enabled=True))
+    await photo_gate.post("arrive")
+    await photo_gate.post("rfid", {"epc": SKID_TAG})
+    lane = await photo_gate.until("DOC_CHECK")  # the camera has no frame
+
+    r = await photo_gate.http.post("/api/lanes/IN-1/reread-plate")
+
+    assert (lane["plate"], lane["flags"], lane["plate_reread"]) == ("B 9123 KXA", [], False)
+    assert _step_clips(lane) == ["rfid_valid", "plat_valid"]
+    assert (r.status_code, r.json()["detail"]["reason"]) == (409, "NOT_REREADING")
+
+
+async def test_reread_plate_reads_the_lanes_camera_on_an_identity_hold(photo_gate: Gate) -> None:
     g = photo_gate
     idle = await g.http.post("/api/lanes/IN-1/reread-plate")
-    lane = await _tag_only(g)
+    lane = await _unknown(g)
     g.camera.play([textured()])  # the plate models read B 9123 KXA in it
 
     r = await g.http.post("/api/lanes/IN-1/reread-plate")
 
     assert (idle.status_code, idle.json()["detail"]["reason"]) == (409, "NOT_REREADING")
-    assert (lane["flags"], lane["plate_reread"]) == (["ANPR_MISS"], True)
+    assert (lane["hold"], lane["plate_reread"]) == ("VEHICLE_UNKNOWN", True)
     assert r.status_code == 200, r.text
-    read = r.json()
-    assert (read["state"], read["plate"], read["flags"]) == ("DOC_CHECK", "B 9123 KXA", [])
-    assert read["plate_reread"] is False
-    assert _step_clips(read) == ["rfid_valid", "plat_tidak_terbaca", "plat_valid"]
-    again = await g.http.post("/api/lanes/IN-1/reread-plate")  # nothing left to read
-    assert (again.status_code, again.json()["detail"]["reason"]) == (409, "NOT_REREADING")
+    assert r.json()["plate"] == "B 9123 KXA"
 
 
 async def test_reread_plate_that_reads_nothing_says_so_again(photo_gate: Gate) -> None:
-    await _tag_only(photo_gate)  # the camera has no frame
+    await _unknown(photo_gate)  # the camera has no frame
 
     r = await photo_gate.http.post("/api/lanes/IN-1/reread-plate")
     lane = (await photo_gate.http.get("/api/lanes/IN-1")).json()
 
     assert (r.status_code, r.json()["detail"]["reason"]) == (422, "NO_PLATE_READ")
-    assert _step_clips(lane) == ["rfid_valid", "plat_tidak_terbaca", "plat_tidak_terbaca"]
-    assert (lane["state"], lane["flags"], lane["plate_reread"]) == (
-        "DOC_CHECK",
-        ["ANPR_MISS"],
-        True,
-    )
+    assert _step_clips(lane)[-1] == "plat_tidak_terbaca"
+    assert (lane["state"], lane["hold"], lane["plate_reread"]) == ("HOLD", "VEHICLE_UNKNOWN", True)
 
 
 async def test_a_second_reread_while_one_runs_is_refused(photo_gate: Gate) -> None:
-    await _tag_only(photo_gate)  # the camera has no frame: the first read runs identify_s
+    await _unknown(photo_gate)  # the camera has no frame: the first read runs identify_s
 
     first = asyncio.create_task(photo_gate.http.post("/api/lanes/IN-1/reread-plate"))
     await asyncio.sleep(0.2)
@@ -949,7 +957,7 @@ async def test_a_second_reread_while_one_runs_is_refused(photo_gate: Gate) -> No
 
 
 async def test_reread_plate_needs_the_plate_models(gate: Gate) -> None:
-    await _tag_only(gate)
+    await _unknown(gate)
 
     r = await gate.http.post("/api/lanes/IN-1/reread-plate")
 

@@ -141,7 +141,8 @@ def test_without_its_plate_the_tag_alone_identifies_after_identify_s() -> None:
     assert g.tick(at(5.9)) == [] and state(g) is State.IDENTIFYING
     g.tick(at(6))
 
-    assert (g.state, g.vehicle, g.flags) == (State.DOC_CHECK, SKID, ["ANPR_MISS"])
+    # the camera missed: the tag's plate stands in, as if read (Abel 2026-12-23)
+    assert (g.state, g.vehicle, g.flags, g.plate_from_tag()) == (State.DOC_CHECK, SKID, [], True)
 
 
 @pytest.mark.parametrize(
@@ -619,96 +620,17 @@ def test_no_rescan_from_an_expired_licence_or_a_clean_checklist() -> None:
     assert (state(expired), expired.crew, clean.crew) == (State.HOLD, NO_SIM, AMT)  # unchanged
 
 
-def tag_only(g: LaneIn, step: State) -> None:
-    """The lane gone on with the tag alone (ANPR_MISS), brought to `step`."""
+@pytest.mark.parametrize("plate", [(SKID.plate, SKID), (TRUCK.plate, TRUCK), ("B 1 ZZZ", None)])
+def test_a_plate_read_after_the_tag_stood_in_is_ignored(
+    plate: tuple[str, VehicleRef | None],
+) -> None:
+    g = lane()
     g.arrive(at(0))
     g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
     g.tick(at(6))
-    if step is not State.DOC_CHECK:
-        g.number(at(7), SPA)
-    if step is State.CHECKLIST:
-        g.face(at(8), "MATCH", AMT)
-    assert (g.state, g.flags, g.rereads_plate()) == (step, ["ANPR_MISS"], True)
 
-
-LATE_STEPS = [State.DOC_CHECK, State.FACE_CHECK, State.CHECKLIST]
-
-
-@pytest.mark.parametrize("step", LATE_STEPS)
-def test_a_late_read_of_the_trucks_own_plate_clears_anpr_miss_where_the_lane_stands(
-    step: State,
-) -> None:
-    g = lane()
-    tag_only(g, step)
-
-    out = g.plate(at(10), SKID.plate, SKID)
-
-    assert step_clips(out) == ["plat_valid"] and not any(isinstance(e, Transition) for e in out)
-    assert (g.state, g.flags, g.rereads_plate()) == (step, [], False)
-
-
-@pytest.mark.parametrize("step", LATE_STEPS)
-def test_a_late_unregistered_plate_changes_nothing(step: State) -> None:
-    g = lane()
-    tag_only(g, step)
-
-    out = g.plate(at(10), "B 1 ZZZ", None)
-
-    assert step_clips(out) == ["plat_tidak_terdaftar"]
-    assert (g.state, g.flags, g.rereads_plate()) == (step, ["ANPR_MISS"], True)  # read again
-
-
-@pytest.mark.parametrize("step", LATE_STEPS)
-def test_a_late_plate_of_another_vehicle_is_a_flag_in_warn_mode(step: State) -> None:
-    g = lane("warn")
-    tag_only(g, step)
-
-    out = g.plate(at(10), TRUCK.plate, TRUCK)
-
-    assert step_clips(out) == ["plat_tidak_terbaca"] and not any(
-        isinstance(e, Transition) for e in out
-    )
-    assert (g.state, g.vehicle, g.flags) == (step, SKID, ["PLATE_RFID_MISMATCH"])
-
-
-@pytest.mark.parametrize("step", LATE_STEPS)
-@pytest.mark.parametrize(
-    "rules",
-    [lane("block").rules, Rules("warn", True, 6, 300, 15, tag_check=True)],
-    ids=["block", "warn-tag-check"],
-)
-def test_a_late_plate_of_another_vehicle_holds_at_its_step_and_an_allow_returns_there(
-    step: State, rules: Rules
-) -> None:
-    g = LaneIn(rules)
-    tag_only(g, step)
-
-    out = g.plate(at(10), TRUCK.plate, TRUCK)
-
-    assert step_clips(out) == ["plat_tidak_terbaca"]
-    assert Transition(step, State.HOLD, "PLATE_RFID_MISMATCH") in out
-    assert (g.state, g.hold, g.resume, g.vehicle) == (
-        State.HOLD,
-        "PLATE_RFID_MISMATCH",
-        step,
-        SKID,
-    )
-    assert g.rereads_plate()  # an identity hold: the plate may be read again
-    g.override(at(11), "allow", "plat diganti, STNK cocok")
-    assert (g.state, g.flags) == (step, ["PLATE_RFID_MISMATCH", "OVERRIDE"])
-    assert g.crew == (AMT if step is State.CHECKLIST else None)  # nothing passed is lost
-
-
-@pytest.mark.parametrize("step", LATE_STEPS)
-def test_the_trucks_own_plate_read_again_resolves_a_late_hold_at_its_step(step: State) -> None:
-    g = lane()
-    tag_only(g, step)
-    g.plate(at(10), TRUCK.plate, TRUCK)
-
-    out = g.plate(at(12), SKID.plate, SKID)
-
-    assert Transition(State.HOLD, step, None) in out
-    assert (g.state, g.hold, g.resume, g.flags) == (step, None, None, [])
+    assert g.plate(at(10), *plate) == []
+    assert (g.state, g.vehicle, g.flags, g.rereads_plate()) == (State.DOC_CHECK, SKID, [], False)
 
 
 def test_an_early_identity_hold_never_lends_its_resume_to_another_vehicle() -> None:
@@ -736,10 +658,10 @@ def test_no_plate_is_read_again_while_identifying_or_at_the_barrier() -> None:
     g.opened(at(10), uuid.uuid4())
 
     assert not identifying
-    assert opening == (State.OPENING, ["ANPR_MISS"], False, [])
+    assert opening == (State.OPENING, [], False, [])
     assert (g.state, g.rereads_plate(), g.plate(at(11), SKID.plate, SKID)) == (
         State.PASSING,
         False,
         [],
     )
-    assert g.flags == ["ANPR_MISS"]
+    assert g.flags == []

@@ -291,7 +291,7 @@ IDENTIFYING  kumpulkan RFID (EPC, RSSI terbaik) + voting plat ANPR
   resolve (saat timer habis, ATAU segera jika RFID & plat sudah cocok,
            ATAU segera jika rfid→V dan plate_from_rfid hidup: lihat "Plat dari RFID" di bawah):
     rfid→V  & plate→V          → DOC_CHECK
-    rfid→V  & plate kosong     → DOC_CHECK  + flag ANPR_MISS
+    rfid→V  & plate kosong     → DOC_CHECK, plat tag dipakai seolah terbaca (plate_by_tag, Abel 2026-12-23)
     rfid kosong & plate→V      → HOLD(RFID_MISSING)
     rfid→V1 & plate→V2 (beda)  → HOLD(PLATE_RFID_MISMATCH)
     tidak dikenal              → HOLD(VEHICLE_UNKNOWN)
@@ -305,8 +305,11 @@ lajur memberi `plate` = plat kendaraan tag itu dengan `plate_source` `"RFID"`, `
 `plate_reading` false (tidak ada "Baca plat lagi"), dan klip identitasnya `rfid_valid` lalu `plat_valid` (tanpa eja plat). Foto bukti kamera plat
 tetap diambil (plat dari tag dihitung sebagai plat snapshot, `evidence.py`). Tablet menampilkan plat itu biasa dengan
 catatan kecil "dari RFID" dan tanpa foto plat. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
-Mati: seperti sebelumnya (menunggu kamera sampai `identify_s`; tag saja berakhir dengan `ANPR_MISS`). Tablet (web saja, bukan snapshot): kolom Plat terbaca
-menampilkan plat kendaraan tag dengan catatan "dari RFID" selama kamera belum membaca (`unreadTagPlate`); snapshot `plate` tetap null.
+Mati: menunggu kamera sampai `identify_s`; bila kamera tidak membaca plat yang dikenal, tag yang menunjuk kendaraan
+dipakai sama seperti saklar nyala (Abel 2026-12-23, `plate_by_tag`): `plate` = plat tag, `plate_source` `"RFID"`, tanpa
+flag, klip `rfid_valid` lalu `plat_valid`, foto bukti kamera plat diambil saat itu, bacaan kamera sesudahnya diabaikan.
+Lajur OUT tanpa Cek plat di gate keluar sama: plat tag di snapshot, jadi foto plat keluar ikut diambil. Tablet tidak
+pernah menulis "dari RFID": gate keeper tidak tahu kamera gagal. Flag `ANPR_MISS` tidak ada lagi.
 
 DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRUCK
   KIR lewat tanggal → HOLD(KIR_EXPIRED), hanya bila kir_check hidup (bisa diizinkan)
@@ -379,20 +382,13 @@ HOLD(code)  publish alert, tablet tampil tombol IZINKAN / TOLAK
 REJECTED  catat attempt, palang tetap tutup, tunggu loop clear → IDLE
 
 Baca plat lagi (POST /reread-plate, Abel 2026-12-17; snapshot plate_reread):
-  diterima di HOLD(VEHICLE_UNKNOWN|RFID_MISSING|PLATE_RFID_MISMATCH) (lane_in.IDENTITY_HOLDS; bukan VEHICLE_BLOCKED),
-  atau flag ANPR_MISS dan state DOC_CHECK|FACE_CHECK|CHECKLIST; selain itu 409 NOT_REREADING
+  diterima hanya di HOLD(VEHICLE_UNKNOWN|RFID_MISSING|PLATE_RFID_MISMATCH) (lane_in.IDENTITY_HOLDS; bukan
+  VEHICLE_BLOCKED); selain itu 409 NOT_REREADING (bacaan terlambat setelah tag saja dihapus 2026-12-23)
   (IDENTIFYING tidak perlu: ANPR membaca sendiri hanya selama IDENTIFYING). Tanpa model ANPR: 503 NO_ANPR_MODELS.
   Edge membaca plat lajur itu seperti saat IDENTIFYING (AnprService.read_once: baca lokal 1 frame per percobaan
   dan Claude bersamaan, paling lama timeouts.identify_s; Abel 2026-12-22: 5 frame lokal saja selalu habis waktu di Celeron):
     tidak terbaca         → Say(plat_tidak_terbaca) lagi, lajur tetap, 422 NO_PLATE_READ
     dari HOLD identitas   → dinilai seperti di IDENTIFYING (resolve ulang)
-    setelah ANPR_MISS (bacaan terlambat, _plate_after):
-      plat truk ini        → ANPR_MISS dihapus, Say(plat_valid), lajur tetap di langkahnya
-      plat tidak terdaftar → Say(plat_tidak_terdaftar), tidak ada perubahan lain
-      plat kendaraan lain  → ANPR_MISS dihapus, Say(plat_tidak_terbaca), lalu PLATE_RFID_MISMATCH:
-                             mode warn tanpa tag_check → flag saja, lajur tetap;
-                             selain itu HOLD(PLATE_RFID_MISMATCH) dengan resume = langkah tempat berhenti
-                             (izinkan, atau bacaan baru yang cocok, kembali ke langkah itu)
 ```
 
 Halaman yang sama juga memuat **palang per jenis kendaraan** (`barrier_rules`, migrasi 0014; bukan saklar): lajur dengan `io.barrier_coils: [palang 1, palang 2]` membuka dua-duanya, Palang 1 saja atau Palang 2 saja (tersimpan `both`, `left`, `right`) menurut jenis kendaraan yang lolos, bawaan keduanya.
@@ -414,7 +410,7 @@ langsung ikut sebelum kendaraan datang:
 - `live_gate` mati: hanya web, halaman Gate (alat asli) dan API-nya ditutup untuk semua role, Developer juga (menu hilang, URL dialihkan, API 403; demo memakai simulasi di Gate); edge tidak membacanya.
 - `voice_rfid` / `voice_plate` / `voice_doc` / `voice_face` / `voice_gate` / `voice_apd` / `voice_facility` mati: klip langkah itu tidak dimasukkan ke `voice` (§4.5); nyala bawaan sejak 0015 (lima pertama) dan 0017 (`voice_apd`, `voice_facility`).
 - `voice_plate_spell` hidup (lane IN, 0021, mati bawaan): bacaan plat pertama dari ANPR dieja huruf demi huruf (§4.5); tidak pernah selama `plate_from_rfid` hidup (Abel 2026-12-22).
-- `plate_from_rfid` hidup (lane IN, 0028, mati bawaan): tag langsung memutuskan, kamera plat diabaikan (lihat "Plat dari RFID" di §4.1). Mati: menunggu kamera, tag saja `ANPR_MISS` seperti sebelumnya.
+- `plate_from_rfid` hidup (lane IN, 0028, mati bawaan): tag langsung memutuskan, kamera plat diabaikan (lihat "Plat dari RFID" di §4.1). Mati: menunggu kamera, lalu plat tag dipakai seolah terbaca (2026-12-23).
 - `tablet_register` (milik cloud, "Daftar dari tablet"): ditulis inbox master dari `setelan.daftar_tablet`, tidak bisa diubah di Setelan Gate; hanya web (halaman Daftar Baru dan API-nya, feature `daftar-baru`), edge tidak membacanya.
 
 Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `exit_plate_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati (`exit_plate_check` mati: lajur OUT tanpa baris plat di Identifikasi, "n/1", petunjuk dan status `IDENTIFYING_RFID`).
@@ -507,7 +503,7 @@ State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller meny
 | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | Bacaan plat pertama attempt dari ANPR atau foto truk (lajur IN, `voice_plate_spell`; tidak bila `plate_from_rfid` hidup) | `eja_*` per karakter, `eja_jeda` di antara kelompok (lihat bawah)                                  |
 | Tag dan plat cocok                                                                                                       | `rfid_valid`, `plat_valid`                                                                         |
-| Tag saja (`ANPR_MISS`)                                                                                                   | `rfid_valid`, `plat_tidak_terbaca`; plat terbaca tapi tidak terdaftar: `plat_tidak_terdaftar`      |
+| Tag saja (kamera gagal; plat tag dipakai, 2026-12-23)                                                                    | `rfid_valid`, `plat_valid`                                                                         |
 | Tag dikenal dengan `plate_from_rfid` hidup (kamera plat diabaikan)                                                       | `rfid_valid`, `plat_valid` (tanpa eja)                                                             |
 | Plat saja (`RFID_MISSING`, HOLD atau flag)                                                                               | `rfid_tidak_valid`, `plat_valid`                                                                   |
 | Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                           |
@@ -516,7 +512,6 @@ State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller meny
 | Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati atau nomor kosong: tidak ada)            |
 | Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                                                            | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                               |
 | Wajah MATCH dengan crew terdaftar yang bukan kru truk ini (`crew_check` hidup)                                           | `wajah_tidak_cocok` (bukan `wajah_valid`), lalu HOLD `CREW_SUBSTITUTE`                             |
-| Baca plat lagi, plat terlambat (`ANPR_MISS`): truk ini / tidak terdaftar / lain                                          | `plat_valid` / `plat_tidak_terdaftar` / `plat_tidak_terbaca` (tidak terbaca: `plat_tidak_terbaca`) |
 | Kotak APD dicentang di CHECKLIST (`POST /lanes/{id}/apd`, `apd()`)                                                       | `apd_lengkap` (state lain atau hapus centang: tidak ada)                                           |
 | Checklist disimpan dengan `apd_ok` benar (lajur IN)                                                                      | `apd_lengkap` (juga bila segel gagal; `apd_ok` salah: tidak ada)                                   |
 | Skid tank sebelum OPENING, gate keeper menandai siap (`facility_ready` mati → hidup)                                     | `fasilitas_bongkar_siap` saat itu juga (`facility()`)                                              |

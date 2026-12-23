@@ -1539,7 +1539,6 @@
     "flow": "Alur",
     "rfid": "Tag RFID",
     "plateRead": "Plat terbaca",
-    "plateFromRfid": "dari RFID",
     "document": "Dokumen",
     "documentLine": "{document} · {amount}",
     "crew": "Awak",

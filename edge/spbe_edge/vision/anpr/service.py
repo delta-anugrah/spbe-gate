@@ -85,7 +85,7 @@ class AnprService:
     ) -> tuple[str, float, str] | None:
         """The local reads and Claude's tries (self.fallback, up to anpr.claude.max_tries fresh
         frames) side by side from the start: the first plate wins, as (plate, conf, raw_text).
-        Bounded by identify_s: the lane decides on the tag alone by then (flagged ANPR_MISS). Claude
+        Bounded by identify_s: the lane takes the tag's plate by then (plate_from_tag). Claude
         starts at once because a local read takes 2-7 s on a site PC's Celeron (pc-spbe-01,
         2026-12-22). Also "Baca plat lagi" (api/lanes.py reread_plate)."""
         local = asyncio.create_task(self._read_local(lane))

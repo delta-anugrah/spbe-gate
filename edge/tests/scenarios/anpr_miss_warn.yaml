@@ -14,4 +14,4 @@ expect:
   final_state: IDLE
   barrier_opened: true
   visit: { state: IN_SITE, flow: RECEIVING }
-  flags: [ANPR_MISS]
+  flags: []  # the tag's plate stands in, unsaid (Abel 2026-12-23)
