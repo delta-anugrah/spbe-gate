@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-23 · edge, web · Face ID matches early, enrollment shows it is scanning (branch fix/face-cepat)
+
+**1. Result**
+
+- Gate Face ID: MATCH as soon as 3 good frames all vote for one crew and each is live (lowest liveness, not the median); a mixed window still waits for 7. pc-spbe-01's log showed matching faces (score 0.81, live 1.00) ending in TIMEOUT after 15 s with only 1-6 good frames: the PC was busy recording the plate camera, so few frames got analysed.
+- Daftar Baru: while the face is taken, a green scan line runs over the circle and "Sedang memindai wajah…" shows above the instruction.
+- Docs: SPEC-EDGE §6.3 (early match).
+
+**2. Tests**
+
+| Check                                                            | Result                                      |
+| ---------------------------------------------------------------- | ------------------------------------------- |
+| `uv run pytest -q` (edge)                                        | pass: 1074, 11 skipped                      |
+| `pnpm vitest run apps/web`                                       | pass: 416                                   |
+| `make typecheck`, `make lint`, `make check-comments`, ruff, mypy | pass                                        |
+| Tablet, real face                                                | not tested: needs the release on pc-spbe-01 |
+
+**3. Needed from you**
+
+- [ ] Try Face ID and Daftar Baru on the tablet after the release.
+
+**4. Next**
+
+- If the PC stays busy while recording, lower the recording load or lane priority.
+
 ## 2026-12-23 · web · Pick an open SPA/LO on the gate screen (branch feat/pilih-dokumen-gate, PR #177)
 
 **1. Result**

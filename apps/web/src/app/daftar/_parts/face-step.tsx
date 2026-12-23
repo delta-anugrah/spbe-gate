@@ -89,7 +89,12 @@ export function FaceStep(props: FaceStepProps) {
         <h2>{t("faceStep")}</h2>
         <CameraSwitch camera={camera} onClick={() => void toggle()} onFlip={flip} disabled={busy} />
       </div>
-      <FaceGuide camera={camera} progress={progress} ready={draft?.templates ?? null} />
+      <FaceGuide
+        camera={camera}
+        progress={progress}
+        ready={draft?.templates ?? null}
+        scanning={busy}
+      />
       <label className="check">
         <input
           type="checkbox"
