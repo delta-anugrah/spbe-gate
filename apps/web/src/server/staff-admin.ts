@@ -51,11 +51,14 @@ const LOCK_DEVELOPERS =
 // a share lock keeps deleteRole (which takes the role FOR UPDATE) from removing a role being handed out
 const ROLE_NAME = "SELECT code_prefix AS prefix FROM roles WHERE code = $1 FOR SHARE";
 
-/** The staff in service, supervisors first, by code. */
-export async function listStaff(q: Queryable): Promise<StaffListed[]> {
+/** The staff in service, supervisors first, by code; Developer accounts only to a Developer (Abel 2026-12-23). */
+export async function listStaff(q: Queryable, by: string): Promise<StaffListed[]> {
   const sql = `SELECT u.id, u.code, u.name, u.role, r.name AS "roleName"
-    FROM users u JOIN roles r ON r.code = u.role WHERE u.deleted_at IS NULL ORDER BY u.role DESC, u.code`;
-  return (await q.query<StaffListed>(sql)).rows;
+    FROM users u JOIN roles r ON r.code = u.role
+    WHERE u.deleted_at IS NULL
+      AND (u.role <> '${DEVELOPER}' OR (SELECT role FROM users WHERE id = $1) = '${DEVELOPER}')
+    ORDER BY u.role DESC, u.code`;
+  return (await q.query<StaffListed>(sql, [by])).rows;
 }
 
 async function lockDevelopers(tx: PoolClient): Promise<string[]> {

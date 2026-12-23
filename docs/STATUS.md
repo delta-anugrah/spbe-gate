@@ -118,6 +118,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Nomor SPA/LO boleh dikosongkan (Abel 2026-12-22): tombolnya jadi "Lanjut tanpa dokumen", lajur lanjut tanpa suara dan tanpa
   catatan `DOC_*` (juga dari tahanan `DOC_*`), baris Dokumen "-", langkah Dokumen Manual dengan nama petugas, Logbook "Tanpa dokumen, <kode petugas>".
   Di bawah kolom nomor SPA/LO tampil daftar SPA/LO yang masih terbuka dan berlaku (Abel 2026-12-23): tombol Pakai langsung memeriksa nomornya; truk yang dikenal hanya melihat miliknya, ketikan menyaring nomor, perusahaan atau plat (belum dicoba di tablet).
+  Halaman Petugas tidak menampilkan akun Developer kecuali ke Developer sendiri (Abel 2026-12-23).
   Hasil Face ID (kotak merah atau hijau) tampil di bawah kamera wajah, tidak lagi menutupi gambar dan tombol Nyalakan kamera (Abel 2026-12-23).
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
   catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke Face ID tab Daftar (/?tab=daftar; hanya bagi peran yang boleh
