@@ -161,6 +161,11 @@ describe("failedChecks", () => {
     expect(failedChecks({ flags })).toEqual(["FACE_MISMATCH", "RFID_MISSING"]);
     expect(failedChecks({ flags: ["OVERRIDE"] })).toEqual([]);
   });
+
+  it("never lists an old plate camera miss, so no note is asked for it", () => {
+    expect(failedChecks({ flags: ["ANPR_MISS"] })).toEqual([]);
+    expect(notesMissing({ flags: ["ANPR_MISS"] }, true, "")).toBe(false);
+  });
 });
 
 describe("notesMissing", () => {

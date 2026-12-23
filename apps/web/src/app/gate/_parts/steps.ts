@@ -1,5 +1,6 @@
 import type { Lane, LaneState } from "@/lib/api";
 import { failHint } from "../../../lib/face-guide";
+import { shownFlags } from "../../../lib/flags";
 
 // the edge's lane_in.FACE_HOLDS, CREW_SUBSTITUTE and LICENSE_EXPIRED: the holds at the face step
 const FACE_HOLDS = [
@@ -114,7 +115,7 @@ const INFO_FLAGS = ["OVERRIDE"];
 
 /** The checks this pass failed and was let through anyway (warn mode, or the gate keeper's allow): asked about before the barrier opens. */
 export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
-  lane.flags.filter((f) => !INFO_FLAGS.includes(f));
+  shownFlags(lane.flags).filter((f) => !INFO_FLAGS.includes(f));
 
 /** A pass that opens the barrier despite failed checks needs the gate keeper's note; the edge refuses it without one (NOTES_REQUIRED). */
 export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: string): boolean =>

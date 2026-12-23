@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { DataTable } from "@/components/data-table";
+import { shownFlags } from "@/lib/flags";
 import { timeOf } from "@/lib/format";
 import type { LogAttempt } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
@@ -20,12 +21,11 @@ function Outcome({ attempt }: { attempt: LogAttempt }) {
   const t = useTranslations("logbook");
   const { hold } = useReasonText();
   const outcome = attempt.outcome ?? "AT_GATE";
+  const flags = shownFlags(attempt.flags);
   return (
     <>
       <span className={`tag ${TONE[outcome] ?? "warn"}`}>{t(`outcome.${outcome}`)}</span>
-      {attempt.flags.length > 0 && (
-        <div className="reasons">{attempt.flags.map((f) => hold(f)).join(" · ")}</div>
-      )}
+      {flags.length > 0 && <div className="reasons">{flags.map((f) => hold(f)).join(" · ")}</div>}
     </>
   );
 }

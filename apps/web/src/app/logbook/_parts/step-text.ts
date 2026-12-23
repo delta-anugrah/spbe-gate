@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { HIDDEN_FLAGS } from "@/lib/flags";
 import type { LogStep } from "@/lib/logbook";
 import { useReasonText } from "@/lib/reasons";
 
@@ -14,6 +15,10 @@ export function usePressSay(): Say {
   return (key, values) => t(key, values);
 }
 
+/** A state change's reason worth a word: an old ANPR_MISS is never shown (Abel 2026-12-23). */
+const shownReason = (reason: unknown): reason is string =>
+  typeof reason === "string" && !HIDDEN_FLAGS.includes(reason);
+
 /** One logbook step in words: a state change (and why), the barrier (a press by hand with its source and result), a gate keeper's decision. */
 export function useStepText(): (e: LogStep) => string {
   const t = useTranslations("logbook");
@@ -24,7 +29,7 @@ export function useStepText(): (e: LogStep) => string {
     if (e.type === "STATE_CHANGE") {
       const to = String(p.to);
       const state = t.has(`state.${to}`) ? t(`state.${to}`) : to;
-      if (typeof p.reason !== "string") return state;
+      if (!shownReason(p.reason)) return state;
       return t("stepWithReason", { state, reason: withNoDocumentBy(hold(p.reason), p) });
     }
     if (e.type === "BARRIER" && isPress(p)) return pressText(say, p);
