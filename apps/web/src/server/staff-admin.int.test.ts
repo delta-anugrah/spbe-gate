@@ -85,10 +85,20 @@ describe("staff", () => {
     expect(first.code).toMatch(/^GK-\d{3,}$/);
     expect(numberOf(second.code)).toBe(numberOf(first.code) + 1);
     expect(await signIn(db(), { code: first.code, pin: PIN })).toEqual(first);
-    expect(await listStaff(db())).toContainEqual({
+    expect(await listStaff(db(), boss.id)).toContainEqual({
       ...first,
       roleName: "Petugas Gate",
     });
+  });
+
+  it("lists Developer accounts to a Developer only", async () => {
+    const dev = await newStaff("DEVELOPER", PIN);
+    const keeper = await newStaff("GATE_KEEPER", PIN);
+    const ids = async (by: string) => (await listStaff(db(), by)).map((s) => s.id);
+
+    expect(await ids(keeper.id)).not.toContain(dev.id);
+    expect(await ids(keeper.id)).toContain(keeper.id);
+    expect(await ids(dev.id)).toEqual(expect.arrayContaining([dev.id, keeper.id]));
   });
 
   it("takes a typed code, upper-cased, once; empty is the automatic one; a bad shape is refused", async () => {

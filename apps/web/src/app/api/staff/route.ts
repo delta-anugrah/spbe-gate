@@ -5,8 +5,8 @@ import { createStaff, listStaff, staffIn } from "@/server/staff-admin";
 
 export const dynamic = "force-dynamic";
 
-export function GET(): Promise<Response> {
-  return respond(() => listStaff(db()));
+export function GET(req: Request): Promise<Response> {
+  return respond(() => listStaff(db(), staffOf(req)));
 }
 
 export function POST(req: Request): Promise<Response> {
