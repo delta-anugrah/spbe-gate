@@ -249,6 +249,24 @@ async def test_a_pass_with_a_truck_under_the_barrier_is_never_ended_by_its_tag(
     assert lane_in.machine.state is not State.IDLE
 
 
+@pytest.mark.parametrize("state", [s for s in State if s is not State.IDLE])
+async def test_update_now_ends_every_pass_but_one_whose_barrier_opens(
+    db: async_sessionmaker[AsyncSession], state: State
+) -> None:
+    lane_in, clock = await at_documents(db)
+    await lane_in._loop(LoopState(ts=clock.now(), state="occupied"))
+    lane_in.machine.state = state
+    await lane_in.clear_for_update()
+
+    kept = state in (State.OPENING, State.PASSING)
+    assert lane_in.machine.state is (state if kept else State.IDLE)
+    async with db() as s:
+        outcomes = [a.outcome for a in (await s.scalars(select(Attempt))).all()]
+        steps = (await s.scalars(select(GateEvent))).all()
+    assert outcomes == ([None] if kept else ["ABANDONED"])
+    assert any("UPDATE" in str(e.payload) for e in steps) is not kept
+
+
 @pytest.mark.parametrize(("strength", "told"), [(90, True), (50, False)])
 async def test_a_truck_close_behind_while_the_loop_stays_occupied_is_told_once(
     db: async_sessionmaker[AsyncSession], strength: int, told: bool

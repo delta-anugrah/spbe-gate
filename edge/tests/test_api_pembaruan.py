@@ -51,11 +51,12 @@ class Edge:
     status: Path
     db: Sessions
 
-    async def hold(self, aktif: bool, token: str = TOKEN, ttl: int = 1200) -> httpx.Response:
+    async def hold(
+        self, aktif: bool, token: str = TOKEN, ttl: int = 1200, **more: Any
+    ) -> httpx.Response:
         auth = {"Authorization": f"Bearer {token}"}
-        return await self.http.post(
-            "/api/pemeliharaan", json={"aktif": aktif, "ttl": ttl}, headers=auth
-        )
+        body = {"aktif": aktif, "ttl": ttl, **more}
+        return await self.http.post("/api/pemeliharaan", json=body, headers=auth)
 
     async def lane(self, action: str, body: dict[str, Any] | None = None) -> httpx.Response:
         return await self.http.post(f"/api/lanes/IN-1/{action}", json=body or {})
@@ -135,6 +136,16 @@ async def test_a_lane_mid_visit_goes_on_and_is_not_ready_until_idle(edge: Edge) 
     assert tag.status_code == 200
     assert ready["siap"] is True
     assert next_truck.status_code == 503
+
+
+async def test_update_now_empties_the_lanes_at_once_and_takes_no_truck(edge: Edge) -> None:
+    assert (await edge.lane("arrive")).status_code == 200
+    released = (await edge.hold(False, ttl=0, kosongkan=True)).json()  # a release empties nothing
+    held = (await edge.hold(True, kosongkan=True)).json()
+
+    assert released["lajur"]["IN-1"] == "IDENTIFYING"
+    assert held["siap"] is True and set(held["lajur"].values()) == {"IDLE"}
+    assert (await edge.lane("arrive")).status_code == 503
 
 
 async def test_the_hold_ends_by_itself_after_its_ttl_and_on_off(edge: Edge) -> None:

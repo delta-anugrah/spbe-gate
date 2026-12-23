@@ -38,6 +38,7 @@ Newest first. Every entry follows this format:
 - A tag-only decision waits `timeouts.tag_settle_s` (2.5 s), so gate OUT and "Plat dari RFID" answer that much later.
 - A pass whose truck left without the loop ends by itself after 5 minutes (`TAG_GONE`), never once the barrier was told to open.
 - `TAILGATE`: a warning (2 min on the tablet, a Logbook line) when another truck's tag stays strong while the loop stays occupied. A guess, to tune at the gate.
+- "Update sekarang" from the cloud empties the lanes at once (`kosongkan` on `POST /api/pemeliharaan`, 2026-12-24): passes whose barrier has not opened end with the reason `UPDATE`, one opening or passing still finishes. Needs agen-lokasi 1.6.0.
 - Docs: SPEC-EDGE §3.3, §4.1, §4.4, §7, FLOW-GATE, STATUS, DEVELOPMENT, TODO T-108.
 
 **2. Tests**

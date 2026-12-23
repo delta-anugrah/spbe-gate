@@ -256,6 +256,13 @@ class LaneController:
 
         await self.act(event)
 
+    async def clear_for_update(self) -> None:
+        """The cloud's "Update sekarang" ends the pass in hand (UPDATE in the logbook); the truck
+        starts again after it. Never once the barrier was told to open: that truck may be
+        under it, so its pass ends as usual."""
+        under = (State.OPENING, State.PASSING)
+        await self.act(lambda m, now: [] if m.state in under else m.leave(now, "UPDATE"))
+
     async def rfid(self, epc: str, strength: int = 100) -> None:
         """A tag the readers counted for this lane. At a gate IN and OUT share (one portal) the
         lane takes it only when the tag's data says this direction (an open visit: OUT), while no

@@ -682,6 +682,7 @@
     "PLATE_RFID_MISMATCH": "Plat dan tag RFID milik kendaraan yang berbeda",
     "TAG_CHOICE": "Beberapa truk terdaftar terbaca sekaligus dan plat tidak terbaca: pilih truk yang ada di gate",
     "TAG_GONE": "Dibatalkan otomatis: tag truk tidak terbaca lagi 5 menit dan gate kosong",
+    "UPDATE": "Dibatalkan: aplikasi diperbarui dari cloud, truk mengulang setelah selesai",
     "RESET": "Direset gate keeper",
     "LOOP_CLEAR": "Kendaraan meninggalkan gate",
     "DOC_NOT_FOUND": "Nomor SPA/LO tidak ditemukan: periksa nomornya atau buat dokumen manual",

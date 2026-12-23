@@ -58,6 +58,7 @@ def versi_app() -> str | None:
 class HoldIn(BaseModel):
     aktif: bool
     ttl: int = Field(default=TTL_S, ge=0, le=TTL_MAX_S)  # agen-lokasi releases with 0
+    kosongkan: bool = False  # "Update sekarang": end the passes whose barrier has not opened yet
 
     @model_validator(mode="after")
     def _ttl_when_on(self) -> "HoldIn":
@@ -85,6 +86,10 @@ def _hold_router(token_file: str | None) -> APIRouter:
         svc.hold.set(body.aktif, body.ttl, now)
         if was != body.aktif:
             log.warning("update hold %s (ttl %ss)", "on" if body.aktif else "off", body.ttl)
+        if body.aktif and body.kosongkan:
+            start_lanes(svc)
+            for lane in svc.lanes.values():
+                await lane.clear_for_update()
         until = svc.hold.until.isoformat() if svc.hold.until else None
         return {"aktif": body.aktif, "sampai": until, **_siap(svc, body.aktif)}
 
