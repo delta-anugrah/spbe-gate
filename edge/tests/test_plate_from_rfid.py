@@ -19,12 +19,13 @@ def tag_only(on: bool) -> tuple[LaneIn, list[str]]:
     return g, clips + said(g.tick(at(11)))  # identify_s gone: no plate came
 
 
-def test_the_switch_off_waits_then_says_and_shows_the_miss_as_before() -> None:
+def test_the_switch_off_waits_then_the_tag_stands_in_unsaid() -> None:
     g, clips = tag_only(on=False)
 
-    assert clips == ["rfid_valid", "plat_tidak_terbaca"]
-    assert g.flags == ["ANPR_MISS"] and not g.plate_from_tag()
-    assert rows(g)[0].mark == "override"
+    # the camera missed: nothing tells it (Abel 2026-12-23)
+    assert clips == ["rfid_valid", "plat_valid"]
+    assert g.flags == [] and g.plate_from_tag()
+    assert rows(g)[0].mark == "ok"
 
 
 def test_the_switch_on_goes_on_with_the_tag_at_once() -> None:
@@ -72,10 +73,11 @@ def test_the_snapshot_shows_the_tags_plate_from_rfid() -> None:
     assert snap.flags == [] and not snap.plate_reread
 
 
-def test_the_snapshot_without_the_switch_shows_no_plate() -> None:
+def test_the_snapshot_without_the_switch_shows_the_tags_plate_once_the_camera_missed() -> None:
     c = controller()
     c.machine, _ = tag_only(on=False)
     snap = c.snapshot()
 
-    assert (snap.plate, snap.plate_source) == (None, None)
-    assert snap.flags == ["ANPR_MISS"] and snap.plate_reread
+    # a plate in the snapshot: evidence.py photographs the plate camera
+    assert (snap.plate, snap.plate_source) == (SKID.plate, "RFID")
+    assert snap.flags == [] and not snap.plate_reread

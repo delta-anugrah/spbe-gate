@@ -29,9 +29,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
   Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID langsung memutuskan di gate masuk: kamera
   plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag,
-  suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.33, tag 2026-12-22, draft belum ditandatangani). Saklar mati: kolom Plat terbaca tetap
-  menampilkan plat dari tag ("dari RFID") selama kamera belum membaca, bukan "-"; tanda `ANPR_MISS` tetap, tombol Baca plat lagi
-  disembunyikan.
+  suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.33, tag 2026-12-22, draft belum ditandatangani). Saklar mati (2026-12-23): kamera
+  ditunggu sampai `identify_s`, lalu kalau tidak terbaca plat dari tag dipakai seolah terbaca: tanpa `ANPR_MISS`, tanpa
+  "dari RFID", suara "Plat valid", foto kamera plat tetap diambil.
 - **Gestur geser (2026-12-16):** geser satu jari kiri ke kanan = kembali, kanan ke kiri = maju, hanya di riwayat app
   sendiri; tidak jalan dari field, kamera, tanda tangan, tabel lebar, dialog terbuka atau tepi layar (DEVELOPMENT.md, Web).
 - **Alur lengkap 4 langkah slide klien jalan:** gate masuk → proses di dalam (bongkar / QC) → gate
@@ -147,7 +147,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - **Scan ulang Face ID dan Baca plat lagi (2026-12-17):** wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau flag
   wajah di checklist mode warn): kamera wajah kecil di baris kamera di samping Kamera plat dengan tombol _Scan ulang
   Face ID_ (lajur kembali ke cek wajah, kamera besar tampil lagi; tombol lama _Ulangi cek wajah_ di kotak HOLD dihapus).
-  Plat belum terbaca (HOLD identitas, atau lanjut dengan tag saja `ANPR_MISS` sampai checklist): _Baca plat lagi_ di
+  Plat belum terbaca di HOLD identitas (`VEHICLE_UNKNOWN` / `RFID_MISSING` / `PLATE_RFID_MISMATCH`): _Baca plat lagi_ di
   bawah Kamera plat membaca plat seperti saat IDENTIFYING (baca lokal dan cadangan bersamaan, paling lama identify_s; satu per lajur sekaligus, SPEC-EDGE §4.1). Wajah kru truk lain (`crew_check`) berbunyi
   "Wajah tidak cocok"; klip suara dipangkas ~1 detik supaya APD, fasilitas dan palang terdengar saat itu juga.
 - Tercatat di database: attempt, visit (`IN_SITE`), dokumen jadi `IN_USE`, checklist, override,
@@ -448,8 +448,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028;
-  mati: menunggu kamera, tag saja `ANPR_MISS` seperti sebelumnya; nyala: tag langsung memutuskan, kamera plat diabaikan,
-  tablet menampilkan plat milik tag dengan tanda "dari RFID"), mati
+  mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag langsung
+  memutuskan, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya

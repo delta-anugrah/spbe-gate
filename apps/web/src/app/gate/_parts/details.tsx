@@ -158,10 +158,8 @@ export function Details({ lane }: { lane: Lane }) {
     <dl className="kv-tiles">
       <VehicleRow lane={lane} />
       <Item label={t("plateRead")}>
+        {/* never said that the tag gave the plate (Abel 2026-12-23) */}
         {lane.plate ?? unreadTagPlate(lane) ?? DASH}
-        {(lane.plate_source === "RFID" || (lane.plate === null && unreadTagPlate(lane))) && (
-          <small className="muted"> {t("plateFromRfid")}</small>
-        )}
       </Item>
       <Item label={t("rfid")} className="epc" wide>
         {lane.rfid_epc ?? DASH}

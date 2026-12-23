@@ -107,7 +107,7 @@ def test_warn_mode_never_says_valid_for_a_step_that_passed_with_a_flag() -> None
     tag_only = lane("warn")
     tag_only.arrive(at(0))
     tag_only.rfid(at(0.3), "E1", SKID)
-    no_plate = tag_only.tick(at(7))  # identify_s: the tag alone, ANPR_MISS
+    no_plate = tag_only.tick(at(7))  # identify_s: the tag's plate stands in, as if read
     plate_only = lane("warn")
     plate_only.arrive(at(0))
     plate_only.plate(at(0.3), SKID.plate, SKID)
@@ -118,7 +118,7 @@ def test_warn_mode_never_says_valid_for_a_step_that_passed_with_a_flag() -> None
     both.plate(at(0.5), "D 1 X", replace(SKID, id=uuid.uuid4()))
     mismatch = both.tick(at(7))
 
-    assert (said(no_plate), tag_only.flags) == (["rfid_valid", "plat_tidak_terbaca"], ["ANPR_MISS"])
+    assert (said(no_plate), tag_only.flags) == (["rfid_valid", "plat_valid"], [])
     assert (said(no_tag), plate_only.flags) == (
         ["rfid_tidak_valid", "plat_valid"],
         ["RFID_MISSING"],
@@ -372,7 +372,7 @@ def test_the_snapshot_says_when_a_plate_reread_or_a_face_rescan_is_taken() -> No
     idle = c.snapshot()
     g.arrive(at(0))
     g.rfid(at(0.3), "E1", SKID)
-    g.tick(at(10))  # the tag alone: ANPR_MISS
+    g.tick(at(10))  # the tag's plate stands in: nothing to read again
     tag_only = c.snapshot()
     g.number(at(11), SPA)
     g.face(at(12), "NO_MATCH", None)  # warn: flagged, on to the checklist
@@ -381,10 +381,10 @@ def test_the_snapshot_says_when_a_plate_reread_or_a_face_rescan_is_taken() -> No
     assert (idle.plate_reread, idle.face_rescan) == (False, False)
     assert (tag_only.state, tag_only.plate_reread, tag_only.face_rescan) == (
         State.DOC_CHECK,
-        True,
+        False,
         False,
     )
-    assert (both.state, both.plate_reread, both.face_rescan) == (State.CHECKLIST, True, True)
+    assert (both.state, both.plate_reread, both.face_rescan) == (State.CHECKLIST, False, True)
 
 
 def test_the_voice_epoch_is_one_id_per_edge_process() -> None:
@@ -971,8 +971,8 @@ def test_lane_in_spells_its_first_plate_read_once_before_the_identity_clips() ->
         *("eja_jeda", "eja_a", "eja_a"),
     ]
     assert clips(again) == [] and spelled(out) == []
-    # read but in no register: never "tidak terbaca" after it was spelled aloud
-    assert said(g.tick(at(7))) == ["rfid_valid", "plat_tidak_terdaftar"]
+    # read but in no register: the tag's plate stands in (Abel 2026-12-23)
+    assert said(g.tick(at(7))) == ["rfid_valid", "plat_valid"]
 
 
 def test_a_typed_plate_or_a_plate_at_lane_out_is_never_spelled() -> None:
@@ -1002,11 +1002,11 @@ def test_a_plate_is_spelled_as_the_tablet_spells_it(case: dict[str, Any]) -> Non
     assert [e.clip for e in _spelled(case["plate"]) if isinstance(e, Say)] == case["clips"]
 
 
-def test_an_unread_plate_still_says_tidak_terbaca() -> None:
+def test_an_unread_plate_with_a_known_tag_says_valid() -> None:
     g = lane()
     g.arrive(at(0))
     g.rfid(at(0.3), "E1", SKID)
-    assert said(g.tick(at(7))) == ["rfid_valid", "plat_tidak_terbaca"]
+    assert said(g.tick(at(7))) == ["rfid_valid", "plat_valid"]
 
 
 def test_the_spelling_switch_is_off_until_read_and_repeats_letters_when_on() -> None:

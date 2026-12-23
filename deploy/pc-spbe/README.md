@@ -567,7 +567,7 @@ Anthropic API and take the plate from Claude's answer (`docs/SPEC-EDGE.md` §5).
    a refused call reads `claude plate read failed: HTTP <code>`, 401 wrong key, 429 limit), plus `claude plate read: ...` (the edge logs INFO since v0.1.22; before,
    only warnings reached the journal).
 
-Limits: it needs internet (offline the gate works as before: the tag decides, `ANPR_MISS`); the whole frame goes to
+Limits: it needs internet (offline the tag's plate stands in as if read, no flag); the whole frame goes to
 Anthropic, and a driver's face may be in it through the windshield (open PDP question, `docs/OPEN_QUESTIONS.md`); a
 key per PC is a pilot shortcut, to be routed through the cloud (bptauto) before rollout (`docs/TODO.md`).
 

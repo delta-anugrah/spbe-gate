@@ -117,6 +117,7 @@ class LaneOut(LaneIn):
             return super()._identify(now, final)
         tag, plate = self.rfid_vehicle, self.plate_vehicle
         if tag:
+            self.plate_by_tag = True  # the tag's plate shown, and photographed (evidence.py)
             return self._identified(now, tag, said=(True, None))
         if not final:
             return []

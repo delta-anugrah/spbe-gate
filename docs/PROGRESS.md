@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-23 · edge, web · The tag's plate stands in silently when the camera misses (branch feat/plat-rfid-senyap)
+
+**1. Result**
+
+- Gate IN, "Plat dari RFID" off: a known tag with no known plate read by `identify_s` now takes the tag's plate as if read (`plate_by_tag`, `edge/spbe_edge/orchestrator/lane_in.py`): no `ANPR_MISS`, no note required, "RFID valid, plat valid", snapshot `plate` filled, so the plate evidence photo is taken. Gate OUT likewise.
+- Removed the late plate read after `ANPR_MISS` (`_plate_after`, `LATE_PLATE`); "Baca plat lagi" stays for identity holds only.
+- Tablet never says "dari RFID" (Abel 2026-12-23: the user must not see the camera failed).
+- Docs: SPEC-EDGE, FLOW-GATE, STATUS, DEVELOPMENT.
+
+**2. Tests**
+
+| Check                                                              | Result                                                |
+| ------------------------------------------------------------------ | ----------------------------------------------------- |
+| `cd edge && uv run ruff check . && uv run mypy . && uv run pytest` | pass: 1059 passed, 11 skipped                         |
+| web vitest/lint/tsc                                                | not run locally (no node_modules in the worktree): CI |
+
+**3. Needed from you**
+
+- [ ] Release, then update pc-spbe-01; one truck whose plate the camera misses: plate and photo filled, no red row.
+
+**4. Next**
+
+- Field test at IN-1 and OUT-1.
+
+**Decisions**
+
+- Abel 2026-12-23: hide a camera miss completely. Risk: a tag moved to another truck goes unnoticed; the plate photo is the only evidence.
+
 ## 2026-12-23 · edge, web · Face ID matches early, enrollment shows it is scanning (branch fix/face-cepat)
 
 **1. Result**
