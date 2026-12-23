@@ -40,15 +40,25 @@ def test_frame_is_not_embedded_when_there_is_nobody_to_compare_with() -> None:
     assert a.valid and a.live == 0.95 and a.crew_id is None
 
 
-async def test_match_as_soon_as_a_full_window_of_live_frames_votes_for_one_crew() -> None:
+async def test_match_as_soon_as_min_votes_live_frames_all_vote_for_one_crew() -> None:
     engine = Scripted({1: (1, A, 0.95)}).engine()
     start = time.monotonic()
 
     r = await verify(ListSource(frames(1, 7)), CANDIDATES, FACE_CFG, deadline(5.0), engine)
 
-    assert (r.reason, r.crew_id, r.frames_used) == ("MATCH", "AMT-001", 7)
+    assert (r.reason, r.crew_id, r.frames_used) == ("MATCH", "AMT-001", 3)
     assert r.score > 0.99 and r.live_score == 0.95 and r.best_frame is not None
-    assert time.monotonic() - start < 2.0  # returned on the 7th frame, not at the deadline
+    assert time.monotonic() - start < 2.0  # returned on the 3rd frame, not at the deadline
+
+
+async def test_no_early_match_when_one_frame_is_not_live() -> None:
+    # early, the weakest frame's liveness counts, not the median
+    engine = Scripted({1: (1, A, 0.95), 2: (1, A, 0.3)}).engine()
+    images = [textured(tag=1, seed=0), textured(tag=2, seed=1), textured(tag=1, seed=2)]
+
+    r = await verify(ListSource(images), CANDIDATES, FACE_CFG, deadline(), engine)
+
+    assert (r.reason, r.frames_used) == ("TIMEOUT", 3)
 
 
 async def test_no_match_when_the_face_belongs_to_no_candidate() -> None:
@@ -91,7 +101,7 @@ async def test_no_hint_on_a_match_or_when_no_frame_was_rejected() -> None:
     source = ListSource(blurry + frames(1, 7))
 
     match = await verify(source, CANDIDATES, FACE_CFG, deadline(5.0), engine)
-    short = await verify(ListSource(frames(1, 3)), CANDIDATES, FACE_CFG, deadline(), engine)
+    short = await verify(ListSource(frames(1, 2)), CANDIDATES, FACE_CFG, deadline(), engine)
 
     assert (match.reason, match.hint) == ("MATCH", None)
     assert (short.reason, short.hint) == ("TIMEOUT", None)
@@ -100,9 +110,9 @@ async def test_no_hint_on_a_match_or_when_no_frame_was_rejected() -> None:
 async def test_timeout_when_too_few_valid_frames_arrive_before_the_deadline() -> None:
     engine = Scripted({1: (1, A, 0.95)}).engine()
 
-    r = await verify(ListSource(frames(1, 3)), CANDIDATES, FACE_CFG, deadline(), engine)
+    r = await verify(ListSource(frames(1, 2)), CANDIDATES, FACE_CFG, deadline(), engine)
 
-    assert (r.reason, r.frames_used) == ("TIMEOUT", 3)
+    assert (r.reason, r.frames_used) == ("TIMEOUT", 2)
 
 
 async def test_low_quality_frames_do_not_count_toward_the_window() -> None:
@@ -111,12 +121,13 @@ async def test_low_quality_frames_do_not_count_toward_the_window() -> None:
 
     r = await verify(ListSource(blurry + frames(1, 7)), CANDIDATES, FACE_CFG, deadline(5.0), engine)
 
-    assert (r.reason, r.frames_used) == ("MATCH", 7)
+    assert (r.reason, r.frames_used) == ("MATCH", 3)
 
 
 async def test_crew_with_most_votes_wins_when_two_crews_pass_the_threshold() -> None:
     engine = Scripted({1: (1, A, 0.95), 2: (1, B, 0.95)}).engine()
-    images = frames(2, 3) + frames(1, 4)
+    # interleaved: never one crew alone, so the full window decides
+    images = [textured(tag=2 if i in (0, 2, 4) else 1, seed=i) for i in range(7)]
 
     r = await verify(ListSource(images), CANDIDATES, FACE_CFG, deadline(5.0), engine)
 

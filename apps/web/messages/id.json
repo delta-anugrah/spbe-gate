@@ -966,6 +966,7 @@
       "RIGHT": "Toleh pelan ke kanan",
       "progress": "Kemajuan ambil wajah"
     },
+    "scanning": "Sedang memindai wajah…",
     "capture": "Ambil wajah",
     "crewStep": "2. Data crew",
     "crewStepHint": "Ambil wajah dulu, lalu isi data crew di sini.",

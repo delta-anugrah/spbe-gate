@@ -262,7 +262,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
      quality gate dan liveness), lalu toleh kiri dan kanan mengikuti panah, urutan acak (salah arah:
      ulangi). Cincin di sekeliling wajah terisi tiap foto dan tiap toleh. Tiap toleh yang terhitung
      menyalakan ceklis dan cahaya hijau sekitar 1 detik (terlihat dari sudut mata walau kepala masih
-     menoleh); setelah toleh terakhir ceklis tetap tampil.
+     menoleh); setelah toleh terakhir ceklis tetap tampil. Selama pengambilan berjalan, garis scan hijau
+     menyapu lingkaran dan tulisan "Sedang memindai wajah…" tampil di atas petunjuk.
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
@@ -525,7 +526,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 | Ukuran                                                                       | Hasil                                                    |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
 | Analisis 1 frame wajah (deteksi, kualitas, liveness, embedding, banding 1:N) | 24 ms                                                    |
-| Cek wajah sampai cocok (wajah jelas, laptop tidak sibuk)                     | 0,22–0,32 s (7 frame)                                    |
+| Cek wajah sampai cocok (wajah jelas, laptop tidak sibuk)                     | 0,22–0,32 s (7 frame, diukur sebelum cocok awal 3 frame) |
 | Cek wajah saat laptop sibuk program lain                                     | 1,0–1,5 s                                                |
 | Webcam menyala dari mati                                                     | 0,85–1,5 s                                               |
 | Daftar wajah, 5 foto lurus (sebelum toleh)                                   | ±2,4 s                                                   |

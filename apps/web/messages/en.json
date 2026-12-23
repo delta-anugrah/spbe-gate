@@ -966,6 +966,7 @@
       "RIGHT": "Slowly turn your head to the right",
       "progress": "Face capture progress"
     },
+    "scanning": "Scanning the face…",
     "capture": "Take the face",
     "crewStep": "2. Crew data",
     "crewStepHint": "Take the face first, then fill in the crew's data here.",

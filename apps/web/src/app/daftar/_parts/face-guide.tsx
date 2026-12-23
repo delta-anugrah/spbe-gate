@@ -17,6 +17,7 @@ interface FaceGuideProps {
   camera: FaceCamera | null;
   progress: CaptureProgress | null; // the capture running on the camera's lane
   ready: number | null; // photos of a face taken, waiting for the crew to be saved
+  scanning: boolean; // a capture is running: the crew must see it is being scanned
 }
 
 /** The ring around the face: TICKS ticks, the first `share` of them lit. */
@@ -55,27 +56,24 @@ function DeviceHole({ camera }: { camera: FaceCamera }) {
 }
 
 /** The crew's own face, round and mirrored like a phone's front camera. */
-function Hole({ camera }: { camera: FaceCamera | null }) {
+function Hole({ camera, scanning }: { camera: FaceCamera | null; scanning: boolean }) {
   const t = useTranslations("camera");
-  if (camera?.tablet)
-    return (
-      <div className="face-hole">
-        <DeviceHole camera={camera} />
-      </div>
+  let view = <span>{camera ? t("off") : t("missing")}</span>;
+  if (camera?.tablet) view = <DeviceHole camera={camera} />;
+  else if (camera?.on)
+    view = (
+      <Picture src={facePreviewUrl(camera.lane, true)} alt={t("lane", { lane: camera.lane })} />
     );
   return (
     <div className="face-hole">
-      {camera?.on ? (
-        <Picture src={facePreviewUrl(camera.lane, true)} alt={t("lane", { lane: camera.lane })} />
-      ) : (
-        <span>{camera ? t("off") : t("missing")}</span>
-      )}
+      {view}
+      {scanning && <span className="face-scan" aria-hidden="true" />}
     </div>
   );
 }
 
 /** What the crew should do now, and why the last frame did not count. */
-function Say({ progress, ready }: Omit<FaceGuideProps, "camera">) {
+function Say({ progress, ready, scanning }: Omit<FaceGuideProps, "camera">) {
   const t = useTranslations("register");
   const { reason } = useReasonText();
   let say = t("guide.idle");
@@ -83,6 +81,7 @@ function Say({ progress, ready }: Omit<FaceGuideProps, "camera">) {
   else if (ready !== null) say = t("faceReadyChip");
   return (
     <p className="face-say" aria-live="polite">
+      {scanning && <em className="face-scanning">{t("scanning")}</em>}
       <strong>{say}</strong>
       {progress?.hint && <span>{reason(progress.hint)}</span>}
     </p>
@@ -90,7 +89,7 @@ function Say({ progress, ready }: Omit<FaceGuideProps, "camera">) {
 }
 
 /** The crew's own view while their face is taken, like a phone's face ID: their face in a circle, a ring of ticks that fills with the frontal photos and each head turn, an arrow for the turn asked, and what to do now. */
-export function FaceGuide({ camera, progress, ready }: FaceGuideProps) {
+export function FaceGuide({ camera, progress, ready, scanning }: FaceGuideProps) {
   const t = useTranslations("register");
   const share = guideShare(progress, ready !== null);
   const turn = progress?.step === "FRONT" ? null : progress?.step;
@@ -106,7 +105,7 @@ export function FaceGuide({ camera, progress, ready }: FaceGuideProps) {
         aria-valuenow={Math.round(share * PERCENT)}
       >
         <Ticks share={share} />
-        <Hole camera={camera} />
+        <Hole camera={camera} scanning={scanning} />
         {/* a head turn that counted flashes, the face done stays; keyed: each new turn flashes again */}
         {ready !== null ? (
           <FaceMark result="ok" />
@@ -115,7 +114,7 @@ export function FaceGuide({ camera, progress, ready }: FaceGuideProps) {
         )}
         {turn && <span className={`face-turn ${turn.toLowerCase()}`} aria-hidden="true" />}
       </div>
-      <Say progress={progress} ready={ready} />
+      <Say progress={progress} ready={ready} scanning={scanning} />
     </div>
   );
 }

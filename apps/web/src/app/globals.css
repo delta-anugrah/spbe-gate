@@ -1460,6 +1460,11 @@ video.mirror {
 .face-say strong {
   font-size: 1.35rem;
 }
+.face-scanning {
+  color: var(--ok);
+  font-style: normal;
+  font-weight: 700;
+}
 .face-say span {
   color: var(--warn);
   font-weight: 700;

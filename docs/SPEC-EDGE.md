@@ -776,6 +776,10 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
   skor cosine max per kandidat.
 - Keputusan saat `window_frames` frame valid terkumpul (sliding):
   `MATCH` jika kandidat sama menang ≥ `min_votes` dengan skor ≥ threshold DAN median live ≥ `live_threshold`.
+- Cocok lebih awal: sebelum jendela penuh, `MATCH` begitu ≥ `min_votes` frame valid ada dan semuanya
+  memilih kandidat yang sama di atas threshold, dengan live terendah (bukan median) ≥ `live_threshold`.
+  Alasan: kamera tablet ~3 fps sering cuma dapat 1-6 frame valid dalam `face_s`, jadi jendela 7 tidak
+  pernah penuh dan wajah yang cocok (skor 0,81, live 1,00) jatuh ke `TIMEOUT` (log pc-spbe-01 2026-12-23).
 - Simpan satu foto bukti wajah (JPEG terkompres, lebar 640, kualitas 70, tanpa blur karena ini bukti akses), sekali per attempt (§4 route photo).
 
 ### 6.4 Enrollment (enroll.py, guide.py)
