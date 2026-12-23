@@ -1,9 +1,10 @@
 """1:few face verification (SPEC-EDGE §6.3): good frames vote in a sliding window until a deadline.
 
 MATCH when one candidate wins >= min_votes frames at >= match_threshold and the window's median
-liveness >= live_threshold. Otherwise, at the deadline: NO_FACE (no good frame at all), TIMEOUT
-(window never filled), NOT_LIVE, or NO_MATCH, with a `hint`: why most rejected frames did not
-count."""
+liveness >= live_threshold, or earlier, before the window fills, when every frame so far (at least
+min_votes) votes for one candidate and is live. Otherwise, at the deadline: NO_FACE (no good frame
+at all), TIMEOUT (window never filled), NOT_LIVE, or NO_MATCH, with a `hint`: why most rejected
+frames did not count."""
 
 import asyncio
 import dataclasses
@@ -93,7 +94,7 @@ async def verify(
             continue
         window.append((a, img))
         used += 1
-        if len(window) == cfg.window_frames and (match := _match(window, used, cfg)):
+        if len(window) >= cfg.min_votes and (match := _match(window, used, cfg)):
             return match
     hint = rejected.most_common(1)[0][0] if rejected else None
     return dataclasses.replace(_no_match(window, used, cfg), hint=hint)
@@ -106,7 +107,12 @@ def _match(
     if not votes:
         return None
     crew_id, n = votes.most_common(1)[0]
-    live = statistics.median(a.live for a, _ in window)
+    full = len(window) == cfg.window_frames
+    # a ~3 fps tablet often sends too few good frames to fill the window in face_s (2026-12-23)
+    if not full and n < len(window):
+        return None
+    lives = [a.live for a, _ in window]
+    live = statistics.median(lives) if full else min(lives)
     if n < cfg.min_votes or live < cfg.live_threshold:
         return None
     best, best_img = max(
