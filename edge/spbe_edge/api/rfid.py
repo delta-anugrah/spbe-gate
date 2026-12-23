@@ -64,6 +64,8 @@ class ElectronControl(Protocol):
     async def test_beep(self, times: int) -> None: ...
 
 
+
+
 @router.get("/rfid/readers")
 async def rfid_readers(svc: Svc) -> list[ReaderStatus]:
     """The running readers: connected or why not, and the tags of the last 30 s, latest first."""
