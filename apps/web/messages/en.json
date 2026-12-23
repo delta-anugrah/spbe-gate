@@ -1357,6 +1357,7 @@
     "barrierClose": "Barrier closed",
     "tailgate": "{plate} may have followed this truck through",
     "allowed": "Allowed by the gate keeper ({hold}): {reason}",
+    "picked": "Truck {plate} picked by {by} from several tags read",
     "rejected": "Rejected by the gate keeper ({hold}): {reason}",
     "col": {
       "time": "Time",

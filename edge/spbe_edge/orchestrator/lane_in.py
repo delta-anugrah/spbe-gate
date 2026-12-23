@@ -350,10 +350,12 @@ class LaneIn:
         return out + self._identify(now, final=held)
 
     def candidates(self) -> list[SeenTag]:
-        """The trucks whose tags were read, strongest first; one whose data says the other
-        direction only counts when no other truck was read."""
+        """The trucks whose tags were read, strongest first. One whose data says the other
+        direction is left out only while a truck of this one reads stronger: its visit may be
+        stale, and then it is the truck in front."""
         seen = sorted(self.tags.values(), key=lambda t: -t.strength)  # a tie: first read first
-        return [t for t in seen if t.here] or seen
+        best = max((t.strength for t in seen if t.here), default=0)
+        return [t for t in seen if t.here or t.strength >= best]
 
     def pick(self, now: datetime, vehicle_id: uuid.UUID, by: str | None = None) -> list[Effect]:
         """The gate keeper `by` says which of the trucks read stands at the gate."""
@@ -637,13 +639,14 @@ class LaneIn:
 
     def _which_truck(self, now: datetime) -> list[Effect]:
         """Several trucks' tags and no plate among them. A plate of yet another vehicle is the
-        truck in front, its tag unread; without one the gate keeper picks, never a guess."""
+        truck in front, none of the tags its own: a mismatch, held as strictly as with one tag.
+        Without a plate the gate keeper picks, never a guess."""
         if plate := self.plate_vehicle:
-            if self.hold == "RFID_MISSING" and self.vehicle == plate:
+            code = "PLATE_RFID_MISMATCH" if self.rules.tag_check else "RFID_MISSING"
+            if self.hold == code and self.vehicle == plate:
                 return []
-            self.rfid_epc = self.rfid_vehicle = None  # those tags are the trucks behind
             plate_ok = True if self._reads_plate() else None
-            return self._identified(now, plate, "RFID_MISSING", said=(False, plate_ok))
+            return self._identified(now, plate, code, said=(False, plate_ok))
         if self.hold == TAG_CHOICE:
             return []
         return self._stop(now, TAG_CHOICE, None)

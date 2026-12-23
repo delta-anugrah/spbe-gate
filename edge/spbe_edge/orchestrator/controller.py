@@ -309,10 +309,12 @@ class LaneController:
         elif m.state is State.PASSING and strength >= TAILGATE_STRENGTH:
             self._follower = found.plate_display
 
-    async def pick(self, vehicle_id: uuid.UUID, staff_id: uuid.UUID | None = None) -> None:
-        """HOLD TAG_CHOICE: the gate keeper says which of the trucks read stands at the gate."""
+    async def pick(self, vehicle_id: uuid.UUID, staff_id: uuid.UUID) -> None:
+        """HOLD TAG_CHOICE: the gate keeper says which of the trucks read stands at the gate. Who
+        picked, and among which tags, is a logbook step of its own."""
         async with self.sessions() as s:
-            user = await s.get(User, staff_id) if staff_id else None
+            user = await s.get(User, staff_id)
+        by = user.label if user else str(staff_id)  # never empty: that would read as automatic
 
         def check(m: LaneIn) -> None:
             if m.state is not State.HOLD or m.hold != TAG_CHOICE:
@@ -320,8 +322,29 @@ class LaneController:
             if vehicle_id not in {t.vehicle.id for t in m.candidates()}:
                 raise Refused(409, "NOT_A_CHOICE")
 
-        by = user.label if user else None
-        await self.act(lambda m, now: m.pick(now, vehicle_id, by), check)
+        async def save(s: AsyncSession) -> None:
+            _, lane_id = await self._db_ids(s)
+            read = self.machine.candidates()
+            step = GateEvent(
+                attempt_id=self.attempt_id,
+                lane_id=lane_id,
+                type="OVERRIDE",
+                payload={
+                    "action": "pick_vehicle",
+                    "plate": next(t.vehicle.plate for t in read if t.vehicle.id == vehicle_id),
+                    "vehicle": str(vehicle_id),
+                    "read": [
+                        {"plate": t.vehicle.plate, "epc": t.epc, "strength": t.strength}
+                        for t in read
+                    ],
+                    "user": str(staff_id),
+                    "by": by,
+                },
+                ts=self.clock.now(),
+            )
+            s.add(step)
+
+        await self.act(lambda m, now: m.pick(now, vehicle_id, by), check, save)
 
     async def plate(
         self,

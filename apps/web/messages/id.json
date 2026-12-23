@@ -1357,6 +1357,7 @@
     "barrierClose": "Palang ditutup",
     "tailgate": "Kemungkinan {plate} ikut lewat di belakang truk ini",
     "allowed": "Diizinkan gate keeper ({hold}): {reason}",
+    "picked": "Truk {plate} dipilih {by} dari beberapa tag yang terbaca",
     "rejected": "Ditolak gate keeper ({hold}): {reason}",
     "col": {
       "time": "Jam",

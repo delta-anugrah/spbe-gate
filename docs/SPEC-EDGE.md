@@ -225,8 +225,12 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
     terdaftar. Di lajur yang diam, snapshot membawa `unknown_tag` (EPC) 30 detik; di log alasannya `unknown`.
   - **Dua tag satu truk** (Sisi Sopir dan Sisi Kenek) dihitung satu truk.
   - Keputusan yang hanya memakai tag menunggu `timeouts.tag_settle_s` sejak tag terdaftar pertama. Satu truk terbaca:
-    lanjut. Lebih dari satu: truk yang arahnya cocok dengan lajur didahulukan (kunjungan terbuka: OUT), lalu plat
+    lanjut. Lebih dari satu: truk arah lain (kunjungan terbuka: OUT) disisihkan hanya selama truk arah lajur ini
+    terbaca lebih kuat (kunjungannya bisa saja basi, dan dialah yang di depan), lalu plat
     kamera yang menentukan. Tanpa plat: HOLD(TAG_CHOICE), gate keeper memilih, tidak pernah ditebak dari sinyal.
+    Pilihan itu jadi langkah logbook sendiri (`gate_events` OVERRIDE, `action` `pick_vehicle`: siapa, truk mana, tag
+    apa saja yang terbaca). Plat milik kendaraan lain dari semua tag itu: HOLD(PLATE_RFID_MISMATCH) seperti satu tag
+    (`tag_check` mati: RFID_MISSING).
   - Urutan pilihan memakai `strength` (0..100, persen potongan 0,2 s yang terbaca dalam 2 s), terkuat dulu.
   - **Truk ikut lewat** (`TAILGATE`): di PASSING, tag truk lain terbaca dengan `strength` minimal 80 dan loop terisi
     minimal 20 s. Sekali per lintasan: alert, `gate_events` tipe ALERT `{code, plate}`, dan `tailgate` di snapshot 2

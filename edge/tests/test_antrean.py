@@ -26,6 +26,7 @@ from spbe_edge.orchestrator.lane_in import TAG_CHOICE, LaneIn, State
 from spbe_edge.orchestrator.lane_out import LaneOut
 from spbe_edge.topics import LoopState
 
+STAFF = uuid.uuid4()
 BEHIND = "E28011700000020A1B2C3D02"  # seeded, another truck without an open visit
 
 
@@ -102,14 +103,21 @@ def test_a_pick_of_a_truck_not_read_changes_nothing() -> None:
     assert g.pick(at(8), uuid.uuid4()) == [] and g.hold == TAG_CHOICE
 
 
-def test_the_plate_of_a_truck_without_a_tag_beats_the_tags_behind_it() -> None:
+@pytest.mark.parametrize("tag_check", [True, False])
+def test_a_plate_that_fits_none_of_the_tags_is_held_as_strictly_as_with_one_tag(
+    tag_check: bool,
+) -> None:
     other = replace(SKID, id=uuid.uuid4(), plate="B 1 X")
     g = queue()
+    g.rules = replace(g.rules, tag_check=tag_check)
     g.tick(at(7))
 
     g.plate(at(8), other.plate, other)  # typed by the gate keeper
 
-    assert g.vehicle == other and g.flags == ["RFID_MISSING"]
+    assert g.vehicle == other
+    assert (g.hold, g.flags) == (
+        ("PLATE_RFID_MISMATCH", []) if tag_check else (None, ["RFID_MISSING"])
+    )
 
 
 def test_the_pass_is_locked_once_the_tag_decided() -> None:
@@ -126,11 +134,20 @@ def test_the_pass_is_locked_once_the_tag_decided() -> None:
 
 def test_a_truck_of_the_other_direction_is_no_candidate() -> None:
     g = lane("warn")
-    g.rfid(at(0), "E1", SKID, 30)
-    g.rfid(at(1), "E2", TRUCK, 90, here=False)  # still inside, read by the IN antenna
+    g.rfid(at(0), "E1", SKID, 90)
+    g.rfid(at(1), "E2", TRUCK, 30, here=False)  # still inside, read by the IN antenna
     g.tick(at(7))
 
     assert g.vehicle == SKID and g.hold is None
+
+
+def test_a_stronger_truck_of_the_other_direction_is_asked_about() -> None:
+    g = lane("warn")
+    g.rfid(at(0), "E1", SKID, 30)
+    g.rfid(at(1), "E2", TRUCK, 90, here=False)  # its visit may be stale: it may be in front
+    g.tick(at(7))
+
+    assert g.hold == TAG_CHOICE and [t.vehicle for t in g.candidates()] == [TRUCK, SKID]
 
 
 def test_lane_out_picks_too_before_the_barrier_moves() -> None:
@@ -177,15 +194,18 @@ async def test_the_gate_keepers_pick_goes_on_and_is_no_nonconformity(
 ) -> None:
     lane_in, front = await held_on_two(db)
     with pytest.raises(Refused, match="NOT_A_CHOICE"):
-        await lane_in.pick(uuid.uuid4())
-    await lane_in.pick(front)
+        await lane_in.pick(uuid.uuid4(), STAFF)
+    await lane_in.pick(front, STAFF)
     snap = lane_in.snapshot()
     with pytest.raises(Refused, match="NOT_CHOOSING"):
-        await lane_in.pick(front)
+        await lane_in.pick(front, STAFF)
 
     assert snap.vehicle is not None and snap.vehicle.id == front and snap.tag_choices == []
     async with db() as s:
         assert (await s.scalars(select(Nonconformity))).all() == []
+        steps = (await s.scalars(select(GateEvent).where(GateEvent.type == "OVERRIDE"))).all()
+    assert [(p.payload["vehicle"], p.payload["user"]) for p in steps] == [(str(front), str(STAFF))]
+    assert [r["strength"] for r in steps[0].payload["read"]] == [90, 40]
 
 
 async def test_a_truck_that_drove_off_ends_its_pass(db: async_sessionmaker[AsyncSession]) -> None:

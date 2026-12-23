@@ -301,7 +301,7 @@ async def pick_vehicle(
     lane_id: str,
     body: PickIn,
     svc: Svc,
-    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+    x_staff_id: Annotated[uuid.UUID, Header()],  # the web proxy sets it from the session
 ) -> LaneSnapshot:
     """HOLD TAG_CHOICE: which of the trucks read stands at the gate, by whom the web proxy says."""
     lane = _lane(svc, lane_id)

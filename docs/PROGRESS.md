@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Only a registered truck's tag starts or changes a pass; an unregistered one is shown on an idle lane for 30 s (`unknown_tag`).
-- Several registered trucks read and no plate: HOLD `TAG_CHOICE`; the gate keeper picks and confirms on the tablet (`POST /lanes/{lane}/pick-vehicle`), recorded under their name.
+- Several registered trucks read and no plate: HOLD `TAG_CHOICE`; the gate keeper picks and confirms on the tablet (`POST /lanes/{lane}/pick-vehicle`), a Logbook step with their name and the tags read. A plate that fits none of the tags is `PLATE_RFID_MISMATCH`, as strict as with one tag.
 - A tag-only decision waits `timeouts.tag_settle_s` (2.5 s), so gate OUT and "Plat dari RFID" answer that much later.
 - A pass whose truck left without the loop ends by itself after 5 minutes (`TAG_GONE`), never once the barrier was told to open.
 - `TAILGATE`: a warning (2 min on the tablet, a Logbook line) when another truck's tag stays strong while the loop stays occupied. A guess, to tune at the gate.
@@ -44,7 +44,7 @@ Newest first. Every entry follows this format:
 
 | Check                                                               | Result                                                                                                    |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `uv run pytest` (edge)                                              | pass: 1080, 11 skipped                                                                                    |
+| `uv run pytest` (edge)                                              | pass: 1082, 11 skipped                                                                                    |
 | `uv run ruff check .`, `uv run mypy .` (edge)                       | pass                                                                                                      |
 | `pnpm lint`, `pnpm typecheck`                                       | pass                                                                                                      |
 | `pnpm exec vitest run`                                              | 597 pass, 1 fail: `packages/core/src/http/ssrf.test.ts`, untouched here; local Node 24, the repo wants 26 |
