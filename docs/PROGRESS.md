@@ -35,7 +35,7 @@ Newest first. Every entry follows this format:
 
 - Gate Face ID: MATCH as soon as 3 good frames all vote for one crew and each is live (lowest liveness, not the median); a mixed window still waits for 7. pc-spbe-01's log showed matching faces (score 0.81, live 1.00) ending in TIMEOUT after 15 s with only 1-6 good frames: the PC was busy recording the plate camera, so few frames got analysed.
 - Daftar Baru: while the face is taken, a green scan line runs over the circle and "Sedang memindai wajah…" shows above the instruction.
-- Docs: SPEC-EDGE §6.3 (early match).
+- Docs: SPEC-EDGE §6.3 (early match), STATUS (Angka terukur, Daftar).
 
 **2. Tests**
 
