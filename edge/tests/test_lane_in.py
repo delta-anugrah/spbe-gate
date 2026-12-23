@@ -633,6 +633,18 @@ def test_a_plate_read_after_the_tag_stood_in_is_ignored(
     assert (g.state, g.vehicle, g.flags, g.rereads_plate()) == (State.DOC_CHECK, SKID, [], False)
 
 
+def test_an_unregistered_read_never_clears_a_mismatch_hold() -> None:
+    g = lane()
+    g.arrive(at(0))
+    g.rfid(at(0.3), "E28011700000020A1B2C3D01", SKID)
+    g.plate(at(0.5), TRUCK.plate, TRUCK)
+    g.tick(at(6))  # block mode: HOLD PLATE_RFID_MISMATCH
+
+    g.plate(at(8), "B 1 ZZZ", None)
+
+    assert (g.state, g.hold, g.plate_from_tag()) == (State.HOLD, "PLATE_RFID_MISMATCH", False)
+
+
 def test_an_early_identity_hold_never_lends_its_resume_to_another_vehicle() -> None:
     owner = VehicleRef(uuid.uuid4(), "B 1 SPBE", "OWNER")
     g = lane()

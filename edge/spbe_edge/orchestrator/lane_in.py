@@ -571,7 +571,8 @@ class LaneIn:
             return []
         if tag and plate:  # the tag wins
             return self._identified(now, tag, "PLATE_RFID_MISMATCH", said=(False, False))
-        if tag:  # the camera missed: the tag's plate, as if read (Abel 2026-12-23)
+        # the camera missed: the tag's plate, as if read (Abel 2026-12-23); never out of a HOLD
+        if tag and self.state is not State.HOLD:
             self.plate_by_tag = True
             return self._identified(now, tag, said=(True, True))
         if plate:

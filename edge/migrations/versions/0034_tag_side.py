@@ -24,9 +24,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.add_column("rfid_tags", sa.Column("side", sa.Text(), nullable=True))
-    op.create_check_constraint(
-        op.f("ck_rfid_tags_side"), "rfid_tags", "side IN ('SOPIR', 'KENEK')"
-    )
+    op.create_check_constraint(op.f("ck_rfid_tags_side"), "rfid_tags", "side IN ('SOPIR', 'KENEK')")
 
 
 def downgrade() -> None:
