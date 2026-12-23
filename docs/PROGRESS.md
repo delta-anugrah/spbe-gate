@@ -29,6 +29,36 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-23 · edge, web · Several trucks at the gate: registered tags only, the gate keeper picks (branch feat/antrean-rfid)
+
+**1. Result**
+
+- Only a registered truck's tag starts or changes a pass; an unregistered one is shown on an idle lane for 30 s (`unknown_tag`).
+- Several registered trucks read and no plate: HOLD `TAG_CHOICE`; the gate keeper picks and confirms on the tablet (`POST /lanes/{lane}/pick-vehicle`), recorded under their name.
+- A tag-only decision waits `timeouts.tag_settle_s` (2.5 s), so gate OUT and "Plat dari RFID" answer that much later.
+- A pass whose truck left without the loop ends by itself after 5 minutes (`TAG_GONE`), never once the barrier was told to open.
+- `TAILGATE`: a warning (2 min on the tablet, a Logbook line) when another truck's tag stays strong while the loop stays occupied. A guess, to tune at the gate.
+- Docs: SPEC-EDGE §3.3, §4.1, §4.4, §7, FLOW-GATE, STATUS, DEVELOPMENT, TODO T-108.
+
+**2. Tests**
+
+| Check                                                               | Result                                                                                                    |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                                              | pass: 1080, 11 skipped                                                                                    |
+| `uv run ruff check .`, `uv run mypy .` (edge)                       | pass                                                                                                      |
+| `pnpm lint`, `pnpm typecheck`                                       | pass                                                                                                      |
+| `pnpm exec vitest run`                                              | 597 pass, 1 fail: `packages/core/src/http/ssrf.test.ts`, untouched here; local Node 24, the repo wants 26 |
+| `playwright test --project=desktop pilih-truk dokumen-gate logbook` | pass: 3                                                                                                   |
+| Real trucks                                                         | not tested (T-108)                                                                                        |
+
+**3. Needed from you**
+
+- [ ] Try it with real trucks after the release (T-108).
+
+**4. Next**
+
+- Set the antenna power at UJB so the second truck is not read.
+
 ## 2026-12-23 · edge, web · The tag's plate stands in silently when the camera misses (branch feat/plat-rfid-senyap)
 
 **1. Result**

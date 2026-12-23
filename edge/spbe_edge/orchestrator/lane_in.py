@@ -34,7 +34,11 @@ SOFT = {
     "NO_ENROLLED_CREW",
 }
 INFO_FLAGS = {"OVERRIDE"}  # note something, no check failed (web: failedChecks)
-IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH"}  # a new read decides
+TAG_CHOICE = (
+    "TAG_CHOICE"  # tags of several trucks, no plate: the gate keeper picks the one in front
+)
+# a new read decides
+IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH", TAG_CHOICE}
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
 FACILITY_WAIT = "FACILITY_WAIT"  # a skid tank waits for the facility (a wait, not a failure)
 CREW_SUBSTITUTE = "CREW_SUBSTITUTE"  # the face matched a crew of another PT than the truck's
@@ -58,6 +62,16 @@ class VehicleRef:
     blocked: bool = False  # status BLOCKED in the register: never let in
     kir_expired: bool = False  # roadworthiness (KIR) past its date
     company_id: uuid.UUID | None = None  # its transporter (skid tank) or agent (agent truck)
+
+
+@dataclass(frozen=True)
+class SeenTag:
+    """A registered truck whose tag was read while the lane identifies."""
+
+    vehicle: VehicleRef
+    epc: str
+    strength: int  # its strongest read, 0..100
+    here: bool  # its data says this lane's direction (lane IN: no open visit; lane OUT: one)
 
 
 @dataclass(frozen=True)
@@ -247,6 +261,7 @@ class Rules:
     exit_plate_check: bool = True
     # identified by the tag alone: the tag's plate is shown and nothing is said of the camera (0028)
     plate_from_rfid: bool = False
+    tag_settle_s: float = 0.0  # a tag that decides alone waits this long for another truck's
     # SOP-OPS-002 (migration 0016), off by default
     manager_hold: bool = False  # not offered since migration 0022 (the controller checks who)
     facility_check: bool = False  # a skid tank waits until the Manager says the facility is ready
@@ -271,7 +286,9 @@ class LaneIn:
     state: State = State.IDLE
     since: datetime | None = None
     rfid_epc: str | None = None
-    rfid_vehicle: VehicleRef | None = None
+    rfid_vehicle: VehicleRef | None = None  # the leading tag's (_lead)
+    tags: dict[uuid.UUID, SeenTag] = field(default_factory=dict)  # per vehicle, this pass
+    tagged_at: datetime | None = None  # the first registered tag of the pass
     plate_text: str | None = None
     plate_vehicle: VehicleRef | None = None
     vehicle: VehicleRef | None = None
@@ -306,12 +323,47 @@ class LaneIn:
         self._reset()
         return self._go(now, State.IDENTIFYING)
 
-    def rfid(self, now: datetime, epc: str, vehicle: VehicleRef | None) -> list[Effect]:
+    def rfid(
+        self,
+        now: datetime,
+        epc: str,
+        vehicle: VehicleRef | None,
+        strength: int = 100,
+        here: bool = True,
+    ) -> list[Effect]:
+        """A tag read. One that names no vehicle (another company's sticker) starts nothing and
+        replaces no registered tag; it only shows on a pass that has none (Abel 2026-12-23)."""
+        if vehicle is None:
+            if self._identifying() and not self.tags:
+                self.rfid_epc = epc
+            return []
         out = self.arrive(now)
         if not self._identifying():
-            return out
-        self.rfid_epc, self.rfid_vehicle = epc, vehicle
-        return out + self._identify(now, final=self.state is State.HOLD)
+            return out  # the pass is locked on its vehicle
+        seen, held = self.tags.get(vehicle.id), self.state is State.HOLD
+        if seen is None or strength > seen.strength:
+            self.tags[vehicle.id] = SeenTag(vehicle, epc, strength, here)
+        self.tagged_at = self.tagged_at or now
+        self._lead()
+        if held and seen is not None:
+            return []  # nothing new: the same hold is not raised again on every read
+        return out + self._identify(now, final=held)
+
+    def candidates(self) -> list[SeenTag]:
+        """The trucks whose tags were read, strongest first; one whose data says the other
+        direction only counts when no other truck was read."""
+        seen = sorted(self.tags.values(), key=lambda t: -t.strength)  # a tie: first read first
+        return [t for t in seen if t.here] or seen
+
+    def pick(self, now: datetime, vehicle_id: uuid.UUID, by: str | None = None) -> list[Effect]:
+        """The gate keeper `by` says which of the trucks read stands at the gate."""
+        tag = next((t for t in self.candidates() if t.vehicle.id == vehicle_id), None)
+        if self.state is not State.HOLD or self.hold != TAG_CHOICE or tag is None:
+            return []
+        self.typed_by, self.plate_by_tag = by, True
+        self.rfid_epc, self.rfid_vehicle = tag.epc, tag.vehicle
+        plate_ok = True if self._reads_plate() else None
+        return self._identified(now, tag.vehicle, said=(True, plate_ok))
 
     def plate(
         self, now: datetime, text: str, vehicle: VehicleRef | None, read: bool = True
@@ -322,6 +374,7 @@ class LaneIn:
         if not self._identifying():
             return []  # a read after the tag decided is ignored
         self.plate_text, self.plate_vehicle = text, vehicle
+        self._lead()
         spell: list[Effect] = []
         # "Plat dari RFID" never spells: the tag names the plate (Abel 2026-12-22)
         if read and self.spells_plate and not self.plate_spelled and not self.rules.plate_from_rfid:
@@ -544,6 +597,8 @@ class LaneIn:
         waited = now - self.since
         if self.state is State.IDENTIFYING and waited >= timedelta(seconds=self.rules.identify_s):
             return self._identify(now, final=True)
+        if self.state is State.IDENTIFYING and self.tags:  # the tag may have settled
+            return self._identify(now, final=False)
         face_wait = timedelta(seconds=self.rules.face_s + FACE_GRACE_S)
         if self.state is State.FACE_CHECK and waited >= face_wait:
             return self.face(now, "TIMEOUT", None)
@@ -558,17 +613,56 @@ class LaneIn:
             self.state is State.HOLD and self.hold in IDENTITY_HOLDS
         )
 
+    def _lead(self) -> None:
+        """The tag the lane goes by: the plate's vehicle's if it was read, else the strongest."""
+        seen = self.candidates()
+        if not seen:
+            return
+        plate = self.plate_vehicle
+        own = self.tags.get(plate.id) if plate is not None else None
+        lead = own or seen[0]
+        self.rfid_epc, self.rfid_vehicle = lead.epc, lead.vehicle
+
+    def _several(self) -> bool:
+        """Tags of more than one truck: the tag alone does not say which one is in front."""
+        return len(self.candidates()) > 1
+
+    def _settled(self, now: datetime) -> bool:
+        """The first tag has waited long enough for another truck's to show up."""
+        wait = timedelta(seconds=self.rules.tag_settle_s)
+        return self.tagged_at is not None and now - self.tagged_at >= wait
+
+    def _reads_plate(self) -> bool:
+        return True
+
+    def _which_truck(self, now: datetime) -> list[Effect]:
+        """Several trucks' tags and no plate among them. A plate of yet another vehicle is the
+        truck in front, its tag unread; without one the gate keeper picks, never a guess."""
+        if plate := self.plate_vehicle:
+            if self.hold == "RFID_MISSING" and self.vehicle == plate:
+                return []
+            self.rfid_epc = self.rfid_vehicle = None  # those tags are the trucks behind
+            plate_ok = True if self._reads_plate() else None
+            return self._identified(now, plate, "RFID_MISSING", said=(False, plate_ok))
+        if self.hold == TAG_CHOICE:
+            return []
+        return self._stop(now, TAG_CHOICE, None)
+
     def _identify(self, now: datetime, final: bool) -> list[Effect]:
         """Tag and plate agreeing decide at once; otherwise wait for identify_s (or, in a HOLD,
         decide on the new read)."""
         tag, plate = self.rfid_vehicle, self.plate_vehicle
-        if tag and self.rules.plate_from_rfid:  # the tag decides at once, the camera is ignored
-            # the tag's plate counts as read: "rfid valid, plat valid", unspelled (Abel 2026-12-22)
+        if tag and self.rules.plate_from_rfid and not self._several():
+            # the camera is ignored, the tag's plate counts as read, unspelled (Abel 2026-12-22)
+            if not final and not self._settled(now):
+                return []
             return self._identified(now, tag, said=(True, True))
         if tag and plate and tag.id == plate.id:
             return self._identified(now, tag, said=(True, True))
         if not final:
             return []
+        if self._several():
+            return self._which_truck(now)
         if tag and plate:  # the tag wins
             return self._identified(now, tag, "PLATE_RFID_MISMATCH", said=(False, False))
         # the camera missed: the tag's plate, as if read (Abel 2026-12-23); never out of a HOLD
@@ -651,6 +745,7 @@ class LaneIn:
     def _reset(self) -> None:
         self.rfid_epc = self.plate_text = None
         self.rfid_vehicle = self.plate_vehicle = self.vehicle = None
+        self.tags, self.tagged_at = {}, None
         self.document, self.crew, self.face_result = None, None, None
         self.typed_document = None
         self.hold = self.resume = self.outcome = None

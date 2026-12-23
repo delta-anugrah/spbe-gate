@@ -2,9 +2,15 @@
 
 import type { LaneRetry } from "./lane-retry";
 
+/** HOLD TAG_CHOICE: a registered truck whose tag was read, for the gate keeper to pick. */
+export type TagChoice = { vehicle_id: string; plate: string; type: string; strength: number };
+
 export type LaneHints = LaneRetry & {
   inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
   portal_busy?: boolean; // a tag read while the gate's other lane still has its truck
+  unknown_tag?: string | null; // idle: an unregistered tag's EPC, which starts nothing
+  tag_choices?: TagChoice[]; // HOLD TAG_CHOICE, strongest tag first
+  tailgate?: string | null; // the plate of a truck that may have followed this one through
 };
 
 /** A face check's hint: why most frames did not count (TOO_SMALL, YAW, DARK, BRIGHT, BLUR, NO_FACE); absent from an older edge. */

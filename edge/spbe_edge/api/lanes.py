@@ -180,6 +180,10 @@ class RfidIn(BaseModel):
     epc: str
 
 
+class PickIn(BaseModel):
+    vehicle_id: uuid.UUID  # one of the snapshot's tag_choices
+
+
 class PlateIn(BaseModel):
     plate: str
 
@@ -290,6 +294,18 @@ async def plate(
     if (p := normalize(body.plate)) is None:
         raise HTTPException(422, {"reason": "BAD_PLATE"})
     return await _answer(lane, lane.plate(p, typed=True, staff_id=x_staff_id))
+
+
+@router.post("/{lane_id}/pick-vehicle")
+async def pick_vehicle(
+    lane_id: str,
+    body: PickIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> LaneSnapshot:
+    """HOLD TAG_CHOICE: which of the trucks read stands at the gate, by whom the web proxy says."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.pick(body.vehicle_id, x_staff_id))
 
 
 @router.post("/{lane_id}/plate-photo")
