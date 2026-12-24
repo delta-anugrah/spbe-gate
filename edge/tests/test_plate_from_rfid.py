@@ -162,6 +162,8 @@ async def test_a_pass_keeps_each_try_judged_by_its_tag(
     await lane_in._anpr_try(told)
     await lane_in._anpr_try(told.model_copy(update={"n": 2, "plate": None, "text": "PERTAMINA"}))
     await lane_in._anpr_try(told.model_copy(update={"attempt_id": uuid.uuid4()}))  # another pass
+    await clock.advance(30)
+    await lane_in.tick()  # the tag decides
     await lane_in.leave()
 
     async with db() as s:

@@ -56,7 +56,8 @@ const IDLE = {
   tailgate: FAR.plate,
 };
 
-const NO_DEVICES = [
+const NOTHING = [
+  "/api/v1/documents",
   "/api/v1/crews",
   "/api/v1/face/cameras",
   "/api/v1/rfid/readers",
@@ -64,14 +65,14 @@ const NO_DEVICES = [
   "/api/v1/anpr/sources",
 ];
 
-/** One lane IN-1 whose snapshot is what `lane()` says; no device beside it. */
+/** One lane IN-1 whose snapshot is what `lane()` says; no device or document beside it. */
 async function fakeLane(page: Page, lane: () => object): Promise<void> {
   await page.route(
     (url) => url.pathname === "/api/v1/lanes",
     (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
   );
   await page.route(
-    (url) => NO_DEVICES.includes(url.pathname),
+    (url) => NOTHING.includes(url.pathname),
     (route) => route.fulfill({ json: [] }),
   );
   await page.route(
@@ -137,26 +138,28 @@ test("the plate camera runs only on request once the truck is known, and by itse
     (url) => url.pathname.endsWith("/plate.mjpg"),
     (route) => {
       streams += 1;
-      return route.abort();
+      const headers = { "content-type": "multipart/x-mixed-replace; boundary=frame" };
+      return route.fulfill({ headers, body: "" }); // a camera with no picture yet
     },
   );
 
   await signIn(page, (await made.json()) as Account, "/gate");
   await hydrated(page);
   const show = page.getByRole("button", { name: G.showCamera });
+  const picture = page.getByRole("figure").getByText(G.platePreview, { exact: true });
   await expect(show).toBeVisible();
-  await expect(page.getByText(G.platePreview, { exact: true })).toHaveCount(0);
+  await expect(picture).toHaveCount(0);
   expect(streams).toBe(0);
 
   await show.click();
-  await expect(page.getByText(G.platePreview, { exact: true })).toBeVisible();
+  await expect(picture).toBeVisible();
   await expect.poll(() => streams).toBeGreaterThan(0);
   await page.getByRole("button", { name: G.hideCamera }).click();
   await expect(show).toBeVisible();
 
   lane = CHOOSING;
   streams = 0;
-  await expect(page.getByText(G.platePreview, { exact: true })).toBeVisible();
+  await expect(picture).toBeVisible();
   await expect.poll(() => streams).toBeGreaterThan(0);
   await expect(show).toHaveCount(0);
 });

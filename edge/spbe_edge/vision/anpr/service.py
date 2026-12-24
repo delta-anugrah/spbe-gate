@@ -32,8 +32,7 @@ from spbe_edge.vision.anpr.pipeline import FRAME_INTERVAL_MS, PlateRead, read_pl
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 log = logging.getLogger(__name__)
-# the read goes on while the tag's truck is at its document (the Developer's tab Cek Kamera Plat),
-# and stops at the face check, which needs the CPU
+# DOC_CHECK too, for the Developer's tab Cek Kamera Plat; the face check needs the CPU
 READS_IN = ("IDENTIFYING", "DOC_CHECK")
 RETRY_GAP_S = 0.3  # between two reads of one pass: the OCR runs on the CPU
 KEPT_EVERY_S = 1.0  # one stream frame a second is kept

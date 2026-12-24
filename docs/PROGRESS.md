@@ -44,7 +44,14 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-TESTS_TABLE
+| Check                                                 | Result                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| `uv run pytest` (edge, in three parts)                | pass: 1,134, 11 skipped                                                   |
+| `uv run ruff check .`, `uv run mypy .`                | pass                                                                      |
+| `vitest run --config vitest.int.config.ts`            | pass: 180                                                                 |
+| `vitest run --coverage`                               | 606 pass, 1 fail: `packages/core/src/http/ssrf.test.ts`, not touched here |
+| `playwright test pilih-truk tablet logbook` (desktop) | pass                                                                      |
+| A real truck at the gate                              | not tested: needs the release on pc-spbe-01 (TODO T-111)                  |
 
 **3. Needed from you**
 

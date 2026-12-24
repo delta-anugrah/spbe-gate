@@ -240,8 +240,7 @@ async def lane_state(lane_id: str, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, lane.tick())  # timeouts also come due as the tablet polls
 
 
-# a small picture on the Gate page: enough to see the truck, light on the CPU and the network
-# (at 1280 px and 5 fps it took 1.5 MB/s and held up every other request over a slow line)
+# small: at 1280 px and 5 fps it took 1.5 MB/s and held up every other request over a slow line
 PLATE_PREVIEW_FPS = 2.0
 PLATE_PREVIEW = {"max_width": 480, "quality": 60}
 
