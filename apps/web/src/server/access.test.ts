@@ -129,12 +129,14 @@ describe("who may do what", () => {
     expect(allowed("DEVELOPER", {}, "PUT", area)).toBe(true);
   });
 
-  it("keeps the recordings (drivers' faces) and their switch for a Developer, plat or not", () => {
+  it("keeps the recordings (drivers' faces), their switch and the plate checks for a Developer, plat or not", () => {
     const plate: Grants = { plat: "EDIT", "kamera-anpr": "EDIT" };
     const sw = `/api/anpr-cameras/${ID}/recording`;
     expect(allowed("SITE_SUPERVISOR", plate, "GET", "/api/recording")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", plate, "GET", "/api/plate-checks")).toBe(false);
     expect(allowed("SITE_SUPERVISOR", plate, "PUT", sw)).toBe(false);
     expect(allowed("DEVELOPER", {}, "GET", "/api/recording")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "GET", "/api/plate-checks")).toBe(true);
     expect(allowed("DEVELOPER", {}, "PUT", sw)).toBe(true);
   });
 

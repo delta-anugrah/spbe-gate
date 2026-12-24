@@ -128,7 +128,7 @@ async def test_a_plate_not_in_view_yet_is_read_again_until_it_shows_then_publish
     assert reads.empty()
 
 
-async def test_no_plate_is_published_once_the_pass_stops_identifying(
+async def test_no_plate_is_read_once_the_pass_is_at_the_face_check(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
@@ -140,14 +140,18 @@ async def test_no_plate_is_published_once_the_pass_stops_identifying(
         bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
         await asyncio.sleep(0.1)
         bus.publish("IN-1", STATE, lane("DOC_CHECK", attempt))  # decided on the tag alone
+        reading = detector.calls
+        await asyncio.sleep(0.1)
+        went_on = detector.calls > reading  # for the Developer's record beside the tag
+        bus.publish("IN-1", STATE, lane("FACE_CHECK", attempt))  # which needs the CPU
         await asyncio.sleep(0.05)
         stopped_at = detector.calls
         detector.found = True  # too late for that pass
         await asyncio.sleep(0.2)
         task.cancel()
 
-    assert reads.empty()
-    assert detector.calls == stopped_at  # the reading stopped with the pass
+    assert reads.empty() and went_on
+    assert detector.calls == stopped_at  # the reading stopped at the face check
 
 
 async def test_each_lanes_plate_camera_opens_at_startup_once_the_page_rows_are_in() -> None:
@@ -400,7 +404,7 @@ async def test_claude_s_read_is_cancelled_when_the_pass_moves_on(
         await asyncio.sleep(0.05)
         bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
         await asyncio.sleep(0.1)
-        bus.publish("IN-1", STATE, lane("DOC_CHECK", attempt))  # decided on the tag alone
+        bus.publish("IN-1", STATE, lane("FACE_CHECK", attempt))  # decided on the tag alone
         await asyncio.sleep(0.1)
         task.cancel()
 

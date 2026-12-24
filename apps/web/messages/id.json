@@ -168,7 +168,8 @@
       "anpr": "Kamera ANPR",
       "barrier": "Palang",
       "loop": "Loop",
-      "recording": "Rekaman"
+      "recording": "Rekaman",
+      "plateChecks": "Cek Kamera Plat"
     }
   },
   "barriers": {
@@ -533,7 +534,7 @@
     },
     "plate_from_rfid": {
       "label": "Plat dari RFID (tag yang menentukan)",
-      "hint": "Di gate masuk, tag RFID yang terdaftar menentukan kendaraan (sekitar 2,5 detik) dan semua data kunjungan diambil dari tag. Beberapa truk terbaca sekaligus: plat atau gate keeper yang memilih. Selain itu hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain tidak ketahuan."
+      "hint": "Di gate masuk, tag RFID yang terdaftar menentukan kendaraan (sekitar 2,5 detik) dan semua data kunjungan diambil dari tag. Beberapa truk terbaca sekaligus: plat atau gate keeper yang memilih. Selain itu hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain hanya terlihat di Perangkat, tab Cek Kamera Plat."
     },
     "tablet_register": {
       "label": "Daftar dari tablet",
@@ -1478,6 +1479,8 @@
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek cloud: internet tidak tersambung.",
     "platePreview": "Kamera plat",
+    "showCamera": "Lihat kamera",
+    "hideCamera": "Tutup kamera",
     "plateEmpty": "Belum ada gambar plat",
     "faceCamera": "Kamera wajah",
     "rescanFace": "Scan ulang Face ID",
@@ -2028,6 +2031,26 @@
       "none": "Tanpa loop (pakai tombol tablet)",
       "waiting": "Menunggu baca"
     }
+  },
+  "plateChecks": {
+    "subtitle": "Hasil baca kamera plat dibanding plat pemilik tag RFID, per truk. Hanya untuk Developer: tidak tampil di Logbook atau layar gate. Tidak terbaca juga berarti truk selesai diproses sebelum kamera sempat membaca.",
+    "summary": "Cocok {same} dari {read} yang terbaca kamera. Beda {different}, tidak terbaca {missed}.",
+    "listTitle": "Hasil kamera per truk",
+    "count": "{count} truk",
+    "empty": "Belum ada truk pada tanggal ini.",
+    "day": "Tanggal",
+    "reload": "Muat ulang",
+    "photo": "Lihat foto",
+    "backup": "Claude",
+    "col": {
+      "time": "Waktu",
+      "lane": "Lajur",
+      "tag": "Plat dari RFID",
+      "camera": "Dibaca kamera",
+      "result": "Hasil",
+      "photo": "Foto"
+    },
+    "result": { "same": "Cocok", "different": "Beda", "missed": "Tidak terbaca" }
   },
   "recording": {
     "subtitle": "Rekaman kamera plat (Full HD): bawaannya hanya klip 30 detik saat ada truk lewat dan platnya terbaca (mode terus: semua, file per 10 menit). Saklar berlaku paling lambat sekitar 35 detik. Klip disimpan sampai folder rekaman melewati batas maks, lalu yang paling lama dihapus.",

@@ -239,7 +239,10 @@ async def lane_state(lane_id: str, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, lane.tick())  # timeouts also come due as the tablet polls
 
 
-PLATE_PREVIEW_FPS = 5.0  # a small picture on the Gate page: enough to see the truck, light on CPU
+# a small picture on the Gate page: enough to see the truck, light on the CPU and the network
+# (at 1280 px and 5 fps it took 1.5 MB/s and held up every other request over a slow line)
+PLATE_PREVIEW_FPS = 2.0
+PLATE_PREVIEW = {"max_width": 480, "quality": 60}
 
 
 @router.get("/{lane_id}/plate.mjpg")
@@ -249,7 +252,7 @@ async def plate_preview(lane_id: str, svc: Svc) -> StreamingResponse:
     if lane is None:
         raise HTTPException(404, {"reason": "UNKNOWN_LANE"})
     camera = svc.cameras.get(svc.anpr_cameras.for_lane(lane))
-    preview = svc.cfg.preview
+    preview = svc.cfg.preview.model_copy(update=PLATE_PREVIEW)
     fps = min(PLATE_PREVIEW_FPS, preview.fps)
     frames = stream.mjpeg(camera, lambda _img: None, lambda img, _none: img, preview, fps)
     return StreamingResponse(frames, media_type=stream.MEDIA_TYPE)

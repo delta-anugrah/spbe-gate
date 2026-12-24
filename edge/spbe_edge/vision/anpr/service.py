@@ -25,6 +25,9 @@ from spbe_edge.vision.anpr.pipeline import PlateRead, read_plate
 from spbe_edge.vision.anpr.plate_rules import Plate
 
 log = logging.getLogger(__name__)
+# the read goes on while the tag's truck is at its document (the Developer's tab Cek Kamera Plat),
+# and stops at the face check, which needs the CPU
+READS_IN = ("IDENTIFYING", "DOC_CHECK")
 RETRY_GAP_S = 0.3  # between two reads of one pass: the OCR runs on the CPU
 KEEP_OPEN_S = 5.0  # how soon a camera changed on the Kamera ANPR page is opened (RELOAD_S)
 
@@ -65,7 +68,7 @@ class AnprService:
         with self.bus.subscribe(lane.id, STATE) as states:
             try:
                 async for snap in states:
-                    if snap.state != "IDENTIFYING" or snap.attempt_id != seen:
+                    if snap.state not in READS_IN or snap.attempt_id != seen:
                         if reading is not None:  # the pass moved on: its plate is no use now
                             reading.cancel()
                             reading = None

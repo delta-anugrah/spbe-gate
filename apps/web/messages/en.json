@@ -168,7 +168,8 @@
       "anpr": "ANPR cameras",
       "barrier": "Barrier",
       "loop": "Loop",
-      "recording": "Recording"
+      "recording": "Recording",
+      "plateChecks": "Plate camera check"
     }
   },
   "barriers": {
@@ -533,7 +534,7 @@
     },
     "plate_from_rfid": {
       "label": "Plate from RFID (the tag decides)",
-      "hint": "At the entry gate, a registered RFID tag decides the vehicle (about 2.5 seconds) and all visit data comes from the tag. Several trucks read at once: the plate or the gate keeper picks. Otherwise the plate camera result is ignored: no waiting, no \"plate unreadable\" or plate mismatch flag. The camera photo is still kept as evidence. Risk: a tag moved to another truck goes unnoticed."
+      "hint": "At the entry gate, a registered RFID tag decides the vehicle (about 2.5 seconds) and all visit data comes from the tag. Several trucks read at once: the plate or the gate keeper picks. Otherwise the plate camera result is ignored: no waiting, no \"plate unreadable\" or plate mismatch flag. The camera photo is still kept as evidence. Risk: a tag moved to another truck shows only on Devices, tab Plate camera check."
     },
     "tablet_register": {
       "label": "Register from the tablet",
@@ -1478,6 +1479,8 @@
     "manualTitle": "Manual document",
     "manualOffline": "Saved. Not checked by the cloud: no internet connection.",
     "platePreview": "Plate camera",
+    "showCamera": "Show camera",
+    "hideCamera": "Hide camera",
     "plateEmpty": "No plate picture yet",
     "faceCamera": "Face camera",
     "rescanFace": "Scan Face ID again",
@@ -2028,6 +2031,26 @@
       "none": "No loop (tablet buttons)",
       "waiting": "Waiting for a read"
     }
+  },
+  "plateChecks": {
+    "subtitle": "What the plate camera read beside the plate of the RFID tag's owner, per truck. For Developers only: never in the Logbook or on the gate screen. Not read also means the truck went on before the camera could read.",
+    "summary": "{same} of the {read} the camera read match. {different} differ, {missed} not read.",
+    "listTitle": "Camera result per truck",
+    "count": "{count} trucks",
+    "empty": "No trucks on this day.",
+    "day": "Day",
+    "reload": "Reload",
+    "photo": "Show photo",
+    "backup": "Claude",
+    "col": {
+      "time": "Time",
+      "lane": "Lane",
+      "tag": "Plate from RFID",
+      "camera": "Read by the camera",
+      "result": "Result",
+      "photo": "Photo"
+    },
+    "result": { "same": "Match", "different": "Differs", "missed": "Not read" }
   },
   "recording": {
     "subtitle": "Recording of the plate cameras (Full HD): by default only 30-second clips when a truck passes and its plate is read (mode terus: everything, one file per 10 minutes). A switch takes effect within about 35 seconds. Clips are kept until the recording folder passes its maximum, then the oldest go.",

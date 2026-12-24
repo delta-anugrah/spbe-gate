@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 import { type Account, hydrated, signIn } from "./session.ts";
@@ -55,6 +56,30 @@ const IDLE = {
   tailgate: FAR.plate,
 };
 
+const NO_DEVICES = [
+  "/api/v1/crews",
+  "/api/v1/face/cameras",
+  "/api/v1/rfid/readers",
+  "/api/v1/anpr/cameras",
+  "/api/v1/anpr/sources",
+];
+
+/** One lane IN-1 whose snapshot is what `lane()` says; no device beside it. */
+async function fakeLane(page: Page, lane: () => object): Promise<void> {
+  await page.route(
+    (url) => url.pathname === "/api/v1/lanes",
+    (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
+  );
+  await page.route(
+    (url) => NO_DEVICES.includes(url.pathname),
+    (route) => route.fulfill({ json: [] }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => route.fulfill({ json: lane() }),
+  );
+}
+
 test("the gate keeper picks the truck among several tags; an idle lane names an unregistered tag and a truck that may have followed", async ({
   page,
   request,
@@ -63,27 +88,12 @@ test("the gate keeper picks the truck among several tags; an idle lane names an 
   expect(made.ok()).toBe(true);
   let lane: Record<string, unknown> = CHOOSING;
   let picked: unknown = null;
-  const none = [
-    "/api/v1/face/cameras",
-    "/api/v1/rfid/readers",
-    "/api/v1/anpr/cameras",
-    "/api/v1/anpr/sources",
-  ];
+  await fakeLane(page, () => lane);
   await page.route(
-    (url) => url.pathname === "/api/v1/lanes",
-    (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
-  );
-  await page.route(
-    (url) => none.includes(url.pathname) || url.pathname === "/api/v1/crews",
-    (route) => route.fulfill({ json: [] }),
-  );
-  await page.route(
-    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (url) => url.pathname.endsWith("/pick-vehicle"),
     (route) => {
-      if (route.request().url().endsWith("/pick-vehicle")) {
-        picked = route.request().postDataJSON();
-        lane = IDLE;
-      }
+      picked = route.request().postDataJSON();
+      lane = IDLE;
       return route.fulfill({ json: lane });
     },
   );
@@ -100,4 +110,53 @@ test("the gate keeper picks the truck among several tags; an idle lane names an 
   await expect(page.getByText(fill(G.unknownTag, { epc: "E2009999" }))).toBeVisible();
   await expect(page.getByText(fill(G.tailgate, { plate: FAR.plate }))).toBeVisible();
   expect(picked).toEqual({ vehicle_id: FAR.vehicle_id });
+});
+
+// the tag named the truck, so its plate is known: nobody has to look at the camera
+const IDENTIFIED = {
+  ...LANE,
+  state: "DOC_CHECK",
+  hold: null,
+  attempt_id: "0190a000-0000-7000-8000-000000000003",
+  rfid_epc: "E2000001",
+  plate: NEAR.plate,
+  plate_source: "RFID",
+  vehicle: { id: NEAR.vehicle_id, plate: NEAR.plate, type: "AGENT_TRUCK" },
+};
+
+test("the plate camera runs only on request once the truck is known, and by itself when the gate keeper must choose", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "PILIH_UJI" } });
+  expect(made.ok()).toBe(true);
+  let lane: object = IDENTIFIED;
+  let streams = 0;
+  await fakeLane(page, () => lane);
+  await page.route(
+    (url) => url.pathname.endsWith("/plate.mjpg"),
+    (route) => {
+      streams += 1;
+      return route.abort();
+    },
+  );
+
+  await signIn(page, (await made.json()) as Account, "/gate");
+  await hydrated(page);
+  const show = page.getByRole("button", { name: G.showCamera });
+  await expect(show).toBeVisible();
+  await expect(page.getByText(G.platePreview, { exact: true })).toHaveCount(0);
+  expect(streams).toBe(0);
+
+  await show.click();
+  await expect(page.getByText(G.platePreview, { exact: true })).toBeVisible();
+  await expect.poll(() => streams).toBeGreaterThan(0);
+  await page.getByRole("button", { name: G.hideCamera }).click();
+  await expect(show).toBeVisible();
+
+  lane = CHOOSING;
+  streams = 0;
+  await expect(page.getByText(G.platePreview, { exact: true })).toBeVisible();
+  await expect.poll(() => streams).toBeGreaterThan(0);
+  await expect(show).toHaveCount(0);
 });
