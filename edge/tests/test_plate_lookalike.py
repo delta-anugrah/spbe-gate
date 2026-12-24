@@ -1,5 +1,6 @@
 """The plate reader takes a W in the series letters for an H (pc-spbe-01, 2026-12-24: D 8600 FW read
-FH, B 9732 UWY read UHY): a camera read of no registered plate counts as the one it looks like."""
+FH, B 9732 UWY read UHY): a camera read of no registered plate counts as the plate it looks like,
+only when that truck's own tag was read too."""
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -64,12 +65,13 @@ async def test_a_misread_w_is_the_tags_truck_and_shows_its_plate(db: Sessions) -
     assert (snap.plate, snap.plate_source) == ("B 9123 KWA", "local")
 
 
-async def test_a_misread_w_without_a_tag_names_the_truck_but_still_holds(db: Sessions) -> None:
+async def test_without_its_tag_a_lookalike_names_nobody(db: Sessions) -> None:
+    """In warn mode RFID_MISSING passes: an unregistered truck must not borrow a plate."""
     await _rename(db, "B9123KXA", Plate("B", "9123", "KWA"))
 
     c = await _reads(db, "B 9123 KHA", tag=False)
 
-    assert (c.machine.hold, c.snapshot().plate) == ("RFID_MISSING", "B 9123 KWA")
+    assert (c.machine.hold, c.snapshot().plate) == ("VEHICLE_UNKNOWN", "B 9123 KHA")
 
 
 async def test_with_both_plates_registered_the_read_stands(db: Sessions) -> None:
@@ -81,18 +83,12 @@ async def test_with_both_plates_registered_the_read_stands(db: Sessions) -> None
     assert (c.machine.hold, c.snapshot().plate) == ("PLATE_RFID_MISMATCH", "B 9123 KHA")
 
 
-async def test_two_lookalikes_name_nobody(db: Sessions) -> None:
-    await _rename(db, "B9123KXA", Plate("B", "9123", "WHA"))
-    await _rename(db, "D8123ABC", Plate("B", "9123", "HWA"))
-
-    async with db() as s:
-        assert await repo.vehicle_by_lookalike_plate(s, Plate("B", "9123", "HHA")) is None
-
-
 async def test_a_typed_plate_is_never_swapped(db: Sessions) -> None:
     await _rename(db, "B9123KXA", Plate("B", "9123", "KWA"))
-    c = await _reads(db, "X", tag=False)  # nothing read
+    c = LaneController(CFG.lanes[0], CFG, db, Bus(), FakeClock(SEED_DAY))
+    await c.arrive()
+    await c.rfid(SKID_TAG)
 
     await c.plate(Plate("B", "9123", "KHA"), typed=True)
 
-    assert c.machine.hold == "VEHICLE_UNKNOWN"
+    assert (c.machine.plate_text, c.machine.plate_vehicle) == ("B 9123 KHA", None)

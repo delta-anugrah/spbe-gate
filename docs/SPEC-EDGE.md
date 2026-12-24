@@ -688,13 +688,12 @@ class PlateOcr(Protocol):
   untuk baris plat. Foto "Tertangkap" (GET /anpr/capture.jpg) memuat plat yang terbaca diperbesar di pojok kanan
   atas (hanya bila plat lebih kecil dari sepertiga gambar). Baca otomatis lajur saat IDENTIFYING memakai 1 frame per
   percobaan, bukan `vote_frames` (di bawah); `vote_frames` tetap dipakai uji tab Kamera ANPR; "Baca plat lagi" membaca seperti IDENTIFYING.
-- Huruf W terbaca H (`plate_rules.lookalike_keys`, `repo.vehicle_by_lookalike_plate`, 2026-12-24): huruf plat yang
+- Huruf W terbaca H (`plate_rules.lookalike_keys`, `LaneController._tagged_lookalike`, 2026-12-24): huruf plat yang
   ramping membuat OCR membaca W di huruf belakang sebagai H (D 8600 FW jadi FH). Plat dari kamera yang tidak terdaftar
-  dianggap plat terdaftar yang bedanya hanya H/W di huruf belakang, bila hanya ada satu; layar, suara dan logbook
-  memakai plat terdaftar itu, bacaan aslinya di log. Plat yang terdaftar persis selalu menang, dua kandidat berarti
-  tidak dikenal, kode wilayah tidak pernah ditukar, dan plat yang diketik gate keeper dipakai apa adanya. Risiko: truk
-  tak terdaftar yang platnya hanya beda H/W dari truk terdaftar dikenali sebagai truk itu (tanpa tag tetap HOLD
-  `RFID_MISSING`).
+  dianggap plat truk yang tag-nya sudah terbaca di lintasan itu bila bedanya hanya H/W di huruf belakang; layar, suara
+  dan logbook memakai plat terdaftar itu, bacaan aslinya di log. Tanpa tag truk itu bacaannya tetap apa adanya
+  (`VEHICLE_UNKNOWN`), supaya truk tak terdaftar tidak lolos dengan plat mirip. Plat yang terdaftar persis selalu
+  menang, kode wilayah tidak pernah ditukar, dan plat yang diketik gate keeper dipakai apa adanya.
 - Baris nomor (`edge/spbe_edge/vision/anpr/number_row.py`): di tiap kotak detektor, OCR membaca dulu baris
   nomor plat yang diluruskan (karakter tertinggi pada satu garis, boleh miring), tanpa lampu, bumper dan
   baris masa berlaku; bila baris tidak ditemukan atau hasilnya bukan bentuk plat, kotak utuh dibaca.
