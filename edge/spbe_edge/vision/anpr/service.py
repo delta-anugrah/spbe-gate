@@ -118,6 +118,8 @@ class AnprService:
                 async for snap in states:
                     key = normalize(snap.vehicle.plate) if snap.vehicle is not None else None
                     self._tagged[lane.id] = key.key if key is not None else ""
+                    if snap.state == "IDLE" and seen is not None and lane.id in self._kept:
+                        self._kept[lane.id].clear()  # the truck that just passed
                     if snap.state != "IDENTIFYING" or snap.attempt_id != seen:
                         if reading is not None:  # the pass moved on: its plate is no use now
                             reading.cancel()
@@ -180,10 +182,10 @@ class AnprService:
     async def _read_local(self, lane: LaneConfig, before: Sequence[Image] = ()) -> PlateRead:
         """Reads one frame a try, again and again, until a plate shows up. One frame, not
         anpr.vote_frames: five took longer than identify_s on the Celeron, so no vote ever ended;
-        the tag check (PLATE_RFID_MISMATCH) still catches a misread. A frame of `before` and a
-        live one take turns."""
+        the tag check (PLATE_RFID_MISMATCH) still catches a misread. A live frame and one
+        of `before` take turns, the live one first: it may contradict the tag."""
         cfg = self.cfg.anpr.model_copy(update={"vote_frames": 1})
-        failed, kept, turn = False, list(before), True
+        failed, kept, turn = False, list(before), False  # a live frame first
         while True:
             old = kept.pop(0) if kept and turn else None
             turn = not turn
@@ -218,7 +220,10 @@ class AnprService:
         The lane shows "pending" until the series ends, answered, failed or cancelled."""
         self.bus.publish(lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=True))
         task = asyncio.create_task(
-            _first(self._claude_tries(lane, reader), self._claude_before(lane, reader, before))
+            _first(
+                self._claude_tries(lane, reader, live := asyncio.Event()),
+                self._claude_before(lane, reader, before, live),
+            )
         )
         task.add_done_callback(
             lambda _t: self.bus.publish(
@@ -228,11 +233,13 @@ class AnprService:
         return task
 
     async def _claude_tries(
-        self, lane: LaneConfig, reader: PlateFallback
+        self, lane: LaneConfig, reader: PlateFallback, tried: asyncio.Event
     ) -> tuple[Plate, str] | None:
+        """`tried` is set once the first live frame was read, whatever came of it."""
         cfg = self.cfg.anpr.claude
         for n in range(1, cfg.max_tries + 1):
             if n > 1:
+                tried.set()
                 await asyncio.sleep(cfg.retry_gap_s)
             try:  # a missing frame or a failed call counts as a try
                 frames = await self._source(lane).frames(1, 0)
@@ -249,11 +256,17 @@ class AnprService:
                      got[0].display if got else "no plate")  # fmt: skip
             if got is not None:
                 return got
+        tried.set()
         return None
 
     async def _claude_before(
-        self, lane: LaneConfig, reader: PlateFallback, before: Sequence[Image]
+        self,
+        lane: LaneConfig,
+        reader: PlateFallback,
+        before: Sequence[Image],
+        live_tried: asyncio.Event,
     ) -> tuple[Plate, str] | None:
+        await live_tried.wait()  # a live plate that is not the tag's must win
         for img in before[: self.cfg.anpr.claude.max_tries]:
             try:
                 got = await reader.read(img)

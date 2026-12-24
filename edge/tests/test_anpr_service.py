@@ -563,6 +563,30 @@ async def test_a_live_frame_still_contradicts_the_tag(monkeypatch: pytest.Monkey
     assert got == ["D 8401 LC"]
 
 
+async def test_a_live_plate_wins_over_a_kept_frame_of_the_tags_truck(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tag moved to the truck behind its own: the kept frame of the first truck must not pass
+    the second one."""
+    plates = {3: "D 8265 FE", 9: "D 8401 LC"}
+    got, _ = await _drive_up(monkeypatch, plates, tag="D 8265 FE")
+    assert got == ["D 8401 LC"]
+
+
+async def test_the_kept_frames_go_when_the_truck_has_passed() -> None:
+    bus = Bus()
+    service = _service(LateDetector(), bus, _still_camera())
+    task = asyncio.create_task(service.run())
+    await asyncio.sleep(0.05)
+    bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
+    await asyncio.sleep(0.02)
+    service._kept["IN-1"].append(np.zeros((2, 2, 3), np.uint8))
+    bus.publish("IN-1", STATE, lane("IDLE", None))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    assert not service._kept["IN-1"]
+
+
 async def test_the_local_read_takes_a_kept_frame_too() -> None:
     service = AnprService(
         CFG, FakeDetector([BOX]), FakeOcr([("D 8401 LC", 0.95), ("B 9123 KXA", 0.95)]),

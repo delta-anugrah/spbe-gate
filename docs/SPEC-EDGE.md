@@ -702,11 +702,11 @@ class PlateOcr(Protocol):
 - Gambar sebelum tag (`AnprService._keep_frames`, Abel 2026-12-24): plat truk paling jelas saat truk mendekat, sering
   2-3 s sebelum tag terbaca (rekaman pc-spbe-01 2026-12-23), sedangkan baca plat baru mulai di IDENTIFYING. Jadi stream
   RTSP tiap kamera plat disimpan 1 frame per detik (`KEPT_EVERY_S`), `KEPT_FRAMES` (6) terakhir, hanya di RAM. Saat
-  attempt mulai, frame itu ikut dibaca dari yang terbaru: baca lokal bergantian dengan frame baru, Claude sampai
-  `max_tries` frame lama di samping percobaan biasanya (jadi paling banyak 2 x `max_tries` panggilan per attempt). Truk
+  attempt mulai, frame itu ikut dibaca dari yang terbaru, selalu sesudah satu frame baru (yang bisa membantah tag): baca
+  lokal bergantian, Claude sampai `max_tries` frame lama di samping percobaan biasanya (jadi paling banyak 2 x `max_tries` panggilan per attempt). Truk
   beriringan hanya berjarak ~8 s, jadi frame lama bisa berisi truk sebelumnya: bacaannya hanya dihitung bila sama dengan
   plat kendaraan milik tag, dan tidak pernah menimbulkan `PLATE_RFID_MISMATCH`; yang bisa menahan karena beda hanya frame
-  sesudah tag. "Baca plat lagi" tidak memakai frame lama.
+  sesudah tag. Simpanan dikosongkan saat lajur kembali IDLE. "Baca plat lagi" tidak memakai frame lama.
 - Cadangan Claude (`edge/spbe_edge/vision/anpr/claude.py`, `ClaudePlateReader`, dibuat `build_claude_reader`,
   field `fallback` di `AnprService`; pilot saja, Abel 2026-12-21; mati bawaan, `anpr: claude: enabled`): ANPR
   lokal kadang tidak pernah membaca plat walau gambarnya jelas, atau terlalu lambat di Celeron. Begitu attempt
