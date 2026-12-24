@@ -81,7 +81,7 @@ Kerjakan berurutan di branch `dev` (`main` diperbarui dari `dev`). Centang `[x]`
 - [x] io_usb.py (papan relay USB HID 16c0:05df lewat hidraw, hanya palang, tanpa loop) + test tanpa papan; udev rule di install.sh
 - [x] io_esp32.py (papan relay ESP32 lewat WiFi, HTTP POST /cmd form, hanya palang, tanpa loop) + test HTTP palsu
 - [ ] chainway_ur4.py: adapter + TODO protokol; fake socket test. **Berhenti dan tanya** jika SDK/protokol belum ada di vendor/chainway/.
-- [x] /api/health menampilkan status per device (IO module selain sim, kamera wajah, reader RFID `rfid` dan kamera plat `anpr`)
+- [x] /api/v1/health menampilkan status per device (IO module selain sim, kamera wajah, reader RFID `rfid` dan kamera plat `anpr`)
       **DoD**: edge bisa start dengan campuran driver real (kamera RTSP lokal) + sim.
 
 ## M8 — Sync edge

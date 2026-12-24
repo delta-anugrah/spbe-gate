@@ -180,6 +180,10 @@ class RfidIn(BaseModel):
     epc: str
 
 
+class PickIn(BaseModel):
+    vehicle_id: uuid.UUID  # one of the snapshot's tag_choices
+
+
 class PlateIn(BaseModel):
     plate: str
 
@@ -292,6 +296,18 @@ async def plate(
     return await _answer(lane, lane.plate(p, typed=True, staff_id=x_staff_id))
 
 
+@router.post("/{lane_id}/pick-vehicle")
+async def pick_vehicle(
+    lane_id: str,
+    body: PickIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID, Header()],  # the web proxy sets it from the session
+) -> LaneSnapshot:
+    """HOLD TAG_CHOICE: which of the trucks read stands at the gate, by whom the web proxy says."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.pick(body.vehicle_id, x_staff_id))
+
+
 @router.post("/{lane_id}/plate-photo")
 async def plate_photo(
     lane_id: str, svc: Svc, photo: Annotated[UploadFile, File()]
@@ -363,7 +379,7 @@ async def checklist(lane_id: str, body: ChecklistIn, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, done)
 
 
-@router.post("/{lane_id}/apd")
+@router.post("/{lane_id}/ppe")
 async def apd(lane_id: str, svc: Svc) -> LaneSnapshot:
     """The gate keeper ticked the APD box at the checklist: "APD lengkap" is heard at once, before
     the checklist is saved; anywhere else it changes nothing."""

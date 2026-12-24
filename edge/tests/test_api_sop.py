@@ -36,7 +36,7 @@ async def staff(gate: Gate, code: str, role: str) -> uuid.UUID:
 
 async def decide(gate: Gate, who: uuid.UUID, lane: str = "IN-1") -> int:
     r = await gate.http.post(
-        f"/api/lanes/{lane}/override",
+        f"/api/v1/lanes/{lane}/override",
         json={"action": "allow", "reason": "plat beda, sudah dicek manager"},
         headers={"x-staff-id": str(who)},
     )
@@ -57,7 +57,7 @@ async def test_the_gate_keeper_answers_a_hold_and_its_decision_is_kept(gate: Gat
     assert (held["hold"], held["manager_hold"], held["sop"]) == ("PLATE_RFID_MISMATCH", True, True)
     assert held["checklist"][0]["mark"] == "fail"
     assert (refused, allowed) == (403, 200)
-    lane = (await gate.http.get("/api/lanes/IN-1")).json()
+    lane = (await gate.http.get("/api/v1/lanes/IN-1")).json()
     assert lane["checklist"][0] == {"key": "identity", "mark": "override", "by": "GK-102 Nama"}
     async with gate.db() as s:
         row = await s.scalar(select(m.Nonconformity))
@@ -113,8 +113,8 @@ async def test_an_owner_vehicle_comes_in_on_its_sticker_and_the_barrier_is_logge
         )
     assert visit is not None and visit.flow == "OWNER"
     assert moves == [{"action": "open", "basis": "AUTO"}, {"action": "close", "basis": "AUTO"}]
-    preview = await gate.http.get(f"/api/receipts/{visit.id}")
-    printed = await gate.http.post(f"/api/receipts/{visit.id}/print")  # no USB printer here
+    preview = await gate.http.get(f"/api/v1/receipts/{visit.id}")
+    printed = await gate.http.post(f"/api/v1/receipts/{visit.id}/print")  # no USB printer here
     assert preview.status_code == 200 and "Plat       : D 1 SPB" in preview.json()["lines"]
     assert (printed.status_code, printed.json()["detail"]) == (503, {"reason": "NO_PRINTER"})
 

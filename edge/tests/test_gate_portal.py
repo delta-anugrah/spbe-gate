@@ -3,6 +3,7 @@ loop starts no pass, one truck at a time, and a tag that just passed rests for T
 OUT antenna does not take the truck that just went in (orchestrator/controller.py)."""
 
 import logging
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -16,7 +17,7 @@ from spbe_edge.orchestrator.lane_in import State
 from spbe_edge.topics import LoopState
 
 OUTSIDE = "E28011700000020A1B2C3D01"  # seeded, no open visit: its direction is IN
-UNKNOWN = "E2801170000000000000FFFF"  # no vehicle: no direction from data
+UNKNOWN = "E2801170000000000000FFFF"  # no vehicle: another company's sticker
 
 
 def gate(db: async_sessionmaker[AsyncSession]) -> tuple[LaneController, LaneController, FakeClock]:
@@ -71,29 +72,31 @@ async def test_a_tag_that_just_passed_rests_on_every_lane_of_the_portal(
     db: async_sessionmaker[AsyncSession],
 ) -> None:
     lane_in, lane_out, clock = gate(db)
-    await lane_in.rfid(UNKNOWN)
+    await lane_in.rfid(OUTSIDE)
+    lane_in.machine.vehicle = lane_in.machine.rfid_vehicle
     lane_in.machine.state = State.PASSING  # the barrier opened for it
     await lane_in.leave()  # through: the loop clear
 
     await clock.advance((TAG_REST - timedelta(seconds=1)).total_seconds())
-    await lane_out.rfid(UNKNOWN)  # still in view of the OUT antenna
-    await lane_in.rfid(UNKNOWN)
-    resting = (lane_in.machine.state, lane_out.machine.state)
+    [vehicle] = lane_in._passed
+    out_rests = lane_out._resting(OUTSIDE, uuid.UUID(vehicle))  # in view of the OUT antenna
+    await lane_in.rfid(OUTSIDE)
+    resting = lane_in.machine.state
     await clock.advance(1)
-    await lane_out.rfid(UNKNOWN)
+    await lane_in.rfid(OUTSIDE)
 
-    assert resting == (State.IDLE, State.IDLE)
-    assert lane_out.machine.state is State.IDENTIFYING
+    assert out_rests and resting is State.IDLE
+    assert lane_in.machine.state is State.IDENTIFYING
 
 
 async def test_a_truck_that_backs_out_may_come_again_at_once(
     db: async_sessionmaker[AsyncSession],
 ) -> None:
     lane_in, _, _ = gate(db)
-    await lane_in.rfid(UNKNOWN)
+    await lane_in.rfid(OUTSIDE)
     await lane_in.leave()  # never opened: backed out
 
-    await lane_in.rfid(UNKNOWN)
+    await lane_in.rfid(OUTSIDE)
 
     assert lane_in.machine.state is State.IDENTIFYING
 
@@ -135,12 +138,14 @@ async def test_out_takes_a_truck_never_seen_coming_in_only_once_started_by_hand(
 ) -> None:
     """Developer > Gate Keluar Saja: the tablet's arrive starts lane OUT, and the tag of a truck
     with no open visit (dropped alone) then holds it at NO_OPEN_VISIT, to allow with a reason."""
-    _, lane_out, _ = gate(db)
+    _, lane_out, clock = gate(db)
     await lane_out.rfid(OUTSIDE)
     alone = lane_out.machine.state
 
     await lane_out.arrive()
     await lane_out.rfid(OUTSIDE)
+    await clock.advance(CFG.timeouts.tag_settle_s)
+    await lane_out.tick()
 
     assert alone is State.IDLE
     assert (lane_out.machine.state, lane_out.machine.hold) == (State.HOLD, "NO_OPEN_VISIT")

@@ -73,6 +73,13 @@ async function token(): Promise<string> {
   return value.trim();
 }
 
+// the agent's names until 1.5.x: asked when it answers 404 to the new one
+const OLD_PATHS: Readonly<Record<string, string>> = {
+  "/documents/lookup": "/dokumen/cek",
+  "/documents/sync": "/dokumen/tarik",
+  "/rfid-tags": "/master/daftar_tag",
+};
+
 /** The agent's answer, or AGEN_DOWN: unreachable, too slow or not JSON are all the same to the person at the screen. */
 async function ask(
   path: string,
@@ -91,6 +98,8 @@ async function ask(
       signal: AbortSignal.timeout(timeoutMs),
       redirect: "manual",
     });
+    const old = OLD_PATHS[path];
+    if (res.status === HTTP.NOT_FOUND && old) return await ask(old, init, timeoutMs);
     return { status: res.status, json: await res.json().catch(() => undefined) }; // a 401 or 429 may have no body
   } catch {
     throw down();
@@ -134,7 +143,7 @@ export async function cekDokumen(
 ): Promise<CekDokumen> {
   try {
     const { status, json } = await ask(
-      "/dokumen/cek",
+      "/documents/lookup",
       { method: "POST", body: { type, number } },
       timeoutMs,
     );
@@ -199,7 +208,7 @@ export async function agenDaftarTag(
   body: TagBody,
   timeoutMs: number = TAG_TIMEOUT_MS,
 ): Promise<DaftarTag> {
-  const { status, json } = await ask("/master/daftar_tag", { method: "POST", body }, timeoutMs);
+  const { status, json } = await ask("/rfid-tags", { method: "POST", body }, timeoutMs);
   if (status !== HTTP.OK) throw down();
   return expectShape(daftarTagIn, json);
 }
@@ -214,7 +223,7 @@ export type Pulled = z.output<typeof pulledIn>;
 
 /** The sidebar's "Tarik data": the agent pulls SPA/LO and the masters from the cloud now; `done` false while that round still runs. Its 409/429 text goes to the person. */
 export async function agenTarikDokumen(timeoutMs: number = PULL_TIMEOUT_MS): Promise<Pulled> {
-  const { status, json } = await ask("/dokumen/tarik", { method: "POST" }, timeoutMs);
+  const { status, json } = await ask("/documents/sync", { method: "POST" }, timeoutMs);
   if (status === HTTP.OK) return expectShape(pulledIn, json);
   if (status === HTTP.CONFLICT || status === HTTP.TOO_MANY) {
     throw new Problem(status, "PULL_REFUSED", { message: expectShape(refusal, json).message });

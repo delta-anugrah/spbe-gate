@@ -96,7 +96,7 @@ ESP32 = CFG.model_copy(
 async def client(cfg: Settings, bridge: Esp32Bridge) -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
     app.state.services = SimpleNamespace(cfg=cfg, io={}, esp32_bridge=bridge)
-    app.include_router(barrier.router, prefix="/api")
+    app.include_router(barrier.router, prefix="/api/v1")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
         yield c
 
@@ -118,23 +118,25 @@ async def test_api_opens_and_closes_the_bridge() -> None:
     bridge = Esp32Bridge("127.0.0.1", 0)
     headers = {"x-staff-id": str(uuid.uuid4())}
     async for http in client(cfg, bridge):
-        got = (await http.get("/api/io/esp32-access")).json()
+        got = (await http.get("/api/v1/io/esp32-access")).json()
         assert got["available"] is True and got["active"] is False
         assert got["target"] == f"127.0.0.1:{tport}"
-        got = (await http.post("/api/io/esp32-access", json={"on": True}, headers=headers)).json()
+        got = (
+            await http.post("/api/v1/io/esp32-access", json={"on": True}, headers=headers)
+        ).json()
         assert got["active"] is True and got["until"] and got["url"] == "http://127.0.0.1:0/"
         assert await _ask(_port(bridge)) == b"esp:hi"
-        got = (await http.post("/api/io/esp32-access", json={"on": False})).json()
+        got = (await http.post("/api/v1/io/esp32-access", json={"on": False})).json()
         assert got["active"] is False
-        assert (await http.post("/api/io/esp32-access", json={})).status_code == 422
+        assert (await http.post("/api/v1/io/esp32-access", json={})).status_code == 422
     target.close()
 
 
 async def test_api_refuses_without_an_esp32_or_a_hotspot() -> None:
     async for http in client(CFG, Esp32Bridge("127.0.0.1", 0)):
-        assert (await http.get("/api/io/esp32-access")).json()["available"] is False
-        r = await http.post("/api/io/esp32-access", json={"on": True})
+        assert (await http.get("/api/v1/io/esp32-access")).json()["available"] is False
+        r = await http.post("/api/v1/io/esp32-access", json={"on": True})
         assert r.status_code == 409 and r.json()["detail"]["reason"] == "NO_ESP32"
     async for http in client(ESP32, Esp32Bridge("192.0.2.1", 8037)):  # an address this host lacks
-        r = await http.post("/api/io/esp32-access", json={"on": True})
+        r = await http.post("/api/v1/io/esp32-access", json={"on": True})
         assert r.status_code == 502 and r.json()["detail"]["reason"] == "ESP32_ACCESS_FAILED"

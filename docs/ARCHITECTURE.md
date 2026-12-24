@@ -42,12 +42,12 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
    (`edge/spbe_edge/sync/inbox_dokumen.py`) tanpa membuat baris outbox. Master data MOR (perusahaan, kendaraan,
    awak, tag RFID) turun lewat `POST /v1/inbox/master` (`edge/spbe_edge/sync/inbox_master.py`, SPEC-SYNC-BPT).
    Agen menarik keduanya tiap 60 detik (2 detik selama `ada_lagi`) dan menyimpan cursornya sendiri; tombol
-   "Tarik data" di sidebar, di bawah lampu Cloud (`apps/web/src/components/pull-data.tsx`; `POST /api/documents/pull`
-   → agen-lokasi `POST /v1/agent/dokumen/tarik`) menarik dokumen dan master saat itu juga (agen menjawab
+   "Tarik data" di sidebar, di bawah lampu Cloud (`apps/web/src/components/pull-data.tsx`; `POST /api/v1/documents/pull`
+   → agen-lokasi `POST /v1/agent/documents/sync`) menarik dokumen dan master saat itu juga (agen menjawab
    `{done, master}`, pesannya menyebut keduanya), lalu lampu dibaca ulang; daftar Dokumen membaca ulang sendiri
    tiap 5 detik.
 6. ERP adapter (GR/GI): belum dibangun.
-7. Aktivasi PC: route web `/api/pc/*` memanggil agen-lokasi di loopback (`AGEN_URL`, default 127.0.0.1:8472, bearer dari `AGEN_TOKEN_FILE`), hanya Developer, bukan lewat edge.
+7. Aktivasi PC: route web `/api/v1/pc/*` memanggil agen-lokasi di loopback (`AGEN_URL`, default 127.0.0.1:8472, bearer dari `AGEN_TOKEN_FILE`), hanya Developer, bukan lewat edge.
 
 ## Fase
 

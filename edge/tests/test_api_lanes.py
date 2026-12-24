@@ -82,7 +82,7 @@ class Gate:
     async def post(
         self, path: str, body: dict[str, Any] | None = None, lane: str = "IN-1"
     ) -> dict[str, Any]:
-        r = await self.http.post(f"/api/lanes/{lane}/{path}", json=body or {})
+        r = await self.http.post(f"/api/v1/lanes/{lane}/{path}", json=body or {})
         assert r.status_code == 200, r.text
         out: dict[str, Any] = r.json()
         return out
@@ -92,7 +92,7 @@ class Gate:
         background, timeouts come due as the tablet polls."""
         deadline = time.monotonic() + WAIT_S
         while True:
-            lane: dict[str, Any] = (await self.http.get(f"/api/lanes/{lane_id}")).json()
+            lane: dict[str, Any] = (await self.http.get(f"/api/v1/lanes/{lane_id}")).json()
             if lane["state"] == state or time.monotonic() > deadline:
                 return lane
             await asyncio.sleep(0.05)
@@ -105,7 +105,7 @@ class Gate:
 
     async def type_number(self, kind: str, number: str, staff: uuid.UUID = STAFF) -> dict[str, Any]:
         r = await self.http.post(
-            "/api/lanes/IN-1/document",
+            "/api/v1/lanes/IN-1/document",
             json={"type": kind, "number": number},
             headers={"x-staff-id": str(staff)},
         )
@@ -144,7 +144,7 @@ async def enroll(gate: Gate, code: str) -> None:
         ("photos", (f"{i}.png", cv2.imencode(".png", img)[1].tobytes(), "image/png"))
         for i, img in enumerate(faces(3))
     ]
-    assert (await gate.http.post(f"/api/crews/{crew_id}/enroll", files=files)).status_code == 200
+    assert (await gate.http.post(f"/api/v1/crews/{crew_id}/enroll", files=files)).status_code == 200
 
 
 async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate: Gate) -> None:
@@ -196,10 +196,10 @@ async def test_a_skid_tank_with_its_spa_and_amt_gets_a_visit_and_a_logbook(gate:
     ]
     # the pass's evidence: the plate camera's frame and the matched face, small JPEGs
     for kind in ("plate", "face"):
-        r = await gate.http.get(f"/api/lanes/IN-1/photo/{attempt.id}/{kind}.jpg")
+        r = await gate.http.get(f"/api/v1/lanes/IN-1/photo/{attempt.id}/{kind}.jpg")
         assert (r.status_code, r.headers["content-type"]) == (200, "image/jpeg")
         assert r.content[:2] == b"\xff\xd8"
-    gone = await gate.http.get(f"/api/lanes/IN-1/photo/{uuid.uuid4()}/plate.jpg")
+    gone = await gate.http.get(f"/api/v1/lanes/IN-1/photo/{uuid.uuid4()}/plate.jpg")
     assert gone.status_code == 404
 
 
@@ -231,7 +231,7 @@ async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mo
     await gate.paper(TRUCK_TAG)
     lane = await gate.until("CHECKLIST")
     bare = {"apd_ok": True, "qty_ok": True}  # cylinders match the LO
-    silent = await gate.http.post("/api/lanes/IN-1/checklist", json={**bare, "notes": "  "})
+    silent = await gate.http.post("/api/v1/lanes/IN-1/checklist", json={**bare, "notes": "  "})
     await gate.post("checklist", {**bare, "notes": "sopir baru, belum rekam wajah"})
     await gate.post("leave")
 
@@ -257,7 +257,7 @@ async def test_an_unknown_tag_holds_until_the_gate_keeper_rejects_it(gate: Gate)
     await gate.post("rfid", {"epc": "E2800000DEADBEEF"})  # nobody's tag
     lane = await gate.until("HOLD")
     cannot = await gate.http.post(
-        "/api/lanes/IN-1/override", json={"action": "allow", "reason": "sopir bilang baru"}
+        "/api/v1/lanes/IN-1/override", json={"action": "allow", "reason": "sopir bilang baru"}
     )
     rejected = await gate.post("override", {"action": "reject", "reason": "tidak terdaftar"})
     await gate.post("leave")
@@ -293,7 +293,7 @@ async def test_override_records_the_gate_keeper(gate: Gate) -> None:
     await _hold(gate)
 
     r = await gate.http.post(
-        "/api/lanes/IN-1/override",
+        "/api/v1/lanes/IN-1/override",
         json={"action": "reject", "reason": "tidak terdaftar"},
         headers={"x-staff-id": str(user.id)},
     )
@@ -311,7 +311,7 @@ async def test_override_unknown_staff_stays_empty(gate: Gate) -> None:
     await _hold(gate)
 
     r = await gate.http.post(
-        "/api/lanes/IN-1/override",
+        "/api/v1/lanes/IN-1/override",
         json={"action": "reject", "reason": "tidak terdaftar"},
         headers={"x-staff-id": str(uuid.uuid4())},
     )
@@ -326,7 +326,7 @@ async def test_override_reason_refuses_unsafe_text(gate: Gate) -> None:
     await _hold(gate)
 
     r = await gate.http.post(
-        "/api/lanes/IN-1/override",
+        "/api/v1/lanes/IN-1/override",
         json={"action": "reject", "reason": "Plat tidak <terbaca> sama"},
     )
 
@@ -353,16 +353,16 @@ async def test_a_failed_checklist_keeps_the_gate_shut(gate: Gate) -> None:
 
 
 async def test_the_lane_refuses_what_does_not_fit_its_state(gate: Gate) -> None:
-    lanes = (await gate.http.get("/api/lanes")).json()
+    lanes = (await gate.http.get("/api/v1/lanes")).json()
     short = await gate.http.post(
-        "/api/lanes/IN-1/override", json={"action": "reject", "reason": "x"}
+        "/api/v1/lanes/IN-1/override", json={"action": "reject", "reason": "x"}
     )
     idle = await gate.http.post(
-        "/api/lanes/IN-1/override", json={"action": "reject", "reason": "ok"}
+        "/api/v1/lanes/IN-1/override", json={"action": "reject", "reason": "ok"}
     )
-    checklist = await gate.http.post("/api/lanes/IN-1/checklist", json={"apd_ok": True})
-    unknown = await gate.http.get("/api/lanes/XX-9")
-    no_preview = await gate.http.get("/api/lanes/XX-9/plate.mjpg")
+    checklist = await gate.http.post("/api/v1/lanes/IN-1/checklist", json={"apd_ok": True})
+    unknown = await gate.http.get("/api/v1/lanes/XX-9")
+    no_preview = await gate.http.get("/api/v1/lanes/XX-9/plate.mjpg")
 
     assert [(lane["id"], lane["direction"]) for lane in lanes] == [("IN-1", "IN"), ("OUT-1", "OUT")]
     assert short.status_code == 422  # an override says why, in at least 2 characters
@@ -380,7 +380,7 @@ async def test_the_document_route_refuses_bad_input_and_a_lane_not_waiting_for_i
 ) -> None:
     async def send(body: dict[str, Any]) -> tuple[int, Any]:
         r = await gate.http.post(
-            "/api/lanes/IN-1/document", json=body, headers={"x-staff-id": str(STAFF)}
+            "/api/v1/lanes/IN-1/document", json=body, headers={"x-staff-id": str(STAFF)}
         )
         return r.status_code, r.json()["detail"]["reason"]
 
@@ -393,7 +393,7 @@ async def test_the_document_route_refuses_bad_input_and_a_lane_not_waiting_for_i
     assert idle == (409, "NOT_AT_DOC_CHECK")
     assert await send({"type": "DO", "number": "SPA-2026-000123"}) == (400, "BAD_TYPE")
     assert await send({"type": "SPA", "number": "X" * 51}) == (400, "BAD_NUMBER")
-    still = (await gate.http.get("/api/lanes/IN-1")).json()
+    still = (await gate.http.get("/api/v1/lanes/IN-1")).json()
     assert still["state"] == "DOC_CHECK"  # the refusals changed nothing
 
 
@@ -409,7 +409,7 @@ async def test_a_blank_number_goes_on_without_a_document_silently(gate: Gate) ->
     await gate.until("DOC_CHECK")
     lane = await gate.type_number("SPA", "  ", staff=user.id)  # "Lanjut tanpa dokumen"
     await gate.until("CHECKLIST")
-    checklist = (await gate.http.get("/api/lanes/IN-1")).json()["checklist"]
+    checklist = (await gate.http.get("/api/v1/lanes/IN-1")).json()["checklist"]
     await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
     await gate.post("leave")
 
@@ -480,7 +480,7 @@ async def test_a_typo_holds_and_the_right_number_typed_again_goes_on(gate: Gate)
     await gate.post("rfid", {"epc": SKID_TAG})
     await gate.post("plate", {"plate": "B 9123 KXA"})
     typo = await gate.paper(SKID_TAG, "SPA-2026-00123")
-    nothing = await gate.http.post("/api/lanes/IN-1/document")  # no body, no staff
+    nothing = await gate.http.post("/api/v1/lanes/IN-1/document")  # no body, no staff
     again = await gate.type_number("SPA", "SPA-2026-000123")
     lane = await gate.until("CHECKLIST")
     await gate.post("checklist", {"apd_ok": True, "seal_ok": True, "notes": NOTE})
@@ -609,7 +609,7 @@ async def test_a_tag_of_a_truck_still_inside_shows_it_and_a_cancel_lets_it_in_ag
 ) -> None:
     user = await _gate_keeper(gate)
     visit_id = await through_in(gate, TRUCK_TAG, "D 8123 ABC", {"qty_ok": True})
-    url, vid = "/api/lanes/IN-1/cancel-visit", str(visit_id)
+    url, vid = "/api/v1/lanes/IN-1/cancel-visit", str(visit_id)
     refused = await gate.http.post(url, json={"visit_id": vid, "reason": "uji ulang tag"})
 
     shown = await gate.post("rfid", {"epc": TRUCK_TAG})  # its visit is open: no pass starts
@@ -770,7 +770,7 @@ async def test_an_agent_truck_short_of_its_lo_leaves_only_when_allowed(gate: Gat
         ),
     )
     await gate.post("recheck", lane="OUT-1")
-    no_count = await gate.http.post("/api/lanes/OUT-1/exit-qty", json={})
+    no_count = await gate.http.post("/api/v1/lanes/OUT-1/exit-qty", json={})
     short = await gate.post("exit-qty", {"qty": 550}, lane="OUT-1")
     allowed = await gate.post(
         "override", {"action": "allow", "reason": "10 tabung bocor ditahan"}, lane="OUT-1"
@@ -856,10 +856,11 @@ async def test_a_truck_photo_reads_the_plate_like_the_camera_would(photo_gate: G
     await g.post("rfid", {"epc": SKID_TAG})
 
     r = await g.http.post(
-        "/api/lanes/IN-1/plate-photo", files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")}
+        "/api/v1/lanes/IN-1/plate-photo",
+        files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")},
     )
     junk = await g.http.post(
-        "/api/lanes/IN-1/plate-photo", files={"photo": ("x.jpg", b"not a picture", "image/jpeg")}
+        "/api/v1/lanes/IN-1/plate-photo", files={"photo": ("x.jpg", b"not a picture", "image/jpeg")}
     )
 
     assert r.status_code == 200, r.text
@@ -874,7 +875,8 @@ async def test_a_photo_needs_the_plate_models(gate: Gate) -> None:
     await gate.post("arrive")
 
     r = await gate.http.post(
-        "/api/lanes/IN-1/plate-photo", files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")}
+        "/api/v1/lanes/IN-1/plate-photo",
+        files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")},
     )
 
     assert (r.status_code, r.json()["detail"]["reason"]) == (503, "NO_ANPR_MODELS")
@@ -882,7 +884,8 @@ async def test_a_photo_needs_the_plate_models(gate: Gate) -> None:
 
 async def test_a_photo_on_an_idle_lane_brings_the_vehicle_to_the_gate(photo_gate: Gate) -> None:
     r = await photo_gate.http.post(
-        "/api/lanes/IN-1/plate-photo", files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")}
+        "/api/v1/lanes/IN-1/plate-photo",
+        files={"photo": ("truk.jpg", jpeg(textured()), "image/jpeg")},
     )
 
     assert r.status_code == 200, r.text
@@ -913,7 +916,7 @@ async def test_a_known_tag_with_no_plate_read_shows_its_plate_and_needs_no_rerea
     await photo_gate.post("rfid", {"epc": SKID_TAG})
     lane = await photo_gate.until("DOC_CHECK")  # the camera has no frame
 
-    r = await photo_gate.http.post("/api/lanes/IN-1/reread-plate")
+    r = await photo_gate.http.post("/api/v1/lanes/IN-1/reread-plate")
 
     assert (lane["plate"], lane["flags"], lane["plate_reread"]) == ("B 9123 KXA", [], False)
     assert _step_clips(lane) == ["rfid_valid", "plat_valid"]
@@ -922,11 +925,11 @@ async def test_a_known_tag_with_no_plate_read_shows_its_plate_and_needs_no_rerea
 
 async def test_reread_plate_reads_the_lanes_camera_on_an_identity_hold(photo_gate: Gate) -> None:
     g = photo_gate
-    idle = await g.http.post("/api/lanes/IN-1/reread-plate")
+    idle = await g.http.post("/api/v1/lanes/IN-1/reread-plate")
     lane = await _unknown(g)
     g.camera.play([textured()])  # the plate models read B 9123 KXA in it
 
-    r = await g.http.post("/api/lanes/IN-1/reread-plate")
+    r = await g.http.post("/api/v1/lanes/IN-1/reread-plate")
 
     assert (idle.status_code, idle.json()["detail"]["reason"]) == (409, "NOT_REREADING")
     assert (lane["hold"], lane["plate_reread"]) == ("VEHICLE_UNKNOWN", True)
@@ -937,8 +940,8 @@ async def test_reread_plate_reads_the_lanes_camera_on_an_identity_hold(photo_gat
 async def test_reread_plate_that_reads_nothing_says_so_again(photo_gate: Gate) -> None:
     await _unknown(photo_gate)  # the camera has no frame
 
-    r = await photo_gate.http.post("/api/lanes/IN-1/reread-plate")
-    lane = (await photo_gate.http.get("/api/lanes/IN-1")).json()
+    r = await photo_gate.http.post("/api/v1/lanes/IN-1/reread-plate")
+    lane = (await photo_gate.http.get("/api/v1/lanes/IN-1")).json()
 
     assert (r.status_code, r.json()["detail"]["reason"]) == (422, "NO_PLATE_READ")
     assert _step_clips(lane)[-1] == "plat_tidak_terbaca"
@@ -948,9 +951,9 @@ async def test_reread_plate_that_reads_nothing_says_so_again(photo_gate: Gate) -
 async def test_a_second_reread_while_one_runs_is_refused(photo_gate: Gate) -> None:
     await _unknown(photo_gate)  # the camera has no frame: the first read runs identify_s
 
-    first = asyncio.create_task(photo_gate.http.post("/api/lanes/IN-1/reread-plate"))
+    first = asyncio.create_task(photo_gate.http.post("/api/v1/lanes/IN-1/reread-plate"))
     await asyncio.sleep(0.2)
-    second = await photo_gate.http.post("/api/lanes/IN-1/reread-plate")
+    second = await photo_gate.http.post("/api/v1/lanes/IN-1/reread-plate")
 
     assert (second.status_code, second.json()["detail"]["reason"]) == (409, "REREAD_BUSY")
     assert (await first).json()["detail"]["reason"] == "NO_PLATE_READ"
@@ -959,7 +962,7 @@ async def test_a_second_reread_while_one_runs_is_refused(photo_gate: Gate) -> No
 async def test_reread_plate_needs_the_plate_models(gate: Gate) -> None:
     await _unknown(gate)
 
-    r = await gate.http.post("/api/lanes/IN-1/reread-plate")
+    r = await gate.http.post("/api/v1/lanes/IN-1/reread-plate")
 
     assert (r.status_code, r.json()["detail"]["reason"]) == (503, "NO_ANPR_MODELS")
 
@@ -981,7 +984,7 @@ async def test_retry_face_is_taken_from_a_flagged_checklist_not_a_clean_one(gate
     await gate.post("plate", {"plate": "B 9123 KXA"})
     await gate.paper(SKID_TAG)
     clean = await gate.until("CHECKLIST")
-    refused = await gate.http.post("/api/lanes/IN-1/retry-face")
+    refused = await gate.http.post("/api/v1/lanes/IN-1/retry-face")
 
     assert (flagged["flags"], flagged["face_rescan"]) == (["NO_ENROLLED_CREW"], True)
     assert (retried["state"], retried["flags"], retried["crew"]) == ("FACE_CHECK", [], None)
@@ -997,12 +1000,12 @@ async def test_an_idle_lane_shows_the_switches_as_they_are_now(
     """Before its first vehicle the lane held the rules' defaults, all checks on: the tablet drew
     Cek keluar on OUT-1 with the switch off (Abel 2026-12-08)."""
     monkeypatch.setattr(controller, "SWITCHES_EVERY", timedelta(0))
-    on = (await gate.http.get("/api/lanes/OUT-1")).json()
+    on = (await gate.http.get("/api/v1/lanes/OUT-1")).json()
     async with gate.db() as s, s.begin():
         row = await s.get(m.GateSetting, "exit_check")
         assert row is not None
         row.enabled = False
-    off = (await gate.http.get("/api/lanes/OUT-1")).json()
+    off = (await gate.http.get("/api/v1/lanes/OUT-1")).json()
 
     assert (on["state"], on["exit_check"], off["exit_check"]) == ("IDLE", True, False)
 

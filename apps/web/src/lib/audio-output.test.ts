@@ -37,6 +37,6 @@ describe("Tes suara", () => {
       ["both", 1, 1],
     ]);
     expect(played).toEqual(["/suara/rfid_valid.mp3@0.85"]); // the tablet's speed, pitch kept
-    expect(posted).toEqual([["/api/speaker/test", '{"clip":"rfid_valid"}']]);
+    expect(posted).toEqual([["/api/v1/speaker/test", '{"clip":"rfid_valid"}']]);
   });
 });

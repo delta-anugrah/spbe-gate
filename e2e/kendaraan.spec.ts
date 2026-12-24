@@ -49,11 +49,11 @@ test("a new vehicle goes straight on to its RFID tag, and Nanti saja leaves it w
   // the saves are the server's own tests; here the answers are fixed, so the flow is what is tested
   const saved: unknown[] = [];
   await page.route(
-    (url) => url.pathname === "/api/companies",
+    (url) => url.pathname === "/api/v1/companies",
     (route) => route.fulfill({ json: [COMPANY] }),
   );
   await page.route(
-    (url) => url.pathname === "/api/vehicles",
+    (url) => url.pathname === "/api/v1/vehicles",
     (route) => {
       if (route.request().method() !== "POST")
         return route.fulfill({ json: saved.length ? [VEHICLE] : [] });
@@ -62,7 +62,7 @@ test("a new vehicle goes straight on to its RFID tag, and Nanti saja leaves it w
     },
   );
   await page.route(
-    (url) => url.pathname === "/api/rfid/readers",
+    (url) => url.pathname === "/api/v1/rfid/readers",
     (route) => route.fulfill({ json: [] }),
   );
   const add = await openAdd(page, (await made.json()) as Account);
@@ -85,18 +85,18 @@ test("a tag is stored only once the cloud registered it, and older tags go to th
   const made = await request.post("/test-only/developer", { data: { clearRole: "KENDARAAN_UJI" } });
   expect(made.ok()).toBe(true);
   await page.route(
-    (url) => url.pathname === "/api/rfid/readers", // the edge's live reads: no edge here
+    (url) => url.pathname === "/api/v1/rfid/readers", // the edge's live reads: no edge here
     (route) => route.fulfill({ json: [] }),
   );
   await signIn(page, (await made.json()) as Account, "/kendaraan");
   const api = page.request; // signed in as that Developer
   const hex = randomBytes(8).toString("hex").toUpperCase();
-  const company = await api.post("/api/companies", {
+  const company = await api.post("/api/v1/companies", {
     data: { name: `PT Tag Uji ${hex}`, kind: "TRANSPORTER" },
   });
   const digits = String(randomInt(1000, 10_000));
   const letters = String.fromCharCode(65 + randomInt(26), 65 + randomInt(26), 65 + randomInt(26));
-  const vehicle = await api.post("/api/vehicles", {
+  const vehicle = await api.post("/api/v1/vehicles", {
     data: {
       plate: `B ${digits} ${letters}`,
       type: "SKID_TANK",
@@ -105,7 +105,8 @@ test("a tag is stored only once the cloud registered it, and older tags go to th
   });
   expect(vehicle.status()).toBe(201);
   const { id } = (await vehicle.json()) as { id: string };
-  const put = (epc: string) => api.put(`/api/vehicles/${id}/tag`, { data: { epc, side: "SOPIR" } });
+  const put = (epc: string) =>
+    api.put(`/api/v1/vehicles/${id}/tag`, { data: { epc, side: "SOPIR" } });
 
   expect((await put(`${TAG_OFFLINE}${hex}`)).status()).toBe(503);
   expect((await put(`${TAG_TAKEN}${hex}`)).status()).toBe(409);
@@ -130,14 +131,14 @@ test("no company of the fitting kind yet: one is made in a modal and the vehicle
   const C = TEXT.companies;
   const vehiclePosts: unknown[] = [];
   await page.route(
-    (url) => url.pathname === "/api/companies",
+    (url) => url.pathname === "/api/v1/companies",
     (route) =>
       route.request().method() === "POST"
         ? route.fulfill({ status: 201, json: COMPANY })
         : route.fulfill({ json: [] }),
   );
   await page.route(
-    (url) => url.pathname === "/api/vehicles",
+    (url) => url.pathname === "/api/v1/vehicles",
     (route) => {
       if (route.request().method() === "POST") vehiclePosts.push(route.request().postDataJSON());
       return route.fulfill({ json: [] });

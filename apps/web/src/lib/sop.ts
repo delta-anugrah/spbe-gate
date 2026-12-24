@@ -36,9 +36,9 @@ export const sop = {
   facility: () => call<{ ready: boolean }>("/sop/facility"),
   setFacility: (body: { ready: boolean }) =>
     call<{ ready: boolean }>("/sop/facility", send("POST", body)),
-  bast: (visit: string, body: BastInput) => call<void>(`${v(visit)}/bast`, send("POST", body)),
+  bast: (visit: string, body: BastInput) => call<void>(`${v(visit)}/handover`, send("POST", body)),
   verify: (visit: string) => call<void>(`${v(visit)}/verify`, { method: "POST" }),
-  gi: (visit: string) => call<GiResult>(`${v(visit)}/gi`, { method: "POST" }),
+  gi: (visit: string) => call<GiResult>(`${v(visit)}/goods-issue`, { method: "POST" }),
   refresh: (lane: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(lane)}/refresh`, { method: "POST" }),
   receipt: (visit: string) => call<{ lines: string[] }>(`/receipts/${encodeURIComponent(visit)}`),

@@ -248,11 +248,13 @@ its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
 - The edge user `spbegate` joins group `pembaruan` (agen-lokasi makes it) at every `pasang_layanan`, and `spbe-edge`
   may write `/var/lib/perta-pas/pembaruan-minta`; both take effect at the edge's next start (restart `spbe-edge` once
   after agen-lokasi made the group, or let the first update's swap do it).
-- The lane hold, before the swap: `POST http://127.0.0.1:8011/api/pemeliharaan` with
+- The lane hold, before the swap: `POST http://127.0.0.1:8011/api/v1/maintenance-hold` with
   `Authorization: Bearer <serah-token>` (`/etc/spbe-gate/serah-token`, the outbox token; 401 otherwise), body
   `{"aktif": true, "ttl": 1200}` (ttl 1-3600 s) or `{"aktif": false, "ttl": 0}`. Answer `{"aktif", "siap", "sampai",
 "lajur"}`: `siap` is true when held and every lane is IDLE. A lane at rest refuses a new `arrive` or `rfid` (503
-  `MAINTENANCE`, "Sedang pembaruan, tunggu sebentar"), a truck already inside finishes. The hold is kept in
+  `MAINTENANCE`, "Sedang pembaruan, tunggu sebentar"), a truck already in a lane finishes. "Update
+  sekarang" on the cloud adds `"kosongkan": true` (agen-lokasi 1.6.0): every pass whose barrier was not told to open
+  ends at once (Logbook reason `UPDATE`), and that truck starts again after the update. The hold is kept in
   `/var/lib/spbe-gate/pemeliharaan.json` (`SPBE_PEMBARUAN__HOLD_FILE`), so the edge restarted by the swap comes up
   still held until its TTL. `/api/health` adds `pemeliharaan` (the tablet's banner) and `versi` (the tablet reloads
   itself, when idle, once it changes).
@@ -260,7 +262,7 @@ its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
   (`/var/lib/perta-pas/pembaruan/status.json`, `SPBE_PEMBARUAN__STATUS_FILE`; its `pesan`, else the step or result,
   and `kode` `cadangan`, `galat`, `jeda`, `tujuan-berubah` in plain words) and **Cek pembaruan**, which writes `cek`
   (`{"waktu", "oleh"}`, atomically) into `/var/lib/perta-pas/pembaruan-minta` (`SPBE_PEMBARUAN__MINTA_DIR`); a second
-  press within 2 minutes is answered "sudah diminta". Edge API: `GET /api/pembaruan`, `POST /api/pembaruan/cek`
+  press within 2 minutes is answered "sudah diminta". Edge API: `GET /api/v1/updates`, `POST /api/v1/updates/checks`
   (DEVELOPER only, audited as `PEMBARUAN_CEK`).
 
 ### Release

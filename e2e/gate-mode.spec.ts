@@ -19,7 +19,7 @@ async function fakeLane(page: Page): Promise<void> {
   let lane = EMPTY_LANE;
   await fakeGate(page);
   await page.route(
-    (url) => url.pathname.startsWith("/api/lanes/"),
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
     (route) => {
       const { method, url } = { method: route.request().method(), url: route.request().url() };
       if (url.endsWith("/mode")) {

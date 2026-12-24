@@ -83,7 +83,7 @@ const SOP_LANE = {
 
 async function fakeEdge(page: Page, lane: object = LANE): Promise<void> {
   await page.route(
-    (url) => url.pathname === "/api/lanes",
+    (url) => url.pathname === "/api/v1/lanes",
     (route) =>
       route.fulfill({
         json: [
@@ -93,23 +93,26 @@ async function fakeEdge(page: Page, lane: object = LANE): Promise<void> {
       }),
   );
   await page.route(
-    (url) => url.pathname.startsWith("/api/lanes/"),
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
     (route) => route.fulfill({ json: lane }),
   );
   await page.route(
-    (url) => url.pathname === "/api/face/cameras",
+    (url) => url.pathname === "/api/v1/face/cameras",
     (route) => route.fulfill({ json: [] }),
   );
   // the edge's lists the other pages read: empty, no device or crew set up
   await page.route(
     (url) =>
-      ["/api/crews", "/api/rfid/readers", "/api/anpr/cameras", "/api/anpr/sources"].includes(
-        url.pathname,
-      ),
+      [
+        "/api/v1/crews",
+        "/api/v1/rfid/readers",
+        "/api/v1/anpr/cameras",
+        "/api/v1/anpr/sources",
+      ].includes(url.pathname),
     (route) => route.fulfill({ json: [] }),
   );
   await page.route(
-    (url) => url.pathname === "/api/logbook",
+    (url) => url.pathname === "/api/v1/logbook",
     (route) => route.fulfill({ json: { visits: [], attempts: [], presses: [] } }),
   );
 }
@@ -156,7 +159,7 @@ test("the SOP checklist shows each step and who did it by hand; the gate keeper 
   await fakeEdge(page, SOP_LANE);
   const sent: unknown[] = [];
   await page.route(
-    (url) => url.pathname === "/api/lanes/IN-1/override",
+    (url) => url.pathname === "/api/v1/lanes/IN-1/override",
     async (route) => {
       sent.push(route.request().postDataJSON());
       await route.fulfill({ json: SOP_LANE });

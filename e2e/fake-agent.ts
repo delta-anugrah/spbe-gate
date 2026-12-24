@@ -80,13 +80,13 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
 
 // the cloud's relays (POST), answered before `down`: that mode is aktivasi-pc's, and dokumen-gate runs beside it
 const RELAYS: Record<string, (req: IncomingMessage) => Answer | Promise<Answer>> = {
-  [`${AGENT}/dokumen/cek`]: () => [
+  [`${AGENT}/documents/lookup`]: () => [
     OK,
     { online: true, ada: false, di_spbe_ini: false, status: null, spbe_nama: null },
   ],
-  [`${AGENT}/dokumen/tarik`]: () => [OK, { done: true, master: "ok" }], // the sidebar's "Tarik data"
-  [`${AGENT}/master/daftar_tag`]: async (req) => daftarTag((await readJson(req)).epc),
-  [`${AGENT}/master/cari`]: () => [OK, { online: false }], // the web app does not look tags up yet
+  [`${AGENT}/documents/sync`]: () => [OK, { done: true, master: "ok" }], // the sidebar's "Tarik data"
+  [`${AGENT}/rfid-tags`]: async (req) => daftarTag((await readJson(req)).epc),
+  [`${AGENT}/master-data/lookup`]: () => [OK, { online: false }], // the web app does not look tags up yet
 };
 
 async function agentCall(req: IncomingMessage): Promise<Answer> {
@@ -128,7 +128,7 @@ function pcUpdate(): Answer {
 
 // Palang Darurat's portal: Gate 1 shared by IN-1 and OUT-1, a truck on its loop, so every Turun is refused
 const portal: { since: string | null } = { since: null };
-const EMERGENCY = /^\/api\/io\/barriers\/(IN|OUT)-1\/emergency$/;
+const EMERGENCY = /^\/api\/v1\/io\/barriers\/(IN|OUT)-1\/emergency$/;
 
 function barriers(): Answer {
   const lane = (id: string) => ({
@@ -170,8 +170,8 @@ async function emergency(req: IncomingMessage): Promise<Answer> {
 
 // Palang Darurat's routes: method, path, answer
 const IO: [string, RegExp, (req: IncomingMessage) => Answer | Promise<Answer>][] = [
-  ["GET", /^\/api\/io\/barriers$/, barriers],
-  ["GET", /^\/api\/io\/loops$/, loops],
+  ["GET", /^\/api\/v1\/io\/barriers$/, barriers],
+  ["GET", /^\/api\/v1\/io\/loops$/, loops],
   ["POST", EMERGENCY, emergency],
 ];
 
@@ -180,13 +180,13 @@ async function edgeCall(req: IncomingMessage): Promise<Answer> {
   const url = new URL(req.url ?? "/", AGEN_URL);
   const io = IO.find(([method, path]) => method === req.method && path.test(url.pathname));
   if (io) return io[2](req);
-  if (url.pathname === "/api/pembaruan" && req.method === "GET") return pcUpdate();
-  if (url.pathname === "/api/pembaruan/cek" && req.method === "POST") {
+  if (url.pathname === "/api/v1/updates" && req.method === "GET") return pcUpdate();
+  if (url.pathname === "/api/v1/updates/checks" && req.method === "POST") {
     const first = update.asked === null;
     update.asked ??= new Date().toISOString();
     return [OK, { diminta: first, sudah: !first }];
   }
-  if (url.pathname !== "/api/anpr/plate")
+  if (url.pathname !== "/api/v1/anpr/plate")
     return [BAD_GATEWAY, { detail: { reason: "PROCESS_DOWN" } }];
   const display = (url.searchParams.get("text") ?? "").trim().toUpperCase().replace(/\s+/g, " ");
   return [OK, { display, key: display.replaceAll(" ", "") }];
@@ -194,7 +194,7 @@ async function edgeCall(req: IncomingMessage): Promise<Answer> {
 
 async function answer(req: IncomingMessage): Promise<Answer> {
   if (req.url === "/ready") return [OK, {}];
-  if (req.url?.startsWith("/api/")) return edgeCall(req);
+  if (req.url?.startsWith("/api/v1/")) return edgeCall(req);
   if (req.url === "/test/mode" && req.method === "POST") {
     state.down = (await readJson(req)).mode === "down";
     state.active = false;

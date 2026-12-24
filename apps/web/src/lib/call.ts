@@ -1,4 +1,7 @@
-/** One call to this app's /api, and the refusal it can end in; lib/api.ts names every call. */
+/** One call to this app's API, and the refusal it can end in; lib/api.ts names every call. */
+
+/** The public address of an API route: the proxy serves /api/v1/x with the handler of /api/x (server/edge-path.ts). */
+export const API = "/api/v1";
 
 export class ApiError extends Error {
   constructor(
@@ -34,7 +37,7 @@ function failure(body: unknown, status: number): ApiError {
 }
 
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, init);
+  const res = await fetch(`${API}${path}`, init);
   // the session ran out or the staff was switched off: sign in again, then come back here
   if (res.status === HTTP_UNAUTHORIZED && path !== LOGIN)
     window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);

@@ -110,7 +110,7 @@ async def test_the_inbox_switches_itself_off() -> None:
 async def _client(io: dict[str, object], inbox: Esp32Inbox) -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
     app.state.services = SimpleNamespace(io=io, esp32_inbox=inbox)
-    app.include_router(esp32_traffic.router, prefix="/api")
+    app.include_router(esp32_traffic.router, prefix="/api/v1")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://e") as c:
         yield c
 
@@ -120,14 +120,14 @@ async def test_api_lists_the_traffic_and_switches_the_inbox() -> None:
     relay.traffic.sent("pulse 3 500", "0010", ok=True)
     inbox = Esp32Inbox("127.0.0.1", 0)
     async for http in _client({"relay-wifi": relay}, inbox):
-        got = (await http.get("/api/io/esp32-traffic")).json()
+        got = (await http.get("/api/v1/io/esp32-traffic")).json()
         assert got["available"] and not got["inbox_active"]
         assert got["entries"][0]["text"] == "pulse 3 500"
-        on = (await http.post("/api/io/esp32-traffic/inbox", json={"on": True})).json()
+        on = (await http.post("/api/v1/io/esp32-traffic/inbox", json={"on": True})).json()
         assert on["inbox_active"] and on["inbox_until"]
-        off = (await http.post("/api/io/esp32-traffic/inbox", json={"on": False})).json()
+        off = (await http.post("/api/v1/io/esp32-traffic/inbox", json={"on": False})).json()
         assert not off["inbox_active"]
     async for http in _client({}, Esp32Inbox("127.0.0.1", 0)):
-        assert (await http.get("/api/io/esp32-traffic")).json()["available"] is False
-        r = await http.post("/api/io/esp32-traffic/inbox", json={"on": True})
+        assert (await http.get("/api/v1/io/esp32-traffic")).json()["available"] is False
+        r = await http.post("/api/v1/io/esp32-traffic/inbox", json={"on": True})
         assert r.status_code == 409 and r.json()["detail"]["reason"] == "NO_ESP32"

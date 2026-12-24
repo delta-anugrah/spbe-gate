@@ -67,7 +67,7 @@ async def test_sources_are_lane_cameras_plus_test_videos(
     monkeypatch.setenv(anpr_api.TEST_VIDEOS_ENV, str(tmp_path))
 
     async with client(db, EXAMPLE, None) as http:
-        sources = (await http.get("/api/anpr/sources")).json()
+        sources = (await http.get("/api/v1/anpr/sources")).json()
 
     assert sources == [
         {"id": "lane:IN-1", "label": "Kamera IN-1", "video": False},
@@ -78,7 +78,7 @@ async def test_sources_are_lane_cameras_plus_test_videos(
 
 async def test_lanes_sharing_one_camera_are_one_source(db: Sessions) -> None:
     async with client(db, DEV, None) as http:
-        sources = (await http.get("/api/anpr/sources")).json()
+        sources = (await http.get("/api/v1/anpr/sources")).json()
 
     assert sources == [{"id": "lane:IN-1", "label": "Kamera IN-1, OUT-1", "video": True}]
 
@@ -105,28 +105,28 @@ async def test_a_test_video_can_be_played_and_paused_a_live_camera_cannot(db: Se
     svc = replace(services(db, DEV, None), cameras=CameraRegistry(lambda _cfg: video))
     source = {"source": "lane:IN-1"}
     async with client(db, DEV, None, svc) as http:
-        assert (await http.get("/api/anpr/playback", params=source)).json() == {"playing": False}
-        played = await http.put("/api/anpr/playback", json={**source, "playing": True})
+        assert (await http.get("/api/v1/anpr/playback", params=source)).json() == {"playing": False}
+        played = await http.put("/api/v1/anpr/playback", json={**source, "playing": True})
         assert played.json() == {"playing": True} and video.playing
-        paused = await http.put("/api/anpr/playback", json={**source, "playing": False})
+        paused = await http.put("/api/v1/anpr/playback", json={**source, "playing": False})
         assert paused.json() == {"playing": False} and not video.playing
 
     async with client(db, EXAMPLE, None) as http:  # its lanes have RTSP cameras
-        r = await http.put("/api/anpr/playback", json={**source, "playing": True})
+        r = await http.put("/api/v1/anpr/playback", json={**source, "playing": True})
 
     assert r.status_code == 409 and r.json()["detail"]["reason"] == "NOT_A_VIDEO"
 
 
 async def test_a_typed_plate_gets_the_form_the_anpr_reads(http: httpx.AsyncClient) -> None:
-    ok = await http.get("/api/anpr/plate", params={"text": "b9123kxa"})
-    bad = await http.get("/api/anpr/plate", params={"text": "bukan plat"})
+    ok = await http.get("/api/v1/anpr/plate", params={"text": "b9123kxa"})
+    bad = await http.get("/api/v1/anpr/plate", params={"text": "bukan plat"})
 
     assert ok.json() == {"display": "B 9123 KXA", "key": "B9123KXA"}
     assert (bad.status_code, bad.json()["detail"]["reason"]) == (422, "BAD_PLATE")
 
 
 async def test_read_votes_a_plate_and_finds_the_registered_vehicle(http: httpx.AsyncClient) -> None:
-    r = await http.post("/api/anpr/read", json={"source": "lane:IN-1"})
+    r = await http.post("/api/v1/anpr/read", json={"source": "lane:IN-1"})
 
     assert r.status_code == 200
     body = r.json()
@@ -145,14 +145,14 @@ async def test_read_votes_a_plate_and_finds_the_registered_vehicle(http: httpx.A
 
 async def test_unregistered_plate_has_no_vehicle(db: Sessions) -> None:
     async with client(db, EXAMPLE, (FakeDetector([BOX]), FakeOcr([("D 1234 XYZ", 0.95)]))) as http:
-        body = (await http.post("/api/anpr/read", json={"source": "lane:IN-1"})).json()
+        body = (await http.post("/api/v1/anpr/read", json={"source": "lane:IN-1"})).json()
 
     assert (body["plate"], body["vehicle"]) == ("D 1234 XYZ", None)
 
 
 async def test_no_plate_in_view_reads_as_empty(db: Sessions) -> None:
     async with client(db, EXAMPLE, (FakeDetector([]), FakeOcr([("B 1 A", 0.9)]))) as http:
-        body = (await http.post("/api/anpr/read", json={"source": "lane:IN-1"})).json()
+        body = (await http.post("/api/v1/anpr/read", json={"source": "lane:IN-1"})).json()
 
     assert (body["plate"], body["votes"], body["vehicle"]) == (None, 0, None)
 
@@ -160,10 +160,10 @@ async def test_no_plate_in_view_reads_as_empty(db: Sessions) -> None:
 @pytest.mark.parametrize("source", ["lane:XX-9", "video:../../secret.mp4", "rtsp://somewhere"])
 async def test_only_listed_sources_can_be_opened(http: httpx.AsyncClient, source: str) -> None:
     for r in (
-        await http.post("/api/anpr/read", json={"source": source}),
-        await http.get("/api/anpr/capture", params={"source": source}),
-        await http.get("/api/anpr/capture.jpg", params={"source": source}),
-        await http.get("/api/anpr/scan", params={"source": source}),
+        await http.post("/api/v1/anpr/read", json={"source": source}),
+        await http.get("/api/v1/anpr/capture", params={"source": source}),
+        await http.get("/api/v1/anpr/capture.jpg", params={"source": source}),
+        await http.get("/api/v1/anpr/scan", params={"source": source}),
     ):
         assert r.status_code == 404 and r.json()["detail"]["reason"] == "UNKNOWN_SOURCE"
 
@@ -174,15 +174,15 @@ async def test_capture_is_the_plate_the_live_preview_read_with_its_picture(db: S
     img = np.full((120, 160, 3), 7, np.uint8)
     source = {"source": "lane:IN-1"}
     async with client(db, EXAMPLE, None, svc) as http:
-        assert (await http.get("/api/anpr/capture", params=source)).json() is None
-        assert (await http.get("/api/anpr/capture.jpg", params=source)).status_code == 404
-        assert (await http.get("/api/anpr/scan", params=source)).json() is None
+        assert (await http.get("/api/v1/anpr/capture", params=source)).json() is None
+        assert (await http.get("/api/v1/anpr/capture.jpg", params=source)).status_code == 404
+        assert (await http.get("/api/v1/anpr/scan", params=source)).json() is None
         for _ in range(2):  # what the live preview does with every frame it analyses
             anpr_api._find_and_capture(img, "lane:IN-1", svc.plates, detector, ocr, EXAMPLE.anpr)
 
-        body = (await http.get("/api/anpr/capture", params=source)).json()
-        picture = await http.get("/api/anpr/capture.jpg", params=source)
-        scan = (await http.get("/api/anpr/scan", params=source)).json()
+        body = (await http.get("/api/v1/anpr/capture", params=source)).json()
+        picture = await http.get("/api/v1/anpr/capture.jpg", params=source)
+        scan = (await http.get("/api/v1/anpr/scan", params=source)).json()
 
     assert (scan["texts"], scan["plate"]) == (1, "B 9123 KXA")
     assert (body["plate"], body["key"], body["vehicle"]["type"]) == (
@@ -195,7 +195,7 @@ async def test_capture_is_the_plate_the_live_preview_read_with_its_picture(db: S
 
 async def test_without_ocr_models_anpr_is_unavailable(db: Sessions) -> None:
     async with client(db, EXAMPLE, None) as http:
-        r = await http.post("/api/anpr/read", json={"source": "lane:IN-1"})
+        r = await http.post("/api/v1/anpr/read", json={"source": "lane:IN-1"})
 
     assert r.status_code == 503 and r.json()["detail"]["reason"] == "NO_ANPR_MODELS"
 

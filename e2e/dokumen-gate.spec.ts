@@ -57,11 +57,11 @@ function laneAt(vehicle: { id: string; plate: string }): Lane {
 async function fakeLane(page: Page, start: Lane, made: () => string | null): Promise<void> {
   let lane = start;
   await page.route(
-    (url) => url.pathname === "/api/lanes",
+    (url) => url.pathname === "/api/v1/lanes",
     (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
   );
   await page.route(
-    (url) => url.pathname.startsWith("/api/lanes/"),
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
     (route) => {
       if (route.request().method() === "POST") {
         const { number } = route.request().postDataJSON() as { number: string };
@@ -75,11 +75,11 @@ async function fakeLane(page: Page, start: Lane, made: () => string | null): Pro
   await page.route(
     (url) =>
       [
-        "/api/face/cameras",
-        "/api/crews",
-        "/api/rfid/readers",
-        "/api/anpr/cameras",
-        "/api/anpr/sources",
+        "/api/v1/face/cameras",
+        "/api/v1/crews",
+        "/api/v1/rfid/readers",
+        "/api/v1/anpr/cameras",
+        "/api/v1/anpr/sources",
       ].includes(url.pathname),
     (route) => route.fulfill({ json: [] }),
   );
@@ -102,12 +102,12 @@ test("an unknown number makes a manual LO with a reason, the barrier opens, and 
   await signIn(page, (await made.json()) as Account, "/developer/setelan-gate");
   await docCheck(page, true); // Dokumen is gone, a Developer's too, while the check is off
 
-  const company = await page.request.post("/api/companies", {
+  const company = await page.request.post("/api/v1/companies", {
     data: { name: `PT Agen Uji ${letters(6)}`, kind: "AGENT" },
   });
   expect(company.ok()).toBe(true);
   const { code } = (await company.json()) as { code: string };
-  const truck = await page.request.post("/api/vehicles", {
+  const truck = await page.request.post("/api/v1/vehicles", {
     data: { plate: `B ${digits()} ${letters(3)}`, type: "AGENT_TRUCK", company_code: code },
   });
   expect(truck.ok()).toBe(true);

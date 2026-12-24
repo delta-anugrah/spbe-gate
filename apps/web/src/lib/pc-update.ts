@@ -1,4 +1,4 @@
-/** The "Pembaruan aplikasi" card's data: the updater's status as the edge reads it (GET /api/pembaruan, Developer only). */
+/** The "Pembaruan aplikasi" card's data: the updater's status as the edge reads it (GET /api/v1/updates, Developer only). */
 
 import { call } from "./call";
 
@@ -45,8 +45,8 @@ export type PcUpdate = {
 export type UpdateAsked = { diminta: boolean; sudah: boolean };
 
 export const pcUpdate = {
-  status: () => call<PcUpdate>("/pembaruan"),
-  check: () => call<UpdateAsked>("/pembaruan/cek", { method: "POST" }),
+  status: () => call<PcUpdate>("/updates"),
+  check: () => call<UpdateAsked>("/updates/checks", { method: "POST" }),
 };
 
 export const POLL_ACTIVE_MS = 3_000;

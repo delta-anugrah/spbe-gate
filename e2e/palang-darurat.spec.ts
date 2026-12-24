@@ -18,7 +18,7 @@ function fill(text: string, values: Record<string, string>): string {
 async function idleLane(page: Page): Promise<void> {
   await fakeGate(page);
   await page.route(
-    (url) => url.pathname.startsWith("/api/lanes/"),
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
     (route) => route.fulfill({ json: EMPTY_LANE }),
   );
 }

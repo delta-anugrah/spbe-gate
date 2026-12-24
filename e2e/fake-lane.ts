@@ -35,17 +35,17 @@ export const EMPTY_LANE = {
 /** The Gate page's other reads: one lane, IN-1, and no devices or crews. */
 export async function fakeGate(page: Page): Promise<void> {
   await page.route(
-    (url) => url.pathname === "/api/lanes",
+    (url) => url.pathname === "/api/v1/lanes",
     (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
   );
   await page.route(
     (url) =>
       [
-        "/api/face/cameras",
-        "/api/crews",
-        "/api/rfid/readers",
-        "/api/anpr/cameras",
-        "/api/anpr/sources",
+        "/api/v1/face/cameras",
+        "/api/v1/crews",
+        "/api/v1/rfid/readers",
+        "/api/v1/anpr/cameras",
+        "/api/v1/anpr/sources",
       ].includes(url.pathname),
     (route) => route.fulfill({ json: [] }),
   );

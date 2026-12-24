@@ -124,6 +124,7 @@ describe("faceShown and identifying", () => {
   it("takes a new tag or plate while identifying or held on the vehicle's identity", () => {
     expect(identifying({ state: "IDENTIFYING", hold: null })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "RFID_MISSING" })).toBe(true);
+    expect(identifying({ state: "HOLD", hold: "TAG_CHOICE" })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "DOC_NOT_FOUND" })).toBe(false);
   });
 });

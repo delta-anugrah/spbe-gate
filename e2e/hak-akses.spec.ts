@@ -162,19 +162,19 @@ test("the first gate keeper adds staff but never resets, switches off or re-role
   // no row menu: another's PIN, switch-off and role are a Developer's
   await expect(page.getByRole("button", { name: /^Aksi untuk / })).toHaveCount(0);
 
-  const staff = (await (await page.request.get("/api/staff")).json()) as {
+  const staff = (await (await page.request.get("/api/v1/staff")).json()) as {
     id: string;
     code: string;
   }[];
   const id = staff.find((s) => s.code === account.code)?.id;
   expect(id).toBeDefined();
   const refused = [
-    await page.request.put(`/api/staff/${id}/pin`, { data: { pin: "135790" } }),
-    await page.request.delete(`/api/staff/${id}`),
-    await page.request.put(`/api/staff/${id}/role`, { data: { role: "GATE_KEEPER" } }),
+    await page.request.put(`/api/v1/staff/${id}/pin`, { data: { pin: "135790" } }),
+    await page.request.delete(`/api/v1/staff/${id}`),
+    await page.request.put(`/api/v1/staff/${id}/role`, { data: { role: "GATE_KEEPER" } }),
   ];
   expect(refused.map((r) => r.status())).toEqual([403, 403, 403]);
-  const login = await request.post("/api/auth/login", { data: account });
+  const login = await request.post("/api/v1/auth/login", { data: account });
   expect(login.ok()).toBe(true); // its PIN unchanged, still in service
 });
 

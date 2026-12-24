@@ -523,11 +523,11 @@
     },
     "exit_plate_check": {
       "label": "Cek plat di gate keluar",
-      "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (langsung, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
+      "hint": "Gate keluar membaca plat juga dan harus cocok dengan tag RFID. Mati: gate keluar cukup RFID (sekitar 2,5 detik, tanpa menunggu plat); tanpa RFID kendaraan ditahan dulu, gate keeper ketik plat atau izinkan dengan alasan."
     },
     "plate_from_rfid": {
       "label": "Plat dari RFID (tag yang menentukan)",
-      "hint": "Di gate masuk, kalau tag RFID dikenal, tag langsung menentukan kendaraan dan semua data kunjungan diambil dari tag. Hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain tidak ketahuan."
+      "hint": "Di gate masuk, tag RFID yang terdaftar menentukan kendaraan (sekitar 2,5 detik) dan semua data kunjungan diambil dari tag. Beberapa truk terbaca sekaligus: plat atau gate keeper yang memilih. Selain itu hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain tidak ketahuan."
     },
     "tablet_register": {
       "label": "Daftar dari tablet",
@@ -680,6 +680,11 @@
     "VEHICLE_BLOCKED": "Kendaraan diblokir (lihat halaman Kendaraan)",
     "RFID_MISSING": "Tag RFID tidak terbaca, hanya plat",
     "PLATE_RFID_MISMATCH": "Plat dan tag RFID milik kendaraan yang berbeda",
+    "TAG_CHOICE": "Beberapa truk terdaftar terbaca sekaligus dan plat tidak terbaca: pilih truk yang ada di gate",
+    "TAG_GONE": "Dibatalkan otomatis: tag truk tidak terbaca lagi 5 menit dan gate kosong",
+    "UPDATE": "Dibatalkan: aplikasi diperbarui dari cloud, truk mengulang setelah selesai",
+    "RESET": "Direset gate keeper",
+    "LOOP_CLEAR": "Kendaraan meninggalkan gate",
     "DOC_NOT_FOUND": "Nomor SPA/LO tidak ditemukan: periksa nomornya atau buat dokumen manual",
     "DOC_CONFLICT": "Bentrok: nomor ini juga terdaftar di SPBE lain, hubungi Pertamina",
     "DOC_CANCELLED": "Dokumen ini sudah dibatalkan",
@@ -820,6 +825,8 @@
     "NOT_IN_HOLD": "Lajur tidak sedang menunggu keputusan",
     "NOT_MANUAL": "Mulai scan hanya untuk lajur mode Manual",
     "SCAN_PORTAL_BUSY": "Lajur lain di palang ini masih dipakai truk. Tunggu truknya lewat, lalu tekan Mulai scan.",
+    "NOT_CHOOSING": "Lajur tidak sedang menunggu pilihan truk",
+    "NOT_A_CHOICE": "Truk ini tidak ada di daftar yang terbaca. Tunggu layar diperbarui, lalu pilih lagi.",
     "NOTHING_TO_ALLOW": "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
     "NOT_AT_CHECKLIST": "Lajur tidak sedang di checklist",
     "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
@@ -1351,7 +1358,9 @@
     "stepWithReason": "{state}: {reason}",
     "barrierOpen": "Palang dibuka",
     "barrierClose": "Palang ditutup",
+    "tailgate": "Kemungkinan {plate} ikut lewat di belakang truk ini",
     "allowed": "Diizinkan gate keeper ({hold}): {reason}",
+    "picked": "Truk {plate} dipilih {by} dari beberapa tag yang terbaca",
     "rejected": "Ditolak gate keeper ({hold}): {reason}",
     "col": {
       "time": "Jam",
@@ -1477,6 +1486,13 @@
     "stillInside": "Tag terbaca, tapi {plate} tercatat masih di dalam sejak {since} WIB, jadi tidak diproses. Kalau truk ini sudah keluar tanpa lewat gate keluar, batalkan kunjungan lamanya.",
     "portalBusyOut": "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat.",
     "portalBusyIn": "Jalur keluar masih dipakai, tunggu truk keluar selesai lewat.",
+    "tailgate": "Kemungkinan {plate} ikut lewat di belakang truk tadi. Cek truknya: kalau memang ikut lewat, catat manual.",
+    "unknownTag": "Tag tidak terdaftar terbaca ({epc}), diabaikan. Kalau ini tag truk kita, daftarkan dulu di Daftar RFID.",
+    "pickHint": "Cocokkan plat di badan truk, lalu pilih. Yang pertama = tag paling kuat.",
+    "pickChoice": "{plate} (sinyal {strength}%)",
+    "pickTitle": "Truk {plate} yang ada di gate?",
+    "pickMessage": "Pastikan plat di badan truk sama. Pilihan ini dicatat atas nama Anda.",
+    "pickConfirm": "Ya, truk ini",
     "cancelVisit": "Batalkan kunjungan",
     "cancelVisitTitle": "Batalkan kunjungan {plate}?",
     "cancelVisitMessage": "Kunjungan lama ditutup sebagai Dibatalkan dan alasannya dicatat di logbook. Dokumennya tetap terpakai: masuk lagi perlu SPA/LO baru.",
