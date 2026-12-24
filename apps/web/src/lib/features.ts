@@ -26,7 +26,7 @@ export const SWITCHED: Readonly<
   "daftar-baru": "tablet_register", // the cloud's switch (Daftar dari tablet), stored by the master pull
 };
 
-export const ALWAYS_PAGES: readonly string[] = ["/", "/akun"];
+export const ALWAYS_PAGES: readonly string[] = ["/", "/akun", "/belajar", "/belajar/latihan"];
 // the shell polls /api/health on every page for its status lights
 export const ALWAYS_API: readonly RegExp[] = [/^\/api\/auth\/(me|logout|pin)$/, /^\/api\/health$/];
 

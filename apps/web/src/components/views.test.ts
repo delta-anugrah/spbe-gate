@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FEATURES } from "../lib/features";
+import { GATE_WORK } from "../lib/learn/step";
 import { allowed, heldGrants } from "../server/access";
 import { GROUPS, mayOpen, VIEWS } from "./views";
 
@@ -30,6 +31,14 @@ describe("the sidebar's entries", () => {
   it("show a role only what its grants hold", () => {
     expect(ids({ role: "CUSTOM", grants: { logbook: "VIEW" } })).toEqual(["logbook"]);
     expect(ids({ role: "CUSTOM", grants: {} })).toEqual([]);
+  });
+
+  it("offer Belajar to whoever works a gate, the real one or the demo", () => {
+    const works = (grants: Who["grants"]) =>
+      mayOpen({ role: "CUSTOM", grants, disabled: [] }, GATE_WORK);
+    expect(works({ "gate-langsung": "EDIT" })).toBe(true);
+    expect(works({ gate: "VIEW" })).toBe(true);
+    expect(works({ logbook: "VIEW" })).toBe(false);
   });
 
   it("show a Developer everything, the Developer group included", () => {

@@ -1,5 +1,7 @@
 /** A camera's live MJPEG preview (the edge's api/stream.py) read with fetch, so the page sees the stream end: an <img> fires no event when an MJPEG stream ends or is cut, and froze on its last frame. */
 
+import { practicePlay, practising } from "./practice/switch";
+
 const RETRY_MS = 2000; // a stream that ended, failed or stalled asks again after this
 const STALL_MS = 10_000; // nothing received for this long: the connection is dead
 const HEADER_MAX = 1024; // a part's headers are ~70 bytes; more without an end is not this stream
@@ -63,6 +65,7 @@ export function play(
     stallMs = STALL_MS,
   }: { fetch?: Fetch; retryMs?: number; stallMs?: number } = {},
 ): () => void {
+  if (practising()) return practicePlay(src, show);
   let stopped = false;
   let ctl = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;

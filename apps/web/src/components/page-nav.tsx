@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 
 import type { Me } from "@/lib/api";
+import { GATE_WORK } from "@/lib/learn/step";
 
 import { type Group, GROUPS, mayOpen, type View, viewOff, VIEWS } from "./views";
 
@@ -23,6 +24,35 @@ function subscribeClosed(onChange: () => void): () => void {
 
 const closedSnapshot = (): string => localStorage.getItem(CLOSED_GROUPS_KEY) ?? "";
 
+/** Belajar, for whoever works a gate: its own link above the groups. */
+function LearnLink({
+  open,
+  folded,
+  onClose,
+}: {
+  open: boolean;
+  folded: boolean;
+  onClose: () => void;
+}) {
+  const t = useTranslations("learn");
+  return (
+    <div className="nav-links">
+      <Link
+        href="/belajar"
+        onClick={onClose}
+        aria-current={open ? "page" : undefined}
+        title={folded ? t("title") : undefined}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9l9-4 9 4-9 4-9-4z" />
+          <path d="M7 11v5c1.5 1.3 3 2 5 2s3.5-.7 5-2v-5M21 9v5" />
+        </svg>
+        <span className="nav-name">{t("title")}</span>
+      </Link>
+    </div>
+  );
+}
+
 /** The groups shut by hand; none while rendering on the server. */
 function useClosedGroups(): [Set<string>, (group: Group) => void] {
   const closed = new Set(
@@ -40,7 +70,7 @@ function useClosedGroups(): [Set<string>, (group: Group) => void] {
 
 interface NavGroupProps {
   group: Group;
-  view: View | "account";
+  view: View | "account" | "learn";
   folded: boolean;
   shut: boolean;
   onToggle: () => void;
@@ -104,7 +134,7 @@ export function PageNav({
   onClose,
   staff,
 }: {
-  view: View | "account";
+  view: View | "account" | "learn";
   folded: boolean;
   onClose: () => void;
   staff: Me | null;
@@ -114,6 +144,9 @@ export function PageNav({
   const current = VIEWS.find((v) => v.id === view)?.group;
   return (
     <nav className="sidebar-pages" aria-label={t("pages")}>
+      {staff !== null && mayOpen(staff, GATE_WORK) && (
+        <LearnLink open={view === "learn"} folded={folded} onClose={onClose} />
+      )}
       {staff !== null &&
         GROUPS.map((group) => (
           <NavGroup

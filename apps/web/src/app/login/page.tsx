@@ -7,6 +7,7 @@ import { FormPanel } from "@/components/form-panel";
 import { Notice, type NoticeText } from "@/components/notice";
 import { PinInput } from "@/components/pin-input";
 import { edge } from "@/lib/api";
+import { offered } from "@/lib/learn/progress";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
 
@@ -17,6 +18,13 @@ const HOME = "/mulai"; // the proxy sends it on to the gate the staff may open (
 function nextPage(): string {
   const next = new URLSearchParams(window.location.search).get("next") ?? "";
   return /^\/(?![/\\])/.test(next) ? next : HOME;
+}
+
+/** A gate keeper's first sign-in on this tablet opens Belajar once, in place of the start page; a page asked for still wins. */
+function firstPage(staff: { id: string; role: string }): string {
+  const next = nextPage();
+  if (next !== HOME || staff.role !== "GATE_KEEPER" || offered(localStorage, staff.id)) return next;
+  return "/belajar";
 }
 
 /** A field as the form holds it, not the state: Chrome's autofill shows a value before the page sees it. */
@@ -64,9 +72,9 @@ export default function LoginPage() {
   const [leaving, setLeaving] = useState(false); // signed in: the button stays off while the next page loads
   const signIn = (form: HTMLFormElement) =>
     submit(async () => {
-      await edge.login(field(form, "code"), field(form, "pin"));
+      const staff = await edge.login(field(form, "code"), field(form, "pin"));
       setLeaving(true);
-      window.location.assign(nextPage());
+      window.location.assign(firstPage(staff));
     });
   const busy = saving || leaving;
   return (
