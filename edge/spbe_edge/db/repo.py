@@ -28,6 +28,7 @@ from spbe_edge.db.models import (
     Vehicle,
     Visit,
 )
+from spbe_edge.vision.anpr.plate_rules import Plate, lookalike_keys
 
 
 @dataclass(frozen=True)
@@ -140,6 +141,13 @@ async def vehicle_by_plate_key(
 ) -> Vehicle | None:
     q = select(Vehicle).where(Vehicle.plate_key == plate_key, *_usable_vehicle(blocked))
     return await s.scalar(q)
+
+
+async def vehicle_by_lookalike_plate(s: AsyncSession, plate: Plate) -> Vehicle | None:
+    """The one vehicle, blocked or not, a misread of whose plate `plate` can be; two: nobody."""
+    q = select(Vehicle).where(Vehicle.plate_key.in_(lookalike_keys(plate)), *_usable_vehicle(True))
+    found = list(await s.scalars(q.limit(2)))
+    return found[0] if len(found) == 1 else None
 
 
 async def document_by_number(

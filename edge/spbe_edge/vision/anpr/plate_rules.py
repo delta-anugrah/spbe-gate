@@ -10,6 +10,7 @@ letter was missed and the 8 starts the number of 'N 8635 UH'."""
 
 import re
 from dataclasses import dataclass
+from itertools import product
 
 TO_DIGIT = str.maketrans("OILBSZG", "0118526")
 TO_LETTER = str.maketrans("018526", "OIBSZG")
@@ -67,6 +68,13 @@ def normalize(raw: str) -> Plate | None:
             if best is None or cost < best[0]:
                 best = (cost, Plate(r, n, s))
     return best[1] if best else None
+
+
+def lookalike_keys(plate: Plate) -> set[str]:
+    """The other plates the OCR can take this one for: in the narrow plate lettering a W in the
+    series reads as an H, 7 of 9 sharp stills on pc-spbe-01 (2026-12-24)."""
+    letters = ["HW" if c in "HW" else c for c in plate.suffix]
+    return {plate.region + plate.number + "".join(s) for s in product(*letters)} - {plate.key}
 
 
 def _changed(before: str, after: str) -> int:

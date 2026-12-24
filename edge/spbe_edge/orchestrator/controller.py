@@ -369,7 +369,17 @@ class LaneController:
         if typed:
             self._read_plate = None
         async with self.sessions() as s:
-            vehicle = self._ref(await repo.vehicle_by_plate_key(s, plate.key, blocked=True))
+            row = await repo.vehicle_by_plate_key(s, plate.key, blocked=True)
+            text = plate.display
+            if row is None and not typed:
+                row = await repo.vehicle_by_lookalike_plate(s, plate)
+                if row is not None:
+                    log.info("lane %s: plate read %s taken for %s", self.lane.id, text,
+                             row.plate_display)  # fmt: skip
+                    text = row.plate_display
+                    if self._read_plate is not None:
+                        self._read_plate = (text, self._read_plate[1])
+            vehicle = self._ref(row)
             user = await s.get(User, staff_id) if staff_id and (typed or arriving) else None
 
         def check(m: LaneIn) -> None:
@@ -382,8 +392,8 @@ class LaneController:
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             out = m.arrive(now) if arriving else []  # first: arriving resets the lane
-            out += m.plate(now, plate.display, vehicle, read=not typed)  # typed: never spelled
-            if user is not None and m.plate_text == plate.display:
+            out += m.plate(now, text, vehicle, read=not typed)  # typed: never spelled
+            if user is not None and m.plate_text == text:
                 m.typed_by = user.label  # a manual identity, by this gate keeper
             return out
 
