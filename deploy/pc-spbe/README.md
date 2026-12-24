@@ -7,7 +7,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 
 **A. At the office, before the PC**
 
-1. Activation code later (step D3), but an SPBE must exist on the cloud's Bengkel page (SPBE Baru or Daftar SPBE).
+1. Activation code later (step D3), but an SPBE must exist on the cloud's Lokasi page (SPBE Baru or Daftar SPBE).
 2. Every plate camera, RFID reader and IO module: a fixed address with no gateway, and its factory admin password
    changed ("Network": cameras 10.43.0.11-19, readers .21-29, IO modules .31-39). A device still on the old network
    is set from its own web page before it moves.
@@ -38,7 +38,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 2. `sudo bash setup-pc-spbe.run` (through `sudo`, never as root: the team's SSH keys go to the user who ran sudo).
    Answer the menus ("One command (bundle)"): server (default), lanes, per lane the IO module, plate camera and face
    camera ("Kamera tablet").
-3. When it asks the activation code: Bengkel page, section PC SPBE, **Tambah PC SPBE**, the SPBE, **Buat kode** (one
+3. When it asks the activation code: Lokasi page, section PC SPBE, **Tambah PC SPBE**, the SPBE, **Buat kode** (one
    use, 30 minutes).
 4. The first Developer's name and PIN. Hand the PIN over in person, never in chat.
 5. Note the hotspot's Wi-Fi password, printed once ("Network").
@@ -53,7 +53,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 **E. Check**
 
 1. `spbe-gate cek` prints "Semua cek lulus." ("Check an installed PC").
-2. The Bengkel page shows the PC **Aktif** with a "lapor" from the last 2 minutes.
+2. The Lokasi page shows the PC **Aktif** with a "lapor" from the last 2 minutes.
 
 **F. Tablet** (Samsung Galaxy Tab A11, once per tablet; "Tablet camera and HTTPS")
 
@@ -82,7 +82,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
   `sudo install -m 0600 hostapd.conf /etc/hostapd/hostapd.conf`. The installer keeps an existing file, so the SSID and
   password stay and nothing on the hotspot has to be set again.
 - A new activation code (D3): an activated identity never moves to a new install. Then **Cabut** the old PC's row on
-  the Bengkel page (agen-lokasi's runbook-aktivasi.md, section 6).
+  the Lokasi page (agen-lokasi's runbook-aktivasi.md, section 6).
 - Every tablet: the PC's CA is new, so redo F2 (remove the old "spbe-gate" CA first).
 
 ## One command (bundle)
@@ -144,7 +144,7 @@ Without a terminal (piped answers, as in the test) each menu prints numbered cho
 1).
 
 The PC still needs internet during the install (apt, nodejs.org, GitHub for uv, PyPI, npm): the app is built on the
-PC, as below. Before going on site, get an activation code from the cloud's Bengkel page.
+PC, as below. Before going on site, get an activation code from the cloud's Lokasi page.
 
 `./pasang.sh --hanya-config <file>` only asks the lanes, writes the config to `<file>` and shows the summary (no root,
 nothing installed; tested by `edge/tests/test_pasang.py`).
@@ -159,7 +159,7 @@ gate closed): update outside operating hours.
 ## Before you start
 
 - agen-lokasi installed as a PC SPBE: `sudo ./install.sh --url https://perangkat.<domain> --spbe` in its repo.
-- An activation code for this PC from the cloud's Bengkel page (Tambah PC on the SPBE's card).
+- An activation code for this PC from the cloud's Lokasi page (Tambah PC on the SPBE's card).
 - `edge/models/minifasnet_fused.onnx` in this copy (made with `make models` on a build machine; the other models are
   downloaded and checksum-verified by the installer, or taken from the copy when already there, as in a bundle).
 - Internet access for apt, nodejs.org, GitHub (uv), PyPI and the npm registry.

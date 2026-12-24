@@ -956,7 +956,7 @@ last_error)`. Hanya enam tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   `POST /v1/inbox/master` (perusahaan, kendaraan, awak, tag RFID buatan MOR di cloud; `edge/spbe_edge/sync/inbox_master.py`). Satu
   baris master salah = 422 `INBOX_ROW` untuk seluruh halaman. Baris cloud yang membawa kode, plat atau EPC milik baris
   lokal ber-id lain mengambil alihnya (FK dipindah ke id cloud, baris lokal dipensiunkan). Rinci: SPEC-SYNC-BPT.
-- **Site dan lajur** di PC produksi: `python -m spbe_edge.provision --code --name` (dipanggil `deploy/pc-spbe/install.sh`) membuat Site dari kode dan nama SPBE jawaban aktivasi dan lajur dari `lanes` di config; DB berisi SPBE lain ditolak. Tanpa itu lajur menjawab 503 `NO_SITE`.
+- **Site dan jalur** di PC produksi: `python -m spbe_edge.provision --code --name` (dipanggil `deploy/pc-spbe/install.sh`) membuat Site dari kode dan nama SPBE jawaban aktivasi dan lajur dari `lanes` di config; DB berisi SPBE lain ditolak. Tanpa itu lajur menjawab 503 `NO_SITE`.
 - Edge offline → semua validasi pakai data lokal; outbox menumpuk dan terkirim saat agen jalan lagi.
 
 ---

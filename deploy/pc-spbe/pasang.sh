@@ -397,7 +397,7 @@ trap 'rm -rf "$SEMENTARA"' EXIT
 judul 1/4 "Server"
 URL_LAMA="$(python3 -c 'import json; print(json.load(open("/etc/perta-pas/pasang.json"))["server"])' 2>/dev/null || true)"
 while :; do
-  tanya URL "  Alamat server PERTA PAS (tekan Enter bila sudah benar)" "${URL_LAMA:-$URL_BAWAAN}"
+  tanya URL "  Alamat server BPT Auto (tekan Enter bila sudah benar)" "${URL_LAMA:-$URL_BAWAAN}"
   [[ "$URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]] && break
   echo "    Alamat harus diawali https://, contoh $URL_BAWAAN"
 done

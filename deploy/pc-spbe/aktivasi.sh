@@ -13,7 +13,7 @@ while :; do
   # the texts are agen-lokasi aktivasi.py KOSONG, PESAN[403] and the status 0 message
   case "$pesan" in
     *"kosong atau terlalu panjang"*)
-      echo "Kode aktivasi belum diketik. Ketik kode dari halaman Bengkel, lalu tekan Enter." >&2 ;;
+      echo "Kode aktivasi belum diketik. Ketik kode dari halaman Lokasi di BPT Auto, lalu tekan Enter." >&2 ;;
     *"tidak sah atau sudah tidak berlaku"*)
       salah=$((salah + 1))
       if [ "$salah" -ge "$COBA_MAKS" ]; then printf '%s\n' "$pesan" >&2; exit 1; fi

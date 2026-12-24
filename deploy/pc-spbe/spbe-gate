@@ -19,7 +19,7 @@ Penggunaan: spbe-gate <perintah>
   sertifikat               Buat ulang sertifikat HTTPS (setelah IP PC berubah)
   ip                       Alamat PC (LAN dan hotspot) dan alat yang tersambung ke hotspot
   cari-kamera              Cari kamera di LAN (alat yang membuka port RTSP 554)
-  palang <lajur> [sisi]    Tes buka palang, mis. spbe-gate palang IN-1 (sisi: 1, 2, keduanya)
+  palang <jalur> [sisi]    Tes buka palang, mis. spbe-gate palang IN-1 (sisi: 1, 2, keduanya)
   versi                    Versi spbe-gate dan agen-lokasi yang terpasang
   update <berkas.run>      Pasang versi baru dari berkas setup-pc-spbe-*.run (gate tutup sekitar 5 menit)
   rekaman [status]         Rekam kamera plat: merekam atau tidak, klip tersimpan terbaru, ukuran, sisa disk
@@ -110,7 +110,7 @@ update() {
 
 palang() {
   local lajur="${1:-}" sisi="${2:-}"
-  [ -n "$lajur" ] || { echo "Penggunaan: spbe-gate palang <lajur> [1|2|keduanya]" >&2; return 2; }
+  [ -n "$lajur" ] || { echo "Penggunaan: spbe-gate palang <jalur> [1|2|keduanya]" >&2; return 2; }
   case "$sisi" in ''|1|2|keduanya|kiri|kanan) ;; *) echo "Sisi: 1, 2 atau keduanya." >&2; return 2 ;; esac
   # edge.env holds SPBE_RELAY_KEY and the DB url; as spbegate, like the edge: the DB takes only it (peer auth)
   # and io_check reads the Palang tab's saved relay numbers there (runuser -u keeps the env)

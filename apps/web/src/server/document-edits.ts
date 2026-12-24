@@ -146,7 +146,7 @@ export async function cancelDocument(
     await refuseNotOpen(tx, doc);
     const editId = newId();
     await tx.query(CANCEL, [id, staff, name, why, editId]);
-    const changes = [{ field: "Status", lama: "Terbuka", baru: "Dibatalkan" }];
+    const changes = [{ field: "Status", lama: "Belum dipakai", baru: "Dibatalkan" }];
     await tx.query(HISTORY, [editId, id, staff, name, why, JSON.stringify(changes)]);
     await audit(tx, staff, "DOCUMENT_CANCEL", { id });
   });

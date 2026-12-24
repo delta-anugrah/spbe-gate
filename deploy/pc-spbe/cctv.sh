@@ -10,7 +10,7 @@ ETC=/etc/spbe-cctv
 OPT=/opt/spbe-cctv
 PENGGUNA=mediamtx
 KAMERA_PATH=Streaming/Channels/102  # the EZVIZ sub stream (768x432, HEVC)
-echo "==> Kamera CCTV (relay cloud)"
+echo "==> Kamera CCTV (relay BPT Auto)"
 
 dilewati() { echo "Kamera CCTV dilewati: $*"; exit 0; }
 nilai() {  # nilai <file> <KEY>: a value kept from an earlier run, else empty
@@ -50,7 +50,7 @@ if [ -z "$KODE" ] || [ -z "$RELAY_IP" ] || [ -z "$KAMERA_IP" ]; then
   echo "  Kosongkan kode kamera atau alamat relay untuk melewati kamera CCTV."
   [ -n "$KAMERA_IP" ] || tanya KAMERA_IP "  Alamat IP kamera gate" ipv4_sah 10.43.0.10
   [ -n "$KODE" ] || tanya KODE "  Kode kamera (tertulis di stiker kamera)" kode_sah
-  [ -n "$RELAY_IP" ] || tanya RELAY_IP "  Alamat VPN relay cloud (100.64.x.x)" relay_sah
+  [ -n "$RELAY_IP" ] || tanya RELAY_IP "  Alamat VPN relay BPT Auto (100.64.x.x)" relay_sah
 fi
 { [ -n "$KODE" ] && [ -n "$RELAY_IP" ] && [ -n "$KAMERA_IP" ]; } || dilewati "kode kamera atau alamat relay kosong."
 if ! { kode_sah "$KODE" && ipv4_sah "$KAMERA_IP" && relay_sah "$RELAY_IP"; }; then
@@ -120,7 +120,7 @@ if [ -n "$RAHASIA" ]; then
   {
     echo
     echo "  RAHASIA RELAY CCTV (hanya ditampilkan sekali, tidak disimpan di PC): $RAHASIA"
-    echo "  Simpan di vault cloud sebagai live_kamera_pass[$SITUS]."
+    echo "  Simpan di vault BPT Auto sebagai live_kamera_pass[$SITUS]."
     printf '  Tekan Enter setelah dicatat... '
   } > /dev/tty
   read -r -s _ < /dev/tty || true
