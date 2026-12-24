@@ -18,6 +18,7 @@ const DB_SPECS = [
   "**/kendaraan.spec.ts",
   "**/dokumen-gate.spec.ts",
   "**/palang-darurat.spec.ts",
+  "**/pilih-truk.spec.ts",
 ];
 // Desktop only: the fake agent holds one PC state and one barrier hold; the tablet spec sets its own viewports; the gate's manual document is one flow.
 const ONE_PROJECT_SPECS = [
@@ -25,6 +26,7 @@ const ONE_PROJECT_SPECS = [
   "**/tablet.spec.ts",
   "**/dokumen-gate.spec.ts",
   "**/palang-darurat.spec.ts",
+  "**/pilih-truk.spec.ts",
 ];
 const NO_DB_IGNORED = E2E_DB === "1" ? [] : DB_SPECS;
 if (!E2E_WEB_PORT) {

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { securityHeaders } from "./platform/headers";
 import { isSourceMapPath } from "./platform/source-map-guard";
 import { authorize } from "./server/auth-gate";
+import { unversioned } from "./server/edge-path";
 import { STAFF_HEADER } from "./server/session";
 
 const NOT_FOUND = 404;
@@ -21,7 +22,12 @@ function pass(
   requestHeaders.set("Content-Security-Policy", csp);
   requestHeaders.delete(STAFF_HEADER);
   if (staff) requestHeaders.set(STAFF_HEADER, staff);
-  return NextResponse.next({ request: { headers: requestHeaders } });
+  const init = { request: { headers: requestHeaders } };
+  const path = unversioned(request.nextUrl.pathname); // the same path authorize judged
+  if (path === request.nextUrl.pathname) return NextResponse.next(init);
+  const url = request.nextUrl.clone();
+  url.pathname = path;
+  return NextResponse.rewrite(url, init);
 }
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {

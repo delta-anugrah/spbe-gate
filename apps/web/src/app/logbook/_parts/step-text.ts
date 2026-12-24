@@ -19,6 +19,16 @@ export function useStepText(): (e: LogStep) => string {
   const t = useTranslations("logbook");
   const { hold } = useReasonText();
   const say = usePressSay();
+  const barrier = (p: LogStep["payload"]): string => {
+    if (isPress(p)) return pressText(say, p);
+    return p.action === "open" ? t("barrierOpen") : t("barrierClose");
+  };
+  const answer = (p: LogStep["payload"]): string => {
+    if (p.action === "pick_vehicle")
+      return t("picked", { plate: String(p.plate), by: String(p.by) });
+    const said = { hold: hold(String(p.hold)), reason: String(p.reason) };
+    return p.action === "allow" ? t("allowed", said) : t("rejected", said);
+  };
   return (e) => {
     const p = e.payload;
     if (e.type === "STATE_CHANGE") {
@@ -27,12 +37,10 @@ export function useStepText(): (e: LogStep) => string {
       if (typeof p.reason !== "string") return state;
       return t("stepWithReason", { state, reason: withNoDocumentBy(hold(p.reason), p) });
     }
-    if (e.type === "BARRIER" && isPress(p)) return pressText(say, p);
-    if (e.type === "BARRIER") return p.action === "open" ? t("barrierOpen") : t("barrierClose");
-    if (e.type === "OVERRIDE") {
-      const said = { hold: hold(String(p.hold)), reason: String(p.reason) };
-      return p.action === "allow" ? t("allowed", said) : t("rejected", said);
-    }
+    if (e.type === "BARRIER") return barrier(p);
+    if (e.type === "OVERRIDE") return answer(p);
+    if (e.type === "ALERT" && p.code === "TAILGATE")
+      return t("tailgate", { plate: String(p.plate) });
     return e.type;
   };
 }

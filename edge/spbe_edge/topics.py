@@ -121,6 +121,15 @@ class LaneInside(_Payload):
     gate_in_at: AwareDatetime
 
 
+class LaneTagChoice(_Payload):
+    """HOLD TAG_CHOICE: a truck whose tag was read, for the gate keeper to pick."""
+
+    vehicle_id: uuid.UUID
+    plate: str
+    type: str
+    strength: int  # 0..100, its strongest read
+
+
 class LaneFace(_Payload):
     reason: str
     score: float
@@ -148,7 +157,7 @@ class LaneStep(_Payload):
 
 
 class LaneSnapshot(_Payload):
-    """A lane as the tablet shows it (SPEC-EDGE §4.4); GET /api/lanes/{lane} answers the same."""
+    """A lane as the tablet shows it (SPEC-EDGE §4.4); GET /api/v1/lanes/{lane} answers the same."""
 
     lane: str
     direction: str  # IN | OUT
@@ -175,6 +184,9 @@ class LaneSnapshot(_Payload):
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
     inside: LaneInside | None = None  # lane IN, idle: a tag of a vehicle still recorded inside
     portal_busy: bool = False  # idle: a tag read while the portal's other lane has a truck
+    unknown_tag: str | None = None  # idle: an unregistered tag's EPC, which starts nothing
+    tag_choices: list[LaneTagChoice] = []  # HOLD TAG_CHOICE: the trucks read, strongest first
+    tailgate: str | None = None  # the plate of a truck that may have followed through (TAILGATE)
     # the optional checks this attempt runs (gate_settings): the tablet hides the steps left out
     doc_check: bool = True
     cargo_check: bool = True  # the checklist asks the seal / cylinders too (LO qty 0: no)

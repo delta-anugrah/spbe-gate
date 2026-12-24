@@ -73,6 +73,7 @@ recording:
 
 timeouts:
   identify_s: 10
+  tag_settle_s: 2.5 # tag terdaftar pertama menunggu selama ini kalau-kalau tag truk lain ikut terbaca
   face_s: 15
   checklist_s: 300
   passing_s: 60

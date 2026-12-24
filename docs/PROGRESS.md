@@ -29,6 +29,38 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-23 · edge, web · Several trucks at the gate: registered tags only, the gate keeper picks (branch feat/antrean-rfid)
+
+**1. Result**
+
+- Only a registered truck's tag starts or changes a pass; an unregistered one is shown on an idle lane for 30 s (`unknown_tag`).
+- Several registered trucks read and no plate: HOLD `TAG_CHOICE`; the gate keeper picks and confirms on the tablet (`POST /lanes/{lane}/pick-vehicle`), a Logbook step with their name and the tags read. A plate that fits none of the tags is `PLATE_RFID_MISMATCH`, as strict as with one tag.
+- A tag-only decision waits `timeouts.tag_settle_s` (2.5 s), so gate OUT and "Plat dari RFID" answer that much later.
+- A pass whose truck left without the loop ends by itself after 5 minutes (`TAG_GONE`), never once the barrier was told to open.
+- `TAILGATE`: a warning (2 min on the tablet, a Logbook line) when another truck's tag stays strong while the loop stays occupied. A guess, to tune at the gate.
+- "Update sekarang" from the cloud empties the lanes at once (`kosongkan` on `POST /api/v1/maintenance-hold`, 2026-12-24): passes whose barrier has not opened end with the reason `UPDATE`, one opening or passing still finishes. Needs agen-lokasi 1.6.0.
+- API names (Abel 2026-12-24): every address of the web app and the edge is under /api/v1, and Indonesian or verb names became English nouns: `GET /api/v1/updates` and `POST /api/v1/updates/checks` (were pembaruan, pembaruan/cek), `POST /api/v1/maintenance-hold` (pemeliharaan), `POST /api/v1/lanes/{id}/ppe` (apd), `POST /api/v1/sop/visits/{id}/goods-issue` (gi) and `handover` (bast), `PATCH /api/v1/documents/{id}` (was a POST to edit). agen-lokasi's counter: `POST /v1/agent/documents/lookup`, `POST /v1/agent/documents/sync`, `POST /v1/agent/rfid-tags`, the old name tried on a 404. The addresses without v1 still answer, and an older updater's hold under its old name.
+- Docs: SPEC-EDGE §3.3, §4.1, §4.4, §7, FLOW-GATE, STATUS, DEVELOPMENT, TODO T-108.
+
+**2. Tests**
+
+| Check                                                               | Result                                                                                                    |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                                              | pass: 1082, 11 skipped                                                                                    |
+| `uv run ruff check .`, `uv run mypy .` (edge)                       | pass                                                                                                      |
+| `pnpm lint`, `pnpm typecheck`                                       | pass                                                                                                      |
+| `pnpm exec vitest run`                                              | 597 pass, 1 fail: `packages/core/src/http/ssrf.test.ts`, untouched here; local Node 24, the repo wants 26 |
+| `playwright test --project=desktop pilih-truk dokumen-gate logbook` | pass: 3                                                                                                   |
+| Real trucks                                                         | not tested (T-108)                                                                                        |
+
+**3. Needed from you**
+
+- [ ] Try it with real trucks after the release (T-108).
+
+**4. Next**
+
+- Set the antenna power at UJB so the second truck is not read.
+
 ## 2026-12-23 · edge, web · The tag's plate stands in silently when the camera misses (branch feat/plat-rfid-senyap)
 
 **1. Result**

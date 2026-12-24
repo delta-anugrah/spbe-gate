@@ -8,6 +8,7 @@ import { useReasonText } from "@/lib/reasons";
 
 import type { Run } from "./run";
 import { holdHint, VISIT_HOLDS } from "./steps";
+import { TagChoices } from "./tag-notices";
 
 interface HoldProps {
   lane: Lane;
@@ -59,6 +60,9 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
     <div className="hold">
       <strong>{holdText(hold)}</strong>
       {why && <span>{why}</span>}
+      {lane.tag_choices && lane.tag_choices.length > 0 && (
+        <TagChoices choices={lane.tag_choices} laneId={laneId} run={run} />
+      )}
       <div className="acts">
         {lane.can_allow && (
           <button className="primary" onClick={() => void decide("allow")}>

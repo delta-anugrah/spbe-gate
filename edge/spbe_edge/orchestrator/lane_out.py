@@ -9,9 +9,9 @@ Issue. Those are recorded on the visit from the tablet; `refresh` looks at the v
 owner vehicle only needs its open visit.
 
 With `exit_plate_check` off (Setelan Gate "Cek plat di gate keluar", the default) the vehicle is
-identified by its tag alone, at once: the plate is not waited for, not compared and not said. No
-known tag is a HOLD even in warn mode: RFID_MISSING when a plate (read or typed) names the vehicle,
-which the gate keeper may allow with a reason, else VEHICLE_UNKNOWN."""
+identified by its tag alone, once settled (tag_settle_s): the plate is not waited for, not compared
+and not said. No known tag is a HOLD even in warn mode: RFID_MISSING when a plate (read or typed)
+names the vehicle, which the gate keeper may allow with a reason, else VEHICLE_UNKNOWN."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -116,6 +116,11 @@ class LaneOut(LaneIn):
         if self.rules.exit_plate_check:
             return super()._identify(now, final)
         tag, plate = self.rfid_vehicle, self.plate_vehicle
+        agreed = tag is not None and plate is not None and tag.id == plate.id
+        if tag and not agreed and not final and not self._settled(now):
+            return []
+        if tag and self._several() and not agreed:
+            return self._which_truck(now)
         if tag:
             self.plate_by_tag = True  # the tag's plate shown, and photographed (evidence.py)
             return self._identified(now, tag, said=(True, None))
@@ -126,6 +131,9 @@ class LaneOut(LaneIn):
         if self.state is State.HOLD:
             return []
         return [Say("rfid_tidak_valid"), *self._stop(now, "VEHICLE_UNKNOWN", None)]
+
+    def _reads_plate(self) -> bool:
+        return self.rules.exit_plate_check
 
     def _strict(self, code: str) -> bool:
         plate_ignored = code == "RFID_MISSING" and not self.rules.exit_plate_check

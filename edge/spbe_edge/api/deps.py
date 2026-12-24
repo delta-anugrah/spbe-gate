@@ -64,7 +64,9 @@ class Services:
     esp32_bridge: Esp32Bridge = field(default_factory=Esp32Bridge)  # off until a developer opens it
     esp32_inbox: Esp32Inbox = field(default_factory=Esp32Inbox)  # off until a developer opens it
     last_ok: dict[str, str] = field(default_factory=dict)  # "kind:code" -> last seen up by /health
-    hold: Hold = field(default_factory=Hold)  # the updater's lane hold (POST /api/pemeliharaan)
+    hold: Hold = field(
+        default_factory=Hold
+    )  # the updater's lane hold (POST /api/v1/maintenance-hold)
     finder: Finder = field(init=False)  # finds a device again by its MAC when its IP changed
     rfid: RfidReaders = field(init=False)  # the Reader RFID page's readers, run by start_lanes
     anpr_cameras: AnprCameras = field(init=False)  # the Kamera ANPR page's, run by start_lanes

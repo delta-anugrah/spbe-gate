@@ -251,7 +251,7 @@ describe("cekDokumen", () => {
   it("asks the agent for one number and returns the cloud's answer", async () => {
     handler = (_req, res) => send(res, HTTP.OK, { ...DRAFT, online: true, extra: 1 });
     expect(await cekDokumen("LO", "LO/9/1")).toEqual({ ...DRAFT, online: true });
-    expect(seen).toMatchObject({ method: "POST", url: "/v1/agent/dokumen/cek" });
+    expect(seen).toMatchObject({ method: "POST", url: "/v1/agent/documents/lookup" });
     expect(JSON.parse(seen.body)).toEqual({ type: "LO", number: "LO/9/1" });
   });
 
@@ -290,7 +290,7 @@ describe("agenDaftarTag", () => {
       handler = (_req, res) => send(res, HTTP.OK, answer);
       expect(await agenDaftarTag(TAG)).toEqual(answer);
     }
-    expect([seen.url, JSON.parse(seen.body)]).toEqual(["/v1/agent/master/daftar_tag", TAG]);
+    expect([seen.url, JSON.parse(seen.body)]).toEqual(["/v1/agent/rfid-tags", TAG]);
     handler = (_req, res) => send(res, HTTP.OK, { ...baru, id: undefined }); // baru without its id
     expect((await failure(agenDaftarTag(TAG))).reason).toBe("AGEN_DOWN");
     handler = (_req, res) => send(res, HTTP.OK, { ...tolak, alasan: "lain" });
@@ -299,14 +299,15 @@ describe("agenDaftarTag", () => {
 });
 
 describe("agenTarikDokumen", () => {
-  it("asks the agent to pull now and returns whether that round finished", async () => {
+  it("asks the agent to pull now, under the old name on its 404, and returns whether that round finished", async () => {
     handler = (_req, res) => send(res, HTTP.OK, { done: true });
     expect(await agenTarikDokumen()).toEqual({ done: true });
-    expect([seen.method, seen.url, seen.auth]).toEqual([
-      "POST",
-      "/v1/agent/dokumen/tarik",
-      "Bearer tok-123",
-    ]);
+    expect(seen).toMatchObject({ method: "POST", url: "/v1/agent/documents/sync" });
+    expect(seen.auth).toBe("Bearer tok-123");
+    // an agent from before the English names
+    handler = (req, res) =>
+      send(res, req.url === "/v1/agent/dokumen/tarik" ? HTTP.OK : HTTP.NOT_FOUND, { done: true });
+    expect(await agenTarikDokumen()).toEqual({ done: true });
   });
 
   it("passes the masters' outcome on", async () => {

@@ -1,6 +1,6 @@
 """Site PC updates on the edge (design 2026-12-16, additions 2026-12-20 C): the updater's lane hold
-(`POST /api/pemeliharaan`, serah-token bearer) and the Developer's "Cek pembaruan"
-(`GET /api/pembaruan`, `POST /api/pembaruan/cek`)."""
+(`POST /api/v1/maintenance-hold`, serah-token bearer) and the Developer's "Cek pembaruan"
+(`GET /api/v1/updates`, `POST /api/v1/updates/checks`)."""
 
 import json
 import os
@@ -51,14 +51,15 @@ class Edge:
     status: Path
     db: Sessions
 
-    async def hold(self, aktif: bool, token: str = TOKEN, ttl: int = 1200) -> httpx.Response:
+    async def hold(
+        self, aktif: bool, token: str = TOKEN, ttl: int = 1200, **more: Any
+    ) -> httpx.Response:
         auth = {"Authorization": f"Bearer {token}"}
-        return await self.http.post(
-            "/api/pemeliharaan", json={"aktif": aktif, "ttl": ttl}, headers=auth
-        )
+        body = {"aktif": aktif, "ttl": ttl, **more}
+        return await self.http.post("/api/v1/maintenance-hold", json=body, headers=auth)
 
     async def lane(self, action: str, body: dict[str, Any] | None = None) -> httpx.Response:
-        return await self.http.post(f"/api/lanes/IN-1/{action}", json=body or {})
+        return await self.http.post(f"/api/v1/lanes/IN-1/{action}", json=body or {})
 
 
 @pytest.fixture
@@ -100,18 +101,28 @@ async def staff(db: Sessions, role: str) -> dict[str, str]:
 
 
 async def test_the_hold_needs_the_serah_token(edge: Edge) -> None:
-    none = await edge.http.post("/api/pemeliharaan", json={"aktif": True})
+    none = await edge.http.post("/api/v1/maintenance-hold", json={"aktif": True})
     wrong = await edge.hold(True, token="cd" * 32)
 
     assert none.status_code == wrong.status_code == 401
     assert (await edge.lane("arrive")).status_code == 200  # nothing was held
 
 
+async def test_an_older_updater_still_finds_its_old_paths(edge: Edge) -> None:
+    """agen-lokasi until 1.5.x and an older cek.sh: without them an update would roll back."""
+    auth = {"authorization": f"Bearer {TOKEN}"}
+    hold = await edge.http.post("/api/pemeliharaan", json={"aktif": True, "ttl": 60}, headers=auth)
+    health = await edge.http.get("/api/health")
+
+    assert hold.status_code == 200 and hold.json()["siap"] is True
+    assert health.status_code == 200 and health.json()["db"] is True
+
+
 async def test_a_held_idle_lane_takes_no_new_vehicle_and_the_tablet_sees_it(edge: Edge) -> None:
     on = await edge.hold(True)
     arrive = await edge.lane("arrive")
     tag = await edge.lane("rfid", {"epc": SKID_TAG})
-    health = (await edge.http.get("/api/health")).json()
+    health = (await edge.http.get("/api/v1/health")).json()
 
     assert on.status_code == 200
     assert (on.json()["aktif"], on.json()["siap"]) == (True, True)
@@ -119,7 +130,7 @@ async def test_a_held_idle_lane_takes_no_new_vehicle_and_the_tablet_sees_it(edge
     assert (arrive.status_code, arrive.json()["detail"]["reason"]) == (503, "MAINTENANCE")
     assert (tag.status_code, tag.json()["detail"]["reason"]) == (503, "MAINTENANCE")
     assert health["pemeliharaan"] is True
-    assert (await edge.http.get("/api/lanes/IN-1")).json()["state"] == "IDLE"
+    assert (await edge.http.get("/api/v1/lanes/IN-1")).json()["state"] == "IDLE"
 
 
 async def test_a_lane_mid_visit_goes_on_and_is_not_ready_until_idle(edge: Edge) -> None:
@@ -137,6 +148,16 @@ async def test_a_lane_mid_visit_goes_on_and_is_not_ready_until_idle(edge: Edge) 
     assert next_truck.status_code == 503
 
 
+async def test_update_now_empties_the_lanes_at_once_and_takes_no_truck(edge: Edge) -> None:
+    assert (await edge.lane("arrive")).status_code == 200
+    released = (await edge.hold(False, ttl=0, kosongkan=True)).json()  # a release empties nothing
+    held = (await edge.hold(True, kosongkan=True)).json()
+
+    assert released["lajur"]["IN-1"] == "IDENTIFYING"
+    assert held["siap"] is True and set(held["lajur"].values()) == {"IDLE"}
+    assert (await edge.lane("arrive")).status_code == 503
+
+
 async def test_the_hold_ends_by_itself_after_its_ttl_and_on_off(edge: Edge) -> None:
     await edge.hold(True, ttl=60)
     edge.clock.extra = timedelta(seconds=61)  # the updater crashed and never refreshed it
@@ -145,7 +166,7 @@ async def test_the_hold_ends_by_itself_after_its_ttl_and_on_off(edge: Edge) -> N
     await edge.hold(True)
     await edge.hold(False)
     after_off = await edge.lane("arrive")
-    health = (await edge.http.get("/api/health")).json()
+    health = (await edge.http.get("/api/v1/health")).json()
 
     assert after_ttl.status_code == after_off.status_code == 200
     assert health["pemeliharaan"] is False
@@ -178,10 +199,10 @@ async def test_only_a_signed_in_developer_reads_or_asks(edge: Edge) -> None:
     edge.minta.mkdir()
     keeper = await staff(edge.db, "GATE_KEEPER")
 
-    anon = await edge.http.get("/api/pembaruan")
-    read = await edge.http.get("/api/pembaruan", headers=keeper)
-    ask = await edge.http.post("/api/pembaruan/cek", headers=keeper)
-    stranger = await edge.http.get("/api/pembaruan", headers={"x-staff-id": str(uuid.uuid4())})
+    anon = await edge.http.get("/api/v1/updates")
+    read = await edge.http.get("/api/v1/updates", headers=keeper)
+    ask = await edge.http.post("/api/v1/updates/checks", headers=keeper)
+    stranger = await edge.http.get("/api/v1/updates", headers={"x-staff-id": str(uuid.uuid4())})
 
     assert anon.status_code == 401
     assert read.status_code == ask.status_code == stranger.status_code == 403
@@ -196,9 +217,9 @@ async def test_a_pc_without_the_updater_says_so(
     (tmp_path / ".versi").write_text("v0.1.6\n")
     monkeypatch.setattr(pembaruan_api, "APP_ROOT", tmp_path)
 
-    status = (await edge.http.get("/api/pembaruan", headers=dev)).json()
-    ask = await edge.http.post("/api/pembaruan/cek", headers=dev)
-    health = (await edge.http.get("/api/health")).json()
+    status = (await edge.http.get("/api/v1/updates", headers=dev)).json()
+    ask = await edge.http.post("/api/v1/updates/checks", headers=dev)
+    health = (await edge.http.get("/api/v1/health")).json()
 
     assert status == {"tersedia": False, "versi_app": "0.1.6", "diminta": None}
     assert (ask.status_code, ask.json()["detail"]["reason"]) == (503, "UPDATER_MISSING")
@@ -223,7 +244,7 @@ async def test_the_status_file_is_shown_with_known_keys_only(edge: Edge) -> None
     }
     edge.status.write_text(json.dumps(written))
 
-    got = (await edge.http.get("/api/pembaruan", headers=dev)).json()
+    got = (await edge.http.get("/api/v1/updates", headers=dev)).json()
 
     assert got["tersedia"] is True
     assert (got["terpasang"], got["tujuan"], got["hasil"], got["pemicu"]) == (
@@ -234,22 +255,22 @@ async def test_the_status_file_is_shown_with_known_keys_only(edge: Edge) -> None
     )
     assert "rahasia" not in got
     edge.status.write_text("{not json")
-    assert (await edge.http.get("/api/pembaruan", headers=dev)).json()["tersedia"] is False
+    assert (await edge.http.get("/api/v1/updates", headers=dev)).json()["tersedia"] is False
 
 
 async def test_a_press_writes_the_request_once_per_two_minutes_and_is_audited(edge: Edge) -> None:
     edge.minta.mkdir()
     dev = await staff(edge.db, "DEVELOPER")
 
-    first = await edge.http.post("/api/pembaruan/cek", headers=dev)
+    first = await edge.http.post("/api/v1/updates/checks", headers=dev)
     request = json.loads((edge.minta / "cek").read_text())
     mtime = (edge.minta / "cek").stat().st_mtime
-    again = await edge.http.post("/api/pembaruan/cek", headers=dev)
+    again = await edge.http.post("/api/v1/updates/checks", headers=dev)
     untouched = (edge.minta / "cek").stat().st_mtime == mtime
-    pending = (await edge.http.get("/api/pembaruan", headers=dev)).json()["diminta"]
+    pending = (await edge.http.get("/api/v1/updates", headers=dev)).json()["diminta"]
     old = time.time() - 121
     os.utime(edge.minta / "cek", (old, old))  # the updater never took it
-    later = await edge.http.post("/api/pembaruan/cek", headers=dev)
+    later = await edge.http.post("/api/v1/updates/checks", headers=dev)
 
     assert first.json() == {"diminta": True, "sudah": False}
     assert set(request) == {"waktu", "oleh"}
@@ -273,7 +294,7 @@ async def test_a_folder_the_edge_cannot_write_is_a_clear_refusal(edge: Edge) -> 
     edge.minta.mkdir(mode=0o500)
     dev = await staff(edge.db, "DEVELOPER")
 
-    ask = await edge.http.post("/api/pembaruan/cek", headers=dev)
+    ask = await edge.http.post("/api/v1/updates/checks", headers=dev)
 
     assert (ask.status_code, ask.json()["detail"]["reason"]) == (503, "UPDATER_NO_ACCESS")
     edge.minta.chmod(0o700)

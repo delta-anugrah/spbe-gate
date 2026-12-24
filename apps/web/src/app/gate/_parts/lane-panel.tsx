@@ -27,6 +27,7 @@ import {
   type Tone,
   toneOf,
 } from "./steps";
+import { TagNotices } from "./tag-notices";
 
 // done: a tick on green, now: a dot on amber, stop: a cross on red, todo: an empty ring on grey
 const MARK: Record<Tone, ReactNode> = {
@@ -260,11 +261,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
       {hold && <HoldBox lane={lane} hold={hold} laneId={laneId} run={run} />}
       <SopExtras lane={lane} act={act} />
       {lane.inside && <InsideBox inside={lane.inside} laneId={laneId} run={run} />}
-      {lane.portal_busy && (
-        <p className="hold" role="status">
-          {t(lane.direction === "OUT" ? "portalBusyOut" : "portalBusyIn")}
-        </p>
-      )}
+      <TagNotices lane={lane} />
       <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
           <CameraRow lane={lane} laneId={laneId} face={face} run={run} />

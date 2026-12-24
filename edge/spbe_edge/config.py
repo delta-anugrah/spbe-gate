@@ -12,6 +12,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    NonNegativeFloat,
     NonNegativeInt,
     PositiveFloat,
     PositiveInt,
@@ -180,6 +181,8 @@ class TimeoutsConfig(_Section):
     passing_s: PositiveFloat
     barrier_pulse_ms: PositiveInt
     barrier_reverse_s: PositiveFloat = 6.0  # after a lowering: a loop going occupied raises it
+    # the first registered tag waits this long for another truck's; over rfid.py's REPEAT + RIVAL
+    tag_settle_s: NonNegativeFloat = 2.5
 
 
 class AnprDetectorConfig(_Section):

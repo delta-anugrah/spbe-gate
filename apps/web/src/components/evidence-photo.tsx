@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 
+import { API } from "@/lib/call";
+
 /** A pass's evidence photo: the plate camera's frame once read, the face once matched (kept on the PC). */
 export const lanePhotoUrl = (lane: string, attempt: string, kind: "plate" | "face") =>
-  `/api/lanes/${encodeURIComponent(lane)}/photo/${encodeURIComponent(attempt)}/${kind}.jpg`;
+  `${API}/lanes/${encodeURIComponent(lane)}/photo/${encodeURIComponent(attempt)}/${kind}.jpg`;
 
 const RETRY_MS = 1000; // the edge writes the photo a moment after the read
 const TRIES = 4;

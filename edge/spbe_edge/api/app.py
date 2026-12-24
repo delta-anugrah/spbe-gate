@@ -115,19 +115,24 @@ def _camera_ok(source: FrameSource) -> bool:
 def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastAPI:
     app = FastAPI(title="SPBE Gate edge", lifespan=lifespan)
     app.state.services = services
-    app.include_router(system, prefix="/api")
-    app.include_router(face.router, prefix="/api")
-    app.include_router(anpr.router, prefix="/api")
-    app.include_router(lanes.router, prefix="/api")
-    app.include_router(rfid.router, prefix="/api")
-    app.include_router(anpr_cameras.router, prefix="/api")
-    app.include_router(barrier.router, prefix="/api")
-    app.include_router(esp32_traffic.router, prefix="/api")
-    app.include_router(receipts.router, prefix="/api")
-    app.include_router(recording.router, prefix="/api")
-    app.include_router(speaker.router, prefix="/api")
-    for r in pembaruan.routers(services.cfg.serah.token_file):
-        app.include_router(r, prefix="/api")
+    routers = [
+        system,
+        face.router,
+        anpr.router,
+        lanes.router,
+        rfid.router,
+        anpr_cameras.router,
+        barrier.router,
+        esp32_traffic.router,
+        receipts.router,
+        recording.router,
+        speaker.router,
+        *pembaruan.routers(services.cfg.serah.token_file),
+    ]
+    for r in routers:
+        app.include_router(r, prefix="/api/v1")
+        # the old address: agen-lokasi's updater, cek.sh and an installer of an older release ask it
+        app.include_router(r, prefix="/api", include_in_schema=False)
     return app
 
 

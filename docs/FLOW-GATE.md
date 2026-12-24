@@ -45,7 +45,7 @@ Halaman yang ditutup saklar (Dokumen, Proses, Gate (alat asli)) hilang dari menu
 Gate keeper mendengar hasil tiap langkah tanpa melihat layar: RFID dan plat (valid / tidak valid / tidak
 terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar / tidak cocok: wajah kru terdaftar yang bukan kru
 truk ini, dengan `crew_check` nyala), APD lengkap (begitu gate keeper mencentang
-kotak APD di checklist, `POST /lanes/{id}/apd`; tablet lama yang tidak mengirimnya: saat checklist disimpan dengan APD
+kotak APD di checklist, `POST /lanes/{id}/ppe`; tablet lama yang tidak mengirimnya: saat checklist disimpan dengan APD
 benar; hapus centang tidak bersuara), fasilitas bongkar siap (skid tank dengan cek fasilitas hidup: begitu gate keeper
 menandainya siap selama kendaraan belum sampai palang, atau saat checklist lolos bila fasilitas sudah siap sebelum truk
 datang; didengar sebelum palang terbuka), palang terbuka dan tertutup. Edge yang
@@ -71,7 +71,11 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
 
 ![Alur gate masuk](img/gate-masuk.drawio.svg)
 
-1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama, kecuali saklar Developer Plat dari RFID (`plate_from_rfid`, mati bawaan) nyala: tag yang dikenal langsung memutuskan dan kamera plat diabaikan (tanpa menunggu, tanpa `ANPR_MISS` atau `PLATE_RFID_MISMATCH`), foto kamera plat tetap disimpan sebagai bukti. Antena IN dan OUT berdekatan: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur masuk yang kosong, dan tag kendaraan di luar tidak memulai lintasan di lajur keluar yang kosong. Tag truk yang masih tercatat di dalam memunculkan kotak "masih di dalam" di tablet; kalau kunjungan lama itu salah catat (truk keluar tanpa lewat gate keluar, atau lintasan uji), gate keeper menekan Batalkan kunjungan dengan alasan, lalu tag-nya bisa masuk lagi. Dokumennya tetap terpakai. Satu gate dipakai IN dan OUT: satu truk dalam satu waktu (lajur lain mengabaikan tag selama lajur ini masih memegang truk), truk yang baru lewat palang tidak memulai lintasan lagi di gate itu selama 60 detik (Batalkan kunjungan menghapus jeda ini), dan loop bersama tidak memulai lintasan sendiri: tag yang menentukan lajurnya. Halaman Gate di tablet pindah sendiri ke lajur yang baru kedatangan truk, hanya selama lajur yang tampil kosong. Untuk tes gate keluar dengan truk yang tidak lewat gate masuk: Developer > Gate Keluar Saja, tekan "Mulai gate keluar", truk tertahan `NO_OPEN_VISIT`, lalu Izinkan dengan alasan.
+1. Truk berhenti di loop, sistem membaca RFID dan plat. Keduanya harus menunjuk kendaraan yang sama, kecuali saklar Developer Plat dari RFID (`plate_from_rfid`, mati bawaan) nyala: tag yang dikenal memutuskan (sekitar 2,5 detik setelah terbaca) dan kamera plat diabaikan (tanpa menunggu, tanpa `ANPR_MISS` atau `PLATE_RFID_MISMATCH`), foto kamera plat tetap disimpan sebagai bukti. Antena IN dan OUT berdekatan: tag kendaraan yang sudah di dalam tidak memulai lintasan di lajur masuk yang kosong, dan tag kendaraan di luar tidak memulai lintasan di lajur keluar yang kosong. Tag truk yang masih tercatat di dalam memunculkan kotak "masih di dalam" di tablet; kalau kunjungan lama itu salah catat (truk keluar tanpa lewat gate keluar, atau lintasan uji), gate keeper menekan Batalkan kunjungan dengan alasan, lalu tag-nya bisa masuk lagi. Dokumennya tetap terpakai. Satu gate dipakai IN dan OUT: satu truk dalam satu waktu (lajur lain mengabaikan tag selama lajur ini masih memegang truk), truk yang baru lewat palang tidak memulai lintasan lagi di gate itu selama 60 detik (Batalkan kunjungan menghapus jeda ini), dan loop bersama tidak memulai lintasan sendiri: tag yang menentukan lajurnya. Halaman Gate di tablet pindah sendiri ke lajur yang baru kedatangan truk, hanya selama lajur yang tampil kosong. Untuk tes gate keluar dengan truk yang tidak lewat gate masuk: Developer > Gate Keluar Saja, tekan "Mulai gate keluar", truk tertahan `NO_OPEN_VISIT`, lalu Izinkan dengan alasan.
+   Antrean rapat (Abel 2026-12-23): hanya tag terdaftar yang memulai atau mengganti truk; tag asing diabaikan dan hanya
+   ditulis di layar lajur kosong. Beberapa truk terdaftar terbaca sekaligus dan plat tidak terbaca: gate keeper memilih
+   platnya di tablet, lalu mengonfirmasi. Truk yang pergi tanpa lewat palang dibatalkan otomatis setelah 5 menit tag-nya
+   hilang dan loop kosong. Kemungkinan truk kedua ikut lewat: kotak peringatan 2 menit dan baris di Logbook.
 2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru aktif PT kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID driver cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
    Wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau di mode warn lolos ke checklist dengan flag wajah): kamera wajah
    pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
@@ -126,13 +130,13 @@ Manager SPBE, Kepala Regu dan Petugas Administrasi dihapus (akunnya jadi Gate Ke
 memegang semua hak Supervisor lama kecuali Dokumen (tetap Lihat + buat manual); Peran, Hak Akses, Aktivasi PC tetap
 Developer.
 
-| Saklar           | Nyala                                                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `manager_hold`   | Tidak ditawarkan lagi (0022 menghapus barisnya): Gate Keeper dan Developer menjawab HOLD. Tiap HOLD tetap jadi baris `nonconformities`       |
-| `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai gate keeper menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap) |
-| `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` (2026-12-17; kru PT lain biasanya sudah bukan kandidat)         |
-| `sop_exit`       | Keluar skid tank menunggu BAST (foto atau form manual); truk agen menunggu verifikasi muatan, hitung tabung, GI                              |
-| `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                  |
+| Saklar           | Nyala                                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manager_hold`   | Tidak ditawarkan lagi (0022 menghapus barisnya): Gate Keeper dan Developer menjawab HOLD. Tiap HOLD (kecuali `FACILITY_WAIT` dan `TAG_CHOICE`) tetap jadi baris `nonconformities` |
+| `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai gate keeper menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap)                                      |
+| `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` (2026-12-17; kru PT lain biasanya sudah bukan kandidat)                                              |
+| `sop_exit`       | Keluar skid tank menunggu BAST (foto atau form manual); truk agen menunggu verifikasi muatan, hitung tabung, GI                                                                   |
+| `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                                                       |
 
 - Tablet menampilkan checklist per kendaraan (Lolos hijau, Manual biru + siapa, Menunggu abu-abu, Gagal merah,
   Diizinkan oranye + siapa). Palang buka hanya setelah semua baris tercentang. Baris langsung ikut tiap aksi: APD

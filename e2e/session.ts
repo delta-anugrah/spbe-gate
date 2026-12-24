@@ -24,7 +24,7 @@ export async function seeSuccess(page: Page, text: string): Promise<void> {
 /** Signs in on /login and lands on `next`. */
 export async function signIn(page: Page, who: Account, next: string): Promise<void> {
   // the edge's processing service is not part of this test: its health answers as if it were up
-  await page.route("**/api/health", (route) =>
+  await page.route("**/api/v1/health", (route) =>
     route.fulfill({ json: { status: "ok", db: true, cameras: {} } }),
   );
   await page.goto(`/login?next=${encodeURIComponent(next)}`);

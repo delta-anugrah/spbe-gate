@@ -16,11 +16,11 @@ function fill(text: string, values: Record<string, string>): string {
 /** An empty lane IN-1: the edge's lanes are played here; the barriers come from e2e/fake-agent.ts. */
 async function idleLane(page: Page): Promise<void> {
   await page.route(
-    (url) => url.pathname === "/api/lanes",
+    (url) => url.pathname === "/api/v1/lanes",
     (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
   );
   await page.route(
-    (url) => url.pathname.startsWith("/api/lanes/"),
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
     (route) =>
       route.fulfill({
         json: {
@@ -56,11 +56,11 @@ async function idleLane(page: Page): Promise<void> {
   await page.route(
     (url) =>
       [
-        "/api/face/cameras",
-        "/api/crews",
-        "/api/rfid/readers",
-        "/api/anpr/cameras",
-        "/api/anpr/sources",
+        "/api/v1/face/cameras",
+        "/api/v1/crews",
+        "/api/v1/rfid/readers",
+        "/api/v1/anpr/cameras",
+        "/api/v1/anpr/sources",
       ].includes(url.pathname),
     (route) => route.fulfill({ json: [] }),
   );

@@ -2,10 +2,11 @@ import { newId } from "@spbe-gate/core";
 import { NextRequest, NextResponse } from "next/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
+import { proxy } from "../proxy";
 import { authorize } from "./auth-gate";
 import { db } from "./db";
 import { createRole, saveMatrix } from "./roles";
-import { sign, SESSION_COOKIE } from "./session";
+import { sign, SESSION_COOKIE, STAFF_HEADER } from "./session";
 import { newStaff } from "./testing";
 
 // doc_check is one switch for the whole test DB, flipped by the gate-settings files running beside this one
@@ -37,10 +38,10 @@ async function signedInWith(actions: string[]): Promise<string> {
   return sign(staff.id, role.code);
 }
 
-/** What the proxy answers a POST to `path`: the HTTP status it refuses with, or 200 when it lets it through. */
-async function post(cookie: string, path: string): Promise<number> {
+/** What the proxy answers the request (a POST) to `path`: the HTTP status it refuses with, or 200 when it lets it through. */
+async function post(cookie: string, path: string, method = "POST"): Promise<number> {
   const request = new NextRequest(`http://localhost${path}`, {
-    method: "POST",
+    method,
     headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
   });
   const answer = await authorize(request);
@@ -57,13 +58,13 @@ describe("document actions at the proxy", () => {
   it("a role with buat_manual only makes a document, but neither edits nor cancels one", async () => {
     const cookie = await signedInWith(["buat_manual"]);
     expect(await post(cookie, "/api/documents")).toBe(200);
-    expect(await post(cookie, `/api/documents/${DOC}/edit`)).toBe(403);
+    expect(await post(cookie, `/api/v1/documents/${DOC}`, "PATCH")).toBe(403);
     expect(await post(cookie, `/api/documents/${DOC}/cancel`)).toBe(403);
   });
 
   it("each action opens its own path only", async () => {
     const cookie = await signedInWith(["ubah"]);
-    expect(await post(cookie, `/api/documents/${DOC}/edit`)).toBe(200);
+    expect(await post(cookie, `/api/v1/documents/${DOC}`, "PATCH")).toBe(200);
     expect(await post(cookie, `/api/documents/${DOC}/cancel`)).toBe(403);
     expect(await post(cookie, "/api/documents")).toBe(403);
   });
@@ -79,6 +80,28 @@ describe("a path that would move on the way to the edge", () => {
     ])
       expect(await post(cookie, path), path).toBe(404);
     expect(await post(cookie, "/api/documents")).toBe(200);
+  });
+
+  it("judges /api/v1/x as /api/x, sneaky spellings of either included", async () => {
+    const cookie = await signedInWith(["buat_manual"]);
+    expect(await post(cookie, "/api/v1/documents")).toBe(200);
+    expect(await post(cookie, "/api/v1/io/barriers/IN-1/close")).toBe(403);
+    expect(await post(cookie, "/api/v1/documents/x%2f..%2f..%2fio")).toBe(404);
+    for (const path of ["/api/%761/documents", "/api/V1/documents", "/api/v1/v1/documents"])
+      expect(await post(cookie, path), path).toBe(403);
+  });
+
+  it("the proxy rewrites /api/v1/x to /api/x with the staff it signed in, never one the caller sent", async () => {
+    const cookie = await signedInWith(["buat_manual"]);
+    const answer = await proxy(
+      new NextRequest("http://localhost/api/v1/documents?a=1", {
+        method: "POST",
+        headers: { cookie: `${SESSION_COOKIE}=${cookie}`, [STAFF_HEADER]: "forged" },
+      }),
+    );
+    expect(answer.headers.get("x-middleware-rewrite")).toBe("http://localhost/api/documents?a=1");
+    const staff = answer.headers.get(`x-middleware-request-${STAFF_HEADER}`);
+    expect(staff).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it("judges %2e%2e as the path it becomes, never as the path it is written under", async () => {

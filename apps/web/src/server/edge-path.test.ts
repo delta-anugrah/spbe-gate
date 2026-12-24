@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { POST as forward } from "../app/api/[...path]/route";
 import { allowed } from "./access";
-import { decodedPath, safeSegments } from "./edge-path";
+import { decodedPath, safeSegments, unversioned } from "./edge-path";
 import type { Grants } from "./permissions";
 
 // a role that may drive a lane (lanes writes) but not Perangkat's relays nor Palang Darurat
@@ -34,6 +34,16 @@ describe("decodedPath", () => {
     expect(allowed("GATE_KEEPER", LANES, "POST", raw)).toBe(true); // the hole: judged raw
     expect(decodedPath(raw)).toBeNull();
     expect(allowed("GATE_KEEPER", LANES, "POST", "/api/io/barriers/IN-1/close")).toBe(false);
+  });
+});
+
+describe("unversioned", () => {
+  it("takes the public version off, and only in its exact spelling", () => {
+    expect(unversioned("/api/v1/lanes/IN-1%2f/arrive")).toBe("/api/lanes/IN-1%2f/arrive");
+    for (const same of ["/api/lanes", "/api/v1", "/api/%761/lanes", "/api/V1/lanes", "/gate"])
+      expect(unversioned(same)).toBe(same);
+    expect(unversioned("/api/v1/v1/lanes")).toBe("/api/v1/lanes"); // once, and no rule covers the rest
+    expect(allowed("GATE_KEEPER", LANES, "POST", "/api/v1/lanes/IN-1/arrive")).toBe(false);
   });
 });
 

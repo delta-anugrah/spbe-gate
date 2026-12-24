@@ -27,7 +27,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Tag RFID (Developer).
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
-  Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID langsung memutuskan di gate masuk: kamera
+  Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID memutuskan sendiri (sekitar 2,5 detik) di gate masuk: kamera
   plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag,
   suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.33, tag 2026-12-22, draft belum ditandatangani). Saklar mati (2026-12-23): kamera
   ditunggu sampai `identify_s`, lalu kalau tidak terbaca plat dari tag dipakai seolah terbaca: tanpa `ANPR_MISS`, tanpa
@@ -67,8 +67,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Gate Keluar Saja (/developer/gate-keluar-saja/, Developer saja, 2026-12-22): lajur keluar dengan alat asli dan tombol "Mulai gate keluar", untuk tes gate keluar dengan truk yang tidak lewat gate masuk: truk tertahan "Tidak ada catatan kendaraan ini masuk", lalu Izinkan dengan alasan.
 - Tab lajur ikut truk (2026-12-22): halaman Gate pindah sendiri ke lajur yang baru kedatangan truk (tag di antena masuk: Gate masuk, di antena keluar: Gate keluar), hanya selama lajur yang tampil kosong; gate keeper yang sedang mengecek truk tidak dipindah.
 - Koneksi putus di Gate (2026-12-22): layar lajur tetap tampil saat satu poll gagal (WiFi putus sebentar), tapi tombol aksi lajur ditolak dengan "Koneksi ke PC terputus…" sampai poll berhasil lagi; tap kedua selama aksi berjalan diabaikan.
-- Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/lanes/{lane}/plate.mjpg, 5 fps, tanpa analisis).
-- Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
+- Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/v1/lanes/{lane}/plate.mjpg, 5 fps, tanpa analisis).
+- Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/v1/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
 - Dropdown kosong tidak buntu: perusahaan dibuat lewat modal "Buat baru" dari form Kendaraan dan Daftar wajah; kendaraan dan perusahaan kosong di Dokumen dan Tag RFID memberi tautan ke halamannya (T-67).
 - Face ID gagal (2026-12-22, T-95): alasan asli tercatat (wajah tidak cocok, dikira foto/layar, tidak ada wajah, waktu habis), tidak lagi selalu "waktu habis"; teks alasan menyebut apa yang harus dilakukan, dan baris "Penyebab: ..." (gelap, silau, buram, terlalu jauh, menoleh, tidak ada wajah) tampil di Gate, detail, kotak HOLD dan tab Uji. Edge menulis satu baris log `face check` per cek (tanpa foto atau identitas).
 - Setelah wajah driver cocok (dan 3 detik), kamera wajah diganti kartu "Face ID driver cocok" dengan nama dan kode driver, misal Driver tester [AMT-001].
@@ -85,6 +85,11 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   lintasan seperti loop.
 - Gate bersama IN dan OUT: tag yang terbaca di lajur kosong selagi lajur lain gate itu masih memegang truk tidak
   dihitung, dan lajur itu menulis "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat." (`portal_busy`).
+- Antrean RFID (2026-12-23, T-108, belum dites dengan truk): hanya tag terdaftar yang memulai lintasan; beberapa truk
+  terbaca tanpa plat = gate keeper memilih (`TAG_CHOICE`); lintasan yang ditinggal batal sendiri setelah 5 menit
+  (`TAG_GONE`); peringatan truk ikut lewat (`TAILGATE`). SPEC-EDGE §3.3 dan §4.1.
+- "Update sekarang" dari cloud langsung mengosongkan lajur (alasan `UPDATE` di logbook, truk mengulang setelah
+  pembaruan); truk yang palangnya sedang atau sudah terbuka diselesaikan dulu. Update terjadwal tetap menunggu.
 - Tag truk yang kunjungannya masih di dalam terbaca di lajur masuk: lajur tetap kosong, tapi kotak "tercatat masih
   di dalam sejak ..." tampil 30 detik dengan tombol Batalkan kunjungan (alasan minimal 2 huruf). Kunjungan jadi
   Dibatalkan (flag CANCELLED_AT_GATE), dokumennya tetap terpakai.
@@ -177,7 +182,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   gagal; tampilan langsung dan frame bukti tetap stream. Password
   diteruskan ke edge dan disimpan terenkripsi di sana (ADR 0004), tercatat di audit, tidak pernah ditampilkan lagi. Status
   (tersambung, belum ada password, tidak ada gambar) dan tampilan langsung kamera ada di halaman itu, dengan plat yang terbaca
-  di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera. Di atasnya baris status dari GET /api/anpr/scan tiap detik: "Mendeteksi…" (dengan jumlah tulisan atau plat di frame terakhir) atau "Tidak mendeteksi" bila analisis terakhir lebih dari 5 s. Di bawahnya lajur kamera itu dari GET /api/lanes/{lane} tiap detik: lencana "Claude sedang membaca plat…" selama `plate_reading`, lalu plat terakhir yang dibaca lajur dan siapa yang membacanya ("Dibaca Claude" atau "Dibaca lokal", `plate_source` `backup` atau `local`). Tiap plat di daftar itu punya tombol **Bacakan**: platnya dieja di speaker tablet (tidak pernah speaker gate) dengan klip `eja_*` yang sama dan pengelompokan yang sama dengan edge (`apps/web/src/lib/plate-speech.ts`, fixture bersama `edge/tests/fixtures/eja-plat.json`), pada kecepatan tablet dari Setelan Gate, tidak tergantung saklar `voice_plate_spell`; satu plat sekali jalan, tekan lagi untuk berhenti. **Atur area baca**: tarik kotak di tampilan langsung (atau isi kiri, atas, lebar, tinggi dalam %) ke tempat plat muncul saat truk berhenti; hanya bagian itu yang dibaca plat (jam kamera, tulisan badan truk, papan di luarnya tidak), dan makin sempit areanya makin jelas plat kecil terdeteksi, bagian lain digelapkan, edge memakainya dalam ±5 detik; **Baca seluruh gambar** menghapusnya.
+  di bawahnya (gambar, plat, conf, terdaftar atau tidak, dan daftar sejak tab dibuka; GET /api/v1/anpr/capture, `usePlateReads` sama dengan halaman Plat) untuk menguji kamera. Di atasnya baris status dari GET /api/v1/anpr/scan tiap detik: "Mendeteksi…" (dengan jumlah tulisan atau plat di frame terakhir) atau "Tidak mendeteksi" bila analisis terakhir lebih dari 5 s. Di bawahnya lajur kamera itu dari GET /api/v1/lanes/{lane} tiap detik: lencana "Claude sedang membaca plat…" selama `plate_reading`, lalu plat terakhir yang dibaca lajur dan siapa yang membacanya ("Dibaca Claude" atau "Dibaca lokal", `plate_source` `backup` atau `local`). Tiap plat di daftar itu punya tombol **Bacakan**: platnya dieja di speaker tablet (tidak pernah speaker gate) dengan klip `eja_*` yang sama dan pengelompokan yang sama dengan edge (`apps/web/src/lib/plate-speech.ts`, fixture bersama `edge/tests/fixtures/eja-plat.json`), pada kecepatan tablet dari Setelan Gate, tidak tergantung saklar `voice_plate_spell`; satu plat sekali jalan, tekan lagi untuk berhenti. **Atur area baca**: tarik kotak di tampilan langsung (atau isi kiri, atas, lebar, tinggi dalam %) ke tempat plat muncul saat truk berhenti; hanya bagian itu yang dibaca plat (jam kamera, tulisan badan truk, papan di luarnya tidak), dan makin sempit areanya makin jelas plat kecil terdeteksi, bagian lain digelapkan, edge memakainya dalam ±5 detik; **Baca seluruh gambar** menghapusnya.
 - Loop detector dan palang belum terhubung (kecuali modul Modbus TCP, ESP32 WiFi dengan loop, atau relay USB HID untuk palang saja): diganti tombol simulasi di halaman
   Gate. Kamera ANPR bisa diganti
   **upload foto truk**: platnya dibaca seperti frame kamera (foto tidak disimpan).
@@ -201,7 +206,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 ### Gate keluar (lane OUT-1)
 
 - Palang keluar dibuka: satu foto CCTV `keluar`, sama seperti gate masuk (`gate_photos`, tidak pernah menahan palang).
-- Kendaraan dikenali dari tag RFID saja, langsung (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
+- Kendaraan dikenali dari tag RFID saja, sekitar 2,5 detik (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
 - Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
   yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
 - Truk agen: QC sampling harus sudah dicatat; jumlah tabung isi wajib diisi dan harus sama dengan
@@ -229,7 +234,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   selama palang terbuka dan loop belum kosong) dan tanda "Izin manual" bila gate keeper mengizinkan HOLD saat
   masuk atau keluar (Abel 2026-12-14). Judulnya "X kunjungan · Y di dalam · Z selesai". Kolom Dokumen hilang bila
   `doc_check` mati, GR/GI bila `exit_check` mati (`apps/web/src/app/logbook/_parts/log-columns.ts`).
-- Urutan "Terbaru" (bawaan) atau "Terlama" di samping tanggal, diurutkan server (`GET /api/logbook?order=newest|oldest`,
+- Urutan "Terbaru" (bawaan) atau "Terlama" di samping tanggal, diurutkan server (`GET /api/v1/logbook?order=newest|oldest`,
   menurut jam masuk kunjungan dan jam mulai attempt). Pilihan tanggal dan urutan tidak disimpan di URL.
 - Di bawahnya "Tidak jadi masuk atau keluar": attempt yang tidak membuka atau menutup kunjungan (ditolak, mundur,
   masih di gate) dengan jam, plat, lajur, hasil dan HOLD-nya.
@@ -240,7 +245,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   sebelum 2026-12-22 masih menampilkan alasannya). Alasan ditolak: masih ada kendaraan (`LOOP_OCCUPIED`), loop detector tidak terbaca (`LOOP_UNREADABLE`),
   lajur lain masih memakai palang (`PORTAL_BUSY`), palang tidak merespons (`FAULT`). Nilai yang tidak dikenal build
   ini (edge lebih baru) jadi kata umum ("Palang", "digerakkan", "tidak bisa dijalankan"), tidak pernah kode mentah.
-  Sumbernya baris `gate_events` BARRIER tanpa attempt (GET /api/logbook → `presses`). Baris BARRIER yang punya
+  Sumbernya baris `gate_events` BARRIER tanpa attempt (GET /api/v1/logbook → `presses`). Baris BARRIER yang punya
   `source` di dalam Riwayat sebuah attempt dibaca dengan kalimat yang sama (tanpa nama petugas); edge saat ini selalu
   mencatat tekan di luar attempt.
 - _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
@@ -344,27 +349,27 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
 - Nomor yang diketik dicek ke cloud lewat agen-lokasi (maks 3,5 detik); langsung dianggap offline, disimpan "Belum dicek cloud" tanpa menunggu, bila agen-lokasi yang sudah aktivasi belum lapor ke cloud dalam 150 s, atau 60 s setelah cek yang tidak menemukan cloud (agen mati atau belum aktivasi tetap ditanya, jawabannya langsung gagal) (`quickCek`, `apps/web/src/server/cloud.ts`, 2026-12-18).
 - Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
-- Tombol "Tarik data" di sidebar, di bawah lampu Cloud (2026-12-18; dulu "Tarik sekarang" di halaman Dokumen, `apps/web/src/components/pull-data.tsx`), menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/documents/pull`, cukup Dokumen Lihat, jadi tombolnya hanya tampil bagi yang boleh membuka Dokumen dan selama saklar `doc_check` nyala; agen menjawab `{done, master}`, pesan sukses menyebut dokumen dan hasil master `ok`/`unsupported`/`failed`; 409/429 tampil teks agen). Sesudahnya lampu dibaca ulang ("tarik terakhir"); sidebar dilipat: tinggal ikonnya. Halaman Dokumen tinggal menampilkan "Data dokumen terakhir diperbarui"; daftar dan jamnya dibaca ulang sendiri tiap 5 detik, halaman lain membaca datanya saat dibuka.
+- Tombol "Tarik data" di sidebar, di bawah lampu Cloud (2026-12-18; dulu "Tarik sekarang" di halaman Dokumen, `apps/web/src/components/pull-data.tsx`), menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/v1/documents/pull`, cukup Dokumen Lihat, jadi tombolnya hanya tampil bagi yang boleh membuka Dokumen dan selama saklar `doc_check` nyala; agen menjawab `{done, master}`, pesan sukses menyebut dokumen dan hasil master `ok`/`unsupported`/`failed`; 409/429 tampil teks agen). Sesudahnya lampu dibaca ulang ("tarik terakhir"); sidebar dilipat: tinggal ikonnya. Halaman Dokumen tinggal menampilkan "Data dokumen terakhir diperbarui"; daftar dan jamnya dibaca ulang sendiri tiap 5 detik, halaman lain membaca datanya saat dibuka.
 
 ### Login petugas
 
 - Semua halaman wajib masuk dengan kode petugas + PIN (4–8 angka); sesi 8 jam. Gate keeper pertama
   (SPV-001, kode lamanya) dibuat dari `SUPERVISOR_PIN` (default `123456`) selama belum ada Gate Keeper aktif.
-- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/documents/pull, tombol "Tarik data" di sidebar),
+- Hak akses per role dari tabel `role_permissions` (fitur di `apps/web/src/lib/features.ts`, Lihat = halaman + baca (+ `refresh`: POST yang cuma menarik data, mis. /api/v1/documents/pull, tombol "Tarik data" di sidebar),
   Ubah = juga tulis; API di luar fitur hanya Developer). Gate keeper (sejak migrasi 0022): semua kecuali menu Developer, Dokumen hanya lihat
   (+ buat manual); Gate (alat asli) dan Proses tertutup selama saklarnya mati. Dicek di server pada setiap request; halaman
   terlarang dialihkan ke halaman pertama yang boleh; petugas yang dinonaktifkan langsung tertolak.
 - Login: hanya PIN salah yang dihitung, maksimal 5 per kode dan 20 per IP (alamat terakhir `X-Forwarded-For` dari reverse proxy; tanpa proxy batas IP mati) per 1 menit; PIN benar menghapus hitungan kodenya.
 - API Petugas (`apps/web/src/server/staff-admin.ts`): tambah petugas (kode boleh diketik: huruf/angka/`-`, 2-20, unik termasuk akun nonaktif, 409 `STAFF_CODE_TAKEN`; kosong: otomatis dari `roles.code_prefix`: GK-NNN, SPV-NNN, DEV-NNN, ...), ganti PIN,
-  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/staff/[id]/role`, hanya Developer).
+  nonaktifkan (langsung berlaku, juga untuk sesi yang terbuka; tidak bisa akun sendiri), ganti role (`PUT /api/v1/staff/[id]/role`, hanya Developer).
   Sejak 2026-12-18 ganti PIN akun lain dan nonaktifkan juga hanya Developer (403 `DEVELOPER_ONLY`; proxy sudah menolak
-  PIN, nonaktif dan role akun lain karena fitur `petugas` hanya mencakup `POST /api/staff`): Gate Keeper yang bisa me-reset PIN Gate
-  Keeper lain bisa masuk sebagai dia dan mencatat keputusan SOP atas namanya. PIN sendiri tetap lewat /akun (`PUT /api/auth/pin`).
+  PIN, nonaktif dan role akun lain karena fitur `petugas` hanya mencakup `POST /api/v1/staff`): Gate Keeper yang bisa me-reset PIN Gate
+  Keeper lain bisa masuk sebagai dia dan mencatat keputusan SOP atas namanya. PIN sendiri tetap lewat /akun (`PUT /api/v1/auth/pin`).
   Aturan: role yang diberikan tidak boleh punya hak di atas pemberinya (tiap fitur, `EDIT` > `VIEW` > tidak ada,
   `ROLE_NOT_ALLOWED`); hanya Developer yang boleh membuat Developer; Developer aktif terakhir tidak bisa dinonaktifkan atau diganti rolenya (`LAST_DEVELOPER`,
   dikunci agar dua request bersamaan tidak lolos); role yang tidak ada: `ROLE_UNKNOWN`. Akun Developer dan ganti role masuk `audit_akses`.
 - Layar Petugas (/petugas): kolom Peran menampilkan nama role; pilihan role diambil dari tabel `roles` (Developer hanya
-  muncul untuk Developer; fitur Petugas boleh membaca `GET /api/roles` untuk pilihan ini). Menu baris (Ganti PIN,
+  muncul untuk Developer; fitur Petugas boleh membaca `GET /api/v1/roles` untuk pilihan ini). Menu baris (Ganti PIN,
   Nonaktifkan, Ganti role) hanya tampil untuk Developer; Gate Keeper melihat daftar dan menambah petugas saja.
 - Menu Developer (hanya Developer): Peran & Akses, Perangkat, Setelan Gate, Gate Keluar Saja (lihat "Gate (demo) dan Gate" di atas), Aktivasi PC. **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
@@ -373,18 +378,18 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
 - **Rekaman** (Developer > Perangkat, tab Rekaman, fitur `kamera-anpr`, hanya Developer): status rekaman kamera plat per kamera (bawaan: klip 30 detik dengan gerakan dan plat terbaca, mode gerakan)
-  (Merekam / Tidak merekam / Mati, klip tersimpan terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk), dicek tiap 5 s dari edge `GET /api/recording`
-  (sengaja bukan `/api/anpr/*`, yang terbuka untuk fitur `plat`: rekaman memuat wajah pengemudi), dan saklar per kamera `PUT /api/anpr-cameras/{id}/recording`
+  (Merekam / Tidak merekam / Mati, klip tersimpan terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk), dicek tiap 5 s dari edge `GET /api/v1/recording`
+  (sengaja bukan `/api/v1/anpr/*`, yang terbuka untuk fitur `plat`: rekaman memuat wajah pengemudi), dan saklar per kamera `PUT /api/v1/anpr-cameras/{id}/recording`
   (kolom `recording` di tabel `anpr_cameras`, migrasi 0027, audit `ANPR_CAMERA_RECORDING`; perekam mengikutinya dalam ~35 s). Unduh belum ada.
 - **Loop** (Developer > Perangkat, tab Loop, fitur `palang`, hanya Developer, baca saja): loop detector tiap lajur seperti yang dipakai gate
   (Ada kendaraan / Kosong / Tidak terbaca / Tanpa loop, sejak jam berapa), dicek tiap 500 ms (cepatnya ikut edge: langsung bila ESP32 mengirim perubahan, paling lambat 5 s), plus perubahan terakhir sejak tab dibuka (perubahan loop berjam `since` edge, Tidak terbaca dan pulihnya berjam saat tab melihatnya; `apps/web/src/lib/loops.ts`)
-  (GET /api/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.
+  (GET /api/v1/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.
 - **Palang** (Developer > Perangkat, tab Palang, fitur `palang`, hanya Developer): relay palang tiap lajur dari config edge
   (modul, driver, relay; lajur dua palang "Palang 1: naik 1, turun 2 · Palang 2: naik 3, turun 4"; IN dan OUT yang berbagi portal satu baris "Gate 1 (masuk & keluar)", lajur lain "Palang 1", "Palang 2" menurut urutan config, tanpa kode lajur; status; relay USB "Tersambung" bila papannya tercolok, ESP32 "Tersambung" bila menjawab plus status relay 1-4, IO sim "Simulasi", modul yang tidak menjawab "Tidak tersambung") dan tombol
-  Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun, dan Palang 1 & 2 naik/turun sekaligus, `which=both`, Abel 2026-12-21): satu pulse `barrier_pulse_ms`, dicatat di log edge dengan id petugas dan sejak 2026-12-22 juga di `gate_events` (BARRIER, `source` PERANGKAT; tampil di Logbook, "Tombol palang manual") (GET /api/io/barriers,
-  POST /api/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
+  Naik/Turun (lajur dua palang: Palang 1 naik/turun, Palang 2 naik/turun, dan Palang 1 & 2 naik/turun sekaligus, `which=both`, Abel 2026-12-21): satu pulse `barrier_pulse_ms`, dicatat di log edge dengan id petugas dan sejak 2026-12-22 juga di `gate_events` (BARRIER, `source` PERANGKAT; tampil di Logbook, "Tombol palang manual") (GET /api/v1/io/barriers,
+  POST /api/v1/io/barriers/{lane}/open?which=both|left|right; 404 `NO_LANE`, 409 `NO_RELAY`, 409 `NO_SUCH_BARRIER`, 502 `RELAY_FAILED`).
   Naik dari Perangkat tidak menahan portal bersama, jadi turun otomatis tetap jalan.
-  Relay turun (2026-12-16): POST /api/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
+  Relay turun (2026-12-16): POST /api/v1/io/barriers/{lane}/close?which=both|left|right mem-pulse `io.close_coils`
   (lajur tanpa `close_coils`: 409 `NO_CLOSE_RELAY`); sejak 2026-12-22 lewat LaneIo.close, jadi ditolak 409
   `LOOP_OCCUPIED` (loop melihat kendaraan), `LOOP_UNREADABLE` (loop tidak terbaca) atau `PORTAL_BUSY` (lajur lain
   portal itu masih memakai palang), dan `NO_LOOP_CONFIRM` di portal dengan lajur tanpa loop sampai dikonfirmasi
@@ -393,7 +398,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   GET menambah `close_coils`, `emergency {held, since}` dan `holdable`; portal yang ditahan
   Palang Darurat menampilkan baris "Mode darurat aktif".
   Nomor relay (2026-12-19, migrasi 0025): formulir di bawah tabel mengganti relay naik dan turun tiap palang untuk
-  seluruh portal lajur itu (IN dan OUT yang berbagi ikut) lewat PUT /api/io/barriers/{lane}/relays `{coils, close_coils}`;
+  seluruh portal lajur itu (IN dan OUT yang berbagi ikut) lewat PUT /api/v1/io/barriers/{lane}/relays `{coils, close_coils}`;
   dicek seperti config (409 `RELAYS_CLASH`, di luar nomor papan 422 `RELAY_OUT_OF_RANGE`), disimpan di tabel
   `barrier_relays` menimpa config.yaml, langsung dipakai, dipakai lagi saat edge start dan oleh `spbe-gate palang`.
   `close_coils` sama dua kali (`[3, 3]`) = satu relay menurunkan kedua palang: tombolnya jadi Palang 1 naik,
@@ -402,13 +407,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   memisahkan kliennya (`ap_isolate=1`), jadi tombol **Buka akses 60 menit** membuat edge mendengar di
   `http://10.42.0.1:8037/` dan meneruskan ke ESP32 (`edge/spbe_edge/devices/esp32_bridge.py`), mati sendiri setelah
   60 menit, lewat **Tutup akses**, atau saat edge restart; **Perpanjang 60 menit** selama terbuka; selama terbuka tampil langkah lengkapnya (sambung ke Wi-Fi hotspot, buka alamat http-nya, alamat ESP32 asli yang tetap diblokir, X-Key dan OTA lewat USB, jam tutup), saat tertutup alamat ESP32 dan alamat yang dipakai setelah dibuka (GET/POST
-  /api/io/esp32-access `{on}`; 409 `NO_ESP32`, 502 `ESP32_ACCESS_FAILED` bila hotspot tidak ada atau port terpakai).
+  /api/v1/io/esp32-access `{on}`; 409 `NO_ESP32`, 502 `ESP32_ACCESS_FAILED` bila hotspot tidak ada atau port terpakai).
   **Lalu lintas ESP32** (Abel 2026-12-19, di bawah Akses ESP32, hanya bila ada relay `esp32_http`): 50 pesan terakhir
   di memori edge, segar tiap 3 detik. PC → ESP32: tiap perintah (`pulse 2 500`, `on 1`) dan balasan ESP32 atau
   error-nya (cek status 5 detik sekali dicatat hanya saat berubah). ESP32 → PC: **Dengarkan 60 menit** membuka kotak
   masuk HTTP di `http://10.42.0.1:8038/` (metode dan path bebas, dijawab `OK`), pesan mentah dicatat dengan alamat
   pengirim dan apakah X-Key cocok; mati sendiri, lewat **Tutup kotak masuk**, atau saat edge restart
-  (`edge/spbe_edge/devices/esp32_traffic.py`, GET /api/io/esp32-traffic, POST /api/io/esp32-traffic/inbox `{on}`).
+  (`edge/spbe_edge/devices/esp32_traffic.py`, GET /api/v1/io/esp32-traffic, POST /api/v1/io/esp32-traffic/inbox `{on}`).
 - **Palang Darurat** (branch feat/palang-darurat, 2026-12-22, Gate Keeper dan Developer): aksi `barrier_emergency` di
   fitur Gate / Gate Langsung (migrasi 0031 memberikannya ke GATE_KEEPER). Tombol merah di kepala halaman Gate, tanpa
   alasan (sejak branch feat/palang-darurat-2, 2026-12-22, v0.1.33, tag 2026-12-22, draft belum ditandatangani), enam tombol: Palang 1 Naik | Palang 1
@@ -418,7 +423,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   darurat", atau edge restart (palang yang naik tetap naik sampai ada Turun); Turun lewat LaneIo.close, jadi ditolak
   409 `LOOP_OCCUPIED` / `LOOP_UNREADABLE` / `PORTAL_BUSY` / `NO_LOOP_CONFIRM` dengan pesan; tanpa petugas 422
   `NO_STAFF`. Satu gerakan per portal (kunci asyncio bersama, LaneIo.portal_lock). POST
-  /api/io/barriers/{lane}/emergency; tiap tekan, juga dari Perangkat, menulis `gate_events` BARRIER. Sinkron ke cloud
+  /api/v1/io/barriers/{lane}/emergency; tiap tekan, juga dari Perangkat, menulis `gate_events` BARRIER. Sinkron ke cloud
   belum (T-97). Di web: Turun di portal yang salah satu lajurnya tanpa loop meminta
   konfirmasi kedua lalu mengirim `confirm_no_loop`; lajur tanpa relay turun (`holdable` false) menampilkan "Palang ini
   menutup sendiri, mode darurat tidak bisa menahannya." dan Naik-nya tidak menahan. Proxy dan forwarder /api menolak
@@ -440,7 +445,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   tidak lagi menolak `close` dengan `IO_UNREACHABLE`. `io_check --close LAJUR [--which 1|2|keduanya]` (`kiri`/`kanan` tetap diterima; sejak 2026-12-22 membaca loop semua lajur portal dulu dan menolak bila terisi, tidak terbaca atau tanpa loop, kecuali `--force`).
 - **Palang per jenis kendaraan** (Developer > Setelan Gate, Abel 2026-12-16): lajur boleh punya dua palang
   berdampingan (`io.barrier_coils: [palang 1, palang 2]` di config edge). Per jenis kendaraan (Skid Tank, Truk Agen) dipilih
-  Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/barrier-rules, audit
+  Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/v1/barrier-rules, audit
   `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
   selalu membuka palangnya.
 - **Setelan Gate** (/developer/setelan-gate, hanya Developer): delapan saklar yang bisa disimpan, "Cek dokumen SPA / LO" (`doc_check`),
@@ -448,14 +453,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028;
-  mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag langsung
-  memutuskan, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
+  mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag
+  memutuskan setelah sekitar 2,5 detik, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
-  GET/PUT /api/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
+  GET/PUT /api/v1/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,
   GR/GI di Logbook, KIR di Kendaraan. **Halaman** (2026-12-15, sejak 2026-12-16 tab di Peran & Akses; migrasi 0012 `disabled_features`, GET/PUT
-  /api/page-settings, audit `PAGE_SETTINGS`): satu saklar per fitur non-Developer (halaman gabungan: satu per tab); halaman yang dimatikan ditolak untuk
+  /api/v1/page-settings, audit `PAGE_SETTINGS`): satu saklar per fitur non-Developer (halaman gabungan: satu per tab); halaman yang dimatikan ditolak untuk
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
   Dokumen, Proses, Gate (alat asli) dan Daftar Baru terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate` / `tablet_register`, yang
   kini juga menutup URL dan API-nya, untuk Developer juga (sejak 2026-12-16: menu hilang, URL dialihkan ke halaman pertama yang boleh).
@@ -463,10 +468,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   terlihat oleh Developer di menu dengan tanda "Nonaktif".
 - **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer; kartu **Pembaruan aplikasi** di bawahnya: versi terpasang dan tujuan dari cloud, langkah/hasil/keterangan pembaru, tombol **Cek pembaruan** yang meminta PC menanyakan cloud sekarang, sekali per 2 menit; selama pembaruan semua layar memasang banner "Sedang pembaruan, tunggu sebentar" dan memuat ulang sendiri saat diam begitu versi berganti; deploy/pc-spbe/README.md "Update from the cloud"): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
-  `GET /api/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;
+  `GET /api/v1/pc/status`. Selagi belum aktif ada kolom Kode aktivasi (huruf besar/kecil, dengan atau tanpa tanda hubung;
   dirapikan jadi `XXXX-XXXX-XXXX`, 12 huruf/angka, sama dengan kode yang dibuat halaman Bengkel di bpt), tombol **Foto QR** (kamera
   tablet lewat `<input type="file" capture>`, QR dibaca di browser dengan `jsqr` dari salinan foto ≤ 1280 px; isi QR bisa kode
-  polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
+  polos atau tautan `?kode=`) dan tombol **Aktivasi** (`POST /api/v1/pc/activation`). QR gagal: "QR tidak terbaca. Coba foto
   lebih dekat atau ketik kodenya." Pesan gagal memakai teks agen; "Ditolak. ID ..." ditambah "Berikan ID ini ke Tim Perta Solusi Energi."
   Agen mati: "Agen lokasi tidak berjalan di PC ini. Hubungi Tim Perta Solusi Energi." Tes e2e memakai agen palsu (`e2e/fake-agent.ts`) yang juga menggantikan layanan proses edge untuk semua spec (cek plat, kartu pembaruan, rute palang Palang Darurat; jalur lain 502 `PROCESS_DOWN`); cek nomor dokumen ke cloud tetap dijawab "online, nomor bebas" juga saat aktivasi-pc mematikan agen palsu.
 - Developer pertama saat setup: `make developer` (`apps/web/tools/developer-pertama.mjs`) menanyakan Nama, PIN, Ulangi PIN
@@ -530,7 +535,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 | Cek wajah saat laptop sibuk program lain                                     | 1,0–1,5 s                                                |
 | Webcam menyala dari mati                                                     | 0,85–1,5 s                                               |
 | Daftar wajah, 5 foto lurus (sebelum toleh)                                   | ±2,4 s                                                   |
-| Baca plat (`POST /api/anpr/read`, voting 5 frame)                            | ±1,1–1,3 s                                               |
+| Baca plat (`POST /api/v1/anpr/read`, voting 5 frame)                         | ±1,1–1,3 s                                               |
 | Uji plat di video uji (68 jendela voting)                                    | 24 plat lengkap benar, 41 tanpa plat terlihat, 3 lainnya |
 | CPU edge tanpa halaman terbuka                                               | ±0% (webcam mati)                                        |
 | CPU edge dengan halaman Uji Face ID/Daftar terbuka                           | ±2,6–3,2 core                                            |

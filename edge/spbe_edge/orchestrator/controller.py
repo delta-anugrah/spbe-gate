@@ -47,6 +47,7 @@ from spbe_edge.orchestrator import checklist, lane_out
 from spbe_edge.orchestrator.lane_in import (
     FACILITY_WAIT,
     SPELL,
+    TAG_CHOICE,
     CheckFace,
     CloseVisit,
     CrewRef,
@@ -92,6 +93,7 @@ from spbe_edge.topics import (
     LaneInside,
     LaneSnapshot,
     LaneStep,
+    LaneTagChoice,
     LaneTypedDocument,
     LaneVehicle,
     LaneVoice,
@@ -103,6 +105,10 @@ TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
 TAG_REST = timedelta(seconds=60)  # a tag that just passed the gate starts nothing there again yet
 INSIDE_SHOWN = timedelta(seconds=30)  # how long the tablet shows a tag of a vehicle still inside
+TAG_GONE = timedelta(minutes=5)  # a pass whose truck's tag is out of view this long is over
+# shortcut: one loop cannot count trucks; another tag this strong this long is a guess, tune both
+TAILGATE_STRENGTH, TAILGATE_AFTER = 80, timedelta(seconds=20)
+TAILGATE_SHOWN = timedelta(minutes=2)
 DROP_LOG_EVERY = timedelta(seconds=30)  # a tag not counted is logged once per reason this often
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
@@ -151,7 +157,12 @@ class LaneController:
     ) -> None:
         t = cfg.timeouts
         rules = Rules(
-            cfg.site.enforcement, lane.face_required, t.identify_s, t.checklist_s, t.face_s
+            cfg.site.enforcement,
+            lane.face_required,
+            t.identify_s,
+            t.checklist_s,
+            t.face_s,
+            tag_settle_s=t.tag_settle_s,
         )
         self.machine = lane_out.LaneOut(rules) if lane.direction == "OUT" else LaneIn(rules)
         self.lane, self.cfg, self.sessions, self.bus, self.clock = lane, cfg, sessions, bus, clock
@@ -170,6 +181,11 @@ class LaneController:
         self._typed: dict[str, str | None] | None = None  # the number being checked, and by whom
         self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
         self._busy_at: datetime | None = None  # last tag dropped as the portal's other lane is busy
+        self._unknown_tag: tuple[str, datetime] | None = None  # the last unregistered tag, idle
+        self._tag_at: datetime | None = None  # when a tag of this pass's truck was last read
+        self._loop_at: datetime | None = None  # occupied since; None: clear, or no loop
+        self._follower: str | None = None  # PASSING: another truck's plate, its tag read strongly
+        self._tailgate: tuple[str, datetime] | None = None  # that truck, once told
         self._drop_logged: dict[tuple[str, str], datetime] = {}  # (reason, tag) -> logged at
         self.speaker = speaker
         self.audio_output: AudioOutput = "tablet"
@@ -240,11 +256,19 @@ class LaneController:
 
         await self.act(event)
 
-    async def rfid(self, epc: str) -> None:
+    async def clear_for_update(self) -> None:
+        """The cloud's "Update sekarang" ends the pass in hand (UPDATE in the logbook); the truck
+        starts again after it. Never once the barrier was told to open: that truck may be
+        under it, so its pass ends as usual."""
+        under = (State.OPENING, State.PASSING)
+        await self.act(lambda m, now: [] if m.state in under else m.leave(now, "UPDATE"))
+
+    async def rfid(self, epc: str, strength: int = 100) -> None:
         """A tag the readers counted for this lane. At a gate IN and OUT share (one portal) the
         lane takes it only when the tag's data says this direction (an open visit: OUT), while no
         other lane of the portal has a truck in hand, and not within TAG_REST of the tag passing
-        through it: the truck that just went in is still in view of the OUT antenna."""
+        through it: the truck that just went in is still in view of the OUT antenna. A tag of no
+        registered vehicle starts nothing: the tablet only shows it was read."""
         if self.machine.state is State.IDLE and (
             busy := [o.lane.id for o in self.portal if o.machine.state is not State.IDLE]
         ):
@@ -256,6 +280,13 @@ class LaneController:
         async with self.sessions() as s:
             found = await repo.vehicle_by_epc(s, epc, blocked=True)
             visit = await repo.open_visit(s, found.id) if found is not None else None
+        self._note_tag(found, strength)
+        if found is None and self.machine.state is State.IDLE:
+            self._dropped("unknown", epc, "tag %s is not registered, not counted", epc)
+            async with self._lock:
+                self._unknown_tag = epc, self.clock.now()
+                self._show()
+            return
         wrong_side = found is not None and (visit is not None) == (self.lane.direction == "IN")
         if wrong_side and self.machine.state is State.IDLE:
             # IN and OUT antennas sit side by side: the other lane's truck starts no pass here
@@ -272,7 +303,55 @@ class LaneController:
             self._dropped("rest", epc, "tag %s passed the gate a moment ago, not counted", epc)
             return
         vehicle = self._ref(found)
-        await self.act(lambda m, now: m.rfid(now, epc, vehicle), self._no_new_pass)
+        here = not wrong_side
+        await self.act(lambda m, now: m.rfid(now, epc, vehicle, strength, here), self._no_new_pass)
+
+    def _note_tag(self, found: Vehicle | None, strength: int) -> None:
+        """A registered tag in view: this pass's truck is still here, or another one is close."""
+        m = self.machine
+        if found is None or m.state is State.IDLE:
+            return
+        if found.id == m.vehicle.id if m.vehicle is not None else found.id in m.tags:
+            self._tag_at = self.clock.now()
+        elif m.state is State.PASSING and strength >= TAILGATE_STRENGTH:
+            self._follower = found.plate_display
+
+    async def pick(self, vehicle_id: uuid.UUID, staff_id: uuid.UUID) -> None:
+        """HOLD TAG_CHOICE: the gate keeper says which of the trucks read stands at the gate. Who
+        picked, and among which tags, is a logbook step of its own."""
+        async with self.sessions() as s:
+            user = await s.get(User, staff_id)
+        by = user.label if user else str(staff_id)  # never empty: that would read as automatic
+
+        def check(m: LaneIn) -> None:
+            if m.state is not State.HOLD or m.hold != TAG_CHOICE:
+                raise Refused(409, "NOT_CHOOSING")
+            if vehicle_id not in {t.vehicle.id for t in m.candidates()}:
+                raise Refused(409, "NOT_A_CHOICE")
+
+        async def save(s: AsyncSession) -> None:
+            _, lane_id = await self._db_ids(s)
+            read = self.machine.candidates()
+            step = GateEvent(
+                attempt_id=self.attempt_id,
+                lane_id=lane_id,
+                type="OVERRIDE",
+                payload={
+                    "action": "pick_vehicle",
+                    "plate": next(t.vehicle.plate for t in read if t.vehicle.id == vehicle_id),
+                    "vehicle": str(vehicle_id),
+                    "read": [
+                        {"plate": t.vehicle.plate, "epc": t.epc, "strength": t.strength}
+                        for t in read
+                    ],
+                    "user": str(staff_id),
+                    "by": by,
+                },
+                ts=self.clock.now(),
+            )
+            s.add(step)
+
+        await self.act(lambda m, now: m.pick(now, vehicle_id, by), check, save)
 
     async def plate(
         self,
@@ -547,6 +626,55 @@ class LaneController:
             stuck = "the vehicle has not cleared the loop"
             alert = Alert(ts=now, code="BARRIER_STUCK", message=stuck, severity="critical")
             self.bus.publish(self.lane.id, ALERT, alert)
+        await self._watch_follower(now)
+        if self._truck_gone(m, now):
+            log.info("lane %s: the truck's tag is gone for %s, pass ended", self.lane.id, TAG_GONE)
+            await self.act(
+                lambda m, now: m.leave(now, "TAG_GONE") if self._truck_gone(m, now) else []
+            )
+
+    def _truck_gone(self, m: LaneIn, now: datetime) -> bool:
+        """A pass begun by a tag, its truck out of the antenna's view, nothing under the barrier
+        and no step taken for TAG_GONE: it drove off without the loop saying so. Never once the
+        barrier was told to open. shortcut: a reader down that long looks the same; the truck's
+        tag starts a new pass once it reads again."""
+        if m.state in (State.IDLE, State.OPENING, State.PASSING) or not m.tags or m.since is None:
+            return False
+        if m.vehicle is not None and m.vehicle.id not in m.tags:
+            return False  # known by its plate alone: no tag to miss, the gate keeper resets it
+        last = max(m.since, self._tag_at or m.since)
+        return self._loop_at is None and now - last >= TAG_GONE
+
+    async def _watch_follower(self, now: datetime) -> None:
+        """TAILGATE, once a pass: the loop stays occupied while another truck's tag reads
+        strongly, so that truck may be going through behind this one."""
+        m = self.machine
+        if m.state is not State.PASSING:
+            self._follower = None
+            return
+        if self._follower is None or self._loop_at is None or m.since is None:
+            return
+        told = self._tailgate is not None and self._tailgate[1] >= m.since
+        if told or now - max(self._loop_at, m.since) < TAILGATE_AFTER:
+            return
+        plate = self._follower
+        async with self.sessions() as s, s.begin():
+            _, lane_id = await self._db_ids(s)
+            step = GateEvent(
+                attempt_id=self.attempt_id,
+                visit_id=self._visit_id,
+                lane_id=lane_id,
+                type="ALERT",
+                payload={"code": "TAILGATE", "plate": plate},
+                ts=now,
+            )
+            s.add(step)
+        message = f"{plate} may have followed the vehicle through"
+        alert = Alert(ts=now, code="TAILGATE", message=message, severity="critical")
+        self.bus.publish(self.lane.id, ALERT, alert)
+        async with self._lock:
+            self._tailgate = plate, now
+            self._show()
 
     # --- the bus -------------------------------------------------------------------------------
 
@@ -563,7 +691,7 @@ class LaneController:
             self.bus.subscribe(lane, BARRIER_STATE) as barrier,
         ):
             async with asyncio.TaskGroup() as tasks:
-                tasks.create_task(self._each(rfid, lambda e: self.rfid(e.epc)))
+                tasks.create_task(self._each(rfid, lambda e: self.rfid(e.epc, e.strength)))
                 tasks.create_task(self._each(loop, self._loop))
                 tasks.create_task(self._each(anpr, self._anpr))
                 tasks.create_task(self._each(anpr_pending, self._anpr_pending))
@@ -596,8 +724,11 @@ class LaneController:
 
     async def _loop(self, e: LoopState) -> None:
         if e.state == "clear":
+            self._loop_at = None
             await self.leave()
-        elif not self.loop_shared:  # the gate's loop: a tag, or the gate keeper, names the lane
+            return
+        self._loop_at = self._loop_at or self.clock.now()
+        if not self.loop_shared:  # the gate's loop: a tag, or the gate keeper, names the lane
             await self.arrive()
 
     def _dropped(self, reason: str, epc: str, msg: str, *args: object) -> None:
@@ -740,6 +871,7 @@ class LaneController:
             s.add(attempt)
             await s.flush()
             self.attempt_id, self._attempt_vehicle, self._stuck_told = attempt.id, None, False
+            self._tag_at = None
             await self._take_switches(s)  # a change counts from the next vehicle
         if m.vehicle is not None and m.vehicle.id != self._attempt_vehicle:
             known = await s.get(Attempt, self.attempt_id)
@@ -758,7 +890,7 @@ class LaneController:
         if t.after is State.HOLD and t.reason is not None:
             alert = Alert(ts=now, code=t.reason, message=f"held: {t.reason}", severity="warning")
             self._send(ALERT, alert)
-            if t.reason != FACILITY_WAIT:  # a wait, not a failed check
+            if t.reason not in (FACILITY_WAIT, TAG_CHOICE):  # a wait, not a failed check
                 s.add(self._nonconformity(lane_id, t.reason))
 
     async def _take_switches(self, s: AsyncSession) -> None:
@@ -1010,6 +1142,17 @@ class LaneController:
             visit_id=visit.id if visit else None,
             inside=self._shown_inside(),
             portal_busy=self._portal_busy(),
+            unknown_tag=self._shown_unknown(),
+            tag_choices=[
+                LaneTagChoice(
+                    vehicle_id=t.vehicle.id,
+                    plate=t.vehicle.plate,
+                    type=t.vehicle.type,
+                    strength=t.strength,
+                )
+                for t in (m.candidates() if m.hold == TAG_CHOICE else [])
+            ],
+            tailgate=self._shown_tailgate(),
             doc_check=m.rules.doc_check,
             cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
@@ -1039,6 +1182,19 @@ class LaneController:
             return None
         seen, at = self._inside
         return seen if self.clock.now() - at <= INSIDE_SHOWN else None
+
+    def _shown_unknown(self) -> str | None:
+        if self.machine.state is not State.IDLE:
+            self._unknown_tag = None  # a registered truck came: the other sticker does not matter
+        if self._unknown_tag is None or self.clock.now() - self._unknown_tag[1] > INSIDE_SHOWN:
+            return None
+        return self._unknown_tag[0]
+
+    def _shown_tailgate(self) -> str | None:
+        """The warning stays after the loop clears: by then both trucks are through."""
+        if self._tailgate is None or self.clock.now() - self._tailgate[1] > TAILGATE_SHOWN:
+            return None
+        return self._tailgate[0]
 
     def _portal_busy(self) -> bool:
         """Idle, a tag dropped lately because the portal's other lane has a truck, which it still
