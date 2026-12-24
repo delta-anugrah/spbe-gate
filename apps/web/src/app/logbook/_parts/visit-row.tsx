@@ -21,6 +21,7 @@ import {
   visitValue,
 } from "./visit";
 import { rowOpen } from "@/lib/row-open";
+import { RowButtons } from "./row-buttons";
 
 const DASH = "-";
 const HOUR_MIN = 60;
@@ -75,11 +76,13 @@ function VisitRow({
   columns,
   now,
   onSteps,
+  onDelete,
 }: {
   visit: LogVisit;
   columns: VisitColumn[];
   now: Date;
   onSteps: () => void;
+  onDelete?: () => void; // absent: not a Developer
 }) {
   const t = useTranslations("logbook");
   return (
@@ -109,35 +112,15 @@ function VisitRow({
       <td>
         <Status visit={visit} />
       </td>
-      <td className="actions">
-        <button type="button" onClick={onSteps}>
-          {t("steps")}
-        </button>
-      </td>
+      <RowButtons onSteps={onSteps} onDelete={onDelete} />
     </tr>
   );
 }
 
-/** The day's visits, one row each, with the day picker and reload in its head. */
-export function VisitTable({
-  visits,
-  tools,
-  onSteps,
-}: {
-  visits: LogVisit[];
-  tools: ReactNode;
-  onSteps: (shown: Shown) => void;
-}) {
+/** What Riwayat opens for a visit: its pass in and, once it left, its pass out. */
+function useShown(): (v: LogVisit) => Shown {
   const t = useTranslations("logbook");
-  const now = browserClock.now(); // the duration of a visit inside, as of this render
-  const columns = visitColumns(useSwitches());
-  const table = useTable(visits, {
-    columns,
-    label: (c) => t(`col.${c}`),
-    value: visitValue(now),
-    text: visitText,
-  });
-  const steps = (v: LogVisit) => {
+  return (v) => {
     const passes: Pass[] = [
       {
         label: t("laneIn", { lane: v.lane_in ?? DASH }),
@@ -151,8 +134,32 @@ export function VisitTable({
         attempt: v.out_attempt_id,
         lane: v.lane_out,
       });
-    onSteps({ title: t("stepsOf", { plate: v.plate }), passes });
+    return { title: t("stepsOf", { plate: v.plate }), passes };
   };
+}
+
+/** The day's visits, one row each, with the day picker and reload in its head. */
+export function VisitTable({
+  visits,
+  tools,
+  onSteps,
+  onDelete,
+}: {
+  visits: LogVisit[];
+  tools: ReactNode;
+  onSteps: (shown: Shown) => void;
+  onDelete?: (v: LogVisit) => void;
+}) {
+  const t = useTranslations("logbook");
+  const now = browserClock.now(); // the duration of a visit inside, as of this render
+  const columns = visitColumns(useSwitches());
+  const shownOf = useShown();
+  const table = useTable(visits, {
+    columns,
+    label: (c) => t(`col.${c}`),
+    value: visitValue(now),
+    text: visitText,
+  });
   return (
     <DataTable
       title={t("summary", visitSummary(visits))}
@@ -161,7 +168,14 @@ export function VisitTable({
       tools={tools}
     >
       {table.rows.map((v) => (
-        <VisitRow key={v.id} visit={v} columns={columns} now={now} onSteps={() => steps(v)} />
+        <VisitRow
+          key={v.id}
+          visit={v}
+          columns={columns}
+          now={now}
+          onSteps={() => onSteps(shownOf(v))}
+          onDelete={onDelete && (() => onDelete(v))}
+        />
       ))}
     </DataTable>
   );

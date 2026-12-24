@@ -10,9 +10,11 @@ import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Document } from "@/lib/api";
 import { edge } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
+import { deletes } from "@/lib/deletes";
 import { REASON_MIN } from "@/lib/reason-min";
 import { useReasonText } from "@/lib/reasons";
 import { rowOpen } from "@/lib/row-open";
+import { useBusy } from "@/lib/use-busy";
 import { useTable } from "@/lib/use-table";
 
 import {
@@ -57,16 +59,26 @@ interface RowProps {
   onCancel: (d: Document) => void;
   onEdit: (d: Document) => void;
   onHistory: (d: Document) => void;
+  onRemove: (d: Document) => void;
 }
 
-/** The row's menu, the keyboard's way in: the detail, Ubah and Batalkan where offered, Riwayat always. */
-function useRowItems({ d, can, onOpen, onCancel, onEdit, onHistory }: RowProps): MenuItem[] {
+/** The row's menu, the keyboard's way in: the detail, Ubah and Batalkan where offered, Riwayat always, Hapus for a Developer. */
+function useRowItems({
+  d,
+  can,
+  onOpen,
+  onCancel,
+  onEdit,
+  onHistory,
+  onRemove,
+}: RowProps): MenuItem[] {
   const t = useTranslations("documents");
   const offers = docOffers(d, can);
   const items: MenuItem[] = [{ label: t("detail"), onSelect: () => onOpen(d) }];
   if (offers.edit) items.push({ label: t("edit"), onSelect: () => onEdit(d) });
   items.push({ label: t("history"), onSelect: () => onHistory(d) });
   if (offers.cancel) items.push({ label: t("cancel"), danger: true, onSelect: () => onCancel(d) });
+  if (can.hapus) items.push({ label: t("remove"), danger: true, onSelect: () => onRemove(d) });
   return items;
 }
 
@@ -150,11 +162,32 @@ function useCancel(
   return { busy, cancel, modal };
 }
 
+/** Delete a document after the app's confirmation, whatever its origin (a Developer's). */
+function useRemove(reload: () => Promise<void>, onNotice: (text: NoticeText) => void) {
+  const t = useTranslations("documents");
+  const { confirm, modal } = useModal();
+  const { busy, act } = useBusy(reload, onNotice);
+
+  async function remove(d: Document) {
+    const what = { type: d.type, number: d.number };
+    const yes = await confirm({
+      title: t("confirmRemove", what),
+      message: t("removeHint"),
+      confirmLabel: t("remove"),
+      danger: true,
+    });
+    if (yes) await act(d.id, () => deletes.document(d.id), t("removed", what));
+  }
+
+  return { busy, remove, modal };
+}
+
 /** Every document, one compact row each; a tap opens its detail, where an open one can be changed or cancelled by a role holding that action. */
 export function DocumentList({ documents, can, reload, onNotice, ...props }: DocumentListProps) {
   const t = useTranslations("documents");
   const [opened, setOpened] = useState<Document | null>(null);
   const { busy, cancel, modal } = useCancel(reload, onNotice, () => setOpened(null));
+  const removal = useRemove(reload, onNotice);
   const nowMs = browserClock.now().getTime();
   const table = useTable(documents, {
     columns: COLUMNS,
@@ -166,13 +199,17 @@ export function DocumentList({ documents, can, reload, onNotice, ...props }: Doc
   const shared = {
     nowMs,
     can,
-    busy: busy !== null,
+    busy: busy !== null || removal.busy !== null,
     onCancel: (d: Document) => void cancel(d),
     onEdit: (d: Document) => {
       setOpened(null); // the form takes its place
       props.onEdit(d);
     },
     onHistory: props.onHistory,
+    onRemove: (d: Document) => {
+      setOpened(null); // the confirmation takes its place
+      void removal.remove(d);
+    },
   };
 
   return (
@@ -190,6 +227,7 @@ export function DocumentList({ documents, can, reload, onNotice, ...props }: Doc
       </DataTable>
       {opened && <DocumentDetail d={opened} onClose={() => setOpened(null)} {...shared} />}
       {modal}
+      {removal.modal}
     </>
   );
 }

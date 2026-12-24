@@ -115,8 +115,9 @@ export async function deleteCompany(pool: Pool, id: string): Promise<void> {
     // ponytail: a vehicle or crew saved for it in the same instant can still land on it; lock in companyByCode if that matters
     await tx.query("SELECT 1 FROM companies WHERE id = $1 FOR UPDATE", [id]);
     const company = await one(tx, id);
-    if (company.vehicles + company.crews + company.documents > 0)
-      throw new Problem(HTTP.CONFLICT, "COMPANY_IN_USE");
+    const { vehicles, crews, documents } = company;
+    if (vehicles + crews + documents > 0)
+      throw new Problem(HTTP.CONFLICT, "COMPANY_IN_USE", { vehicles, crews, documents });
     await tx.query("UPDATE companies SET deleted_at = now(), updated_at = now() WHERE id = $1", [
       id,
     ]);
