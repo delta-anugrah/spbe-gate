@@ -63,6 +63,33 @@ async def test_no_plate_or_a_non_plate_answer_is_dropped(text: str) -> None:
     assert await _reader(lambda _r: _answer(text)).read(FRAME) is None
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        'The plate on the front bumper reads "D 8710 FH".',
+        "The plate on the rear of the truck reads **D 8710 FH**",
+        "D 8710 FH\n\nThe plate D 8710 FH is on the bumper.",
+    ],
+)
+async def test_the_plate_is_taken_out_of_a_sentence(text: str) -> None:
+    got = await _reader(lambda _r: _answer(text)).read(FRAME)
+    assert got is not None and got[0].key == "D8710FH"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The plate is partially obscured, it may be D 8710 FH.",
+        "I cannot read it clearly: D 8710 FH",
+        "One truck shows D 8710 FH, the other B 9123 KXA.",
+        "NONE. The hull number is LP 1234 AB.",
+        "The tank reads LPG 3 KG and 021 555 1234.",
+    ],
+)
+async def test_an_unsure_or_ambiguous_sentence_reads_nothing(text: str) -> None:
+    assert await _reader(lambda _r: _answer(text)).read(FRAME) is None
+
+
 async def test_an_http_error_reads_nothing_and_logs_its_code_not_the_body(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

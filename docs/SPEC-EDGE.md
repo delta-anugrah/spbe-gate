@@ -699,6 +699,14 @@ class PlateOcr(Protocol):
   ketahuan lewat cek tag (`PLATE_RFID_MISMATCH`). Plat
   pertama yang terbaca dikirim sekali untuk attempt itu; begitu attempt keluar dari IDENTIFYING, baca
   berhenti dan tidak ada yang dikirim lagi.
+- Gambar sebelum tag (`AnprService._keep_frames`, Abel 2026-12-24): plat truk paling jelas saat truk mendekat, sering
+  2-3 s sebelum tag terbaca (rekaman pc-spbe-01 2026-12-23), sedangkan baca plat baru mulai di IDENTIFYING. Jadi stream
+  RTSP tiap kamera plat disimpan 1 frame per detik (`KEPT_EVERY_S`), `KEPT_FRAMES` (6) terakhir, hanya di RAM. Saat
+  attempt mulai, frame itu ikut dibaca dari yang terbaru: baca lokal bergantian dengan frame baru, Claude sampai
+  `max_tries` frame lama di samping percobaan biasanya (jadi paling banyak 2 x `max_tries` panggilan per attempt). Truk
+  beriringan hanya berjarak ~8 s, jadi frame lama bisa berisi truk sebelumnya: bacaannya hanya dihitung bila sama dengan
+  plat kendaraan milik tag, dan tidak pernah menimbulkan `PLATE_RFID_MISMATCH`; yang bisa menahan karena beda hanya frame
+  sesudah tag. "Baca plat lagi" tidak memakai frame lama.
 - Cadangan Claude (`edge/spbe_edge/vision/anpr/claude.py`, `ClaudePlateReader`, dibuat `build_claude_reader`,
   field `fallback` di `AnprService`; pilot saja, Abel 2026-12-21; mati bawaan, `anpr: claude: enabled`): ANPR
   lokal kadang tidak pernah membaca plat walau gambarnya jelas, atau terlalu lambat di Celeron. Begitu attempt
@@ -710,7 +718,9 @@ class PlateOcr(Protocol):
   (3) kali per attempt; `ANPR_PENDING` tetap true selama rangkaian itu. Log edge per percobaan:
   `claude try n/N on lane <lajur>: <plat | no plate>`, atau `the plate camera sent no picture` bila kamera plat mati (Claude tidak dipanggil); panggilan yang ditolak ditulis `claude plate read failed: HTTP <kode>`. Pertanyaannya hanya plat truk Indonesia (TNKB): nama perusahaan, nomor
   telepon, nomor lambung dan baris masa berlaku diabaikan; jawaban `NONE` bila tidak terbaca. Jawaban harus
-  lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Baca lokal tetap
+  lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Bila Claude tetap menjawab
+  dengan kalimat (`The plate on the front bumper reads "D 8710 FH"`), platnya diambil dari kalimat itu (`plate_in`) hanya bila
+  tepat satu plat disebut dan kalimatnya tidak ragu (unclear, partially, may, ...). Baca lokal tetap
   diulang; plat pertama yang lolos (lokal atau Claude) dikirim sekali di `anpr`. Bacaan dari Claude punya
   `conf` 0.0 dan `raw_text` `"claude:<jawaban>"`; log edge menulis `claude plate read: <plat>` (baris INFO; sejak v0.1.22 `spbe-edge` memasang logging INFO, sebelumnya hanya WARNING ke atas yang sampai ke journal). Tetap dibatasi
   `timeouts.identify_s`; jawaban yang terlambat dibatalkan bersama attempt-nya. Baca otomatis saat
