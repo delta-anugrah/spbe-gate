@@ -4,7 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { allowed, firstPage, heldGrants, isPublic, START, startPage } from "./access";
 import { db } from "./db";
-import { decodedPath } from "./edge-path";
+import { decodedPath, unversioned } from "./edge-path";
 import { HTTP } from "./http";
 import { disabledFeatures } from "./page-settings";
 import { actionsOf, grantsOf } from "./permissions";
@@ -29,7 +29,7 @@ function toLogin(path: string, request: NextRequest): NextResponse {
 
 /** The path decoded as the forwarder sends it, without a trailing slash; null when a segment would move it (x%2f..%2f..). */
 function judgedPath(request: NextRequest): string | null {
-  const decoded = decodedPath(request.nextUrl.pathname);
+  const decoded = decodedPath(unversioned(request.nextUrl.pathname));
   return decoded === null ? null : decoded.replace(/(.)\/$/, "$1");
 }
 

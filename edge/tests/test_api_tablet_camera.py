@@ -35,7 +35,7 @@ BASE = _with_face_camera(CameraConfig(url="rtsp://10.10.1.12/stream1", driver="r
 FACE = 1
 SCRIPT = {FACE: (1, (1.0, 0.0, 0.0), 0.95)}
 FRAME = cv2.imencode(".png", textured(tag=FACE))[1].tobytes()  # lossless: the tag pixel stays
-URL = "/api/cameras/IN-1/frame?device=0190f000-0000-7000-8000-00000000000a"
+URL = "/api/v1/cameras/IN-1/frame?device=0190f000-0000-7000-8000-00000000000a"
 Sessions = async_sessionmaker[AsyncSession]
 
 
@@ -66,9 +66,9 @@ async def http(db: Sessions, face_key: bytes) -> AsyncIterator[httpx.AsyncClient
 async def test_a_pushed_frame_comes_back_with_the_face_the_edge_sees_in_it(
     http: httpx.AsyncClient,
 ) -> None:
-    before = await http.get("/api/face/cameras")
+    before = await http.get("/api/v1/face/cameras")
     r = await http.post(URL, content=FRAME)
-    after = await http.get("/api/face/cameras")
+    after = await http.get("/api/v1/face/cameras")
 
     assert before.json() == [{"lane": "IN-1", "on": False, "tablet": True}]
     assert r.status_code == 200 and r.json()["box"] is not None
@@ -79,7 +79,7 @@ async def test_a_frame_for_the_guide_alone_is_kept_without_looking_for_a_face(
     http: httpx.AsyncClient,
 ) -> None:
     r = await http.post(URL + "&seen=false", content=FRAME)
-    listed = await http.get("/api/face/cameras")
+    listed = await http.get("/api/v1/face/cameras")
 
     assert r.status_code == 204 and listed.json()[0]["on"] is True
 
@@ -97,7 +97,7 @@ async def test_refuses_what_is_not_a_picture_or_too_big(
     http: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     junk = await http.post(URL, content=b"not a picture")
-    device = await http.post("/api/cameras/IN-1/frame?device=a/b", content=FRAME)
+    device = await http.post("/api/v1/cameras/IN-1/frame?device=a/b", content=FRAME)
     monkeypatch.setattr(face_api, "MAX_FRAME_BYTES", len(FRAME) - 1)
     big = await http.post(URL, content=FRAME)
 
@@ -107,9 +107,9 @@ async def test_refuses_what_is_not_a_picture_or_too_big(
 
 
 async def test_with_no_device_sending_the_face_steps_stop_at_once(http: httpx.AsyncClient) -> None:
-    verify = await http.post("/api/face/verify", json={"lane": "IN-1"})
-    draft = await http.post("/api/face/drafts?lane=IN-1", json={"consent": True})
-    switch = await http.put("/api/face/cameras/IN-1", json={"on": False})
+    verify = await http.post("/api/v1/face/verify", json={"lane": "IN-1"})
+    draft = await http.post("/api/v1/face/drafts?lane=IN-1", json={"consent": True})
+    switch = await http.put("/api/v1/face/cameras/IN-1", json={"on": False})
 
     for r in (verify, draft):
         assert (r.status_code, r.json()["detail"]["reason"]) == (409, "CAMERA_OFF")

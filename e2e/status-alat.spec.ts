@@ -9,7 +9,7 @@ test("the status row lights the plate cameras and RFID readers and names the one
   const made = await request.post("/test-only/developer", { data: { clearRole: "STATUS_UJI" } });
   expect(made.ok()).toBe(true);
   await signIn(page, (await made.json()) as Account, "/akun"); // a page that asks the edge nothing else
-  await page.route("**/api/health", (route) =>
+  await page.route("**/api/v1/health", (route) =>
     route.fulfill({
       json: {
         status: "degraded",

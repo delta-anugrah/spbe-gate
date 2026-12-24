@@ -537,7 +537,7 @@ async def test_a_pass_through_the_api_shows_its_clips_and_plays_them_at_the_gate
     await gate.until("CHECKLIST")
     await gate.post("checklist", {"apd_ok": True, "seal_ok": True})
     idle = await gate.post("leave")
-    again = (await gate.http.get("/api/lanes/IN-1")).json()
+    again = (await gate.http.get("/api/v1/lanes/IN-1")).json()
 
     clips = [v["clip"] for v in idle["voice"]]
     assert clips == [
@@ -569,13 +569,13 @@ async def test_a_refused_checklist_says_nothing_and_the_saved_one_says_the_apd_o
     await gate.paper(SKID_TAG)
     await gate.until("CHECKLIST")
     refused = await gate.http.post(
-        "/api/lanes/IN-1/checklist", json={"apd_ok": True, "seal_ok": True}
+        "/api/v1/lanes/IN-1/checklist", json={"apd_ok": True, "seal_ok": True}
     )
-    waiting = (await gate.http.get("/api/lanes/IN-1")).json()
+    waiting = (await gate.http.get("/api/v1/lanes/IN-1")).json()
     saved = await gate.post(
         "checklist", {"apd_ok": True, "seal_ok": True, "notes": "awak belum rekam wajah"}
     )
-    polled = (await gate.http.get("/api/lanes/IN-1")).json()
+    polled = (await gate.http.get("/api/v1/lanes/IN-1")).json()
 
     assert refused.status_code == 422 and "apd_lengkap" not in heard(waiting)
     assert (
@@ -646,16 +646,16 @@ async def test_the_apd_tick_and_the_managers_press_are_heard_at_once_and_not_aga
     await enroll(gate, "AMT-001")
     gate.camera.play(faces(30))
     await gate.post("arrive")
-    early = await gate.post("apd")  # identifying: no box to tick, nothing said
+    early = await gate.post("ppe")  # identifying: no box to tick, nothing said
     await gate.post("rfid", {"epc": SKID_TAG})
     await gate.post("plate", {"plate": "B 9123 KXA"})
     await gate.paper(SKID_TAG)
     await gate.until("CHECKLIST")
-    async with db() as s, s.begin():  # the Manager marks it ready (POST /api/sop/facility)
+    async with db() as s, s.begin():  # the Manager marks it ready (POST /api/v1/sop/facility)
         await s.merge(m.GateSetting(key="facility_ready", enabled=True))
     pressed = await gate.post("refresh")  # what the tablet calls right after the press
-    ticked = await gate.post("apd")
-    retick = await gate.post("apd")  # unticked and ticked again: said once
+    ticked = await gate.post("ppe")
+    retick = await gate.post("ppe")  # unticked and ticked again: said once
     saved = await gate.post("checklist", {"apd_ok": True, "seal_ok": True})
 
     assert "apd_lengkap" not in heard(early)
@@ -922,7 +922,7 @@ async def test_tes_suara_queues_only_a_known_clip_on_a_speaker_that_is_on(
     )
     transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
-        r = await http.post("/api/speaker/test", json={"clip": clip})
+        r = await http.post("/api/v1/speaker/test", json={"clip": clip})
         await asyncio.sleep(0.05)  # the lanes' speaker task plays it
     await lanes_api.stop_lanes(svc)
 

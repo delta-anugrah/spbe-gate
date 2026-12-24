@@ -58,7 +58,7 @@ const GATE = {
     FACE_SWITCH,
     FACE_FRAME,
     // SOP-OPS-002 steps, each under the signed-in staff: the facility, BAST, verification, GI
-    /^\/api\/sop\/(facility|visits\/[^/]+\/(bast|verify|gi))$/,
+    /^\/api\/sop\/(facility|visits\/[^/]+\/(handover|verify|goods-issue))$/,
     /^\/api\/receipts\/[^/]+\/print$/,
   ],
   // Palang Darurat: a barrier raised or lowered by hand at any time, with a reason (edge refuses a lowering onto a vehicle)
@@ -135,7 +135,7 @@ export const FEATURES: readonly Feature[] = [
     refresh: [/^\/api\/documents\/pull$/],
     actions: {
       buat_manual: [/^\/api\/documents$/], // the gate's "Buat dokumen manual" too
-      ubah: [/^\/api\/documents\/[^/]+\/edit$/],
+      ubah: [/^\/api\/documents\/[^/]+$/],
       batal: [/^\/api\/documents\/[^/]+\/cancel$/],
     },
   },
@@ -277,8 +277,8 @@ export const FEATURES: readonly Feature[] = [
     menu: "/developer/aktivasi-pc",
     pages: ["/developer/aktivasi-pc"],
     // and its "Pembaruan aplikasi" card: the updater's status, and "Cek pembaruan" (edge)
-    read: [/^\/api\/pc\/status$/, /^\/api\/pembaruan$/],
-    write: [/^\/api\/pc\/aktivasi$/, /^\/api\/pembaruan\/cek$/],
+    read: [/^\/api\/pc\/status$/, /^\/api\/updates$/],
+    write: [/^\/api\/pc\/activation$/, /^\/api\/updates\/checks$/],
     developerOnly: true,
   },
 ];

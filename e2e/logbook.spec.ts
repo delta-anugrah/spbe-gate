@@ -9,7 +9,7 @@ const JPEG =
 const IN_AT = "2026-12-14T01:00:00Z"; // 08.00 WIB
 const OUT_AT = "2026-12-14T02:30:00Z"; // 09.30 WIB
 
-/** A visit as GET /api/logbook gives it. */
+/** A visit as GET /api/v1/logbook gives it. */
 function visit(plate: string, extra: Record<string, unknown>) {
   return {
     id: `visit-${plate}`,
@@ -98,14 +98,14 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   // the day's data is the edge's; here the answer is fixed, so the page is what is tested
   const orders: (string | null)[] = [];
   await page.route(
-    (url) => url.pathname === "/api/logbook",
+    (url) => url.pathname === "/api/v1/logbook",
     (route) => {
       orders.push(new URL(route.request().url()).searchParams.get("order"));
       return route.fulfill({ json: BOOK });
     },
   );
   await page.route(
-    (url) => url.pathname.startsWith("/api/logbook/"),
+    (url) => url.pathname.startsWith("/api/v1/logbook/"),
     (route) => {
       const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop() ?? "");
       return route.fulfill({ json: STEPS[id] ?? [] });
@@ -114,7 +114,7 @@ test("the logbook shows one row per visit and the passes that did not get in apa
 
   // the evidence photos are the edge's too: a tiny JPEG stands in for each one
   await page.route(
-    (url) => /^\/api\/lanes\/[^/]+\/photo\//.test(url.pathname),
+    (url) => /^\/api\/v1\/lanes\/[^/]+\/photo\//.test(url.pathname),
     (route) => route.fulfill({ contentType: "image/jpeg", body: Buffer.from(JPEG, "base64") }),
   );
 

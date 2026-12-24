@@ -63,17 +63,22 @@ test("the gate keeper picks the truck among several tags; an idle lane names an 
   expect(made.ok()).toBe(true);
   let lane: Record<string, unknown> = CHOOSING;
   let picked: unknown = null;
-  const none = ["/api/face/cameras", "/api/rfid/readers", "/api/anpr/cameras", "/api/anpr/sources"];
+  const none = [
+    "/api/v1/face/cameras",
+    "/api/v1/rfid/readers",
+    "/api/v1/anpr/cameras",
+    "/api/v1/anpr/sources",
+  ];
   await page.route(
-    (url) => url.pathname === "/api/lanes",
+    (url) => url.pathname === "/api/v1/lanes",
     (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
   );
   await page.route(
-    (url) => none.includes(url.pathname) || url.pathname === "/api/crews",
+    (url) => none.includes(url.pathname) || url.pathname === "/api/v1/crews",
     (route) => route.fulfill({ json: [] }),
   );
   await page.route(
-    (url) => url.pathname.startsWith("/api/lanes/"),
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
     (route) => {
       if (route.request().url().endsWith("/pick-vehicle")) {
         picked = route.request().postDataJSON();

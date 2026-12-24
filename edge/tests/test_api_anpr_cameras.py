@@ -44,9 +44,9 @@ async def test_a_password_is_sealed_and_the_lane_reads_with_it(
     http, svc = edge
     await add_camera(db, svc.face_key, password=None)
 
-    put = await http.put("/api/anpr-secrets/ANPR-001", json={"password": "baru:123"})
-    sources = (await http.get("/api/anpr/sources")).json()
-    [camera] = (await http.get("/api/anpr/cameras")).json()
+    put = await http.put("/api/v1/anpr-secrets/ANPR-001", json={"password": "baru:123"})
+    sources = (await http.get("/api/v1/anpr/sources")).json()
+    [camera] = (await http.get("/api/v1/anpr/cameras")).json()
 
     assert put.status_code == 204
     async with db() as s:
@@ -85,15 +85,15 @@ async def test_health_never_opens_a_plate_camera_and_a_dropped_one_degrades_it(
     transport = httpx.ASGITransport(app=create_app(svc))
     try:
         async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
-            before = (await http.get("/api/health")).json()
+            before = (await http.get("/api/v1/health")).json()
             await asyncio.sleep(0.1)
             assert opened == []  # every page polls health: it must not open the stream
             svc.cameras.get(svc.anpr_cameras.for_lane(CFG.lanes[0]))  # a plate read opens it
             await asyncio.sleep(0.1)
-            fresh = (await http.get("/api/health")).json()
+            fresh = (await http.get("/api/v1/health")).json()
             live.left = 0  # the stream drops: its last frame goes with it
             await asyncio.sleep(0.1)
-            dropped = (await http.get("/api/health")).json()
+            dropped = (await http.get("/api/v1/health")).json()
     finally:
         svc.cameras.stop()
 
@@ -109,9 +109,9 @@ async def test_only_a_saved_camera_takes_a_password_and_only_a_short_one(
 ) -> None:
     http, _ = edge
 
-    unknown = await http.put("/api/anpr-secrets/ANPR-404", json={"password": "x"})
-    empty = await http.put("/api/anpr-secrets/ANPR-404", json={"password": ""})
-    long = await http.put("/api/anpr-secrets/ANPR-404", json={"password": "x" * 129})
+    unknown = await http.put("/api/v1/anpr-secrets/ANPR-404", json={"password": "x"})
+    empty = await http.put("/api/v1/anpr-secrets/ANPR-404", json={"password": ""})
+    long = await http.put("/api/v1/anpr-secrets/ANPR-404", json={"password": "x" * 129})
 
     assert unknown.status_code == 404 and unknown.json()["detail"]["reason"] == "UNKNOWN_CAMERA"
     assert (empty.status_code, long.status_code) == (422, 422)

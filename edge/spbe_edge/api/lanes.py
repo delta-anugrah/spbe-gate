@@ -379,7 +379,7 @@ async def checklist(lane_id: str, body: ChecklistIn, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, done)
 
 
-@router.post("/{lane_id}/apd")
+@router.post("/{lane_id}/ppe")
 async def apd(lane_id: str, svc: Svc) -> LaneSnapshot:
     """The gate keeper ticked the APD box at the checklist: "APD lengkap" is heard at once, before
     the checklist is saved; anywhere else it changes nothing."""

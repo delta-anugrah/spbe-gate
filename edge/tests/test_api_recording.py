@@ -33,7 +33,7 @@ async def _get(db: Sessions, face_key: bytes, rec: RecordingConfig) -> Any:
     )
     transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
-        res = await http.get("/api/recording")
+        res = await http.get("/api/v1/recording")
     assert res.status_code == 200
     return res.json()
 

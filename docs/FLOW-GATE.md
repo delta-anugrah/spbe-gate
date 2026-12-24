@@ -45,7 +45,7 @@ Halaman yang ditutup saklar (Dokumen, Proses, Gate (alat asli)) hilang dari menu
 Gate keeper mendengar hasil tiap langkah tanpa melihat layar: RFID dan plat (valid / tidak valid / tidak
 terbaca), dokumen (valid / tidak valid), wajah (valid / tidak terdaftar / tidak cocok: wajah kru terdaftar yang bukan kru
 truk ini, dengan `crew_check` nyala), APD lengkap (begitu gate keeper mencentang
-kotak APD di checklist, `POST /lanes/{id}/apd`; tablet lama yang tidak mengirimnya: saat checklist disimpan dengan APD
+kotak APD di checklist, `POST /lanes/{id}/ppe`; tablet lama yang tidak mengirimnya: saat checklist disimpan dengan APD
 benar; hapus centang tidak bersuara), fasilitas bongkar siap (skid tank dengan cek fasilitas hidup: begitu gate keeper
 menandainya siap selama kendaraan belum sampai palang, atau saat checklist lolos bila fasilitas sudah siap sebelum truk
 datang; didengar sebelum palang terbuka), palang terbuka dan tertutup. Edge yang

@@ -1,7 +1,7 @@
 /** Typed calls to /api: the data routes are this app's (src/app/api), the rest go on to the edge processing service. */
 
 import type { Facing } from "./browser-camera";
-import { call, LOGIN, send } from "./call";
+import { API, call, LOGIN, send } from "./call";
 import type {
   Document,
   DocumentChanges,
@@ -286,7 +286,7 @@ export const edge = {
   cancelDocument: (id: string, reason: string) =>
     call<Document>(`/documents/${id}/cancel`, send("POST", { reason })),
   editDocument: (id: string, body: DocumentChanges) =>
-    call<Document>(`/documents/${id}/edit`, send("POST", body)),
+    call<Document>(`/documents/${id}`, send("PATCH", body)),
   documentHistory: (id: string) => call<DocumentEdit[]>(`/documents/${id}/history`),
   documentsPulledAt: () => call<{ at: string | null }>("/documents/pulled-at"), // HH:MM, the site's time
   pullData: () => call<Pulled>("/documents/pull", { method: "POST" }), // the sidebar's "Tarik data"
@@ -312,7 +312,7 @@ export const edge = {
     id: string,
     body: { apd_ok: boolean; seal_ok?: boolean; qty_ok?: boolean; notes?: string },
   ) => call<Lane>(`/lanes/${encodeURIComponent(id)}/checklist`, send("POST", body)),
-  laneApd: (id: string) => lanePost(id, "apd"), // the APD box ticked: its clip at once
+  laneApd: (id: string) => lanePost(id, "ppe"), // the APD box ticked: its clip at once
   laneOverride: (id: string, action: "allow" | "reject", reason: string) =>
     call<Lane>(`/lanes/${encodeURIComponent(id)}/override`, send("POST", { action, reason })),
   laneExitQty: (id: string, qty: number | null) =>
@@ -338,9 +338,9 @@ export const edge = {
 
 // plain: nothing drawn over the camera, the crew's own view while their face is taken
 export const facePreviewUrl = (lane: string, plain = false) =>
-  `/api/cameras/${encodeURIComponent(lane)}/face.mjpg${plain ? "?plain=true" : ""}`;
+  `${API}/cameras/${encodeURIComponent(lane)}/face.mjpg${plain ? "?plain=true" : ""}`;
 export const platePreviewUrl = (source: string) =>
-  `/api/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
+  `${API}/anpr/preview.mjpg?source=${encodeURIComponent(source)}`;
 // `at` in the URL: the picture is fetched again only when a different plate was read
 export const plateCaptureUrl = (source: string, at: string) =>
-  `/api/anpr/capture.jpg?source=${encodeURIComponent(source)}&v=${encodeURIComponent(at)}`;
+  `${API}/anpr/capture.jpg?source=${encodeURIComponent(source)}&v=${encodeURIComponent(at)}`;

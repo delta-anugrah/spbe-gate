@@ -235,7 +235,7 @@ async def test_the_lane_opens_the_barrier_on_the_device_and_never_closes_onto_th
             )
             (coil,) = in_lane.barrier_coils
             await until(lambda: device.writes == [(coil, True), (coil, False)])
-            health = (await http.get("/api/health")).json()
+            health = (await http.get("/api/v1/health")).json()
 
             with svc.bus.subscribe("IN-1", ALERT) as alerts:
                 svc.bus.publish("IN-1", BARRIER_CMD, BarrierCmd(action="close", reason="test"))

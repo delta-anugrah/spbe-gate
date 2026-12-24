@@ -262,7 +262,7 @@ its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
   (`/var/lib/perta-pas/pembaruan/status.json`, `SPBE_PEMBARUAN__STATUS_FILE`; its `pesan`, else the step or result,
   and `kode` `cadangan`, `galat`, `jeda`, `tujuan-berubah` in plain words) and **Cek pembaruan**, which writes `cek`
   (`{"waktu", "oleh"}`, atomically) into `/var/lib/perta-pas/pembaruan-minta` (`SPBE_PEMBARUAN__MINTA_DIR`); a second
-  press within 2 minutes is answered "sudah diminta". Edge API: `GET /api/pembaruan`, `POST /api/pembaruan/cek`
+  press within 2 minutes is answered "sudah diminta". Edge API: `GET /api/v1/updates`, `POST /api/v1/updates/checks`
   (DEVELOPER only, audited as `PEMBARUAN_CEK`).
 
 ### Release

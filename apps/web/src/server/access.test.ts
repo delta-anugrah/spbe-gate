@@ -68,7 +68,7 @@ describe("who may do what", () => {
     const may = (grants: Grants, actions: Actions, method: string, path: string) =>
       allowed({ role: "PETUGAS_DOKUMEN", actions }, grants, method, path);
     expect(may({ dokumen: "VIEW" }, buatSaja, "POST", "/api/documents")).toBe(true);
-    expect(may({ dokumen: "VIEW" }, buatSaja, "POST", `/api/documents/${ID}/edit`)).toBe(false);
+    expect(may({ dokumen: "VIEW" }, buatSaja, "PATCH", `/api/documents/${ID}`)).toBe(false);
     expect(may({ dokumen: "VIEW" }, buatSaja, "POST", `/api/documents/${ID}/cancel`)).toBe(false);
     expect(may({ dokumen: "EDIT" }, {}, "POST", "/api/documents")).toBe(false); // EDIT alone no longer writes
     expect(may({}, buatSaja, "POST", "/api/documents")).toBe(false); // an action without the feature
@@ -77,10 +77,8 @@ describe("who may do what", () => {
     expect(may({ dokumen: "VIEW" }, {}, "POST", "/api/documents/pull")).toBe(true); // a refresh: VIEW is enough
     expect(may({}, {}, "POST", "/api/documents/pull")).toBe(false);
     expect(may({ dokumen: "VIEW" }, {}, "GET", "/api/documents/pull")).toBe(false);
-    expect(allowed("DEVELOPER", { dokumen: "EDIT" }, "POST", `/api/documents/${ID}/edit`)).toBe(
-      true,
-    ); // every action, while Dokumen is not switched off
-    expect(allowed("DEVELOPER", {}, "POST", `/api/documents/${ID}/edit`)).toBe(false);
+    expect(allowed("DEVELOPER", { dokumen: "EDIT" }, "PATCH", `/api/documents/${ID}`)).toBe(true); // every action, while Dokumen is not switched off
+    expect(allowed("DEVELOPER", {}, "PATCH", `/api/documents/${ID}`)).toBe(false);
   });
 
   it("opens a merged page for either of its features, and each tab's APIs for its own", () => {
@@ -208,12 +206,12 @@ describe("who may do what", () => {
 
   it("keeps the app update card for a Developer: a gate keeper neither reads it nor asks", () => {
     const greedy: Grants = { ...GATE_KEEPER, "aktivasi-pc": "EDIT" };
-    expect(allowed("GATE_KEEPER", greedy, "GET", "/api/pembaruan")).toBe(false);
-    expect(allowed("GATE_KEEPER", greedy, "POST", "/api/pembaruan/cek")).toBe(false);
-    expect(allowed("DEVELOPER", {}, "GET", "/api/pembaruan")).toBe(true);
-    expect(allowed("DEVELOPER", {}, "POST", "/api/pembaruan/cek")).toBe(true);
+    expect(allowed("GATE_KEEPER", greedy, "GET", "/api/updates")).toBe(false);
+    expect(allowed("GATE_KEEPER", greedy, "POST", "/api/updates/checks")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "GET", "/api/updates")).toBe(true);
+    expect(allowed("DEVELOPER", {}, "POST", "/api/updates/checks")).toBe(true);
     // the updater's hold is the edge's, behind agen-lokasi's token; no feature opens it to a browser
-    expect(allowed("GATE_KEEPER", greedy, "POST", "/api/pemeliharaan")).toBe(false);
+    expect(allowed("GATE_KEEPER", greedy, "POST", "/api/maintenance-hold")).toBe(false);
   });
 
   it("lets Petugas read the roles list for its form, never change a role", () => {
@@ -309,9 +307,9 @@ describe("SOP-OPS-002 on the gate tablet", () => {
   const viewer: Grants = { gate: "VIEW" }; // a role made on the tablet that only watches the gate
   const steps = [
     `/api/sop/facility`,
-    `/api/sop/visits/${ID}/bast`,
+    `/api/sop/visits/${ID}/handover`,
     `/api/sop/visits/${ID}/verify`,
-    `/api/sop/visits/${ID}/gi`,
+    `/api/sop/visits/${ID}/goods-issue`,
     `/api/receipts/${ID}/print`,
   ];
 
@@ -320,7 +318,7 @@ describe("SOP-OPS-002 on the gate tablet", () => {
       expect(allowed("PENGAMAT", viewer, "POST", path)).toBe(false);
       expect(gateKeeper("POST", path)).toBe(true);
     }
-    expect(gateKeeper("POST", "/api/sop/visits/x/y/bast")).toBe(false);
+    expect(gateKeeper("POST", "/api/sop/visits/x/y/handover")).toBe(false);
   });
 
   it("lets gate VIEW read the facility and the bon", () => {

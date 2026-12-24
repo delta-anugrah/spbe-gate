@@ -9,6 +9,13 @@ export function safeSegments(segments: readonly string[]): string[] | null {
   return moves ? null : [...segments];
 }
 
+const VERSION = "/api/v1/";
+
+/** The raw path without the public version: /api/v1/x is /api/x inside. Only this exact spelling; any other keeps its v1 and matches no rule. */
+export function unversioned(pathname: string): string {
+  return pathname.startsWith(VERSION) ? `/api/${pathname.slice(VERSION.length)}` : pathname;
+}
+
 /** The path decoded segment by segment, or null when it is badly encoded or a segment is not safe (safeSegments). */
 export function decodedPath(pathname: string): string | null {
   let parts: string[];

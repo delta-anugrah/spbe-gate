@@ -1,9 +1,11 @@
 """Site PC updates (design 2026-12-16, additions 2026-12-20 C): the updater's lane hold, and the
 tablet's "Pembaruan aplikasi" card (Developer only).
 
-- `POST /api/pemeliharaan` (agen-lokasi's serah-token as a bearer): the hold on or off, its TTL.
-- `GET /api/pembaruan`: the updater's status file and the running release.
-- `POST /api/pembaruan/cek`: asks the updater to check the cloud now (the request file `cek`)."""
+- `POST /api/v1/maintenance-hold` (agen-lokasi's serah-token as a bearer): the hold on or off,
+  its TTL.
+- `GET /api/v1/updates`: the updater's status file and the running release.
+- `POST /api/v1/updates/checks`: asks the updater to check the cloud now (the request file
+  `cek`)."""
 
 import json
 import logging
@@ -77,7 +79,8 @@ def _siap(svc: Services, on: bool) -> dict[str, Any]:
 def _hold_router(token_file: str | None) -> APIRouter:
     held = APIRouter(dependencies=[Depends(bearer(token_file))])
 
-    @held.post("/pemeliharaan")
+    @held.post("/maintenance-hold")
+    @held.post("/pemeliharaan", include_in_schema=False)  # agen-lokasi until 1.5.x
     async def pemeliharaan(body: HoldIn, svc: Svc) -> dict[str, Any]:
         """The updater's hold, refreshed while it waits for empty lanes and installs; `siap`:
         every lane is IDLE, so nothing is mid-visit."""
@@ -140,7 +143,7 @@ def _pending(folder: Path) -> str | None:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(made))
 
 
-@router.get("/pembaruan")
+@router.get("/updates")
 async def status(svc: Svc, x_staff_id: StaffId = None) -> dict[str, Any]:
     await _developer(svc, x_staff_id)
     cfg = svc.cfg.pembaruan
@@ -172,7 +175,7 @@ def _ask(folder: Path, body: bytes) -> str:
     return "diminta"
 
 
-@router.post("/pembaruan/cek")
+@router.post("/updates/checks")
 async def cek(svc: Svc, x_staff_id: StaffId = None) -> dict[str, Any]:
     """ "Cek pembaruan": the updater asks the cloud now and installs a newer target (it still
     waits for empty lanes). A second press within 2 min changes nothing."""

@@ -52,10 +52,10 @@ async def test_a_tag_put_on_a_sim_reader_shows_in_its_reads(
     await svc.rfid.reload()
 
     put = await http.post(
-        "/api/rfid/readers/RFID-001/sim", json={"epc": DESK_EPC, "antenna": 4, "rssi": -50}
+        "/api/v1/rfid/readers/RFID-001/sim", json={"epc": DESK_EPC, "antenna": 4, "rssi": -50}
     )
     await asyncio.sleep(0.05)  # the reader's task takes the read
-    readers = (await http.get("/api/rfid/readers")).json()
+    readers = (await http.get("/api/v1/rfid/readers")).json()
 
     assert put.status_code == 204
     [reader] = readers
@@ -75,7 +75,7 @@ async def test_health_lists_each_real_reader_and_one_not_connected_degrades_it(
         await s.commit()
     await svc.rfid.reload()
 
-    health = (await http.get("/api/health")).json()
+    health = (await http.get("/api/v1/health")).json()
 
     assert health["rfid"] == {"RFID-002": False}
     assert health["status"] == "degraded"
@@ -85,8 +85,8 @@ async def test_only_a_running_sim_reader_takes_a_tag_and_only_a_tag(
     edge: tuple[httpx.AsyncClient, Services],
 ) -> None:
     http, _ = edge
-    unknown = await http.post("/api/rfid/readers/RFID-009/sim", json={"epc": DESK_EPC})
-    bad = await http.post("/api/rfid/readers/RFID-009/sim", json={"epc": "not-hex"})
+    unknown = await http.post("/api/v1/rfid/readers/RFID-009/sim", json={"epc": DESK_EPC})
+    bad = await http.post("/api/v1/rfid/readers/RFID-009/sim", json={"epc": "not-hex"})
 
     assert (unknown.status_code, unknown.json()["detail"]["reason"]) == (404, "NO_SIM_READER")
     assert bad.status_code == 422
@@ -164,7 +164,7 @@ async def test_an_electron_reader_reports_its_firmware_and_power(
     electron: tuple[httpx.AsyncClient, FakeElectron],
 ) -> None:
     http, _ = electron
-    readers = {r["code"]: r for r in (await http.get("/api/rfid/readers")).json()}
+    readers = {r["code"]: r for r in (await http.get("/api/v1/rfid/readers")).json()}
 
     assert (readers["RFID-002"]["firmware"], readers["RFID-002"]["power_dbm"]) == ("V2.3", 30)
 
@@ -174,10 +174,10 @@ async def test_relays_and_beep_reach_an_electron_reader(
 ) -> None:
     http, fake = electron
     relay = await http.post(
-        "/api/rfid/readers/RFID-002/relay", json={"relay1": True, "relay2": False}
+        "/api/v1/rfid/readers/RFID-002/relay", json={"relay1": True, "relay2": False}
     )
-    beep = await http.post("/api/rfid/readers/RFID-002/beep", json={"times": 2})
-    loud = await http.post("/api/rfid/readers/RFID-002/beep", json={"times": 6})
+    beep = await http.post("/api/v1/rfid/readers/RFID-002/beep", json={"times": 2})
+    loud = await http.post("/api/v1/rfid/readers/RFID-002/beep", json={"times": 6})
 
     assert (relay.status_code, beep.status_code, loud.status_code) == (204, 204, 422)
     assert fake.calls == [("relay", True, False), ("beep", 2)]
@@ -188,12 +188,12 @@ async def test_controls_refuse_unknown_other_driver_offline_and_mute_readers(
 ) -> None:
     http, fake = electron
     beep = {"times": 1}
-    unknown = await http.post("/api/rfid/readers/RFID-009/beep", json=beep)
-    sim = await http.post("/api/rfid/readers/RFID-001/beep", json=beep)
+    unknown = await http.post("/api/v1/rfid/readers/RFID-009/beep", json=beep)
+    sim = await http.post("/api/v1/rfid/readers/RFID-001/beep", json=beep)
     fake.connected = False
-    offline = await http.post("/api/rfid/readers/RFID-002/beep", json=beep)
+    offline = await http.post("/api/v1/rfid/readers/RFID-002/beep", json=beep)
     fake.connected, fake.mute = True, True
-    mute = await http.post("/api/rfid/readers/RFID-002/beep", json=beep)
+    mute = await http.post("/api/v1/rfid/readers/RFID-002/beep", json=beep)
 
     assert (unknown.status_code, unknown.json()["detail"]["reason"]) == (404, "NO_READER")
     assert (sim.status_code, sim.json()["detail"]["reason"]) == (409, "NOT_ELECTRON")
@@ -219,11 +219,11 @@ async def test_an_electron_readers_network_is_read_and_set_at_its_host(
     monkeypatch.setattr(rfid_api, "read_network", read_network)
     monkeypatch.setattr(rfid_api, "set_network", set_network)
     fake.connected = False  # a wrong address is when the network page is needed
-    got = await http.get("/api/rfid/readers/RFID-002/network")
+    got = await http.get("/api/v1/rfid/readers/RFID-002/network")
     new = {"ip": "10.43.0.60", "netmask": "255.255.255.0", "gateway": "10.43.0.1", "port": 6001}
-    put = await http.post("/api/rfid/readers/RFID-002/network", json=new)
-    bad = await http.post("/api/rfid/readers/RFID-002/network", json={**new, "ip": "10.43.0"})
-    sim = await http.get("/api/rfid/readers/RFID-001/network")
+    put = await http.post("/api/v1/rfid/readers/RFID-002/network", json=new)
+    bad = await http.post("/api/v1/rfid/readers/RFID-002/network", json={**new, "ip": "10.43.0"})
+    sim = await http.get("/api/v1/rfid/readers/RFID-001/network")
 
     assert got.status_code == 200 and got.json()["mac"] == "AA:BB:CC:DD:EE:01"
     assert (put.status_code, bad.status_code, sim.status_code) == (204, 422, 409)

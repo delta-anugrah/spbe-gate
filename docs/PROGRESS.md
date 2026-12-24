@@ -38,7 +38,8 @@ Newest first. Every entry follows this format:
 - A tag-only decision waits `timeouts.tag_settle_s` (2.5 s), so gate OUT and "Plat dari RFID" answer that much later.
 - A pass whose truck left without the loop ends by itself after 5 minutes (`TAG_GONE`), never once the barrier was told to open.
 - `TAILGATE`: a warning (2 min on the tablet, a Logbook line) when another truck's tag stays strong while the loop stays occupied. A guess, to tune at the gate.
-- "Update sekarang" from the cloud empties the lanes at once (`kosongkan` on `POST /api/pemeliharaan`, 2026-12-24): passes whose barrier has not opened end with the reason `UPDATE`, one opening or passing still finishes. Needs agen-lokasi 1.6.0.
+- "Update sekarang" from the cloud empties the lanes at once (`kosongkan` on `POST /api/v1/maintenance-hold`, 2026-12-24): passes whose barrier has not opened end with the reason `UPDATE`, one opening or passing still finishes. Needs agen-lokasi 1.6.0.
+- API names (Abel 2026-12-24): every address of the web app and the edge is under /api/v1, and Indonesian or verb names became English nouns: `GET /api/v1/updates` and `POST /api/v1/updates/checks` (were pembaruan, pembaruan/cek), `POST /api/v1/maintenance-hold` (pemeliharaan), `POST /api/v1/lanes/{id}/ppe` (apd), `POST /api/v1/sop/visits/{id}/goods-issue` (gi) and `handover` (bast), `PATCH /api/v1/documents/{id}` (was a POST to edit). agen-lokasi's counter: `POST /v1/agent/documents/lookup`, `POST /v1/agent/documents/sync`, `POST /v1/agent/rfid-tags`, the old name tried on a 404. The addresses without v1 still answer, and an older updater's hold under its old name.
 - Docs: SPEC-EDGE §3.3, §4.1, §4.4, §7, FLOW-GATE, STATUS, DEVELOPMENT, TODO T-108.
 
 **2. Tests**

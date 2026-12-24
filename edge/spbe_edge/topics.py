@@ -157,7 +157,7 @@ class LaneStep(_Payload):
 
 
 class LaneSnapshot(_Payload):
-    """A lane as the tablet shows it (SPEC-EDGE §4.4); GET /api/lanes/{lane} answers the same."""
+    """A lane as the tablet shows it (SPEC-EDGE §4.4); GET /api/v1/lanes/{lane} answers the same."""
 
     lane: str
     direction: str  # IN | OUT
