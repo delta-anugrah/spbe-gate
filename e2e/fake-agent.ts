@@ -86,7 +86,7 @@ const RELAYS: Record<string, (req: IncomingMessage) => Answer | Promise<Answer>>
   ],
   [`${AGENT}/documents/sync`]: () => [OK, { done: true, master: "ok" }], // the sidebar's "Tarik data"
   [`${AGENT}/rfid-tags`]: async (req) => daftarTag((await readJson(req)).epc),
-  [`${AGENT}/master/cari`]: () => [OK, { online: false }], // the web app does not look tags up yet
+  [`${AGENT}/master-data/lookup`]: () => [OK, { online: false }], // the web app does not look tags up yet
 };
 
 async function agentCall(req: IncomingMessage): Promise<Answer> {

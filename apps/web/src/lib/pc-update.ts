@@ -1,4 +1,4 @@
-/** The "Pembaruan aplikasi" card's data: the updater's status as the edge reads it (GET /api/pembaruan, Developer only). */
+/** The "Pembaruan aplikasi" card's data: the updater's status as the edge reads it (GET /api/v1/updates, Developer only). */
 
 import { call } from "./call";
 

@@ -248,7 +248,7 @@ its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
 - The edge user `spbegate` joins group `pembaruan` (agen-lokasi makes it) at every `pasang_layanan`, and `spbe-edge`
   may write `/var/lib/perta-pas/pembaruan-minta`; both take effect at the edge's next start (restart `spbe-edge` once
   after agen-lokasi made the group, or let the first update's swap do it).
-- The lane hold, before the swap: `POST http://127.0.0.1:8011/api/pemeliharaan` with
+- The lane hold, before the swap: `POST http://127.0.0.1:8011/api/v1/maintenance-hold` with
   `Authorization: Bearer <serah-token>` (`/etc/spbe-gate/serah-token`, the outbox token; 401 otherwise), body
   `{"aktif": true, "ttl": 1200}` (ttl 1-3600 s) or `{"aktif": false, "ttl": 0}`. Answer `{"aktif", "siap", "sampai",
 "lajur"}`: `siap` is true when held and every lane is IDLE. A lane at rest refuses a new `arrive` or `rfid` (503
