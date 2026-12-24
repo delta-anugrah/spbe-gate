@@ -3,7 +3,7 @@ FH, B 9732 UWY read UHY): a camera read of no registered plate counts as the one
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from test_voice import CFG, SEED_DAY, SKID_TAG
+from test_api_lanes import CFG, SEED_DAY, SKID_TAG
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
