@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
-import { type Account, signIn } from "./session.ts";
+import { type Account, seeSuccess, signIn } from "./session.ts";
 
 const L = TEXT.logbook;
 // a 1x1 JPEG
@@ -162,6 +162,21 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   await expect(dialog).toContainText(L.barrierClose);
   await dialog.getByRole("button", { name: TEXT.modal.close }).click();
   await expect(dialog).toHaveCount(0);
+
+  // a Developer deletes the visit after a confirmation, and its notice outlives the reload
+  const deleted: string[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/visits/"),
+    (route) => {
+      deleted.push(`${route.request().method()} ${decodeURIComponent(route.request().url())}`);
+      return route.fulfill({ status: 204 });
+    },
+  );
+  await done.getByRole("button", { name: L.remove }).click();
+  const ask = page.getByRole("dialog", { name: fill(L.confirmRemove, { plate: "B 1002 AA" }) });
+  await ask.getByRole("button", { name: L.remove }).click();
+  await seeSuccess(page, fill(L.removed, { plate: "B 1002 AA" }));
+  expect(deleted).toEqual([expect.stringMatching(/^DELETE .*\/visits\/visit-B 1002 AA$/)]);
 
   // newest first by default; Terlama asks the server for the day oldest first
   expect(orders).toContain("newest");

@@ -66,6 +66,9 @@ describe("companies", () => {
     expect((await listCompanies(db())).map((c) => c.id)).not.toContain(unused.id);
     expect(numberOf(next.code)).toBe(numberOf(unused.code) + 1);
     expect(await refusal(deleteCompany(db(), owner.id))).toEqual([409, "COMPANY_IN_USE"]);
+    await expect(deleteCompany(db(), owner.id)).rejects.toMatchObject({
+      extra: { vehicles: 1, crews: 0, documents: 0 }, // the page names what still uses it
+    });
     expect(await refusal(deleteCompany(db(), unused.id))).toEqual([404, "COMPANY_NOT_FOUND"]);
     expect(await refusal(renameCompany(db(), NOBODY, { name: named("PT Siapa") }))).toEqual([
       404,

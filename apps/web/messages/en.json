@@ -466,9 +466,15 @@
       "ubah": "Edit",
       "batal": "Cancel"
     },
-    "gate": { "barrier_emergency": "Emergency barrier" },
-    "gate-langsung": { "barrier_emergency": "Emergency barrier" },
-    "gate-keluar-saja": { "barrier_emergency": "Emergency barrier" }
+    "gate": {
+      "barrier_emergency": "Emergency barrier"
+    },
+    "gate-langsung": {
+      "barrier_emergency": "Emergency barrier"
+    },
+    "gate-keluar-saja": {
+      "barrier_emergency": "Emergency barrier"
+    }
   },
   "emergency": {
     "button": "Emergency barrier",
@@ -799,7 +805,7 @@
     "UNKNOWN_VEHICLE": "Unregistered vehicle (register it on the Vehicles page first)",
     "UNKNOWN_COMPANY": "Unknown company",
     "COMPANY_NAME_TAKEN": "This company name is already in use",
-    "COMPANY_IN_USE": "The company still has vehicles, crews or active documents",
+    "COMPANY_IN_USE": "The company still has {vehicles} vehicles, {crews} crews and {documents} active documents. Delete or move them first.",
     "COMPANY_NOT_FOUND": "Company not found",
     "LO_NEEDS_AGENT": "An LO must be for an agent company",
     "VEHICLE_COMPANY_MISMATCH": "The vehicle does not belong to this company",
@@ -897,7 +903,10 @@
     "BAD_PHOTO": "The BAST photo could not be read. Take it again.",
     "NO_PRINTER": "No bon printer is connected. The bon can still be viewed on screen.",
     "NO_ESP32": "No ESP32 relay in the edge config",
-    "ESP32_ACCESS_FAILED": "ESP32 access could not open: the PC's hotspot is off or port 8037 is in use"
+    "ESP32_ACCESS_FAILED": "ESP32 access could not open: the PC's hotspot is off or port 8037 is in use",
+    "VISIT_INSIDE": "The vehicle is still inside. Finish or cancel its visit at the gate first.",
+    "PASS_RUNNING": "The gate is still working on this vehicle. Wait until it is done, then delete again.",
+    "UNKNOWN_PASS": "This record was not found"
   },
   "check": {
     "title": "Driver Face ID test",
@@ -1266,7 +1275,11 @@
     },
     "noCompany": "No company yet.",
     "goCompanies": "Make one on Companies",
-    "goVehicles": "Make one on Vehicles"
+    "goVehicles": "Make one on Vehicles",
+    "remove": "Delete",
+    "confirmRemove": "Delete {type} {number}?",
+    "removeHint": "The document disappears from the list and the gate, and from BPT Auto. The tablet cannot bring it back.",
+    "removed": "{type} {number} deleted"
   },
   "logbook": {
     "title": "Logbook",
@@ -1374,7 +1387,11 @@
       "status": "Status",
       "outcome": "Outcome",
       "event": "Event"
-    }
+    },
+    "remove": "Delete",
+    "confirmRemove": "Delete the record of {plate}?",
+    "removeHint": "This record disappears from the Logbook, and from BPT Auto. The tablet cannot bring it back.",
+    "removed": "Record of {plate} deleted"
   },
   "process": {
     "title": "Process",

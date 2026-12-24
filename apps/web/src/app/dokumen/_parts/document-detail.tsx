@@ -9,8 +9,8 @@ import { amountText, DAY } from "@/lib/format";
 
 import { DOC_TONE, docOffers, docState } from "./document-state";
 
-/** What a row may offer, each by the role's actions (role_actions). */
-export type DocActions = { ubah: boolean; batal: boolean };
+/** What a row may offer, each by the role's actions (role_actions); hapus is the Developer's alone. */
+export type DocActions = { ubah: boolean; batal: boolean; hapus: boolean };
 
 /** The document's type as a pill: SPA blue, LO and the others violet. */
 export function TypeTag({ d }: { d: Document }) {
@@ -91,10 +91,11 @@ interface DetailProps {
   onEdit: (d: Document) => void;
   onHistory: (d: Document) => void;
   onCancel: (d: Document) => void;
+  onRemove: (d: Document) => void;
   onClose: () => void;
 }
 
-/** One document opened from its row: every field, then Riwayat, and Batalkan and Ubah where the role and the document allow them. */
+/** One document opened from its row: every field, then Riwayat, and Hapus, Batalkan and Ubah where the role and the document allow them. */
 export function DocumentDetail({ d, nowMs, can, busy, ...props }: DetailProps) {
   const t = useTranslations("documents");
   const offers = docOffers(d, can);
@@ -103,6 +104,11 @@ export function DocumentDetail({ d, nowMs, can, busy, ...props }: DetailProps) {
       <button type="button" onClick={() => props.onHistory(d)}>
         {t("history")}
       </button>
+      {can.hapus && (
+        <button type="button" className="danger" disabled={busy} onClick={() => props.onRemove(d)}>
+          {t("remove")}
+        </button>
+      )}
       {offers.cancel && (
         <button type="button" className="danger" disabled={busy} onClick={() => props.onCancel(d)}>
           {t("cancel")}

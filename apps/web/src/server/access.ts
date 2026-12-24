@@ -20,11 +20,15 @@ export function isPublic(path: string): boolean {
   return PUBLIC_PATHS.has(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
-/** Whether a write rule covers the request, but for the feature's `except` (one method of a path left to another feature). */
-function writes(feature: Feature, method: string, path: string): boolean {
-  if ((feature.except ?? []).some((e) => e.method === method && e.path.test(path))) return false;
-  return feature.write.some((rule) => rule.test(path));
-}
+/** Whether the feature leaves this method of the path to another feature, or to the Developer. */
+const excepted = (feature: Feature, method: string, path: string): boolean =>
+  (feature.except ?? []).some((e) => e.method === method && e.path.test(path));
+
+/** The action (role_actions) that guards writes to the path, if any. */
+const actionOf = (feature: Feature, path: string): string | undefined =>
+  Object.entries(feature.actions ?? {}).find(([, rules]) =>
+    rules.some((rule) => rule.test(path)),
+  )?.[0];
 
 /** Whether a feature held at this level covers the request: its pages, reads and refreshes on VIEW, its writes on EDIT too, an action's write only when that action is held. */
 function covers(
@@ -36,11 +40,10 @@ function covers(
   if (!path.startsWith("/api/")) return feature.pages.includes(path);
   if (method === "GET" || method === "HEAD") return feature.read.some((rule) => rule.test(path));
   if (method === "POST" && (feature.refresh ?? []).some((rule) => rule.test(path))) return true;
-  const action = Object.entries(feature.actions ?? {}).find(([, rules]) =>
-    rules.some((rule) => rule.test(path)),
-  );
-  if (action) return held.includes(action[0]);
-  return level === "EDIT" && writes(feature, method, path);
+  if (excepted(feature, method, path)) return false;
+  const action = actionOf(feature, path);
+  if (action !== undefined) return held.includes(action);
+  return level === "EDIT" && feature.write.some((rule) => rule.test(path));
 }
 
 /** A Developer may make anything (every action held) but what only features off by their gate switch cover (missing from its grants). */
