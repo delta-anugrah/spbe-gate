@@ -17,7 +17,8 @@ from spbe_edge.clock import FakeClock
 from spbe_edge.config import CameraConfig, load_config
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CameraRegistry
-from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, LaneSnapshot
+from spbe_edge.evidence import try_path
+from spbe_edge.topics import ANPR, ANPR_PENDING, ANPR_TRY, STATE, LaneSnapshot, LaneVehicle
 from spbe_edge.vision.anpr import service as service_mod
 from spbe_edge.vision.anpr.area import ReadArea
 from spbe_edge.vision.anpr.base import PlateBox
@@ -496,3 +497,126 @@ async def test_a_lane_reads_only_its_camera_s_read_area() -> None:
         task.cancel()
 
     assert detector.shapes == [(60, 80, 3)]  # the 120x160 frame's bottom-right quarter
+
+
+class PlateByFrame:
+    """Claude for the kept-frame tests: the plate painted as the frame's first pixel."""
+
+    def __init__(self, plates: dict[int, str]) -> None:
+        self.plates, self.seen = plates, list[int]()
+
+    async def read(self, img: Image) -> tuple[Plate, str] | None:
+        await asyncio.sleep(0)
+        shade = int(img[0, 0, 0])
+        self.seen.append(shade)
+        plate = normalize(self.plates.get(shade, ""))
+        return (plate, plate.display) if plate else None
+
+
+class DriveBy(ListSource):
+    """latest() hands out the frames in turn, then the last one for good: the stopped truck."""
+
+
+async def _drive_up(
+    monkeypatch: pytest.MonkeyPatch, plates: dict[int, str], tag: str, claude: bool = True
+) -> tuple[list[str], list[int]]:
+    """Frames 1..4 go by before the tag of `tag` is read; after it the camera shows frame 9."""
+    monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
+    monkeypatch.setattr(service_mod, "KEPT_EVERY_S", 0.02)
+    cam = DriveBy([np.full((120, 160, 3), i, np.uint8) for i in (1, 2, 3, 4)])
+    bus, reader = Bus(), PlateByFrame(plates)
+    timeouts = FAST.timeouts.model_copy(update={"identify_s": 0.5})
+    service = AnprService(
+        FAST.model_copy(update={"timeouts": timeouts}), LateDetector(), FakeOcr([]),
+        CameraRegistry(lambda _c: cam), bus, FakeClock(T0), fallback=reader if claude else None,
+    )  # fmt: skip
+    attempt, out = uuid.uuid4(), list[str]()
+    vehicle = LaneVehicle(id=uuid.uuid4(), plate=tag, type="AGENT_TRUCK")
+    with bus.subscribe("IN-1", ANPR) as reads:
+        task = asyncio.create_task(service.run())
+        while len(service._kept.get("IN-1", ())) < 5:  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+        cam.play([np.full((120, 160, 3), 9, np.uint8)])
+        snap = lane("IDENTIFYING", attempt).model_copy(update={"vehicle": vehicle})
+        bus.publish("IN-1", STATE, snap)
+        try:
+            out.append((await asyncio.wait_for(reads.get(), timeout=1)).plate)
+        except TimeoutError:
+            pass
+        task.cancel()
+    return out, reader.seen
+
+
+async def test_a_plate_seen_only_before_the_tag_confirms_the_tag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    got, _ = await _drive_up(monkeypatch, {3: "D 8265 FE"}, tag="D 8265 FE")
+    assert got == ["D 8265 FE"]
+
+
+async def test_the_truck_before_in_a_kept_frame_is_no_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two trucks 8 s apart (pc-spbe-01, 2026-12-23 06:24): the first one's plate, still in the
+    kept frames, must not raise PLATE_RFID_MISMATCH on the second."""
+    got, seen = await _drive_up(monkeypatch, {3: "D 8401 LC"}, tag="D 8265 FE")
+    assert 3 in seen and got == []
+
+
+async def test_a_live_frame_still_contradicts_the_tag(monkeypatch: pytest.MonkeyPatch) -> None:
+    got, _ = await _drive_up(monkeypatch, {9: "D 8401 LC"}, tag="D 8265 FE")
+    assert got == ["D 8401 LC"]
+
+
+async def test_a_live_plate_wins_over_a_kept_frame_of_the_tags_truck(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tag moved to the truck behind its own: the kept frame of the first truck must not pass
+    the second one."""
+    plates = {3: "D 8265 FE", 9: "D 8401 LC"}
+    got, _ = await _drive_up(monkeypatch, plates, tag="D 8265 FE")
+    assert got == ["D 8401 LC"]
+
+
+async def test_the_kept_frames_go_when_the_truck_has_passed() -> None:
+    bus = Bus()
+    service = _service(LateDetector(), bus, _still_camera())
+    task = asyncio.create_task(service.run())
+    await asyncio.sleep(0.05)
+    bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
+    await asyncio.sleep(0.02)
+    service._kept["IN-1"].append(np.zeros((2, 2, 3), np.uint8))
+    bus.publish("IN-1", STATE, lane("IDLE", None))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    assert not service._kept["IN-1"]
+
+
+async def test_the_local_read_takes_a_kept_frame_too() -> None:
+    service = AnprService(
+        CFG, FakeDetector([BOX]), FakeOcr([("D 8401 LC", 0.95), ("B 9123 KXA", 0.95)]),
+        CameraRegistry(lambda _c: ListSource([])), Bus(), FakeClock(T0),
+        _tagged={"IN-1": "B9123KXA"},
+    )  # fmt: skip
+    kept = [np.full((120, 160, 3), i, np.uint8) for i in (1, 2)]
+    got = await service.read_once(CFG.lanes[0], uuid.uuid4(), kept)
+    assert got is not None and got[0] == "B 9123 KXA"  # not the truck before
+
+
+async def test_every_picture_tried_is_told_with_what_was_read_and_kept(tmp_path: Path) -> None:
+    bus, attempt = Bus(), uuid.uuid4()
+    evidence = CFG.evidence.model_copy(update={"dir": str(tmp_path)})
+    cfg = CFG.model_copy(update={"evidence": evidence})
+    camera = ListSource([np.full((120, 160, 3), i, np.uint8) for i in range(5)])
+    ocr = FakeOcr([("PERTAMINA", 0.95), ("PERTAMINA", 0.95), ("B 9123 KXA", 0.95)])
+    service = AnprService(
+        cfg, FakeDetector([BOX]), ocr, CameraRegistry(lambda _cfg: camera), bus, FakeClock(T0)
+    )
+    with bus.subscribe("IN-1", ANPR_TRY) as told:
+        got = await service.read_once(CFG.lanes[0], attempt)
+    tries = [told.get_nowait() for _ in range(told.qsize())]
+
+    assert got is not None and tries[-1].plate == "B 9123 KXA"
+    assert tries[0].n == 1 and "PERTAMINA" in tries[0].text
+    await asyncio.get_running_loop().shutdown_default_executor()  # the pictures are written there
+    assert all(try_path(tmp_path, attempt, t.n).is_file() for t in tries)

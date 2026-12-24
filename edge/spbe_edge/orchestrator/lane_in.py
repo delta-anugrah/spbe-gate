@@ -34,9 +34,7 @@ SOFT = {
     "NO_ENROLLED_CREW",
 }
 INFO_FLAGS = {"OVERRIDE"}  # note something, no check failed (web: failedChecks)
-TAG_CHOICE = (
-    "TAG_CHOICE"  # tags of several trucks, no plate of theirs: the gate keeper picks
-)
+TAG_CHOICE = "TAG_CHOICE"  # tags of several trucks, no plate of theirs: the gate keeper picks
 # a new read decides
 IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH", TAG_CHOICE}
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}

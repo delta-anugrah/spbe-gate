@@ -4,7 +4,7 @@ const STUCK_MS = 10_000; // an answer this late is not waited for any more
 export function oneAtATime<T>(load: () => Promise<T>): () => Promise<T> | null {
   let asked: number | null = null; // when the question still unanswered was asked
   return () => {
-    const now = Date.now();
+    const now = performance.now();
     if (asked !== null && now - asked < STUCK_MS) return null;
     asked = now;
     const answered = () => {

@@ -5,6 +5,7 @@ rules (plate_rules.normalize) counts. Never raises: any failure is just no plate
 import base64
 import logging
 import os
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -25,9 +26,27 @@ PROMPT = (
     "letters, a number of 1-4 digits, a series of 0-3 letters, for example B 9123 KXA. "
     "Ignore every other text: company names, phone numbers, hull or fleet numbers, words on the "
     "body or tank, and the month-year expiry row under the plate numbers. "
-    "Answer with the plate characters only. If no plate is visible or any character is unclear, "
-    "answer NONE. Do not guess."
+    "Answer with the plate characters only, never a sentence. If no plate is visible or any "
+    "character is unclear, answer NONE. Do not guess."
 )
+# a plate written as one, inside a sentence Claude answered with all the same
+IN_TEXT = re.compile(r"\b[A-Z]{1,2} ?\d{1,4} ?[A-Z]{1,3}\b")
+UNSURE = re.compile(
+    r"\b(none|no|not|cannot|may|might|maybe|likely|possibly|probably|perhaps|appears?|seems?)\b"
+    r"|n't|clear|blur|obscur|partial|readable|legible|guess",
+    re.IGNORECASE,
+)
+
+
+def plate_in(answer: str) -> Plate | None:
+    """The plate Claude answered: the whole answer, or the only one named in a sentence that
+    shows no doubt (pc-spbe-01 2026-12-23: 'The plate on the front bumper reads "D 8710 FH"')."""
+    if (whole := normalize(answer)) is not None:
+        return whole
+    if UNSURE.search(answer):
+        return None
+    found = {p for text in IN_TEXT.findall(answer) if (p := normalize(text)) is not None}
+    return found.pop() if len(found) == 1 else None
 
 
 class PlateFallback(Protocol):
@@ -61,9 +80,9 @@ class ClaudePlateReader:
         except Exception as e:  # never the key or the body in the log
             log.warning("claude plate read failed: %s", type(e).__name__)
             return None
-        plate = normalize(answer)
+        plate = plate_in(answer)
         if plate is None:
-            log.info("claude plate read: no plate (%r, %s)", answer[:40], body.get("stop_reason"))
+            log.info("claude plate read: no plate (%r, %s)", answer[:160], body.get("stop_reason"))
             return None
         log.info("claude plate read: %s", plate.display)
         return plate, answer

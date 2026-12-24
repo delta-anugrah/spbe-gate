@@ -2,6 +2,7 @@ import { hash } from "@node-rs/argon2";
 import { newId, systemClock } from "@spbe-gate/core";
 
 import type { Staff, StaffRole } from "../lib/api";
+import type { PlateTry } from "../lib/plate-checks";
 import { db } from "./db";
 import { Problem } from "./http";
 import type { NormalizePlate } from "./plates";
@@ -143,6 +144,12 @@ export const step = (attempt: string, to: string, at: string): Promise<void> =>
 /** What the plate camera read of a pass its tag named. */
 export const plateCheck = (
   attempt: string,
-  check: { tag: string; camera: string | null; same: boolean | null; claude: boolean },
+  check: {
+    tag: string;
+    camera: string | null;
+    same: boolean | null;
+    claude: boolean;
+    tries?: PlateTry[];
+  },
   at: string,
 ): Promise<void> => passEvent(attempt, "ANPR", check, at);

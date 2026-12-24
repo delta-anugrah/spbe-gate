@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DataTable } from "@/components/data-table";
 import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
@@ -19,13 +19,15 @@ import {
 import { useReasonText } from "@/lib/reasons";
 import { useTable } from "@/lib/use-table";
 
+import { PlateTries } from "./plate-tries";
+
 const CLASS: Record<PlateResult, string> = { same: "tag ok", different: "tag bad", missed: "tag" };
 
 const COLUMNS = ["time", "lane", "tag", "camera", "result", "photo"] as const;
 const VALUE: Record<(typeof COLUMNS)[number], (c: PlateCheck) => string | number> = {
   time: (c) => c.ts,
   lane: (c) => c.lane,
-  tag: (c) => c.tag,
+  tag: (c) => c.tag ?? "",
   camera: (c) => c.camera ?? "",
   result: (c) => resultOf(c),
   photo: (c) => c.ts,
@@ -47,7 +49,7 @@ function CheckRow({ c }: { c: PlateCheck }) {
       </td>
       <td>
         {photo ? (
-          <EvidencePhoto src={lanePhotoUrl(c.lane, c.attempt, "plate")} caption={c.tag} />
+          <EvidencePhoto src={lanePhotoUrl(c.lane, c.attempt, "plate")} caption={c.tag ?? ""} />
         ) : (
           <button type="button" className="small" onClick={() => setPhoto(true)}>
             {t("photo")}
@@ -85,20 +87,21 @@ export function PlateChecksPanel() {
   const t = useTranslations("plateChecks");
   const [day, setDay] = useState(() => todayWib());
   const { checks, notice, reload } = useChecks(day);
-  const table = useTable(checks, {
+  const trucks = useMemo(() => checks.filter((c) => c.tag !== null), [checks]);
+  const table = useTable(trucks, {
     columns: COLUMNS,
     label: (c) => t(`col.${c}`),
     value: VALUE,
-    text: (c) => [c.lane, c.tag, c.camera ?? "", t(`result.${resultOf(c)}`)].join(" "),
+    text: (c) => [c.lane, c.tag ?? "", c.camera ?? "", t(`result.${resultOf(c)}`)].join(" "),
   });
   return (
     <>
       <Notice text={notice} />
       <p className="muted">{t("subtitle")}</p>
-      <p>{t("summary", tally(checks))}</p>
+      <p>{t("summary", tally(trucks))}</p>
       <DataTable
         title={t("listTitle")}
-        count={t("count", { count: checks.length })}
+        count={t("count", { count: trucks.length })}
         table={table}
         tools={
           <>
@@ -106,12 +109,13 @@ export function PlateChecksPanel() {
             <button onClick={reload}>{t("reload")}</button>
           </>
         }
-        empty={checks.length === 0 ? t("empty") : null}
+        empty={trucks.length === 0 ? t("empty") : null}
       >
         {table.rows.map((c) => (
           <CheckRow key={c.id} c={c} />
         ))}
       </DataTable>
+      <PlateTries checks={checks} />
     </>
   );
 }

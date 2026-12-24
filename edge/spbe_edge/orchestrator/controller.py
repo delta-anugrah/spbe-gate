@@ -71,6 +71,7 @@ from spbe_edge.topics import (
     ALERT,
     ANPR,
     ANPR_PENDING,
+    ANPR_TRY,
     BARRIER_CMD,
     BARRIER_STATE,
     FACE,
@@ -81,6 +82,7 @@ from spbe_edge.topics import (
     Alert,
     AnprPending,
     AnprRead,
+    AnprTry,
     AudioOutput,
     BarrierCmd,
     Barriers,
@@ -99,7 +101,7 @@ from spbe_edge.topics import (
     LaneVoice,
     LoopState,
 )
-from spbe_edge.vision.anpr.plate_rules import Plate, normalize
+from spbe_edge.vision.anpr.plate_rules import Plate, lookalike_keys, normalize
 
 TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
@@ -111,6 +113,7 @@ TAILGATE_STRENGTH, TAILGATE_AFTER = 80, timedelta(seconds=20)
 TAILGATE_SHOWN = timedelta(minutes=2)
 # shortcut: a fixed wait for the truck when the loop says nothing; tune it on the site's photos
 PHOTO_WAIT = timedelta(seconds=6)
+TRY_FIELDS = {"n", "ts", "by", "plate", "text", "kept"}
 DROP_LOG_EVERY = timedelta(seconds=30)  # a tag not counted is logged once per reason this often
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
@@ -178,6 +181,7 @@ class LaneController:
         self._claude_for: uuid.UUID | None = None  # the pass whose plate Claude is reading
         self._read_plate: tuple[str, bool] | None = None  # the ANPR's last plate, by Claude or not
         self._camera_read: tuple[str, bool] | None = None  # likewise, this pass's, for its record
+        self._tries: list[AnprTry] = []  # this pass's plate reads, for its record
         self._stuck_told = False
         self._handling = 0  # bus events and ticks in hand
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
@@ -387,15 +391,29 @@ class LaneController:
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             out = m.arrive(now) if arriving else []  # first: arriving resets the lane
-            out += m.plate(now, plate.display, vehicle, read=not typed)  # typed: never spelled
+            tagged = self._tagged_lookalike(m, plate) if vehicle is None and not typed else None
+            text = tagged.plate if tagged is not None else plate.display
+            out += m.plate(now, text, vehicle or tagged, read=not typed)  # typed: never spelled
             if reread:
                 self._camera_read = plate.display, False
-            if user is not None and m.plate_text == plate.display:
+            if user is not None and m.plate_text == text:
                 m.typed_by = user.label  # a manual identity, by this gate keeper
             return out
 
         retry = typed or arriving or reread
         await self.act(event, check, again=RETRY_IDENTITY if retry else frozenset())
+
+    def _tagged_lookalike(self, m: LaneIn, plate: Plate) -> VehicleRef | None:
+        """The one truck whose own tag this pass read and whose plate the camera can have misread
+        as `plate`. Never by the plate alone: that would let an unregistered truck in."""
+        keys = lookalike_keys(plate)
+        found = [t.vehicle for t in m.tags.values() if t.vehicle.plate.replace(" ", "") in keys]
+        if len(found) != 1:
+            return None
+        log.info("lane %s: plate read %s taken for %s", self.lane.id, plate.display, found[0].plate)
+        if self._read_plate is not None:
+            self._read_plate = (found[0].plate, self._read_plate[1])
+        return found[0]
 
     async def plate_missed(self) -> None:
         """ "Baca plat lagi" read nothing: said again, the lane unchanged."""
@@ -696,6 +714,7 @@ class LaneController:
             self.bus.subscribe(lane, LOOP) as loop,
             self.bus.subscribe(lane, ANPR) as anpr,
             self.bus.subscribe(lane, ANPR_PENDING) as anpr_pending,
+            self.bus.subscribe(lane, ANPR_TRY) as anpr_tries,
             self.bus.subscribe(lane, FACE) as face,
             self.bus.subscribe(lane, BARRIER_STATE) as barrier,
         ):
@@ -704,6 +723,7 @@ class LaneController:
                 tasks.create_task(self._each(loop, self._loop))
                 tasks.create_task(self._each(anpr, self._anpr))
                 tasks.create_task(self._each(anpr_pending, self._anpr_pending))
+                tasks.create_task(self._each(anpr_tries, self._anpr_try))
                 tasks.create_task(self._each(face, self.face))
                 tasks.create_task(self._each(barrier, self._barrier))
                 tasks.create_task(self._ticker())
@@ -780,6 +800,10 @@ class LaneController:
             self._read_plate = (p.display, e.raw_text.startswith("claude:"))  # anpr/service.py
             self._camera_read = self._read_plate
             await self.plate(p)
+
+    async def _anpr_try(self, e: AnprTry) -> None:
+        if e.attempt_id == self.attempt_id:
+            self._tries.append(e)
 
     async def _anpr_pending(self, e: AnprPending) -> None:
         async with self._lock:
@@ -896,6 +920,7 @@ class LaneController:
             await s.flush()
             self.attempt_id, self._attempt_vehicle, self._stuck_told = attempt.id, None, False
             self._tag_at = self._camera_read = None
+            self._tries = []
             await self._take_switches(s)  # a change counts from the next vehicle
         if m.vehicle is not None and m.vehicle.id != self._attempt_vehicle:
             known = await s.get(Attempt, self.attempt_id)
@@ -1043,23 +1068,38 @@ class LaneController:
             e.outcome,
             list(e.flags),
         )
-        if e.tag_plate is not None:
+        if e.tag_plate is not None or self._tries:
             _, lane_id = await self._db_ids(s)
             s.add(self._camera_check(lane_id, e.tag_plate))
         self.attempt_id = None
         self.barrier = "closed"  # it closes by itself once the loop is clear (§3.4, OQ #4)
 
-    def _camera_check(self, lane_id: uuid.UUID, tag_plate: str) -> GateEvent:
-        """What the plate camera read of a truck its tag named: the Developer's tab Cek Kamera Plat
-        only, never the logbook nor the gate keeper's screen (Abel 2026-12-24)."""
+    def _camera_check(self, lane_id: uuid.UUID, tag_plate: str | None) -> GateEvent:
+        """What the plate camera read of a truck, and each try, beside its tag's plate (None: no
+        tag named it): the Developer's tab Cek Kamera Plat only, never the logbook nor the gate
+        keeper's screen (Abel 2026-12-24/25)."""
         camera, claude = self._camera_read or (None, False)
-        read, tag = normalize(camera) if camera else None, normalize(tag_plate)
-        same = None if read is None else tag is not None and read.key == tag.key
+        tag = normalize(tag_plate) if tag_plate else None
+
+        def same(plate: str | None) -> bool | None:
+            read = normalize(plate) if plate else None
+            return None if read is None or tag is None else read.key == tag.key
+
+        tries = [
+            {**t.model_dump(mode="json", include=TRY_FIELDS), "same": same(t.plate)}
+            for t in self._tries
+        ]
         return GateEvent(
             attempt_id=self.attempt_id,
             lane_id=lane_id,
             type="ANPR",
-            payload={"tag": tag_plate, "camera": camera, "same": same, "claude": claude},
+            payload={
+                "tag": tag_plate,
+                "camera": camera,
+                "same": same(camera),
+                "claude": claude,
+                "tries": tries,
+            },
             ts=self.clock.now(),
         )
 

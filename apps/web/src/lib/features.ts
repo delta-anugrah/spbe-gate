@@ -233,7 +233,7 @@ export const FEATURES: readonly Feature[] = [
       /^\/api\/anpr\/preview\.mjpg$/,
       /^\/api\/anpr\/capture(\.jpg)?$/, // the plates the live view reads, to try the camera
       /^\/api\/anpr\/scan$/, // whether the live view is still detecting, plate or not
-      /^\/api\/plate-checks$/, // tab Cek Kamera Plat: the camera's misreads, never shown to the gate keeper
+      /^\/api\/plate-checks(\/[^/]+\/\d+\.jpg)?$/, // tab Cek Kamera Plat, each try's picture: the camera's misreads, never shown to the gate keeper
       /^\/api\/recording$/, // tab Rekaman; never under /api/anpr/ (plat's): recordings show drivers' faces
     ],
     write: [/^\/api\/anpr-cameras(\/[^/]+(\/(password|recording|read-area))?)?$/],

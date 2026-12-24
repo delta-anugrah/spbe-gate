@@ -3,6 +3,7 @@ goes on as soon as the tag names a vehicle, with no wait for the plate camera an
 (no ANPR_MISS, no PLATE_RFID_MISMATCH); the screen shows the tag's plate as read."""
 
 import asyncio
+import uuid
 from dataclasses import replace
 
 import pytest
@@ -19,7 +20,7 @@ from test_voice import controller, said, spelled
 from spbe_edge.db.models import GateEvent
 from spbe_edge.orchestrator.checklist import rows
 from spbe_edge.orchestrator.lane_in import LaneIn, State
-from spbe_edge.topics import AnprRead
+from spbe_edge.topics import AnprRead, AnprTry
 
 
 def tag_only(on: bool) -> tuple[LaneIn, list[str]]:
@@ -124,7 +125,13 @@ async def test_a_pass_keeps_what_the_camera_read_beside_the_tag(
 
     async with db() as s:
         [check] = await s.scalars(select(GateEvent).where(GateEvent.type == "ANPR"))
-    want = {"tag": "B 9123 KXA", "camera": camera, "same": same, "claude": False}
+    want: dict[str, object] = {
+        "tag": "B 9123 KXA",
+        "camera": camera,
+        "same": same,
+        "claude": False,
+        "tries": [],
+    }
     assert check.payload == want
 
 
@@ -142,3 +149,22 @@ def test_a_new_site_has_the_switch_on() -> None:
         assert asyncio.run(_sql(url, read)) == []
     finally:
         asyncio.run(_admin(server, f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+async def test_a_pass_keeps_each_try_judged_by_its_tag(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, _, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    assert lane_in.attempt_id is not None
+    told = AnprTry(ts=clock.now(), attempt_id=lane_in.attempt_id, n=1, by="local",
+                   plate="B 9128 KXA", text="B9128KXA", kept=False)  # fmt: skip
+    await lane_in._anpr_try(told)
+    await lane_in._anpr_try(told.model_copy(update={"n": 2, "plate": None, "text": "PERTAMINA"}))
+    await lane_in._anpr_try(told.model_copy(update={"attempt_id": uuid.uuid4()}))  # another pass
+    await lane_in.leave()
+
+    async with db() as s:
+        [check] = await s.scalars(select(GateEvent).where(GateEvent.type == "ANPR"))
+    tries = [(t["n"], t["plate"], t["text"], t["same"]) for t in check.payload["tries"]]
+    assert tries == [(1, "B 9128 KXA", "B9128KXA", False), (2, None, "PERTAMINA", None)]

@@ -11,7 +11,8 @@ const CHECKS = `
   SELECT e.id, e.attempt_id AS attempt, to_json(e.ts) #>> '{}' AS ts, l.code AS lane,
          e.payload ->> 'tag' AS tag, e.payload ->> 'camera' AS camera,
          (e.payload ->> 'same')::boolean AS same,
-         coalesce((e.payload ->> 'claude')::boolean, false) AS claude
+         coalesce((e.payload ->> 'claude')::boolean, false) AS claude,
+         coalesce(e.payload -> 'tries', '[]') AS tries
   FROM gate_events e
   JOIN lanes l ON l.id = e.lane_id
   JOIN attempts a ON a.id = e.attempt_id AND a.deleted_at IS NULL

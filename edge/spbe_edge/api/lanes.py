@@ -28,7 +28,7 @@ from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.speaker import GateSpeaker
-from spbe_edge.evidence import EvidenceService, Kind, photo_path
+from spbe_edge.evidence import EvidenceService, Kind, photo_path, try_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import LaneSnapshot
@@ -40,6 +40,7 @@ from spbe_edge.vision.face.service import FaceService
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/lanes")
+tries = APIRouter()  # the plate read tries' pictures, outside /lanes
 EPC = re.compile(r"[0-9A-F]{8,64}")  # hex; a Gen2 tag's EPC is usually 96 bits, 24 characters
 IO_KEY = "io"  # the device finder's key prefix for an IO module
 
@@ -267,6 +268,18 @@ async def photo(lane_id: str, attempt_id: uuid.UUID, kind: Kind, svc: Svc) -> Fi
     if path is None or not path.is_file():
         raise HTTPException(404, {"reason": "NO_PHOTO"})
     cache = {"Cache-Control": "private, max-age=86400"}  # a pass's photo never changes
+    return FileResponse(path, media_type="image/jpeg", headers=cache)
+
+
+@tries.get("/plate-checks/{attempt_id}/{n}.jpg")
+async def try_photo(attempt_id: uuid.UUID, n: int, svc: Svc) -> FileResponse:
+    """The picture of one plate read try. Not under /lanes, which a gate keeper reads: the
+    camera's misreads are the Developer's alone."""
+    folder = svc.cfg.evidence.dir
+    path = try_path(Path(folder), attempt_id, n) if folder else None
+    if path is None or not path.is_file():
+        raise HTTPException(404, {"reason": "NO_PHOTO"})
+    cache = {"Cache-Control": "private, max-age=86400"}
     return FileResponse(path, media_type="image/jpeg", headers=cache)
 
 

@@ -401,7 +401,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (kolom `recording` di tabel `anpr_cameras`, migrasi 0027, audit `ANPR_CAMERA_RECORDING`; perekam mengikutinya dalam ~35 s). Unduh belum ada.
 - **Cek Kamera Plat** (Developer > Perangkat, tab Cek Kamera Plat, fitur `kamera-anpr`, hanya Developer, 2026-12-25): per truk yang dikenal
   dari tag, plat tag di sebelah bacaan kamera (Cocok, Beda, Tidak terbaca; "Claude" bila Claude yang membaca), ringkasan sehari, pilih tanggal, foto
-  lewat "Lihat foto" (GET /api/v1/plate-checks). Tidak pernah tampil di Logbook atau layar gate.
+  lewat "Lihat foto" (GET /api/v1/plate-checks). Di bawahnya daftar Percobaan baca plat: tiap gambar yang dicoba, dibaca model di PC atau
+  Claude, teks mentahnya, hasilnya dibanding tag, fotonya (14 hari), dan ringkasan cocok/beda/tidak terbaca per model. Tidak pernah tampil di Logbook atau layar gate.
 - **Loop** (Developer > Perangkat, tab Loop, fitur `palang`, hanya Developer, baca saja): loop detector tiap lajur seperti yang dipakai gate
   (Ada kendaraan / Kosong / Tidak terbaca / Tanpa loop, sejak jam berapa), dicek tiap 500 ms (cepatnya ikut edge: langsung bila ESP32 mengirim perubahan, paling lambat 5 s), plus perubahan terakhir sejak tab dibuka (perubahan loop berjam `since` edge, Tidak terbaca dan pulihnya berjam saat tab melihatnya; `apps/web/src/lib/loops.ts`)
   (GET /api/v1/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.

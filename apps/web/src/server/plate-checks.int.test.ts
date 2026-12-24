@@ -16,7 +16,10 @@ it("lists a day's plate camera reads beside the tags' plates, newest first, with
     await passIn("RECEIVING", "2026-06-01T16:59:00Z"), // 23:59 WIB, 1 June
   ];
   const missed = { camera: null, same: null, claude: false };
-  const wrong = { camera: "D 8101 FS", same: false, claude: true };
+  const ts = "2026-06-02T03:00:00Z";
+  const seen = { by: "claude", plate: "D 8101 FS", text: "D8101FS" } as const;
+  const tried = { n: 1, ts, ...seen, kept: false, same: false };
+  const wrong = { camera: "D 8101 FS", same: false, claude: true, tries: [tried] };
   await plateCheck(first.attempt, { tag: first.plate, ...missed }, "2026-06-01T17:01:00Z");
   await plateCheck(later.attempt, { tag: later.plate, ...wrong }, "2026-06-02T03:00:00Z");
   await plateCheck(deleted.attempt, { tag: deleted.plate, ...wrong }, "2026-06-02T04:00:00Z");
@@ -30,6 +33,12 @@ it("lists a day's plate camera reads beside the tags' plates, newest first, with
   const mine = [first, later, deleted, before].map((p) => p.attempt);
   expect(checks.filter((c) => mine.includes(c.attempt))).toEqual([
     expect.objectContaining({ attempt: later.attempt, lane: "IN-1", tag: later.plate, ...wrong }),
-    expect.objectContaining({ attempt: first.attempt, lane: "IN-1", tag: first.plate, ...missed }),
+    expect.objectContaining({
+      attempt: first.attempt,
+      lane: "IN-1",
+      tag: first.plate,
+      ...missed,
+      tries: [],
+    }),
   ]);
 });

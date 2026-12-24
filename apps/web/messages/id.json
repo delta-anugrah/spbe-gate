@@ -2050,7 +2050,27 @@
       "result": "Hasil",
       "photo": "Foto"
     },
-    "result": { "same": "Cocok", "different": "Beda", "missed": "Tidak terbaca" }
+    "result": {
+      "same": "Cocok",
+      "different": "Beda",
+      "missed": "Tidak terbaca",
+      "unknown": "Tidak ada tag"
+    },
+    "triesTitle": "Percobaan baca plat",
+    "triesSubtitle": "Setiap gambar yang dicoba dibaca untuk tiap truk, beserta hasilnya. Teks mentah adalah tulisan yang dilihat model sebelum dicek sebagai plat. Gambar sebelum tag bisa berisi truk sebelumnya, jadi tidak ikut dihitung di ringkasan. Foto disimpan 14 hari.",
+    "trySummary": "{by}: cocok {same}, beda {different}, tidak terbaca {missed}.",
+    "triesCount": "{count} percobaan",
+    "triesEmpty": "Belum ada percobaan pada tanggal ini.",
+    "kept": "sebelum tag",
+    "by": { "local": "Model di PC", "claude": "Claude" },
+    "tryCol": {
+      "time": "Waktu",
+      "lane": "Lajur",
+      "by": "Dibaca oleh",
+      "plate": "Plat terbaca",
+      "text": "Teks mentah",
+      "result": "Hasil"
+    }
   },
   "recording": {
     "subtitle": "Rekaman kamera plat (Full HD): bawaannya hanya klip 30 detik saat ada truk lewat dan platnya terbaca (mode terus: semua, file per 10 menit). Saklar berlaku paling lambat sekitar 35 detik. Klip disimpan sampai folder rekaman melewati batas maks, lalu yang paling lama dihapus.",

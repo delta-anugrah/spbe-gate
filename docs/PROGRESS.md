@@ -36,6 +36,7 @@ Newest first. Every entry follows this format:
 - "Plat dari RFID" is on by default, also on installed PCs (migration 0036); a Developer can still switch it off.
 - Several trucks' tags and a camera plate of yet another truck: the gate keeper picks (`TAG_CHOICE`). Only a plate they typed is a `PLATE_RFID_MISMATCH` (`RFID_MISSING` with `tag_check` off).
 - The gate screen shows no camera plate while the tag decides or while the gate keeper picks. The camera's result per truck is on Perangkat, tab Cek Kamera Plat (Developer only), never in the Logbook; the read goes on through the document check and stops at the face check.
+- The same tab lists every plate read try (picture, model, raw text, result beside the tag) with a summary per model; pictures are kept 14 days.
 - The gate-out CCTV photo waits for the truck: at the loop, at the latest 6 s after the barrier opens or when the pass ends. Gate-in is unchanged.
 - The Gate page's plate camera is live only while the truck is held on its identity, or by "Lihat kamera"; the picture is 480 px at 2 fps (was 1280 px at 5 fps, 1.5 MB/s).
 - Menus: a pressed link closes the live pictures and is marked while it opens, and a poll never overlaps the one before.

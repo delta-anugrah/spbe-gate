@@ -24,11 +24,26 @@ from spbe_edge.topics import STATE
 log = logging.getLogger(__name__)
 
 Kind = Literal["plate", "face"]
+TRY_MAX_WIDTH, TRY_QUALITY = 1280, 75  # a plate read's picture: the characters stay legible
+TRY_KEEP_S = 14 * 86400  # up to TRIES_KEPT a pass (vision/anpr/service.py): gone sooner
 PURGE_S = 3600.0  # how often old photos are looked for
 
 
 def photo_path(folder: Path, attempt_id: uuid.UUID, kind: Kind) -> Path:
     return folder / f"{attempt_id}-{kind}.jpg"
+
+
+def try_path(folder: Path, attempt_id: uuid.UUID, n: int) -> Path:
+    return folder / f"{attempt_id}-try{n}.jpg"
+
+
+def keep_try(folder: Path, attempt_id: uuid.UUID, n: int, img: Image) -> None:
+    """The picture of one plate read try; a full disk must not stop the read."""
+    try:
+        path = try_path(folder, attempt_id, n)
+        path.write_bytes(compress(img, TRY_MAX_WIDTH, TRY_QUALITY))
+    except Exception:
+        log.exception("plate try photo %d of %s not kept", n, attempt_id)
 
 
 def compress(img: Image, max_width: int, quality: int) -> bytes:
@@ -99,10 +114,11 @@ class EvidenceService:
             return
         keep_s = self.cfg.evidence.retention_days * 86400
         while True:
-            cut = time.time() - keep_s
+            now = time.time()
             for photo in folder.glob("*.jpg"):
                 try:
-                    if photo.stat().st_mtime < cut:
+                    keep = min(keep_s, TRY_KEEP_S) if "-try" in photo.name else keep_s
+                    if photo.stat().st_mtime < now - keep:
                         photo.unlink()
                 except OSError:
                     pass  # gone already
