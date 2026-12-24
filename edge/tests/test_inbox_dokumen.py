@@ -240,7 +240,9 @@ async def test_locked_row_follows_only_the_conflict_flag(
         assert d
         d.status = "IN_USE"
 
-    flagged = it | {"conflict": True, "updated_at": (T0 + timedelta(days=9)).isoformat()}
+    # the row's own updated_at is the database's now(): a fixed date would lose to it one day
+    later = datetime.now(UTC) + timedelta(hours=1)
+    flagged = it | {"conflict": True, "updated_at": later.isoformat()}
     await kirim(http, [flagged])
 
     assert (await row(db, it["id"])).conflict is True
