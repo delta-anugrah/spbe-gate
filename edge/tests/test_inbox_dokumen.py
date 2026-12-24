@@ -176,6 +176,21 @@ async def test_newer_updates_older_and_equal_are_ignored(
     assert (await row(db, it["id"])).qty == 20000
 
 
+async def test_a_document_deleted_on_the_tablet_does_not_come_back_with_the_next_pull(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    it = item(await company_id(db))
+    await kirim(http, [it])
+    async with db() as s, s.begin():
+        doc = await s.get(m.Document, uuid.UUID(it["id"]))
+        assert doc
+        doc.deleted_at = func.now()
+
+    await kirim(http, [it])  # the cloud's page, taken again before it heard of the delete
+    await kirim(http, [it | {"status": "CONSUMED"}])  # an older item may still raise the status
+    assert (await row(db, it["id"])).deleted_at is not None
+
+
 @pytest.mark.parametrize("kept", ["IN_USE", "CONSUMED"])
 async def test_in_use_is_never_reverted(db: Sessions, http: httpx.AsyncClient, kept: str) -> None:
     it = item(await company_id(db))
@@ -240,7 +255,8 @@ async def test_locked_row_follows_only_the_conflict_flag(
         assert d
         d.status = "IN_USE"
 
-    flagged = it | {"conflict": True, "updated_at": (T0 + timedelta(days=9)).isoformat()}
+    later = datetime.now(UTC) + timedelta(days=1)  # newer than the row's own stamp just now
+    flagged = it | {"conflict": True, "updated_at": later.isoformat()}
     await kirim(http, [flagged])
 
     assert (await row(db, it["id"])).conflict is True

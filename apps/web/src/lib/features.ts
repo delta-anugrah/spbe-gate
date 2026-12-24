@@ -12,7 +12,7 @@ export type Feature = {
   // POSTs that VIEW covers: they only fetch fresh data (the agent's "Tarik sekarang"), never change what the staff made
   refresh?: RegExp[];
   developerOnly?: true; // never given to another role, whatever role_permissions holds
-  // requests this feature never covers though a write rule matches: one method of a path left to another feature
+  // requests this feature never covers though a write rule or an action matches: one method of a path left to another feature, or to the Developer (covered by none)
   except?: { method: string; path: RegExp }[];
 };
 
@@ -138,6 +138,7 @@ export const FEATURES: readonly Feature[] = [
       ubah: [/^\/api\/documents\/[^/]+$/],
       batal: [/^\/api\/documents\/[^/]+\/cancel$/],
     },
+    except: [{ method: "DELETE", path: /^\/api\/documents\/[^/]+$/ }], // Hapus is the Developer's
   },
   {
     // Daftar Baru: agent, truck with its tag, driver with Face ID, SPA/LO in one flow; only while the cloud allows it

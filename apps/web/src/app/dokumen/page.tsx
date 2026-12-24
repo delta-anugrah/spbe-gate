@@ -60,16 +60,26 @@ function useDocuments(onError: (text: string) => void) {
   return { documents, companies, vehicles, pulledAt, reload };
 }
 
+/** What the staff may do here: the role's actions, and Hapus for a Developer alone. */
+function useDocActions() {
+  const me = useMe();
+  const may = (action: string) => me !== null && mayDo(me, "dokumen", action);
+  return {
+    buat: may("buat_manual"),
+    ubah: may("ubah"),
+    batal: may("batal"),
+    hapus: me?.role === "DEVELOPER",
+  };
+}
+
 /** Dokumen: the SPA (skid tank, penerimaan) and LO (agen, penyaluran) the gate checks a vehicle against, plus DO/SPP/BPPK. */
 export default function DocumentsPage() {
   const t = useTranslations("documents");
   const { errorNotice } = useReasonText();
-  const me = useMe();
+  const can = useDocActions();
   const [notice, setNotice] = useState<NoticeText>(null);
   const [open, setOpen] = useState<Open>(null);
   const { documents, companies, vehicles, pulledAt, reload } = useDocuments(setNotice);
-  const may = (action: string) => me !== null && mayDo(me, "dokumen", action);
-  const can = { buat: may("buat_manual"), ubah: may("ubah"), batal: may("batal") };
 
   // made (checked by the cloud or not) or changed: the dialog closes, the list reloads
   const done = (key: "edited" | "made") => async (d: Document) => {

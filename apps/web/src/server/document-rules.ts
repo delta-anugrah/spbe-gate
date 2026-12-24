@@ -128,19 +128,30 @@ export async function stored(tx: PoolClient, id: string): Promise<Stored> {
 /** Only an OPEN document changes; the others with the reason the cloud gives (Decision 12). */
 export async function refuseNotOpen(tx: PoolClient, doc: Stored): Promise<void> {
   if (doc.status === "OPEN") return;
-  if (doc.status === "IN_USE") {
-    const sql = `SELECT v.plate_display AS plate, s.timezone, vi.gate_in_at
-      FROM visits vi JOIN vehicles v ON v.id = vi.vehicle_id JOIN sites s ON s.id = vi.site_id
-      WHERE vi.document_id = $1 AND vi.state = 'IN_SITE' ORDER BY vi.gate_in_at DESC LIMIT 1`;
-    type Row = { plate: string; timezone: string; gate_in_at: Date };
-    const [visit] = (await tx.query<Row>(sql, [doc.id])).rows;
-    const extra = visit
-      ? { plate: visit.plate, since: localTime(visit.gate_in_at, visit.timezone) }
-      : {};
-    throw new Problem(HTTP.CONFLICT, "DOCUMENT_IN_USE", extra);
-  }
+  if (doc.status === "IN_USE") throw inUse(await truckInside(tx, doc.id));
   throw new Problem(
     HTTP.CONFLICT,
     doc.status === "CONSUMED" ? "DOCUMENT_CONSUMED" : "DOCUMENT_CANCELLED",
   );
+}
+
+type Inside = { plate: string; since: string };
+
+/** The truck inside on this document; null when none is (its visit was cancelled at the gate). */
+async function truckInside(tx: PoolClient, id: string): Promise<Inside | null> {
+  const sql = `SELECT v.plate_display AS plate, s.timezone, vi.gate_in_at
+      FROM visits vi JOIN vehicles v ON v.id = vi.vehicle_id JOIN sites s ON s.id = vi.site_id
+      WHERE vi.document_id = $1 AND vi.state = 'IN_SITE' AND vi.deleted_at IS NULL
+      ORDER BY vi.gate_in_at DESC LIMIT 1`;
+  type Row = { plate: string; timezone: string; gate_in_at: Date };
+  const [visit] = (await tx.query<Row>(sql, [id])).rows;
+  return visit ? { plate: visit.plate, since: localTime(visit.gate_in_at, visit.timezone) } : null;
+}
+
+const inUse = (truck: Inside | null) => new Problem(HTTP.CONFLICT, "DOCUMENT_IN_USE", truck ?? {});
+
+/** A document goes away in any status but while a truck is inside on it. */
+export async function refuseTruckInside(tx: PoolClient, id: string): Promise<void> {
+  const truck = await truckInside(tx, id);
+  if (truck) throw inUse(truck);
 }
