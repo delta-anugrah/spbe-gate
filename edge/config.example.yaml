@@ -87,7 +87,8 @@ anpr:
   min_text_conf: 0.6
   vote_frames: 5
   # Cadangan baca plat lewat Claude (pilot): bersamaan dengan baca lokal, frame ke Anthropic API (butuh internet),
-  # sampai max_tries kali (tiap kali frame baru, jeda retry_gap_s), tetap dalam timeouts.identify_s.
+  # sampai max_tries kali (tiap kali frame baru, jeda retry_gap_s), tetap dalam timeouts.identify_s. Bacaan lokal
+  # yang bukan plat tag dicek Claude dulu di potongan platnya (paling lama timeout_s); bila beda, plat Claude dipakai.
   # Kunci di env var key_env (/etc/spbe-gate/edge.env), tidak pernah di sini.
   claude:
     enabled: false

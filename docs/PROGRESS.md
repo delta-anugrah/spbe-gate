@@ -37,7 +37,7 @@ Newest first. Every entry follows this format:
 - The edge checks its devices every 10 s and writes one row to `device_heartbeats` when a state has held for 30 s, stamped with when it began. Shorter dips are not recorded, and nothing is while the PC or the edge is off. A simulated reader is left out.
 - Rows are kept 90 days; an outage that is still open is kept however old it is.
 - The health answer reads the same device states as before, from one shared function.
-- Docs: SPEC-EDGE §3.7 and §7, SPEC-DATA, STATUS, DEVELOPMENT, TODO T-113.
+- Docs: SPEC-EDGE §3.7 and §7, SPEC-DATA, STATUS, DEVELOPMENT, TODO T-114.
 
 **2. Tests**
 
@@ -54,15 +54,49 @@ Newest first. Every entry follows this format:
 **3. Needed from you**
 
 - [ ] Go-ahead to push and open the PR to `dev`.
-- [ ] After the release: unplug a device on site for a minute and read the tab (T-113).
+- [ ] After the release: unplug a device on site for a minute and read the tab (T-114).
 
 **4. Next**
 
-- Send the devices that are down with agen-lokasi's routine report, so BPT Auto can show them (T-113).
+- Send the devices that are down with agen-lokasi's routine report, so BPT Auto can show them (T-114).
 
 **Decisions**
 
 - `device_heartbeats` holds one row per change instead of one per check, and is kept 90 days instead of 7: a week is too short to see a device that fails now and then, and the rows are few.
+
+## 2026-12-25 · edge · A local plate read that is not the tag's is checked by Claude (branch feat/anpr-compare-claude)
+
+**1. Result**
+
+- The tag's own plate still wins at once, whoever read it. Any other local read goes to Claude first, as a close-up of that plate; when they differ, Claude's plate is used.
+- Claude's own first answer, when it is not the tag's plate, waits for a live local read of the tag's plate. Without a tag it is used at once.
+- Offline, slow or no answer: the plate already read is used, at most 4 s later and always 1 s before `identify_s` ends.
+- Claude's own tries still send whole frames. The log says `lane IN-1: local read <plate>, claude <plate | the same | no answer>`.
+- Docs: SPEC-EDGE §4 and §5, STATUS M6, TODO T-113, OPEN_QUESTIONS #28, deploy/pc-spbe/README, config.example.yaml.
+
+**2. Tests**
+
+| Check                                                   | Result                                                                                                         |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `pytest` (edge, in three parts)                         | 1,155 pass, 11 skipped, 4 fail on an overloaded Mac                                                            |
+| `pytest tests/test_anpr_service.py` alone (2 of the 4)  | pass: 36, four runs of four; both rely on short fixed waits                                                    |
+| `pytest tests/test_pasang.py` (2 of the 4)              | 2 fail, on unchanged `dev` on this Mac too; not touched here                                                   |
+| `ruff check`, `mypy .`                                  | pass                                                                                                           |
+| 64 labelled plate crops from UJBS, read blind by Claude | 64 right; the local reader 44. Read by a newer Sonnet in a chat session, not by the gate's `claude-sonnet-5-5` |
+| A real truck at the gate                                | not tested: needs a release on pc-spbe-01 (TODO T-113)                                                         |
+
+**3. Needed from you**
+
+- [ ] The truck test on pc-spbe-01 after the release (TODO T-113).
+
+**4. Next**
+
+- Compare the match rate on the Cek Kamera Plat tab before and after the release, and watch the API cost.
+
+**Decisions**
+
+- Close-ups only for a plate the local reader found: cut from the tallest text lines, 3 of 6 UJBS frames showed the truck's lettering instead of its plate.
+- Straightening tilted plates is left out: no gain at the camera's new exposure (39 of 63 right either way).
 
 ## 2026-12-25 · edge, web · The RFID tag always wins, camera misreads for the Developer only, exit photo with the truck, faster menus (branch feat/plat-rfid-kamera)
 

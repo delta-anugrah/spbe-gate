@@ -354,9 +354,9 @@ Plat (Developer, `GET /plate-checks` §7).
 `tries` (Abel 2026-12-25) berisi tiap gambar yang dicoba dibaca (topik `anpr/try`, paling banyak `TRIES_KEPT` 30 per lintasan):
 `{n, ts, by, plate, text, kept, same}`, `by` `local` atau `claude`, `text` tulisan mentah model, `kept` gambar dari sebelum tag.
 Truk tanpa tag yang dikenal juga dicatat bila ada percobaan (`tag` dan `same` null). Gambarnya di `evidence.dir`
-(`<attempt>-try<n>.jpg`, lebar 1280 px, dihapus setelah 14 hari), dibaca lewat `GET /plate-checks/{attempt}/{n}.jpg`, bukan di bawah
-`/lanes` yang boleh dibaca gate keeper. Baca lokal yang dibatalkan karena Claude lebih dulu tidak tercatat, dan panggilan Claude
-yang gagal (jaringan, kuota) tampil sama dengan "tidak terbaca" (bedanya hanya di log edge).
+(`<attempt>-try<n>.jpg`, lebar paling besar 1280 px, potongan plat cek Claude 640 px, dihapus setelah 14 hari), dibaca lewat `GET /plate-checks/{attempt}/{n}.jpg`, bukan di bawah
+`/lanes` yang boleh dibaca gate keeper. Baca lokal yang dibatalkan karena Claude lebih dulu, dan percobaan Claude yang
+dihentikan untuk mengecek bacaan lokal, tidak tercatat; panggilan Claude yang gagal (jaringan, kuota) tampil sama dengan "tidak terbaca" (bedanya hanya di log edge).
 
 DOC_CHECK  flow = RECEIVING jika vehicle.type=SKID_TANK, DISPATCH jika AGENT_TRUCK
   KIR lewat tanggal → HOLD(KIR_EXPIRED), hanya bila kir_check hidup (bisa diizinkan)
@@ -741,15 +741,15 @@ class PlateOcr(Protocol):
   1 frame per percobaan, dengan jeda `RETRY_GAP_S` (0,3 s; OCR jalan di CPU) sampai plat terbaca, paling lama
   `identify_s`. Satu frame karena di pc-spbe-01 (Celeron N4500) satu frame makan 2-7 s, jadi voting 5 frame
   tidak pernah selesai dalam `identify_s` (waktu itu 6 s: selalu `ANPR_MISS`, 2026-12-22; kini 10 s); salah baca satu frame tetap
-  ketahuan lewat cek tag (`PLATE_RFID_MISMATCH`, atau tab Cek Kamera Plat bila `plate_from_rfid` hidup). Plat
-  pertama yang terbaca dikirim sekali untuk attempt itu; begitu attempt masuk FACE_CHECK (yang butuh
+  ketahuan lewat cek tag (`PLATE_RFID_MISMATCH`, atau tab Cek Kamera Plat bila `plate_from_rfid` hidup) dan lewat
+  Claude ("Lokal dan Claude dibandingkan" di bawah). Satu plat dikirim sekali untuk attempt itu; begitu attempt masuk FACE_CHECK (yang butuh
   CPU), HOLD, atau state lain, baca berhenti dan tidak ada yang dikirim lagi. Percobaan Claude ikut lanjut di DOC_CHECK.
   Dengan `doc_check` mati, DOC_CHECK dilewati, jadi kamera hanya punya waktu sampai tag memutuskan.
 - Gambar sebelum tag (`AnprService._keep_frames`, Abel 2026-12-24): plat truk paling jelas saat truk mendekat, sering
   2-3 s sebelum tag terbaca (rekaman pc-spbe-01 2026-12-23), sedangkan baca plat baru mulai di IDENTIFYING. Jadi stream
   RTSP tiap kamera plat disimpan 1 frame per detik (`KEPT_EVERY_S`), `KEPT_FRAMES` (6) terakhir, hanya di RAM. Saat
   attempt mulai, frame itu ikut dibaca dari yang terbaru, selalu sesudah satu frame baru (yang bisa membantah tag): baca
-  lokal bergantian, Claude sampai `max_tries` frame lama di samping percobaan biasanya (jadi paling banyak 2 x `max_tries` panggilan per attempt). Truk
+  lokal bergantian, Claude sampai `max_tries` frame lama di samping percobaan biasanya (dengan satu cek bacaan lokal, paling banyak 2 x `max_tries` + 1 panggilan per attempt). Truk
   beriringan hanya berjarak ~8 s, jadi frame lama bisa berisi truk sebelumnya: bacaannya hanya dihitung bila sama dengan
   plat kendaraan milik tag, dan tidak pernah menimbulkan `PLATE_RFID_MISMATCH`; yang bisa menahan karena beda hanya frame
   sesudah tag. Simpanan dikosongkan saat lajur kembali IDLE. "Baca plat lagi" tidak memakai frame lama.
@@ -767,15 +767,28 @@ class PlateOcr(Protocol):
   lolos `plate_rules.normalize()` (kode wilayah resmi, nomor, seri), kalau tidak dibuang. Bila Claude tetap menjawab
   dengan kalimat (`The plate on the front bumper reads "D 8710 FH"`), platnya diambil dari kalimat itu (`plate_in`) hanya bila
   tepat satu plat disebut dan kalimatnya tidak ragu (unclear, partially, may, ...). Baca lokal tetap
-  diulang; plat pertama yang lolos (lokal atau Claude) dikirim sekali di `anpr`. Bacaan dari Claude punya
+  diulang; satu plat dikirim sekali di `anpr`, dipilih seperti di bawah. Bacaan dari Claude punya
   `conf` 0.0 dan `raw_text` `"claude:<jawaban>"`; log edge menulis `claude plate read: <plat>` (baris INFO; sejak v0.1.22 `spbe-edge` memasang logging INFO, sebelumnya hanya WARNING ke atas yang sampai ke journal). Tetap dibatasi
   `timeouts.identify_s`; jawaban yang terlambat dibatalkan bersama attempt-nya. Baca otomatis saat
   IDENTIFYING dan "Baca plat lagi" memakai Claude; uji tab Kamera ANPR tidak.
+  - Yang dikirim (Abel 2026-12-25): percobaan Claude sendiri memakai frame utuh; cek bacaan lokal memakai potongan plat
+    yang dibaca lokal (`close_up`: kotak plat dengan satu tinggi baris di sekelilingnya, lebar 640 px), jadi hurufnya lebih besar
+    dan wajah pengemudi umumnya tidak ikut. Potongan dari baris teks tertinggi tidak dipakai untuk percobaan biasa: di
+    gambar UJBS yang platnya terlihat tapi tidak terbaca lokal, 3 dari 6 potongan berisi tulisan badan truk, bukan plat.
+  - Lokal dan Claude dibandingkan (`AnprService.read_once`, Abel 2026-12-25): plat milik tag langsung dipakai, siapa
+    pun yang membacanya. Bacaan lokal lain dicek dulu: percobaan Claude yang berjalan dihentikan dan potongan plat dari
+    frame itu dikirim. Sama: bacaan lokal dipakai; beda: plat Claude dipakai (tes 2026-12-25 di potongan plat UJBS:
+    Claude 64 dari 64, lokal 44; W sering terbaca H). Bila percobaan Claude sendiri yang lebih dulu
+    menjawab dan platnya bukan milik tag, ia menunggu bacaan lokal dari frame baru yang cocok dengan tag; tanpa tag langsung dipakai. Menunggu paling lama `anpr: claude: timeout_s` (4 s) dan
+    selalu selesai `DECIDE_S` (1 s) sebelum `identify_s` habis; offline, lambat, atau tanpa jawaban: plat yang sudah
+    ada dipakai. Truk yang tag-nya sudah memutuskan tidak ikut menunggu. Bila lintasan maju saat masih
+    dibandingkan, bacaan itu hanya tercatat sebagai percobaan (`tries`), `camera` null. Log:
+    `lane <lajur>: local read <plat>, claude <plat | the same | no answer>`.
   - Kunci API di env var `anpr: claude: key_env` (bawaan `SPBE_ANTHROPIC_KEY`, di /etc/spbe-gate/edge.env,
     diisi tangan seperti `SPBE_RELAY_KEY`), tidak pernah di YAML atau log. `enabled: true` tanpa kunci:
     peringatan saat start, tanpa cadangan. Pakai kunci workspace Anthropic khusus dengan batas belanja.
   - Batasan: butuh internet (offline: plat tag dipakai seolah terbaca, `plate_by_tag`, tanpa flag);
-    seluruh frame dikirim ke Anthropic (wajah pengemudi bisa terlihat lewat kaca depan, pertanyaan PDP di
+    seluruh frame (atau potongan plat, untuk cek bacaan lokal) dikirim ke Anthropic (di frame utuh wajah pengemudi bisa terlihat lewat kaca depan, pertanyaan PDP di
     `docs/OPEN_QUESTIONS.md`); ada biaya per panggilan; kunci per PC adalah jalan pintas pilot, sebelum
     rollout lewat cloud (bptauto), lihat `docs/TODO.md`.
 - Stream kamera plat tiap lajur dibuka saat edge start (setelah baris tabel `anpr_cameras` termuat), tidak
