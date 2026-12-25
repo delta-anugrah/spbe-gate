@@ -2105,7 +2105,10 @@
     "triesCount": "{count} tries",
     "triesEmpty": "No tries on this day.",
     "kept": "before the tag",
-    "by": { "local": "The PC's model", "claude": "Claude" },
+    "by": {
+      "local": "The PC's model",
+      "claude": "Claude"
+    },
     "tryCol": {
       "time": "Time",
       "lane": "Lane",
@@ -2140,5 +2143,350 @@
       "idle": "Not recording",
       "off": "Off (switched off)"
     }
+  },
+  "learn": {
+    "title": "Guide",
+    "subtitle": "The SPBE Gate tutorial, on the real screens",
+    "intro": "Learn this app step by step, on its real screens. Start at number 1. <b>All data here is made up:</b> the real barrier does not move and nothing is saved. If a real vehicle comes, the tutorial closes by itself.",
+    "start": "Start",
+    "redo": "Again",
+    "finished": "Done",
+    "skip": "Skip, go to the gate",
+    "toGate": "To the gate",
+    "count": "Step {at} of {all}",
+    "next": "Next",
+    "waiting": "One moment…",
+    "press": "Press the lit part",
+    "sample": "Fill in an example",
+    "leave": "Leave the tutorial",
+    "toList": "Missions",
+    "again": "Restart mission",
+    "end": "Mission done",
+    "following": "Next: {title}",
+    "lost": "The tutorial stopped",
+    "lostBody": "The part of the screen to show did not appear. Start this mission again, no data is lost.",
+    "truckCame": "A vehicle has come",
+    "truckCameBody": "The tutorial closes. Opening Gate…",
+    "missions": {
+      "tour": {
+        "title": "Meet the screen",
+        "about": "Every menu and button, and what it is for.",
+        "done": "You now know what each menu holds. Next, serve a truck coming in."
+      },
+      "in": {
+        "title": "Truck in",
+        "about": "Serve one truck from its arrival to the open barrier.",
+        "done": "The order: <b>truck recognised, document, AMT's face, PPE, open the barrier</b>. Follow the screen, the order is always the same."
+      },
+      "out": {
+        "title": "Truck out",
+        "about": "Serve a truck leaving through the exit gate.",
+        "done": "Going out is shorter: <b>no face scan again</b>, just until the barrier opens."
+      },
+      "held": {
+        "title": "Truck on hold",
+        "about": "What to do when a face, a tag or a truck does not match.",
+        "done": "Remember: <b>read the red text, check the truck yourself, then decide</b>. Your reason is always kept in Vehicle history."
+      },
+      "register": {
+        "title": "New registration",
+        "about": "Register an agent, a truck, its RFID tag and the AMT's face.",
+        "done": "Agent, truck, RFID tag and AMT are registered in one flow. The gate can now recognise this truck."
+      }
+    },
+    "samples": {
+      "count": "560",
+      "allowReason": "Tag broken, plate checked",
+      "rejectReason": "Truck not registered yet",
+      "company": "Latihan Gas Mandiri",
+      "plate": "B 9456 KTR",
+      "driver": "Andi Pratama",
+      "document": "LO-CONTOH-002"
+    },
+    "pages": {
+      "gate": "Your main screen. Trucks are served in and out here.",
+      "gateLive": "Your main screen. Trucks are served in and out here.",
+      "process": "For trucks still inside: record the unloading and the quality check before they leave.",
+      "logbook": "Every truck that has passed, with its time and photos.",
+      "tank": "A picture of how full a skid tank is, by its liters.",
+      "truck": "A picture of an agent truck's load, by its cylinders.",
+      "faceId": "Register an AMT's face, or try the face camera.",
+      "plate": "Try the plate camera: is the number plate read correctly.",
+      "register": "Register a new agent, truck, RFID tag and AMT in one flow.",
+      "companies": "The companies: agents and transporters.",
+      "vehicles": "The trucks, their plates and their RFID tags.",
+      "rfid": "Put a new RFID tag on a truck already registered.",
+      "documents": "The SPA and LO, the papers a truck brings.",
+      "staff": "The staff who may use this app. A new one is made here too, with <b>Add staff</b>."
+    },
+    "steps": {
+      "tour": {
+        "hello": {
+          "title": "Welcome",
+          "body": "This is the screen you use every day, but <b>all its data is made up</b>. Follow the lit part, one at a time."
+        },
+        "openMenu": {
+          "title": "Open the menu",
+          "body": "Every page is inside the menu. Press the lit button with <b>three lines</b>."
+        },
+        "lights": {
+          "title": "Indicator colours",
+          "body": "<b>Green</b> means the device is connected. <b>Red</b> means it is not: tell the Perta team."
+        },
+        "pull": {
+          "title": "Fetch data",
+          "body": "A new truck or paper is not here yet? Press <b>{pull}</b> to fetch the latest data."
+        },
+        "learn": {
+          "title": "Guide",
+          "body": "Forgot how? Open this menu at any time to practise again."
+        },
+        "closeMenu": {
+          "title": "Close the menu",
+          "body": "Press the <b>cross</b> to go back to the gate screen."
+        },
+        "lanes": {
+          "title": "Gate in and gate out",
+          "body": "These buttons pick the gate you see. In <b>Automatic</b> mode, as soon as a vehicle's RFID tag is read, the screen <b>moves by itself</b> to the gate that read it."
+        },
+        "stages": {
+          "title": "The checks",
+          "body": "In order, for every truck. <b>Green</b>: done. <b>Yellow</b>: under way. <b>Red</b>: a problem."
+        },
+        "barrier": {
+          "title": "The barrier",
+          "body": "See here whether the barrier is <b>closed</b> or <b>open</b>."
+        },
+        "mode": {
+          "title": "Automatic or Manual",
+          "body": "Leave it on <b>Automatic</b>: trucks are read by themselves. On <b>Manual</b>, a truck is read only after you press <b>{start}</b>."
+        },
+        "emergency": {
+          "title": "Emergency barrier",
+          "body": "<b>For emergencies only.</b> The barrier goes up at once and stays up until you press <b>{lower}</b> or <b>{end}</b>."
+        }
+      },
+      "in": {
+        "idle": {
+          "title": "The gate is empty",
+          "body": "No truck yet. You <b>do not need to press anything</b>: the system knows when a truck arrives."
+        },
+        "read": {
+          "title": "A truck arrives",
+          "body": "The system reads the truck's <b>RFID tag</b> and <b>number plate</b>. Wait until both are green."
+        },
+        "document": {
+          "title": "Match the paper",
+          "body": "Look at the number on the AMT's paper. If it is listed here, press <b>{use}</b>. If not, type the number and press {check}. Without a paper, press {skip}."
+        },
+        "face": {
+          "title": "Check the AMT's face",
+          "body": "Ask the AMT to <b>face the camera</b> with nothing covering their face. Wait until it is green: a match."
+        },
+        "ppe": {
+          "title": "Check the PPE",
+          "body": "See for yourself that the AMT wears their <b>protective equipment</b> correctly. If so, tick this box."
+        },
+        "cargo": {
+          "title": "Check the load",
+          "body": "Count the cylinders. If they <b>match the paper</b>, tick this box."
+        },
+        "open": {
+          "title": "Open the barrier",
+          "body": "Everything is in order. Press <b>{open}</b>."
+        },
+        "pass": {
+          "title": "The barrier is open",
+          "body": "Let the truck in. Once it has passed, <b>the barrier comes down by itself</b> and the screen is ready for the next truck."
+        }
+      },
+      "out": {
+        "choose": {
+          "title": "Choose the exit gate",
+          "body": "Press this button to see the exit gate. When a real truck arrives, the screen moves there by itself."
+        },
+        "read": {
+          "title": "A truck wants to leave",
+          "body": "The system recognises the truck again. The AMT <b>needs no face scan</b>. Wait until it is green."
+        },
+        "visit": {
+          "title": "Finding its entry",
+          "body": "The system matches this truck with its entry. If there is one, <b>the barrier opens by itself</b>."
+        },
+        "count": {
+          "title": "Enter the cylinders",
+          "body": "Count the filled cylinders going out, then <b>type the number</b> here."
+        },
+        "send": {
+          "title": "Save and open the barrier",
+          "body": "Make sure the number is right, then press <b>{send}</b>."
+        },
+        "pass": {
+          "title": "The barrier is open",
+          "body": "The truck may leave. Once it has passed, <b>the barrier comes down by itself</b>."
+        }
+      },
+      "held": {
+        "why": {
+          "title": "Why is a truck held?",
+          "body": "When something does not match, the barrier <b>stays closed</b> and the screen waits for your decision. Let's try three examples."
+        },
+        "face": {
+          "title": "Example 1: the face does not match",
+          "body": "<b>The red text</b> says what is wrong. Do not allow it straight away, scan the face once more first."
+        },
+        "rescan": {
+          "title": "Scan once more",
+          "body": "Ask the AMT to face the camera, then press <b>{rescan}</b>."
+        },
+        "matched": {
+          "title": "Wait for the result",
+          "body": "Green means the face matches and the checks <b>go on as usual</b>."
+        },
+        "tag": {
+          "title": "Example 2: the tag is not read",
+          "body": "The plate was read, the RFID tag was not. <b>Look at the plate on the truck</b>: is it the one on the screen?"
+        },
+        "allow": {
+          "title": "Allow it if you are sure",
+          "body": "The plate is the same, so it is the right truck. Press <b>{allow}</b>."
+        },
+        "reason": {
+          "title": "Write the reason",
+          "body": "A reason is <b>required</b> and is kept in Vehicle history under your name."
+        },
+        "send": {
+          "title": "Send your decision",
+          "body": "Press <b>{allow}</b>. The truck's checks go on."
+        },
+        "stranger": {
+          "title": "Example 3: an unknown truck",
+          "body": "This vehicle is not registered, so {allow} <b>is not there</b>."
+        },
+        "reject": {
+          "title": "Reject the truck",
+          "body": "Press <b>{reject}</b>. This truck has to be registered before it may come in."
+        },
+        "rejectReason": {
+          "title": "Write the reason",
+          "body": "Rejecting <b>needs a reason</b> too."
+        },
+        "rejectSend": {
+          "title": "Send your decision",
+          "body": "Press <b>{reject}</b>."
+        },
+        "rejected": {
+          "title": "The barrier stays closed",
+          "body": "Ask the truck to back up. Once it has gone, the screen is empty again by itself."
+        },
+        "reset": {
+          "title": "The {reset} button",
+          "body": "Use it when the screen starts checking <b>with no truck there</b>. The check is cancelled and the gate is empty again."
+        }
+      },
+      "register": {
+        "plan": {
+          "title": "Five steps",
+          "body": "The order: <b>agent, vehicle, AMT, paper, summary</b>. We register one new truck from start to end."
+        },
+        "addCompany": {
+          "title": "Add an agent",
+          "body": "Look for the company in the list first. If it is not there, press <b>{add}</b>."
+        },
+        "companyName": {
+          "title": "The agent's name",
+          "body": "Type the <b>company's name</b> as on its papers."
+        },
+        "saveCompany": {
+          "title": "Save the agent",
+          "body": "Press <b>{save}</b>."
+        },
+        "toVehicle": {
+          "title": "On to the vehicle",
+          "body": "The agent is chosen. Press <b>{next}</b>."
+        },
+        "addVehicle": {
+          "title": "Add a truck",
+          "body": "This truck is not in the list. Press <b>{add}</b>."
+        },
+        "plate": {
+          "title": "Number plate",
+          "body": "Type the plate <b>exactly as on the truck</b>."
+        },
+        "saveVehicle": {
+          "title": "Save the truck",
+          "body": "Press <b>{save}</b>. The RFID tag comes right after."
+        },
+        "side": {
+          "title": "Choose the tag's side",
+          "body": "Which side is the tag on? Press <b>{pick}</b>, then choose <b>{driver}</b> or <b>{helper}</b>."
+        },
+        "tag": {
+          "title": "Hold the tag to the reader",
+          "body": "Hold the new tag near the <b>RFID reader</b>. Its code appears here. Press <b>{use}</b>."
+        },
+        "saveTag": {
+          "title": "Save the tag",
+          "body": "Press <b>{save}</b>. The gate can now recognise this truck."
+        },
+        "toDriver": {
+          "title": "On to the AMT",
+          "body": "Press <b>{next}</b>."
+        },
+        "addDriver": {
+          "title": "Add an AMT",
+          "body": "Press <b>{add}</b>."
+        },
+        "consent": {
+          "title": "Ask the AMT's consent",
+          "body": "Ask first: may their face be kept? If the <b>AMT agrees</b>, tick this box."
+        },
+        "takeFace": {
+          "title": "Take the face",
+          "body": "Ask the AMT to sit facing the camera, then press <b>{take}</b>."
+        },
+        "face": {
+          "title": "Follow the screen",
+          "body": "The AMT <b>looks at the camera</b>, then <b>turns slowly</b> as the arrow shows. Wait until the circle is full."
+        },
+        "driverName": {
+          "title": "The AMT's name",
+          "body": "Type the AMT's name <b>as on their ID or licence</b>."
+        },
+        "saveDriver": {
+          "title": "Save the AMT",
+          "body": "Press <b>{save}</b>."
+        },
+        "toDocument": {
+          "title": "On to the paper",
+          "body": "Press <b>{next}</b>."
+        },
+        "addDocument": {
+          "title": "Add an SPA or LO",
+          "body": "Papers usually come from BPT Auto by themselves and this step may be skipped. To practise, press <b>{add}</b>."
+        },
+        "number": {
+          "title": "The paper's number",
+          "body": "Type the <b>number</b> as on the paper."
+        },
+        "saveDocument": {
+          "title": "Save the paper",
+          "body": "Press <b>{save}</b>."
+        },
+        "toSummary": {
+          "title": "See the summary",
+          "body": "Press <b>{next}</b>."
+        },
+        "skipDocument": {
+          "title": "Skip the paper",
+          "body": "The paper comes from BPT Auto by itself. Press <b>{skip}</b>."
+        },
+        "summary": {
+          "title": "Everything is saved",
+          "body": "Check the data once more here. From now on this truck and AMT are <b>recognised at the gate</b>."
+        }
+      }
+    },
+    "heading": "SPBE Gate tutorial"
   }
 }

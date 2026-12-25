@@ -2105,7 +2105,10 @@
     "triesCount": "{count} percobaan",
     "triesEmpty": "Belum ada percobaan pada tanggal ini.",
     "kept": "sebelum tag",
-    "by": { "local": "Model di PC", "claude": "Claude" },
+    "by": {
+      "local": "Model di PC",
+      "claude": "Claude"
+    },
     "tryCol": {
       "time": "Waktu",
       "lane": "Lajur",
@@ -2140,5 +2143,350 @@
       "idle": "Tidak merekam",
       "off": "Mati (saklar off)"
     }
+  },
+  "learn": {
+    "title": "Panduan",
+    "subtitle": "Tutorial SPBE Gate, langsung di layar aslinya",
+    "intro": "Belajar memakai aplikasi ini langkah demi langkah, langsung di layar aslinya. Kerjakan dari nomor 1. <b>Semua data di sini cuma contoh:</b> palang sungguhan tidak bergerak dan tidak ada yang tersimpan. Kalau ada kendaraan sungguhan datang, tutorial tertutup sendiri.",
+    "start": "Mulai",
+    "redo": "Ulangi",
+    "finished": "Selesai",
+    "skip": "Lewati, langsung ke Gate",
+    "toGate": "Ke Gate",
+    "count": "Langkah {at} dari {all}",
+    "next": "Lanjut",
+    "waiting": "Tunggu sebentar…",
+    "press": "Tekan yang menyala",
+    "sample": "Isikan contoh",
+    "leave": "Keluar tutorial",
+    "toList": "Daftar misi",
+    "again": "Ulangi misi",
+    "end": "Misi selesai",
+    "following": "Lanjut: {title}",
+    "lost": "Tutorial terhenti",
+    "lostBody": "Bagian layar yang mau ditunjukkan tidak muncul. Ulangi misi ini dari awal, tidak ada data yang hilang.",
+    "truckCame": "Ada kendaraan datang",
+    "truckCameBody": "Tutorial ditutup. Membuka Gate…",
+    "missions": {
+      "tour": {
+        "title": "Kenalan dengan layar",
+        "about": "Kenali semua menu dan tombol, serta gunanya.",
+        "done": "Sekarang Gate Keeper tahu isi setiap menu. Lanjutkan dengan memproses kendaraan masuk."
+      },
+      "in": {
+        "title": "Kendaraan masuk",
+        "about": "Proses satu kendaraan dari datang sampai palang terbuka.",
+        "done": "Urutannya: <b>kendaraan dikenali, dokumen, wajah AMT, APD, buka palang</b>. Ikuti layarnya, urutannya selalu sama."
+      },
+      "out": {
+        "title": "Kendaraan keluar",
+        "about": "Proses kendaraan yang mau pulang lewat gate keluar.",
+        "done": "Kendaraan keluar lebih singkat: <b>tidak ada scan wajah lagi</b>, cukup sampai palang terbuka."
+      },
+      "held": {
+        "title": "Kendaraan tertahan",
+        "about": "Apa yang dilakukan kalau wajah, tag, atau kendaraan tidak cocok.",
+        "done": "Ingat: <b>baca tulisan merahnya, cek sendiri ke kendaraan, baru putuskan</b>. Alasan Gate Keeper selalu tersimpan di Riwayat Kendaraan."
+      },
+      "register": {
+        "title": "Daftar baru",
+        "about": "Daftarkan agen, kendaraan, tag RFID, dan wajah AMT.",
+        "done": "Agen, kendaraan, tag RFID, dan AMT sudah terdaftar dalam satu proses. Kendaraan ini siap dikenali di gate."
+      }
+    },
+    "samples": {
+      "count": "560",
+      "allowReason": "Tag rusak, plat sudah dicocokkan",
+      "rejectReason": "Kendaraan belum terdaftar",
+      "company": "Latihan Gas Mandiri",
+      "plate": "B 9456 KTR",
+      "driver": "Andi Pratama",
+      "document": "LO-CONTOH-002"
+    },
+    "pages": {
+      "gate": "Layar utama Gate Keeper. Kendaraan masuk dan keluar diproses di sini.",
+      "gateLive": "Layar utama Gate Keeper. Kendaraan masuk dan keluar diproses di sini.",
+      "process": "Untuk kendaraan yang masih di dalam: catat hasil bongkar dan cek kualitasnya sebelum kendaraan keluar.",
+      "logbook": "Catatan semua kendaraan yang pernah lewat, lengkap dengan jam dan fotonya.",
+      "tank": "Gambar isi truk tangki (skid tank) menurut jumlah liternya.",
+      "truck": "Gambar muatan truk agen menurut jumlah tabungnya.",
+      "faceId": "Daftarkan wajah AMT, atau coba kamera wajah.",
+      "plate": "Coba kamera plat: apakah plat nomor terbaca dengan benar.",
+      "register": "Daftarkan agen, kendaraan, tag RFID, dan AMT baru sekaligus, dalam satu proses.",
+      "companies": "Daftar perusahaan: agen dan transportir.",
+      "vehicles": "Daftar truk, plat nomornya, dan tag RFID yang terpasang.",
+      "rfid": "Pasang tag RFID baru ke truk yang sudah terdaftar.",
+      "documents": "Daftar SPA dan LO, yaitu dokumen yang dibawa kendaraan.",
+      "staff": "Daftar petugas yang boleh masuk ke aplikasi ini. Petugas baru juga dibuat di sini, tombol <b>Tambah petugas</b>."
+    },
+    "steps": {
+      "tour": {
+        "hello": {
+          "title": "Selamat datang",
+          "body": "Ini layar yang Gate Keeper pakai setiap hari, tapi <b>semua datanya cuma contoh</b>. Ikuti bagian yang menyala, satu per satu."
+        },
+        "openMenu": {
+          "title": "Buka menu",
+          "body": "Semua halaman ada di dalam menu. Tekan tombol <b>garis tiga</b> yang menyala."
+        },
+        "lights": {
+          "title": "Warna indikator",
+          "body": "<b>Hijau</b> artinya alat tersambung. <b>Merah</b> artinya terputus: beri tahu Tim Perta."
+        },
+        "pull": {
+          "title": "Tarik data",
+          "body": "Data kendaraan atau dokumen yang baru dibuat belum muncul? Tekan <b>{pull}</b> untuk mengambil data terbaru."
+        },
+        "learn": {
+          "title": "Panduan",
+          "body": "Lupa caranya? Buka menu ini kapan saja untuk mengulang tutorial."
+        },
+        "closeMenu": {
+          "title": "Tutup menu",
+          "body": "Tekan tanda <b>silang</b> untuk kembali ke layar gate."
+        },
+        "lanes": {
+          "title": "Gate masuk dan gate keluar",
+          "body": "Tombol ini memilih gate yang dilihat. Di mode <b>Otomatis</b>, begitu tag RFID kendaraan terbaca, layar <b>pindah sendiri</b> ke gate tempat tag itu terbaca."
+        },
+        "stages": {
+          "title": "Tahap pemeriksaan",
+          "body": "Berurutan untuk setiap kendaraan. <b>Hijau</b>: selesai. <b>Kuning</b>: sedang jalan. <b>Merah</b>: ada masalah."
+        },
+        "barrier": {
+          "title": "Keadaan palang",
+          "body": "Lihat di sini apakah palang sedang <b>tertutup</b> atau <b>terbuka</b>."
+        },
+        "mode": {
+          "title": "Otomatis atau Manual",
+          "body": "Biarkan di <b>Otomatis</b>: kendaraan dibaca sendiri. Kalau dipindah ke <b>Manual</b>, kendaraan baru dibaca setelah Gate Keeper menekan <b>{start}</b>."
+        },
+        "emergency": {
+          "title": "Palang Darurat",
+          "body": "<b>Hanya untuk keadaan darurat.</b> Palang naik saat itu juga dan tetap naik sampai Gate Keeper menekan <b>{lower}</b> atau <b>{end}</b>."
+        }
+      },
+      "in": {
+        "idle": {
+          "title": "Gate masih kosong",
+          "body": "Belum ada kendaraan. Gate Keeper <b>tidak perlu menekan apa pun</b>: sistem tahu sendiri saat kendaraan datang."
+        },
+        "read": {
+          "title": "Kendaraan datang",
+          "body": "Sistem membaca <b>tag RFID</b> dan <b>plat nomor</b> kendaraan. Tunggu sampai keduanya hijau."
+        },
+        "document": {
+          "title": "Cocokkan dokumen",
+          "body": "Lihat nomor di dokumen yang dibawa AMT. Kalau nomornya ada di sini, tekan <b>{use}</b>. Kalau tidak ada, ketik nomornya lalu tekan {check}. Tanpa dokumen, tekan {skip}."
+        },
+        "face": {
+          "title": "Cek wajah AMT",
+          "body": "Minta AMT <b>menghadap ke kamera</b>, wajahnya jangan tertutup. Tunggu sampai hijau, artinya cocok."
+        },
+        "ppe": {
+          "title": "Cek APD",
+          "body": "Lihat sendiri apakah AMT sudah memakai <b>alat pelindung diri</b> dengan benar. Kalau sudah, centang kotak ini."
+        },
+        "cargo": {
+          "title": "Cek muatan",
+          "body": "Hitung tabung yang dibawa. Kalau <b>sama dengan dokumennya</b>, centang kotak ini."
+        },
+        "open": {
+          "title": "Buka palang",
+          "body": "Semua sudah sesuai. Tekan <b>{open}</b>."
+        },
+        "pass": {
+          "title": "Palang terbuka",
+          "body": "Persilakan kendaraan masuk. Setelah kendaraan lewat, <b>palang turun sendiri</b> dan layar siap untuk kendaraan berikutnya."
+        }
+      },
+      "out": {
+        "choose": {
+          "title": "Pilih gate keluar",
+          "body": "Tekan tombol ini untuk melihat gate keluar. Di mode Otomatis, layar pindah sendiri saat tag RFID terbaca di gate keluar."
+        },
+        "read": {
+          "title": "Kendaraan mau keluar",
+          "body": "Sistem mengenali kendaraannya lagi. AMT <b>tidak perlu scan wajah</b>. Tunggu sampai hijau."
+        },
+        "visit": {
+          "title": "Mencari catatan masuk",
+          "body": "Sistem mencocokkan kendaraan ini dengan catatannya saat masuk. Kalau ada, <b>palang terbuka sendiri</b>."
+        },
+        "count": {
+          "title": "Isi jumlah tabung",
+          "body": "Hitung tabung isi yang dibawa keluar, lalu <b>ketik jumlahnya</b> di sini."
+        },
+        "send": {
+          "title": "Simpan dan buka palang",
+          "body": "Pastikan jumlahnya benar, lalu tekan <b>{send}</b>."
+        },
+        "pass": {
+          "title": "Palang terbuka",
+          "body": "Kendaraan boleh keluar. Setelah kendaraan lewat, <b>palang turun sendiri</b>."
+        }
+      },
+      "held": {
+        "why": {
+          "title": "Kenapa kendaraan tertahan?",
+          "body": "Kalau ada yang tidak cocok, palang <b>tetap tertutup</b> dan layar menunggu keputusan Gate Keeper. Kita coba tiga contoh."
+        },
+        "face": {
+          "title": "Contoh 1: wajah tidak cocok",
+          "body": "<b>Tulisan merah</b> menjelaskan masalahnya. Jangan langsung diizinkan, coba scan wajahnya sekali lagi."
+        },
+        "rescan": {
+          "title": "Scan sekali lagi",
+          "body": "Minta AMT menghadap ke kamera, lalu tekan <b>{rescan}</b>."
+        },
+        "matched": {
+          "title": "Tunggu hasilnya",
+          "body": "Kalau hijau, wajahnya cocok dan pemeriksaan <b>jalan lagi seperti biasa</b>."
+        },
+        "tag": {
+          "title": "Contoh 2: tag tidak terbaca",
+          "body": "Plat kendaraan terbaca, tapi tag RFID-nya tidak. <b>Lihat sendiri plat di badan kendaraan</b>: sama dengan yang di layar?"
+        },
+        "allow": {
+          "title": "Izinkan kalau yakin",
+          "body": "Platnya sama, jadi kendaraannya benar. Tekan <b>{allow}</b>."
+        },
+        "reason": {
+          "title": "Tulis alasannya",
+          "body": "Alasan <b>wajib diisi</b> dan tersimpan di Riwayat Kendaraan atas nama Gate Keeper yang masuk."
+        },
+        "send": {
+          "title": "Kirim keputusan",
+          "body": "Tekan <b>{allow}</b>. Pemeriksaan kendaraan berlanjut."
+        },
+        "stranger": {
+          "title": "Contoh 3: kendaraan tidak dikenal",
+          "body": "Kendaraan ini belum terdaftar, jadi tombol {allow} <b>memang tidak ada</b>."
+        },
+        "reject": {
+          "title": "Tolak kendaraannya",
+          "body": "Tekan <b>{reject}</b>. Kendaraan ini harus didaftarkan dulu sebelum boleh masuk."
+        },
+        "rejectReason": {
+          "title": "Tulis alasannya",
+          "body": "Menolak juga <b>wajib pakai alasan</b>."
+        },
+        "rejectSend": {
+          "title": "Kirim keputusan",
+          "body": "Tekan <b>{reject}</b>."
+        },
+        "rejected": {
+          "title": "Palang tetap tertutup",
+          "body": "Minta kendaraan mundur. Setelah kendaraan pergi, layar kosong lagi dengan sendirinya."
+        },
+        "reset": {
+          "title": "Tombol {reset}",
+          "body": "Pakai ini kalau layar mulai memeriksa <b>padahal tidak ada kendaraan</b>. Pemeriksaannya dibatalkan dan gate kosong lagi."
+        }
+      },
+      "register": {
+        "plan": {
+          "title": "Lima langkah pendaftaran",
+          "body": "Urutannya: <b>agen, kendaraan, AMT, dokumen, ringkasan</b>. Kita daftarkan satu kendaraan baru sampai selesai."
+        },
+        "addCompany": {
+          "title": "Tambah agen",
+          "body": "Cari dulu nama PT-nya di daftar. Kalau belum ada, tekan <b>{add}</b>."
+        },
+        "companyName": {
+          "title": "Nama agen",
+          "body": "Ketik <b>nama PT</b> sesuai dokumennya."
+        },
+        "saveCompany": {
+          "title": "Simpan agen",
+          "body": "Tekan <b>{save}</b>."
+        },
+        "toVehicle": {
+          "title": "Lanjut ke kendaraan",
+          "body": "Agennya sudah terpilih. Tekan <b>{next}</b>."
+        },
+        "addVehicle": {
+          "title": "Tambah kendaraan",
+          "body": "Kendaraan ini belum ada di daftar. Tekan <b>{add}</b>."
+        },
+        "plate": {
+          "title": "Plat nomor",
+          "body": "Ketik plat nomor <b>persis seperti di badan kendaraan</b>."
+        },
+        "saveVehicle": {
+          "title": "Simpan kendaraan",
+          "body": "Tekan <b>{save}</b>. Sesudah ini langsung memasang tag RFID."
+        },
+        "side": {
+          "title": "Pilih sisi tag",
+          "body": "Tag ditempel di sisi mana? Tekan <b>{pick}</b>, lalu pilih <b>{driver}</b> atau <b>{helper}</b>."
+        },
+        "tag": {
+          "title": "Dekatkan tag ke reader",
+          "body": "Dekatkan tag baru ke <b>reader RFID</b>. Kodenya muncul di sini. Tekan <b>{use}</b>."
+        },
+        "saveTag": {
+          "title": "Simpan tag",
+          "body": "Tekan <b>{save}</b>. Sekarang gate bisa mengenali kendaraan ini."
+        },
+        "toDriver": {
+          "title": "Lanjut ke AMT",
+          "body": "Tekan <b>{next}</b>."
+        },
+        "addDriver": {
+          "title": "Tambah AMT",
+          "body": "Tekan <b>{add}</b>."
+        },
+        "consent": {
+          "title": "Minta persetujuan AMT",
+          "body": "Tanya dulu: bolehkah wajahnya disimpan? Kalau <b>AMT setuju</b>, centang kotak ini."
+        },
+        "takeFace": {
+          "title": "Ambil wajah",
+          "body": "Minta AMT duduk menghadap kamera, lalu tekan <b>{take}</b>."
+        },
+        "face": {
+          "title": "Ikuti petunjuk di layar",
+          "body": "AMT <b>menatap kamera</b>, lalu <b>menoleh pelan</b> sesuai tanda panah. Tunggu sampai lingkarannya penuh."
+        },
+        "driverName": {
+          "title": "Nama AMT",
+          "body": "Ketik nama AMT <b>sesuai KTP atau SIM</b>."
+        },
+        "saveDriver": {
+          "title": "Simpan AMT",
+          "body": "Tekan <b>{save}</b>."
+        },
+        "toDocument": {
+          "title": "Lanjut ke dokumen",
+          "body": "Tekan <b>{next}</b>."
+        },
+        "addDocument": {
+          "title": "Tambah dokumen SPA atau LO",
+          "body": "Biasanya dokumen datang sendiri dari BPT Auto dan langkah ini boleh dilewati. Untuk latihan, tekan <b>{add}</b>."
+        },
+        "number": {
+          "title": "Nomor dokumen",
+          "body": "Ketik <b>nomor dokumen</b> sesuai kertasnya."
+        },
+        "saveDocument": {
+          "title": "Simpan dokumen",
+          "body": "Tekan <b>{save}</b>."
+        },
+        "toSummary": {
+          "title": "Lihat ringkasan",
+          "body": "Tekan <b>{next}</b>."
+        },
+        "skipDocument": {
+          "title": "Lewati dokumen",
+          "body": "Dokumennya datang sendiri dari BPT Auto. Tekan <b>{skip}</b>."
+        },
+        "summary": {
+          "title": "Semua sudah tersimpan",
+          "body": "Periksa lagi datanya di sini. Mulai sekarang kendaraan dan AMT ini <b>dikenali di gate</b>."
+        }
+      }
+    },
+    "heading": "Tutorial SPBE Gate"
   }
 }

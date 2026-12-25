@@ -32,6 +32,7 @@ const PAGES = [
   "/developer/perangkat?tab=cek-plat",
   "/developer/perangkat?tab=putus",
   "/akun",
+  "/belajar",
 ];
 
 // the edge's processing service is not part of this test: the gate answers with a vehicle at its checklist

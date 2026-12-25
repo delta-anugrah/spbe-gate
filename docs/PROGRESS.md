@@ -29,6 +29,42 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-25 · web · Belajar: guided practice for the gate keeper (branch feat/belajar)
+
+**1. Result**
+
+- After the owner's review (2026-12-25): the page is called Panduan and says it is a tutorial; the words are kendaraan, dokumen, diproses and Gate Keeper; the lesson waits for its screen to load before it draws anything; the browser test now plays Kendaraan keluar too.
+- New page Belajar: five missions on the real screens (the screen itself, truck in, truck out, a held truck, Daftar Baru), one lit part and one card per step; Keluar latihan at any time, repeatable from the menu.
+- The practice answers itself in the browser; nothing it does reaches the lanes, the barrier or the database. A real truck closes it and opens the gate.
+- A Gate Keeper's first sign-in on a tablet opens it once.
+- The words follow the screens' own (AMT, Riwayat Kendaraan, BPT Auto), and the first mission explains the new Otomatis / Manual switch.
+- With the on-screen keyboard up, or with little room, the card shrinks to a low strip so the field stays readable.
+- Docs: STATUS.md, DEVELOPMENT.md, TODO.md (T-62), CLAUDE.md (e2e list).
+
+**2. Tests**
+
+| Check                                                                                          | Result                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitest run` (after merging `dev`)                                                             | 655 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind, known on this Mac                                                        |
+| `playwright test e2e/belajar.spec.ts` (E2E_DB=1)                                               | 8 pass: four missions to their end, and Daftar baru with a keyboard up at the Tab A11's two sizes (field and card both in sight)         |
+| `playwright test` (E2E_DB=1, the other 15 specs)                                               | all pass but `swipe.spec.ts:40`, which fails now and then: 3 of 16 runs here, 6 of 32 on plain `dev`                                     |
+| every mission played frame by frame at 533x837 and 893x477, before the merge                   | pass: no jump of the light or the card, only `GET /api/v1/lanes*` left the browser; also dark, reduced motion, 1440x900 and a slowed CPU |
+| Android 15 emulator, 800x1340 at 240 dpi, real Chrome and on-screen keyboard, before the merge | pass: all five missions played by real taps; upright was not played again after the last fix (a press step now puts the keyboard away)   |
+| Tab A11 itself                                                                                 | not tested: no tablet here                                                                                                               |
+
+**3. Needed from you**
+
+- [ ] Check the words of the lessons (`learn.*` in `apps/web/messages/id.json`).
+- [ ] Play one mission on the Tab A11 and say whether it is smooth.
+
+**4. Next**
+
+- PR to `dev`, then a release for pc-spbe-01.
+
+**Decisions**
+
+- Practice data lives in the browser, not on the demo gate: the demo Gate page uses the same lanes API as the real one.
+
 ## 2026-12-25 · edge, web · Device outage history for the Developer (branch feat/riwayat-alat)
 
 **1. Result**

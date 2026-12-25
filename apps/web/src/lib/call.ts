@@ -1,5 +1,7 @@
 /** One call to this app's API, and the refusal it can end in; lib/api.ts names every call. */
 
+import { practiceCall, practising } from "./practice/switch";
+
 /** The public address of an API route: the proxy serves /api/v1/x with the handler of /api/x (server/edge-path.ts). */
 export const API = "/api/v1";
 
@@ -17,6 +19,7 @@ const HTTP_NO_CONTENT = 204;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_UNPROCESSABLE = 422;
 export const LOGIN = "/auth/login";
+const ME = "/auth/me";
 
 /** A list of strings (ROLE_NOT_ALLOWED's roles) as one comma-joined string; anything else as it came. */
 const joined = (value: unknown): unknown =>
@@ -37,6 +40,8 @@ function failure(body: unknown, status: number): ApiError {
 }
 
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // Belajar's practice: made-up answers, all but who is signed in
+  if (practising() && path !== ME) return practiceCall<T>(path, init);
   const res = await fetch(`${API}${path}`, init);
   // the session ran out or the staff was switched off: sign in again, then come back here
   if (res.status === HTTP_UNAUTHORIZED && path !== LOGIN)

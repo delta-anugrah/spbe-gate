@@ -3969,3 +3969,300 @@ th[aria-sort="descending"] .sort-icon .down {
   margin: 0;
   font-weight: 700;
 }
+
+/* ---- Belajar: the list of missions ---- */
+.missions-intro {
+  margin: 0 0 16px;
+  max-width: 68ch;
+  line-height: 1.55;
+}
+.missions {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.missions li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.mission-number {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--panel2);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.missions li.done .mission-number {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.mission-number svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.missions h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.missions li p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.missions li button {
+  min-width: 104px;
+  min-height: 48px;
+}
+.missions-gate {
+  margin-top: 16px;
+}
+.practice-over {
+  display: grid;
+  place-content: center;
+  min-height: 100dvh;
+  text-align: center;
+}
+.practice-over .panel {
+  display: grid;
+  gap: 8px;
+  padding: 28px 32px;
+}
+.practice-over h1 {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+/* ---- Belajar: the lesson over a real screen (app/belajar/latihan/_parts/stage.ts moves it) ---- */
+.tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--fg);
+  pointer-events: none;
+}
+.tour-shade,
+.tour-block {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.tour-shade {
+  background: rgb(10 18 32 / 0.62);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.tour-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 14px;
+  opacity: 0;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 6px var(--brand);
+  will-change: transform, width, height;
+}
+/* the same dim over the page behind an open form: the lesson's shade alone does it */
+html[data-tour] .modal::backdrop {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* a menu group shut by hand opens for the lesson, which shows every page */
+html[data-tour] .nav-group[data-closed] .nav-links {
+  display: flex;
+}
+.tour .tour-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 18px 48px rgb(10 18 32 / 0.38);
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.tour .tour-card[data-shown="true"] {
+  pointer-events: auto;
+}
+.tour .tour-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.tour .tour-card progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 8px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--panel2);
+  appearance: none;
+}
+.tour .tour-card progress::-webkit-progress-bar {
+  background: var(--panel2);
+}
+.tour .tour-card progress::-webkit-progress-value {
+  background: var(--brand);
+}
+.tour .tour-card progress::-moz-progress-bar {
+  background: var(--brand);
+}
+.tour .tour-card h2 {
+  margin: 0;
+  color: var(--fg);
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.tour .tour-card p {
+  margin: 6px 0 14px;
+  color: var(--fg);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.tour .tour-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.tour .tour-acts button {
+  min-height: 46px;
+  padding: 0 16px;
+}
+.tour .tour-acts .tour-leave {
+  margin-right: auto;
+  padding: 0 4px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+.tour .tour-ask {
+  color: var(--brand);
+  font-weight: 800;
+}
+@media (max-height: 520px) {
+  .tour .tour-card {
+    width: min(400px, calc(100vw - 20px)); /* lower and wider: room above or below the light */
+    padding: 10px 14px 12px;
+  }
+  .tour .tour-card p {
+    margin: 4px 0 10px;
+    font-size: 0.95rem;
+    line-height: 1.42;
+  }
+}
+/* no room beside the light (on its side with the keyboard up): a low strip, the buttons beside the words */
+.tour .tour-card.tight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  width: min(720px, calc(100vw - 20px));
+  padding: 7px 10px 7px 16px;
+}
+.tour .tight .tour-head,
+.tour .tight progress {
+  display: none;
+}
+.tour .tight h2 {
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+.tour .tight p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.tour .tight .tour-acts {
+  grid-area: 1 / 2 / span 2;
+  flex-wrap: nowrap;
+}
+/* the keyboard leaves next to nothing: the title and the buttons */
+.tour .bare p {
+  display: none;
+}
+.tour .tour-card.bare {
+  width: min(410px, calc(100vw - 20px)); /* fixed: its button changes once the field is filled */
+  padding-block: 0;
+}
+.tour .bare .tour-acts {
+  grid-row: 1;
+}
+.tour .bare .tour-acts button {
+  min-height: 42px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* something to press: the ring breathes */
+  .tour-ring.press::after,
+  .tour-ring span {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 20px;
+    border: 3px solid var(--brand);
+    animation: tour-breathe 1.6s ease-out infinite;
+  }
+  .tour-ring span {
+    border-color: #fff;
+    animation: tour-breathe 0.5s ease-out 1 both;
+  }
+  @keyframes tour-breathe {
+    from {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.12);
+    }
+  }
+}

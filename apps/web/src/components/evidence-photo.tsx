@@ -3,10 +3,13 @@
 import { useState } from "react";
 
 import { API } from "@/lib/call";
+import { practiceImage, practising } from "@/lib/practice/switch";
 
 /** A pass's evidence photo: the plate camera's frame once read, the face once matched (kept on the PC). */
-export const lanePhotoUrl = (lane: string, attempt: string, kind: "plate" | "face") =>
-  `${API}/lanes/${encodeURIComponent(lane)}/photo/${encodeURIComponent(attempt)}/${kind}.jpg`;
+export function lanePhotoUrl(lane: string, attempt: string, kind: "plate" | "face"): string {
+  const src = `${API}/lanes/${encodeURIComponent(lane)}/photo/${encodeURIComponent(attempt)}/${kind}.jpg`;
+  return practising() ? practiceImage(src) : src;
+}
 
 const RETRY_MS = 1000; // the edge writes the photo a moment after the read
 const TRIES = 4;
