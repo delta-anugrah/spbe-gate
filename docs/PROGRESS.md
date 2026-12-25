@@ -39,27 +39,27 @@ Newest first. Every entry follows this format:
 - The tag's side is no longer asked: the first is stored SOPIR, the second KENEK (PC and cloud keep one active tag per side).
 - Documents: LO (Truk Agen) first, LO (Skid Tank), SPA (Skid Tank); LPG 3 kg first; the note is optional, blank is stored as "Dibuat manual di tablet". The gate takes a skid tank's LO when it names that skid tank (`_doc_problem`).
 - Lists: Dokumen filters by state and shows the vehicle's type beside the plate; Kendaraan filters by having a tag. Pasang Tag's vehicle picker no longer waits for a reader.
-- Vehicle type Truk BPT (the existing `OWNER`): RFID and plate only at the gate, no document or face. Every registration is audited (`VEHICLE_CREATED`).
+- Vehicle type Truk BPT (the existing `OWNER`): at gate IN it takes the usual steps (RFID, plate, face, APD) and skips only the document. The gate keeper may register one too (Abel 2026-12-26). Every registration is audited (`VEHICLE_CREATED`).
 - Found in review and fixed: Daftar Baru's "Ganti tag" only added a tag (the old one kept opening the gate), so it now says a second tag and stops at two; its vehicle type can no longer move the truck to another company; a skid tank's LO for cylinders is refused (`DOC_WRONG_TYPE`), or its count would be booked as kg received; tapping the other gate no longer bounces back to a truck already waiting; the practice survives an edge restart. Old words (teknisi, Anda, truk for any vehicle) replaced in the gate keeper's texts.
 - Docs: STATUS, SPEC-EDGE, SPEC-DATA, FLOW-GATE, DEVELOPMENT, TODO T-102.
 
 **2. Tests**
 
-| Check                                               | Result                                                                                                                                         |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| tsc (web, e2e), eslint, prettier, `check-doc-links` | pass                                                                                                                                           |
-| `pnpm exec vitest run`                              | 658 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (rebind), known on this Mac                                                            |
-| `make test-web-db`                                  | pass; 4 PIN tests hit the 5 s limit on the busy Mac, 30 pass when run alone                                                                    |
-| edge ruff, mypy                                     | pass                                                                                                                                           |
-| `cd edge && pytest`                                 | 1175 pass, 2 fail in `edge/tests/test_pasang.py` only because `python3` on PATH had no PyYAML; 5 pass with the edge's own Python first on PATH |
-| Playwright desktop (51)                             | 43 pass at first; the other 8 (Mac asleep, and the mode hint bug, fixed) pass on the rerun                                                     |
-| Playwright, desktop and phone size (77)             | 70 pass, 7 fail on time limits with the dev Mac at load 250; the five Belajar missions pass on the final build, CI's run decides for the rest  |
-| Screens at 533x837 and 893x477, light and dark      | looked at: gate, Palang Darurat, unknown vehicle, Kendaraan, Pasang Tag, Dokumen, Daftar Baru, Panduan                                         |
-| A real Galaxy Tab A11, a real tag and barrier       | not tested: no device here                                                                                                                     |
+| Check                                               | Result                                                                                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| tsc (web, e2e), eslint, prettier, `check-doc-links` | pass                                                                                                                                          |
+| `pnpm exec vitest run`                              | 658 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (rebind), known on this Mac                                                           |
+| `make test-web-db`                                  | pass; 4 PIN tests hit the 5 s limit on the busy Mac, 30 pass when run alone                                                                   |
+| edge ruff, mypy                                     | pass                                                                                                                                          |
+| `cd edge && pytest`                                 | 1181 pass on the final code (2026-12-26), with the edge's own Python first on PATH                                                            |
+| Playwright desktop (51)                             | 43 pass at first; the other 8 (Mac asleep, and the mode hint bug, fixed) pass on the rerun                                                    |
+| Playwright, desktop and phone size (77)             | 70 pass, 7 fail on time limits with the dev Mac at load 250; the five Belajar missions pass on the final build, CI's run decides for the rest |
+| Screens at 533x837 and 893x477, light and dark      | looked at: gate, Palang Darurat, unknown vehicle, Kendaraan, Pasang Tag, Dokumen, Daftar Baru, Panduan                                        |
+| A real Galaxy Tab A11, a real tag and barrier       | not tested: no device here                                                                                                                    |
 
 **3. Needed from you**
 
-- [ ] Decide who may register a Truk BPT: the gate keeper too (as built) or a Developer and BPT Auto only.
+- [ ] Register a face for each Truk BPT's driver, under that truck's company: without one the gate holds the truck (or flags it in warn mode).
 
 **4. Next**
 

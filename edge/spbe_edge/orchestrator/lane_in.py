@@ -56,7 +56,7 @@ FACE_GRACE_S = 2.0  # the service's face_s deadline starts later; a non-match an
 class VehicleRef:
     id: uuid.UUID
     plate: str
-    type: str  # SKID_TANK | AGENT_TRUCK | OWNER (the SPBE's own: RFID only)
+    type: str  # SKID_TANK | AGENT_TRUCK | OWNER (Truk BPT: no document)
     blocked: bool = False  # status BLOCKED in the register: never let in
     kir_expired: bool = False  # roadworthiness (KIR) past its date
     company_id: uuid.UUID | None = None  # its transporter (skid tank) or agent (agent truck)
@@ -566,8 +566,8 @@ class LaneIn:
     def cargo_asked(self) -> bool:
         """Whether the checklist asks the seal (skid tank) or the LO's cylinder count (agent
         truck): an LO without a quantity (qty 0) has nothing to count against."""
-        if not self.rules.cargo_check:
-            return False
+        if not self.rules.cargo_check or self.flow == "OWNER":
+            return False  # a Truk BPT has no document, so nothing to count against
         return self.flow == "RECEIVING" or self.document is None or self.document.qty > 0
 
     def failed_checks(self) -> list[str]:
@@ -714,7 +714,7 @@ class LaneIn:
         said: tuple[bool, bool | None],  # the tag's and the plate's result, for the voice clips
     ) -> list[Effect]:
         prior, self.vehicle = self.vehicle, vehicle
-        # a late-plate hold resumes at its step, same vehicle only (never an OWNER's OPENING)
+        # a late-plate hold resumes at its step, same vehicle only (an OWNER's skips the document)
         same = prior is not None and prior.id == vehicle.id
         held = self.resume if self.state is State.HOLD and same else None
         self.hold = self.resume = None
@@ -728,7 +728,7 @@ class LaneIn:
 
     def _after_identity(self) -> State:
         if self.vehicle is not None and self.vehicle.type == "OWNER":
-            return State.OPENING  # the SPBE's own vehicle: its RFID sticker is enough
+            return self._after_doc()  # Truk BPT: every step but the document (Abel 2026-12-26)
         return State.DOC_CHECK
 
     def _refused(self, vehicle: VehicleRef) -> str | None:

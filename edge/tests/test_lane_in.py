@@ -654,7 +654,7 @@ def test_an_early_identity_hold_never_lends_its_resume_to_another_vehicle() -> N
     g = lane()
     g.arrive(at(0))
     g.plate(at(0.5), owner.plate, owner)
-    g.tick(at(6))  # RFID_MISSING, resume OPENING (the SPBE's own vehicle)
+    g.tick(at(6))  # RFID_MISSING, resume FACE_CHECK (a Truk BPT has no document)
 
     g.rfid(at(7), "E28011700000020A1B2C3D01", SKID)  # a skid tank's tag
 

@@ -654,7 +654,8 @@ kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama skid tan
 - IN: skid tank dengan `facility_check` dan fasilitas belum siap: HOLD `FACILITY_WAIT` (lanjut ke OPENING begitu siap,
   atau gate keeper mengizinkan). Wajah cocok dengan kru dari PT lain dari PT pemilik truk dan
   `crew_check`: HOLD `CREW_SUBSTITUTE` (2026-12-17: tidak pakai `crew_vehicle_links` lagi; jaga-jaga, karena kandidat
-  sudah hanya kru PT truk itu), lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu OPENING.
+  sudah hanya kru PT truk itu), lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu
+  FACE_CHECK (tanpa DOC_CHECK), CHECKLIST (APD saja), OPENING (2026-12-26).
 - `manager_hold` (tidak ditawarkan sejak migrasi 0022): override dari selain `GATE_KEEPER` atau `DEVELOPER` ditolak 403
   `MANAGER_ONLY`. Tiap HOLD (kecuali `FACILITY_WAIT` dan `TAG_CHOICE`) menulis `nonconformities`; jawaban petugas mengisi keputusannya.
 - OUT dengan `sop_exit`: skid tank tetap EXIT_CHECK sampai `visits.bast_recorded_at` terisi (web, gate
