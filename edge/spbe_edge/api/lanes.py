@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from spbe_edge.api import face as face_api
 from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
+from spbe_edge.device_history import DeviceHistory
 from spbe_edge.devices.esp32_loop import Esp32LoopDoor
 from spbe_edge.devices.finder import follow
 from spbe_edge.devices.io import LaneIo, link_portals
@@ -79,6 +80,7 @@ def start_lanes(svc: Services) -> None:
         svc.anpr_cameras.run(),
         EvidenceService(svc.cfg, svc.cameras, svc.bus, svc.anpr_cameras.for_lane).run(),
         svc.foto.sapu(),
+        DeviceHistory(svc.sessions, svc.clock, lambda: _flat(svc.device_states())).run(),
     ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr
@@ -131,6 +133,10 @@ def start_lanes(svc: Services) -> None:
     if boards:  # their loop changes, pushed over the hotspot
         jobs.append(Esp32LoopDoor(boards).run())
     svc.tasks.extend(asyncio.create_task(job) for job in jobs)
+
+
+def _flat(states: dict[str, dict[str, bool]]) -> dict[str, bool]:
+    return {f"{kind}:{code}": up for kind, by in states.items() for code, up in by.items()}
 
 
 def link_lanes(svc: Services) -> None:

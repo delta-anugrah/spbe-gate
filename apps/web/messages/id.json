@@ -169,7 +169,8 @@
       "barrier": "Palang",
       "loop": "Loop",
       "recording": "Rekaman",
-      "plateChecks": "Cek Kamera Plat"
+      "plateChecks": "Cek Kamera Plat",
+      "outages": "Riwayat Putus"
     }
   },
   "barriers": {
@@ -2041,6 +2042,37 @@
       "unreadable": "Tidak terbaca",
       "none": "Tanpa loop (pakai tombol tablet)",
       "waiting": "Menunggu baca"
+    }
+  },
+  "outages": {
+    "subtitle": "Kapan tiap perangkat gate terputus dan kapan tersambung lagi, dicatat oleh PC gate walau internet mati. Putus kurang dari 30 detik tidak dicatat, dan selama PC gate mati tidak ada catatan. Disimpan 90 hari.",
+    "listTitle": "Perangkat terputus",
+    "count": "{count} kali",
+    "empty": "Tidak ada perangkat terputus pada tanggal ini.",
+    "loading": "Memuat…",
+    "kind": "Jenis perangkat",
+    "allKinds": "Semua perangkat",
+    "from": "Dari tanggal",
+    "to": "Sampai tanggal",
+    "reload": "Muat ulang",
+    "col": {
+      "kind": "Jenis",
+      "code": "Perangkat",
+      "down": "Mulai putus",
+      "up": "Tersambung lagi",
+      "length": "Lama",
+      "state": "Status"
+    },
+    "state": {
+      "ongoing": "Masih putus",
+      "back": "Selesai",
+      "removed": "Dihapus dari daftar"
+    },
+    "length": {
+      "days": "{count} hari {rest} jam",
+      "hours": "{count} jam {rest} menit",
+      "minutes": "{count} menit {rest} detik",
+      "seconds": "{count} detik"
     }
   },
   "plateChecks": {
