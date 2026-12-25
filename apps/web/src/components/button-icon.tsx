@@ -92,7 +92,7 @@ export const ICONS = {
   ),
   /** the same again: Muat ulang, Coba lagi, Cek ulang, Ulangi, Reset */
   refresh: <path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5L20 15M20 20v-5h-5" />,
-  /** let a device read: a plate, a tag, its settings */
+  /** a device reads: a plate, a tag, its settings */
   scan: (
     <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10" />
   ),
