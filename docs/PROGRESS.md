@@ -29,6 +29,41 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-25 · edge, web · Device outage history for the Developer (branch feat/riwayat-alat)
+
+**1. Result**
+
+- Perangkat has a tab Riwayat Putus (Developer only): each time an RFID reader, plate camera, relay board or CCTV camera went down, since when, until when and for how long, with a type and date filter, search, sort and pages.
+- The edge checks its devices every 10 s and writes one row to `device_heartbeats` when a state has held for 30 s, stamped with when it began. Shorter dips are not recorded, and nothing is while the PC or the edge is off. A simulated reader is left out.
+- Rows are kept 90 days; an outage that is still open is kept however old it is.
+- The health answer reads the same device states as before, from one shared function.
+- Docs: SPEC-EDGE §3.7 and §7, SPEC-DATA, STATUS, DEVELOPMENT, TODO T-114.
+
+**2. Tests**
+
+| Check                                                                                                | Result                                      |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `uv run pytest` in three parts, load average above 90                                                | 1151 passed, 11 skipped, 3 failed on timing |
+| `uv run pytest` on the three files of those failures plus `edge/tests/test_device_history.py`, alone | pass: 98                                    |
+| `uv run mypy .` and `uv run ruff check .`                                                            | pass: 248 files                             |
+| `pnpm exec vitest run apps/web/src`                                                                  | pass: 436                                   |
+| `make test-web-db`                                                                                   | pass: 181                                   |
+| `playwright test tablet --project=desktop`                                                           | pass: 3                                     |
+| On pc-spbe-01                                                                                        | not tested: needs a release                 |
+
+**3. Needed from you**
+
+- [ ] Go-ahead to push and open the PR to `dev`.
+- [ ] After the release: unplug a device on site for a minute and read the tab (T-114).
+
+**4. Next**
+
+- Send the devices that are down with agen-lokasi's routine report, so BPT Auto can show them (T-114).
+
+**Decisions**
+
+- `device_heartbeats` holds one row per change instead of one per check, and is kept 90 days instead of 7: a week is too short to see a device that fails now and then, and the rows are few.
+
 ## 2026-12-25 · edge · A local plate read that is not the tag's is checked by Claude (branch feat/anpr-compare-claude)
 
 **1. Result**

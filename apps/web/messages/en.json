@@ -169,7 +169,8 @@
       "barrier": "Barrier",
       "loop": "Loop",
       "recording": "Recording",
-      "plateChecks": "Plate camera check"
+      "plateChecks": "Plate camera check",
+      "outages": "Outage history"
     }
   },
   "barriers": {
@@ -2041,6 +2042,37 @@
       "unreadable": "Unreadable",
       "none": "No loop (tablet buttons)",
       "waiting": "Waiting for a read"
+    }
+  },
+  "outages": {
+    "subtitle": "When each gate device lost its connection and when it came back, recorded by the gate PC even without internet. An outage under 30 seconds is not recorded, and nothing is recorded while the gate PC is off. Kept for 90 days.",
+    "listTitle": "Disconnected devices",
+    "count": "{count} times",
+    "empty": "No device was disconnected on these dates.",
+    "loading": "Loading…",
+    "kind": "Device type",
+    "allKinds": "All devices",
+    "from": "From date",
+    "to": "To date",
+    "reload": "Reload",
+    "col": {
+      "kind": "Type",
+      "code": "Device",
+      "down": "Went down",
+      "up": "Came back",
+      "length": "Length",
+      "state": "Status"
+    },
+    "state": {
+      "ongoing": "Still down",
+      "back": "Ended",
+      "removed": "Removed from the list"
+    },
+    "length": {
+      "days": "{count} days {rest} hours",
+      "hours": "{count} hours {rest} minutes",
+      "minutes": "{count} minutes {rest} seconds",
+      "seconds": "{count} seconds"
     }
   },
   "plateChecks": {

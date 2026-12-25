@@ -12,7 +12,8 @@ from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock, SystemClock
 from spbe_edge.config import Settings
 from spbe_edge.devices.anpr_cameras import AnprCameras
-from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.base import FrameSource
+from spbe_edge.devices.camera import CameraRegistry, CaptureSource
 from spbe_edge.devices.esp32_bridge import Esp32Bridge
 from spbe_edge.devices.esp32_traffic import Esp32Inbox
 from spbe_edge.devices.finder import Finder
@@ -21,6 +22,7 @@ from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.io_usb import UsbHidRelay
 from spbe_edge.devices.printer import Printer, UsbLpPrinter
+from spbe_edge.devices.pushed_source import PushedSource
 from spbe_edge.devices.rfid_readers import RfidReaders
 from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.foto_gate import FotoGate
@@ -81,6 +83,30 @@ class Services:
         object.__setattr__(self, "rfid", readers)
         cams = AnprCameras(self.sessions, self.face_key, self.cameras, finder)
         object.__setattr__(self, "anpr_cameras", cams)
+
+    def device_states(self) -> dict[str, dict[str, bool]]:
+        """kind -> code -> up, for /health and the device history (device_history.py)."""
+        return {
+            "cameras": {
+                lane.id: _camera_ok(self.cameras.get(lane.face_camera))
+                for lane in self.cfg.lanes
+                if lane.face_camera is not None
+            },
+            "io": {mod_id: module.ok for mod_id, module in self.io.items()},  # all but sim
+            # the running real readers; a sim reader is left out, so the light shows "simulasi"
+            "rfid": {
+                r.code: r.connected for r in self.rfid.status() if self.rfid.sim(r.code) is None
+            },
+            "anpr": self.anpr_cameras.health(),  # the Kamera ANPR page's cameras
+        }
+
+
+def _camera_ok(source: FrameSource) -> bool:
+    if isinstance(source, PushedSource):  # frames come only while the tablet shows a face view
+        return True
+    if isinstance(source, CaptureSource):  # not latest(): that read would turn a webcam on
+        return not source.failed
+    return source.latest() is not None
 
 
 def _services(request: Request) -> Services:

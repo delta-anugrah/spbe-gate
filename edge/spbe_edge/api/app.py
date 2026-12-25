@@ -27,9 +27,7 @@ from spbe_edge.api import (
 )
 from spbe_edge.api.deps import Services, Svc
 from spbe_edge.config import load_config
-from spbe_edge.devices.base import FrameSource
-from spbe_edge.devices.camera import CameraRegistry, CaptureSource
-from spbe_edge.devices.pushed_source import PushedSource
+from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.pemeliharaan import Hold
 from spbe_edge.vision.anpr.engine import load_anpr
 from spbe_edge.vision.face.crypto import load_face_key
@@ -61,32 +59,19 @@ async def health(svc: Svc) -> dict[str, object]:
             outbox = {"pending": row.pending, "oldest_age_s": row.oldest_age_s}
     except Exception:  # the answer to "is the DB up?" is the point here
         pass
-    cameras = {
-        lane.id: _camera_ok(svc.cameras.get(lane.face_camera))
-        for lane in svc.cfg.lanes
-        if lane.face_camera is not None
-    }
-    io = {mod_id: module.ok for mod_id, module in svc.io.items()}  # every module but sim
-    # the running real readers; a sim reader is left out, so the light shows "simulasi"
-    rfid = {r.code: r.connected for r in svc.rfid.status() if svc.rfid.sim(r.code) is None}
-    anpr = svc.anpr_cameras.health()  # the Kamera ANPR page's cameras
-    up = db_ok and all(io.values()) and all(rfid.values()) and all(anpr.values())
+    devices = svc.device_states()
+    # the face cameras do not count: the tablet's is live only on a face view
+    up = db_ok and all(all(devices[kind].values()) for kind in ("io", "rfid", "anpr"))
     status = "ok" if up else "degraded"
     now = svc.clock.now().isoformat()
     last_ok = {
         "db": last_seen_ok(svc.last_ok, "db", {"": db_ok}, now)[""],
-        **{
-            kind: last_seen_ok(svc.last_ok, kind, states, now)
-            for kind, states in (("cameras", cameras), ("io", io), ("rfid", rfid), ("anpr", anpr))
-        },
+        **{kind: last_seen_ok(svc.last_ok, kind, states, now) for kind, states in devices.items()},
     }
     return {
         "status": status,
         "db": db_ok,
-        "cameras": cameras,
-        "io": io,
-        "rfid": rfid,
-        "anpr": anpr,
+        **devices,
         "outbox": outbox,
         "last_ok": last_ok,
         "pemeliharaan": svc.hold.on(svc.clock.now()),  # the tablet's "Sedang pembaruan" banner
@@ -102,14 +87,6 @@ def last_seen_ok(
         if ok:
             store[f"{kind}:{code}"] = now
     return {code: store.get(f"{kind}:{code}") for code in states}
-
-
-def _camera_ok(source: FrameSource) -> bool:
-    if isinstance(source, PushedSource):  # frames come only while the tablet shows a face view
-        return True
-    if isinstance(source, CaptureSource):  # not latest(): that read would turn a webcam on
-        return not source.failed
-    return source.latest() is not None
 
 
 def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastAPI:

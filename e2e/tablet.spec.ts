@@ -30,6 +30,7 @@ const PAGES = [
   "/developer/perangkat",
   "/developer/perangkat?tab=anpr",
   "/developer/perangkat?tab=cek-plat",
+  "/developer/perangkat?tab=putus",
   "/akun",
 ];
 
