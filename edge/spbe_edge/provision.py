@@ -89,9 +89,9 @@ def main(argv: list[str] | None = None) -> int:
     except Refused as e:
         print(e, file=sys.stderr)
         return 2
-    print(f"Site {r.site} siap, lajur: {', '.join(r.lanes)}")
+    print(f"Site {r.site} siap, jalur: {', '.join(r.lanes)}")
     if r.removed:
-        print(f"Lajur dinonaktifkan (tidak ada lagi di config): {', '.join(r.removed)}")
+        print(f"Jalur dinonaktifkan (tidak ada lagi di config): {', '.join(r.removed)}")
     return 0
 
 

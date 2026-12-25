@@ -1,6 +1,6 @@
 # Alur Gate SPBE (inti)
 
-Gate fokus ke satu pertanyaan: kendaraan dan pengemudi ini sah, boleh lewat? Jam masuk dan jam keluar
+Gate fokus ke satu pertanyaan: kendaraan dan AMT-nya ini sah, boleh lewat? Jam masuk dan jam keluar
 tercatat di logbook. Detail teknis (state, timer, kode HOLD): `docs/SPEC-EDGE.md` §3.4 dan §4.
 Diagram ada di `docs/img/*.drawio.svg` dan bisa diedit langsung di draw.io (app.diagrams.net atau ekstensi VS
 Code Draw.io Integration).
@@ -66,6 +66,21 @@ dua, tiga, ka, eks, a, dengan jeda pendek antar kelompok), lalu baru suara RFID 
 yang lebih baik sesudahnya tidak dieja lagi; plat yang diketik gate keeper tidak dieja; gate keluar tidak pernah.
 Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaftar", bukan "Plat tidak terbaca".
 
+## Mode gate per lajur: Otomatis / Manual (halaman Gate)
+
+Reader RFID sangat peka: tag truk yang cuma lewat di dekat antena ikut terbaca dan memulai lintasan (Abel 2026-12-23).
+Di kepala panel lajur ada pilihan **Otomatis** / **Manual** (Gate Keeper dan Developer; tersimpan di PC, tabel
+`lane_modes`, migrasi 0037; bawaan Otomatis, jadi lokasi lama tidak berubah). Otomatis: seperti di bawah. Manual: di
+lajur yang kosong, tag RFID dan loop tidak memulai lintasan. Gate keeper menekan **Mulai scan**: selama 15 detik
+(hitung mundur di tombol, bisa dibatalkan) tag berikutnya (atau loop) memulai lintasan seperti biasa, lalu jendelanya
+tertutup dan lintasan jalan sampai selesai. Lewat 15 detik tanpa tag: jendela tertutup diam-diam, lajur tetap kosong.
+Lintasan yang sedang jalan tidak terpengaruh ganti mode. Berlaku sama di lajur keluar. Aturan palang tidak berubah.
+Selama lajur Manual, spanduk merah di bawah judul lajur selalu tampil (tidak bisa ditutup) dan mengingatkan bahwa tag
+diabaikan sampai Mulai scan ditekan. Aman bila gagal: truk yang sudah berdiri di gate saat lajur diubah ke Manual tidak
+memulai apa pun sampai Mulai scan; edge restart menutup jendela scan (mode tetap Manual); Mulai scan ditolak selama lajur
+lain di palang yang sama masih memegang truk. Catatan: truk yang parkir di dekat antena tetap bisa terbaca saat Mulai scan
+ditekan untuk truk lain; kalau lintasan yang salah mulai, gate keeper menekan Reset.
+
 ## Alur aktif (fokus gate)
 
 ### Masuk
@@ -78,7 +93,7 @@ Plat yang terbaca tapi tidak ada di daftar kendaraan berbunyi "Plat tidak terdaf
    (tidak terbaca, atau terbaca plat truk lain): gate keeper memilih platnya di tablet, lalu mengonfirmasi. Hanya plat
    yang diketik gate keeper dan bukan milik tag-tag itu yang jadi HOLD `PLATE_RFID_MISMATCH`. Truk yang pergi tanpa lewat palang dibatalkan otomatis setelah 5 menit tag-nya
    hilang dan loop kosong. Kemungkinan truk kedua ikut lewat: kotak peringatan 2 menit dan baris di Logbook.
-2. Pengemudi Face ID + cek wajah asli, dibandingkan hanya ke kru aktif PT kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID driver cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
+2. AMT Face ID + cek wajah asli, dibandingkan hanya ke kru aktif PT kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID AMT cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
    Wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau di mode warn lolos ke checklist dengan flag wajah): kamera wajah
    pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
    ke cek wajah dan kamera besar tampil lagi (flag wajah dihapus, OVERRIDE tetap).

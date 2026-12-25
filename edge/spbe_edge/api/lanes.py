@@ -442,6 +442,36 @@ async def retry_face(lane_id: str, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, lane.retry_face())
 
 
+class ModeIn(BaseModel):
+    mode: Literal["AUTO", "MANUAL"]
+
+
+@router.put("/{lane_id}/mode")
+async def set_mode(
+    lane_id: str,
+    body: ModeIn,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID | None, Header()] = None,
+) -> LaneSnapshot:
+    """The Gate page's Otomatis / Manual switch (migration 0037), kept on the PC."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.set_mode(body.mode, x_staff_id))
+
+
+@router.post("/{lane_id}/scan")
+async def start_scan(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """ "Mulai scan" on a MANUAL lane: the next tag within SCAN_WINDOW starts the pass."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.start_scan())
+
+
+@router.delete("/{lane_id}/scan")
+async def cancel_scan(lane_id: str, svc: Svc) -> LaneSnapshot:
+    """The "Mulai scan" window closed by the gate keeper before a tag came."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.cancel_scan())
+
+
 @router.post("/{lane_id}/leave")
 async def leave(lane_id: str, svc: Svc) -> LaneSnapshot:
     """The loop is clear again: the vehicle passed, or backed out (as the gate keeper sees it)."""

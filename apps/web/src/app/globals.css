@@ -2654,6 +2654,44 @@ pre.bon {
 .hold .acts {
   grid-column: auto;
 }
+/* Otomatis / Manual beside the barrier tag, and a Manual lane's banner that never closes (Abel 2026-12-23) */
+.choices.lane-mode {
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 0;
+}
+.choices.lane-mode button {
+  border-radius: 0;
+}
+.choices.lane-mode button:first-child {
+  border-radius: 12px 0 0 12px;
+}
+.choices.lane-mode button:last-child {
+  border-radius: 0 12px 12px 0;
+  margin-left: -1px;
+}
+.manual-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  border: 2px solid var(--danger-fg);
+  color: var(--danger-fg);
+}
+.manual-banner p {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.manual-banner .scan-left {
+  font-variant-numeric: tabular-nums;
+}
 .kv {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

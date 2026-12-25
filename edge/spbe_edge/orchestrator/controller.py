@@ -9,6 +9,7 @@ came of it once committed: the lane's snapshot, alerts, the face request, the ba
 import asyncio
 import copy
 import logging
+import math
 import time
 import uuid
 from collections import deque
@@ -115,6 +116,8 @@ TAILGATE_SHOWN = timedelta(minutes=2)
 PHOTO_WAIT = timedelta(seconds=6)
 TRY_FIELDS = {"n", "ts", "by", "plate", "text", "kept"}
 DROP_LOG_EVERY = timedelta(seconds=30)  # a tag not counted is logged once per reason this often
+SCAN_WINDOW = timedelta(seconds=15)  # a MANUAL lane's "Mulai scan": the next tag starts the pass
+Mode = Literal["AUTO", "MANUAL"]
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
 DECIDERS = frozenset({"GATE_KEEPER", "DEVELOPER"})  # the two roles since migration 0022
@@ -213,6 +216,9 @@ class LaneController:
         # the gate CCTV photo (foto_gate.py), started once committed; start_lanes wires it
         self.photo: Callable[[uuid.UUID, str], None] = lambda _visit, _jenis: None
         self._photos: list[tuple[uuid.UUID, str]] = []  # this event's, until commit
+        self.mode: Mode = "AUTO"  # the Gate page's switch (lane_modes), read by load_mode
+        self._mode_loaded = False
+        self._scan_until: datetime | None = None  # MANUAL: the open "Mulai scan" window's end
         # gate-out's, waiting for its truck to reach the barrier, and when to take it anyway
         self._photo_due: tuple[uuid.UUID, str, datetime] | None = None
 
@@ -277,7 +283,11 @@ class LaneController:
         lane takes it only when the tag's data says this direction (an open visit: OUT), while no
         other lane of the portal has a truck in hand, and not within TAG_REST of the tag passing
         through it: the truck that just went in is still in view of the OUT antenna. A tag of no
-        registered vehicle starts nothing: the tablet only shows it was read."""
+        registered vehicle starts nothing: the tablet only shows it was read. A MANUAL
+        lane takes one only in its "Mulai scan" window."""
+        if await self._waits_for_scan():
+            self._dropped("manual", epc, "tag %s on a manual lane, no scan: not counted", epc)
+            return
         if self.machine.state is State.IDLE and (
             busy := [o.lane.id for o in self.portal if o.machine.state is not State.IDLE]
         ):
@@ -584,6 +594,69 @@ class LaneController:
 
         await self.act(lambda m, now: m.retry_face(now), check, again=RETRY_FACE)
 
+    async def load_mode(self) -> None:
+        """The lane's gate mode as the Gate page last saved it (lane_modes; none: AUTO)."""
+        async with self.sessions() as s:
+            mode = await repo.lane_mode(s, self.lane.id)
+        async with self._lock:
+            if not self._mode_loaded:  # a set_mode meanwhile is newer than this read
+                self.mode, self._mode_loaded = cast(Mode, mode), True
+            self._show()
+
+    async def set_mode(self, mode: Mode, staff_id: uuid.UUID | None = None) -> None:
+        """The Gate page's Otomatis / Manual switch, kept over a restart. A pass in hand goes on
+        as it is: the mode decides only what starts the next one."""
+        async with self._lock:
+            async with self.sessions() as s, s.begin():
+                await repo.save_lane_mode(s, self.lane.id, mode, staff_id)
+            self.mode, self._mode_loaded, self._scan_until = mode, True, None
+            self._show()
+        log.info("lane %s: mode %s (staff %s)", self.lane.id, mode, staff_id)
+
+    async def start_scan(self) -> None:
+        """ "Mulai scan" on a MANUAL lane: for SCAN_WINDOW the next tag (or the loop) starts a
+        pass as on AUTO; none by then: the window closes silently, the lane stays idle."""
+
+        def check(m: LaneIn) -> None:
+            if self.mode != "MANUAL":
+                raise Refused(409, "NOT_MANUAL")
+            _in(State.IDLE, "LANE_BUSY")(m)
+            if any(o.machine.state is not State.IDLE for o in self.portal):
+                raise Refused(409, "SCAN_PORTAL_BUSY")  # its tag would be dropped anyway (rfid)
+            self._no_new_pass(m)
+
+        if not self._mode_loaded:
+            await self.load_mode()
+        async with self._lock:
+            check(self.machine)
+            self._scan_until = self.clock.now() + SCAN_WINDOW
+            self._show()
+
+    async def cancel_scan(self) -> None:
+        """The gate keeper closes the "Mulai scan" window before its tag came."""
+        async with self._lock:
+            self._scan_until = None
+            self._show()
+
+    def _scan_left(self) -> int | None:
+        """The open window's whole seconds left (rounded up); None once closed or run out."""
+        if self._scan_until is not None and self.machine.state is State.IDLE:
+            left = (self._scan_until - self.clock.now()).total_seconds()
+            if left > 0:
+                return math.ceil(left)
+        self._scan_until = None
+        return None
+
+    async def _waits_for_scan(self) -> bool:
+        """A MANUAL lane, idle, with no "Mulai scan" window open: a tag or the loop starts nothing.
+        The mode not read yet (a tag right after a restart): read it first, so a MANUAL lane never
+        takes one as AUTO; unreadable: the error drops the event (fails closed)."""
+        if not self._mode_loaded:
+            await self.load_mode()
+        return (
+            self.mode == "MANUAL" and self.machine.state is State.IDLE and self._scan_left() is None
+        )
+
     async def exit_qty(self, qty: float | None, staff_id: uuid.UUID | None = None) -> None:
         """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg
         received (None: the SPA's, OQ #14), for the Good Issue / Good Received."""
@@ -638,6 +711,8 @@ class LaneController:
 
     async def tick(self) -> None:
         """Timeouts that came due; BARRIER_STUCK once if the vehicle stays on the loop too long."""
+        if not self._mode_loaded:  # the first tick after a start, or the DB was away
+            await self.load_mode()
         if self._photo_due is not None and self.clock.now() >= self._photo_due[2]:
             self._take_due_photo()
         await self.act(lambda m, now: [])
@@ -709,6 +784,7 @@ class LaneController:
         """Take what the devices and services publish for this lane, and let its timeouts come
         due, until cancelled."""
         lane = self.lane.id
+        # the gate mode loads on the first tick, tag or loop (_waits_for_scan): subscribe first
         with (
             self.bus.subscribe(lane, RFID) as rfid,
             self.bus.subscribe(lane, LOOP) as loop,
@@ -765,7 +841,8 @@ class LaneController:
             await self.leave()
             return
         self._loop_at = self._loop_at or self.clock.now()
-        if not self.loop_shared:  # the gate's loop: a tag, or the gate keeper, names the lane
+        # shared, the gate's loop: a tag, or the gate keeper, names the lane
+        if not self.loop_shared and not await self._waits_for_scan():
             await self.arrive()
 
     def _dropped(self, reason: str, epc: str, msg: str, *args: object) -> None:
@@ -919,6 +996,7 @@ class LaneController:
             s.add(attempt)
             await s.flush()
             self.attempt_id, self._attempt_vehicle, self._stuck_told = attempt.id, None, False
+            self._scan_until = None  # the window's tag came: the pass goes on as on AUTO
             self._tag_at = self._camera_read = None
             self._tries = []
             await self._take_switches(s)  # a change counts from the next vehicle
@@ -1248,6 +1326,8 @@ class LaneController:
             facility_ready=m.facility_ready,
             checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
             loop_sensor=self.loop_sensor,
+            mode=self.mode,
+            scan_left_s=self._scan_left(),
         )
 
     def _plate_source(self) -> Literal["local", "backup"] | None:

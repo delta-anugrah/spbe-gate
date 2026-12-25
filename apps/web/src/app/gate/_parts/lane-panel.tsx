@@ -13,6 +13,7 @@ import { ExitForm } from "./exit-form";
 import { HoldBox } from "./hold-box";
 import { InsideBox } from "./inside-box";
 import { DoneButton, ResetButton } from "./lane-actions";
+import { ManualBanner, ModeSwitch } from "./lane-mode";
 import type { Run } from "./run";
 import { type Act, ChecklistCard, SopExtras, useAct } from "./sop-card";
 import { SopExit } from "./sop-exit";
@@ -225,6 +226,7 @@ function LaneHead({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
     <div className="panel-head">
       <h2>{t("atGate")}</h2>
       <span className="row-tools">
+        <ModeSwitch lane={lane} laneId={laneId} run={run} />
         <span className={`tag ${open ? "ok" : "warn"}`}>
           {open ? t("barrierOpen") : t("barrierClosed")}
         </span>
@@ -253,6 +255,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
   return (
     <section className={`panel lane-panel ${dirClass(lane.direction)}${idleClass(lane)}`}>
       <LaneHead lane={lane} laneId={laneId} run={run} />
+      <ManualBanner lane={lane} laneId={laneId} run={run} />
       <StepBar lane={lane} apd={apd} />
       <IdChecks lane={lane} />
       <p className={`lane-state${bad ? " bad" : ""}`} role="status">

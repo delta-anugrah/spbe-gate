@@ -19,7 +19,7 @@ export type Document = {
   created_by_name: string | null;
   reason: string | null;
   cloud_checked: boolean; // a gate-made number the cloud confirmed free when it was saved
-  conflict: boolean; // Bentrok: the number is also live at another SPBE
+  conflict: boolean; // Nomor ganda: the number is also live at another SPBE
   edited_by_name: string | null;
   edit_reason: string | null;
   edited_at: string | null;

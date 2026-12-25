@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { AGEN_URL } from "./fake-agent-config.ts";
+import { EMPTY_LANE, fakeGate } from "./fake-lane.ts";
 import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 import { type Account, signIn } from "./session.ts";
@@ -15,54 +16,10 @@ function fill(text: string, values: Record<string, string>): string {
 
 /** An empty lane IN-1: the edge's lanes are played here; the barriers come from e2e/fake-agent.ts. */
 async function idleLane(page: Page): Promise<void> {
-  await page.route(
-    (url) => url.pathname === "/api/v1/lanes",
-    (route) => route.fulfill({ json: [{ id: "IN-1", direction: "IN", purpose: "MIXED" }] }),
-  );
+  await fakeGate(page);
   await page.route(
     (url) => url.pathname.startsWith("/api/v1/lanes/"),
-    (route) =>
-      route.fulfill({
-        json: {
-          lane: "IN-1",
-          direction: "IN",
-          state: "IDLE",
-          since: "2026-12-22T01:00:00Z",
-          flow: null,
-          vehicle: null,
-          rfid_epc: null,
-          plate: null,
-          document: null,
-          crew: null,
-          face: null,
-          hold: null,
-          can_allow: false,
-          flags: [],
-          barrier: "closed",
-          visit_id: null,
-          doc_check: false,
-          cargo_check: false,
-          exit_check: false,
-          kir_check: false,
-          exit_plate_check: true,
-          tag_check: true,
-          sop: false,
-          manager_hold: false,
-          facility_ready: true,
-          checklist: [],
-        },
-      }),
-  );
-  await page.route(
-    (url) =>
-      [
-        "/api/v1/face/cameras",
-        "/api/v1/crews",
-        "/api/v1/rfid/readers",
-        "/api/v1/anpr/cameras",
-        "/api/v1/anpr/sources",
-      ].includes(url.pathname),
-    (route) => route.fulfill({ json: [] }),
+    (route) => route.fulfill({ json: EMPTY_LANE }),
   );
 }
 

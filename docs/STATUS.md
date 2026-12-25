@@ -10,6 +10,11 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Mode gate Otomatis / Manual per lajur (2026-12-23, migrasi 0037; belum dicoba di tablet):** halaman Gate punya
+  pilihan Otomatis / Manual per lajur (tersimpan di PC, bawaan Otomatis). Manual: tag RFID dan loop di lajur kosong
+  diabaikan sampai gate keeper menekan Mulai scan (jendela 15 detik, hitung mundur, Batal); spanduk merah tetap tampil
+  selama Manual. Lintasan yang sudah jalan tidak terpengaruh; edge restart menutup jendela. Flag lama `ANPR_MISS` tidak
+  ditampilkan lagi di halaman Gate dan Logbook (SPEC-EDGE §4.4, FLOW-GATE).
 - **Reader RFID Electron, sisi edge (2026-12-22, T-104, migrasi 0035; belum dicoba di perangkat):** driver `electron_tcp`
   boleh di `rfid_readers` dengan setelannya (daya, beep, kanal, scan time, jendela kekuatan); tiap bacaan membawa
   kekuatan 0-100 (dari RSSI, atau persen poll untuk Electron), lajur dipilih dari kekuatan; GET /rfid/readers membawa
@@ -75,7 +80,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/v1/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
 - Dropdown kosong tidak buntu: perusahaan dibuat lewat modal "Buat baru" dari form Kendaraan dan Daftar wajah; kendaraan dan perusahaan kosong di Dokumen dan Tag RFID memberi tautan ke halamannya (T-67).
 - Face ID gagal (2026-12-22, T-95): alasan asli tercatat (wajah tidak cocok, dikira foto/layar, tidak ada wajah, waktu habis), tidak lagi selalu "waktu habis"; teks alasan menyebut apa yang harus dilakukan, dan baris "Penyebab: ..." (gelap, silau, buram, terlalu jauh, menoleh, tidak ada wajah) tampil di Gate, detail, kotak HOLD dan tab Uji. Edge menulis satu baris log `face check` per cek (tanpa foto atau identitas).
-- Setelah wajah driver cocok (dan 3 detik), kamera wajah diganti kartu "Face ID driver cocok" dengan nama dan kode driver, misal Driver tester [AMT-001].
+- Setelah wajah AMT cocok (dan 3 detik), kamera wajah diganti kartu "Face ID AMT cocok" dengan nama dan kode AMT, misal Driver tester [AMT-001].
+- Semua teks layar menyebut awak "AMT" (Abel 2026-12-23): peran DRIVER tampil "AMT", di pilihan peran "AMT (skid tank)" dan "AMT (truk agen)"; kode peran `DRIVER` di data, API dan DB tetap.
   Gambar kamera (`Picture`) menyambung ulang sendiri setelah error dan saat layar tablet kembali aktif.
 - Langkah Identifikasi menulis jumlah bacaan yang masuk, "Identifikasi 1/2" sampai "2/2" (lajur keluar dengan Cek plat di gate keluar mati: "1/1", RFID saja). Begitu SPA/LO diminta,
   kolom nomornya langsung aktif (kursor di sana); jenis SPA/LO seperempat lebar, nomornya tiga perempat.
@@ -118,10 +124,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   semua langsung dibuka tanpa modal, catatan boleh kosong.
 - Tampilan lajur: tab lajur selebar halaman, dengan ikon panah dan nama "Gate masuk" / "Gate keluar" (nomor ditambah, mis. "Gate masuk 2", hanya bila satu arah punya lebih dari satu lajur; kunci pesan gate.laneName), kendaraan selebar halaman, langkah satu baris dengan
   ikon (hijau centang selesai, kuning sedang, merah silang tertahan, abu-abu belum; di layar sempit ikon di atas
-  nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID Driver, Gerbang (checklist APD dan palang);
-  empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID Driver). Lajur keluar: Identifikasi (tag RFID saja bila `exit_plate_check` mati, bawaan),
+  nama). Lajur masuk tiga langkah: Identifikasi (RFID dan plat), Face ID AMT, Gerbang (checklist APD dan palang);
+  empat bila cek dokumen nyala (Dokumen di antara Identifikasi dan Face ID AMT). Lajur keluar: Identifikasi (tag RFID saja bila `exit_plate_check` mati, bawaan),
   Kunjungan ("Cek data masuk"), Cek keluar (hanya bila `exit_check` nyala), Gerbang ("Palang buka").
-  Langkah Face ID Driver hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
+  Langkah Face ID AMT hanya hijau bila wajah cocok dengan awak terdaftar; lolos tanpa awak (mode warn) tetap merah.
   Langkah Dokumen juga tetap merah bila lolos dengan nomor SPA/LO yang gagal dicek (diizinkan gate keeper, catatan DOC_*);
   baris Dokumen lalu menampilkan nomor yang diketik plus tag merah alasannya (mis. "Dokumen ini sudah dipakai"), tanpa ditautkan ke kunjungan.
   Nomor SPA/LO boleh dikosongkan (Abel 2026-12-22): tombolnya jadi "Lanjut tanpa dokumen", lajur lanjut tanpa suara dan tanpa
@@ -130,7 +136,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Halaman Petugas tidak menampilkan akun Developer kecuali ke Developer sendiri (Abel 2026-12-23).
   Hasil Face ID (kotak merah atau hijau) tampil di bawah kamera wajah, tidak lagi menutupi gambar dan tombol Nyalakan kamera (Abel 2026-12-23).
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
-  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah driver" ke Face ID tab Daftar (/?tab=daftar; hanya bagi peran yang boleh
+  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah AMT" ke Face ID tab Daftar (/?tab=daftar; hanya bagi peran yang boleh
   membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE
   dan lajur, berbingkai hijau saat wajah cocok dan merah saat tidak; tombol kamera kecil di pojok kanan atas, ikon
   kamera dicoret saat mati. Panel kendaraan setinggi layar, panel simulasi di bawahnya. Saat lajur dimuat tampil logo PERTA PAS berdenyut (seperti bpt). Baris Dokumen hanya tampil bila cek dokumen nyala. Kotak wajah tanpa angka skor: kuning
@@ -266,7 +272,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Aplikasi dibuka dan masuk langsung ke **Gate** (/mulai: Gate, atau Gate demo selama saklar Gate alat asli mati; Face ID bila role tanpa gate; 2026-12-16).
 - Satu menu **Face ID** (`/`) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, /?tab=daftar;
   /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Uji.
-- **Uji Face ID** (tab Uji, dulu Absen): untuk menguji pengenalan wajah driver. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
+- **Uji Face ID** (tab Uji, dulu Absen): untuk menguji pengenalan wajah AMT. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
 - Kamera wajah (Uji Face ID, Gate, Gate (alat asli)): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
