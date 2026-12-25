@@ -17,7 +17,8 @@ from spbe_edge.clock import FakeClock
 from spbe_edge.config import CameraConfig, load_config
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CameraRegistry
-from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, LaneSnapshot, LaneVehicle
+from spbe_edge.evidence import try_path
+from spbe_edge.topics import ANPR, ANPR_PENDING, ANPR_TRY, STATE, LaneSnapshot, LaneVehicle
 from spbe_edge.vision.anpr import service as service_mod
 from spbe_edge.vision.anpr.area import ReadArea
 from spbe_edge.vision.anpr.base import PlateBox
@@ -128,7 +129,7 @@ async def test_a_plate_not_in_view_yet_is_read_again_until_it_shows_then_publish
     assert reads.empty()
 
 
-async def test_no_plate_is_published_once_the_pass_stops_identifying(
+async def test_no_plate_is_read_once_the_pass_is_at_the_face_check(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
@@ -140,14 +141,18 @@ async def test_no_plate_is_published_once_the_pass_stops_identifying(
         bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
         await asyncio.sleep(0.1)
         bus.publish("IN-1", STATE, lane("DOC_CHECK", attempt))  # decided on the tag alone
+        reading = detector.calls
+        await asyncio.sleep(0.1)
+        went_on = detector.calls > reading  # for the Developer's record beside the tag
+        bus.publish("IN-1", STATE, lane("FACE_CHECK", attempt))  # which needs the CPU
         await asyncio.sleep(0.05)
         stopped_at = detector.calls
         detector.found = True  # too late for that pass
         await asyncio.sleep(0.2)
         task.cancel()
 
-    assert reads.empty()
-    assert detector.calls == stopped_at  # the reading stopped with the pass
+    assert reads.empty() and went_on
+    assert detector.calls == stopped_at  # the reading stopped at the face check
 
 
 async def test_each_lanes_plate_camera_opens_at_startup_once_the_page_rows_are_in() -> None:
@@ -400,7 +405,7 @@ async def test_claude_s_read_is_cancelled_when_the_pass_moves_on(
         await asyncio.sleep(0.05)
         bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
         await asyncio.sleep(0.1)
-        bus.publish("IN-1", STATE, lane("DOC_CHECK", attempt))  # decided on the tag alone
+        bus.publish("IN-1", STATE, lane("FACE_CHECK", attempt))  # decided on the tag alone
         await asyncio.sleep(0.1)
         task.cancel()
 
@@ -596,3 +601,22 @@ async def test_the_local_read_takes_a_kept_frame_too() -> None:
     kept = [np.full((120, 160, 3), i, np.uint8) for i in (1, 2)]
     got = await service.read_once(CFG.lanes[0], uuid.uuid4(), kept)
     assert got is not None and got[0] == "B 9123 KXA"  # not the truck before
+
+
+async def test_every_picture_tried_is_told_with_what_was_read_and_kept(tmp_path: Path) -> None:
+    bus, attempt = Bus(), uuid.uuid4()
+    evidence = CFG.evidence.model_copy(update={"dir": str(tmp_path)})
+    cfg = CFG.model_copy(update={"evidence": evidence})
+    camera = ListSource([np.full((120, 160, 3), i, np.uint8) for i in range(5)])
+    ocr = FakeOcr([("PERTAMINA", 0.95), ("PERTAMINA", 0.95), ("B 9123 KXA", 0.95)])
+    service = AnprService(
+        cfg, FakeDetector([BOX]), ocr, CameraRegistry(lambda _cfg: camera), bus, FakeClock(T0)
+    )
+    with bus.subscribe("IN-1", ANPR_TRY) as told:
+        got = await service.read_once(CFG.lanes[0], attempt)
+    tries = [told.get_nowait() for _ in range(told.qsize())]
+
+    assert got is not None and tries[-1].plate == "B 9123 KXA"
+    assert tries[0].n == 1 and "PERTAMINA" in tries[0].text
+    await asyncio.get_running_loop().shutdown_default_executor()  # the pictures are written there
+    assert all(try_path(tmp_path, attempt, t.n).is_file() for t in tries)

@@ -1,4 +1,4 @@
-"""A lane's gate mode (migration 0036): on MANUAL an idle lane takes a tag or the loop only in the
+"""A lane's gate mode (migration 0037): on MANUAL an idle lane takes a tag or the loop only in the
 window the gate keeper's "Mulai scan" opens; a pass in hand is never touched; the mode is kept on
 the PC (orchestrator/controller.py, api/lanes.py)."""
 

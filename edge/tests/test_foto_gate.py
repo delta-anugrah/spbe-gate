@@ -277,6 +277,7 @@ async def test_gate_out_takes_its_own_photo(lambat: tuple[Gate, asyncio.Event]) 
     await record(gate, qc)
     await gate.post("recheck", lane="OUT-1")
     passing = await gate.post("exit-qty", {"qty": 560}, lane="OUT-1")
+    await gate.post("leave", lane="OUT-1")  # no loop here: the photo waits no longer
     photos = await _until_rows(gate, 2)
 
     assert passing["state"] == "PASSING"

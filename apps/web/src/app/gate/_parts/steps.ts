@@ -106,6 +106,10 @@ export const identifying = (lane: Pick<Lane, "state" | "hold">): boolean =>
   lane.state === "IDENTIFYING" ||
   (lane.state === "HOLD" && IDENTITY_HOLDS.includes(lane.hold ?? ""));
 
+/** The plate camera shows live by itself: the gate keeper must look at the truck (held on who it is). Otherwise a button opens it. */
+export const cameraNeeded = (lane: Pick<Lane, "state" | "hold">): boolean =>
+  lane.state === "HOLD" && lane.hold !== "VEHICLE_BLOCKED" && identifying(lane);
+
 /** The lane waits for the SPA/LO number: at DOC_CHECK, or held on a document code (typed again), as the edge's awaiting_number(). */
 export const awaitingNumber = (lane: Pick<Lane, "state" | "hold" | "doc_check">): boolean =>
   lane.doc_check &&

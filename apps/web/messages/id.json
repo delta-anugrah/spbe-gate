@@ -168,7 +168,8 @@
       "anpr": "Kamera ANPR",
       "barrier": "Palang",
       "loop": "Loop",
-      "recording": "Rekaman"
+      "recording": "Rekaman",
+      "plateChecks": "Cek Kamera Plat"
     }
   },
   "barriers": {
@@ -533,7 +534,7 @@
     },
     "plate_from_rfid": {
       "label": "Plat dari RFID (tag yang menentukan)",
-      "hint": "Di gate masuk, tag RFID yang terdaftar menentukan kendaraan (sekitar 2,5 detik) dan semua data kunjungan diambil dari tag. Beberapa truk terbaca sekaligus: plat atau gate keeper yang memilih. Selain itu hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain tidak ketahuan."
+      "hint": "Di gate masuk, tag RFID yang terdaftar menentukan kendaraan (sekitar 2,5 detik) dan semua data kunjungan diambil dari tag. Beberapa truk terbaca sekaligus: plat atau gate keeper yang memilih. Selain itu hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain hanya terlihat di Perangkat, tab Cek Kamera Plat."
     },
     "tablet_register": {
       "label": "Daftar dari tablet",
@@ -1480,6 +1481,8 @@
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek di BPT Auto: internet tidak tersambung.",
     "platePreview": "Kamera plat",
+    "showCamera": "Lihat kamera",
+    "hideCamera": "Tutup kamera",
     "plateEmpty": "Belum ada gambar plat",
     "faceCamera": "Kamera wajah",
     "rescanFace": "Scan ulang Face ID",
@@ -2038,6 +2041,46 @@
       "unreadable": "Tidak terbaca",
       "none": "Tanpa loop (pakai tombol tablet)",
       "waiting": "Menunggu baca"
+    }
+  },
+  "plateChecks": {
+    "subtitle": "Hasil baca kamera plat dibanding plat pemilik tag RFID, per truk. Hanya untuk Developer: tidak tampil di Logbook atau layar gate. Tidak terbaca juga berarti truk selesai diproses sebelum kamera sempat membaca.",
+    "summary": "Cocok {same} dari {read} yang terbaca kamera. Beda {different}, tidak terbaca {missed}.",
+    "listTitle": "Hasil kamera per truk",
+    "count": "{count} truk",
+    "empty": "Belum ada truk pada tanggal ini.",
+    "day": "Tanggal",
+    "reload": "Muat ulang",
+    "photo": "Lihat foto",
+    "backup": "Claude",
+    "col": {
+      "time": "Waktu",
+      "lane": "Lajur",
+      "tag": "Plat dari RFID",
+      "camera": "Dibaca kamera",
+      "result": "Hasil",
+      "photo": "Foto"
+    },
+    "result": {
+      "same": "Cocok",
+      "different": "Beda",
+      "missed": "Tidak terbaca",
+      "unknown": "Tidak ada tag"
+    },
+    "triesTitle": "Percobaan baca plat",
+    "triesSubtitle": "Setiap gambar yang dicoba dibaca untuk tiap truk, beserta hasilnya. Teks mentah adalah tulisan yang dilihat model sebelum dicek sebagai plat. Gambar sebelum tag bisa berisi truk sebelumnya, jadi tidak ikut dihitung di ringkasan. Foto disimpan 14 hari.",
+    "trySummary": "{by}: cocok {same}, beda {different}, tidak terbaca {missed}.",
+    "triesCount": "{count} percobaan",
+    "triesEmpty": "Belum ada percobaan pada tanggal ini.",
+    "kept": "sebelum tag",
+    "by": { "local": "Model di PC", "claude": "Claude" },
+    "tryCol": {
+      "time": "Waktu",
+      "lane": "Lajur",
+      "by": "Dibaca oleh",
+      "plate": "Plat terbaca",
+      "text": "Teks mentah",
+      "result": "Hasil"
     }
   },
   "recording": {

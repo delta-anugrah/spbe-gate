@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   apdTickSent,
   awaitingNumber,
+  cameraNeeded,
   DOC_HOLDS,
   dirClass,
   faceResult,
@@ -47,6 +48,16 @@ describe("holdHint", () => {
       holdHint({ face: { reason: "TIMEOUT", score: 0, live: 0 }, crew: null }, "FACE_TIMEOUT"),
     ).toBeNull();
     expect(holdHint({ face: null, crew: null }, "NO_ENROLLED_CREW")).toBeNull();
+  });
+});
+
+describe("cameraNeeded", () => {
+  it("shows the plate camera by itself only while held on who the truck is", () => {
+    expect(cameraNeeded({ state: "HOLD", hold: "TAG_CHOICE" })).toBe(true);
+    expect(cameraNeeded({ state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(false);
+    expect(cameraNeeded({ state: "HOLD", hold: "FACE_TIMEOUT" })).toBe(false);
+    expect(cameraNeeded({ state: "IDENTIFYING", hold: null })).toBe(false);
+    expect(cameraNeeded({ state: "CHECKLIST", hold: null })).toBe(false);
   });
 });
 

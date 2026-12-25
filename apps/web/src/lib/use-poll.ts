@@ -2,7 +2,9 @@
 
 import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
 
-/** `load` now and every `everyMs` while mounted (null: paused) and the page is visible (a hidden tab asks nothing; back in view it asks at once): the latest answer (null before it and after a failure, unless `keep`), a setter for one that came another way, and whether the last poll failed. */
+import { oneAtATime } from "./one-at-a-time";
+
+/** `load` now and every `everyMs` while mounted (null: paused) and the page is visible (a hidden tab asks nothing; back in view it asks at once; never a second question while the last is unanswered, which on a slow line filled the browser's connections and held a menu click for 10 s, Abel 2026-12-24): the latest answer (null before it and after a failure, unless `keep`), a setter for one that came another way, and whether the last poll failed. */
 export function usePoll<T>(
   load: (() => Promise<T>) | null,
   everyMs: number,
@@ -13,9 +15,10 @@ export function usePoll<T>(
   useEffect(() => {
     if (!load) return;
     let active = true;
+    const ask = oneAtATime(load);
     const poll = (): void => {
       if (document.hidden) return;
-      void load().then(
+      void ask()?.then(
         (value) => {
           if (!active) return;
           setData(value);

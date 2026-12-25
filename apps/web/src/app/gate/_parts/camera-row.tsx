@@ -13,7 +13,7 @@ import { laneRetry } from "@/lib/lane-retry";
 
 import { FaceResult, FaceVerdict } from "./face-verdict";
 import type { Run } from "./run";
-import { faceResult, unreadTagPlate } from "./steps";
+import { cameraNeeded, faceResult, unreadTagPlate } from "./steps";
 
 /** The Gate page's face camera and its switches (gate-view's useFaceCamera). */
 export type FaceControl = {
@@ -55,10 +55,20 @@ export function GateFace({
 // the lane's plate camera, not analysed: the Gate page's small preview
 const lanePlatePreviewUrl = (lane: string) => `${API}/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
 
-/** The lane's plate camera, small, so the gate keeper sees the truck the plate is read from (Abel 2026-12-16); "Baca plat lagi" while the plate is missing or the vehicle not known (Abel 2026-12-17), not while the tag's plate stands in (Abel 2026-12-22). */
+/** "Lihat kamera" / "Tutup kamera": the choice counts for this pass only. */
+function useLive(lane: Lane) {
+  const [opened, setOpened] = useState<string | null>(null);
+  const pass = lane.attempt_id ?? "idle";
+  const needed = cameraNeeded(lane);
+  const live = needed || opened === pass;
+  return { live, needed, toggle: () => setOpened(live ? null : pass) };
+}
+
+/** The lane's plate camera, small, live only while the gate keeper must look at the truck or asked to (Abel 2026-12-25: not needed once the plate is known, and it held the line); "Baca plat lagi" while the plate is missing or the vehicle not known (Abel 2026-12-17), not while the tag's plate stands in (Abel 2026-12-22). */
 function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
   const [reading, setReading] = useState(false);
+  const { live, needed, toggle } = useLive(lane);
   async function reread() {
     setReading(true);
     await run(() => laneRetry.plate(laneId)); // the edge reads for up to identify_s
@@ -67,11 +77,20 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
   return (
     <figure className="plate-preview">
       {/* the stream covers the empty text once a frame comes; alt "" so a dead stream shows no broken-image icon (the figcaption names it) */}
-      <div className="plate-frame">
-        <span>{t("plateEmpty")}</span>
-        <Picture src={lanePlatePreviewUrl(laneId)} alt="" />
-      </div>
-      <figcaption>{t("platePreview")}</figcaption>
+      {live && (
+        <>
+          <div className="plate-frame">
+            <span>{t("plateEmpty")}</span>
+            <Picture src={lanePlatePreviewUrl(laneId)} alt="" />
+          </div>
+          <figcaption>{t("platePreview")}</figcaption>
+        </>
+      )}
+      {!needed && (
+        <button type="button" aria-expanded={live} onClick={toggle}>
+          {t(live ? "hideCamera" : "showCamera")}
+        </button>
+      )}
       {lane.plate_reading && (
         <p className="plate-reading" role="status">
           {t("plateReading")}
@@ -108,7 +127,7 @@ function PassPhotos({ lane, laneId }: { lane: Lane; laneId: string }) {
   if (attempt === null) return null;
   return (
     <>
-      {lane.plate !== null && lane.plate_source !== "RFID" && (
+      {lane.plate !== null && lane.vehicle !== null && (
         <EvidencePhoto src={lanePhotoUrl(laneId, attempt, "plate")} caption={t("photoPlate")} />
       )}
       {lane.crew !== null && (
