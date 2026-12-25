@@ -36,21 +36,24 @@ Newest first. Every entry follows this format:
 - New page Belajar: five missions on the real screens (the screen itself, truck in, truck out, a held truck, Daftar Baru), one lit part and one card per step; Keluar latihan at any time, repeatable from the menu.
 - The practice answers itself in the browser; nothing it does reaches the lanes, the barrier or the database. A real truck closes it and opens the gate.
 - A Gate Keeper's first sign-in on a tablet opens it once.
+- The words follow the screens' own (AMT, Riwayat Kendaraan, BPT Auto), and the first mission explains the new Otomatis / Manual switch.
 - With the on-screen keyboard up, or with little room, the card shrinks to a low strip so the field stays readable.
 - Docs: STATUS.md, DEVELOPMENT.md, TODO.md (T-62), CLAUDE.md (e2e list).
 
 **2. Tests**
 
-| Check                                                                        | Result                                                                                                                                                                                                                                                  |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make test`                                                                  | 633 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind, known on this Mac                                                                                                                                                                       |
-| `playwright test` (E2E_DB=1, all specs, empty database)                      | 68 pass, 1 fail: `swipe.spec.ts:40`, flaky under load on `dev` too; 30 of 30 on an idle machine                                                                                                                                                         |
-| every mission played frame by frame at 533x837 and 893x477                   | pass: no jump of the light or the card, the card covers a lit part only at the tall face camera in portrait (20 px of its lower edge), only `GET /api/v1/lanes*` left the browser; also dark, reduced motion, 1440x900, a slowed CPU and bursts of taps |
-| Android 15 emulator, 800x1340 at 240 dpi, real Chrome and on-screen keyboard | pass: all five missions played by real taps, upright and on its side; every typed field and the card's buttons stay in sight, no jump                                                                                                                   |
-| Tab A11 itself                                                               | not tested: no tablet here                                                                                                                                                                                                                              |
+| Check                                                                                          | Result                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `vitest run` (after merging `dev`)                                                             | 655 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind, known on this Mac                                                        |
+| `playwright test e2e/belajar.spec.ts` (E2E_DB=1)                                               | 8 pass: four missions to their end, and Daftar baru with a keyboard up at the Tab A11's two sizes (field and card both in sight)         |
+| `playwright test` (E2E_DB=1, the other 15 specs)                                               | all pass but `swipe.spec.ts:40`, which fails now and then: 3 of 16 runs here, 6 of 32 on plain `dev`                                     |
+| every mission played frame by frame at 533x837 and 893x477, before the merge                   | pass: no jump of the light or the card, only `GET /api/v1/lanes*` left the browser; also dark, reduced motion, 1440x900 and a slowed CPU |
+| Android 15 emulator, 800x1340 at 240 dpi, real Chrome and on-screen keyboard, before the merge | pass: all five missions played by real taps; upright was not played again after the last fix (a press step now puts the keyboard away)   |
+| Tab A11 itself                                                                                 | not tested: no tablet here                                                                                                               |
 
 **3. Needed from you**
 
+- [ ] Check the words of the lessons (`learn.*` in `apps/web/messages/id.json`).
 - [ ] Play one mission on the Tab A11 and say whether it is smooth.
 
 **4. Next**

@@ -61,6 +61,8 @@ function idleLane(id: LaneId, switches: Switches): Lane {
     inside: null,
     plate_reread: false,
     face_rescan: false,
+    mode: "AUTO",
+    scan_left_s: null,
   };
 }
 

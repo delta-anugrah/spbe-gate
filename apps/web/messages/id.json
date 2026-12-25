@@ -2173,7 +2173,7 @@
       "in": {
         "title": "Truk masuk",
         "about": "Layani satu truk dari datang sampai palang terbuka.",
-        "done": "Urutannya: <b>truk dikenali, dokumen, wajah sopir, APD, buka palang</b>. Ikuti layarnya, urutannya selalu sama."
+        "done": "Urutannya: <b>truk dikenali, dokumen, wajah AMT, APD, buka palang</b>. Ikuti layarnya, urutannya selalu sama."
       },
       "out": {
         "title": "Truk keluar",
@@ -2183,12 +2183,12 @@
       "held": {
         "title": "Truk tertahan",
         "about": "Apa yang dilakukan kalau wajah, tag, atau truk tidak cocok.",
-        "done": "Ingat: <b>baca tulisan merahnya, cek sendiri ke truk, baru putuskan</b>. Alasan Anda selalu tersimpan di logbook."
+        "done": "Ingat: <b>baca tulisan merahnya, cek sendiri ke truk, baru putuskan</b>. Alasan Anda selalu tersimpan di Riwayat Kendaraan."
       },
       "register": {
         "title": "Daftar baru",
-        "about": "Daftarkan agen, truk, tag RFID, dan wajah driver.",
-        "done": "Agen, truk, tag RFID, dan driver sudah terdaftar dalam satu alur. Truk ini siap dikenali di gate."
+        "about": "Daftarkan agen, truk, tag RFID, dan wajah AMT.",
+        "done": "Agen, truk, tag RFID, dan AMT sudah terdaftar dalam satu alur. Truk ini siap dikenali di gate."
       }
     },
     "samples": {
@@ -2207,9 +2207,9 @@
       "logbook": "Catatan semua truk yang pernah lewat, lengkap dengan jam dan fotonya.",
       "tank": "Gambar isi truk tangki (skid tank) menurut jumlah liternya.",
       "truck": "Gambar muatan truk agen menurut jumlah tabungnya.",
-      "faceId": "Coba kamera wajah, atau daftarkan wajah driver.",
+      "faceId": "Daftarkan wajah AMT, atau coba kamera wajah.",
       "plate": "Coba kamera plat: apakah plat nomor terbaca dengan benar.",
-      "register": "Daftarkan agen, truk, tag RFID, dan driver baru dalam satu alur.",
+      "register": "Daftarkan agen, truk, tag RFID, dan AMT baru dalam satu alur.",
       "companies": "Daftar perusahaan: agen dan transportir.",
       "vehicles": "Daftar truk, plat nomornya, dan tag RFID yang terpasang.",
       "rfid": "Pasang tag RFID baru ke truk yang sudah terdaftar.",
@@ -2254,6 +2254,10 @@
           "title": "Keadaan palang",
           "body": "Lihat di sini apakah palang sedang <b>tertutup</b> atau <b>terbuka</b>."
         },
+        "mode": {
+          "title": "Otomatis atau Manual",
+          "body": "Biarkan di <b>Otomatis</b>: truk dibaca sendiri. Kalau dipindah ke <b>Manual</b>, truk baru dibaca setelah Anda menekan <b>{start}</b>."
+        },
         "emergency": {
           "title": "Palang Darurat",
           "body": "<b>Hanya untuk keadaan darurat.</b> Palang naik saat itu juga dan tetap naik sampai Anda menekan <b>{lower}</b> atau <b>{end}</b>."
@@ -2270,15 +2274,15 @@
         },
         "document": {
           "title": "Cocokkan surat",
-          "body": "Lihat nomor di surat yang dibawa sopir. Kalau nomornya ada di sini, tekan <b>{use}</b>. Kalau tidak ada, ketik nomornya lalu tekan {check}. Tanpa surat, tekan {skip}."
+          "body": "Lihat nomor di surat yang dibawa AMT. Kalau nomornya ada di sini, tekan <b>{use}</b>. Kalau tidak ada, ketik nomornya lalu tekan {check}. Tanpa surat, tekan {skip}."
         },
         "face": {
-          "title": "Cek wajah sopir",
-          "body": "Minta sopir <b>menghadap ke kamera</b>, wajahnya jangan tertutup. Tunggu sampai hijau, artinya cocok."
+          "title": "Cek wajah AMT",
+          "body": "Minta AMT <b>menghadap ke kamera</b>, wajahnya jangan tertutup. Tunggu sampai hijau, artinya cocok."
         },
         "ppe": {
           "title": "Cek APD",
-          "body": "Lihat sendiri apakah awak truk sudah memakai <b>alat pelindung diri</b> dengan benar. Kalau sudah, centang kotak ini."
+          "body": "Lihat sendiri apakah AMT sudah memakai <b>alat pelindung diri</b> dengan benar. Kalau sudah, centang kotak ini."
         },
         "cargo": {
           "title": "Cek muatan",
@@ -2300,7 +2304,7 @@
         },
         "read": {
           "title": "Truk mau keluar",
-          "body": "Sistem mengenali truknya lagi. Sopir <b>tidak perlu scan wajah</b>. Tunggu sampai hijau."
+          "body": "Sistem mengenali truknya lagi. AMT <b>tidak perlu scan wajah</b>. Tunggu sampai hijau."
         },
         "visit": {
           "title": "Mencari catatan masuk",
@@ -2330,7 +2334,7 @@
         },
         "rescan": {
           "title": "Scan sekali lagi",
-          "body": "Minta sopir menghadap ke kamera, lalu tekan <b>{rescan}</b>."
+          "body": "Minta AMT menghadap ke kamera, lalu tekan <b>{rescan}</b>."
         },
         "matched": {
           "title": "Tunggu hasilnya",
@@ -2346,7 +2350,7 @@
         },
         "reason": {
           "title": "Tulis alasannya",
-          "body": "Alasan <b>wajib diisi</b> dan tersimpan di logbook atas nama Anda."
+          "body": "Alasan <b>wajib diisi</b> dan tersimpan di Riwayat Kendaraan atas nama Anda."
         },
         "send": {
           "title": "Kirim keputusan",
@@ -2380,7 +2384,7 @@
       "register": {
         "plan": {
           "title": "Lima langkah pendaftaran",
-          "body": "Urutannya: <b>agen, kendaraan, driver, surat, ringkasan</b>. Kita daftarkan satu truk baru sampai selesai."
+          "body": "Urutannya: <b>agen, kendaraan, AMT, surat, ringkasan</b>. Kita daftarkan satu truk baru sampai selesai."
         },
         "addCompany": {
           "title": "Tambah agen",
@@ -2423,31 +2427,31 @@
           "body": "Tekan <b>{save}</b>. Sekarang gate bisa mengenali truk ini."
         },
         "toDriver": {
-          "title": "Lanjut ke driver",
+          "title": "Lanjut ke AMT",
           "body": "Tekan <b>{next}</b>."
         },
         "addDriver": {
-          "title": "Tambah driver",
+          "title": "Tambah AMT",
           "body": "Tekan <b>{add}</b>."
         },
         "consent": {
-          "title": "Minta persetujuan driver",
-          "body": "Tanya dulu: bolehkah wajahnya disimpan? Kalau <b>driver setuju</b>, centang kotak ini."
+          "title": "Minta persetujuan AMT",
+          "body": "Tanya dulu: bolehkah wajahnya disimpan? Kalau <b>AMT setuju</b>, centang kotak ini."
         },
         "takeFace": {
           "title": "Ambil wajah",
-          "body": "Minta driver duduk menghadap kamera, lalu tekan <b>{take}</b>."
+          "body": "Minta AMT duduk menghadap kamera, lalu tekan <b>{take}</b>."
         },
         "face": {
           "title": "Ikuti petunjuk di layar",
-          "body": "Driver <b>menatap kamera</b>, lalu <b>menoleh pelan</b> sesuai tanda panah. Tunggu sampai lingkarannya penuh."
+          "body": "AMT <b>menatap kamera</b>, lalu <b>menoleh pelan</b> sesuai tanda panah. Tunggu sampai lingkarannya penuh."
         },
         "driverName": {
-          "title": "Nama driver",
-          "body": "Ketik nama driver <b>sesuai KTP atau SIM</b>."
+          "title": "Nama AMT",
+          "body": "Ketik nama AMT <b>sesuai KTP atau SIM</b>."
         },
         "saveDriver": {
-          "title": "Simpan driver",
+          "title": "Simpan AMT",
           "body": "Tekan <b>{save}</b>."
         },
         "toDocument": {
@@ -2456,7 +2460,7 @@
         },
         "addDocument": {
           "title": "Tambah surat SPA atau LO",
-          "body": "Biasanya surat datang sendiri dari cloud dan langkah ini boleh dilewati. Untuk latihan, tekan <b>{add}</b>."
+          "body": "Biasanya surat datang sendiri dari BPT Auto dan langkah ini boleh dilewati. Untuk latihan, tekan <b>{add}</b>."
         },
         "number": {
           "title": "Nomor surat",
@@ -2472,11 +2476,11 @@
         },
         "skipDocument": {
           "title": "Lewati surat",
-          "body": "Suratnya datang sendiri dari cloud. Tekan <b>{skip}</b>."
+          "body": "Suratnya datang sendiri dari BPT Auto. Tekan <b>{skip}</b>."
         },
         "summary": {
           "title": "Semua sudah tersimpan",
-          "body": "Periksa lagi datanya di sini. Mulai sekarang truk dan driver ini <b>dikenali di gate</b>."
+          "body": "Periksa lagi datanya di sini. Mulai sekarang truk dan AMT ini <b>dikenali di gate</b>."
         }
       }
     }

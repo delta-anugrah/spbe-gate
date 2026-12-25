@@ -6,8 +6,11 @@ import { type Account, hydrated, signIn } from "./session.ts";
 const L = TEXT.learn;
 const SAVE_DRIVER = L.steps.register.saveDriver.title;
 const TABLET = { width: 533, height: 837 };
-const ON_ITS_SIDE = { width: 894, height: 430 };
-const KEYBOARD = 285; // px it takes from the bottom
+// a Tab A11 in Chrome, and what its keyboard takes from the bottom
+const HELD = [
+  { how: "upright", size: { width: 534, height: 790 }, taken: 360 },
+  { how: "on its side", size: { width: 894, height: 430 }, taken: 285 },
+];
 const SLOW_MS = 1500;
 const MOST_STEPS = 40; // more than any mission has
 // a whole mission is played through; without motion the light and the page move at once
@@ -31,6 +34,10 @@ async function realGate(page: Page) {
         });
       return route.fulfill({ json: { lane, state: gate.busy ? "IDENTIFYING" : "IDLE" } });
     },
+  );
+  // answered at once: a clip still loading as the practice closes is cancelled, which the page guard calls a failure
+  await page.route("**/suara/*.mp3", (route) =>
+    route.fulfill({ contentType: "audio/mpeg", body: "" }),
   );
   page.on("request", (r) => {
     const { pathname } = new URL(r.url());
@@ -70,7 +77,11 @@ async function slowSave(page: Page): Promise<void> {
 }
 
 /** Does what the card says, step by step, until the mission's last card. */
-async function play(page: Page, mission: string): Promise<void> {
+async function play(
+  page: Page,
+  mission: string,
+  typing: (page: Page) => Promise<void> = async () => {},
+): Promise<void> {
   await page.goto(`/belajar/latihan?misi=${mission}`);
   const end = card(page).getByRole("heading", { name: L.end });
   for (let i = 0; i < MOST_STEPS; i++) {
@@ -90,7 +101,10 @@ async function play(page: Page, mission: string): Promise<void> {
         await moved.toHaveCount(0, { timeout: SLOW_MS * 2 });
       }).toPass();
     } else {
-      if (await sample.isVisible()) await sample.click();
+      if (await sample.isVisible()) {
+        await typing(page);
+        await sample.click();
+      }
       await card(page).getByRole("button", { name: L.next, exact: true }).click();
       await moved.toHaveCount(0);
     }
@@ -113,7 +127,7 @@ async function allPages(page: Page): Promise<void> {
   });
 }
 
-for (const mission of ["in", "held", "register"] as const) {
+for (const mission of ["tour", "in", "held", "register"] as const) {
   test(`mission ${mission} plays to its end and asks nothing of the real gate`, async ({
     page,
   }) => {
@@ -136,46 +150,59 @@ for (const mission of ["in", "held", "register"] as const) {
 }
 
 /** Chrome on a tablet: the keyboard takes from the visual viewport alone, which moves to the field; the page keeps its size. */
-async function keyboard(page: Page): Promise<void> {
-  await page.addInitScript((taken) => {
+async function keyboard(page: Page, taken: number): Promise<void> {
+  await page.addInitScript((px) => {
     const typing = () => document.activeElement?.matches("input[type=text]") === true;
-    const height = () => innerHeight - (typing() ? taken : 0);
+    const height = () => innerHeight - (typing() ? px : 0);
     const offsetTop = () => {
       const box = document.activeElement?.getBoundingClientRect();
       if (!box || !typing()) return 0;
-      return Math.min(taken, Math.max(0, box.y + box.height / 2 - height() / 2));
+      return Math.min(px, Math.max(0, box.y + box.height / 2 - height() / 2));
     };
     const seen = { offsetLeft: 0, width: innerWidth };
     Object.defineProperties(seen, { height: { get: height }, offsetTop: { get: offsetTop } });
     Object.defineProperty(window, "visualViewport", { value: seen });
-  }, KEYBOARD);
+  }, taken);
 }
 
-test("the card makes room for the field and the keyboard, the tablet on its side", async ({
-  page,
-}) => {
-  await page.setViewportSize(ON_ITS_SIDE);
-  await realGate(page);
-  await keyboard(page);
-  await developer(page, "/belajar");
-  await allPages(page);
-  await page.goto("/belajar/latihan?misi=register");
-  const step = (id: "addCompany" | "companyName") =>
-    card(page).getByRole("heading", { name: L.steps.register[id].title });
-  await card(page).getByRole("button", { name: L.next, exact: true }).click();
-  await expect(step("addCompany")).toBeVisible();
+/** Types in the lit field: with the keyboard up, the field and the card are both in sight, neither over the other. */
+async function typeInSight(page: Page): Promise<void> {
   await pressLit(page);
-  await expect(step("companyName")).toBeVisible();
-  await pressLit(page);
-  await expect(page.locator(".tour-card.bare")).toBeVisible();
-  await expect(card(page)).toBeVisible();
-  const [words, field] = await Promise.all([
-    card(page).boundingBox(),
-    page.locator("input:focus").boundingBox(),
-  ]);
-  if (!words || !field) throw new Error("no card or no field");
-  expect(words.y >= field.y + field.height || words.y + words.height <= field.y).toBe(true);
-});
+  await expect(page.locator("input:focus")).toBeVisible();
+  await expect(async () => {
+    const [words, field, seen] = await Promise.all([
+      card(page).boundingBox(),
+      page.locator("input:focus").boundingBox(),
+      page.evaluate(() => [visualViewport?.offsetTop ?? 0, visualViewport?.height ?? 0] as const),
+    ]);
+    if (!words || !field) throw new Error("no card or no field");
+    const [top, height] = seen;
+    for (const box of [words, field]) {
+      expect(box.y).toBeGreaterThanOrEqual(top);
+      expect(box.y + box.height).toBeLessThanOrEqual(top + height);
+    }
+    const apart = words.y >= field.y + field.height || words.y + words.height <= field.y;
+    const beside = words.x >= field.x + field.width || words.x + words.width <= field.x;
+    expect(apart || beside).toBe(true);
+  }).toPass({ timeout: SLOW_MS * 2 });
+}
+
+for (const { how, size, taken } of HELD) {
+  test(`the keyboard hides neither the field nor the card, the tablet ${how}`, async ({ page }) => {
+    test.setTimeout(MISSION_MS);
+    await page.setViewportSize(size);
+    await realGate(page);
+    await keyboard(page, taken);
+    await developer(page, "/belajar");
+    await allPages(page);
+    let fields = 0;
+    await play(page, "register", async (at) => {
+      await typeInSight(at);
+      fields += 1;
+    });
+    expect(fields).toBe(4); // company, plate, AMT, paper
+  });
+}
 
 test("a real truck closes the practice and opens the gate", async ({ page }) => {
   const gate = await realGate(page);

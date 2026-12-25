@@ -38,6 +38,7 @@ const tour = (s: Setting): Step[] => [
   { id: "lanes", target: ".choices.lanes" },
   { id: "stages", target: ".lane-panel ol.steps" },
   { id: "barrier", target: BARRIER },
+  { id: "mode", target: ".lane-mode", names: { start: "gate.mode.start" } },
   ...when(s.emergency, {
     id: "emergency",
     target: ".emergency-button",
