@@ -4,7 +4,7 @@ OUT antenna does not take the truck that just went in (orchestrator/controller.p
 
 import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -12,8 +12,13 @@ from test_api_lanes import CFG, SEED_DAY
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
-from spbe_edge.orchestrator.controller import DROP_LOG_EVERY, TAG_REST, LaneController
-from spbe_edge.orchestrator.lane_in import State
+from spbe_edge.orchestrator.controller import (
+    DROP_LOG_EVERY,
+    PHOTO_WAIT,
+    TAG_REST,
+    LaneController,
+)
+from spbe_edge.orchestrator.lane_in import Effect, LaneIn, State
 from spbe_edge.topics import LoopState
 
 OUTSIDE = "E28011700000020A1B2C3D01"  # seeded, no open visit: its direction is IN
@@ -149,3 +154,61 @@ async def test_out_takes_a_truck_never_seen_coming_in_only_once_started_by_hand(
 
     assert alone is State.IDLE
     assert (lane_out.machine.state, lane_out.machine.hold) == (State.HOLD, "NO_OPEN_VISIT")
+
+
+# --- the CCTV photo at gate-out waits for the truck (Abel 2026-12-25: it showed an empty gate)
+
+
+def leaving(lane_out: LaneController) -> tuple[list[tuple[uuid.UUID, str]], uuid.UUID]:
+    """Lane OUT just told its barrier to open: the photo asked for, as `_close` does."""
+    taken: list[tuple[uuid.UUID, str]] = []
+    lane_out.photo = lambda visit, jenis: taken.append((visit, jenis))
+    return taken, uuid.uuid4()
+
+
+async def open_out(lane_out: LaneController, visit: uuid.UUID) -> None:
+    def event(m: LaneIn, now: datetime) -> list[Effect]:
+        m.state, m.since = State.PASSING, now
+        lane_out._photos.append((visit, "keluar"))
+        return []
+
+    await lane_out.act(event)
+
+
+async def test_the_gate_out_photo_is_taken_once_the_truck_is_on_the_loop(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    _, lane_out, clock = gate(db)
+    taken, visit = leaving(lane_out)
+    await open_out(lane_out, visit)
+    at_open = list(taken)
+    await clock.advance(2)
+    await lane_out._loop(LoopState(ts=clock.now(), state="occupied"))
+    await lane_out._loop(LoopState(ts=clock.now(), state="occupied"))
+
+    assert at_open == [] and taken == [(visit, "keluar")]  # one photo, not one per loop read
+
+
+async def test_the_gate_out_photo_is_at_once_with_the_truck_already_on_the_loop(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    _, lane_out, clock = gate(db)
+    taken, visit = leaving(lane_out)
+    await lane_out._loop(LoopState(ts=clock.now(), state="occupied"))
+    await open_out(lane_out, visit)
+
+    assert taken == [(visit, "keluar")]
+
+
+async def test_a_silent_loop_still_gives_a_gate_out_photo(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    _, lane_out, clock = gate(db)
+    taken, visit = leaving(lane_out)
+    await open_out(lane_out, visit)
+    await lane_out.tick()
+    early = list(taken)
+    await clock.advance(PHOTO_WAIT.total_seconds())
+    await lane_out.tick()
+
+    assert early == [] and taken == [(visit, "keluar")]

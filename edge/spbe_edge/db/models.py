@@ -244,7 +244,7 @@ GATE_SWITCHES = (
 # SOP-OPS-002 gate flow (migration 0016), all off until a Developer switches them on
 SOP_SWITCHES = ("manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud")
 FACILITY_READY = "facility_ready"  # the Manager's facility switch: a gate_settings row, not a check
-# lane IN on the tag alone shows the tag's plate (migration 0028); off by default, not in full_flow
+# lane IN goes by the tag, the camera ignored (migration 0028); on since 0036, not in full_flow
 PLATE_FROM_RFID = "plate_from_rfid"
 # the cloud's "Daftar dari tablet" for this SPBE, stored by the master inbox (0028): read-only here
 TABLET_REGISTER = "tablet_register"

@@ -1,11 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { useSyncExternalStore } from "react";
 
 import type { Me } from "@/lib/api";
 
+import { LEAVE } from "./viewer";
 import { type Group, GROUPS, mayOpen, type View, viewOff, VIEWS } from "./views";
 
 // The sidebar's pages in their groups; a group's name folds it shut, remembered on this device.
@@ -38,6 +39,12 @@ function useClosedGroups(): [Set<string>, (group: Group) => void] {
   return [closed, toggle];
 }
 
+/** The pressed link, from the press until its page is there. */
+function Opening() {
+  const { pending } = useLinkStatus();
+  return <span className="nav-opening" data-pending={pending || undefined} aria-hidden="true" />;
+}
+
 interface NavGroupProps {
   group: Group;
   view: View | "account";
@@ -46,6 +53,36 @@ interface NavGroupProps {
   onToggle: () => void;
   onClose: () => void;
   staff: Me;
+}
+
+interface NavLinkProps extends Pick<NavGroupProps, "view" | "folded" | "onClose" | "staff"> {
+  v: (typeof VIEWS)[number];
+}
+
+function NavLink({ v, view, folded, onClose, staff }: NavLinkProps) {
+  const t = useTranslations("shell");
+  return (
+    <Link
+      href={v.href}
+      onClick={onClose}
+      // not on click: a link opened in a new tab leaves this page as it is
+      onNavigate={() => {
+        if (v.id !== view) window.dispatchEvent(new Event(LEAVE));
+      }}
+      aria-current={v.id === view ? "page" : undefined}
+      title={folded ? t(`nav.${v.id}`) : undefined}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {v.icon}
+      </svg>
+      <span className="nav-name">
+        {t(`nav.${v.id}`)}
+        {"demo" in v && <span className="tag nav-off">{t("demo")}</span>}
+        {viewOff(staff, v) && <span className="tag warn nav-off">{t("off")}</span>}
+      </span>
+      <Opening />
+    </Link>
+  );
 }
 
 function NavGroup({ group, view, folded, shut, onToggle, onClose, staff }: NavGroupProps) {
@@ -76,22 +113,7 @@ function NavGroup({ group, view, folded, shut, onToggle, onClose, staff }: NavGr
       </button>
       <div id={id} className="nav-links">
         {views.map((v) => (
-          <Link
-            key={v.id}
-            href={v.href}
-            onClick={onClose}
-            aria-current={v.id === view ? "page" : undefined}
-            title={folded ? t(`nav.${v.id}`) : undefined}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              {v.icon}
-            </svg>
-            <span className="nav-name">
-              {t(`nav.${v.id}`)}
-              {"demo" in v && <span className="tag nav-off">{t("demo")}</span>}
-              {viewOff(staff, v) && <span className="tag warn nav-off">{t("off")}</span>}
-            </span>
-          </Link>
+          <NavLink key={v.id} {...{ v, view, folded, onClose, staff }} />
         ))}
       </div>
     </div>

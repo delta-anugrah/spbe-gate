@@ -112,12 +112,60 @@ def test_a_plate_that_fits_none_of_the_tags_is_held_as_strictly_as_with_one_tag(
     g.rules = replace(g.rules, tag_check=tag_check)
     g.tick(at(7))
 
-    g.plate(at(8), other.plate, other)  # typed by the gate keeper
+    g.plate(at(8), other.plate, other, read=False)  # typed by the gate keeper
 
     assert g.vehicle == other
     assert (g.hold, g.flags) == (
         ("PLATE_RFID_MISMATCH", []) if tag_check else (None, ["RFID_MISSING"])
     )
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_the_camera_reading_yet_another_truck_never_decides_among_tags(on: bool) -> None:
+    other = replace(SKID, id=uuid.uuid4(), plate="B 1 X")  # registered: maybe a misread
+    g = queue(plate_from_rfid=on)
+    g.plate(at(2), other.plate, other)
+    g.tick(at(7))
+
+    assert (state(g), g.hold, g.vehicle, g.flags) == (State.HOLD, TAG_CHOICE, None, [])
+    assert g.shown_plate() is None  # the gate keeper is not told what the camera read
+
+
+def test_the_cameras_plate_stays_hidden_once_the_choice_is_rejected() -> None:
+    g = queue()
+    g.plate(at(2), "B 1 X", replace(SKID, id=uuid.uuid4(), plate="B 1 X"))
+    g.tick(at(7))
+    g.override(at(8), "reject", "bukan truk ini")
+
+    assert state(g) is State.REJECTED and g.shown_plate() is None
+
+
+def test_a_late_camera_read_never_replaces_a_typed_plate() -> None:
+    other = replace(SKID, id=uuid.uuid4(), plate="B 1 X")
+    g = queue()
+    g.plate(at(2), other.plate, other, read=False)
+    g.plate(at(3), TRUCK.plate, TRUCK)
+    g.tick(at(7))
+
+    assert g.vehicle == other
+
+
+def test_the_camera_never_brings_back_a_truck_of_the_other_direction() -> None:
+    g = lane("warn")
+    g.rules = replace(g.rules, plate_from_rfid=True, tag_settle_s=2.5)
+    g.rfid(at(0), "E1", SKID, 80)
+    g.rfid(at(1), "E2", TRUCK, 40, here=False)
+    g.plate(at(2), TRUCK.plate, TRUCK)
+    g.tick(at(3))
+
+    assert g.vehicle == SKID
+
+
+def test_the_camera_reading_one_of_the_tags_trucks_picks_it() -> None:
+    g = queue(plate_from_rfid=True)
+    g.plate(at(2), SKID.plate, SKID)
+
+    assert g.vehicle == SKID and g.hold is None
 
 
 def test_the_pass_is_locked_once_the_tag_decided() -> None:

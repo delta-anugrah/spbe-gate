@@ -203,7 +203,8 @@ async def open_visit(s: AsyncSession, vehicle_id: uuid.UUID) -> Visit | None:
 
 
 async def gate_switches(s: AsyncSession) -> dict[str, bool]:
-    """The optional gate checks the Developer switched on; a missing row is off."""
+    """The optional gate checks the Developer switched on; a missing row is off
+    (0036 made plate_from_rfid's)."""
     on = set(await s.scalars(select(GateSetting.key).where(GateSetting.enabled)))
     return {key: key in on for key in (*GATE_SWITCHES, *SOP_SWITCHES, PLATE_FROM_RFID)}
 

@@ -11,6 +11,7 @@ import {
   nowIso,
   passIn,
   passOut,
+  plateCheck,
   step,
 } from "./testing";
 
@@ -141,10 +142,12 @@ describe("logbook", () => {
     expect((await logbook(db(), null, systemClock)).visits.map((v) => v.id)).toContain(pass.visit);
   });
 
-  it("gives the steps of a pass in order", async () => {
+  it("gives the steps of a pass in order, without the plate camera's read", async () => {
     const pass = await passIn("RECEIVING", nowIso());
     await step(pass.attempt, "DOC_CHECK", "2026-01-03T00:00:02Z");
     await step(pass.attempt, "IDENTIFYING", "2026-01-03T00:00:01Z");
+    const misread = { tag: pass.plate, camera: "D 8101 FS", same: false, claude: false };
+    await plateCheck(pass.attempt, misread, "2026-01-03T00:00:03Z");
 
     const moves = (await steps(db(), pass.attempt)).map((s) => [s.type, s.payload["to"]]);
 

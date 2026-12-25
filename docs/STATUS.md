@@ -8,7 +8,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
   Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR, Palang, Loop, Rekaman), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Reader RFID Electron, sisi edge (2026-12-22, T-104, migrasi 0035; belum dicoba di perangkat):** driver `electron_tcp`
   boleh di `rfid_readers` dengan setelannya (daya, beep, kanal, scan time, jendela kekuatan); tiap bacaan membawa
@@ -27,8 +27,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Tag RFID (Developer).
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
-  Saklar lokal `plate_from_rfid` (Setelan Gate, mati bawaan) membuat tag RFID memutuskan sendiri (sekitar 2,5 detik) di gate masuk: kamera
-  plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera tidak dicatat), tablet menampilkan plat dari tag,
+  Saklar lokal `plate_from_rfid` (Setelan Gate, nyala bawaan sejak migrasi 0036, 2026-12-25) membuat tag RFID memutuskan sendiri (sekitar 2,5 detik) di gate masuk: kamera
+  plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera hanya tampil ke Developer di Perangkat, tab Cek Kamera Plat), tablet menampilkan plat dari tag,
   suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.33, tag 2026-12-22, draft belum ditandatangani). Saklar mati (2026-12-23): kamera
   ditunggu sampai `identify_s`, lalu kalau tidak terbaca plat dari tag dipakai seolah terbaca: tanpa `ANPR_MISS`, tanpa
   "dari RFID", suara "Plat valid", foto kamera plat tetap diambil.
@@ -67,7 +67,11 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Gate Keluar Saja (/developer/gate-keluar-saja/, Developer saja, 2026-12-22): lajur keluar dengan alat asli dan tombol "Mulai gate keluar", untuk tes gate keluar dengan truk yang tidak lewat gate masuk: truk tertahan "Tidak ada catatan kendaraan ini masuk", lalu Izinkan dengan alasan.
 - Tab lajur ikut truk (2026-12-22): halaman Gate pindah sendiri ke lajur yang baru kedatangan truk (tag di antena masuk: Gate masuk, di antena keluar: Gate keluar), hanya selama lajur yang tampil kosong; gate keeper yang sedang mengecek truk tidak dipindah.
 - Koneksi putus di Gate (2026-12-22): layar lajur tetap tampil saat satu poll gagal (WiFi putus sebentar), tapi tombol aksi lajur ditolak dengan "Koneksi ke PC terputus…" sampai poll berhasil lagi; tap kedua selama aksi berjalan diabaikan.
-- Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/v1/lanes/{lane}/plate.mjpg, 5 fps, tanpa analisis).
+- Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/v1/lanes/{lane}/plate.mjpg, 480 px, 2 fps, tanpa analisis). Sejak
+  2026-12-25 tampil sendiri hanya saat truk tertahan karena identitasnya (`VEHICLE_UNKNOWN`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `TAG_CHOICE`);
+  selain itu tombol "Lihat kamera" / "Tutup kamera", berlaku untuk lintasan itu saja.
+- Menu tidak lagi tertahan jaringan lambat (2026-12-25): menekan menu langsung menutup gambar kamera dan menandai menu yang
+  sedang dibuka, dan halaman tidak bertanya lagi ke PC selama jawaban sebelumnya belum datang (paling lama 10 detik).
 - Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/v1/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
 - Dropdown kosong tidak buntu: perusahaan dibuat lewat modal "Buat baru" dari form Kendaraan dan Daftar wajah; kendaraan dan perusahaan kosong di Dokumen dan Tag RFID memberi tautan ke halamannya (T-67).
 - Face ID gagal (2026-12-22, T-95): alasan asli tercatat (wajah tidak cocok, dikira foto/layar, tidak ada wajah, waktu habis), tidak lagi selalu "waktu habis"; teks alasan menyebut apa yang harus dilakukan, dan baris "Penyebab: ..." (gelap, silau, buram, terlalu jauh, menoleh, tidak ada wajah) tampil di Gate, detail, kotak HOLD dan tab Uji. Edge menulis satu baris log `face check` per cek (tanpa foto atau identitas).
@@ -86,7 +90,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Gate bersama IN dan OUT: tag yang terbaca di lajur kosong selagi lajur lain gate itu masih memegang truk tidak
   dihitung, dan lajur itu menulis "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat." (`portal_busy`).
 - Antrean RFID (2026-12-23, T-108, belum dites dengan truk): hanya tag terdaftar yang memulai lintasan; beberapa truk
-  terbaca tanpa plat = gate keeper memilih (`TAG_CHOICE`); lintasan yang ditinggal batal sendiri setelah 5 menit
+  terbaca tanpa plat salah satunya (juga bila kamera membaca plat truk lain, 2026-12-25) = gate keeper memilih (`TAG_CHOICE`); lintasan yang ditinggal batal sendiri setelah 5 menit
   (`TAG_GONE`); peringatan truk ikut lewat (`TAILGATE`). SPEC-EDGE §3.3 dan §4.1.
 - "Update sekarang" dari cloud langsung mengosongkan lajur (alasan `UPDATE` di logbook, truk mengulang setelah
   pembaruan); truk yang palangnya sedang atau sudah terbuka diselesaikan dulu. Update terjadwal tetap menunggu.
@@ -205,7 +209,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Gate keluar (lane OUT-1)
 
-- Palang keluar dibuka: satu foto CCTV `keluar`, sama seperti gate masuk (`gate_photos`, tidak pernah menahan palang).
+- Satu foto CCTV `keluar` per lintasan (`gate_photos`, tidak pernah menahan palang): sejak 2026-12-25 saat truk sampai di loop, paling lambat 6 detik setelah palang dibuka (dulu saat palang dibuka, fotonya gate kosong).
 - Kendaraan dikenali dari tag RFID saja, sekitar 2,5 detik (`exit_plate_check` mati, bawaan); tanpa tag dikenal: HOLD `RFID_MISSING` bila plat menunjuk kendaraan (juga di mode warn, bisa diizinkan dengan alasan), selain itu `VEHICLE_UNKNOWN`. Saklar nyala: seperti gate masuk. Lalu dicari kunjungannya (visit `IN_SITE`).
 - Skid tank: parameter bongkar awal dan akhir harus sudah diisi; gate keeper boleh mengisi kg
   yang diterima (kosong = sesuai SPA, OQ #14) → **Good Received** dengan selisih terhadap SPA.
@@ -395,6 +399,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (Merekam / Tidak merekam / Mati, klip tersimpan terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk), dicek tiap 5 s dari edge `GET /api/v1/recording`
   (sengaja bukan `/api/v1/anpr/*`, yang terbuka untuk fitur `plat`: rekaman memuat wajah pengemudi), dan saklar per kamera `PUT /api/v1/anpr-cameras/{id}/recording`
   (kolom `recording` di tabel `anpr_cameras`, migrasi 0027, audit `ANPR_CAMERA_RECORDING`; perekam mengikutinya dalam ~35 s). Unduh belum ada.
+- **Cek Kamera Plat** (Developer > Perangkat, tab Cek Kamera Plat, fitur `kamera-anpr`, hanya Developer, 2026-12-25): per truk yang dikenal
+  dari tag, plat tag di sebelah bacaan kamera (Cocok, Beda, Tidak terbaca; "Claude" bila Claude yang membaca), ringkasan sehari, pilih tanggal, foto
+  lewat "Lihat foto" (GET /api/v1/plate-checks). Di bawahnya daftar Percobaan baca plat: tiap gambar yang dicoba, dibaca model di PC atau
+  Claude, teks mentahnya, hasilnya dibanding tag, fotonya (14 hari), dan ringkasan cocok/beda/tidak terbaca per model. Tidak pernah tampil di Logbook atau layar gate.
 - **Loop** (Developer > Perangkat, tab Loop, fitur `palang`, hanya Developer, baca saja): loop detector tiap lajur seperti yang dipakai gate
   (Ada kendaraan / Kosong / Tidak terbaca / Tanpa loop, sejak jam berapa), dicek tiap 500 ms (cepatnya ikut edge: langsung bila ESP32 mengirim perubahan, paling lambat 5 s), plus perubahan terakhir sejak tab dibuka (perubahan loop berjam `since` edge, Tidak terbaca dan pulihnya berjam saat tab melihatnya; `apps/web/src/lib/loops.ts`)
   (GET /api/v1/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.
@@ -466,10 +474,10 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
-  sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028;
+  sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028, nyala sejak 0036;
   mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag
   memutuskan setelah sekitar 2,5 detik, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
-  bawaan kecuali tukar tag (nyala, migrasi 0009); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
+  bawaan kecuali tukar tag (nyala, migrasi 0009) dan Plat dari RFID (nyala, migrasi 0036); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/v1/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,
@@ -514,7 +522,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 - Edge: FastAPI proses (kamera, ANPR, wajah dan crew, lajur gate) + SQLAlchemy async + Postgres lokal
   (pgserver). `tools/dev.py` menyiapkan DB, migrasi, seed, lalu menjalankan service proses.
-- Foto CCTV gate (`edge/spbe_edge/foto_gate.py`, migrasi 0026, config `cctv.*`): satu frame per palang dibuka (WebP,
+- Foto CCTV gate (`edge/spbe_edge/foto_gate.py`, migrasi 0026, config `cctv.*`): satu frame per lintasan (masuk: palang dibuka; keluar: truk di loop, paling lambat 6 detik; WebP,
   paling besar 960 px, q70) di `gate_photos` sampai agen-lokasi meng-ack-nya lewat GET /v1/outbox/photos; kamera mati
   atau lambat tidak pernah menahan palang.
 - Lajur gate berjalan di atas bus in-process: satu controller per lajur; cek wajah dan baca plat adalah service yang

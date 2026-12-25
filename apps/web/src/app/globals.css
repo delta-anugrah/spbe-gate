@@ -448,6 +448,30 @@ html[data-sidebar="folded"] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* page-nav.tsx: the pressed link, until its page is there; reduced motion keeps the ring still */
+.nav-opening {
+  display: none;
+}
+.nav-opening[data-pending] {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-opening[data-pending] {
+    animation: nav-opening 0.8s linear infinite;
+  }
+}
+@keyframes nav-opening {
+  to {
+    transform: rotate(1turn);
+  }
+}
 /* folded: icons only; each name stays for screen readers and as the link's tooltip */
 @media (min-width: 1101px) {
   html[data-sidebar="folded"] .sidebar {
@@ -474,8 +498,14 @@ html[data-sidebar="folded"] {
     border-top: 1px solid var(--line);
   }
   html[data-sidebar="folded"] .sidebar a {
+    position: relative;
     justify-content: center;
     padding: 0;
+  }
+  html[data-sidebar="folded"] .nav-opening {
+    position: absolute;
+    top: 4px;
+    right: 4px;
   }
   /* the lights hide, "Tarik data" stays as its icon: Dokumen no longer has the button */
   html[data-sidebar="folded"] .sidebar .pull-data {
