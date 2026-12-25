@@ -244,7 +244,7 @@ GATE_SWITCHES = (
 # SOP-OPS-002 gate flow (migration 0016), all off until a Developer switches them on
 SOP_SWITCHES = ("manager_hold", "facility_check", "crew_check", "sop_exit", "gi_cloud")
 FACILITY_READY = "facility_ready"  # the Manager's facility switch: a gate_settings row, not a check
-# lane IN on the tag alone shows the tag's plate (migration 0028); off by default, not in full_flow
+# lane IN goes by the tag, the camera ignored (migration 0028); on since 0036, not in full_flow
 PLATE_FROM_RFID = "plate_from_rfid"
 # the cloud's "Daftar dari tablet" for this SPBE, stored by the master inbox (0028): read-only here
 TABLET_REGISTER = "tablet_register"
@@ -293,6 +293,22 @@ class BarrierRelays(Base):
     lane_id: Mapped[str] = mapped_column(primary_key=True)
     barrier_coils: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger))
     close_coils: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger))
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_by: Mapped[uuid.UUID | None]
+
+
+LANE_MODES = ("AUTO", "MANUAL")
+
+
+class LaneMode(Base):
+    """A lane's gate mode set on the Gate page (migration 0037); no row reads as AUTO. MANUAL: a
+    tag or the loop starts a pass only in the window the gate keeper's "Mulai scan" opens."""
+
+    __tablename__ = "lane_modes"
+    __table_args__ = (one_of("mode", *LANE_MODES),)
+
+    lane_id: Mapped[str] = mapped_column(primary_key=True)
+    mode: Mapped[str]
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_by: Mapped[uuid.UUID | None]
 

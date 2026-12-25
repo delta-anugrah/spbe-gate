@@ -4,12 +4,14 @@ import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, case, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
     AUDIO_OUTPUTS,
     FACILITY_READY,
     GATE_SWITCHES,
+    LANE_MODES,
     PLATE_FROM_RFID,
     SOP_SWITCHES,
     VOICE_SPEED,
@@ -21,6 +23,7 @@ from spbe_edge.db.models import (
     Document,
     GateSetting,
     Lane,
+    LaneMode,
     RfidAntenna,
     RfidReader,
     RfidTag,
@@ -203,7 +206,8 @@ async def open_visit(s: AsyncSession, vehicle_id: uuid.UUID) -> Visit | None:
 
 
 async def gate_switches(s: AsyncSession) -> dict[str, bool]:
-    """The optional gate checks the Developer switched on; a missing row is off."""
+    """The optional gate checks the Developer switched on; a missing row is off
+    (0036 made plate_from_rfid's)."""
     on = set(await s.scalars(select(GateSetting.key).where(GateSetting.enabled)))
     return {key: key in on for key in (*GATE_SWITCHES, *SOP_SWITCHES, PLATE_FROM_RFID)}
 
@@ -218,6 +222,20 @@ async def audio_output(s: AsyncSession) -> str:
     """Where the voice clips play: 'tablet', 'gate' or 'both'; no row or a bad value: tablet."""
     output = await s.scalar(select(AudioOutput.output))
     return output if output in AUDIO_OUTPUTS else "tablet"
+
+
+async def lane_mode(s: AsyncSession, lane_id: str) -> str:
+    """The lane's gate mode (migration 0037): AUTO or MANUAL; no row or a bad value: AUTO."""
+    mode = await s.scalar(select(LaneMode.mode).where(LaneMode.lane_id == lane_id))
+    return mode if mode in LANE_MODES else "AUTO"
+
+
+async def save_lane_mode(s: AsyncSession, lane_id: str, mode: str, by: uuid.UUID | None) -> None:
+    row = {"lane_id": lane_id, "mode": mode, "updated_by": by}
+    q = insert(LaneMode).values(**row)
+    await s.execute(
+        q.on_conflict_do_update(index_elements=["lane_id"], set_={**row, "updated_at": func.now()})
+    )
 
 
 async def voice_speed(s: AsyncSession) -> int:

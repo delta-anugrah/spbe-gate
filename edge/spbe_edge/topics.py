@@ -44,6 +44,17 @@ class AnprPending(_Payload):
     pending: bool
 
 
+class AnprTry(_Event):
+    """One picture a pass's plate read looked at, plate or not: the Developer's list only."""
+
+    attempt_id: uuid.UUID
+    n: int  # its photo's number (evidence.py try_path)
+    by: Literal["local", "claude"]
+    plate: str | None  # None: no plate in what it read
+    text: str  # what the OCR or Claude read, as it came
+    kept: bool  # a frame from before the tag
+
+
 class FaceRequest(_Payload):
     visit_attempt_id: uuid.UUID
     candidates: list[uuid.UUID]  # crew ids
@@ -202,12 +213,16 @@ class LaneSnapshot(_Payload):
     facility_ready: bool = True  # the Manager's facility switch
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
     loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does
+    # MANUAL (migration 0037): an idle lane takes a tag or the loop only in the "Mulai scan" window
+    mode: Literal["AUTO", "MANUAL"] = "AUTO"
+    scan_left_s: int | None = None  # the open "Mulai scan" window's seconds left; None: closed
 
 
 RFID = Topic("rfid", RfidRead)
 LOOP = Topic("loop", LoopState)
 ANPR = Topic("anpr", AnprRead)
 ANPR_PENDING = Topic("anpr/pending", AnprPending)
+ANPR_TRY = Topic("anpr/try", AnprTry)
 FACE = Topic("face", FaceResult)
 FACE_REQUEST = Topic("face/request", FaceRequest)
 BARRIER_CMD = Topic("barrier/cmd", BarrierCmd)

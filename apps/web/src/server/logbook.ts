@@ -65,7 +65,7 @@ const PRESSES = `
   WHERE e.type = 'BARRIER' AND e.attempt_id IS NULL AND e.ts >= $1 AND e.ts < $2
   ORDER BY e.ts`;
 const STEPS = `SELECT e.type, e.payload, to_json(e.ts) #>> '{}' AS ts
-  FROM gate_events e WHERE e.attempt_id = $1 ORDER BY e.ts`;
+  FROM gate_events e WHERE e.attempt_id = $1 AND e.type <> 'ANPR' ORDER BY e.ts`; // ANPR: plate-checks.ts, the Developer's alone
 
 /** The gates of the site on `day` (midnight to midnight site time, today by default), newest first unless `order` says oldest: each visit that entered or left that day, the passes that became no visit, and the barrier presses by hand. */
 export async function logbook(

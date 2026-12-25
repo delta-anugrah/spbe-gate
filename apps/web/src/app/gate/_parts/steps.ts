@@ -1,5 +1,6 @@
 import type { Lane, LaneState } from "@/lib/api";
 import { failHint } from "../../../lib/face-guide";
+import { shownFlags } from "../../../lib/flags";
 
 // the edge's lane_in.FACE_HOLDS, CREW_SUBSTITUTE and LICENSE_EXPIRED: the holds at the face step
 const FACE_HOLDS = [
@@ -105,6 +106,10 @@ export const identifying = (lane: Pick<Lane, "state" | "hold">): boolean =>
   lane.state === "IDENTIFYING" ||
   (lane.state === "HOLD" && IDENTITY_HOLDS.includes(lane.hold ?? ""));
 
+/** The plate camera shows live by itself: the gate keeper must look at the truck (held on who it is). Otherwise a button opens it. */
+export const cameraNeeded = (lane: Pick<Lane, "state" | "hold">): boolean =>
+  lane.state === "HOLD" && lane.hold !== "VEHICLE_BLOCKED" && identifying(lane);
+
 /** The lane waits for the SPA/LO number: at DOC_CHECK, or held on a document code (typed again), as the edge's awaiting_number(). */
 export const awaitingNumber = (lane: Pick<Lane, "state" | "hold" | "doc_check">): boolean =>
   lane.doc_check &&
@@ -115,7 +120,7 @@ const INFO_FLAGS = ["OVERRIDE"];
 
 /** The checks this pass failed and was let through anyway (warn mode, or the gate keeper's allow): asked about before the barrier opens. */
 export const failedChecks = (lane: Pick<Lane, "flags">): string[] =>
-  lane.flags.filter((f) => !INFO_FLAGS.includes(f));
+  shownFlags(lane.flags).filter((f) => !INFO_FLAGS.includes(f));
 
 /** A pass that opens the barrier despite failed checks needs the gate keeper's note; the edge refuses it without one (NOTES_REQUIRED). */
 export const notesMissing = (lane: Pick<Lane, "flags">, opens: boolean, notes: string): boolean =>

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { mayOpen } from "@/components/views";
 import type { Lane } from "@/lib/api";
 import { failHint } from "@/lib/face-guide";
+import { shownFlags } from "@/lib/flags";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
 
@@ -136,12 +137,13 @@ function CrewRow({ lane }: { lane: Lane }) {
 function FlagsRow({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   const { hold } = useReasonText();
-  if (lane.flags.length === 0) return null;
+  const flags = shownFlags(lane.flags);
+  if (flags.length === 0) return null;
   return (
     <div className="kv-item wide">
       <dt>{t("notes")}</dt>
       <dd className="tags">
-        {lane.flags.map((f) => (
+        {flags.map((f) => (
           <span key={f} className="tag warn">
             {hold(f)}
           </span>

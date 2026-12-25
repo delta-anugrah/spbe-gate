@@ -2,6 +2,7 @@ import { hash } from "@node-rs/argon2";
 import { newId, systemClock } from "@spbe-gate/core";
 
 import type { Staff, StaffRole } from "../lib/api";
+import type { PlateTry } from "../lib/plate-checks";
 import { db } from "./db";
 import { Problem } from "./http";
 import type { NormalizePlate } from "./plates";
@@ -129,9 +130,26 @@ export async function barrierPress(
   return id;
 }
 
-/** A STATE_CHANGE of the pass to `to`, as the lane logs it. */
-export async function step(attempt: string, to: string, at: string): Promise<void> {
+/** An event of the pass, as the lane logs it. */
+async function passEvent(attempt: string, type: string, payload: object, at: string) {
   const sql = `INSERT INTO gate_events (id, attempt_id, lane_id, type, payload, ts)
-    SELECT $1, id, lane_id, 'STATE_CHANGE', $3, $4 FROM attempts WHERE id = $2`;
-  await db().query(sql, [newId(), attempt, JSON.stringify({ to }), at]);
+    SELECT $1, id, lane_id, $3, $4, $5 FROM attempts WHERE id = $2`;
+  await db().query(sql, [newId(), attempt, type, JSON.stringify(payload), at]);
 }
+
+/** A STATE_CHANGE of the pass to `to`. */
+export const step = (attempt: string, to: string, at: string): Promise<void> =>
+  passEvent(attempt, "STATE_CHANGE", { to }, at);
+
+/** What the plate camera read of a pass its tag named. */
+export const plateCheck = (
+  attempt: string,
+  check: {
+    tag: string;
+    camera: string | null;
+    same: boolean | null;
+    claude: boolean;
+    tries?: PlateTry[];
+  },
+  at: string,
+): Promise<void> => passEvent(attempt, "ANPR", check, at);

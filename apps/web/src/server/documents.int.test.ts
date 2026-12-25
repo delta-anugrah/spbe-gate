@@ -215,7 +215,7 @@ describe("cancel", () => {
       by_name: staff.name,
       origin: "GATE",
       reason: CANCEL_REASON,
-      changes: [{ field: "Status", lama: "Terbuka", baru: "Dibatalkan" }],
+      changes: [{ field: "Status", lama: "Belum dipakai", baru: "Dibatalkan" }],
     });
     expect(entry?.id).toEqual(expect.any(String));
     const sql = "SELECT payload FROM outbox WHERE payload->>'id' = $1 ORDER BY seq DESC LIMIT 1";
