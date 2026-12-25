@@ -12,6 +12,7 @@ import {
   type GateHand,
   ownerOf,
   refuseNotOpen,
+  refuseTruckInside,
   staffName,
   type Stored,
   stored,
@@ -151,6 +152,17 @@ export async function cancelDocument(
     await audit(tx, staff, "DOCUMENT_CANCEL", { id });
   });
   return oneDocument(pool, id);
+}
+
+/** Soft delete of either origin, a Developer's (lib/features): the outbox tells the cloud, past visits keep it; refused while a truck is inside on it. */
+export async function deleteDocument(pool: Pool, id: string, staff: string): Promise<void> {
+  await inTx(pool, async (tx) => {
+    const doc = await stored(tx, id);
+    await refuseTruckInside(tx, id);
+    const sql = "UPDATE documents SET deleted_at = now(), updated_at = now() WHERE id = $1";
+    await tx.query(sql, [id]);
+    await audit(tx, staff, "DOCUMENT_DELETED", { id, type: doc.type, source: doc.source });
+  });
 }
 
 /** A document's edits, newest first, from both origins (the cloud's arrive with its pull). */

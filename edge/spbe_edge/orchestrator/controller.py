@@ -100,7 +100,7 @@ from spbe_edge.topics import (
     LaneVoice,
     LoopState,
 )
-from spbe_edge.vision.anpr.plate_rules import Plate, normalize
+from spbe_edge.vision.anpr.plate_rules import Plate, lookalike_keys, normalize
 
 TICK_S = 0.5  # how soon a timeout comes due
 SWITCHES_EVERY = timedelta(seconds=5)  # an idle lane rereads Setelan Gate's switches this often
@@ -392,13 +392,27 @@ class LaneController:
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             out = m.arrive(now) if arriving else []  # first: arriving resets the lane
-            out += m.plate(now, plate.display, vehicle, read=not typed)  # typed: never spelled
-            if user is not None and m.plate_text == plate.display:
+            tagged = self._tagged_lookalike(m, plate) if vehicle is None and not typed else None
+            text = tagged.plate if tagged is not None else plate.display
+            out += m.plate(now, text, vehicle or tagged, read=not typed)  # typed: never spelled
+            if user is not None and m.plate_text == text:
                 m.typed_by = user.label  # a manual identity, by this gate keeper
             return out
 
         retry = typed or arriving or reread
         await self.act(event, check, again=RETRY_IDENTITY if retry else frozenset())
+
+    def _tagged_lookalike(self, m: LaneIn, plate: Plate) -> VehicleRef | None:
+        """The one truck whose own tag this pass read and whose plate the camera can have misread
+        as `plate`. Never by the plate alone: that would let an unregistered truck in."""
+        keys = lookalike_keys(plate)
+        found = [t.vehicle for t in m.tags.values() if t.vehicle.plate.replace(" ", "") in keys]
+        if len(found) != 1:
+            return None
+        log.info("lane %s: plate read %s taken for %s", self.lane.id, plate.display, found[0].plate)
+        if self._read_plate is not None:
+            self._read_plate = (found[0].plate, self._read_plate[1])
+        return found[0]
 
     async def plate_missed(self) -> None:
         """ "Baca plat lagi" read nothing: said again, the lane unchanged."""

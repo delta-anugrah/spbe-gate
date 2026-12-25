@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Clock } from "@spbe-gate/core";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 import type { Visit } from "../lib/api";
@@ -14,7 +15,9 @@ import {
   type LogStep,
   type LogVisit,
 } from "../lib/logbook";
-import type { Queryable } from "./db";
+import { inTx, type Queryable } from "./db";
+import { HTTP, Problem } from "./http";
+import { audit } from "./roles";
 import { theSite } from "./site";
 import { visitsById } from "./visits";
 
@@ -49,7 +52,7 @@ const ATTEMPTS = `
   FROM attempts a
   JOIN lanes l ON l.id = a.lane_id
   LEFT JOIN vehicles ve ON ve.id = a.vehicle_id
-  WHERE a.started_at >= $1 AND a.started_at < $2
+  WHERE a.deleted_at IS NULL AND a.started_at >= $1 AND a.started_at < $2
     AND NOT EXISTS (SELECT 1 FROM visits vi
                     WHERE vi.in_attempt_id = a.id OR vi.out_attempt_id = a.id)
   ORDER BY a.started_at`;
@@ -92,4 +95,51 @@ export async function logbook(
 /** The steps of one pass, in order: state changes, barrier, overrides. */
 export async function steps(q: Queryable, attemptId: string): Promise<LogStep[]> {
   return (await q.query<LogStep>(STEPS, [attemptId])).rows;
+}
+
+// a pass runs until it has an outcome; one a restart cut short never gets it, but its lane has gone on since
+const RUNNING = `SELECT 1 FROM attempts a WHERE a.id = ANY($1::uuid[]) AND a.outcome IS NULL
+  AND NOT EXISTS (SELECT 1 FROM attempts n WHERE n.lane_id = a.lane_id AND n.started_at > a.started_at)`;
+// the overrides go with their pass: the cloud lists them on their own
+const DELETE_OVERRIDES = `UPDATE overrides SET deleted_at = now(), updated_at = now()
+  WHERE attempt_id = ANY($1::uuid[]) AND deleted_at IS NULL`;
+
+/** 409 PASS_RUNNING while a lane still works on one of these passes; their overrides are deleted otherwise. */
+async function closePasses(tx: PoolClient, passes: string[]): Promise<void> {
+  if ((await tx.query(RUNNING, [passes])).rowCount)
+    throw new Problem(HTTP.CONFLICT, "PASS_RUNNING");
+  await tx.query(DELETE_OVERRIDES, [passes]);
+}
+
+/** Soft delete of a visit that has ended, a Developer's: the outbox tells the cloud, its passes stay hidden with it. */
+export async function deleteVisit(pool: Pool, id: string, staff: string): Promise<void> {
+  await inTx(pool, async (tx) => {
+    const sql = `SELECT state, in_attempt_id, out_attempt_id FROM visits
+      WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`;
+    type Row = { state: string; in_attempt_id: string; out_attempt_id: string | null };
+    const [visit] = (await tx.query<Row>(sql, [id])).rows;
+    if (visit === undefined) throw new Problem(HTTP.NOT_FOUND, "UNKNOWN_VISIT");
+    if (visit.state === "IN_SITE") throw new Problem(HTTP.CONFLICT, "VISIT_INSIDE");
+    await closePasses(
+      tx,
+      [visit.in_attempt_id, visit.out_attempt_id].filter((a) => a !== null),
+    );
+    await tx.query("UPDATE visits SET deleted_at = now(), updated_at = now() WHERE id = $1", [id]);
+    await audit(tx, staff, "VISIT_DELETED", { id });
+  });
+}
+
+/** Soft delete of a pass that became no visit, a Developer's; the cloud only knows its overrides. */
+export async function deletePass(pool: Pool, id: string, staff: string): Promise<void> {
+  await inTx(pool, async (tx) => {
+    const sql = `SELECT 1 FROM attempts a WHERE a.id = $1 AND a.deleted_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM visits vi WHERE vi.in_attempt_id = a.id OR vi.out_attempt_id = a.id)
+      FOR UPDATE`;
+    if (!(await tx.query(sql, [id])).rowCount) throw new Problem(HTTP.NOT_FOUND, "UNKNOWN_PASS");
+    await closePasses(tx, [id]);
+    await tx.query("UPDATE attempts SET deleted_at = now(), updated_at = now() WHERE id = $1", [
+      id,
+    ]);
+    await audit(tx, staff, "PASS_DELETED", { id });
+  });
 }

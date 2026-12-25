@@ -805,7 +805,7 @@
     "UNKNOWN_VEHICLE": "Kendaraan tidak terdaftar (daftarkan dulu di halaman Kendaraan)",
     "UNKNOWN_COMPANY": "Perusahaan tidak dikenal",
     "COMPANY_NAME_TAKEN": "Nama perusahaan ini sudah dipakai",
-    "COMPANY_IN_USE": "Perusahaan masih punya kendaraan, AMT, atau dokumen aktif",
+    "COMPANY_IN_USE": "Perusahaan masih punya {vehicles} kendaraan, {crews} AMT, dan {documents} dokumen aktif. Hapus atau pindahkan dulu.",
     "COMPANY_NOT_FOUND": "Perusahaan tidak ditemukan",
     "LO_NEEDS_AGENT": "LO harus untuk perusahaan agen",
     "VEHICLE_COMPANY_MISMATCH": "Kendaraan bukan milik perusahaan ini",
@@ -905,7 +905,10 @@
     "BAD_PHOTO": "Foto BAST tidak terbaca. Ambil ulang.",
     "NO_PRINTER": "Printer bon tidak terpasang. Bon tetap bisa dilihat di layar.",
     "NO_ESP32": "Belum ada relay ESP32 di setelan PC",
-    "ESP32_ACCESS_FAILED": "Akses ESP32 gagal dibuka: hotspot PC tidak aktif atau port 8037 sedang dipakai"
+    "ESP32_ACCESS_FAILED": "Akses ESP32 gagal dibuka: hotspot PC tidak aktif atau port 8037 sedang dipakai",
+    "VISIT_INSIDE": "Kendaraan masih di dalam. Selesaikan atau batalkan kunjungannya di gate dulu.",
+    "PASS_RUNNING": "Kendaraan masih diproses di gate. Tunggu sampai selesai, lalu hapus lagi.",
+    "UNKNOWN_PASS": "Catatan ini tidak ditemukan"
   },
   "check": {
     "title": "Uji Face ID AMT",
@@ -1274,7 +1277,11 @@
     },
     "noCompany": "Belum ada perusahaan.",
     "goCompanies": "Buat di halaman Perusahaan",
-    "goVehicles": "Buat di halaman Kendaraan"
+    "goVehicles": "Buat di halaman Kendaraan",
+    "remove": "Hapus",
+    "confirmRemove": "Hapus {type} {number}?",
+    "removeHint": "Dokumen hilang dari daftar dan gate, juga di BPT Auto. Tidak bisa dikembalikan dari tablet.",
+    "removed": "{type} {number} dihapus"
   },
   "logbook": {
     "title": "Riwayat Kendaraan",
@@ -1382,7 +1389,11 @@
       "status": "Status",
       "outcome": "Hasil",
       "event": "Kejadian"
-    }
+    },
+    "remove": "Hapus",
+    "confirmRemove": "Hapus catatan {plate}?",
+    "removeHint": "Catatan ini hilang dari Riwayat Kendaraan, juga di BPT Auto. Tidak bisa dikembalikan dari tablet.",
+    "removed": "Catatan {plate} dihapus"
   },
   "process": {
     "title": "Bongkar & QC",

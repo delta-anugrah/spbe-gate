@@ -256,6 +256,12 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   mencatat tekan di luar attempt.
 - _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
   keputusan gate keeper beserta alasannya, palang).
+- _Hapus_ (hanya Developer, untuk merapikan data uji, 2026-12-24): menghapus satu kunjungan yang sudah selesai atau
+  dibatalkan, atau satu attempt tanpa kunjungan, setelah konfirmasi. Soft delete (`deleted_at`): hilang dari Logbook,
+  override-nya ikut, dan BPT Auto ikut menyembunyikannya lewat outbox; tercatat di `audit_akses` (VISIT_DELETED,
+  PASS_DELETED). Ditolak selama kendaraan masih di dalam (`VISIT_INSIDE`: selesaikan atau batalkan dulu di gate) atau
+  masih diproses lajur (`PASS_RUNNING`); attempt yang terputus karena edge restart bisa dihapus begitu lajurnya sudah
+  melayani attempt berikutnya.
 
 ### Face ID
 
@@ -322,7 +328,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Daftar transportir dan agen: kode otomatis per jenis (`TRP-001`, `AGT-001`, …), nama, jenis, dan
   jumlah kendaraan, crew serta dokumen aktif miliknya.
 - Tambah (nama + jenis; nama tidak boleh sama dengan perusahaan lain) dan ganti nama (kode dan jenis
-  tetap). Hapus: soft delete, hanya bila tidak ada lagi kendaraan, crew, atau dokumen aktif miliknya;
+  tetap). Hapus: soft delete, hanya bila tidak ada lagi kendaraan, crew, atau dokumen aktif miliknya
+  (`COMPANY_IN_USE` menyebut jumlah masing-masing);
   kodenya tidak dipakai lagi.
 
 ### Kendaraan
@@ -355,6 +362,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Jumlah boleh kosong (disimpan 0, tampil "Tanpa jumlah"); dokumen begitu dari cloud juga diterima.
 - Nomor yang diketik dicek ke cloud lewat agen-lokasi (maks 3,5 detik); langsung dianggap offline, disimpan "Belum dicek cloud" tanpa menunggu, bila agen-lokasi yang sudah aktivasi belum lapor ke cloud dalam 150 s, atau 60 s setelah cek yang tidak menemukan cloud (agen mati atau belum aktivasi tetap ditanya, jawabannya langsung gagal) (`quickCek`, `apps/web/src/server/cloud.ts`, 2026-12-18).
 - Mengetuk baris membuka modal Detail dokumen (`apps/web/src/app/dokumen/_parts/document-detail.tsx`) dengan tombol Ubah, Riwayat dan Batalkan di dalamnya.
+- Hapus (hanya Developer, untuk merapikan data uji, 2026-12-24; menu baris dan Detail): dokumen buatan gate atau dari
+  cloud, status apa pun, setelah konfirmasi. Soft delete, hilang dari daftar dan gate, nomornya bisa dipakai lagi, dan
+  dikirim ke BPT Auto; tercatat di `audit_akses` (DOCUMENT_DELETED). Ditolak selama ada truk di dalam yang memakainya
+  (`DOCUMENT_IN_USE`). Tarikan data berikutnya tidak menghidupkannya, kecuali dokumennya diubah di cloud sesudah
+  dihapus (yang terbaru menang).
+- Perusahaan, kendaraan dan awak yang dibuat MOR di BPT Auto tetap milik cloud: dihapus di tablet hanya hilang di
+  tablet, dan muncul lagi bila cloud mengirimnya lagi (diubah di sana, atau tarik ulang penuh). Hapus di BPT Auto.
 - Tombol "Tarik data" di sidebar, di bawah lampu Cloud (2026-12-18; dulu "Tarik sekarang" di halaman Dokumen, `apps/web/src/components/pull-data.tsx`), menarik SPA/LO dan master data (perusahaan, kendaraan, awak, tag RFID) dari cloud lewat agen-lokasi saat itu juga (`POST /api/v1/documents/pull`, cukup Dokumen Lihat, jadi tombolnya hanya tampil bagi yang boleh membuka Dokumen dan selama saklar `doc_check` nyala; agen menjawab `{done, master}`, pesan sukses menyebut dokumen dan hasil master `ok`/`unsupported`/`failed`; 409/429 tampil teks agen). Sesudahnya lampu dibaca ulang ("tarik terakhir"); sidebar dilipat: tinggal ikonnya. Halaman Dokumen tinggal menampilkan "Data dokumen terakhir diperbarui"; daftar dan jamnya dibaca ulang sendiri tiap 5 detik, halaman lain membaca datanya saat dibuka.
 
 ### Login petugas

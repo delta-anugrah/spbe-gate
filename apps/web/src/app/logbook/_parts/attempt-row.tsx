@@ -13,6 +13,7 @@ import { ATTEMPT_COLUMNS } from "./log-columns";
 import type { Shown } from "./steps-dialog";
 import { ATTEMPT_VALUE, attemptText } from "./visit";
 import { rowOpen } from "@/lib/row-open";
+import { RowButtons } from "./row-buttons";
 
 const TONE: Record<string, string> = { PASSED: "ok", REJECTED: "bad", ABANDONED: "warn" };
 
@@ -31,7 +32,15 @@ function Outcome({ attempt }: { attempt: LogAttempt }) {
 }
 
 /** A pass that became no visit as a table row: when, which vehicle and lane, how it ended. */
-function AttemptRow({ attempt, onSteps }: { attempt: LogAttempt; onSteps: () => void }) {
+function AttemptRow({
+  attempt,
+  onSteps,
+  onDelete,
+}: {
+  attempt: LogAttempt;
+  onSteps: () => void;
+  onDelete?: () => void; // absent: not a Developer
+}) {
   const t = useTranslations("logbook");
   const lane = { lane: attempt.lane };
   return (
@@ -52,11 +61,7 @@ function AttemptRow({ attempt, onSteps }: { attempt: LogAttempt; onSteps: () => 
       <td>
         <Outcome attempt={attempt} />
       </td>
-      <td className="actions">
-        <button type="button" onClick={onSteps}>
-          {t("steps")}
-        </button>
-      </td>
+      <RowButtons onSteps={onSteps} onDelete={onDelete} />
     </tr>
   );
 }
@@ -65,9 +70,11 @@ function AttemptRow({ attempt, onSteps }: { attempt: LogAttempt; onSteps: () => 
 export function AttemptTable({
   attempts,
   onSteps,
+  onDelete,
 }: {
   attempts: LogAttempt[];
   onSteps: (shown: Shown) => void;
+  onDelete?: (a: LogAttempt) => void;
 }) {
   const t = useTranslations("logbook");
   const table = useTable(attempts, {
@@ -95,7 +102,12 @@ export function AttemptTable({
       empty={attempts.length === 0 ? t("attemptsEmpty") : null}
     >
       {table.rows.map((a) => (
-        <AttemptRow key={a.id} attempt={a} onSteps={() => steps(a)} />
+        <AttemptRow
+          key={a.id}
+          attempt={a}
+          onSteps={() => steps(a)}
+          onDelete={onDelete && (() => onDelete(a))}
+        />
       ))}
     </DataTable>
   );

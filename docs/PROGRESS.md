@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-24 · web · A Developer deletes test documents and logbook records (branch feat/hapus-data)
+
+**1. Result**
+
+- Hapus on Dokumen (gate-made or cloud) and on Logbook (a finished or cancelled visit, a pass without a visit), for a Developer only; soft delete, sent to the cloud by the outbox, audited.
+- Refused while a truck is inside (`VISIT_INSIDE`, `DOCUMENT_IN_USE`) or a lane still works on the pass (`PASS_RUNNING`). `COMPANY_IN_USE` now says how many vehicles, crews and documents are left.
+- Docs: STATUS.md (Logbook, Perusahaan, Dokumen), SPEC-EDGE.md (endpoints).
+
+**2. Tests**
+
+| Check                                                                                | Result                                                                                                           |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `make test-web-db`                                                                   | pass: 179                                                                                                        |
+| `make test`                                                                          | 599 pass, 1 fail: ssrf rebind, known on this Mac                                                                 |
+| `pytest tests/test_inbox_dokumen.py tests/test_inbox_master.py tests/test_outbox.py` | pass: 103, after `test_locked_row_follows_only_the_conflict_flag` lost its fixed date (it expired on 2026-12-24) |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- Try it on a site tablet after the next release.
+
 ## 2026-12-23 · edge, web · Several trucks at the gate: registered tags only, the gate keeper picks (branch feat/antrean-rfid)
 
 **1. Result**
