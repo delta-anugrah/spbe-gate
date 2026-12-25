@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useRef, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { InfoDialog } from "@/components/dialog";
 import { FormDialog } from "@/components/form-dialog";
 import type { Lane } from "@/lib/api";
@@ -124,6 +125,7 @@ export function FacilityBar({ lane, act }: { lane: Lane; act: Act }) {
         {ready ? t("facilityReady") : t("facilityNotReady")}
       </span>
       <button type="button" onClick={() => setOpen(true)}>
+        <ButtonIcon name={ready ? "close" : "check"} />
         {ready ? t("facilityClose") : t("facilityOpen")}
       </button>
       {open && (
@@ -149,9 +151,11 @@ export function BonBox({ visitId, act }: { visitId: string; act: Act }) {
         type="button"
         onClick={() => void act(async () => setLines((await sop.receipt(visitId)).lines))}
       >
+        <ButtonIcon name="view" />
         {t("bonPreview")}
       </button>
       <button type="button" onClick={() => void act(() => sop.print(visitId))}>
+        <ButtonIcon name="print" />
         {t("bonPrint")}
       </button>
       {lines && (

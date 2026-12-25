@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { Select } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
 import { mayDo } from "@/components/views";
@@ -95,7 +96,17 @@ function NumberFields(props: {
       />
       {/* optional (Abel 2026-12-22): empty, the lane goes on without a document, nothing said */}
       <button type="submit" className="primary">
-        {props.number.trim() === "" ? t("docSkip") : t("docCheck")}
+        {props.number.trim() === "" ? (
+          <>
+            {t("docSkip")}
+            <ButtonIcon name="next" />
+          </>
+        ) : (
+          <>
+            <ButtonIcon name="search" />
+            {t("docCheck")}
+          </>
+        )}
       </button>
     </div>
   );
@@ -136,6 +147,7 @@ function DocPicks(props: {
               </small>
             </span>
             <button type="button" className="primary" onClick={() => props.onPick(d.number)}>
+              <ButtonIcon name="check" />
               {t("docPick")}
             </button>
           </li>
@@ -149,6 +161,16 @@ function DocPicks(props: {
 function mayMakeManual(lane: Lane, me: ReturnType<typeof useMe>): boolean {
   const held = lane.state === "HOLD" && lane.hold === "DOC_NOT_FOUND";
   return held && me !== null && mayDo(me, "dokumen", "buat_manual");
+}
+
+function ManualButton({ onClick, disabled }: { onClick: () => void; disabled: boolean }) {
+  const t = useTranslations("gate");
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}>
+      <ButtonIcon name="plus" />
+      {t("manualMake")}
+    </button>
+  );
 }
 
 /** The SPA/LO number the gate keeper reads off the paper: typed and checked (Periksa); typed again after a document hold. */
@@ -187,11 +209,7 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
           onPick={(n) => void run(() => edge.laneDocument(laneId, type, n))}
         />
         <small className="muted">{t("docOptional")}</small>
-        {offerManual && (
-          <button type="button" onClick={() => setManual(true)} disabled={typed === ""}>
-            {t("manualMake")}
-          </button>
-        )}
+        {offerManual && <ManualButton onClick={() => setManual(true)} disabled={typed === ""} />}
       </form>
       <Notice text={hint} />
       {manual && (

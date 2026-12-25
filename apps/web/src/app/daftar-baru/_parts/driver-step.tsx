@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { useFaceCamera } from "@/components/face-camera";
 import { TextInput } from "@/components/inputs";
 import { Notice, type NoticeText, info } from "@/components/notice";
@@ -60,6 +61,7 @@ function NamePanel({ company, crews, onSaved, onError, notice, draft }: NamePane
         disabled={!ready}
         onClick={() => draft && void save(draft.token)}
       >
+        <ButtonIcon name="check" />
         {saving ? t("saving") : t("saveDriver")}
       </button>
     </section>
@@ -123,6 +125,7 @@ export function DriverStep(props: DriverStepProps) {
           onError={props.onError}
         />
         <button type="button" className="wide" onClick={() => setAdding(false)}>
+          <ButtonIcon name="back" />
           {t("backToList")}
         </button>
       </>

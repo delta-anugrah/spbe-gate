@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { CameraSwitch, FaceView } from "@/components/face-camera";
 import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
 import { FaceMark } from "@/components/face-mark";
@@ -88,6 +89,7 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
       )}
       {!needed && (
         <button type="button" aria-expanded={live} onClick={toggle}>
+          <ButtonIcon name={live ? "cameraOff" : "camera"} />
           {t(live ? "hideCamera" : "showCamera")}
         </button>
       )}
@@ -98,6 +100,7 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
       )}
       {lane.plate_reread && unreadTagPlate(lane) === null && (
         <button type="button" disabled={reading} onClick={() => void reread()}>
+          <ButtonIcon name="scan" />
           {reading ? t("rereading") : t("rereadPlate")}
         </button>
       )}
@@ -114,6 +117,7 @@ function FaceRetry({ lane, laneId, face, run }: CameraRowProps) {
       <GateFace lane={lane} face={face} matched={false} />
       <figcaption>{t("faceCamera")}</figcaption>
       <button type="button" onClick={() => void run(() => laneRetry.face(laneId))}>
+        <ButtonIcon name="face" />
         {t("rescanFace")}
       </button>
     </figure>

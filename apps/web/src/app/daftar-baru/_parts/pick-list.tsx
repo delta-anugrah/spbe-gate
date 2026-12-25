@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
+
 import { fold } from "./same-name";
 
 export interface PickItem {
@@ -40,6 +42,7 @@ export function PickList({ items, picked, onPick, onAdd, addLabel }: PickListPro
           />
         </label>
         <button type="button" className="primary" onClick={onAdd}>
+          <ButtonIcon name="plus" />
           {addLabel}
         </button>
       </div>
@@ -56,6 +59,7 @@ export function PickList({ items, picked, onPick, onAdd, addLabel }: PickListPro
                   <small>{i.detail}</small>
                 </span>
                 <button type="button" aria-pressed={on} onClick={() => onPick(i.id)}>
+                  <ButtonIcon name="check" />
                   {on ? t("picked") : t("pick")}
                 </button>
               </li>

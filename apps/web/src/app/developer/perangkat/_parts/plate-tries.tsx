@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DataTable } from "@/components/data-table";
 import { EvidencePhoto } from "@/components/evidence-photo";
 import { timeOf } from "@/lib/format";
@@ -57,6 +58,7 @@ function TryLine({ r }: { r: TryRow }) {
           <EvidencePhoto src={tryPhotoUrl(r)} caption={r.plate ?? r.text} />
         ) : (
           <button type="button" className="small" onClick={() => setPhoto(true)}>
+            <ButtonIcon name="photo" />
             {t("photo")}
           </button>
         )}

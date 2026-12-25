@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { PIN_MIN } from "@/app/petugas/_parts/staff-actions";
+import { ButtonIcon } from "@/components/button-icon";
 import { edge } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
@@ -97,6 +98,7 @@ export function PinForm({ onNotice }: { onNotice: (text: NoticeText) => void }) 
           />
           {f.again !== "" && f.again !== f.next && <p className="tag warn">{t("mismatch")}</p>}
           <button type="submit" className="primary" disabled={!f.ready}>
+            <ButtonIcon name="check" />
             {f.saving ? t("saving") : t("save")}
           </button>
         </fieldset>

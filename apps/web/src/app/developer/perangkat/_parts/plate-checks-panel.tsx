@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DataTable } from "@/components/data-table";
 import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
 import { DateInput } from "@/components/inputs";
@@ -52,6 +53,7 @@ function CheckRow({ c }: { c: PlateCheck }) {
           <EvidencePhoto src={lanePhotoUrl(c.lane, c.attempt, "plate")} caption={c.tag ?? ""} />
         ) : (
           <button type="button" className="small" onClick={() => setPhoto(true)}>
+            <ButtonIcon name="photo" />
             {t("photo")}
           </button>
         )}
@@ -106,7 +108,10 @@ export function PlateChecksPanel() {
         tools={
           <>
             <DateInput name="day" aria-label={t("day")} value={day} onValue={setDay} required />
-            <button onClick={reload}>{t("reload")}</button>
+            <button onClick={reload}>
+              <ButtonIcon name="refresh" />
+              {t("reload")}
+            </button>
           </>
         }
         empty={trucks.length === 0 ? t("empty") : null}

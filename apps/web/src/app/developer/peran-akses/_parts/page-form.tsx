@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { FEATURES, SWITCHABLE, SWITCHED } from "@/lib/features";
 import type { GateSwitches } from "@/lib/gate-settings";
 import { pageSettings, type PagesOff } from "@/lib/page-settings";
@@ -86,6 +87,7 @@ export function PageForm({ saved, switches, onSaved, onError }: PageFormProps) {
           );
         })}
         <button type="submit" className="primary" disabled={saving}>
+          <ButtonIcon name="check" />
           {saving ? t("saving") : t("pages.save")}
         </button>
       </form>

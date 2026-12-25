@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { mayOpen } from "@/components/views";
 import type { Lane } from "@/lib/api";
 import { failHint } from "@/lib/face-guide";
@@ -102,6 +103,7 @@ function AddFace() {
   if (!me || !mayOpen(me, { feature: "daftar-wajah" })) return null;
   return (
     <Link className="button small add-face" href="/?tab=daftar">
+      <ButtonIcon name="face" />
       {t("addFace")}
     </Link>
   );

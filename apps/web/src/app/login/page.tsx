@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { FormPanel } from "@/components/form-panel";
 import { Notice, type NoticeText } from "@/components/notice";
 import { PinInput } from "@/components/pin-input";
@@ -48,6 +49,7 @@ function LoginFields({ busy }: { busy: boolean }) {
         required
       />
       <button type="submit" className="primary">
+        <ButtonIcon name="login" />
         {busy ? t("signingIn") : t("signIn")}
       </button>
     </>

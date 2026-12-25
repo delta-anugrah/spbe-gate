@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import { barrier, type Esp32Traffic, type TrafficEntry } from "@/lib/barrier";
 import { timeOf } from "@/lib/format";
@@ -43,9 +44,15 @@ function InboxControl({ data, onChange }: { data: Esp32Traffic; onChange: (on: b
       </p>
       <div className="actions">
         <button className="primary" onClick={() => onChange(true)}>
+          <ButtonIcon name="unlock" />
           {t(data.inbox_active ? "inboxRenew" : "inboxOpen")}
         </button>
-        {data.inbox_active && <button onClick={() => onChange(false)}>{t("inboxClose")}</button>}
+        {data.inbox_active && (
+          <button onClick={() => onChange(false)}>
+            <ButtonIcon name="lock" />
+            {t("inboxClose")}
+          </button>
+        )}
       </div>
     </>
   );

@@ -134,6 +134,8 @@ The gate keeper uses the app on a Samsung Galaxy Tab A11 (8.7", 1340 x 800 px) a
 
 One thing has one name on every screen, the same as BPT Auto's (Abel 2026-12-25). Change the text in `apps/web/messages/id.json` and `apps/web/messages/en.json`; keys, routes, stored codes and API names keep their old words (`logbook`, `proses`, `crew`, `lane`, `role`).
 
+Every button with a text label has a line icon beside it (Abel 2026-12-25): put `<ButtonIcon name="…" />` (`apps/web/src/components/button-icon.tsx`) before the label, after it only for `next`; the CSS centres the two. A name stands for one meaning on every screen (`check` saves or accepts, `close` cancels or closes, `trash` deletes, `refresh` does it again, `scan` lets a device read), so reuse one before adding a shape; a row menu item takes the same name in `icon`. Left without one: tabs and switches, choice options, table sort heads, pagers, calendar days and buttons that open a card.
+
 | On the screen                                           | Not                                                                            |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | AMT                                                     | Awak, Crew, Driver, Pengemudi                                                  |

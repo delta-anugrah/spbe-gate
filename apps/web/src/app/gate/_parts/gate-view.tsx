@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { useFaceCamera } from "@/components/face-camera";
 import { fail, Notice, type NoticeText } from "@/components/notice";
 import { Loading } from "@/components/perta-pas-mark";
@@ -137,6 +138,7 @@ function StartOut({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
         disabled={lane.state !== "IDLE"}
         onClick={() => void run(() => edge.laneArrive(laneId))}
       >
+        <ButtonIcon name="truck" />
         {t("startOut")}
       </button>
     </section>

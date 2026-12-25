@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { ButtonIcon } from "@/components/button-icon";
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
 import { REASON_MIN } from "@/lib/reason-min";
@@ -23,14 +24,21 @@ function SecondChances({ hold, laneId, run }: Omit<HoldProps, "lane">) {
   return (
     <>
       {VISIT_HOLDS.includes(hold) && (
-        <button onClick={() => void run(() => edge.laneRecheck(laneId))}>{t("recheck")}</button>
+        <button onClick={() => void run(() => edge.laneRecheck(laneId))}>
+          <ButtonIcon name="refresh" />
+          {t("recheck")}
+        </button>
       )}
       {hold === "QTY_MISMATCH" && (
-        <button onClick={() => void run(() => edge.laneRecheck(laneId))}>{t("recount")}</button>
+        <button onClick={() => void run(() => edge.laneRecheck(laneId))}>
+          <ButtonIcon name="refresh" />
+          {t("recount")}
+        </button>
       )}
       {(hold === "UNLOADING_INCOMPLETE" || hold === "QC_MISSING") && (
         <a className="button" href="/proses">
           {t("openProcess")}
+          <ButtonIcon name="next" />
         </a>
       )}
     </>
@@ -66,11 +74,13 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
       <div className="acts">
         {lane.can_allow && (
           <button className="primary" onClick={() => void decide("allow")}>
+            <ButtonIcon name="check" />
             {t("allow")}
           </button>
         )}
         <SecondChances hold={hold} laneId={laneId} run={run} />
         <button className="danger" onClick={() => void decide("reject")}>
+          <ButtonIcon name="close" />
           {t("reject")}
         </button>
       </div>

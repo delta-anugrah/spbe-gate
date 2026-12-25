@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
@@ -54,6 +55,7 @@ function TagPicks({ desk, picked, onPick }: TagPicksProps) {
                   </small>
                 </span>
                 <button type="button" aria-pressed={on} onClick={() => onPick(r.epc)}>
+                  <ButtonIcon name="check" />
                   {on ? t("tagPicked") : t("useTag")}
                 </button>
               </li>

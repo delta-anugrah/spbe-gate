@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { edge, type Vehicle } from "@/lib/api";
 import { onlySide, ownerOf, type SeenTag, type TagSide } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
@@ -64,6 +65,7 @@ export function TagAction({ read, vehicles, onRegistered, onError }: TagActionPr
         disabled={!pick || !side || saving}
         onClick={() => side && void register(side)}
       >
+        <ButtonIcon name="tag" />
         {t("register")}
       </button>
     </span>

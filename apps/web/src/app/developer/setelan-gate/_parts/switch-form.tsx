@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { gateSettings, type GateSwitches } from "@/lib/gate-settings";
 import { useSubmit } from "@/lib/use-submit";
 
@@ -76,6 +77,7 @@ export function SwitchForm({ saved, onSaved, onError }: SwitchFormProps) {
         {check("tablet_register")}
         <p className="muted">{t("note")}</p>
         <button type="submit" className="primary" disabled={saving}>
+          <ButtonIcon name="check" />
           {saving ? t("saving") : t("save")}
         </button>
       </form>

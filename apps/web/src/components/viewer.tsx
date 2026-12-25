@@ -3,13 +3,13 @@ import { type ReactNode, useEffect, useRef } from "react";
 
 import { play } from "@/lib/mjpeg";
 
+import { ICONS } from "./button-icon";
+
 /** A camera glyph (Lucide's camera / camera-off), struck through when `off`. */
 export function CameraIcon({ off = false }: { off?: boolean }) {
   return (
     <svg className="cam-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" />
-      <circle cx="12" cy="13" r="3" />
-      {off && <path d="M2 2l20 20" />}
+      {off ? ICONS.cameraOff : ICONS.camera}
     </svg>
   );
 }

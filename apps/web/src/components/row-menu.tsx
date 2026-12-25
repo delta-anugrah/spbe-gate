@@ -3,8 +3,11 @@
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 
+import { ButtonIcon, type IconName } from "./button-icon";
+
 export interface MenuItem {
   label: string;
+  icon: IconName;
   onSelect: () => void;
   danger?: boolean; // it deletes or revokes something: red
   disabled?: boolean;
@@ -47,6 +50,7 @@ export function RowMenu({
             popoverTargetAction="hide"
             onClick={item.onSelect}
           >
+            <ButtonIcon name={item.icon} />
             {item.label}
           </button>
         ))}

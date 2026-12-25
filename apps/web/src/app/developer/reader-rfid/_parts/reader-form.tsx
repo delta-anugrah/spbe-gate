@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DeviceFormDialog, EnabledCheck, HostPort } from "@/components/device-form";
 import { NumberInput, Select, TextInput } from "@/components/inputs";
 import {
@@ -97,6 +98,7 @@ function AntennaRow({ row, lanes, rssi, onChange, onRemove }: AntennaRowProps) {
         />
       )}
       <button type="button" aria-label={t("removeAntenna", { n: row.antenna })} onClick={onRemove}>
+        <ButtonIcon name="trash" />
         {t("remove")}
       </button>
     </div>
@@ -135,6 +137,7 @@ function AntennaRows({
       {rows.length === 0 && <p role="alert">{t("noAntenna")}</p>}
       {twice.length > 0 && <p role="alert">{t("repeated", { list: twice.join(", ") })}</p>}
       <button type="button" onClick={add} disabled={rows.length >= ANTENNA_MAX}>
+        <ButtonIcon name="plus" />
         {t("addAntenna")}
       </button>
     </fieldset>

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { NumberInput, TextInput } from "@/components/inputs";
 import { useModal } from "@/components/modal";
 import { SignaturePad } from "@/components/signature-pad";
@@ -76,11 +77,13 @@ function SampleRows({ rows, setRows }: { rows: Row[]; setRows: (rows: Row[]) => 
             disabled={rows.length === 1}
             onClick={() => setRows(rows.filter((_, i) => i !== k))}
           >
+            <ButtonIcon name="trash" />
             {t("removeSample")}
           </button>
         </div>
       ))}
       <button type="button" onClick={() => setRows([...rows, { weight: "", leak_ok: true }])}>
+        <ButtonIcon name="plus" />
         {t("addSample")}
       </button>
     </>
@@ -182,6 +185,7 @@ export function Qc(props: QcProps) {
         <SampleRows rows={rows} setRows={setRows} />
         <AgentFields agent={agent} setAgent={setAgent} setSignature={setSignature} />
         <button type="submit" className="primary" disabled={!ready}>
+          <ButtonIcon name="check" />
           {t("saveQc")}
         </button>
       </form>

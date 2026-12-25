@@ -31,9 +31,14 @@ function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
   // another's PIN, switch-off and role are a Developer's alone (the server refuses the rest); one's own PIN is on Akun
   const items: MenuItem[] = isDeveloper
     ? [
-        { label: t("changePin"), onSelect: () => void actions.changePin(s) },
-        { label: t("deactivate"), danger: true, onSelect: () => void actions.deactivate(s) },
-        { label: t("changeRole"), onSelect: () => onChangeRole(s) },
+        { label: t("changePin"), icon: "key", onSelect: () => void actions.changePin(s) },
+        {
+          label: t("deactivate"),
+          icon: "ban",
+          danger: true,
+          onSelect: () => void actions.deactivate(s),
+        },
+        { label: t("changeRole"), icon: "edit", onSelect: () => onChangeRole(s) },
       ]
     : [];
   return (

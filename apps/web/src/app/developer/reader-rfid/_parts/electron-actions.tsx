@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { EnabledCheck } from "@/components/device-form";
 import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
@@ -115,9 +116,11 @@ function NetworkPart({ reader, onNotice, onSaved }: ElectronActionsProps) {
     <>
       <span className="row-tools">
         <button type="button" disabled={busy} onClick={() => void read()}>
+          <ButtonIcon name="scan" />
           {t("netLoad")}
         </button>
         <button type="button" disabled={busy || net === null} onClick={() => setEditing(true)}>
+          <ButtonIcon name="edit" />
           {t("netEdit")}
         </button>
       </span>
@@ -193,6 +196,7 @@ function ElectronPanel(props: ElectronActionsProps) {
           disabled={busy}
           onClick={() => void run(() => rfid.beep(reader.code), t("beepDone"))}
         >
+          <ButtonIcon name="sound" />
           {t("beepTest")}
         </button>
       </span>

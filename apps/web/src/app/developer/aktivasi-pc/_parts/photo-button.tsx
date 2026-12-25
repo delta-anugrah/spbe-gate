@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
+
 interface PhotoButtonProps {
   reading: boolean;
   onFile: (file: File) => void;
@@ -28,6 +30,7 @@ export function PhotoButton({ reading, onFile }: PhotoButtonProps) {
         }}
       />
       <button type="button" disabled={reading} onClick={() => input.current?.click()}>
+        <ButtonIcon name="camera" />
         {reading ? t("reading") : t("photoQr")}
       </button>
     </>

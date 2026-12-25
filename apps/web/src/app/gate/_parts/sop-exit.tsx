@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { PhotoCapture } from "@/components/photo-capture";
 import type { Lane } from "@/lib/api";
 import { DateTimeInput } from "@/components/inputs";
@@ -86,6 +87,7 @@ function BastButton({ visitId, act }: { visitId: string; act: Act }) {
   return (
     <>
       <button type="button" className="primary" onClick={() => setBast(blankBast())}>
+        <ButtonIcon name="document" />
         {t("bast")}
       </button>
       {bast && (
@@ -119,6 +121,7 @@ function VerifyButton({ visitId, act }: { visitId: string; act: Act }) {
   return (
     <>
       <button type="button" className="primary" onClick={() => setOpen(true)}>
+        <ButtonIcon name="check" />
         {t("verify")}
       </button>
       {open && (
@@ -159,6 +162,7 @@ export function SopExit({ lane, laneId, run, act }: SopExitProps) {
       )}
       {!waiting("count") && waiting("gi") && (
         <button type="button" className="primary" onClick={() => void act(() => sop.gi(visitId))}>
+          <ButtonIcon name="document" />
           {t("gi")}
         </button>
       )}

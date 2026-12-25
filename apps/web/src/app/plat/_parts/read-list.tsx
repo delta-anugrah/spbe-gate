@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DataTable } from "@/components/data-table";
 import type { PlateCapture } from "@/lib/api";
 import { SECONDS } from "@/lib/format";
@@ -59,6 +60,7 @@ export function ReadList({ reads, speak }: { reads: PlateCapture[]; speak?: Spea
                 aria-pressed={speak.playing === c.plate}
                 onClick={() => speak.onSpeak(c.plate)}
               >
+                <ButtonIcon name={speak.playing === c.plate ? "stop" : "sound"} />
                 {speak.playing === c.plate ? t("speakStop") : t("speak")}
               </button>
             </td>

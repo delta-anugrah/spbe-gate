@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { Select } from "@/components/inputs";
 import type { NoticeText } from "@/components/notice";
 import {
@@ -79,6 +80,7 @@ export function AudioForm({ onSaved, onError, onNotice }: AudioFormProps) {
         </Select>
         <SpeedSelect speed={draft.speed} onSpeed={(speed) => setDraft({ ...draft, speed })} />
         <button type="submit" className="primary" disabled={saving}>
+          <ButtonIcon name="check" />
           {saving ? t("saving") : t("audio.save")}
         </button>
       </form>

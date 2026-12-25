@@ -54,8 +54,13 @@ function CompanyRow({ c, docs, actions, onOpen }: RowProps) {
           name={c.name}
           disabled={!idle}
           items={[
-            { label: t("rename"), onSelect: () => void actions.rename(c) },
-            { label: t("remove"), danger: true, onSelect: () => void actions.remove(c) },
+            { label: t("rename"), icon: "edit", onSelect: () => void actions.rename(c) },
+            {
+              label: t("remove"),
+              icon: "trash",
+              danger: true,
+              onSelect: () => void actions.remove(c),
+            },
           ]}
         />
       </td>

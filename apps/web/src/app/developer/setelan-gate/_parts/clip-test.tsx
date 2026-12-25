@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { Select } from "@/components/inputs";
 import { type NoticeText, ok } from "@/components/notice";
 import { type AudioSettings, testClip } from "@/lib/audio-output";
@@ -51,6 +52,7 @@ export function ClipTest({ settings, onError, onNotice }: ClipTestProps) {
           if (e.detail > 1) e.preventDefault(); // a double click plays once
         }}
       >
+        <ButtonIcon name="sound" />
         {t("audio.test")}
       </button>
     </form>

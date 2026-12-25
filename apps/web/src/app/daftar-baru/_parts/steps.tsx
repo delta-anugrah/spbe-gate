@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { ButtonIcon } from "@/components/button-icon";
 import type { Company, Vehicle } from "@/lib/api";
 
 import { activeTag, canGoOn, type Dialog, type Picks, STEPS, type Step, stepBy } from "./flow";
@@ -85,6 +86,7 @@ export function VehicleStep({
       />
       {p.vehicle && (
         <button type="button" className="primary wide" onClick={() => open("tag")}>
+          <ButtonIcon name="tag" />
           {activeTag(p.vehicle) ? t("tagChange") : t("tagTap")}
         </button>
       )}
@@ -110,6 +112,7 @@ export function DocumentStep({
       ))}
       {allowed ? (
         <button type="button" className="primary wide" onClick={() => open("document")}>
+          <ButtonIcon name="plus" />
           {t("addDocument")}
         </button>
       ) : (
@@ -155,6 +158,7 @@ export function FlowNav({
     return (
       <div className="flow-nav">
         <button type="button" className="primary wide" onClick={restart}>
+          <ButtonIcon name="refresh" />
           {t("again")}
         </button>
       </div>
@@ -164,6 +168,7 @@ export function FlowNav({
     <div className="flow-nav">
       {step !== "company" && (
         <button type="button" className="wide" onClick={() => go(stepBy(step, -1))}>
+          <ButtonIcon name="back" />
           {t("back")}
         </button>
       )}
@@ -174,6 +179,7 @@ export function FlowNav({
         onClick={() => go(stepBy(step, 1))}
       >
         {label}
+        <ButtonIcon name="next" />
       </button>
     </div>
   );

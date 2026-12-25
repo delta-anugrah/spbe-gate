@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { useReasonText } from "@/lib/reasons";
 import { rfid, type TagUpload } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
@@ -25,6 +26,7 @@ export function TagUploadPanel({ onError }: { onError: (e: unknown) => void }) {
       </div>
       <p className="hint">{t("upload.hint")}</p>
       <button className="primary" disabled={saving} onClick={() => void upload()}>
+        <ButtonIcon name="upload" />
         {saving ? t("upload.sending") : t("upload.send")}
       </button>
       {sent && (

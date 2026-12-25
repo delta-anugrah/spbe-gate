@@ -5,6 +5,7 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { pageWindow } from "@/lib/arrange";
 import { PAGE_SIZES, type TableState } from "@/lib/use-table";
+import { ButtonIcon } from "./button-icon";
 import { Select } from "./inputs";
 
 interface DataTableProps {
@@ -34,9 +35,7 @@ function TableHead({
         {tools}
         {add && (
           <button type="button" className="primary" onClick={add.onClick}>
-            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+            <ButtonIcon name="plus" />
             {add.label}
           </button>
         )}

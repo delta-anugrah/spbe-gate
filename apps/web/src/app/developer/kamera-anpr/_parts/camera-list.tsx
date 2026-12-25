@@ -60,8 +60,8 @@ function CameraRow({ c, live, busy, onEdit, onRemove }: CameraRowProps) {
           name={c.name}
           disabled={busy}
           items={[
-            { label: t("edit"), onSelect: onEdit },
-            { label: t("remove"), danger: true, onSelect: onRemove },
+            { label: t("edit"), icon: "edit", onSelect: onEdit },
+            { label: t("remove"), icon: "trash", danger: true, onSelect: onRemove },
           ]}
         />
       </td>

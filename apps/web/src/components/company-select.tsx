@@ -8,6 +8,7 @@ import { AddCompany } from "@/app/perusahaan/_parts/add-company";
 import type { Company } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
+import { ButtonIcon } from "./button-icon";
 import { Select } from "./inputs";
 import type { NoticeText } from "./notice";
 
@@ -31,6 +32,7 @@ function NewCompany({ kind, onCreated }: Pick<CompanySelectProps, "kind" | "onCr
     <span className="empty-hint">
       {t("noneOfKind", { kind: kinds(kind) })}
       <button type="button" onClick={() => setOpen(true)}>
+        <ButtonIcon name="plus" />
         {t("addNew")}
       </button>
       {open &&
