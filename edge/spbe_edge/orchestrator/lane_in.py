@@ -411,7 +411,7 @@ class LaneIn:
         return on and tag is not None and self.vehicle == tag
 
     def documents(self, now: datetime) -> list[Effect]:
-        """Entering DOC_CHECK: the KIR first; then, with the document check off, on at once, else
+        """Entering DOC_CHECK: the KIR first; then, with no document needed, on at once, else
         wait for the number the gate keeper types (`number`)."""
         if self.state is not State.DOC_CHECK:
             return []
@@ -419,7 +419,7 @@ class LaneIn:
         held = v is not None and v.kir_expired and self.rules.kir_check
         if held and "KIR_EXPIRED" not in self.flags:
             return self._stop(now, "KIR_EXPIRED", State.DOC_CHECK)  # allowed: flagged, look again
-        return [] if self.rules.doc_check else self._go(now, self._after_doc())
+        return [] if self.needs_document() else self._go(now, self._after_doc())
 
     def number(
         self, now: datetime, doc: DocRef | None, typed: tuple[str, str] | None = None
@@ -452,9 +452,13 @@ class LaneIn:
         self.no_doc_by = by
         return self._go(now, target, NO_DOCUMENT)
 
+    def needs_document(self) -> bool:
+        """The document check is on and this is no Truk BPT, which has none (Abel 2026-12-26)."""
+        return self.rules.doc_check and self.flow != "OWNER"
+
     def awaiting_number(self) -> bool:
         """DOC_CHECK, or held on a DOC_* code: a number may be typed (again)."""
-        if not self.rules.doc_check:
+        if not self.needs_document():
             return False
         held = self.state is State.HOLD and (self.hold or "").startswith("DOC_")
         return self.state is State.DOC_CHECK or held
@@ -714,7 +718,7 @@ class LaneIn:
         said: tuple[bool, bool | None],  # the tag's and the plate's result, for the voice clips
     ) -> list[Effect]:
         prior, self.vehicle = self.vehicle, vehicle
-        # a late-plate hold resumes at its step, same vehicle only (an OWNER's skips the document)
+        # a late-plate hold resumes at its step, same vehicle only
         same = prior is not None and prior.id == vehicle.id
         held = self.resume if self.state is State.HOLD and same else None
         self.hold = self.resume = None
@@ -726,9 +730,7 @@ class LaneIn:
             return [*voice, *self._stop(now, doubt, after)]
         return [*voice, *self._go(now, after)]
 
-    def _after_identity(self) -> State:
-        if self.vehicle is not None and self.vehicle.type == "OWNER":
-            return self._after_doc()  # Truk BPT: every step but the document (Abel 2026-12-26)
+    def _after_identity(self) -> State:  # lane OUT: VISIT_CHECK
         return State.DOC_CHECK
 
     def _refused(self, vehicle: VehicleRef) -> str | None:

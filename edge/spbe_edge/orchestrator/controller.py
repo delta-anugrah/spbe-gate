@@ -459,7 +459,7 @@ class LaneController:
         blank = not number.strip()  # "Lanjut tanpa dokumen" (Abel 2026-12-22)
 
         def check(m: LaneIn) -> None:
-            if not m.rules.doc_check:
+            if not m.needs_document():
                 raise Refused(409, "DOC_CHECK_OFF")
             if not m.awaiting_number():
                 raise Refused(409, "NOT_AT_DOC_CHECK")
@@ -1312,7 +1312,7 @@ class LaneController:
                 for t in (m.candidates() if m.hold == TAG_CHOICE else [])
             ],
             tailgate=self._shown_tailgate(),
-            doc_check=m.rules.doc_check,
+            doc_check=m.needs_document(),
             cargo_check=m.cargo_asked(),
             exit_check=m.rules.exit_check,
             exit_plate_check=m.rules.exit_plate_check,

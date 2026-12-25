@@ -167,7 +167,7 @@ Developer.
 - Lajur masuk tanpa sensor loop (usb_hid, esp32_http tanpa `loops`, sim, atau demo): setelah palang buka muncul tombol Selesai di
   samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
   tidak tampil.
-- Kendaraan `OWNER` (tampil "Truk BPT", dari master cloud, dan sejak 2026-12-25 juga bisa didaftarkan di tablet, oleh Gate Keeper juga; pendaftarannya dicatat di audit): masuk lewat RFID, plat, Face ID dan APD seperti kendaraan lain, hanya cek dokumen yang dilewati (Abel 2026-12-26), jadi AMT-nya harus terdaftar di perusahaan truk itu dengan wajahnya; keluar RFID (+ plat bila Cek plat di gate keluar nyala).
+- Kendaraan `OWNER` (tampil "Truk BPT", dari master cloud, dan sejak 2026-12-25 juga bisa didaftarkan di tablet, oleh Gate Keeper juga; pendaftarannya dicatat di audit): masuk lewat RFID, plat, Face ID dan APD seperti kendaraan lain, hanya nomor dokumen yang tidak diminta, KIR tetap diperiksa bila saklarnya nyala (Abel 2026-12-26), jadi AMT-nya harus terdaftar di perusahaan truk itu dengan wajahnya; keluar RFID (+ plat bila Cek plat di gate keluar nyala).
 - Tiap buka/tutup palang dicatat sebagai `gate_events` BARRIER dengan `basis` AUTO / OVERRIDE / MANUAL.
 - Bon keluar 80 mm (ESC/POS) dicetak PC SPBE ke printer USB (`/dev/usb/lp*`); tanpa printer: `NO_PRINTER`, bon
   tetap bisa dilihat di layar.

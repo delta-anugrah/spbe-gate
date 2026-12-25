@@ -130,6 +130,16 @@ def test_an_owner_vehicle_skips_only_the_document() -> None:
     assert any(isinstance(e, OpenGate) and e.flow == "OWNER" and e.crew == AMT for e in effects)
 
 
+def test_an_owner_vehicle_past_its_kir_is_held() -> None:
+    g = LaneIn(replace(ON, doc_check=True, kir_check=True))
+    identified(g, replace(OWNER, kir_expired=True))
+    assert (state(g), g.hold) == (State.HOLD, "KIR_EXPIRED")
+
+    g.override(at(2), "allow", "KIR sedang diperpanjang")
+    g.documents(at(2))  # the controller's LoadDocuments
+    assert state(g) is State.FACE_CHECK and "KIR_EXPIRED" in g.flags
+
+
 def test_an_owner_vehicle_with_an_unknown_face_is_held() -> None:
     g = LaneIn(ON)
     identified(g, OWNER)

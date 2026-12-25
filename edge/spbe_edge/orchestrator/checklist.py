@@ -65,7 +65,7 @@ def steps(m: LaneIn) -> list[str]:
             middle = ["exit"] if m.rules.exit_check else []
         return ["identity", "visit", *middle, "barrier"]
     out = ["identity"]
-    out += ["document"] if m.rules.doc_check and flow != "OWNER" else []
+    out += ["document"] if m.needs_document() else []
     out += ["face"] if m.rules.face_required else []
     out += ["checklist"]
     out += ["facility"] if flow == "RECEIVING" and m.rules.facility_check else []
