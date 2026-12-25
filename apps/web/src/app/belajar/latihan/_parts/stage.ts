@@ -9,10 +9,12 @@ import {
   holePath,
   placeCard,
   shrink,
+  type Place,
   type Side,
 } from "@/lib/learn/spot";
 
-import { boxOf, FAR, far, find, list, PAD, scrollTo, sight, unlist } from "./sight";
+import { boxOf, FAR, far, find, list, PAD, scrollTo, sight, sizeOf, unlist } from "./sight";
+import { stopTyping, trim, trimmed } from "./trim";
 
 export interface Scene {
   target: string | null;
@@ -167,8 +169,9 @@ export class Stage {
   private seek(now: number): void {
     const el = this.wanted();
     if (el === null) return this.seekNothing(now);
+    if (this.popup === null) stopTyping(el);
     if (!this.rests(el)) return;
-    const card = { w: this.parts.card.offsetWidth, h: this.parts.card.offsetHeight };
+    const { card } = this.parts;
     const to = this.scrolls < MAX_SCROLLS && this.popup === null ? scrollTo(el, card) : null;
     if (to !== null) {
       this.scrolls += 1;
@@ -219,7 +222,7 @@ export class Stage {
     if (el !== this.shown && (el !== null || this.scene.target !== null))
       return this.go("find", now);
     const there = el === null ? this.openness === 0 : this.openness === 1;
-    if (!there || this.light.moving) return;
+    if (!there || this.light.moving || this.shade > 0) return; // the card changes place and size out of sight
     this.reached = true;
     this.go("on", now);
   }
@@ -249,15 +252,24 @@ export class Stage {
     this.keepInPlace(el, now);
   }
 
-  /** The keyboard or a longer page pushed the lit part out of place: once it rests, bring it back. */
+  /** The keyboard or a longer page pushed the lit part out of place, or took the card's room: once it rests, put it right. */
   private keepInPlace(el: Element, now: number): void {
     if (this.scene.wait && !this.wasMet) return; // the screen is still at work: put right once, when it is done
-    const card = { w: this.parts.card.offsetWidth, h: this.parts.card.offsetHeight };
-    const off = this.scrolls < MAX_SCROLLS && this.popup === null && scrollTo(el, card) !== null;
+    const { card } = this.parts;
+    const away = this.scrolls < MAX_SCROLLS && scrollTo(el, card) !== null;
+    const off = this.popup === null && (away || !trimmed(card, this.hasRoom));
     if (!off) this.misplaced = 0;
     else if (this.misplaced === 0) this.misplaced = now;
     else if (now - this.misplaced > SETTLE_MS) this.go("find", now);
   }
+
+  /** The card's place beside the light, as it is now. */
+  private get spot(): Place {
+    const light = this.scene.target !== null && this.shown ? this.cardLight(this.shown) : null;
+    return placeCard(light, sizeOf(this.parts.card), sight(), this.side);
+  }
+
+  private readonly hasRoom = (): boolean => this.spot.fits;
 
   private lose(): void {
     this.scene = { target: null, done: null, open: false, wait: false };
@@ -319,9 +331,8 @@ export class Stage {
 
   private drawCard(now: number): void {
     const { card } = this.parts;
-    const light = this.scene.target !== null && this.shown ? this.cardLight(this.shown) : null;
-    const size = { w: card.offsetWidth, h: card.offsetHeight };
-    const spot = placeCard(light, size, sight(), this.side);
+    if (this.shade === 0) trim(card, this.hasRoom);
+    const { spot } = this;
     // out of sight it goes straight to its place; in sight it follows, and stays put while it leaves
     if (this.shade === 0) this.place.jump([spot.x, spot.y]);
     if (this.phase === "on" || this.shade === 0) {

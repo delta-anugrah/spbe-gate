@@ -10,6 +10,7 @@ export const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
   return { x: r.x, y: r.y, w: r.width, h: r.height };
 };
+export const sizeOf = (el: HTMLElement): Size => ({ w: el.offsetWidth, h: el.offsetHeight });
 export const list = (b: Box): number[] => [b.x, b.y, b.w, b.h];
 export const unlist = ([x = 0, y = 0, w = 0, h = 0]: readonly number[]): Box => ({ x, y, w, h });
 
@@ -57,14 +58,17 @@ const STANDING = ".modal-title, .modal-actions, .sidebar-foot";
 const OVER_PAGE = "dialog, .sidebar"; // these do not move with the page
 
 /** Where a scroller has to be so that the part can be lit with its card beside it; null: fine as it is. */
-export function scrollTo(el: Element, card: Size): { scroller: Element; top: number } | null {
+export function scrollTo(
+  el: Element,
+  card: HTMLElement,
+): { scroller: Element; top: number } | null {
   const scroller = scrollerOf(el);
   const page = scroller === document.documentElement;
   if (el.closest(page ? OVER_PAGE : STANDING)) return null;
   const view = page ? pageView(el, sight()) : viewOf(scroller, sight());
   const light = grow(boxOf(el), PAD);
   // inside a drawer or a form the card may stand outside it: only the part itself has to be in view
-  const by = scrollBy(light, page ? card : { w: 0, h: 0 }, view);
+  const by = scrollBy(light, page ? sizeOf(card) : { w: 0, h: 0 }, view);
   const top = Math.min(
     Math.max(0, scroller.scrollTop + by),
     scroller.scrollHeight - scroller.clientHeight,

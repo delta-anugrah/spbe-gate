@@ -36,16 +36,18 @@ Newest first. Every entry follows this format:
 - New page Belajar: five missions on the real screens (the screen itself, truck in, truck out, a held truck, Daftar Baru), one lit part and one card per step; Keluar latihan at any time, repeatable from the menu.
 - The practice answers itself in the browser; nothing it does reaches the lanes, the barrier or the database. A real truck closes it and opens the gate.
 - A Gate Keeper's first sign-in on a tablet opens it once.
+- With the on-screen keyboard up, or with little room, the card shrinks to a low strip so the field stays readable.
 - Docs: STATUS.md, DEVELOPMENT.md, TODO.md (T-62), CLAUDE.md (e2e list).
 
 **2. Tests**
 
-| Check                                                      | Result                                                                                                                                                                                                                                                  |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make test`                                                | 633 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind, known on this Mac                                                                                                                                                                       |
-| `playwright test` (E2E_DB=1, all specs, empty database)    | 68 pass, 1 fail: `swipe.spec.ts:40`, flaky under load on `dev` too; 30 of 30 on an idle machine                                                                                                                                                         |
-| every mission played frame by frame at 533x837 and 893x477 | pass: no jump of the light or the card, the card covers a lit part only at the tall face camera in portrait (20 px of its lower edge), only `GET /api/v1/lanes*` left the browser; also dark, reduced motion, 1440x900, a slowed CPU and bursts of taps |
-| Tab A11, on-screen keyboard                                | not tested: no tablet here                                                                                                                                                                                                                              |
+| Check                                                                        | Result                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make test`                                                                  | 633 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind, known on this Mac                                                                                                                                                                       |
+| `playwright test` (E2E_DB=1, all specs, empty database)                      | 68 pass, 1 fail: `swipe.spec.ts:40`, flaky under load on `dev` too; 30 of 30 on an idle machine                                                                                                                                                         |
+| every mission played frame by frame at 533x837 and 893x477                   | pass: no jump of the light or the card, the card covers a lit part only at the tall face camera in portrait (20 px of its lower edge), only `GET /api/v1/lanes*` left the browser; also dark, reduced motion, 1440x900, a slowed CPU and bursts of taps |
+| Android 15 emulator, 800x1340 at 240 dpi, real Chrome and on-screen keyboard | pass: all five missions played by real taps, upright and on its side; every typed field and the card's buttons stay in sight, no jump                                                                                                                   |
+| Tab A11 itself                                                               | not tested: no tablet here                                                                                                                                                                                                                              |
 
 **3. Needed from you**
 

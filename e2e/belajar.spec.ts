@@ -6,6 +6,8 @@ import { type Account, hydrated, signIn } from "./session.ts";
 const L = TEXT.learn;
 const SAVE_DRIVER = L.steps.register.saveDriver.title;
 const TABLET = { width: 533, height: 837 };
+const ON_ITS_SIDE = { width: 894, height: 430 };
+const KEYBOARD = 285; // px it takes from the bottom
 const SLOW_MS = 1500;
 const MOST_STEPS = 40; // more than any mission has
 // a whole mission is played through; without motion the light and the page move at once
@@ -78,12 +80,20 @@ async function play(page: Page, mission: string): Promise<void> {
     if (await card(page).getByRole("heading", { name: SAVE_DRIVER }).isVisible())
       await slowSave(page);
     const sample = card(page).getByRole("button", { name: L.sample });
-    if (await card(page).locator(".tour-ask").isVisible()) await pressLit(page);
-    else {
+    const moved = expect(page.locator(".tour-head", { hasText: at.split("\n").at(-1) }));
+    if (await card(page).locator(".tour-ask").isVisible()) {
+      // something to press: the page's own focus must not keep the on-screen keyboard over it
+      await expect(page.locator("input:not([type=checkbox]):focus, textarea:focus")).toHaveCount(0);
+      // a press while the gate is still busy with the one before does nothing: press again, as a person would
+      await expect(async () => {
+        if (await card(page).locator(".tour-ask").isVisible()) await pressLit(page);
+        await moved.toHaveCount(0, { timeout: SLOW_MS * 2 });
+      }).toPass();
+    } else {
       if (await sample.isVisible()) await sample.click();
       await card(page).getByRole("button", { name: L.next, exact: true }).click();
+      await moved.toHaveCount(0);
     }
-    await expect(page.locator(".tour-head", { hasText: at.split("\n").at(-1) })).toHaveCount(0);
   }
   throw new Error(`${mission} did not end`);
 }
@@ -94,6 +104,15 @@ async function developer(page: Page, next: string): Promise<void> {
   await signIn(page, (await made.json()) as Account, next);
 }
 
+/** Daftar Baru follows the cloud's switch: on for this browser only. */
+async function allPages(page: Page): Promise<void> {
+  await page.route("**/api/v1/auth/me", async (route) => {
+    const me = (await (await route.fetch()).json()) as { switches: object; disabled: string[] };
+    const switches = { ...me.switches, tablet_register: true, doc_check: true };
+    await route.fulfill({ json: { ...me, switches, disabled: [] } });
+  });
+}
+
 for (const mission of ["in", "held", "register"] as const) {
   test(`mission ${mission} plays to its end and asks nothing of the real gate`, async ({
     page,
@@ -101,12 +120,7 @@ for (const mission of ["in", "held", "register"] as const) {
     test.setTimeout(MISSION_MS);
     const gate = await realGate(page);
     await developer(page, "/belajar");
-    // Daftar Baru follows the cloud's switch: on for this browser only
-    await page.route("**/api/v1/auth/me", async (route) => {
-      const me = (await (await route.fetch()).json()) as { switches: object; disabled: string[] };
-      const switches = { ...me.switches, tablet_register: true, doc_check: true };
-      await route.fulfill({ json: { ...me, switches, disabled: [] } });
-    });
+    await allPages(page);
     gate.asked.length = 0;
     await play(page, mission);
     const allowed = /^GET \/api\/v1\/(lanes(\/[\w-]+)?|auth\/me)$/;
@@ -120,6 +134,48 @@ for (const mission of ["in", "held", "register"] as const) {
     await expect(row.getByText(L.finished)).toBeVisible();
   });
 }
+
+/** Chrome on a tablet: the keyboard takes from the visual viewport alone, which moves to the field; the page keeps its size. */
+async function keyboard(page: Page): Promise<void> {
+  await page.addInitScript((taken) => {
+    const typing = () => document.activeElement?.matches("input[type=text]") === true;
+    const height = () => innerHeight - (typing() ? taken : 0);
+    const offsetTop = () => {
+      const box = document.activeElement?.getBoundingClientRect();
+      if (!box || !typing()) return 0;
+      return Math.min(taken, Math.max(0, box.y + box.height / 2 - height() / 2));
+    };
+    const seen = { offsetLeft: 0, width: innerWidth };
+    Object.defineProperties(seen, { height: { get: height }, offsetTop: { get: offsetTop } });
+    Object.defineProperty(window, "visualViewport", { value: seen });
+  }, KEYBOARD);
+}
+
+test("the card makes room for the field and the keyboard, the tablet on its side", async ({
+  page,
+}) => {
+  await page.setViewportSize(ON_ITS_SIDE);
+  await realGate(page);
+  await keyboard(page);
+  await developer(page, "/belajar");
+  await allPages(page);
+  await page.goto("/belajar/latihan?misi=register");
+  const step = (id: "addCompany" | "companyName") =>
+    card(page).getByRole("heading", { name: L.steps.register[id].title });
+  await card(page).getByRole("button", { name: L.next, exact: true }).click();
+  await expect(step("addCompany")).toBeVisible();
+  await pressLit(page);
+  await expect(step("companyName")).toBeVisible();
+  await pressLit(page);
+  await expect(page.locator(".tour-card.bare")).toBeVisible();
+  await expect(card(page)).toBeVisible();
+  const [words, field] = await Promise.all([
+    card(page).boundingBox(),
+    page.locator("input:focus").boundingBox(),
+  ]);
+  if (!words || !field) throw new Error("no card or no field");
+  expect(words.y >= field.y + field.height || words.y + words.height <= field.y).toBe(true);
+});
 
 test("a real truck closes the practice and opens the gate", async ({ page }) => {
   const gate = await realGate(page);

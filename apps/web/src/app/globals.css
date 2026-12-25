@@ -4100,6 +4100,46 @@ html[data-tour] .nav-group[data-closed] .nav-links {
     line-height: 1.42;
   }
 }
+/* no room beside the light (on its side with the keyboard up): a low strip, the buttons beside the words */
+.tour .tour-card.tight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  width: min(720px, calc(100vw - 20px));
+  padding: 7px 10px 7px 16px;
+}
+.tour .tight .tour-head,
+.tour .tight progress {
+  display: none;
+}
+.tour .tight h2 {
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+.tour .tight p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+.tour .tight .tour-acts {
+  grid-area: 1 / 2 / span 2;
+  flex-wrap: nowrap;
+}
+/* the keyboard leaves next to nothing: the title and the buttons */
+.tour .bare p {
+  display: none;
+}
+.tour .tour-card.bare {
+  width: min(410px, calc(100vw - 20px)); /* fixed: its button changes once the field is filled */
+  padding-block: 0;
+}
+.tour .bare .tour-acts {
+  grid-row: 1;
+}
+.tour .bare .tour-acts button {
+  min-height: 42px;
+}
 @media (prefers-reduced-motion: no-preference) {
   /* something to press: the ring breathes */
   .tour-ring.press::after,

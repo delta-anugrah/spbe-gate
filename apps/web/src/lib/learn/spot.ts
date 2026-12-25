@@ -18,6 +18,7 @@ export interface Place {
 const HALF = 2;
 const GAP = 16; // between the light and the card
 const EDGE = 10; // between the card and the window's edge
+const BRIM = 2; // the same where nothing fits: every pixel off the light counts
 const SIDES: readonly Side[] = ["below", "above", "right", "left"];
 
 const clamp = (value: number, min: number, max: number): number =>
@@ -53,18 +54,18 @@ export function clip(b: Box, view: Box): Box {
 /** How much room each side of the light has beyond what the card needs; below 0 it does not fit. */
 function spare(light: Box, card: Size, view: Box): Record<Side, number> {
   const need = GAP + EDGE;
+  const tall = view.h - card.h - EDGE * HALF; // beside the light it still has to stand in view, top to bottom
   return {
     below: view.y + view.h - (light.y + light.h) - card.h - need,
     above: light.y - view.y - card.h - need,
-    right: view.x + view.w - (light.x + light.w) - card.w - need,
-    left: light.x - view.x - card.w - need,
+    right: Math.min(tall, view.x + view.w - (light.x + light.w) - card.w - need),
+    left: Math.min(tall, light.x - view.x - card.w - need),
   };
 }
 
 /** The card beside the light: the side it was on while that has room, else the first that has, else the roomiest. */
 export function placeCard(light: Box | null, card: Size, view: Box, was: Side | null): Place {
   const maxX = view.x + view.w - card.w - EDGE;
-  const maxY = view.y + view.h - card.h - EDGE;
   const midX = view.x + (view.w - card.w) / HALF;
   const midY = view.y + (view.h - card.h) / HALF;
   if (!light) return { x: midX, y: Math.max(view.y + EDGE, midY), side: null, fits: true };
@@ -72,6 +73,7 @@ export function placeCard(light: Box | null, card: Size, view: Box, was: Side | 
   const order = was ? [was, ...SIDES] : SIDES;
   const fitting = order.find((s) => room[s] >= 0);
   const side = fitting ?? SIDES.reduce((a, b) => (room[b] > room[a] ? b : a));
+  const edge = fitting ? EDGE : BRIM;
   const spots: Record<Side, [number, number]> = {
     below: [light.x + (light.w - card.w) / HALF, light.y + light.h + GAP],
     above: [light.x + (light.w - card.w) / HALF, light.y - card.h - GAP],
@@ -81,7 +83,7 @@ export function placeCard(light: Box | null, card: Size, view: Box, was: Side | 
   const [x, y] = spots[side];
   return {
     x: clamp(x, view.x + EDGE, maxX),
-    y: clamp(y, view.y + EDGE, maxY),
+    y: clamp(y, view.y + edge, view.y + view.h - card.h - edge),
     side,
     fits: fitting !== undefined,
   };

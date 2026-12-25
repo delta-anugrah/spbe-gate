@@ -32,6 +32,16 @@ describe("placeCard", () => {
     expect(placeCard(light, CARD, TABLET, "above").side).toBe("above");
   });
 
+  it("does not stand beside the light when it is taller than what is in view", () => {
+    const strip = { x: 0, y: 73, w: 894, h: 145 }; // on its side, the keyboard up
+    const field = { x: 504, y: 115, w: 337, h: 61 };
+    expect(placeCard(field, { w: 400, h: 173 }, strip, null).fits).toBe(false);
+    expect(placeCard(field, { w: 400, h: 44 }, strip, null)).toMatchObject({
+      side: "left",
+      fits: true,
+    });
+  });
+
   it("goes to the middle with nothing lit, and says when no side fits", () => {
     expect(placeCard(null, CARD, TABLET, "below").side).toBeNull();
     expect(placeCard({ x: 10, y: 10, w: 500, h: 800 }, CARD, TABLET, null).fits).toBe(false);

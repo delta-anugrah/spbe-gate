@@ -21,7 +21,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Dua tag RFID per kendaraan (2026-12-22, T-101):** maks. 2 tag aktif per truk, tanpa persetujuan MOR; truk sah
   kalau salah satu tagnya terbaca (gate masuk, keluar, Plat dari RFID); tag ketiga ditolak (`TAG_LIMIT`, cloud
   `TAG_CLOUD_HAS_TAG`). Tag kedua tidak mencabut yang pertama; Tag hilang memilih tag mana (per EPC). Tanpa migrasi.
-- **Belajar (2026-12-25, T-62; belum dicoba di Tab A11):** latihan gate keeper di menu Belajar (`apps/web/src/app/belajar`): daftar misi (Kenalan dengan layar, Truk masuk,
+- **Belajar (2026-12-25, T-62; dicoba di emulator Android 15 seukuran Tab A11, belum di tablet aslinya):** latihan gate keeper di menu Belajar (`apps/web/src/app/belajar`): daftar misi (Kenalan dengan layar, Truk masuk,
   Truk keluar, Truk tertahan, dan Daftar baru bila menu Daftar Baru terbuka), tiap misi berjalan di layar aslinya dengan sorotan yang harus ditekan. Semua data dibuat di browser:
   tidak ada permintaan latihan yang sampai ke lajur, palang atau database; yang dibaca dari PC hanya siapa yang masuk dan keadaan lajur asli (tiap 2 detik);
   truk yang datang ke lajur yang tadinya kosong menutup latihan lalu membuka Gate. Langkah mengikuti saklar Setelan Gate dan hak petugas. Terbuka sendiri saat Gate Keeper pertama kali
