@@ -45,17 +45,17 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                                               | Result                                                                                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| tsc (web, e2e), eslint, prettier, `check-doc-links` | pass                                                                                                                                          |
-| `pnpm exec vitest run`                              | 658 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (rebind), known on this Mac                                                           |
-| `make test-web-db`                                  | pass; 4 PIN tests hit the 5 s limit on the busy Mac, 30 pass when run alone                                                                   |
-| edge ruff, mypy                                     | pass                                                                                                                                          |
-| `cd edge && pytest`                                 | 1175 pass, 2 fail in `edge/tests/test_pasang.py` only because `python3` on PATH had no PyYAML; 5 pass with `edge/.venv/bin` first on PATH     |
-| Playwright desktop (51)                             | 43 pass at first; the other 8 (Mac asleep, and the mode hint bug, fixed) pass on the rerun                                                    |
-| Playwright, desktop and phone size (77)             | 70 pass, 7 fail on time limits with the dev Mac at load 250; the five Belajar missions pass on the final build, CI's run decides for the rest |
-| Screens at 533x837 and 893x477, light and dark      | looked at: gate, Palang Darurat, unknown vehicle, Kendaraan, Pasang Tag, Dokumen, Daftar Baru, Panduan                                        |
-| A real Galaxy Tab A11, a real tag and barrier       | not tested: no device here                                                                                                                    |
+| Check                                               | Result                                                                                                                                         |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| tsc (web, e2e), eslint, prettier, `check-doc-links` | pass                                                                                                                                           |
+| `pnpm exec vitest run`                              | 658 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (rebind), known on this Mac                                                            |
+| `make test-web-db`                                  | pass; 4 PIN tests hit the 5 s limit on the busy Mac, 30 pass when run alone                                                                    |
+| edge ruff, mypy                                     | pass                                                                                                                                           |
+| `cd edge && pytest`                                 | 1175 pass, 2 fail in `edge/tests/test_pasang.py` only because `python3` on PATH had no PyYAML; 5 pass with the edge's own Python first on PATH |
+| Playwright desktop (51)                             | 43 pass at first; the other 8 (Mac asleep, and the mode hint bug, fixed) pass on the rerun                                                     |
+| Playwright, desktop and phone size (77)             | 70 pass, 7 fail on time limits with the dev Mac at load 250; the five Belajar missions pass on the final build, CI's run decides for the rest  |
+| Screens at 533x837 and 893x477, light and dark      | looked at: gate, Palang Darurat, unknown vehicle, Kendaraan, Pasang Tag, Dokumen, Daftar Baru, Panduan                                         |
+| A real Galaxy Tab A11, a real tag and barrier       | not tested: no device here                                                                                                                     |
 
 **3. Needed from you**
 
