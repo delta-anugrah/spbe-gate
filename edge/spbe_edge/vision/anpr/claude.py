@@ -1,6 +1,7 @@
-"""Claude as the plate reader of last resort (pilot, 2026-12-21): when the local OCR reads nothing,
-one frame goes to the Anthropic Messages API, and only an answer that passes the Indonesian plate
-rules (plate_rules.normalize) counts. Never raises: any failure is just no plate."""
+"""Claude as the second plate reader beside the local OCR (pilot, 2026-12-21): one picture (a
+whole frame, or a close-up of the plate the local OCR read) goes to the Anthropic Messages API, and
+only an answer that passes the Indonesian plate rules (plate_rules.normalize) counts. Never
+raises: any failure is just no plate."""
 
 import base64
 import logging
@@ -21,7 +22,8 @@ log = logging.getLogger(__name__)
 API_URL = "https://api.anthropic.com/v1/messages"
 MAX_SIDE = 1568  # the API scales a larger image down anyway; sending less is faster
 PROMPT = (
-    "This is a frame from the ANPR camera at an LPG plant's truck gate in Indonesia. "
+    "This is a frame from the ANPR camera at an LPG plant's truck gate in Indonesia, or a close-up "
+    "of one plate in it. "
     "Read the license plate (TNKB) of the truck at the front of the lane: region code of 1-2 "
     "letters, a number of 1-4 digits, a series of 0-3 letters, for example B 9123 KXA. "
     "Ignore every other text: company names, phone numbers, hull or fleet numbers, words on the "

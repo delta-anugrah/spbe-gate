@@ -372,16 +372,16 @@ async def test_claude_stops_at_max_tries_and_the_lane_is_no_longer_pending(
     assert reads.empty()
 
 
-async def test_a_local_read_mid_series_wins_and_cancels_claude(
+async def test_a_local_read_mid_series_ends_claude_s_tries_and_wins_without_an_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
-    bus, fallback, detector = Bus(), FakeFallback(None, delay_s=0.1), LateDetector()
+    bus, fallback, detector = Bus(), FakeFallback(None, delay_s=1.0), LateDetector()
     with bus.subscribe("IN-1", ANPR) as reads, bus.subscribe("IN-1", ANPR_PENDING) as pending:
         task = asyncio.create_task(_blind_service(bus, fallback, detector).run())
         await asyncio.sleep(0.05)
         bus.publish("IN-1", STATE, lane("IDENTIFYING", uuid.uuid4()))
-        await asyncio.sleep(0.15)  # Claude on its second try
+        await asyncio.sleep(0.15)  # Claude still on its first try
         detector.found = True
         read = await asyncio.wait_for(reads.get(), timeout=5)
         await asyncio.sleep(0.05)
@@ -389,9 +389,94 @@ async def test_a_local_read_mid_series_wins_and_cancels_claude(
 
     assert (read.plate, read.conf) == ("B 9123 KXA", 0.95)
     assert fallback.cancelled
-    assert fallback.calls < CFG.anpr.claude.max_tries
-    assert [pending.get_nowait().pending for _ in range(2)] == [True, False]
-    assert reads.empty()
+    assert [pending.get_nowait().pending for _ in range(4)] == [True, False, True, False]
+    assert pending.empty() and reads.empty()
+
+
+async def _compared(
+    local: str, claude: FakeFallback, tag: str = "", identify_s: float = 10
+) -> tuple[str, float, str] | None:
+    """The local ANPR reads `local` at once; Claude's first call is its check of that plate."""
+    timeouts = FAST.timeouts.model_copy(update={"identify_s": identify_s})
+    service = AnprService(
+        FAST.model_copy(update={"timeouts": timeouts}), FakeDetector([BOX]),
+        FakeOcr([(local, 0.95)]), _still_camera(), Bus(), FakeClock(T0), fallback=claude,
+        _tagged={"IN-1": tag},
+    )  # fmt: skip
+    return await service.read_once(FAST.lanes[0], uuid.uuid4())
+
+
+@pytest.mark.parametrize("tag", ["", "D8600FW", "B1234XY"])
+async def test_claude_s_plate_wins_when_the_local_read_differs(tag: str) -> None:
+    """W read as H (pc-spbe-01, 2026-12-24): without a tag, and with a tag neither read."""
+    got = await _compared("D 8600 FH", FakeFallback("D 8600 FW", delay_s=0.1), tag)
+    assert got == ("D 8600 FW", 0.0, "claude:D 8600 FW")
+
+
+async def test_the_same_plate_from_both_is_the_local_read() -> None:
+    got = await _compared("B 9123 KXA", FakeFallback("B 9123 KXA", delay_s=0.1))
+    assert got == ("B 9123 KXA", 0.95, "B 9123 KXA")
+
+
+async def test_a_local_read_of_the_tag_s_plate_waits_for_nobody() -> None:
+    started = time.monotonic()
+    got = await _compared("B 9123 KXA", FakeFallback("D 8600 FW", delay_s=5), "B9123KXA")
+    assert got is not None and got[0] == "B 9123 KXA"
+    assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize("claude", [FakeFallback(ConnectionError()), FakeFallback(None)])
+async def test_offline_or_unreadable_for_claude_keeps_the_local_read(claude: FakeFallback) -> None:
+    got = await _compared("B 9123 KXA", claude)
+    assert got is not None and got[0] == "B 9123 KXA"
+
+
+async def test_a_slow_claude_never_costs_the_pass_its_local_read() -> None:
+    """The local read is given out before identify_s ends, when the lane itself gives up."""
+    started = time.monotonic()
+    got = await _compared("B 9123 KXA", FakeFallback("D 8600 FW", delay_s=9), identify_s=1.5)
+    assert got is not None and got[0] == "B 9123 KXA"
+    assert time.monotonic() - started < 1.4
+
+
+async def test_a_plate_from_claude_waits_for_a_local_read_of_the_tag_s() -> None:
+    service = AnprService(
+        FAST, FakeDetector([BOX]), SlowOcr(0.3, "D 8600 FW"), _still_camera(), Bus(),
+        FakeClock(T0), fallback=FakeFallback("D 8600 FH"), _tagged={"IN-1": "D8600FW"},
+    )  # fmt: skip
+    got = await service.read_once(FAST.lanes[0], uuid.uuid4())
+    assert got is not None and got[0] == "D 8600 FW"
+
+
+async def test_a_kept_local_read_of_the_tag_s_plate_does_not_undo_claude_s_live_one() -> None:
+    """The tag moved to the truck behind its own: only a live frame may side with the tag."""
+    service = AnprService(
+        FAST, FakeDetector([BOX]), FakeOcr([("PERTAMINA", 0.95), ("B 9123 KXA", 0.95)]),
+        _still_camera(), Bus(), FakeClock(T0), fallback=FakeFallback("D 8401 LC"),
+        _tagged={"IN-1": "B9123KXA"},
+    )  # fmt: skip
+    kept = [np.full((120, 160, 3), 1, np.uint8)]
+    got = await service.read_once(FAST.lanes[0], uuid.uuid4(), kept)
+    assert got is not None and got[0] == "D 8401 LC"
+
+
+async def test_claude_checks_a_local_read_on_a_close_up_and_reads_whole_frames_itself() -> None:
+    class SeenShapes:
+        shapes = list[tuple[int, ...]]()
+
+        async def read(self, img: Image) -> tuple[Plate, str] | None:
+            self.shapes.append(img.shape)
+            return None
+
+    service = AnprService(
+        FAST, FakeDetector([BOX]), SlowOcr(0.2), _still_camera(), Bus(), FakeClock(T0),
+        fallback=(seen := SeenShapes()),
+    )  # fmt: skip
+    await service.read_once(FAST.lanes[0], uuid.uuid4())
+
+    # the plate's box (10, 10, 100, 40) with 40 px around, cut at the frame's edges: 150 x 90
+    assert seen.shapes[-1] == (384, 640, 3)
+    assert set(seen.shapes[:-1]) == {(120, 160, 3)}
 
 
 async def test_claude_s_read_is_cancelled_when_the_pass_moves_on(
@@ -432,16 +517,16 @@ async def test_the_lane_is_told_claude_is_reading_until_the_call_ends(
     assert (off.attempt_id, off.pending) == (attempt, False)
 
 
-class SlowDetector(LateDetector):
-    """A site PC's Celeron: every frame takes `delay_s` of CPU before it finds the plate."""
+class SlowOcr(FakeOcr):
+    """A site PC's Celeron: every plate takes `delay_s` of CPU to read."""
 
-    def __init__(self, delay_s: float) -> None:
-        super().__init__()
-        self.found, self.delay_s = True, delay_s
+    def __init__(self, delay_s: float, plate: str = "B 9123 KXA") -> None:
+        super().__init__([(plate, 0.95)])
+        self.delay_s = delay_s
 
-    def detect(self, img: Image) -> list[PlateBox]:
+    def read(self, crop: Image) -> tuple[str, float]:
         time.sleep(self.delay_s)  # in the executor thread, as the real OCR
-        return super().detect(img)
+        return super().read(crop)
 
 
 async def test_claude_reads_alongside_a_slow_local_read_and_wins(
@@ -450,8 +535,12 @@ async def test_claude_reads_alongside_a_slow_local_read_and_wins(
     monkeypatch.setattr(service_mod, "RETRY_GAP_S", 0.01)
     bus, fallback = Bus(), FakeFallback("D 8783 FW")
     attempt = uuid.uuid4()
+    service = AnprService(
+        FAST, FakeDetector([BOX]), SlowOcr(1.0), _still_camera(), bus, FakeClock(T0),
+        fallback=fallback,
+    )  # fmt: skip
     with bus.subscribe("IN-1", ANPR) as reads:
-        task = asyncio.create_task(_blind_service(bus, fallback, SlowDetector(1.0)).run())
+        task = asyncio.create_task(service.run())
         await asyncio.sleep(0.05)
         bus.publish("IN-1", STATE, lane("IDENTIFYING", attempt))
         read = await asyncio.wait_for(reads.get(), timeout=0.5)  # before the local read ends
