@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
 import { useFaceCamera } from "@/components/face-camera";
@@ -15,7 +15,7 @@ import { usePoll } from "@/lib/use-poll";
 
 import { DevicePanel } from "./device-panel";
 import { EmergencyButton } from "./emergency";
-import { laneToFollow } from "./follow";
+import { laneToFollow, seenStates } from "./follow";
 import { LanePanel } from "./lane-panel";
 import type { Run } from "./run";
 import { dirClass } from "./steps";
@@ -122,7 +122,7 @@ function useFollowLanes(
     if (!otherStates) return;
     const shown = lane && lane.lane === laneId ? lane.state : null;
     const next = laneToFollow(shown, seen.current, otherStates);
-    seen.current = otherStates;
+    seen.current = seenStates(otherStates, laneId, shown);
     if (next) choose(next);
   }, [otherStates]); // eslint-disable-line react-hooks/exhaustive-deps -- once per poll of the others
 }
@@ -214,10 +214,12 @@ export function GateView({
   view,
   simulate,
   outOnly = false,
+  tabs,
 }: {
-  view: "gate" | "gateLive" | "devGateOut";
+  view: "gate" | "gateLive" | "devGateTest";
   simulate: boolean;
   outOnly?: boolean; // Gate Keluar Saja: lanes OUT only, each started by hand
+  tabs?: ReactNode; // Uji Gate: the demo gate or Gate Keluar Saja, above the lanes
 }) {
   const t = useTranslations("gate");
   const [notice, setNotice] = useState<NoticeText>(null);
@@ -241,6 +243,7 @@ export function GateView({
       subtitle={laneId ? t(subtitleKey(simulate, outOnly), { lane: laneId }) : t("laneGeneric")}
       actions={<EmergencyButton feature={VIEWS.find((v) => v.id === view)?.feature ?? "gate"} />}
     >
+      {tabs}
       <LaneChoices lanes={lanes} laneId={laneId} onChoose={choose} />
       <Notice text={notice} />
       <VoiceUnlock lane={lane} />

@@ -27,7 +27,6 @@ const tour = (s: Setting): Step[] => [
   }),
   { id: "lights", target: ".side-status" },
   ...when(s.pull, { id: "pull", target: ".pull-data", names: { pull: "shell.pullData" } }),
-  { id: "learn", target: '#pages a[href="/belajar"]' },
   ...s.pages.map(page),
   ...when(s.drawer, {
     id: "closeMenu",
@@ -140,7 +139,12 @@ const held = (): Step[] => [
   },
   { id: "reason", target: REASON, act: "fill", done: SAVE_READY, sample: "allowReason" },
   { id: "send", target: SAVE, act: "tap", done: NO_HOLD, names: { allow: "gate.allow" } },
-  { id: "stranger", target: HOLD, enter: "heldStranger", names: { allow: "gate.allow" } },
+  {
+    id: "stranger",
+    target: HOLD,
+    enter: "heldStranger",
+    names: { allow: "gate.allow", register: "gate.registerVehicle" },
+  },
   {
     id: "reject",
     target: `${HOLD} .acts button.danger`,
@@ -153,7 +157,7 @@ const held = (): Step[] => [
   { id: "rejected", target: ".lane-panel .lane-state" },
   {
     id: "reset",
-    target: ".lane-panel .panel-head button.danger",
+    target: ".lane-panel .lane-tools button.danger",
     names: { reset: "gate.reset" },
   },
 ];

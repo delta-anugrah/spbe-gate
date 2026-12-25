@@ -1,8 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 
 import { DataTable } from "@/components/data-table";
+import { FilterChips } from "@/components/filter-chips";
 import { ExpiryTag } from "@/components/expiry-tag";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Vehicle } from "@/lib/api";
@@ -139,7 +141,11 @@ export function VehicleList(props: VehicleListProps) {
   const t = useTranslations("vehicles");
   const types = useTranslations("vehicleType");
   const actions = useVehicleActions(reload, onNotice);
-  const table = useTable(vehicles, {
+  const [tagged, setTagged] = useState<"" | "yes" | "no">("");
+  const having = vehicles.filter((v) => activeTags(v).length > 0);
+  const without = vehicles.filter((v) => activeTags(v).length === 0);
+  const shown = tagged === "" ? vehicles : tagged === "yes" ? having : without;
+  const table = useTable(shown, {
     columns: kir ? COLUMNS : NO_KIR,
     label: (c) => t(`col.${c}`),
     value: VALUE,
@@ -151,6 +157,21 @@ export function VehicleList(props: VehicleListProps) {
         title={t("listTitle")}
         count={t("count", { count: vehicles.length })}
         table={table}
+        filter={
+          <FilterChips
+            label={t("filter.label")}
+            value={tagged}
+            onValue={(v) => {
+              setTagged(v);
+              table.goTo(1);
+            }}
+            options={[
+              { id: "", label: t("filter.all"), count: vehicles.length },
+              { id: "yes", label: t("filter.tagged"), count: having.length },
+              { id: "no", label: t("filter.untagged"), count: without.length },
+            ]}
+          />
+        }
         empty={vehicles.length === 0 ? t("empty") : null}
         add={{ label: t("addTitle"), onClick: onAdd }}
       >

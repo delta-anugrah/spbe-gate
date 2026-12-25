@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { FEATURES } from "../lib/features";
 import { GATE_WORK } from "../lib/learn/step";
 import { allowed, heldGrants } from "../server/access";
-import { GROUPS, mayOpen, VIEWS } from "./views";
+import { inMenu, mayOpen } from "./may-open";
+import { GROUPS, VIEWS } from "./views";
 
 type Who = { role: string; grants: Parameters<typeof mayOpen>[0]["grants"]; disabled?: string[] };
 const ids = ({ disabled = [], ...me }: Who): string[] =>
@@ -45,10 +46,10 @@ describe("the sidebar's entries", () => {
     expect(ids({ role: "DEVELOPER", grants: {} })).toHaveLength(VIEWS.length);
     const group = VIEWS.filter((view) => view.group === "developer").map((view) => view.href);
     expect(group).toEqual([
-      "/developer/peran-akses",
       "/developer/perangkat",
       "/developer/setelan-gate",
-      "/developer/gate-keluar-saja",
+      "/developer/uji-gate",
+      "/developer/peran-akses",
       "/developer/aktivasi-pc",
     ]);
     expect(GROUPS.at(-1)).toBe("developer");
@@ -90,6 +91,25 @@ describe("the sidebar's entries", () => {
       return sidebar;
     });
     expect(seen).toEqual([false, true, false, true, false]);
+  });
+
+  it("are nine for a gate keeper on a gate with its devices, the demo gate a Developer's test only", () => {
+    const grants = Object.fromEntries(FEATURES.map((f) => [f.code, "EDIT" as const]));
+    const switches = { live_gate: true } as Parameters<typeof inMenu>[0]["switches"];
+    // as the server answers: 0038's pages, Bongkar & QC's switch off, and the demo gate the real one replaces
+    const disabled = ["skid-tank", "truk-agen", "plat", "proses", "gate"];
+    const menu = (role: string, live = true) =>
+      VIEWS.filter((v) =>
+        inMenu({ role, grants, disabled, switches: { ...switches, live_gate: live } }, v),
+      ).map((v) => v.id);
+    expect(menu("GATE_KEEPER")).toEqual([
+      ...["gateLive", "documents", "logbook"],
+      ...["register", "vehicles", "faceId", "companies"],
+      ...["staff", "learn"],
+    ]);
+    expect(menu("DEVELOPER")).not.toContain("gate");
+    expect(menu("DEVELOPER", false)).toContain("gate");
+    expect(menu("DEVELOPER")).toEqual(expect.arrayContaining(["tank", "truck", "plate"]));
   });
 
   it("keep the Developer group from a role that holds no developer feature", () => {

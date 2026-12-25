@@ -7,10 +7,13 @@ import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { Tabs } from "@/components/tabs";
 import { type Company, edge, type Vehicle } from "@/lib/api";
-import { mayOpen } from "@/components/views";
+import { mayOpen } from "@/components/may-open";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
+import { RegisterTagPanel } from "@/app/daftar-rfid/_parts/register-tag-panel";
 import { TagPanel } from "@/app/tag-rfid/_parts/tag-panel";
+
+import { plateAsked } from "@/app/daftar-baru/_parts/flow";
 
 import { AddVehicle } from "./_parts/add-vehicle";
 import { EditVehicle } from "./_parts/edit-vehicle";
@@ -61,6 +64,7 @@ function VehicleForm(props: VehicleFormProps) {
     return (
       <AddVehicle
         companies={companies}
+        plate={plateAsked()}
         notice={notice}
         onSaved={props.onAdded}
         onError={onError}
@@ -148,7 +152,7 @@ function VehiclesPanel() {
   );
 }
 
-/** Kendaraan: tab Kendaraan (the list) and tab Tag RFID (check a tag, register one from the desk reader; /tag-rfid redirects here). */
+/** Kendaraan: tab Kendaraan (the list), tab Pasang Tag (a new tag at any reader; /daftar-rfid redirects here) and tab Cek Tag (Developer only: whose tag it is, older tags to the cloud; /tag-rfid redirects here). */
 export default function VehiclesPage() {
   const t = useTranslations("vehicles");
   return (
@@ -161,6 +165,12 @@ export default function VehiclesPage() {
             label: t("tabs.list"),
             feature: "kendaraan",
             content: <VehiclesPanel />,
+          },
+          {
+            id: "pasang",
+            label: t("tabs.pasang"),
+            feature: "daftar-rfid",
+            content: <RegisterTagPanel />,
           },
           { id: "tag", label: t("tabs.tag"), feature: "tag-rfid", content: <TagPanel /> },
         ]}

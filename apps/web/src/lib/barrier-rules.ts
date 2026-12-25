@@ -6,7 +6,7 @@ export type BarrierChoice = "both" | "left" | "right";
 export const BARRIER_CHOICES = ["both", "left", "right"] as const;
 
 /** The Developer's barrier per vehicle type (Setelan Gate); the edge reads barrier_rules when it opens. */
-export type BarrierRules = Record<VehicleType, BarrierChoice>;
+export type BarrierRules = Record<Exclude<VehicleType, "OWNER">, BarrierChoice>; // a Truk BPT has no rule: both open
 
 export const barrierRules = {
   get: () => call<BarrierRules>("/barrier-rules"),

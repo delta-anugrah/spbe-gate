@@ -93,7 +93,7 @@ async function docCheck(page: Page, on: boolean): Promise<void> {
   await seeSuccess(page, S.saved);
 }
 
-test("an unknown number makes a manual LO with a reason, the barrier opens, and Dokumen shows who and why", async ({
+test("an unknown number makes a manual LO with a note, the barrier opens, and Dokumen shows who and why", async ({
   page,
   request,
 }) => {
@@ -131,8 +131,8 @@ test("an unknown number makes a manual LO with a reason, the barrier opens, and 
   await expect(form.getByLabel(D.number)).toHaveValue(number);
   await form.getByLabel(fill(D.qtyLabel, { unit: TEXT.unit.CYL })).fill("560");
   const save = form.getByRole("button", { name: D.save });
-  await expect(save).toBeDisabled(); // no reason yet
-  const reason = form.getByLabel(D.reason, { exact: true });
+  await expect(save).toBeEnabled(); // the note is optional
+  const reason = form.getByLabel(D.noteLabel, { exact: true });
   // drawn like the other fields: their border and corners, not the browser's bare box
   const look = (e: Element) => [
     getComputedStyle(e).borderTopColor,

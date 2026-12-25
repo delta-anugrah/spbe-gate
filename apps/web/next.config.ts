@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
         [
           ["/daftar", "/?tab=daftar"],
           ["/tag-rfid", "/kendaraan?tab=tag"],
+          ["/daftar-rfid", "/kendaraan?tab=pasang"],
+          ["/developer/gate-keluar-saja", "/developer/uji-gate?tab=keluar"],
           ["/developer/peran", "/developer/peran-akses?tab=peran"],
           ["/developer/hak-akses", "/developer/peran-akses?tab=hak-akses"],
           ["/developer/reader-rfid", "/developer/perangkat?tab=rfid"],

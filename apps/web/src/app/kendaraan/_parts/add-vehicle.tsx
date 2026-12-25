@@ -14,10 +14,10 @@ import type { NoticeText } from "@/components/notice";
 
 import { CapacityField, capacityOf } from "./edit-vehicle";
 
-const COMPANY_KIND: Record<VehicleType, Company["kind"]> = {
-  SKID_TANK: "TRANSPORTER",
-  AGENT_TRUCK: "AGENT",
-};
+const TYPES: readonly VehicleType[] = ["SKID_TANK", "AGENT_TRUCK", "OWNER"];
+// a Truk BPT (OWNER) may be any company's
+const fits = (type: VehicleType, c: Company): boolean =>
+  type === "OWNER" || c.kind === (type === "SKID_TANK" ? "TRANSPORTER" : "AGENT");
 
 interface AddVehicleProps {
   companies: Company[];
@@ -26,9 +26,11 @@ interface AddVehicleProps {
   notice: NoticeText;
   onClose: () => void;
   type?: VehicleType; // the type to start on (Daftar Baru: the one fitting its company)
+  plate?: string; // the plate to start with (an unknown vehicle held at the gate)
 }
 
 interface TypeCompanyProps {
+  types: readonly VehicleType[];
   type: VehicleType;
   setType: (type: VehicleType) => void;
   company: string;
@@ -40,7 +42,7 @@ interface TypeCompanyProps {
 function TypeCompany(props: TypeCompanyProps) {
   const { type, setType, company, setCompany, fitting } = props;
   const t = useTranslations("vehicles");
-  const types = useTranslations("vehicleType");
+  const names = useTranslations("vehicleType");
   return (
     <div className="row">
       <Select
@@ -49,15 +51,18 @@ function TypeCompany(props: TypeCompanyProps) {
         value={type}
         onValue={(v) => setType(v as VehicleType)}
       >
-        <option value="SKID_TANK">{types("SKID_TANK")}</option>
-        <option value="AGENT_TRUCK">{types("AGENT_TRUCK")}</option>
+        {props.types.map((id) => (
+          <option key={id} value={id}>
+            {names(id)}
+          </option>
+        ))}
       </Select>
       <CompanySelect
         label={t("company")}
         company={company}
         setCompany={setCompany}
         companies={fitting}
-        kind={COMPANY_KIND[type]}
+        kind={type === "AGENT_TRUCK" ? "AGENT" : "TRANSPORTER"}
         onCreated={props.onCreated}
       />
     </div>
@@ -65,14 +70,22 @@ function TypeCompany(props: TypeCompanyProps) {
 }
 
 /** The form's state and its save. */
-function useVehicleForm({ companies, onSaved, onError, type: start }: AddVehicleProps) {
-  const [plate, setPlate] = useState("");
+function useVehicleForm({
+  companies,
+  onSaved,
+  onError,
+  type: start,
+  plate: seen,
+}: AddVehicleProps) {
+  const [plate, setPlate] = useState(seen ?? "");
   const [type, setType] = useState<VehicleType>(start ?? "SKID_TANK");
   const [companyCode, setCompanyCode] = useState("");
   const [capacity, setCapacity] = useState("");
   const [made, setMade] = useState<Company[]>([]); // made here from the empty dropdown (T-67)
   const { saving, submit } = useSubmit(onError);
-  const fitting = [...companies, ...made].filter((c) => c.kind === COMPANY_KIND[type]);
+  // Daftar Baru's company is fixed: only its own types, or the vehicle would go to another company
+  const types = start ? TYPES.filter((k) => companies.some((c) => fits(k, c))) : TYPES;
+  const fitting = [...companies, ...made].filter((c) => fits(type, c));
   const addMade = (c: Company) => setMade((m) => [...m, c]);
   const company = fitting.some((c) => c.code === companyCode)
     ? companyCode
@@ -90,6 +103,7 @@ function useVehicleForm({ companies, onSaved, onError, type: start }: AddVehicle
   return {
     plate,
     setPlate,
+    types,
     type,
     setType,
     company,
@@ -127,6 +141,7 @@ export function AddVehicle(props: AddVehicleProps) {
         required
       />
       <TypeCompany
+        types={f.types}
         type={f.type}
         setType={f.setType}
         company={f.company}

@@ -1,11 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import Link from "next/link";
+
 import { ButtonIcon } from "@/components/button-icon";
+import { mayOpen } from "@/components/may-open";
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
 import { REASON_MIN } from "@/lib/reason-min";
 import { useReasonText } from "@/lib/reasons";
+import { useMe } from "@/lib/use-switches";
 
 import type { Run } from "./run";
 import { holdHint, VISIT_HOLDS } from "./steps";
@@ -45,6 +49,22 @@ function SecondChances({ hold, laneId, run }: Omit<HoldProps, "lane">) {
   );
 }
 
+/** An unknown vehicle: straight to its registration, its plate filled in; Daftar Baru, or Kendaraan while the cloud keeps that shut. */
+function RegisterVehicle({ plate }: { plate: string | null }) {
+  const t = useTranslations("gate");
+  const me = useMe();
+  if (me === null) return null;
+  const flow = mayOpen(me, { feature: "daftar-baru" });
+  if (!flow && !mayOpen(me, { feature: "kendaraan" })) return null;
+  const query = plate ? `?plat=${encodeURIComponent(plate)}` : "";
+  return (
+    <Link className="button" href={`${flow ? "/daftar-baru" : "/kendaraan"}${query}`}>
+      <ButtonIcon name="plus" />
+      {t("registerVehicle")}
+    </Link>
+  );
+}
+
 /** A HOLD: the problem in words and the gate keeper's answer, allow or reject with a reason for the logbook. */
 export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
   const t = useTranslations("gate");
@@ -79,6 +99,7 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
           </button>
         )}
         <SecondChances hold={hold} laneId={laneId} run={run} />
+        {hold === "VEHICLE_UNKNOWN" && <RegisterVehicle plate={lane.plate} />}
         <button className="danger" onClick={() => void decide("reject")}>
           <ButtonIcon name="close" />
           {t("reject")}

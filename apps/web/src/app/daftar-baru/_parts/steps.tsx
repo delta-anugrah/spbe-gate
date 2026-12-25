@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { ButtonIcon } from "@/components/button-icon";
 import type { Company, Vehicle } from "@/lib/api";
+import { activeTags, MAX_TAGS } from "@/lib/rfid";
 
 import { activeTag, canGoOn, type Dialog, type Picks, STEPS, type Step, stepBy } from "./flow";
 import { PickList } from "./pick-list";
@@ -25,8 +26,22 @@ export function Stepper({
     <ol className="flow-steps">
       {STEPS.map((s, i) => (
         <li key={s} className={tone(s)}>
-          <button type="button" onClick={() => onStep(s)} disabled={!done.has(s) && s !== step}>
-            <b>{i + 1}</b> {t(`steps.${s}`)}
+          <button
+            type="button"
+            aria-current={s === step ? "step" : undefined}
+            onClick={() => onStep(s)}
+            disabled={!done.has(s) && s !== step}
+          >
+            <b>
+              {done.has(s) && s !== step ? (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 12.5l4 4 8-9" />
+                </svg>
+              ) : (
+                i + 1
+              )}
+            </b>
+            <span>{t(`short.${s}`)}</span>
           </button>
         </li>
       ))}
@@ -59,6 +74,19 @@ export function CompanyStep({
   );
 }
 
+/** Registers the vehicle's first or second tag; the old one stays active, so a full vehicle is told how to replace one. */
+function TagButton({ vehicle, onClick }: { vehicle: Vehicle; onClick: () => void }) {
+  const t = useTranslations("registerFlow");
+  const tags = activeTags(vehicle).length;
+  if (tags >= MAX_TAGS) return <p className="hint">{t("tagFull")}</p>;
+  return (
+    <button type="button" className="primary wide" onClick={onClick}>
+      <ButtonIcon name="tag" />
+      {t(tags > 0 ? "tagSecond" : "tagTap")}
+    </button>
+  );
+}
+
 /** Step 2: the company's truck, searched or made, then its RFID tag held to the desk reader. */
 export function VehicleStep({
   vehicles,
@@ -84,12 +112,7 @@ export function VehicleStep({
         onAdd={() => open("vehicle")}
         addLabel={t("addVehicle")}
       />
-      {p.vehicle && (
-        <button type="button" className="primary wide" onClick={() => open("tag")}>
-          <ButtonIcon name="tag" />
-          {activeTag(p.vehicle) ? t("tagChange") : t("tagTap")}
-        </button>
-      )}
+      {p.vehicle && <TagButton vehicle={p.vehicle} onClick={() => open("tag")} />}
     </>
   );
 }
@@ -110,7 +133,9 @@ export function DocumentStep({
       {p.docs.map((d) => (
         <p key={d.id}>{t("docMade", { type: d.type, number: d.number })}</p>
       ))}
-      {allowed ? (
+      {p.vehicle?.type === "OWNER" ? (
+        <p className="hint">{t("docNotNeeded")}</p>
+      ) : allowed ? (
         <button type="button" className="primary wide" onClick={() => open("document")}>
           <ButtonIcon name="plus" />
           {t("addDocument")}

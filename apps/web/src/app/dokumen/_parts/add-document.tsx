@@ -3,36 +3,35 @@
 import { useTranslations } from "next-intl";
 
 import { FormDialog } from "@/components/form-dialog";
-import { type Company, type Document, type DocumentType, edge, type Vehicle } from "@/lib/api";
+import { type Company, type Document, edge, type Vehicle } from "@/lib/api";
 import { REASON_MIN } from "@/lib/reason-min";
 import { useSubmit } from "@/lib/use-submit";
 
 import {
+  type DocKind,
   type DocumentForm,
   type FormInitial,
+  KINDS,
   useDocumentForm,
-  useReasonFree,
 } from "./document-form";
 import type { NoticeText } from "@/components/notice";
 import { EmptyHint } from "@/components/empty-hint";
 import { DateInput, Select } from "@/components/inputs";
 
 // only SPA and LO are entered here; older DO/SPP/BPPK rows still list (the API keeps all five)
-const TYPES: DocumentType[] = ["SPA", "LO"];
-
-function TypeNumber({ f, types }: { f: DocumentForm; types: DocumentType[] }) {
+function TypeNumber({ f }: { f: DocumentForm }) {
   const t = useTranslations("documents");
   return (
     <div className="row">
       <Select
         name="type"
         aria-label={t("type")}
-        value={f.type}
-        onValue={(v) => f.setType(v as DocumentType)}
+        value={f.kind}
+        onValue={(v) => f.setKind(v as DocKind)}
       >
-        {types.map((id) => (
+        {KINDS.map((id) => (
           <option key={id} value={id}>
-            {t(`typeLabel.${id}`)}
+            {t(`kind.${id}`)}
           </option>
         ))}
       </Select>
@@ -157,7 +156,7 @@ function Validity({ f }: { f: DocumentForm }) {
   );
 }
 
-/** Why it is made here and not issued in the cloud: required, REASON_MIN characters or more. */
+/** Why a document is made or changed here: REASON_MIN characters or more, or nothing where it is optional. */
 export function ReasonField({
   value,
   onChange,
@@ -167,7 +166,7 @@ export function ReasonField({
   value: string;
   onChange: (v: string) => void;
   label: string;
-  optional?: boolean; // Daftar dari tablet on: blank is allowed for a new document
+  optional?: boolean; // a new document's note may stay blank
 }) {
   const t = useTranslations("documents");
   return (
@@ -179,7 +178,7 @@ export function ReasonField({
         rows={2}
         minLength={REASON_MIN}
         maxLength={500}
-        placeholder={t("reasonPlaceholder", { min: REASON_MIN })}
+        placeholder={optional ? t("notePlaceholder") : t("reasonPlaceholder", { min: REASON_MIN })}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))} // the server refuses a line break: the tablet's Enter types one
         required={!optional}
@@ -192,7 +191,6 @@ interface AddDocumentProps {
   companies: Company[];
   vehicles: Vehicle[];
   notice: NoticeText;
-  types?: DocumentType[]; // the gate offers SPA and LO only
   initial?: FormInitial;
   title?: string;
   onSaved: (d: Document) => Promise<void>;
@@ -200,11 +198,10 @@ interface AddDocumentProps {
   onClose: () => void;
 }
 
-/** A new SPA or LO made by hand (the cloud issues them; this is for one it does not have), with a reason; valid for whole days in WIB. */
+/** A new SPA or LO made by hand (the cloud issues them; this is for one it does not have), with a note if there is one; valid for whole days in WIB. */
 export function AddDocument(props: AddDocumentProps) {
   const t = useTranslations("documents");
   const f = useDocumentForm(props.companies, props.vehicles, props.initial);
-  const reasonFree = useReasonFree();
   const { saving, submit } = useSubmit(props.onError);
   const save = () => submit(async () => props.onSaved(await edge.createDocument(f.body())));
   return (
@@ -218,16 +215,11 @@ export function AddDocument(props: AddDocumentProps) {
       onSubmit={() => void save()}
       onClose={props.onClose}
     >
-      <TypeNumber f={f} types={props.types ?? TYPES} />
-      {f.spa ? <SkidTank f={f} /> : <CompanyVehicle f={f} />}
+      <TypeNumber f={f} />
+      {f.skid ? <SkidTank f={f} /> : <CompanyVehicle f={f} />}
       <ProductQty f={f} />
       <Validity f={f} />
-      <ReasonField
-        value={f.reason}
-        onChange={f.setReason}
-        label={t("reason")}
-        optional={reasonFree}
-      />
+      <ReasonField value={f.reason} onChange={f.setReason} label={t("noteLabel")} optional />
     </FormDialog>
   );
 }

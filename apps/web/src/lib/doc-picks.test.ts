@@ -9,6 +9,7 @@ function doc(p: Partial<Document>): Document {
     ...{ id: "x", type: "LO", number: "LO-1", company_code: "KOP", company_name: "Kopana Bandung" },
     ...{
       vehicle_plate: null,
+      vehicle_type: null,
       qty: 1,
       uom: "CYL",
       product: "LPG 3 kg",
@@ -71,6 +72,14 @@ describe("the SPA/LO numbers to tap", () => {
     expect(ids(docPicks(docs, { type: "SPA", typed: "", truck: truck, now: NOW }))).toEqual([
       "spa-mine",
     ]);
+  });
+
+  it("offers a skid tank its own LO beside its SPA while no type is picked", () => {
+    const own = doc({ id: "lo-mine", vehicle_plate: "D 8783 FW", company_code: "JAL" });
+    const other = doc({ id: "do", type: "DO", vehicle_plate: "D 8783 FW", company_code: "JAL" });
+    const truck = { plate: "D 8783 FW", companyCode: "TRP" };
+    const picks = docPicks([...docs, own, other], { type: null, typed: "", truck, now: NOW });
+    expect(ids(picks)).toEqual(["spa-mine", "lo-mine"]);
   });
 
   it("narrows to what is typed: part of the number, the company or the plate", () => {

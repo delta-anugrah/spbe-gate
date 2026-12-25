@@ -7,9 +7,7 @@ import { Tabs } from "@/components/tabs";
 import { GrantsPanel } from "@/app/developer/hak-akses/_parts/grants-panel";
 import { RolesPanel } from "@/app/developer/peran/_parts/roles-panel";
 
-import { PagesPanel } from "./_parts/pages-panel";
-
-/** Peran & Akses (Developer only): tab Peran, tab Hak Akses and tab Halaman; /developer/peran and /developer/hak-akses redirect here. */
+/** Peran & Akses (Developer only): tab Peran and tab Hak Akses; /developer/peran and /developer/hak-akses redirect here. */
 export default function AccessPage() {
   const t = useTranslations("accessPage");
   return (
@@ -19,7 +17,6 @@ export default function AccessPage() {
         tabs={[
           { id: "peran", label: t("tabs.peran"), content: <RolesPanel /> },
           { id: "hak-akses", label: t("tabs.hakAkses"), content: <GrantsPanel /> },
-          { id: "halaman", label: t("tabs.halaman"), content: <PagesPanel /> },
         ]}
       />
     </Shell>

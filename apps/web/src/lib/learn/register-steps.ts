@@ -71,13 +71,6 @@ const vehicle: Step[] = [
     enter: "tagHeld",
     names: { use: "vehicles.useTag" },
   },
-  {
-    id: "side",
-    target: "dialog[open] fieldset > .select",
-    act: "tap",
-    done: SAVE_READY, // the tag is picked already: only its side was missing
-    names: { pick: "tagSide.pick", driver: "tagSide.SOPIR", helper: "tagSide.KENEK" },
-  },
   { id: "saveTag", target: SAVE, act: "tap", done: CAN_GO_ON, names: { save: "vehicles.saveTag" } },
   goOn("toDriver", "driver"),
 ];

@@ -46,6 +46,17 @@ export function useAmountLine(): (d: Document) => string {
     });
 }
 
+/** Whose the document is: "B 4400 SME · Truk Agen", or every truck of the agent. */
+export function useVehicleLine(): (d: Document) => string {
+  const t = useTranslations("documents");
+  const types = useTranslations("vehicleType");
+  return (d) => {
+    if (d.vehicle_plate === null) return t("allTrucks");
+    const type = d.vehicle_type !== null && types.has(d.vehicle_type) ? types(d.vehicle_type) : "-";
+    return `${d.vehicle_plate} · ${type}`;
+  };
+}
+
 function Fact({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
     <div className={wide ? "kv-item wide" : "kv-item"}>
@@ -58,6 +69,7 @@ function Fact({ label, wide, children }: { label: string; wide?: boolean; childr
 /** Every field of the document, in tiles: whose, how much, when, where from, who made it and why. */
 function Facts({ d }: { d: Document }) {
   const t = useTranslations("documents");
+  const vehicle = useVehicleLine();
   const amount = useAmountLine();
   const validity = {
     from: DAY.format(new Date(d.valid_from)),
@@ -69,7 +81,7 @@ function Facts({ d }: { d: Document }) {
       <Fact label={t("col.company")} wide>
         {d.company_name}
       </Fact>
-      <Fact label={t("col.vehicle")}>{d.vehicle_plate ?? t("allTrucks")}</Fact>
+      <Fact label={t("col.vehicle")}>{vehicle(d)}</Fact>
       <Fact label={t("col.amount")}>{amount(d)}</Fact>
       <Fact label={t("col.validity")} wide>
         {t("validityLine", validity)}

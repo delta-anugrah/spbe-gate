@@ -1,63 +1,79 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
 import { FormDialog } from "@/components/form-dialog";
 import { TextInput } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
-import { ReaderPick, StrengthBadge } from "@/components/rfid-reads";
-import { ActiveTags, SidePick } from "@/components/tag-side";
+import { StrengthBadge, useRfidLive } from "@/components/rfid-reads";
+import { ActiveTags } from "@/components/tag-side";
 import { edge, type Vehicle } from "@/lib/api";
-import { activeTags, onlySide, secondsAgo, type TagSide } from "@/lib/rfid";
+import { activeTags, nextSide, rfid, type RfidReader } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
-import { useDeskReader } from "@/app/tag-rfid/_parts/tag-panel";
+import { detected } from "@/app/daftar-rfid/_parts/standby";
+import { useWhere } from "@/app/daftar-rfid/_parts/use-standby";
+
+/** Every enabled reader's tags now, IN, OUT and the desk alike, each with where it was read and whose it is. */
+function useTagsNow(onError: (e: unknown) => void) {
+  const [setup, setSetup] = useState<{ readers: RfidReader[]; vehicles: Vehicle[] } | null>(null);
+  const live = useRfidLive();
+  useEffect(() => {
+    Promise.all([rfid.setup(), edge.vehicles()])
+      .then(([{ readers }, vehicles]) =>
+        setSetup({ readers: readers.filter((r) => r.enabled), vehicles }),
+      )
+      .catch(onError);
+  }, [onError]);
+  if (setup === null) return null;
+  return {
+    readers: setup.readers.length,
+    tags: detected(live?.readers ?? [], setup.readers, setup.vehicles),
+  };
+}
 
 interface TagPicksProps {
-  desk: ReturnType<typeof useDeskReader>;
+  now: NonNullable<ReturnType<typeof useTagsNow>>;
   picked: string;
   onPick: (epc: string) => void;
 }
 
-/** The tags in front of the desk reader as a short list, one Pakai each; the one picked is marked (Abel 2026-12-16: the table was cramped in the dialog). */
-function TagPicks({ desk, picked, onPick }: TagPicksProps) {
+/** The tags read now as a short list, one Pakai each; one already on a vehicle names it instead. */
+function TagPicks({ now, picked, onPick }: TagPicksProps) {
   const t = useTranslations("vehicles");
-  const reads = useTranslations("rfidReads");
   const tags = useTranslations("rfidTags");
-  if (desk.readers === null) return null;
-  if (desk.readers.length === 0) return <Notice text={info(tags("noReader"))} />;
-  const seen = desk.reader?.reads ?? [];
+  const where = useWhere();
+  if (now.readers === 0) return <Notice text={info(tags("noReader"))} />;
   return (
     <section className="tag-picks" aria-label={t("tagReads")}>
       <div className="tag-picks-head">
         <b>{t("tagReads")}</b>
-        <ReaderPick
-          readers={desk.readers}
-          code={desk.code}
-          onCode={desk.setCode}
-          live={desk.reader}
-        />
       </div>
-      {seen.length === 0 ? (
-        <p className="hint">{reads("empty")}</p>
+      {now.tags.length === 0 ? (
+        <p className="hint" role="status">
+          {t("tagWait")}
+        </p>
       ) : (
         <ul>
-          {seen.map((r) => {
-            const on = r.epc === picked;
+          {now.tags.map((d) => {
+            const on = d.epc === picked;
             return (
-              <li key={r.epc} className={on ? "on" : undefined}>
+              <li key={d.epc} className={on ? "on" : undefined}>
                 <span>
-                  <span className="epc">{r.epc}</span>
+                  <span className="epc">{d.epc}</span>
                   <small>
-                    {reads("line", { antenna: r.antenna, s: secondsAgo(r.last, desk.now) })}{" "}
-                    <StrengthBadge strength={r.strength} rssi={r.rssi} />
+                    {where(d)} <StrengthBadge strength={d.strength} rssi={d.rssi} />
                   </small>
                 </span>
-                <button type="button" aria-pressed={on} onClick={() => onPick(r.epc)}>
-                  <ButtonIcon name="check" />
-                  {on ? t("tagPicked") : t("useTag")}
-                </button>
+                {d.owner ? (
+                  <span className="tag warn">{t("tagOwned", { plate: d.owner.plate })}</span>
+                ) : (
+                  <button type="button" aria-pressed={on} onClick={() => onPick(d.epc)}>
+                    <ButtonIcon name="check" />
+                    {on ? t("tagPicked") : t("useTag")}
+                  </button>
+                )}
               </li>
             );
           })}
@@ -76,7 +92,7 @@ interface TagDialogProps {
   cancelLabel?: string; // right after Tambah kendaraan: Nanti saja, the vehicle stays without a tag
 }
 
-/** Pasang tag: a tag read by the desk reader (Pakai), or typed into the field by a USB reader in keyboard mode (its Enter saves). */
+/** Pasang tag: a tag read by any reader, IN, OUT or the desk (Pakai), or typed into the field by a USB reader in keyboard mode (its Enter saves). */
 export function TagDialog({
   vehicle,
   notice,
@@ -87,12 +103,11 @@ export function TagDialog({
 }: TagDialogProps) {
   const t = useTranslations("vehicles");
   const [epc, setEpc] = useState("");
-  const [side, setSide] = useState<TagSide | "">(() => onlySide(vehicle));
-  const desk = useDeskReader(onError);
+  const now = useTagsNow(onError);
   const { saving, submit } = useSubmit(onError);
   const second = activeTags(vehicle).length > 0;
-  const save = (s: TagSide) =>
-    submit(async () => onSaved(await edge.vehicleTag(vehicle.id, epc.trim(), s)));
+  const save = () =>
+    submit(async () => onSaved(await edge.vehicleTag(vehicle.id, epc.trim(), nextSide(vehicle))));
   return (
     <FormDialog
       title={t(second ? "tagTitleAdd" : "tagTitleSet", { plate: vehicle.plate })}
@@ -100,13 +115,12 @@ export function TagDialog({
       notice={notice}
       saving={saving}
       submitLabel={saving ? t("saving") : t("saveTag")}
-      canSubmit={epc.trim() !== "" && side !== ""}
-      onSubmit={() => side && void save(side)}
+      canSubmit={epc.trim() !== ""}
+      onSubmit={() => void save()}
       onClose={onClose}
       cancelLabel={cancelLabel}
     >
       <ActiveTags vehicle={vehicle} />
-      <SidePick vehicle={vehicle} value={side} onValue={setSide} />
       <TextInput
         name="epc"
         className="epc"
@@ -117,7 +131,7 @@ export function TagDialog({
         spellCheck={false}
         autoFocus // the USB reader types where the focus is
       />
-      <TagPicks desk={desk} picked={epc.trim()} onPick={setEpc} />
+      {now && <TagPicks now={now} picked={epc.trim()} onPick={setEpc} />}
     </FormDialog>
   );
 }

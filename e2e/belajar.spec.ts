@@ -20,6 +20,10 @@ test.use({ viewport: TABLET, contextOptions: { reducedMotion: "reduce" } });
 /** The real gate as Belajar watches it: two lanes, empty until `busy`; every request that leaves the browser is kept. */
 async function realGate(page: Page) {
   const gate = { busy: false, asked: [] as string[] };
+  // answered at once: a clip still loading as the practice closes is cancelled, which the page guard calls a failure
+  await page.route("**/suara/*.mp3", (route) =>
+    route.fulfill({ contentType: "audio/mpeg", body: "" }),
+  );
   await page.route(
     (url) => url.pathname.startsWith("/api/v1/lanes"),
     (route) => {
@@ -34,10 +38,6 @@ async function realGate(page: Page) {
         });
       return route.fulfill({ json: { lane, state: gate.busy ? "IDENTIFYING" : "IDLE" } });
     },
-  );
-  // answered at once: a clip still loading as the practice closes is cancelled, which the page guard calls a failure
-  await page.route("**/suara/*.mp3", (route) =>
-    route.fulfill({ contentType: "audio/mpeg", body: "" }),
   );
   page.on("request", (r) => {
     const { pathname } = new URL(r.url());

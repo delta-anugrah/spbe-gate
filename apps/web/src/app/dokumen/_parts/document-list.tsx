@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { DataTable } from "@/components/data-table";
+import { FilterChips } from "@/components/filter-chips";
 import { useModal } from "@/components/modal";
 import { type NoticeText, ok } from "@/components/notice";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
@@ -23,8 +24,9 @@ import {
   StatusTags,
   TypeTag,
   useAmountLine,
+  useVehicleLine,
 } from "./document-detail";
-import { docOffers } from "./document-state";
+import { DOC_STATES, docOffers, type DocState, docState } from "./document-state";
 
 export type { DocActions } from "./document-detail";
 
@@ -86,8 +88,8 @@ function useRowItems({
 
 function DocumentRow(props: RowProps) {
   const { d, nowMs, busy } = props;
-  const t = useTranslations("documents");
   const amount = useAmountLine();
+  const vehicle = useVehicleLine();
   const items = useRowItems(props);
   return (
     <tr {...rowOpen(() => props.onOpen(d))}>
@@ -98,7 +100,7 @@ function DocumentRow(props: RowProps) {
         <strong>{d.number}</strong>
       </td>
       <td>{d.company_name}</td>
-      <td className="nowrap">{d.vehicle_plate ?? t("allTrucks")}</td>
+      <td>{vehicle(d)}</td>
       <td>{amount(d)}</td>
       <td>
         <div className="tags">
@@ -184,6 +186,52 @@ function useRemove(reload: () => Promise<void>, onNotice: (text: NoticeText) => 
   return { busy, remove, modal };
 }
 
+interface StateChipsProps {
+  documents: Document[];
+  nowMs: number;
+  state: DocState | "";
+  onState: (state: DocState | "") => void;
+}
+
+/** Semua, Aktif, Kedaluwarsa and the other states, each with its count. */
+function StateChips({ documents, nowMs, state, onState }: StateChipsProps) {
+  const t = useTranslations("documents");
+  const states = documents.map((d) => docState(d, nowMs));
+  return (
+    <FilterChips
+      label={t("filterLabel")}
+      value={state}
+      onValue={onState}
+      options={[
+        { id: "", label: t("filterAll"), count: documents.length },
+        ...DOC_STATES.map((id) => ({
+          id,
+          label: t(`state.${id}`),
+          count: states.filter((s) => s === id).length,
+        })),
+      ]}
+    />
+  );
+}
+
+/** The table of the documents in the picked state, and the chips that pick it. */
+function useDocumentTable(documents: Document[], nowMs: number) {
+  const t = useTranslations("documents");
+  const [state, setState] = useState<DocState | "">("");
+  const shown = documents.filter((d) => state === "" || docState(d, nowMs) === state);
+  const table = useTable(shown, {
+    columns: COLUMNS,
+    label: (c) => t(`col.${c}`),
+    value: VALUE,
+    text: TEXT,
+  });
+  const onState = (next: DocState | "") => {
+    setState(next);
+    table.goTo(1);
+  };
+  return { table, filter: <StateChips {...{ documents, nowMs, state, onState }} /> };
+}
+
 /** Every document, one compact row each; a tap opens its detail, where an open one can be changed or cancelled by a role holding that action. */
 export function DocumentList({ documents, can, reload, onNotice, ...props }: DocumentListProps) {
   const t = useTranslations("documents");
@@ -191,12 +239,7 @@ export function DocumentList({ documents, can, reload, onNotice, ...props }: Doc
   const { busy, cancel, modal } = useCancel(reload, onNotice, () => setOpened(null));
   const removal = useRemove(reload, onNotice);
   const nowMs = browserClock.now().getTime();
-  const table = useTable(documents, {
-    columns: COLUMNS,
-    label: (c) => t(`col.${c}`),
-    value: VALUE,
-    text: TEXT,
-  });
+  const { table, filter } = useDocumentTable(documents, nowMs);
   // what a row and the detail share
   const shared = {
     nowMs,
@@ -220,6 +263,7 @@ export function DocumentList({ documents, can, reload, onNotice, ...props }: Doc
         title={t("listTitle")}
         count={t("count", { count: documents.length })}
         table={table}
+        filter={filter}
         empty={documents.length === 0 ? t("empty") : null}
         add={can.buat ? { label: t("addTitle"), onClick: props.onAdd } : undefined}
       >

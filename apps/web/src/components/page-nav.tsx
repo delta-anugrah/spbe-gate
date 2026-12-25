@@ -5,10 +5,10 @@ import Link, { useLinkStatus } from "next/link";
 import { useSyncExternalStore } from "react";
 
 import type { Me } from "@/lib/api";
-import { GATE_WORK } from "@/lib/learn/step";
 
 import { LEAVE } from "./viewer";
-import { type Group, GROUPS, mayOpen, type View, viewOff, VIEWS } from "./views";
+import { inMenu, viewOff } from "./may-open";
+import { type Group, GROUPS, type View, VIEWS } from "./views";
 
 // The sidebar's pages in their groups; a group's name folds it shut, remembered on this device.
 const CLOSED_GROUPS_KEY = "nav-groups-closed"; // localStorage: the groups shut, comma-separated
@@ -24,35 +24,6 @@ function subscribeClosed(onChange: () => void): () => void {
 }
 
 const closedSnapshot = (): string => localStorage.getItem(CLOSED_GROUPS_KEY) ?? "";
-
-/** Belajar, for whoever works a gate: its own link above the groups. */
-function LearnLink({
-  open,
-  folded,
-  onClose,
-}: {
-  open: boolean;
-  folded: boolean;
-  onClose: () => void;
-}) {
-  const t = useTranslations("learn");
-  return (
-    <div className="nav-links">
-      <Link
-        href="/belajar"
-        onClick={onClose}
-        aria-current={open ? "page" : undefined}
-        title={folded ? t("title") : undefined}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 9l9-4 9 4-9 4-9-4z" />
-          <path d="M7 11v5c1.5 1.3 3 2 5 2s3.5-.7 5-2v-5M21 9v5" />
-        </svg>
-        <span className="nav-name">{t("title")}</span>
-      </Link>
-    </div>
-  );
-}
 
 /** The groups shut by hand; none while rendering on the server. */
 function useClosedGroups(): [Set<string>, (group: Group) => void] {
@@ -77,7 +48,7 @@ function Opening() {
 
 interface NavGroupProps {
   group: Group;
-  view: View | "account" | "learn";
+  view: View | "account";
   folded: boolean;
   shut: boolean;
   onToggle: () => void;
@@ -117,7 +88,7 @@ function NavLink({ v, view, folded, onClose, staff }: NavLinkProps) {
 
 function NavGroup({ group, view, folded, shut, onToggle, onClose, staff }: NavGroupProps) {
   const t = useTranslations("shell");
-  const views = VIEWS.filter((v) => v.group === group && mayOpen(staff, v));
+  const views = VIEWS.filter((v) => v.group === group && inMenu(staff, v));
   if (views.length === 0) return null;
   const id = `nav-${group}`;
   return (
@@ -156,7 +127,7 @@ export function PageNav({
   onClose,
   staff,
 }: {
-  view: View | "account" | "learn";
+  view: View | "account";
   folded: boolean;
   onClose: () => void;
   staff: Me | null;
@@ -166,9 +137,6 @@ export function PageNav({
   const current = VIEWS.find((v) => v.id === view)?.group;
   return (
     <nav className="sidebar-pages" aria-label={t("pages")}>
-      {staff !== null && mayOpen(staff, GATE_WORK) && (
-        <LearnLink open={view === "learn"} folded={folded} onClose={onClose} />
-      )}
       {staff !== null &&
         GROUPS.map((group) => (
           <NavGroup

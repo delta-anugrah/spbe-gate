@@ -182,6 +182,12 @@ body:has(.sidebar) {
     --scene-shift: 0px; /* the pages are a drawer */
   }
 }
+/* the tablet on its side: no room beside the text, the truck would sit right behind it */
+@media (max-width: 1100px) and (max-height: 620px) {
+  body:has(.sidebar)::before {
+    background-image: none;
+  }
+}
 .muted {
   color: var(--muted);
 }
@@ -913,8 +919,9 @@ html[data-sidebar="folded"] {
   .clock-time span {
     font-size: 0.62rem;
   }
-  .theme-toggle {
-    flex: none;
+  /* on Akun too: the header keeps its room for the page's name beside Palang Darurat */
+  .topbar .theme-toggle {
+    display: none;
   }
 }
 /* a phone: the site and section wrap to a second short line instead of being cut; the down dot keeps only its title */
@@ -1074,11 +1081,6 @@ input[type="range"] {
   .lane-body.face-first .gate-face {
     order: -1;
   }
-  /* and the form due now (checklist, exit amount) above the details, its button in view */
-  .lane-info > form {
-    order: -1;
-    margin: 0 0 14px;
-  }
 }
 /* the vehicle at the gate: details and the form beside the face camera, stacked on a narrow screen */
 .lane-body {
@@ -1161,6 +1163,13 @@ input[type="range"] {
 }
 .lane-info > form {
   margin-top: auto;
+}
+/* the tablet, either way up: the form due now (checklist, exit amount) above the details, its button in view */
+@media (max-width: 1100px) {
+  .lane-info > form {
+    order: -1;
+    margin: 0 0 14px;
+  }
 }
 /* no matched crew: why, and the shortcut to register the driver's face */
 .kv-item dd.crew-missing {
@@ -2674,7 +2683,72 @@ pre.bon {
   margin: 0;
 }
 .choices.lane-mode button {
+  flex: 1 1 0;
+  min-width: 7.5rem;
   border-radius: 0;
+}
+.lane-tools {
+  margin-bottom: 12px;
+}
+.lane-tools + .hint {
+  margin-top: 0;
+}
+/* a list's groups, over its search */
+.choices.filter-chips {
+  margin: 0;
+  padding: 12px 18px 0;
+}
+.filter-chips b {
+  margin-left: 4px;
+  opacity: 0.75;
+}
+/* Palang Darurat: which barrier is which */
+.barrier-map {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.barrier-map figcaption {
+  display: grid;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+.barrier-map svg {
+  flex: none;
+  width: 132px;
+  height: auto;
+}
+.barrier-map .road {
+  fill: var(--line);
+}
+.barrier-map .lane-line {
+  stroke: var(--card);
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+}
+.barrier-map .device {
+  fill: var(--brand);
+}
+.barrier-map .arm {
+  stroke: var(--danger-fg);
+  stroke-width: 3.5;
+}
+.barrier-map circle {
+  fill: var(--danger-fg);
+}
+.barrier-map text {
+  fill: var(--card);
+  font-size: 10px;
+  font-weight: 800;
+  text-anchor: middle;
+}
+.barrier-map text.small {
+  fill: var(--brand-ink);
+  font-size: 11px;
 }
 .choices.lane-mode button:first-child {
   border-radius: 12px 0 0 12px;
@@ -3626,7 +3700,7 @@ th[aria-sort="descending"] .sort-icon .down {
   }
 }
 
-/* ---- Daftar RFID: every reader on standby (daftar-rfid/page.tsx) ---- */
+/* ---- Kendaraan, tab Pasang Tag: every reader on standby (daftar-rfid/_parts) ---- */
 .standby-readers {
   display: grid;
   gap: 8px;
@@ -3808,6 +3882,7 @@ th[aria-sort="descending"] .sort-icon .down {
 }
 .face-done {
   display: flex;
+  align-self: start; /* beside the details: a line, not a column as tall as they are */
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
@@ -3909,25 +3984,88 @@ th[aria-sort="descending"] .sort-icon .down {
 }
 
 /* ---- Daftar Baru (daftar-baru/page.tsx): big touch targets for the tablet ---- */
+/* the steps as numbered circles on a line: the one open filled, the ones done ticked */
 .flow-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 0 12px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 4px 0 18px;
   padding: 0;
   list-style: none;
 }
+.flow-steps li {
+  position: relative;
+}
+.flow-steps li + li::before {
+  content: "";
+  position: absolute;
+  top: 25px;
+  right: calc(50% + 24px);
+  left: calc(-50% + 24px);
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.flow-steps li:is(.on, .done) + li:is(.on, .done)::before,
+.flow-steps li.done + li::before {
+  background: var(--ok);
+}
 .flow-steps button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
   min-height: 48px;
-  padding: 0 16px;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+  opacity: 1;
+}
+.flow-steps b {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+.flow-steps b svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .flow-steps li.on button {
-  border-width: 2px;
-  font-weight: 700;
+  color: var(--brand);
+  font-weight: 800;
 }
-.flow-steps li.done button {
-  border-color: var(--ok);
+.flow-steps li.on b {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+.flow-steps li.done:not(.on) button {
   color: var(--ok);
+}
+.flow-steps li.done:not(.on) b {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+/* the AMT's name and Simpan under the face: room between them, a button of the usual height */
+.flow-name {
+  display: grid;
+  align-content: start;
+  gap: 14px;
 }
 .flow-pick,
 .flow-body {

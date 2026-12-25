@@ -3,7 +3,7 @@ import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import { FEATURES, SWITCHABLE, SWITCHED } from "../lib/features";
+import { FEATURES, REPLACED, SWITCHABLE, SWITCHED } from "../lib/features";
 import type { PagesOff } from "../lib/page-settings";
 import { inTx, type Queryable } from "./db";
 import { gateSwitches } from "./gate-settings";
@@ -25,12 +25,14 @@ export async function pagesOff(q: Queryable): Promise<PagesOff> {
   return { disabled: rows.map((row) => row.feature).filter((code) => SWITCHABLE.includes(code)) };
 }
 
-/** Every feature off: the pages switched off (open to a DEVELOPER still), and those whose gate switch is off (off for every role). */
+/** Every feature off: the pages switched off and those another page replaces (both open to a DEVELOPER still), and those whose gate switch is off (off for every role). */
 export function disabledFeatures(q: Queryable): Promise<ReadonlySet<string>> {
   return cachedOff(async () => {
     const switches = await gateSwitches(q);
     const gated = Object.entries(SWITCHED).filter(([, key]) => !switches[key]);
-    return new Set([...(await pagesOff(q)).disabled, ...gated.map(([code]) => code)]);
+    const replaced = Object.entries(REPLACED).filter(([, key]) => switches[key]);
+    const byGate = [...gated, ...replaced].map(([code]) => code);
+    return new Set([...(await pagesOff(q)).disabled, ...byGate]);
   });
 }
 

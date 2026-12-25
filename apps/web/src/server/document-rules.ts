@@ -59,8 +59,8 @@ function year(iso: string, timeZone: string): number {
   return Number(localDate(new Date(iso), timeZone).slice(0, YEAR_DIGITS));
 }
 
-/** A validity inside 2001..2099 (site time) that does not end before it starts; an SPA is for bulk LPG, an LO for cylinders. */
-export function checkTerms(input: Terms, timeZone: string): void {
+/** A validity inside 2001..2099 (site time) that does not end before it starts; an SPA and a skid tank's LO are for bulk LPG, an agent's LO for cylinders. */
+export function checkTerms(input: Terms, timeZone: string, skidTank: boolean): void {
   const years = [year(input.valid_from, timeZone), year(input.valid_to, timeZone)];
   if (
     Date.parse(input.valid_to) < Date.parse(input.valid_from) ||
@@ -68,7 +68,7 @@ export function checkTerms(input: Terms, timeZone: string): void {
   )
     throw new Problem(HTTP.UNPROCESSABLE, "BAD_VALIDITY");
   const bulk = input.product === BULK;
-  if ((input.type === "SPA" && !bulk) || (input.type === "LO" && bulk))
+  if ((input.type === "SPA" && !bulk) || (input.type === "LO" && bulk !== skidTank))
     throw new Problem(HTTP.UNPROCESSABLE, "PRODUCT_MISMATCH");
 }
 
@@ -88,20 +88,19 @@ export async function usableVehicle(
   return vehicle;
 }
 
-/** An SPA belongs to one skid tank, and so to its company. */
+/** A skid tank's document, its SPA or its own LO: bulk LPG for that one vehicle, and so for its company (Abel 2026-12-25). */
 function skidTankOwner(vehicle: VehicleRow | null): Owner {
   if (vehicle?.type !== "SKID_TANK") throw new Problem(HTTP.UNPROCESSABLE, "SPA_NEEDS_SKID_TANK");
   return { companyId: vehicle.company_id, vehicleId: vehicle.id };
 }
 
-/** An SPA its skid tank's; the others a company's (an LO an agent's), for one of its vehicles or any. */
-export async function ownerOf(
+/** A company's document, for one of its vehicles or any; an LO is an agent's. */
+async function companyOwner(
   q: Queryable,
   type: string,
   companyCode: string | null | undefined,
   vehicle: VehicleRow | null,
 ): Promise<Owner> {
-  if (type === "SPA") return skidTankOwner(vehicle);
   const company = companyCode ? await companyByCode(q, companyCode) : null;
   if (company === null) throw new Problem(HTTP.UNPROCESSABLE, "UNKNOWN_COMPANY");
   if (type === "LO" && company.kind !== "AGENT")
@@ -109,6 +108,18 @@ export async function ownerOf(
   if (vehicle && vehicle.company_id !== company.id)
     throw new Problem(HTTP.UNPROCESSABLE, "VEHICLE_COMPANY_MISMATCH");
   return { companyId: company.id, vehicleId: vehicle?.id ?? null };
+}
+
+/** An SPA, and an LO naming a skid tank, that skid tank's; the others a company's. */
+export async function ownerOf(
+  q: Queryable,
+  type: string,
+  companyCode: string | null | undefined,
+  vehicle: VehicleRow | null,
+): Promise<Owner> {
+  if (type === "SPA" || (type === "LO" && vehicle?.type === "SKID_TANK"))
+    return skidTankOwner(vehicle);
+  return companyOwner(q, type, companyCode, vehicle);
 }
 
 export async function staffName(q: Queryable, staff: string): Promise<string> {

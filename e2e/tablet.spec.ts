@@ -11,11 +11,12 @@ const PAGES = [
   "/gate",
   "/gate-langsung",
   "/",
-  "/?tab=daftar",
+  "/?tab=uji",
   "/logbook",
   "/proses",
   "/skid-tank",
   "/truk-agen",
+  "/kendaraan?tab=pasang",
   "/kendaraan?tab=tag",
   "/plat",
   "/kendaraan",
@@ -24,8 +25,10 @@ const PAGES = [
   "/petugas",
   "/developer/peran-akses",
   "/developer/peran-akses?tab=hak-akses",
-  "/developer/peran-akses?tab=halaman",
   "/developer/setelan-gate",
+  "/developer/setelan-gate?tab=halaman",
+  "/developer/uji-gate",
+  "/developer/uji-gate?tab=keluar",
   "/developer/aktivasi-pc",
   "/developer/perangkat",
   "/developer/perangkat?tab=anpr",
@@ -97,7 +100,11 @@ async function fakeEdge(page: Page, lane: object = LANE): Promise<void> {
   );
   await page.route(
     (url) => url.pathname.startsWith("/api/v1/lanes/"),
-    (route) => route.fulfill({ json: lane }),
+    // the lane asked for: Gate Keluar Saja shows OUT-1 alone
+    (route) => {
+      const out = new URL(route.request().url()).pathname.endsWith("/OUT-1");
+      return route.fulfill({ json: out ? { ...lane, lane: "OUT-1", direction: "OUT" } : lane });
+    },
   );
   await page.route(
     (url) => url.pathname === "/api/v1/face/cameras",

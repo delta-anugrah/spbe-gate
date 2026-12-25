@@ -6,7 +6,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ButtonIcon } from "@/components/button-icon";
 import { Select } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
-import { mayDo } from "@/components/views";
+import { mayDo } from "@/components/may-open";
 import { type Company, type Document, edge, type Lane, type Vehicle } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
 import { docPicks } from "@/lib/doc-picks";
@@ -17,6 +17,7 @@ import { AddDocument } from "../../dokumen/_parts/add-document";
 import type { Run } from "./run";
 
 type DocType = "SPA" | "LO";
+const laneType = (d: Document): DocType => (d.type === "SPA" ? "SPA" : "LO");
 
 /** "Buat dokumen manual": the SPA/LO the cloud does not have, prefilled with the truck and the number typed. */
 function ManualDocument(props: {
@@ -42,10 +43,9 @@ function ManualDocument(props: {
       companies={lists.companies}
       vehicles={lists.vehicles}
       notice={notice}
-      types={["SPA", "LO"]}
       title={t("manualTitle")}
       initial={{
-        type: props.type,
+        kind: props.type === "SPA" ? "SPA" : truck?.type === "SKID_TANK" ? "LO_SKID" : "LO",
         number: props.number,
         companyCode: truck?.company_code ?? "",
         plate: truck?.plate ?? "",
@@ -115,11 +115,12 @@ function NumberFields(props: {
 /** The open SPA/LO of the truck (every one while it is unknown), filtered by what is typed: one tap checks it. */
 function DocPicks(props: {
   lane: Lane;
-  type: DocType;
+  type: DocType | null; // null: an SPA or an LO, a skid tank may bring either
   typed: string;
-  onPick: (n: string) => void;
+  onPick: (d: Document) => void;
 }) {
   const t = useTranslations("gate");
+  const docs = useTranslations("documents");
   const [lists, setLists] = useState<{ docs: Document[]; vehicles: Vehicle[] } | null>(null);
   useEffect(() => {
     // no list, no harm: the number can still be typed
@@ -142,11 +143,11 @@ function DocPicks(props: {
             <span>
               <span className="epc">{d.number}</span>
               <small>
-                {d.company_name}
+                {docs(`typeShort.${laneType(d)}`)} · {d.company_name}
                 {d.vehicle_plate ? ` · ${d.vehicle_plate}` : ""}
               </small>
             </span>
-            <button type="button" className="primary" onClick={() => props.onPick(d.number)}>
+            <button type="button" className="primary" onClick={() => props.onPick(d)}>
               <ButtonIcon name="check" />
               {t("docPick")}
             </button>
@@ -177,7 +178,7 @@ function ManualButton({ onClick, disabled }: { onClick: () => void; disabled: bo
 export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
   const me = useMe();
-  // the vehicle's own type (a skid tank takes only an SPA), LO before it is known, until the gate keeper picks one
+  // the vehicle's usual type (a skid tank an SPA, though an LO of its own is taken too), LO before it is known, until the gate keeper picks one
   const [picked, setType] = useState<DocType | null>(null);
   const type = picked ?? (lane.vehicle?.type === "SKID_TANK" ? "SPA" : "LO");
   const [number, setNumber] = useState("");
@@ -186,16 +187,18 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
   const typed = number.trim();
   const offerManual = mayMakeManual(lane, me);
 
+  const check = (kind: DocType, n: string) => run(() => edge.laneDocument(laneId, kind, n));
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setHint(null);
-    await run(() => edge.laneDocument(laneId, type, typed));
+    await check(type, typed);
   }
 
   async function made(d: Document) {
     setManual(false);
     setHint(d.cloud_checked ? null : info(t("manualOffline")));
-    await run(() => edge.laneDocument(laneId, d.type === "SPA" ? "SPA" : "LO", d.number)); // checked again: the barrier goes on
+    await check(laneType(d), d.number); // checked again: the barrier goes on
   }
 
   return (
@@ -204,9 +207,9 @@ export function DocumentInput({ lane, laneId, run }: { lane: Lane; laneId: strin
         <NumberFields type={type} number={number} onType={setType} onNumber={setNumber} />
         <DocPicks
           lane={lane}
-          type={type}
+          type={picked === null && lane.vehicle?.type === "SKID_TANK" ? null : type}
           typed={number}
-          onPick={(n) => void run(() => edge.laneDocument(laneId, type, n))}
+          onPick={(d) => void check(laneType(d), d.number)}
         />
         <small className="muted">{t("docOptional")}</small>
         {offerManual && <ManualButton onClick={() => setManual(true)} disabled={typed === ""} />}

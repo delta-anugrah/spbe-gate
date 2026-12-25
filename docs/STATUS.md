@@ -5,10 +5,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 ## Ringkasan
 
-- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
-  Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
-  Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun, Panduan (untuk yang memegang gate); dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Riwayat Putus), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+- **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu Gate (Gate, Bongkar & QC, Dokumen, Riwayat Kendaraan),
+  Data (Daftar Baru hanya selama `tablet_register` nyala, Kendaraan, AMT, Perusahaan), Lainnya (Petugas, Panduan untuk yang memegang gate; untuk Developer juga
+  Skid tank, Truk agen dan Plat, bawaan Nonaktif) dan 5 menu Developer: Perangkat (tab Reader RFID, Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Riwayat Putus), Setelan Gate (tab Gate dan Halaman), Uji Gate, Peran & Akses, Aktivasi PC; Akun lewat nama petugas; plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Ikon di tiap tombol (2026-12-25; belum dilihat di tablet asli):** semua tombol berlabel punya ikon garis di sebelah teksnya
   (`apps/web/src/components/button-icon.tsx`; satu ikon satu arti, aturannya di [DEVELOPMENT](DEVELOPMENT.md)). Hanya tampilan.
@@ -22,9 +21,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   kekuatan 0-100 (dari RSSI, atau persen poll untuk Electron), lajur dipilih dari kekuatan; GET /rfid/readers membawa
   `strength`, `firmware`, `power_dbm`; rute edge relay, beep dan jaringan reader; driver edge (`edge/spbe_edge/devices/rfid_electron.py`, `edge/spbe_edge/devices/rfid_electron_net.py`) dan halaman web ada, sudah tersambung ke reader asli (firmware 3.63) tapi belum dites dengan truk.
 - **Sisi tag RFID (2026-12-22, T-102, migrasi 0034):** tiap tag punya sisi truk, Sisi Sopir atau Sisi Kenek (dilihat dari
-  truknya sendiri), satu tag aktif per sisi (`TAG_SIDE_TAKEN`, cloud `TAG_CLOUD_SIDE_TAKEN`); tag lama "Sisi belum
-  diisi". Pasang tag selalu meminta sisi. Daftar RFID: pilih truk lalu sisi, plus panel Tag terbaca (semua tag yang
-  terbaca saat itu dengan kendaraannya, sisi, status, KIR, atau "Belum terdaftar").
+  truknya sendiri), satu tag aktif per sisi (`TAG_SIDE_TAKEN`, cloud `TAG_CLOUD_SIDE_TAKEN`); tag lama tanpa
+  sisi. Sejak 2026-12-25 layar tidak menanyakan sisi (tag pertama Sisi Sopir, kedua Sisi Kenek). Pasang Tag: pilih truk, plus panel Tag terbaca (semua tag yang
+  terbaca saat itu dengan kendaraannya, status, KIR, atau "Belum terdaftar").
 - **Dua tag RFID per kendaraan (2026-12-22, T-101):** maks. 2 tag aktif per truk, tanpa persetujuan MOR; truk sah
   kalau salah satu tagnya terbaca (gate masuk, keluar, Plat dari RFID); tag ketiga ditolak (`TAG_LIMIT`, cloud
   `TAG_CLOUD_HAS_TAG`). Tag kedua tidak mencabut yang pertama; Tag hilang memilih tag mana (per EPC). Tanpa migrasi.
@@ -33,10 +32,21 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   tidak ada permintaan latihan yang sampai ke lajur, palang atau database; yang dibaca dari PC hanya siapa yang masuk dan keadaan lajur asli (tiap 2 detik);
   truk yang datang ke lajur yang tadinya kosong menutup latihan lalu membuka Gate. Langkah mengikuti saklar Setelan Gate dan hak petugas. Terbuka sendiri saat Gate Keeper pertama kali
   masuk di tablet itu; sesudahnya lewat menu Panduan. Misi yang selesai dicatat per petugas di tablet itu saja.
-- **Daftar RFID (2026-12-22, T-100):** menu Daftar RFID untuk Gate Keeper (fitur `daftar-rfid`, migrasi 0033, tanpa
+- **Menu diringkas (2026-12-25, T-112, migrasi 0038; belum dicoba di Tab A11):** Gate Keeper melihat 9 menu (dulu 12 sampai 14):
+  Gate, Dokumen, Riwayat Kendaraan, Daftar Baru, Kendaraan, AMT, Perusahaan, Petugas, Panduan. Skid tank, Truk agen dan Plat dimatikan
+  (`disabled_features`; Developer tetap melihatnya dengan tanda "Nonaktif" dan bisa menyalakannya lagi). Gate demo tertutup untuk selain
+  Developer selama Gate dengan alat asli nyala, karena tag simulasi di sana membuka palang asli; server juga menolak perintah simulasinya (tag, plat, kendaraan datang) lewat API. Daftar RFID jadi tab Pasang Tag di Kendaraan,
+  Face ID jadi menu AMT, Gate Keluar Saja jadi tab di Uji Gate, Halaman pindah ke Setelan Gate. Alamat lama dialihkan.
+- **Koreksi layar dari Abel (2026-12-25; belum dicoba di Tab A11):** Gate: status palang di kanan judul lajur, tombol Otomatis dan
+  Manual sama lebar dengan penjelasannya; kendaraan belum terdaftar punya tombol untuk mendaftarkannya dengan platnya sudah terisi;
+  Palang Darurat menampilkan denah letak Palang 1 dan 2 bila lajur punya dua palang. Daftar Baru: langkahnya lingkaran bernomor,
+  dan panduan pasang tag muncul di halaman itu juga, dari reader IN, OUT atau meja. Sisi tag tidak ditanyakan lagi (tag pertama disimpan Sisi Sopir, kedua Sisi
+  Kenek). Dokumen: LO (Truk Agen) bawaan, LO (Skid Tank), SPA (Skid Tank), produk 3 kg bawaan, Catatan opsional, saringan status dan
+  jenis kendaraan di samping plat; Kendaraan: saringan Sudah / Belum ada RFID, jenis Truk BPT (`OWNER`). Skid tank boleh masuk dengan LO yang menyebutnya.
+- **Pasang Tag (dulu Daftar RFID, 2026-12-22, T-100):** tab Pasang Tag di Kendaraan untuk Gate Keeper (fitur `daftar-rfid`, migrasi 0033, tanpa
   saklar). Pilih kendaraan dengan kurang dari 2 tag aktif, semua reader aktif (antena lajur IN/OUT dan meja) dibaca sekaligus; satu tag
   baru yang bebas memunculkan konfirmasi yang menyebut reader dan lajurnya, hanya Ya yang memasang (lewat cloud dulu).
-  Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Tag RFID (Developer).
+  Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Cek Tag (Developer).
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
   Saklar lokal `plate_from_rfid` (Setelan Gate, nyala bawaan sejak migrasi 0036, 2026-12-25) membuat tag RFID memutuskan sendiri (sekitar 2,5 detik) di gate masuk: kamera
@@ -72,11 +82,11 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yang dengan alat asli "Gate" (dulu "Gate langsung").
 
-- Gate demo (/gate/): lajur dikerjakan dari halaman Gate, perangkatnya disimulasikan di panel di bawah lajur sampai alat asli
+- Gate demo (/gate/; untuk Developer juga di Uji Gate, tab Gate demo): tertutup untuk selain Developer selama `live_gate` nyala (`REPLACED` di `apps/web/src/lib/features.ts`), hilang dari menu untuk semua: tag simulasinya masuk ke lajur asli. Lajur dikerjakan dari halaman Gate, perangkatnya disimulasikan di panel di bawah lajur sampai alat asli
   terpasang (M7).
 - Gate (/gate-langsung/): lajur yang sama tanpa panel simulasi, untuk alat asli; gate
   keeper juga bisa membukanya. Halamannya tertutup (menu dan URL, untuk semua role termasuk Developer) sampai saklar "Alat gate sudah terpasang" (`live_gate`) nyala.
-- Gate Keluar Saja (/developer/gate-keluar-saja/, Developer saja, 2026-12-22): lajur keluar dengan alat asli dan tombol "Mulai gate keluar", untuk tes gate keluar dengan truk yang tidak lewat gate masuk: truk tertahan "Tidak ada catatan kendaraan ini masuk", lalu Izinkan dengan alasan.
+- Uji Gate (/developer/uji-gate, Developer saja): tab Gate demo dan tab Gate Keluar Saja (/developer/uji-gate?tab=keluar, 2026-12-22; alamat lama dialihkan): lajur keluar dengan alat asli dan tombol "Mulai gate keluar", untuk tes gate keluar dengan truk yang tidak lewat gate masuk: truk tertahan "Tidak ada catatan kendaraan ini masuk", lalu Izinkan dengan alasan.
 - Tab lajur ikut truk (2026-12-22): halaman Gate pindah sendiri ke lajur yang baru kedatangan truk (tag di antena masuk: Gate masuk, di antena keluar: Gate keluar), hanya selama lajur yang tampil kosong; gate keeper yang sedang mengecek truk tidak dipindah.
 - Koneksi putus di Gate (2026-12-22): layar lajur tetap tampil saat satu poll gagal (WiFi putus sebentar), tapi tombol aksi lajur ditolak dengan "Koneksi ke PC terputus…" sampai poll berhasil lagi; tap kedua selama aksi berjalan diabaikan.
 - Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/v1/lanes/{lane}/plate.mjpg, 480 px, 2 fps, tanpa analisis). Sejak
@@ -143,7 +153,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Halaman Petugas tidak menampilkan akun Developer kecuali ke Developer sendiri (Abel 2026-12-23).
   Hasil Face ID (kotak merah atau hijau) tampil di bawah kamera wajah, tidak lagi menutupi gambar dan tombol Nyalakan kamera (Abel 2026-12-23).
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
-  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah AMT" ke Face ID tab Daftar (/?tab=daftar; hanya bagi peran yang boleh
+  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah AMT" ke AMT tab Daftar Wajah (/?tab=daftar; hanya bagi peran yang boleh
   membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE
   dan lajur, berbingkai hijau saat wajah cocok dan merah saat tidak; tombol kamera kecil di pojok kanan atas, ikon
   kamera dicoret saat mati. Panel kendaraan setinggi layar, panel simulasi di bawahnya. Saat lajur dimuat tampil logo PERTA PAS berdenyut (seperti bpt). Baris Dokumen hanya tampil bila cek dokumen nyala. Kotak wajah tanpa angka skor: kuning
@@ -160,7 +170,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   masuk dan keluar tercatat. Menu Dokumen dan Proses disembunyikan selama saklarnya mati. Alur lengkap di bawah ini
   tetap ada dan jalan lagi begitu saklarnya dinyalakan (`docs/FLOW-GATE.md`).
 - Alur lengkap sesuai SPEC-EDGE §4.1 dan slide usulan klien: kenali kendaraan dari tag RFID + plat →
-  cari SPA (skid tank) atau LO (truk agen) yang aktif → cek wajah awak (kandidat: AMT
+  cari SPA atau LO (skid tank) atau LO (truk agen) yang aktif → cek wajah awak (kandidat: AMT
   transportir / driver agen) → checklist gate keeper (APD; segel untuk skid tank, jumlah tabung
   sesuai LO untuk truk agen; LO tanpa jumlah: tidak ditanya) → palang terbuka → kendaraan lewat.
 - Masalah (kendaraan tidak dikenal, plat ≠ tag, dokumen tidak ada, wajah tidak cocok, …) jadi
@@ -180,15 +190,15 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (tanpa antena berlajur, tag tidak memicu gate). Edge menyambung, memutus, atau menyambung ulang reader dalam ±5 detik setelah disimpan; status
   dan tag yang terbaca 30 detik terakhir tampil langsung, dengan kolom Plat kendaraan pemiliknya ("Belum terdaftar" bila tidak
   dikenal, "(diblokir)" bila kendaraannya diblokir; daftar kendaraan dimuat sekali saat tab dibuka). Reader `sim` menerima tag ketikan untuk uji.
-- **Tag RFID** (Kendaraan, tab Tag RFID, fitur `tag-rfid`; dulu menu sendiri): tempel tag di depan reader (meja pendaftaran), tag muncul
+- **Cek Tag** (Kendaraan, tab Cek Tag, fitur `tag-rfid`, hanya Developer; dulu Tag RFID): tempel tag di depan reader (meja pendaftaran), tag muncul
   dalam ±1 detik, pilih kendaraan, tekan Daftar. Tag yang sudah terpasang di kendaraan menampilkan platnya.
   Panel **Cek tag**: ketik atau scan EPC untuk melihat kendaraan pemilik tag (plat, jenis, perusahaan); jalan tanpa reader.
-  Di tab Kendaraan, aksi baris **Pasang tag** / Pasang tag kedua membuka dialog: tag di depan reader meja sebagai daftar ringkas (EPC, antena, kekuatan Lemah/Sedang/Kuat + %, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
+  Di tab Kendaraan, aksi baris **Pasang tag** / Pasang tag kedua membuka dialog: tag yang terbaca reader mana pun yang aktif (IN, OUT, meja) sebagai daftar ringkas (EPC, antena, kekuatan Lemah/Sedang/Kuat + %, kapan; tombol Pakai, yang dipilih jadi "Dipakai" hijau) atau
   reader USB mode keyboard yang mengetik EPC + Enter ke kolomnya. Form tambah kendaraan tidak lagi punya kolom EPC,
   tetapi punya kapasitas.
   Sejak 2026-12-19 tag lewat cloud dulu dan hanya Developer (fitur `tag-rfid` jadi fitur Developer; Pasang tag dan Tag hilang
   tidak tampil untuk Gate Keeper), kecuali di Daftar Baru selama `tablet_register` nyala (Gate Keeper memasang tag di
-  langkah Kendaraan) dan di halaman Daftar RFID (fitur `daftar-rfid`, migrasi 0033, tanpa saklar); Tag hilang tetap hanya Developer: Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
+  langkah Kendaraan) dan di tab Pasang Tag (fitur `daftar-rfid`, migrasi 0033, tanpa saklar); Tag hilang tetap hanya Developer: Daftar/Simpan meminta agen-lokasi mendaftarkan EPC (tanpa TID) ke cloud, tag disimpan di PC
   hanya bila cloud menerima. Cloud tidak tersambung, tag dipakai truk lain, truk sudah punya tag (lepas dulu di Master SPBE di
   cloud; sejak 2026-12-22: sudah 2 tag), truk belum ada di cloud, atau batas 50 per PC per hari: ditolak dengan pesannya, tidak ada yang berubah. Panel
   **Kirim tag lama ke cloud** mengirim sekali tag yang dibuat sebelum itu dan menampilkan hasil per tag. Butuh agen-lokasi PR #22
@@ -208,7 +218,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   wajah terdaftar (AMT untuk skid tank, driver untuk lainnya; PR #99); kalau tidak, di mode warn langsung dicatat
   "Belum ada awak terdaftar".
 - Kamera wajah bawaan = kamera depan tablet gate keeper (driver `tablet`): web mengirim frame JPEG
-  640 px ke edge selama layar tampil, untuk Gate dan tab Daftar di Face ID. Butuh HTTPS di LAN
+  640 px ke edge selama layar tampil, untuk Gate dan tab Daftar Wajah di AMT. Butuh HTTPS di LAN
   (`https://10.42.0.1:8443` lewat hotspot PC, sertifikat CA dari `http://10.42.0.1:8009`). Hanya RGB tanpa IR, jadi
   anti-spoofing bergantung pada MiniFASNet saja (T-56).
 
@@ -277,14 +287,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 ### Face ID
 
 - Aplikasi dibuka dan masuk langsung ke **Gate** (/mulai: Gate, atau Gate demo selama saklar Gate alat asli mati; Face ID bila role tanpa gate; 2026-12-16).
-- Satu menu **Face ID** (`/`) dengan tab Uji (fitur `uji-wajah`) dan Daftar (`daftar-wajah`, /?tab=daftar;
-  /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Uji.
-- **Uji Face ID** (tab Uji, dulu Absen): untuk menguji pengenalan wajah AMT. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
+- Menu **AMT** (`/`, dulu Face ID) dengan tab Daftar Wajah (`daftar-wajah`, /?tab=daftar) dan Uji Wajah (fitur `uji-wajah`, /?tab=uji;
+  /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Daftar Wajah.
+- **Uji Wajah** (tab Uji Wajah, dulu Absen): untuk menguji pengenalan wajah AMT. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
 - Kamera wajah (Uji Face ID, Gate, Gate (alat asli)): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
-- **Daftar** (tab Daftar): wajah dulu, lalu data crew.
+- **Daftar Wajah** (tab Daftar Wajah): wajah dulu, lalu data crew.
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
      Face ID (wajahnya dicerminkan seperti kamera depan ponsel): 5 foto lurus diambil otomatis (lolos
      quality gate dan liveness), lalu toleh kiri dan kanan mengikuti panah, urutan acak (salah arah:
@@ -295,13 +305,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
-- **Kelola crew** (tabel di tab Daftar di Face ID): daftar ulang wajah (lewat lingkaran
+- **Kelola crew** (tabel di tab Daftar Wajah di AMT): daftar ulang wajah (lewat lingkaran
   panduan yang sama; halaman menggulir ke sana), hapus wajah, cabut/beri izin (cabut =
   wajah dihapus), SIM tidak ditampilkan dan tidak bisa diubah di web sejak 2026-12-16 (edge tetap menahan `LICENSE_EXPIRED` untuk tanggal yang sudah tersimpan),
   hapus crew (soft delete, template wajah dihapus permanen).
 - **Kamera wajah = kamera tablet** (`driver: tablet`, bawaan sejak 2026-12-14, ADR 0002): kamera perangkat yang
   membuka halaman (tablet, atau browser laptop di localhost). Tombol _Nyalakan/Matikan kamera_ dan _Ganti
-  kamera_ (depan/belakang) di tab Uji dan Daftar Face ID, dan Gate saat cek wajah (di sana di pojok gambar
+  kamera_ (depan/belakang) di kedua tab AMT, dan Gate saat cek wajah (di sana di pojok gambar
   kamera); pilihannya disimpan per perangkat. Tablet menampilkan videonya sendiri (kamera depan dicerminkan),
   mengirim sekitar 6 frame/detik ke edge, dan menggambar kotak wajah yang dilihat edge. Satu perangkat per lajur:
   perangkat lain mendapat "Kamera lajur ini sedang dipakai perangkat lain". PC SPBE menyajikan HTTPS untuk tablet
@@ -324,7 +334,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Skid tank (/skid-tank/) dan Truk agen (/truk-agen/)
 
-- Dua halaman di menu Operasional, masing-masing satu gambar ala 3D (SVG, tanpa library 3D).
+- Dua halaman di menu Lainnya, bawaan dimatikan (migrasi 0038: hanya Developer, bertanda "Nonaktif"), masing-masing satu gambar ala 3D (SVG, tanpa library 3D).
 - Skid tank: digambar seperti skid tank di latar halaman (traktor merah, tangki putih bulat di semi-trailer
   tiga gandar), tulisan LPG dan MUDAH TERBAKAR merah, pelat UN 23/1075, tanda gas mudah terbakar 2.
   Isinya terlihat lewat jendela di tengah tangki, naik sesuai liter yang diatur (dan kapasitasnya).
@@ -349,7 +359,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   1-4 angka tanpa 0 di depan, 0-3 huruf, paling banyak 11 karakter, kalau tidak kolomnya merah dengan
   penjelasan, dan server menolak `BAD_PLATE`; disimpan dalam format plat Indonesia, sama seperti hasil
   ANPR; aturan yang sama di kolom plat manual panel simulasi Gate, `apps/web/src/lib/plate.ts`), jenis (skid tank / truk agen), perusahaan yang cocok dengan jenisnya, dan kapasitas (kg skid tank / tabung truk agen); tag
-  dipasang lewat aksi baris Pasang tag (bacaan reader meja atau reader USB; hanya Developer, lewat cloud, kecuali di
+  dipasang lewat aksi baris Pasang tag (bacaan reader IN, OUT, meja, atau reader USB; hanya Developer, lewat cloud, kecuali di
   Daftar Baru selama `tablet_register` nyala: Gate Keeper memasang tag di langkah Kendaraan; Tag hilang tetap hanya Developer). Setelah Simpan kendaraan, dialog Pasang
   tag untuk kendaraan baru itu langsung terbuka bagi Developer; Nanti saja menutupnya dan kendaraan tetap tersimpan tanpa tag.
 - Ganti tag (dialog Pasang tag): tag lama jadi `REVOKED` dan tidak lagi dikenali gate. Hapus kendaraan: soft delete,
@@ -364,9 +374,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 ### Dokumen
 
 - SPA (penerimaan): milik satu skid tank, perusahaannya ikut kendaraan, LPG curah dalam kg.
-- LO (penyaluran): milik agen dan berlaku untuk semua trucknya (atau satu truck), tabung 3/5,5/12/50 kg.
+- LO (penyaluran): milik agen dan berlaku untuk semua trucknya (atau satu truck), tabung 3/5,5/12/50 kg; LO (Skid Tank): milik satu skid tank, LPG curah dalam kg.
 - DO, SPP, BPPK: generik. Nomor unik per jenis, masa berlaku dalam tanggal zona waktu SPBE. Sejak 2026-12-16 form
-  Tambah dokumen hanya menawarkan SPA dan LO; API masih menerima kelimanya dan dokumen lama tetap tampil.
+  Tambah dokumen menawarkan LO (Truk Agen, bawaan), LO (Skid Tank) dan SPA (Skid Tank), Catatan opsional (2026-12-25); API masih menerima kelimanya dan dokumen lama tetap tampil.
 - Status di daftar: aktif, belum berlaku, kedaluwarsa, dipakai, selesai, dibatalkan. Ubah hanya untuk
   dokumen yang belum dipakai; Batalkan hanya untuk dokumen buatan gate yang belum dipakai, dengan
   alasan (dokumen dari cloud dibatalkan di BPT Auto). Aturannya sama dengan yang dipakai gate.
@@ -402,9 +412,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Layar Petugas (/petugas): kolom Peran menampilkan nama role; pilihan role diambil dari tabel `roles` (Developer hanya
   muncul untuk Developer; fitur Petugas boleh membaca `GET /api/v1/roles` untuk pilihan ini). Menu baris (Ganti PIN,
   Nonaktifkan, Ganti role) hanya tampil untuk Developer; Gate Keeper melihat daftar dan menambah petugas saja.
-- Menu Developer (hanya Developer): Peran & Akses, Perangkat, Setelan Gate, Gate Keluar Saja (lihat "Gate (demo) dan Gate" di atas), Aktivasi PC. **Peran & Akses** (/developer/peran-akses, tab Peran, Hak Akses, Halaman; alamat
+- Menu Developer (hanya Developer): Perangkat, Setelan Gate, Uji Gate (lihat "Gate (demo) dan Gate" di atas), Peran & Akses, Aktivasi PC. **Peran & Akses** (/developer/peran-akses, tab Peran dan Hak Akses; alamat
   lama /developer/peran dan /developer/hak-akses dialihkan ke tabnya). Tab **Hak Akses**: tabel fitur × role, tiap sel Tidak ada / Lihat /
-  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`), begitu juga Palang Darurat untuk Gate dan Gate Langsung; kolom Developer dan baris Hak Akses, Peran, Tag RFID, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Gate Keluar Saja, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
+  Ubah, dan untuk Dokumen juga centang per aksi (Buat manual, Ubah, Batalkan; tabel `role_actions`), begitu juga Palang Darurat untuk Gate dan Gate Langsung; kolom Developer dan baris Hak Akses, Peran, Cek Tag RFID, Reader RFID, Kamera ANPR, Palang, Setelan Gate, Uji Gate, Aktivasi PC terkunci (ikon gembok); satu tombol "Simpan N perubahan"
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
@@ -492,19 +502,19 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
-  sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli)), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028, nyala sejak 0036;
+  sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli) dan menutup Gate demo untuk selain Developer), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028, nyala sejak 0036;
   mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag
   memutuskan setelah sekitar 2,5 detik, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009) dan Plat dari RFID (nyala, migrasi 0036); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/v1/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya
   (lajur kosong ikut dalam 5 detik). Saklar yang mati juga menyembunyikan kolomnya: Dokumen di Logbook dan Perusahaan,
-  GR/GI di Logbook, KIR di Kendaraan. **Halaman** (2026-12-15, sejak 2026-12-16 tab di Peran & Akses; migrasi 0012 `disabled_features`, GET/PUT
+  GR/GI di Logbook, KIR di Kendaraan. **Halaman** (2026-12-15, tab di Setelan Gate sejak 2026-12-25; migrasi 0012 `disabled_features`, GET/PUT
   /api/v1/page-settings, audit `PAGE_SETTINGS`): satu saklar per fitur non-Developer (halaman gabungan: satu per tab); halaman yang dimatikan ditolak untuk
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
   Dokumen, Proses, Gate (alat asli) dan Daftar Baru terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate` / `tablet_register`, yang
   kini juga menutup URL dan API-nya, untuk Developer juga (sejak 2026-12-16: menu hilang, URL dialihkan ke halaman pertama yang boleh).
-  Uji Face ID tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
+  Gate (demo) terkunci mati selama `live_gate` nyala. Uji Wajah tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
   terlihat oleh Developer di menu dengan tanda "Nonaktif".
 - **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer; kartu **Pembaruan aplikasi** di bawahnya: versi terpasang dan tujuan dari cloud, langkah/hasil/keterangan pembaru, tombol **Cek pembaruan** yang meminta PC menanyakan cloud sekarang, sekali per 2 menit; selama pembaruan semua layar memasang banner "Sedang pembaruan, tunggu sebentar" dan memuat ulang sendiri saat diam begitu versi berganti; deploy/pc-spbe/README.md "Update from the cloud"): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat
@@ -548,8 +558,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Web (`apps/web`): Next.js; data perusahaan, kendaraan, dokumen, Proses dan logbook lewat route handler
   dengan SQL langsung ke Postgres edge (`apps/web/src/server`), sisa /api diteruskan ke FastAPI. Tampilan mengikuti AutoGrade, font ikut
   di-bundle sehingga jalan tanpa internet.
-- Kerangka halaman: menu samping per kelompok (Operasional, Identifikasi, Data master, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
-  diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci:
+- Kerangka halaman: menu samping per kelompok (Gate, Data, Lainnya, Developer); tiap kelompok bisa dilipat (diingat lewat localStorage `nav-groups-closed`) dan menu bisa
+  diciutkan jadi ikon (diingat per perangkat lewat cookie `sidebar`). Lampu status alat ada di puncak menu/laci: satu baris "Semua alat tersambung" selama semua hijau (diketuk: daftarnya), dan begitu satu merah semuanya tampil. Tombol mode gelap/terang di header hanya di desktop (di tablet lewat Akun). Tablet rebah tanpa gambar latar.
   Database, RFID, Kamera plat dan Cloud selalu tampil (Abel 2026-12-16; RFID dan Kamera plat merah "simulasi" bila belum ada alat asli, Cloud merah "Belum aktivasi" sebelum aktivasi), Palang & loop hanya bila ada modul selain sim (modbus_tcp, usb_hid, esp32_http), tanpa lampu kamera wajah (Cloud merah "terputus" bila agen-lokasi mati atau belum lapor ke cloud dalam 150 s (`cloud_online`, ditambah web di `apps/web/src/app/api/health/route.ts`), atau merah "N data belum terkirim" bila data tertua yang belum diambil agen-lokasi sudah 5 menit, dari `outbox`). Lampu yang merah menampilkan kapan terakhir tersambung ("12 dtk lalu", "belum pernah"; lampu hijau tanpa waktu; jam PC lewat `last_ok`, `cloud_sync` dan `checked_at` di health, SPEC-EDGE §7) dan bisa diketuk untuk jam lengkap per alat, atau untuk Cloud lapor terakhir, tarik SPA/LO, tarik data master dan data belum terkirim. Header menempel saat scroll (juga di tablet) dengan titik merah dan teks "Perangkat terputus" bila ada alat mati (Cloud ikut; di ≤ 600 px hanya titik) dan jam WIB dengan tanggal kecil di atasnya (mis. "Rab, 16 Des 2026"; kartu terang di mode terang, plat gelap di mode gelap, Abel 2026-12-19). Judul halaman di header (`.topbar h1`) selalu huruf kapital di semua halaman. Tiap lampu berupa dua baris: titik di tengah, nama (dan jam bila merah) di baris 1, teks keadaan kecil di baris 2. Versi aplikasi (`APP_VERSION`) di bawah Keluar (di desktop menempel di dasar sidebar) dan di splash; tombol kembali ke atas muncul setelah satu layar digulir. Di layar 1100 px ke bawah menu jadi laci hamburger. Link menu memakai navigasi klien Next, tanpa muat ulang penuh.
 - Latar halaman: skid tank LPG (traktor merah, tangki putih bertanda Pertamina dan tulisan PERTAMINA di semi-trailer tiga gandar) di
   depan tangki timbun, di tengah bawah area konten (SVG buatan sendiri, ikut di-bundle, jalan offline); panel

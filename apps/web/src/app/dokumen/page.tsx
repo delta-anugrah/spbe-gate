@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { info, Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
-import { mayDo } from "@/components/views";
+import { mayDo } from "@/components/may-open";
 import { type Company, type Document, edge, type Vehicle } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";

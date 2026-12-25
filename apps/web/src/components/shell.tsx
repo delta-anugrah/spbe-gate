@@ -23,7 +23,7 @@ import { DeviceStatuses, StaffMenu, StatusRow, useHealth } from "./status-row";
 import { ToTop } from "./to-top";
 import { type View, VIEWS } from "./views";
 
-type ShellView = View | "account" | "learn"; // opened by a link of their own, not from the groups
+type ShellView = View | "account"; // opened by its own link, not from the groups
 
 const FOLD_COOKIE_AGE_S = 31_536_000; // a year
 const FOLD_EVENT = "sidebar-fold";

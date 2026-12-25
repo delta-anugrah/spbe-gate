@@ -145,13 +145,14 @@ def _doc_problem(d: DocRef | None, v: VehicleRef, now: datetime) -> str | None:
         return "DOC_NOT_YET"
     if d.valid_to is not None and now > d.valid_to:
         return "DOC_EXPIRED"
-    if d.type != ("SPA" if v.type == "SKID_TANK" else "LO"):
+    if d.type not in (("SPA", "LO") if v.type == "SKID_TANK" else ("LO",)):
         return "DOC_WRONG_TYPE"
-    if d.type == "SPA" and d.vehicle_id != v.id:
-        return "DOC_WRONG_VEHICLE"
-    if d.type == "LO" and d.company_id != v.company_id:
-        return "DOC_WRONG_COMPANY"
-    return None
+    # a skid tank's document names it: its SPA, or an LO of its own (Abel 2026-12-25)
+    if v.type == "SKID_TANK":
+        if d.uom != "KG":
+            return "DOC_WRONG_TYPE"  # an LO for cylinders: its count would be booked as kg received
+        return "DOC_WRONG_VEHICLE" if d.vehicle_id != v.id else None
+    return "DOC_WRONG_COMPANY" if d.company_id != v.company_id else None
 
 
 @dataclass(frozen=True)

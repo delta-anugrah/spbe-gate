@@ -26,6 +26,9 @@ export const SWITCHED: Readonly<
   "daftar-baru": "tablet_register", // the cloud's switch (Daftar dari tablet), stored by the master pull
 };
 
+/** The other way round: pages closed to every role but a Developer while their gate switch is on. The demo gate works the same lanes as the real one, so a tag picked there would open the real barrier. */
+export const REPLACED: Readonly<Record<string, "live_gate">> = { gate: "live_gate" };
+
 export const ALWAYS_PAGES: readonly string[] = ["/", "/akun", "/belajar", "/belajar/latihan"];
 // the shell polls /api/health on every page for its status lights
 export const ALWAYS_API: readonly RegExp[] = [/^\/api\/auth\/(me|logout|pin)$/, /^\/api\/health$/];
@@ -42,6 +45,8 @@ const FACE_SWITCH = /^\/api\/face\/cameras\/[^/]+$/;
 const FACE_FRAME = /^\/api\/cameras\/[^/]+\/frame$/; // the tablet's own camera sends its frames
 const PERAN_AKSES = "/developer/peran-akses";
 const PERANGKAT = "/developer/perangkat";
+// a vehicle, tag or plate the device simulation makes up: the real gate never sends them, its devices do
+const SIMULATED = /^\/api\/lanes\/[^/]+\/(?:arrive|rfid|plate|plate-photo)$/;
 const RECEIPT = /^\/api\/receipts\/[^/]+$/; // the bon's preview (edge)
 const GATE = {
   // the barriers and loops: Palang Darurat's portals, their hold, and whether a loop is wired
@@ -67,7 +72,13 @@ const GATE = {
 
 export const FEATURES: readonly Feature[] = [
   { code: "gate", menu: "/gate", pages: ["/gate"], ...GATE },
-  { code: "gate-langsung", menu: "/gate-langsung", pages: ["/gate-langsung"], ...GATE },
+  {
+    code: "gate-langsung",
+    menu: "/gate-langsung",
+    pages: ["/gate-langsung"],
+    ...GATE,
+    except: [{ method: "POST", path: SIMULATED }],
+  },
   {
     code: "proses",
     menu: "/proses",
@@ -84,7 +95,7 @@ export const FEATURES: readonly Feature[] = [
   },
   { code: "skid-tank", menu: "/skid-tank", pages: ["/skid-tank"], read: [], write: [] },
   { code: "truk-agen", menu: "/truk-agen", pages: ["/truk-agen"], read: [], write: [] },
-  // Face ID (/): tab Uji and tab Daftar; "/" is always open, each tab shows for its feature
+  // AMT (/): tab Daftar Wajah and tab Uji Wajah; "/" is always open, each tab shows for its feature
   {
     code: "uji-wajah",
     menu: "/",
@@ -167,10 +178,10 @@ export const FEATURES: readonly Feature[] = [
     except: [{ method: "DELETE", path: VEHICLE_TAG }], // Tag hilang stays tag-rfid's (Developer-only)
   },
   {
-    // Daftar RFID: every reader (IN, OUT, the desk) waits for one new tag, then a confirmation binds it to a vehicle with fewer than 2 active tags; a third is refused
+    // Kendaraan's tab Pasang Tag: every reader (IN, OUT, the desk) waits for one new tag, then a confirmation binds it to a vehicle with fewer than 2 active tags; a third is refused
     code: "daftar-rfid",
-    menu: "/daftar-rfid",
-    pages: ["/daftar-rfid"],
+    menu: "/kendaraan",
+    pages: ["/kendaraan"],
     read: [VEHICLES, RFID_LIVE, RFID_READERS],
     write: [VEHICLE_TAG], // PUT only: Tag hilang stays tag-rfid's (Developer-only)
     except: [{ method: "DELETE", path: VEHICLE_TAG }],
@@ -182,7 +193,7 @@ export const FEATURES: readonly Feature[] = [
     read: [/^\/api\/staff$/, /^\/api\/roles$/], // the roles list: the form's role choices
     write: [/^\/api\/staff$/], // a new account only: another's PIN, switch-off and role stay a Developer's (no feature covers them)
   },
-  // Peran & Akses: tab Peran, tab Hak Akses and tab Halaman (setelan-gate's page switches)
+  // Peran & Akses: tab Peran and tab Hak Akses
   {
     code: "hak-akses",
     menu: PERAN_AKSES,
@@ -200,7 +211,7 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
-    // Kendaraan's tab Tag RFID: a tag held up to a reader, then registered on the cloud and given to a vehicle (the desk antenna never reaches a lane)
+    // Kendaraan's tab Cek Tag: a tag held up to a reader, then registered on the cloud and given to a vehicle (the desk antenna never reaches a lane)
     code: "tag-rfid",
     menu: "/kendaraan",
     pages: ["/kendaraan"],
@@ -272,10 +283,10 @@ export const FEATURES: readonly Feature[] = [
     developerOnly: true,
   },
   {
-    // Gate Keluar Saja: lane OUT started by hand, to try the exit with a truck that never came in (Abel 2026-12-22)
+    // Uji Gate: tab Demo (the simulated gate) and tab Gate Keluar Saja, lane OUT started by hand, to try the exit with a truck that never came in (Abel 2026-12-22)
     code: "gate-keluar-saja",
-    menu: "/developer/gate-keluar-saja",
-    pages: ["/developer/gate-keluar-saja"],
+    menu: "/developer/uji-gate",
+    pages: ["/developer/uji-gate"],
     ...GATE,
     developerOnly: true,
   },

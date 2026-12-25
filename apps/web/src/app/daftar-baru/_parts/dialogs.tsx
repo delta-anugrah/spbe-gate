@@ -9,7 +9,7 @@ import { TagDialog } from "@/app/kendaraan/_parts/tag-dialog";
 import { AddCompany } from "@/app/perusahaan/_parts/add-company";
 import type { Company } from "@/lib/api";
 
-import type { Dialog, FlowNotice, Picks } from "./flow";
+import { type Dialog, type FlowNotice, type Picks, plateAsked, plateDone } from "./flow";
 
 interface FlowDialogsProps {
   dialog: Dialog;
@@ -51,7 +51,9 @@ function VehicleDialog({ company, ...props }: DialogProps & { company: Company }
       {...common(props)}
       companies={[company]}
       type={company.kind === "AGENT" ? "AGENT_TRUCK" : "SKID_TANK"}
+      plate={plateAsked()}
       onSaved={async (v) => {
+        plateDone();
         props.p.setVehicle(v);
         props.setDialog("tag"); // straight on to the tag, as Kendaraan does
         await props.reload();
@@ -87,9 +89,8 @@ function DocumentDialog({ company, ...props }: DialogProps & { company: Company 
       {...common(props)}
       companies={[company]}
       vehicles={vehicle ? [vehicle] : []}
-      types={["SPA", "LO"]}
       initial={{
-        type: company.kind === "AGENT" ? "LO" : "SPA",
+        kind: vehicle?.type === "SKID_TANK" ? "SPA" : "LO",
         companyCode: company.code,
         plate: vehicle?.plate ?? "",
       }}

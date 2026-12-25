@@ -8,7 +8,7 @@ import { pulledKey } from "@/lib/pulled";
 import { useReasonText } from "@/lib/reasons";
 
 import { Notice, type NoticeText, ok } from "./notice";
-import { mayOpen } from "./views";
+import { mayOpen } from "./may-open";
 
 /** "Tarik data" under the lights: agen-lokasi pulls SPA/LO and the masters now; shown to whoever may open Dokumen (the API's own rule). */
 export function PullData({ staff, onPulled }: { staff: Me | null; onPulled: () => Promise<void> }) {

@@ -2,7 +2,8 @@ import { resolve } from "node:path";
 
 // Shared by playwright.config.ts (where the web servers find the agent), the fake agent and the specs.
 export const AGEN_HOST = "127.0.0.1";
-export const AGEN_PORT = 3199;
+// eslint-disable-next-line no-restricted-properties -- a second session's make e2e on this machine picks its own port
+export const AGEN_PORT = Number(process.env.E2E_AGEN_PORT ?? 3199);
 export const AGEN_URL = `http://${AGEN_HOST}:${AGEN_PORT}`;
 export const AGEN_TOKEN = "e2e-agen-token";
 export const AGEN_TOKEN_FILE = resolve(import.meta.dirname, ".output/agen-token");

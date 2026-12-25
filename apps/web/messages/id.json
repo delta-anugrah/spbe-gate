@@ -6,7 +6,7 @@
   },
   "notFound": {
     "title": "Halaman tidak ditemukan",
-    "description": "Halaman yang Anda cari tidak ada.",
+    "description": "Halaman ini tidak ada.",
     "home": "Kembali ke beranda"
   },
   "errorNotice": {
@@ -19,8 +19,8 @@
     "generic": "Terjadi kesalahan. Silakan coba lagi.",
     "VALIDATION": "Ada data yang tidak valid. Periksa lagi lalu coba kembali.",
     "UNAUTHENTICATED": "Silakan masuk untuk melanjutkan.",
-    "FORBIDDEN": "Anda tidak punya izin untuk melakukan ini.",
-    "NOT_FOUND": "Yang Anda minta tidak ditemukan.",
+    "FORBIDDEN": "Akun ini tidak punya izin untuk melakukan ini.",
+    "NOT_FOUND": "Data tidak ditemukan.",
     "CONFLICT": "Datanya sudah berubah. Muat ulang lalu coba lagi.",
     "IDEMPOTENCY_IN_PROGRESS": "Permintaan yang sama masih berjalan. Tunggu sebentar.",
     "IDEMPOTENCY_MISMATCH": "Kunci permintaan ini sudah dipakai untuk permintaan lain.",
@@ -54,7 +54,7 @@
     "showPin": "Lihat PIN",
     "hidePin": "Sembunyikan PIN",
     "version": "Versi {version}",
-    "maintenance": "Sedang pembaruan aplikasi, tunggu sebentar. Kendaraan baru belum bisa masuk; yang sedang di jalur tetap dilayani.",
+    "maintenance": "Sedang pembaruan aplikasi, tunggu sebentar. Kendaraan baru belum bisa masuk; yang sedang di gate tetap diproses.",
     "toTop": "Kembali ke atas",
     "never": "belum pernah",
     "ago": {
@@ -83,9 +83,9 @@
     "unsentLabel": "Data belum terkirim",
     "checkedAt": "Dicek",
     "groups": {
-      "operations": "Operasional",
-      "identify": "Identifikasi",
-      "master": "Data master",
+      "gate": "Gate",
+      "data": "Data",
+      "other": "Lainnya",
       "developer": "Developer"
     },
     "staff": "{name} · {role}",
@@ -94,7 +94,7 @@
       "gate": "Gate",
       "process": "Bongkar & QC",
       "logbook": "Riwayat Kendaraan",
-      "faceId": "Face ID",
+      "faceId": "AMT",
       "plate": "Plat",
       "companies": "Perusahaan",
       "vehicles": "Kendaraan",
@@ -107,15 +107,16 @@
       "devDevices": "Perangkat",
       "devPcs": "Aktivasi PC",
       "devGateSettings": "Setelan Gate",
-      "devGateOut": "Gate Keluar Saja",
       "register": "Daftar Baru",
-      "rfid": "Daftar RFID"
+      "devGateTest": "Uji Gate",
+      "learn": "Panduan"
     },
     "account": "Akun",
     "toDark": "Mode gelap",
     "toLight": "Mode terang",
     "maker": "PERTA PAS",
-    "off": "Nonaktif"
+    "off": "Nonaktif",
+    "allUp": "Semua alat tersambung"
   },
   "features": {
     "gate": "Gate (demo)",
@@ -124,40 +125,39 @@
     "logbook": "Riwayat Kendaraan",
     "skid-tank": "Skid tank",
     "truk-agen": "Truk agen",
-    "uji-wajah": "Uji Face ID",
-    "daftar-wajah": "Daftar Face ID AMT",
+    "uji-wajah": "Uji Wajah",
+    "daftar-wajah": "Daftar Wajah AMT",
     "plat": "Plat",
     "perusahaan": "Perusahaan",
     "kendaraan": "Kendaraan",
     "dokumen": "Dokumen",
-    "daftar-rfid": "Daftar RFID",
+    "daftar-rfid": "Pasang Tag RFID",
     "petugas": "Petugas",
     "hak-akses": "Hak Akses",
     "peran": "Peran",
-    "tag-rfid": "Tag RFID",
+    "tag-rfid": "Cek Tag RFID",
     "reader-rfid": "Reader RFID",
     "kamera-anpr": "Kamera ANPR",
     "palang": "Palang",
     "setelan-gate": "Setelan Gate",
-    "gate-keluar-saja": "Gate Keluar Saja",
+    "gate-keluar-saja": "Uji Gate",
     "aktivasi-pc": "Aktivasi PC",
     "daftar-baru": "Daftar Baru"
   },
   "faceIdPage": {
-    "title": "Face ID",
-    "subtitle": "Uji pengenalan wajah AMT, dan daftarkan wajah AMT baru",
+    "title": "AMT",
+    "subtitle": "Daftarkan wajah AMT, dan uji pengenalannya",
     "tabs": {
-      "uji": "Uji",
-      "daftar": "Daftar"
+      "daftar": "Daftar Wajah",
+      "uji": "Uji Wajah"
     }
   },
   "accessPage": {
     "title": "Peran & Akses",
-    "subtitle": "Peran akun, hak tiap peran, dan halaman yang dimatikan",
+    "subtitle": "Peran akun dan hak tiap peran",
     "tabs": {
       "peran": "Peran",
-      "hakAkses": "Hak Akses",
-      "halaman": "Halaman"
+      "hakAkses": "Hak Akses"
     }
   },
   "devicesPage": {
@@ -300,7 +300,8 @@
   },
   "vehicleType": {
     "SKID_TANK": "Skid tank",
-    "AGENT_TRUCK": "Truk agen"
+    "AGENT_TRUCK": "Truk agen",
+    "OWNER": "Truk BPT"
   },
   "login": {
     "title": "Masuk",
@@ -481,7 +482,7 @@
   "emergency": {
     "button": "Palang Darurat",
     "title": "Palang Darurat",
-    "sub": "Naikkan atau turunkan palang kapan pun, ada truk atau tidak. Turun tetap ditolak selama ada kendaraan di bawah palang.",
+    "sub": "Naikkan atau turunkan palang kapan pun, ada kendaraan atau tidak. Turun tetap ditolak selama ada kendaraan di bawah palang.",
     "buttons": {
       "left_up": "Palang 1 Naik",
       "left_down": "Palang 1 Turun",
@@ -504,7 +505,13 @@
     "noLoopMessage": "Jalur ini tidak punya loop detector, jadi sistem tidak bisa memeriksa. Lihat sendiri dulu.",
     "yes": "Ya, lanjutkan",
     "done": "{action} di {name}: selesai.",
-    "ended": "Mode darurat {name} selesai. Palang tetap naik. Turunkan dengan tombol Turun bila sudah aman."
+    "ended": "Mode darurat {name} selesai. Palang tetap naik. Turunkan dengan tombol Turun bila sudah aman.",
+    "where": {
+      "title": "Letak palang",
+      "left": "Palang 1: sisi reader RFID dan kamera plat",
+      "right": "Palang 2: di seberangnya",
+      "device": "RFID"
+    }
   },
   "gateSettingsPage": {
     "title": "Setelan Gate",
@@ -546,7 +553,7 @@
     },
     "live_gate": {
       "label": "Alat gate sudah terpasang",
-      "hint": "Membuka halaman Gate (tanpa tombol simulasi); mati: disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate dengan tanda demo tetap memakai simulasi."
+      "hint": "Membuka halaman Gate (tanpa tombol simulasi) dan menutup Gate demo untuk semua peran selain Developer. Mati: halaman Gate disembunyikan untuk semua peran, Developer juga, termasuk lewat alamat dan API. Biarkan mati selama demo; menu Gate dengan tanda demo tetap memakai simulasi."
     },
     "voice": {
       "title": "Suara",
@@ -591,9 +598,10 @@
     "pages": {
       "title": "Halaman",
       "hint": "Halaman yang dimatikan ditutup untuk semua peran kecuali Developer, termasuk lewat alamatnya langsung dan API-nya. Developer tetap melihatnya dengan tanda Nonaktif.",
-      "locked": "Mengikuti setelan \"{setting}\" di atas.",
+      "locked": "Mengikuti setelan \"{setting}\" di tab Gate.",
       "save": "Simpan halaman",
-      "saved": "Setelan halaman disimpan"
+      "saved": "Setelan halaman disimpan",
+      "replaced": "Tertutup selama setelan \"{setting}\" di tab Gate nyala: diganti halaman Gate."
     },
     "barriers": {
       "title": "Palang per jenis kendaraan",
@@ -661,6 +669,10 @@
     "gi_cloud": {
       "label": "Kirim Barang Keluar (GI) ke BPT Auto",
       "hint": "Nyalakan setelah agen-lokasi bisa meneruskan GI. Mati: GI dicatat manual dan dikirim nanti."
+    },
+    "tabs": {
+      "gate": "Gate",
+      "pages": "Halaman"
     }
   },
   "companyKind": {
@@ -676,7 +688,8 @@
   },
   "flow": {
     "RECEIVING": "Penerimaan (skid tank)",
-    "DISPATCH": "Penyaluran (truk agen)"
+    "DISPATCH": "Penyaluran (truk agen)",
+    "OWNER": "Truk BPT"
   },
   "unit": {
     "KG": "kg",
@@ -688,9 +701,9 @@
     "VEHICLE_BLOCKED": "Kendaraan diblokir (lihat halaman Kendaraan)",
     "RFID_MISSING": "Tag RFID tidak terbaca, hanya plat",
     "PLATE_RFID_MISMATCH": "Plat dan tag RFID milik kendaraan yang berbeda",
-    "TAG_CHOICE": "Beberapa truk terdaftar terbaca sekaligus dan plat tidak terbaca: pilih truk yang ada di gate",
-    "TAG_GONE": "Dibatalkan otomatis: tag truk tidak terbaca lagi 5 menit dan gate kosong",
-    "UPDATE": "Dibatalkan: aplikasi diperbarui dari BPT Auto, truk mengulang setelah selesai",
+    "TAG_CHOICE": "Beberapa kendaraan terdaftar terbaca sekaligus dan plat tidak terbaca: pilih kendaraan yang ada di gate",
+    "TAG_GONE": "Dibatalkan otomatis: tag kendaraan tidak terbaca lagi 5 menit dan gate kosong",
+    "UPDATE": "Dibatalkan: aplikasi diperbarui dari BPT Auto, kendaraan mengulang setelah selesai",
     "RESET": "Direset gate keeper",
     "LOOP_CLEAR": "Kendaraan meninggalkan gate",
     "DOC_NOT_FOUND": "Nomor SPA/LO tidak ditemukan: periksa nomornya atau buat dokumen manual",
@@ -703,10 +716,10 @@
     "DOC_WRONG_VEHICLE": "Dokumen ini untuk kendaraan lain",
     "DOC_WRONG_COMPANY": "Dokumen ini untuk perusahaan lain",
     "KIR_EXPIRED": "Masa berlaku KIR kendaraan sudah habis",
-    "FACE_MISMATCH": "Wajah tidak cocok dengan AMT terdaftar truk ini. Pastikan AMT yang benar menghadap kamera, lalu Scan ulang Face ID",
+    "FACE_MISMATCH": "Wajah tidak cocok dengan AMT terdaftar kendaraan ini. Pastikan AMT yang benar menghadap kamera, lalu Scan ulang Face ID",
     "FACE_TIMEOUT": "Wajah AMT tidak terlihat jelas sampai waktu habis. Minta AMT mendekat dan diam menghadap kamera, lalu Scan ulang Face ID",
     "LIVENESS_FAIL": "Wajah dikira foto atau layar. Minta AMT lepas masker atau kacamata gelap, hindari cahaya dari belakang, lalu Scan ulang Face ID",
-    "NO_ENROLLED_CREW": "Truk ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (Face ID, tab Daftar), lalu Scan ulang Face ID",
+    "NO_ENROLLED_CREW": "Kendaraan ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (menu AMT, tab Daftar Wajah), lalu Scan ulang Face ID",
     "LICENSE_EXPIRED": "SIM AMT sudah habis masa berlakunya",
     "CHECKLIST_TIMEOUT": "Checklist belum diisi",
     "ANPR_MISS": "Plat tidak terbaca kamera",
@@ -716,7 +729,7 @@
     "QC_MISSING": "QC sampling belum dicatat di halaman Bongkar & QC",
     "QTY_MISMATCH": "Jumlah tabung isi tidak sama dengan LO",
     "FACILITY_WAIT": "Menunggu fasilitas siap",
-    "CREW_SUBSTITUTE": "AMT dari PT lain: bukan AMT PT pemilik truk ini",
+    "CREW_SUBSTITUTE": "AMT dari PT lain: bukan AMT PT pemilik kendaraan ini",
     "NO_DOCUMENT": "Tanpa dokumen",
     "other": "Ditahan, periksa detail kunjungan"
   },
@@ -750,11 +763,11 @@
     "PHOTO_TOO_LARGE": "Foto terlalu besar (maks 10 MB)",
     "NO_CONSENT": "AMT belum memberi persetujuan data biometrik",
     "NO_ENROLLED_FACE": "Belum ada wajah yang terdaftar",
-    "NO_CANDIDATES": "Truk ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (Face ID, tab Daftar)",
+    "NO_CANDIDATES": "Kendaraan ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (menu AMT, tab Daftar Wajah)",
     "NO_FACE_CAMERA": "Kamera wajah tidak ditemukan",
     "CAMERA_OFF": "Kamera wajah sedang dimatikan, nyalakan dulu",
     "CAMERA_NOT_SWITCHABLE": "Kamera ini tidak bisa dimatikan",
-    "CAMERA_NEEDS_HTTPS": "Kamera tidak bisa dibuka dari alamat ini. Hubungi teknisi.",
+    "CAMERA_NEEDS_HTTPS": "Kamera tidak bisa dibuka dari alamat ini. Hubungi Tim Perta.",
     "CAMERA_DENIED": "Izin kamera ditolak browser, izinkan kamera untuk situs ini",
     "CAMERA_NOT_FOUND": "Kamera tidak ditemukan di perangkat ini",
     "CAMERA_BUSY": "Kamera sedang dipakai aplikasi lain di perangkat ini",
@@ -770,18 +783,18 @@
     "CAPTURE_BUSY": "Kamera ini sedang mengambil wajah, tunggu sampai selesai",
     "CREW_NOT_FOUND": "AMT tidak ditemukan",
     "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT skid tank di transportir, AMT truk agen di agen)",
-    "TEMPLATE_KEY_MISMATCH": "Data wajah tidak bisa dibaca. Hubungi teknisi.",
+    "TEMPLATE_KEY_MISMATCH": "Data wajah tidak bisa dibaca. Hubungi Tim Perta.",
     "INVALID_INPUT": "Isian belum lengkap atau tidak valid",
     "UNSAFE_TEXT": "Teks berisi tanda yang tidak boleh dipakai, misalnya < > atau baris baru.",
     "NOT_SIGNED_IN": "Silakan masuk dulu",
-    "NOT_ALLOWED": "Peran Anda tidak boleh melakukan ini",
+    "NOT_ALLOWED": "Peran ini tidak boleh melakukannya",
     "WRONG_PIN": "Kode petugas atau PIN salah",
     "TOO_MANY_TRIES": "Terlalu banyak percobaan salah, tunggu 1 menit",
     "STAFF_NOT_FOUND": "Petugas tidak ditemukan",
     "STAFF_CODE_TAKEN": "Kode petugas sudah dipakai.",
     "STAFF_IS_YOU": "Anda tidak bisa menonaktifkan akun sendiri",
     "UNKNOWN_SOURCE": "Sumber kamera/video tidak dikenal",
-    "NO_ANPR_MODELS": "Pembaca plat belum siap. Hubungi teknisi.",
+    "NO_ANPR_MODELS": "Pembaca plat belum siap. Hubungi Tim Perta.",
     "NOT_A_VIDEO": "Sumber ini kamera langsung, tidak bisa dijeda",
     "BAD_PLATE": "Nomor plat tidak sesuai format plat Indonesia",
     "COMPANY_TYPE_MISMATCH": "Jenis tidak cocok dengan perusahaan (skid tank di transportir, truk agen di agen)",
@@ -790,15 +803,15 @@
     "EPC_TAKEN": "Tag RFID ini sudah dipakai kendaraan lain",
     "NO_VEHICLE_INSIDE": "Kendaraan yang tampil sudah berganti. Tunggu layar diperbarui, lalu pilih lagi.",
     "VISIT_NOT_OPEN": "Kunjungan ini sudah tidak terbuka. Tunggu layar diperbarui, lalu pilih lagi.",
-    "LANE_BUSY": "Jalur sedang dipakai truk lain. Tunggu sampai jalur kosong.",
+    "LANE_BUSY": "Jalur sedang dipakai kendaraan lain. Tunggu sampai jalur kosong.",
     "VEHICLE_NOT_FOUND": "Kendaraan tidak ditemukan",
     "NO_ACTIVE_TAG": "Kendaraan ini tidak punya tag RFID aktif",
     "TAG_CLOUD_OFFLINE": "Tidak tersambung ke BPT Auto. Tag belum didaftarkan, coba lagi saat online.",
     "TAG_CLOUD_TAKEN": "Di BPT Auto, tag ini sudah aktif di kendaraan lain. Tag belum didaftarkan.",
     "TAG_CLOUD_HAS_TAG": "Di BPT Auto, kendaraan ini sudah punya 2 tag aktif. Tandai dulu salah satunya hilang di halaman Data SPBE di BPT Auto, lalu coba lagi.",
     "TAG_LIMIT": "Kendaraan ini sudah punya 2 tag aktif. Tandai dulu salah satunya hilang, lalu pasang tag baru.",
-    "TAG_SIDE_TAKEN": "Sisi ini sudah punya tag aktif. Pilih sisi lain, atau tandai dulu tag di sisi ini hilang.",
-    "TAG_CLOUD_SIDE_TAKEN": "Di BPT Auto, sisi ini sudah punya tag aktif. Pilih sisi lain, atau tandai dulu tag itu hilang di halaman Data SPBE.",
+    "TAG_SIDE_TAKEN": "Kendaraan ini masih punya tag aktif lain. Hubungi Tim Perta supaya tag lama ditandai hilang dulu.",
+    "TAG_CLOUD_SIDE_TAKEN": "Di BPT Auto, kendaraan ini masih punya tag aktif lain. Tandai dulu tag itu hilang di halaman Data SPBE.",
     "TAG_CLOUD_NO_VEHICLE": "Kendaraan ini belum ada di BPT Auto. Tunggu data kendaraan tersinkron ke BPT Auto, lalu coba lagi.",
     "TAG_CLOUD_LIMIT": "Batas pendaftaran tag hari ini dari PC ini sudah tercapai. Coba lagi besok.",
     "BAD_VALIDITY": "Tanggal berlaku sampai harus sesudah tanggal berlaku dari",
@@ -815,8 +828,8 @@
     "DOCUMENT_TAKEN_CLOUD": "Nomor {type} {number} sudah terdaftar di {spbe_nama} (status {status, select, OPEN {Belum dipakai} IN_USE {Sedang dipakai} CONSUMED {Selesai} CANCELLED {Dibatalkan} other {tidak diketahui}}). Dokumen tidak dibuat.",
     "DOCUMENT_INCOMPLETE_CLOUD": "Nomor {type} {number} sudah ada di BPT Auto tapi datanya belum lengkap. Minta Admin SPBE atau MOR melengkapinya di sana (Dokumen SPA/LO, tombol Ubah), lalu tekan Simpan lagi.",
     "DOCUMENT_NOT_FOUND": "Dokumen tidak ditemukan",
-    "DOCUMENT_IN_USE": "Dokumen sedang dipakai truk {plate} (masuk {since}). Tunggu truknya keluar.",
-    "DOCUMENT_IN_USE_ANY": "Dokumen sedang dipakai truk di dalam SPBE. Tunggu truknya keluar.",
+    "DOCUMENT_IN_USE": "Dokumen sedang dipakai kendaraan {plate} (masuk {since}). Tunggu kendaraannya keluar.",
+    "DOCUMENT_IN_USE_ANY": "Dokumen sedang dipakai kendaraan di dalam SPBE. Tunggu kendaraannya keluar.",
     "DOCUMENT_CONSUMED": "Dokumen sudah selesai dipakai dan tidak bisa diubah",
     "DOCUMENT_CANCELLED": "Dokumen sudah dibatalkan",
     "DOCUMENT_CLOUD_CANCEL": "Dokumen dari Pertamina hanya bisa dibatalkan di BPT Auto.",
@@ -832,9 +845,9 @@
     "UNKNOWN_LANE": "Jalur gate tidak dikenal",
     "NOT_IN_HOLD": "Jalur tidak sedang menunggu keputusan",
     "NOT_MANUAL": "Mulai scan hanya untuk jalur mode Manual",
-    "SCAN_PORTAL_BUSY": "Jalur lain di palang ini masih dipakai truk. Tunggu truknya lewat, lalu tekan Mulai scan.",
-    "NOT_CHOOSING": "Jalur tidak sedang menunggu pilihan truk",
-    "NOT_A_CHOICE": "Truk ini tidak ada di daftar yang terbaca. Tunggu layar diperbarui, lalu pilih lagi.",
+    "SCAN_PORTAL_BUSY": "Jalur lain di palang ini masih dipakai kendaraan. Tunggu kendaraannya lewat, lalu tekan Mulai scan.",
+    "NOT_CHOOSING": "Jalur tidak sedang menunggu pilihan kendaraan",
+    "NOT_A_CHOICE": "Kendaraan ini tidak ada di daftar yang terbaca. Tunggu layar diperbarui, lalu pilih lagi.",
     "NOTHING_TO_ALLOW": "Kendaraan tidak dikenal tidak bisa diizinkan: baca tag atau ketik platnya, atau tolak",
     "NOT_AT_CHECKLIST": "Jalur tidak sedang di checklist",
     "NOTES_REQUIRED": "Ada cek yang tidak lolos: isi catatan sebelum palang dibuka",
@@ -871,7 +884,7 @@
     "ROLE_NOT_COPYABLE": "Izin Developer tidak bisa disalin. Pilih peran lain.",
     "ROLE_LOCKED": "Hak Developer tidak bisa diubah.",
     "FEATURE_LOCKED": "Fitur ini hanya untuk Developer dan tidak bisa diberikan ke peran lain.",
-    "ROLE_NOT_ALLOWED": "Peran ini punya hak lebih besar dari Anda. Pilih peran lain.",
+    "ROLE_NOT_ALLOWED": "Peran ini punya hak lebih besar dari akun yang masuk. Pilih peran lain.",
     "ACTOR_NOT_ALLOWED": "Kode ini tidak berhak melakukan ini. Yang boleh: {roles}. Hubungi {roles}.",
     "DEVELOPER_ONLY": "Hanya Developer yang boleh mengganti PIN, menonaktifkan, atau mengganti peran akun lain.",
     "LAST_DEVELOPER": "Minimal harus ada satu Developer aktif.",
@@ -924,7 +937,7 @@
   },
   "registerFlow": {
     "title": "Daftar Baru",
-    "subtitle": "Agen, truk dengan tag RFID, AMT dengan Face ID, lalu SPA/LO, dalam satu alur",
+    "subtitle": "Agen, kendaraan dengan tag RFID, AMT dengan Face ID, lalu SPA/LO, dalam satu proses",
     "steps": {
       "company": "Agen (PT)",
       "vehicle": "Kendaraan",
@@ -934,7 +947,7 @@
     },
     "hints": {
       "company": "Cari PT-nya. Belum ada? Tekan Tambah PT.",
-      "vehicle": "Pilih truk PT ini atau tambah baru, lalu tempelkan tag RFID-nya ke reader.",
+      "vehicle": "Pilih kendaraan PT ini atau tambah baru, lalu daftarkan tag RFID-nya.",
       "driver": "Pilih AMT PT ini atau tambah baru dengan Face ID.",
       "document": "Boleh dilewati kalau SPA/LO sudah datang dari BPT Auto.",
       "summary": "Data sudah tersimpan dan akan naik ke BPT Auto."
@@ -945,13 +958,14 @@
     "pick": "Pilih",
     "picked": "Dipilih",
     "addCompany": "Tambah PT",
-    "addVehicle": "Tambah truk",
+    "addVehicle": "Tambah kendaraan",
     "addDriver": "Tambah AMT",
     "addDocument": "Tambah SPA/LO",
     "tagSet": "Tag RFID terpasang",
     "tagMissing": "Belum ada tag RFID",
-    "tagTap": "Tempel tag RFID",
-    "tagChange": "Ganti tag RFID",
+    "tagTap": "Daftarkan tag RFID",
+    "tagSecond": "Tambah tag RFID kedua",
+    "tagFull": "Kendaraan ini sudah punya 2 tag aktif. Mau ganti? Hubungi Tim Perta supaya tag lama ditandai hilang dulu.",
     "driverName": "Nama AMT",
     "sameName": "Sudah ada AMT bernama {name} ({code}) di PT ini. Pilih dari daftar kalau orangnya sama.",
     "faceFirst": "Ambil wajah dulu (dengan persetujuan AMT), baru simpan.",
@@ -963,10 +977,18 @@
     "docMade": "{type} {number} dibuat",
     "docSkipped": "Dilewati",
     "docOff": "Cek dokumen mati atau peran ini tidak boleh membuat SPA/LO, jadi langkah ini dilewati.",
+    "docNotNeeded": "Truk BPT masuk tanpa dokumen, jadi langkah ini dilewati.",
     "back": "Kembali",
     "next": "Lanjut",
     "skip": "Lewati",
-    "again": "Daftar lagi"
+    "again": "Daftar lagi",
+    "short": {
+      "company": "Agen",
+      "vehicle": "Kendaraan",
+      "driver": "AMT",
+      "document": "Dokumen",
+      "summary": "Ringkasan"
+    }
   },
   "register": {
     "title": "Daftar Face ID AMT",
@@ -992,10 +1014,10 @@
     "crewStepHint": "Ambil wajah dulu, lalu isi data AMT di sini.",
     "namePlaceholder": "Nama AMT",
     "name": "Nama",
-    "role": "Peran",
+    "role": "Jenis kendaraan yang dibawa",
     "company": "Perusahaan",
-    "roleAmt": "AMT (skid tank)",
-    "roleDriver": "AMT (truk agen)",
+    "roleAmt": "Skid Tank",
+    "roleDriver": "Truk Agen",
     "saving": "Menyimpan…",
     "save": "Simpan AMT",
     "listTitle": "AMT terdaftar",
@@ -1107,9 +1129,10 @@
     "subtitle": "Plat nomor dan tag RFID",
     "tabs": {
       "list": "Kendaraan",
-      "tag": "Tag RFID"
+      "pasang": "Pasang Tag",
+      "tag": "Cek Tag"
     },
-    "savedNoTag": "{plate} terdaftar. Pasang tag RFID-nya lewat menu baris, Pasang tag.",
+    "savedNoTag": "{plate} terdaftar. Pasang tag RFID-nya di tab Pasang Tag.",
     "savedTagNext": "{plate} terdaftar. Pasang tag RFID-nya sekarang, atau pilih Nanti saja.",
     "tagLater": "Nanti saja",
     "addTitle": "Tambah kendaraan",
@@ -1118,7 +1141,7 @@
     "plate": "Nomor plat",
     "type": "Jenis kendaraan",
     "company": "Perusahaan",
-    "epcPlaceholder": "Kode tag RFID (EPC), mis. E28011700000020A1B2C3D01",
+    "epcPlaceholder": "Kode tag, terisi setelah tekan Pakai",
     "epc": "Kode tag RFID",
     "saving": "Menyimpan…",
     "save": "Simpan kendaraan",
@@ -1133,11 +1156,11 @@
     "remove": "Hapus",
     "tagTitleAdd": "Pasang tag RFID kedua {plate}",
     "tagTitleSet": "Pasang tag RFID {plate}",
-    "tagHint": "Tempel tag di depan reader meja lalu pilih Pakai, atau scan dengan reader USB ke kolom kode.",
-    "tagReads": "Tag di depan reader",
+    "tagHint": "1. Dekatkan tag ke reader di gate masuk (IN) atau gate keluar (OUT), sama saja. 2. Kode tag muncul di bawah, tekan Pakai. 3. Tekan Simpan tag.",
+    "tagReads": "Tag yang terbaca sekarang",
     "useTag": "Pakai",
     "tagPicked": "Dipakai",
-    "tagSecond": "Tag pertama tetap aktif: gate mengenali truk dari salah satu tag. Maksimal 2 tag aktif.",
+    "tagSecond": "Tag pertama tetap aktif: gate mengenali kendaraan dari salah satu tag. Maksimal 2 tag aktif.",
     "saveTag": "Simpan tag",
     "tagSaved": "Tag RFID {plate} disimpan",
     "confirmRemove": "Hapus kendaraan {plate}?",
@@ -1171,6 +1194,14 @@
       "kir": "KIR",
       "capacity": "Kapasitas",
       "status": "Status"
+    },
+    "tagWait": "Belum ada tag yang terbaca. Dekatkan tag ke reader IN atau OUT.",
+    "tagOwned": "Sudah dipakai {plate}",
+    "filter": {
+      "label": "Tampilkan kendaraan",
+      "all": "Semua",
+      "tagged": "Sudah ada RFID",
+      "untagged": "Belum ada RFID"
     }
   },
   "documents": {
@@ -1178,15 +1209,8 @@
     "subtitle": "SPA, LO, dan dokumen lain yang dicek di gate",
     "saved": "{type} {number} tersimpan",
     "addTitle": "Tambah dokumen",
-    "addHint": "SPA milik satu skid tank (penerimaan). LO milik agen dan berlaku untuk semua truknya (penyaluran). Tanggal dalam WIB.",
+    "addHint": "LO (Truk Agen) milik agen dan berlaku untuk semua truknya. LO dan SPA (Skid Tank) untuk satu skid tank. Tanggal dalam WIB.",
     "type": "Jenis dokumen",
-    "typeLabel": {
-      "SPA": "SPA (skid tank)",
-      "LO": "LO (agen)",
-      "DO": "DO",
-      "SPP": "SPP",
-      "BPPK": "BPPK"
-    },
     "number": "Nomor dokumen",
     "skidTank": "Skid tank",
     "noSkidTank": "Belum ada skid tank terdaftar.",
@@ -1195,7 +1219,7 @@
     "vehicle": "Kendaraan",
     "allVehicles": "Semua kendaraan perusahaan ini",
     "product": "Produk",
-    "qtyPlaceholder": "Jumlah ({unit}), kosongkan bila tanpa jumlah",
+    "qtyPlaceholder": "Jumlah {unit} (opsional)",
     "qtyLabel": "Jumlah dalam {unit}",
     "validFrom": "Berlaku dari",
     "validTo": "Berlaku sampai",
@@ -1204,7 +1228,7 @@
     "listTitle": "Daftar dokumen",
     "count": "{count} dokumen",
     "empty": "Belum ada dokumen.",
-    "allTrucks": "Semua truk",
+    "allTrucks": "Semua Truk Agen",
     "amountLine": "{amount} {product}",
     "amountLineNone": "{amount} · {product}",
     "state": {
@@ -1283,7 +1307,16 @@
     "remove": "Hapus",
     "confirmRemove": "Hapus {type} {number}?",
     "removeHint": "Dokumen hilang dari daftar dan gate, juga di BPT Auto. Tidak bisa dikembalikan dari tablet.",
-    "removed": "{type} {number} dihapus"
+    "removed": "{type} {number} dihapus",
+    "filterLabel": "Tampilkan dokumen",
+    "filterAll": "Semua",
+    "kind": {
+      "LO": "LO (Truk Agen)",
+      "LO_SKID": "LO (Skid Tank)",
+      "SPA": "SPA (Skid Tank)"
+    },
+    "noteLabel": "Catatan (opsional)",
+    "notePlaceholder": "Misalnya: SPA kertas dari transportir, belum ada di BPT Auto"
   },
   "logbook": {
     "title": "Riwayat Kendaraan",
@@ -1373,9 +1406,9 @@
     "stepWithReason": "{state}: {reason}",
     "barrierOpen": "Palang dibuka",
     "barrierClose": "Palang ditutup",
-    "tailgate": "Kemungkinan {plate} ikut lewat di belakang truk ini",
+    "tailgate": "Kemungkinan {plate} ikut lewat di belakang kendaraan ini",
     "allowed": "Diizinkan gate keeper ({hold}): {reason}",
-    "picked": "Truk {plate} dipilih {by} dari beberapa tag yang terbaca",
+    "picked": "Kendaraan {plate} dipilih {by} dari beberapa tag yang terbaca",
     "rejected": "Ditolak gate keeper ({hold}): {reason}",
     "col": {
       "time": "Jam",
@@ -1477,7 +1510,7 @@
     "docSkip": "Lanjut tanpa dokumen",
     "docPick": "Pakai",
     "docPickHint": "Pilih nomor di bawah, atau ketik untuk mencari.",
-    "docOptional": "Nomor SPA/LO boleh dikosongkan bila truk tidak membawa dokumen.",
+    "docOptional": "Nomor SPA/LO boleh dikosongkan bila kendaraan tidak membawa dokumen.",
     "manualMake": "Buat dokumen manual",
     "manualTitle": "Dokumen manual",
     "manualOffline": "Disimpan. Belum dicek di BPT Auto: internet tidak tersambung.",
@@ -1502,18 +1535,18 @@
     "idMissing": "Tidak terbaca",
     "reset": "Reset",
     "done": "Selesai",
-    "resetTitle": "Reset jalur {lane}?",
+    "resetTitle": "Reset gate ini?",
     "resetMessage": "Kendaraan yang sedang diproses dibatalkan dan jalur kosong lagi. Pakai kalau gate terpicu tidak sengaja.",
-    "stillInside": "Tag terbaca, tapi {plate} tercatat masih di dalam sejak {since} WIB, jadi tidak diproses. Kalau truk ini sudah keluar tanpa lewat gate keluar, batalkan kunjungan lamanya.",
-    "portalBusyOut": "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat.",
-    "portalBusyIn": "Jalur keluar masih dipakai, tunggu truk keluar selesai lewat.",
-    "tailgate": "Kemungkinan {plate} ikut lewat di belakang truk tadi. Cek truknya: kalau memang ikut lewat, catat manual.",
-    "unknownTag": "Tag tidak terdaftar terbaca ({epc}), diabaikan. Kalau ini tag truk kita, daftarkan dulu di Daftar RFID.",
-    "pickHint": "Cocokkan plat di badan truk, lalu pilih. Yang pertama = tag paling kuat.",
+    "stillInside": "Tag terbaca, tapi {plate} tercatat masih di dalam sejak {since} WIB, jadi tidak diproses. Kalau kendaraan ini sudah keluar tanpa lewat gate keluar, batalkan kunjungan lamanya.",
+    "portalBusyOut": "Jalur masuk masih dipakai, tunggu kendaraan masuk selesai lewat.",
+    "portalBusyIn": "Jalur keluar masih dipakai, tunggu kendaraan keluar selesai lewat.",
+    "tailgate": "Kemungkinan {plate} ikut lewat di belakang kendaraan tadi. Cek kendaraannya: kalau memang ikut lewat, catat manual.",
+    "unknownTag": "Tag tidak terdaftar terbaca ({epc}), diabaikan. Kalau ini tag kendaraan kita, daftarkan dulu di Kendaraan, tab Pasang Tag.",
+    "pickHint": "Cocokkan plat di bodi kendaraan, lalu pilih. Yang pertama = tag paling kuat.",
     "pickChoice": "{plate} (sinyal {strength}%)",
-    "pickTitle": "Truk {plate} yang ada di gate?",
-    "pickMessage": "Pastikan plat di badan truk sama. Pilihan ini dicatat atas nama Anda.",
-    "pickConfirm": "Ya, truk ini",
+    "pickTitle": "Kendaraan {plate} yang ada di gate?",
+    "pickMessage": "Pastikan plat di bodi kendaraan sama. Pilihan ini dicatat atas nama Gate Keeper yang masuk.",
+    "pickConfirm": "Ya, kendaraan ini",
     "cancelVisit": "Batalkan kunjungan",
     "cancelVisitTitle": "Batalkan kunjungan {plate}?",
     "cancelVisitMessage": "Kunjungan lama ditutup sebagai Dibatalkan dan alasannya dicatat di Riwayat Kendaraan. Dokumennya tetap terpakai: masuk lagi perlu SPA/LO baru.",
@@ -1563,10 +1596,12 @@
       "label": "Mode gate",
       "AUTO": "Otomatis",
       "MANUAL": "Manual",
-      "banner": "Mode Manual: tag RFID dan sensor loop diabaikan. Tekan Mulai scan saat truk sudah di gate.",
+      "banner": "Mode Manual: tag RFID dan sensor loop diabaikan. Tekan Mulai scan saat kendaraan sudah di gate.",
       "start": "Mulai scan",
       "scanning": "Scan aktif, {s} dtk",
-      "cancel": "Batal"
+      "cancel": "Batal",
+      "AUTOhint": "Kendaraan langsung diperiksa begitu tag RFID-nya terbaca. Contoh: kendaraan berhenti di gate, layar jalan sendiri.",
+      "MANUALhint": "Tag RFID diabaikan sampai Gate Keeper menekan Mulai scan. Contoh: ada kendaraan parkir di dekat gate yang tidak mau masuk."
     },
     "barrierOpen": "Palang terbuka",
     "barrierClosed": "Palang tertutup",
@@ -1642,7 +1677,8 @@
     "outOnlySubtitle": "Jalur {lane} · tes gate keluar tanpa gate masuk",
     "startOut": "Mulai gate keluar",
     "stale": "Koneksi ke PC terputus, layar mungkin sudah lama. Tunggu sampai tersambung lagi, lalu coba lagi.",
-    "startOutHint": "Tekan saat truk sudah di antena keluar. Truk tanpa catatan masuk tertahan \"Tidak ada catatan kendaraan ini masuk\": Izinkan dengan alasan untuk membuka palang. Selama dipakai, gate masuk menunggu."
+    "startOutHint": "Tekan saat truk sudah di antena keluar. Truk tanpa catatan masuk tertahan \"Tidak ada catatan kendaraan ini masuk\": Izinkan dengan alasan untuk membuka palang. Selama dipakai, gate masuk menunggu.",
+    "registerVehicle": "Daftarkan kendaraan"
   },
   "gateVoice": {
     "unlock": "Aktifkan suara"
@@ -1656,7 +1692,8 @@
     "pages": "Halaman tabel",
     "prev": "Halaman sebelumnya",
     "next": "Halaman berikutnya",
-    "noMatch": "Tidak ada yang cocok dengan “{query}”."
+    "noMatch": "Tidak ada yang cocok dengan “{query}”.",
+    "noneHere": "Tidak ada data untuk pilihan ini."
   },
   "calendar": {
     "pick": "Pilih tanggal",
@@ -1842,19 +1879,16 @@
     }
   },
   "rfidRegister": {
-    "title": "Daftar RFID",
-    "subtitle": "Pilih kendaraan, lalu dekatkan tag ke reader mana saja: IN, OUT, atau meja",
-    "vehicleTitle": "1. Pilih kendaraan dan sisi",
+    "vehicleTitle": "1. Pilih kendaraan",
     "vehicleHint": "Hanya kendaraan dengan kurang dari 2 tag aktif (tag kedua boleh). Kendaraan yang sudah punya 2: tandai dulu salah satunya hilang.",
-    "sideHint": "Tag ditempel di sisi mana? Dilihat dari truknya sendiri: sisi sopir atau sisi kenek. Hanya sisi yang masih kosong yang bisa dipilih.",
     "pick": "Pilih kendaraan",
     "noVehicles": "Semua kendaraan sudah punya 2 tag aktif.",
-    "goVehicles": "Lihat halaman Kendaraan",
+    "goVehicles": "Lihat daftar kendaraan",
     "readersTitle": "2. Dekatkan tag ke reader",
     "noReader": "Belum ada reader aktif. Developer menambahkannya di menu Perangkat, Reader RFID.",
     "desk": "meja",
-    "pickFirst": "Pilih kendaraan dan sisinya dulu. Setelah itu semua reader siap mendeteksi tag.",
-    "waiting": "Semua reader siap. Dekatkan tag {side} untuk {plate} ke reader IN, OUT, atau meja. Sebaiknya saat jalur kosong.",
+    "pickFirst": "Pilih kendaraannya dulu. Setelah itu dekatkan tag ke reader IN atau OUT.",
+    "waiting": "Siap. Dekatkan tag untuk {plate} ke reader di gate masuk (IN) atau gate keluar (OUT), sama saja. Sebaiknya saat jalur kosong.",
     "asking": "Tag terdeteksi. Cek konfirmasinya.",
     "taken": "Tag {epc} terbaca di {where}, tapi sudah dipakai {plate}. Pakai tag lain.",
     "many": "Terbaca {count} tag baru sekaligus. Jauhkan tag lain, sisakan satu tag di dekat reader.",
@@ -1862,18 +1896,14 @@
     "whereLane": "{reader} jalur {lane}",
     "whereDesk": "{reader} (meja)",
     "confirmTitle": "Pasang tag ke {plate}?",
-    "confirmMessage": "Tag {epc} terbaca di {where}. Pastikan tag ini yang ditempel di {side} kendaraan {plate}.",
+    "confirmMessage": "Tag {epc} terbaca di {where}. Pastikan tag ini yang ditempel di kendaraan {plate}.",
     "confirmYes": "Ya, pasang",
-    "saved": "Tag {epc} terpasang di {side} {plate}",
+    "saved": "Tag {epc} terpasang di {plate}",
     "seenTitle": "Tag terbaca",
     "seenEmpty": "Belum ada tag yang terbaca saat ini.",
     "seenUnknown": "Belum terdaftar"
   },
   "tagSide": {
-    "SOPIR": "Sisi Sopir",
-    "KENEK": "Sisi Kenek",
-    "none": "Sisi belum diisi",
-    "pick": "Pilih sisi",
     "active": "Tag aktif"
   },
   "rfidReads": {
@@ -2210,14 +2240,14 @@
       "logbook": "Catatan semua kendaraan yang pernah lewat, lengkap dengan jam dan fotonya.",
       "tank": "Gambar isi truk tangki (skid tank) menurut jumlah liternya.",
       "truck": "Gambar muatan truk agen menurut jumlah tabungnya.",
-      "faceId": "Daftarkan wajah AMT, atau coba kamera wajah.",
+      "faceId": "Daftarkan wajah AMT supaya dikenali saat Face ID di gate. Di tab <b>Uji Wajah</b>, cek apakah wajah yang sudah terdaftar dikenali dengan benar.",
       "plate": "Coba kamera plat: apakah plat nomor terbaca dengan benar.",
       "register": "Daftarkan agen, kendaraan, tag RFID, dan AMT baru sekaligus, dalam satu proses.",
       "companies": "Daftar perusahaan: agen dan transportir.",
-      "vehicles": "Daftar truk, plat nomornya, dan tag RFID yang terpasang.",
-      "rfid": "Pasang tag RFID baru ke truk yang sudah terdaftar.",
+      "vehicles": "Daftar kendaraan (skid tank dan truk agen) dan plat nomornya. Tag RFID baru dipasang di sini, tab <b>Pasang Tag</b>.",
       "documents": "Daftar SPA dan LO, yaitu dokumen yang dibawa kendaraan.",
-      "staff": "Daftar petugas yang boleh masuk ke aplikasi ini. Petugas baru juga dibuat di sini, tombol <b>Tambah petugas</b>."
+      "staff": "Daftar petugas yang boleh masuk ke aplikasi ini. Petugas baru juga dibuat di sini, tombol <b>Tambah petugas</b>.",
+      "learn": "Lupa caranya? Buka menu ini kapan saja untuk mengulang tutorial."
     },
     "steps": {
       "tour": {
@@ -2236,10 +2266,6 @@
         "pull": {
           "title": "Tarik data",
           "body": "Data kendaraan atau dokumen yang baru dibuat belum muncul? Tekan <b>{pull}</b> untuk mengambil data terbaru."
-        },
-        "learn": {
-          "title": "Panduan",
-          "body": "Lupa caranya? Buka menu ini kapan saja untuk mengulang tutorial."
         },
         "closeMenu": {
           "title": "Tutup menu",
@@ -2361,11 +2387,11 @@
         },
         "stranger": {
           "title": "Contoh 3: kendaraan tidak dikenal",
-          "body": "Kendaraan ini belum terdaftar, jadi tombol {allow} <b>memang tidak ada</b>."
+          "body": "Kendaraan ini belum terdaftar, jadi tombol {allow} <b>memang tidak ada</b>. Kalau memang boleh masuk, daftarkan dulu lewat tombol <b>{register}</b>."
         },
         "reject": {
           "title": "Tolak kendaraannya",
-          "body": "Tekan <b>{reject}</b>. Kendaraan ini harus didaftarkan dulu sebelum boleh masuk."
+          "body": "Di contoh ini kita tolak. Tekan <b>{reject}</b>."
         },
         "rejectReason": {
           "title": "Tulis alasannya",
@@ -2417,13 +2443,9 @@
           "title": "Simpan kendaraan",
           "body": "Tekan <b>{save}</b>. Sesudah ini langsung memasang tag RFID."
         },
-        "side": {
-          "title": "Pilih sisi tag",
-          "body": "Tag ditempel di sisi mana? Tekan <b>{pick}</b>, lalu pilih <b>{driver}</b> atau <b>{helper}</b>."
-        },
         "tag": {
           "title": "Dekatkan tag ke reader",
-          "body": "Dekatkan tag baru ke <b>reader RFID</b>. Kodenya muncul di sini. Tekan <b>{use}</b>."
+          "body": "Dekatkan tag baru ke reader di <b>gate masuk atau gate keluar</b>, sama saja. Kodenya muncul di sini. Tekan <b>{use}</b>."
         },
         "saveTag": {
           "title": "Simpan tag",
@@ -2488,5 +2510,13 @@
       }
     },
     "heading": "Tutorial SPBE Gate"
+  },
+  "gateTestPage": {
+    "title": "Uji Gate",
+    "tabs": {
+      "demo": "Gate demo",
+      "out": "Gate Keluar Saja"
+    },
+    "realLane": "Alat gate sudah terpasang: tag atau plat simulasi di sini masuk ke jalur asli, palang sungguhan bisa bergerak."
   }
 }

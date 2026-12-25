@@ -35,4 +35,25 @@ test("the status row lights the plate cameras and RFID readers and names the one
   await expect(cloud).toContainText(TEXT.shell.unsent.replace("{count}", "12"));
   // the header keeps only one red dot, named for screen readers
   await expect(page.getByRole("img", { name: TEXT.shell.someDown })).toBeVisible();
+  await expect(row.getByText(TEXT.shell.allUp)).toHaveCount(0);
+
+  // all up: one line, which lists them when pressed
+  await page.route("**/api/v1/health", (route) =>
+    route.fulfill({
+      json: {
+        status: "ok",
+        db: true,
+        cameras: {},
+        anpr: { "ANPR-001": true },
+        rfid: { "RFID-001": true },
+        outbox: { pending: 0, oldest_age_s: null },
+      },
+    }),
+  );
+  await page.reload();
+  const all = row.locator("button", { hasText: TEXT.shell.allUp });
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await expect(plate).toHaveCount(0);
+  await all.dispatchEvent("click"); // on a tablet or phone it sits in the closed drawer
+  await expect(plate).toHaveClass(/\bok\b/);
 });

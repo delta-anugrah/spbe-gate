@@ -7,11 +7,14 @@ import { API } from "@/lib/call";
 import { arrival } from "@/lib/learn/arrival";
 
 const LOOK_MS = 2000;
+const UNAUTHORIZED = 401;
+const FORBIDDEN = 403;
 
 /** The real lanes, read straight from the edge: lib/call.ts answers the practice's own while this page is open. */
 async function realLanes(): Promise<{ lane: string; state: LaneState }[] | null> {
   const lanes = await fetch(`${API}/lanes`);
-  if (!lanes.ok) return null;
+  if (lanes.status === UNAUTHORIZED || lanes.status === FORBIDDEN) return null;
+  if (!lanes.ok) return []; // a 502 while the edge restarts: look again
   const all = ((await lanes.json()) as LaneInfo[]).map(async ({ id }) => {
     const res = await fetch(`${API}/lanes/${encodeURIComponent(id)}`);
     return res.ok ? ((await res.json()) as Lane) : null;

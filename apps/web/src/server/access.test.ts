@@ -195,13 +195,11 @@ describe("who may do what", () => {
     expect(allowed("SITE_SUPERVISOR", greedy, "GET", "/api/pc/status")).toBe(false);
   });
 
-  it("keeps Gate Keluar Saja (lane OUT started by hand) for a Developer", () => {
+  it("keeps Uji Gate (the demo gate, lane OUT started by hand) for a Developer", () => {
     const greedy: Grants = { ...GATE_KEEPER, "gate-keluar-saja": "EDIT" };
-    expect(allowed("GATE_KEEPER", greedy, "GET", "/developer/gate-keluar-saja")).toBe(false);
-    expect(allowed("SITE_SUPERVISOR", SUPERVISOR, "GET", "/developer/gate-keluar-saja")).toBe(
-      false,
-    );
-    expect(allowed("DEVELOPER", {}, "GET", "/developer/gate-keluar-saja")).toBe(true);
+    expect(allowed("GATE_KEEPER", greedy, "GET", "/developer/uji-gate")).toBe(false);
+    expect(allowed("SITE_SUPERVISOR", SUPERVISOR, "GET", "/developer/uji-gate")).toBe(false);
+    expect(allowed("DEVELOPER", {}, "GET", "/developer/uji-gate")).toBe(true);
     // with live_gate off its lanes stay open to a Developer: this page, not gate-langsung, covers them
     expect(allowed("DEVELOPER", { gate: "EDIT" }, "POST", "/api/lanes/OUT-1/arrive")).toBe(true);
   });

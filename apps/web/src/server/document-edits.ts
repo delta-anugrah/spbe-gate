@@ -26,7 +26,13 @@ import { theSite } from "./site";
 
 type Change = { field: string; lama: string; baru: string };
 type Next = { qty: number; valid_from: string; valid_to: string };
-type Owned = { companyId: string; vehicleId: string | null; company: string; plate: string | null };
+type Owned = {
+  companyId: string;
+  vehicleId: string | null;
+  skidTank: boolean;
+  company: string;
+  plate: string | null;
+};
 
 const VEHICLE = "SELECT id, type, company_id FROM vehicles WHERE id = $1";
 const UPDATE = `UPDATE documents SET company_id = $2, vehicle_id = $3, qty = $4, valid_from = $5,
@@ -81,6 +87,7 @@ async function ownedAfter(
   const [row] = (await tx.query<Row>(names, [owner.companyId, owner.vehicleId])).rows;
   return {
     ...owner,
+    skidTank: vehicle?.type === "SKID_TANK",
     company: `${row?.name ?? "-"} (${row?.code ?? "-"})`,
     plate: row?.plate ?? null,
   };
@@ -120,8 +127,8 @@ export async function editDocument(
       valid_to: input.valid_to ?? doc.valid_to,
     };
     const tz = (await theSite(tx)).timezone;
-    checkTerms({ type: doc.type, product: doc.product, ...next }, tz);
     const owned = await ownedAfter(tx, doc, input, hand);
+    checkTerms({ type: doc.type, product: doc.product, ...next }, tz, owned.skidTank);
     const changes = changesOf(doc, owned, next, tz);
     const row = [id, owned.companyId, owned.vehicleId, next.qty, next.valid_from, next.valid_to];
     const editId = newId(); // goes up as edit_id: the cloud names its history row by it

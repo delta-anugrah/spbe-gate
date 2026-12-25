@@ -9,7 +9,7 @@ import { companyIn, createCompany, deleteCompany, renameCompany } from "./compan
 import { licenseIn, setLicense } from "./crews";
 import { db } from "./db";
 import { cancelDocument } from "./document-edits";
-import { createDocument, documentIn, TABLET_REASON } from "./documents";
+import { createDocument, documentIn, NO_NOTE } from "./documents";
 import { parse } from "./http";
 import { newCrew, newStaff, nowIso, passIn, refusal, testPlates, unique } from "./testing";
 import { createVehicle, deleteVehicle, setDetails } from "./vehicles";
@@ -150,9 +150,7 @@ describe("one outbox row per web write", () => {
     }
   });
 
-  it("documents: with tablet_register on, a blank reason is stored as the tablet's text", async () => {
-    const on =
-      "INSERT INTO gate_settings (key, enabled) VALUES ('tablet_register', true) ON CONFLICT (key) DO UPDATE SET enabled = true";
+  it("documents: a blank note is stored as the tablet's own text", async () => {
     const vehicle = await createVehicle(
       db(),
       { plate: `T ${unique()}`, type: "SKID_TANK", company_code: "TRP-001" },
@@ -160,13 +158,7 @@ describe("one outbox row per web write", () => {
     );
     const body = { ...doc(`SPA-${unique()}`), vehicle_plate: vehicle.plate, reason: "" };
     const hand = { staff: by, plates: testPlates, check: offline };
-    expect(await refusal(createDocument(db(), body, hand))).toEqual([400, "REASON_REQUIRED"]);
-    await db().query(on);
-    try {
-      expect((await createDocument(db(), body, hand)).reason).toBe(TABLET_REASON);
-    } finally {
-      await db().query("DELETE FROM gate_settings WHERE key = 'tablet_register'");
-    }
+    expect((await createDocument(db(), body, hand)).reason).toBe(NO_NOTE);
   });
 });
 

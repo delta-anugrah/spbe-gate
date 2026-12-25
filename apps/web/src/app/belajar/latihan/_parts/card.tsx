@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import type { Mission, Step } from "@/lib/learn/step";
 
 /** What the card shows: a step, a part of the screen that never came, or the end. */
@@ -45,9 +46,11 @@ function StepActions({ step, met, onNext, onSample }: { step: Step } & CardProps
   if (sample !== undefined && !met)
     return (
       <button type="button" onClick={() => onSample(t(`samples.${sample}`))}>
+        <ButtonIcon name="edit" />
         {t("sample")}
       </button>
     );
+  const waiting = step.act === "wait" && !met;
   return (
     <button
       type="button"
@@ -55,7 +58,9 @@ function StepActions({ step, met, onNext, onSample }: { step: Step } & CardProps
       disabled={step.act !== undefined && !met}
       onClick={onNext}
     >
-      {step.act === "wait" && !met ? t("waiting") : t("next")}
+      {waiting && <ButtonIcon name="clock" />}
+      {waiting ? t("waiting") : t("next")}
+      {!waiting && <ButtonIcon name="next" />}
     </button>
   );
 }
@@ -75,6 +80,7 @@ function StepCard(props: CardProps & { at: number }) {
       <StepText mission={mission} step={step} />
       <div className="tour-acts">
         <button type="button" className="tour-leave" onClick={onLeave}>
+          <ButtonIcon name="close" />
           {t("leave")}
         </button>
         <StepActions {...props} step={step} />
@@ -92,11 +98,13 @@ function EndCard({ mission, following, onLeave, onOpen }: CardProps) {
       <p>{t.rich(`missions.${mission.id}.done`, bold)}</p>
       <div className="tour-acts">
         <button type="button" className={following ? undefined : "primary"} onClick={onLeave}>
+          <ButtonIcon name="back" />
           {t("toList")}
         </button>
         {following && (
           <button type="button" className="primary" onClick={() => onOpen(following)}>
             {t("following", { title: t(`missions.${following.id}.title`) })}
+            <ButtonIcon name="next" />
           </button>
         )}
       </div>
@@ -112,9 +120,11 @@ function LostCard({ mission, onLeave, onOpen }: CardProps) {
       <p>{t("lostBody")}</p>
       <div className="tour-acts">
         <button type="button" onClick={onLeave}>
+          <ButtonIcon name="back" />
           {t("toList")}
         </button>
         <button type="button" className="primary" onClick={() => onOpen(mission)}>
+          <ButtonIcon name="refresh" />
           {t("again")}
         </button>
       </div>

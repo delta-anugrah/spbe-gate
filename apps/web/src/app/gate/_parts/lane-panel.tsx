@@ -223,17 +223,22 @@ function LaneHead({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
   const t = useTranslations("gate");
   const open = lane.barrier === "open";
   return (
-    <div className="panel-head">
-      <h2>{t("atGate")}</h2>
-      <span className="row-tools">
-        <ModeSwitch lane={lane} laneId={laneId} run={run} />
+    <>
+      <div className="panel-head">
+        <h2>{t("atGate")}</h2>
         <span className={`tag ${open ? "ok" : "warn"}`}>
           {open ? t("barrierOpen") : t("barrierClosed")}
         </span>
+      </div>
+      <div className="row-tools lane-tools">
+        <ModeSwitch lane={lane} laneId={laneId} run={run} />
         <DoneButton lane={lane} laneId={laneId} run={run} />
         {lane.state !== "IDLE" && <ResetButton laneId={laneId} run={run} />}
-      </span>
-    </div>
+      </div>
+      {lane.state === "IDLE" && (
+        <p className="hint">{t(lane.mode === "MANUAL" ? "mode.MANUALhint" : "mode.AUTOhint")}</p>
+      )}
+    </>
   );
 }
 

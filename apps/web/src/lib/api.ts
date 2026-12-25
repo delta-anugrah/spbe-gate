@@ -108,7 +108,7 @@ export type FaceCamera = { lane: string; on: boolean; tablet: boolean; facing?: 
 
 export type FaceDraft = { token: string; templates: number }; // a face taken before its crew is saved
 
-export type VehicleType = "SKID_TANK" | "AGENT_TRUCK";
+export type VehicleType = "SKID_TANK" | "AGENT_TRUCK" | "OWNER"; // OWNER: Truk BPT, the site's own (RFID and plate only at the gate)
 
 export type Vehicle = {
   id: string;

@@ -170,10 +170,13 @@ export function useHealth(): [Health | null | undefined, () => Promise<void>] {
   return [health ?? lastHealth, refresh];
 }
 
-/** Every device's light, in the menu above the pages, each with when it was last up. */
+/** Every device's light, in the menu above the pages, each with when it was last up; one line while all work, a tap lists them. */
 export function DeviceStatuses({ health }: { health: Health | null | undefined }) {
   const t = useTranslations("shell");
   const since = useAgo(health?.checked_at);
+  const all = lights(health);
+  const allOk = all.every((l) => l.ok);
+  const [listed, setListed] = useState(false);
   const state = (l: Light) => {
     if (l.simulated) return t("simulated");
     if (l.inactive) return t("noSite");
@@ -183,16 +186,28 @@ export function DeviceStatuses({ health }: { health: Health | null | undefined }
   };
   return (
     <span className="statuses">
-      {lights(health).map((l) => (
-        <Status
-          key={l.key}
-          light={l}
-          state={state(l)}
-          label={t(l.key)}
-          since={since(l.last)}
-          checkedAt={health?.checked_at}
-        />
-      ))}
+      {allOk && (
+        <button
+          type="button"
+          className="status ok"
+          aria-expanded={listed}
+          onClick={() => setListed(!listed)}
+        >
+          <i className="dot" aria-hidden="true" />
+          <span className="status-name">{t("allUp")}</span>
+        </button>
+      )}
+      {(!allOk || listed) &&
+        all.map((l) => (
+          <Status
+            key={l.key}
+            light={l}
+            state={state(l)}
+            label={t(l.key)}
+            since={since(l.last)}
+            checkedAt={health?.checked_at}
+          />
+        ))}
     </span>
   );
 }

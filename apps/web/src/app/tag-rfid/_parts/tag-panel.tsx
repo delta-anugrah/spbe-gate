@@ -59,7 +59,7 @@ export function DeskReads({ desk, title, action }: DeskReadsProps) {
   );
 }
 
-/** Kendaraan's tab Tag RFID: check a tag, or hold one up to a reader (its registration desk antenna) and give it to a vehicle. */
+/** Kendaraan's tab Cek Tag: check a tag, or hold one up to a reader (its registration desk antenna) and give it to a vehicle. */
 export function TagPanel() {
   const t = useTranslations("rfidTags");
   const { errorNotice } = useReasonText();

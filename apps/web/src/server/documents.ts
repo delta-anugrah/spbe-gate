@@ -17,7 +17,6 @@ import {
   staffName,
   usableVehicle,
 } from "./document-rules";
-import { tabletRegister } from "./gate-settings";
 import { HTTP, Problem } from "./http";
 import { audit } from "./roles";
 import { theSite } from "./site";
@@ -72,7 +71,7 @@ export type CancelIn = z.infer<typeof cancelIn>;
 
 const LIST = `
   SELECT d.id, d.type, d.number, c.code AS company_code, c.name AS company_name,
-         v.plate_display AS vehicle_plate, d.qty::float8 AS qty, d.uom, d.product,
+         v.plate_display AS vehicle_plate, v.type AS vehicle_type, d.qty::float8 AS qty, d.uom, d.product,
          to_json(d.valid_from) #>> '{}' AS valid_from, to_json(d.valid_to) #>> '{}' AS valid_to,
          d.status, d.source, d.created_by_name, d.reason, d.cloud_checked, d.conflict,
          d.edited_by_name, d.edit_reason, to_json(d.edited_at) #>> '{}' AS edited_at,
@@ -121,14 +120,12 @@ async function refuseTaken(q: Queryable, type: string, number: string, hand: Gat
   return cloud.online;
 }
 
-/** The text stored when Daftar dari tablet is on and no reason was typed: the DB and the cloud both need one. */
-export const TABLET_REASON = "Dibuat lewat Daftar Baru di tablet";
+/** The text stored when no note was typed: the DB and the cloud both need one. */
+export const NO_NOTE = "Dibuat manual di tablet";
 
-/** A typed reason as clearReason judges it; blank is allowed while the cloud's tablet_register switch is on (spec goal 7). */
-async function reasonOf(q: Queryable, typed: string | undefined): Promise<string> {
-  if ((typed ?? "").trim() === "" && (await tabletRegister(q))) return TABLET_REASON;
-  return clearReason(typed);
-}
+/** The note of a new document, optional (Abel 2026-12-25); a typed one is judged like any reason (clearReason). */
+const noteOf = (typed: string | undefined): string =>
+  (typed ?? "").trim() === "" ? NO_NOTE : clearReason(typed);
 
 /** An SPA/LO made at the gate by hand, with who and why; its number free here and at every SPBE the cloud answers for (offline: saved unchecked, the cloud flags a clash later). */
 export async function createDocument(
@@ -136,10 +133,10 @@ export async function createDocument(
   input: DocumentIn,
   hand: GateHand,
 ): Promise<Document> {
-  const why = await reasonOf(pool, input.reason);
-  checkTerms(input, (await theSite(pool)).timezone);
+  const why = noteOf(input.reason);
   const number = input.number.toUpperCase(); // as printed on the document
   const vehicle = await usableVehicle(pool, hand.plates, input.vehicle_plate);
+  checkTerms(input, (await theSite(pool)).timezone, vehicle?.type === "SKID_TANK");
   const owner = await ownerOf(pool, input.type, input.company_code, vehicle);
   const name = await staffName(pool, hand.staff);
   const checked = await refuseTaken(pool, input.type, number, hand);

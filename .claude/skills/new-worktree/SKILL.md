@@ -23,7 +23,7 @@ argument-hint: "<track> <branch> [base]"
 
    ```bash
    make up EDGE_PROCESS_PORT=8002 WEB_PORT=8020
-   make e2e E2E_WEB_PORT=3102
+   E2E_AGEN_PORT=3198 make e2e E2E_WEB_PORT=3102
    ```
 
 8. Tell the owner to open the folder in a new VS Code window and start Claude there, one track per session.
