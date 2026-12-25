@@ -448,6 +448,30 @@ html[data-sidebar="folded"] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* page-nav.tsx: the pressed link, until its page is there; reduced motion keeps the ring still */
+.nav-opening {
+  display: none;
+}
+.nav-opening[data-pending] {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nav-opening[data-pending] {
+    animation: nav-opening 0.8s linear infinite;
+  }
+}
+@keyframes nav-opening {
+  to {
+    transform: rotate(1turn);
+  }
+}
 /* folded: icons only; each name stays for screen readers and as the link's tooltip */
 @media (min-width: 1101px) {
   html[data-sidebar="folded"] .sidebar {
@@ -474,8 +498,14 @@ html[data-sidebar="folded"] {
     border-top: 1px solid var(--line);
   }
   html[data-sidebar="folded"] .sidebar a {
+    position: relative;
     justify-content: center;
     padding: 0;
+  }
+  html[data-sidebar="folded"] .nav-opening {
+    position: absolute;
+    top: 4px;
+    right: 4px;
   }
   /* the lights hide, "Tarik data" stays as its icon: Dokumen no longer has the button */
   html[data-sidebar="folded"] .sidebar .pull-data {
@@ -2623,6 +2653,44 @@ pre.bon {
 }
 .hold .acts {
   grid-column: auto;
+}
+/* Otomatis / Manual beside the barrier tag, and a Manual lane's banner that never closes (Abel 2026-12-23) */
+.choices.lane-mode {
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 0;
+}
+.choices.lane-mode button {
+  border-radius: 0;
+}
+.choices.lane-mode button:first-child {
+  border-radius: 12px 0 0 12px;
+}
+.choices.lane-mode button:last-child {
+  border-radius: 0 12px 12px 0;
+  margin-left: -1px;
+}
+.manual-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  border: 2px solid var(--danger-fg);
+  color: var(--danger-fg);
+}
+.manual-banner p {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.manual-banner .scan-left {
+  font-variant-numeric: tabular-nums;
 }
 .kv {
   display: grid;

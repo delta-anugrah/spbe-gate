@@ -71,7 +71,7 @@ async def _check(
 ) -> int:
     lanes = [lane for lane in cfg.lanes if lane.io.module in modules]
     if not lanes:
-        print("Tidak ada lajur dengan IO module selain sim di config.")
+        print("Tidak ada jalur dengan IO module selain sim di config.")
         return 1
     failed = False
     for lane_id, close in ((open_lane, False), (close_lane, True)):
@@ -110,13 +110,13 @@ async def _press(
     """Pulse a lane's raise (or lower) relays once: True done, False failed, None refused."""
     lane = next((ln for ln in lanes if ln.id == lane_id), None)
     if lane is None:
-        print(f"Lajur {lane_id} tidak ada, atau IO module-nya sim.")
+        print(f"Jalur {lane_id} tidak ada, atau IO module-nya sim.")
         return None
     if which == "right" and len(lane.io.barrier_coils) == 1:
-        print(f"{lane.id}: lajur ini hanya punya satu palang, tidak ada palang 2.")
+        print(f"{lane.id}: jalur ini hanya punya satu palang, tidak ada palang 2.")
         return None
     if close and not lane.io.close_coils:
-        print(f"{lane.id}: lajur ini tidak punya relay turun (close_coils), palang turun sendiri.")
+        print(f"{lane.id}: jalur ini tidak punya relay turun (close_coils), palang turun sendiri.")
         return None
     if close and not force and not await _portal_clear(modules, lanes, lane):
         return None
@@ -181,8 +181,8 @@ def main() -> None:
         description="Cek IO module (palang dan loop): Modbus TCP, relay USB atau ESP32"
     )
     p.add_argument("--config", default=os.environ.get("SPBE_CONFIG", "config.yaml"))
-    p.add_argument("--open", metavar="LAJUR", help="pulse palang lajur ini sekali")
-    p.add_argument("--close", metavar="LAJUR", help="pulse relay turun palang lajur ini sekali")
+    p.add_argument("--open", metavar="JALUR", help="pulse palang jalur ini sekali")
+    p.add_argument("--close", metavar="JALUR", help="pulse relay turun palang jalur ini sekali")
     p.add_argument(
         "--which",
         choices=list(WHICH),

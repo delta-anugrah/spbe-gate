@@ -271,7 +271,7 @@ tambah_lajur() {  # tambah_lajur <IN|OUT> <n>
   [ "$anpr" = sim ] && anpr="{ url: $KAMERA_SIM, driver: file }"
   wajah=null
   if [ "$1" = IN ]; then
-    kamera wajah "Kamera wajah pengemudi" "Belum ada (tanpa cek wajah)" tablet
+    kamera wajah "Kamera wajah AMT" "Belum ada (tanpa cek wajah)" tablet
     if [ "$wajah" = sim ]; then wajah=null; else wajib=true; fi
   fi
   LANES+="  - id: $id
@@ -397,7 +397,7 @@ trap 'rm -rf "$SEMENTARA"' EXIT
 judul 1/4 "Server"
 URL_LAMA="$(python3 -c 'import json; print(json.load(open("/etc/perta-pas/pasang.json"))["server"])' 2>/dev/null || true)"
 while :; do
-  tanya URL "  Alamat server PERTA PAS (tekan Enter bila sudah benar)" "${URL_LAMA:-$URL_BAWAAN}"
+  tanya URL "  Alamat server BPT Auto (tekan Enter bila sudah benar)" "${URL_LAMA:-$URL_BAWAAN}"
   [[ "$URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]] && break
   echo "    Alamat harus diawali https://, contoh $URL_BAWAAN"
 done

@@ -9,6 +9,7 @@ came of it once committed: the lane's snapshot, alerts, the face request, the ba
 import asyncio
 import copy
 import logging
+import math
 import time
 import uuid
 from collections import deque
@@ -71,6 +72,7 @@ from spbe_edge.topics import (
     ALERT,
     ANPR,
     ANPR_PENDING,
+    ANPR_TRY,
     BARRIER_CMD,
     BARRIER_STATE,
     FACE,
@@ -81,6 +83,7 @@ from spbe_edge.topics import (
     Alert,
     AnprPending,
     AnprRead,
+    AnprTry,
     AudioOutput,
     BarrierCmd,
     Barriers,
@@ -109,7 +112,12 @@ TAG_GONE = timedelta(minutes=5)  # a pass whose truck's tag is out of view this 
 # shortcut: one loop cannot count trucks; another tag this strong this long is a guess, tune both
 TAILGATE_STRENGTH, TAILGATE_AFTER = 80, timedelta(seconds=20)
 TAILGATE_SHOWN = timedelta(minutes=2)
+# shortcut: a fixed wait for the truck when the loop says nothing; tune it on the site's photos
+PHOTO_WAIT = timedelta(seconds=6)
+TRY_FIELDS = {"n", "ts", "by", "plate", "text", "kept"}
 DROP_LOG_EVERY = timedelta(seconds=30)  # a tag not counted is logged once per reason this often
+SCAN_WINDOW = timedelta(seconds=15)  # a MANUAL lane's "Mulai scan": the next tag starts the pass
+Mode = Literal["AUTO", "MANUAL"]
 CANCELLED_AT_GATE = "CANCELLED_AT_GATE"  # a visit flag: the gate keeper closed it at lane IN
 REFRESH_EVERY = timedelta(seconds=2)  # a lane waiting on the visit or the facility looks again
 DECIDERS = frozenset({"GATE_KEEPER", "DEVELOPER"})  # the two roles since migration 0022
@@ -175,6 +183,8 @@ class LaneController:
         self._shown: LaneSnapshot | None = None
         self._claude_for: uuid.UUID | None = None  # the pass whose plate Claude is reading
         self._read_plate: tuple[str, bool] | None = None  # the ANPR's last plate, by Claude or not
+        self._camera_read: tuple[str, bool] | None = None  # likewise, this pass's, for its record
+        self._tries: list[AnprTry] = []  # this pass's plate reads, for its record
         self._stuck_told = False
         self._handling = 0  # bus events and ticks in hand
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
@@ -206,6 +216,11 @@ class LaneController:
         # the gate CCTV photo (foto_gate.py), started once committed; start_lanes wires it
         self.photo: Callable[[uuid.UUID, str], None] = lambda _visit, _jenis: None
         self._photos: list[tuple[uuid.UUID, str]] = []  # this event's, until commit
+        self.mode: Mode = "AUTO"  # the Gate page's switch (lane_modes), read by load_mode
+        self._mode_loaded = False
+        self._scan_until: datetime | None = None  # MANUAL: the open "Mulai scan" window's end
+        # gate-out's, waiting for its truck to reach the barrier, and when to take it anyway
+        self._photo_due: tuple[uuid.UUID, str, datetime] | None = None
 
     @property
     def current_visit(self) -> uuid.UUID | None:
@@ -268,7 +283,11 @@ class LaneController:
         lane takes it only when the tag's data says this direction (an open visit: OUT), while no
         other lane of the portal has a truck in hand, and not within TAG_REST of the tag passing
         through it: the truck that just went in is still in view of the OUT antenna. A tag of no
-        registered vehicle starts nothing: the tablet only shows it was read."""
+        registered vehicle starts nothing: the tablet only shows it was read. A MANUAL
+        lane takes one only in its "Mulai scan" window."""
+        if await self._waits_for_scan():
+            self._dropped("manual", epc, "tag %s on a manual lane, no scan: not counted", epc)
+            return
         if self.machine.state is State.IDLE and (
             busy := [o.lane.id for o in self.portal if o.machine.state is not State.IDLE]
         ):
@@ -385,6 +404,8 @@ class LaneController:
             tagged = self._tagged_lookalike(m, plate) if vehicle is None and not typed else None
             text = tagged.plate if tagged is not None else plate.display
             out += m.plate(now, text, vehicle or tagged, read=not typed)  # typed: never spelled
+            if reread:
+                self._camera_read = plate.display, False
             if user is not None and m.plate_text == text:
                 m.typed_by = user.label  # a manual identity, by this gate keeper
             return out
@@ -573,6 +594,69 @@ class LaneController:
 
         await self.act(lambda m, now: m.retry_face(now), check, again=RETRY_FACE)
 
+    async def load_mode(self) -> None:
+        """The lane's gate mode as the Gate page last saved it (lane_modes; none: AUTO)."""
+        async with self.sessions() as s:
+            mode = await repo.lane_mode(s, self.lane.id)
+        async with self._lock:
+            if not self._mode_loaded:  # a set_mode meanwhile is newer than this read
+                self.mode, self._mode_loaded = cast(Mode, mode), True
+            self._show()
+
+    async def set_mode(self, mode: Mode, staff_id: uuid.UUID | None = None) -> None:
+        """The Gate page's Otomatis / Manual switch, kept over a restart. A pass in hand goes on
+        as it is: the mode decides only what starts the next one."""
+        async with self._lock:
+            async with self.sessions() as s, s.begin():
+                await repo.save_lane_mode(s, self.lane.id, mode, staff_id)
+            self.mode, self._mode_loaded, self._scan_until = mode, True, None
+            self._show()
+        log.info("lane %s: mode %s (staff %s)", self.lane.id, mode, staff_id)
+
+    async def start_scan(self) -> None:
+        """ "Mulai scan" on a MANUAL lane: for SCAN_WINDOW the next tag (or the loop) starts a
+        pass as on AUTO; none by then: the window closes silently, the lane stays idle."""
+
+        def check(m: LaneIn) -> None:
+            if self.mode != "MANUAL":
+                raise Refused(409, "NOT_MANUAL")
+            _in(State.IDLE, "LANE_BUSY")(m)
+            if any(o.machine.state is not State.IDLE for o in self.portal):
+                raise Refused(409, "SCAN_PORTAL_BUSY")  # its tag would be dropped anyway (rfid)
+            self._no_new_pass(m)
+
+        if not self._mode_loaded:
+            await self.load_mode()
+        async with self._lock:
+            check(self.machine)
+            self._scan_until = self.clock.now() + SCAN_WINDOW
+            self._show()
+
+    async def cancel_scan(self) -> None:
+        """The gate keeper closes the "Mulai scan" window before its tag came."""
+        async with self._lock:
+            self._scan_until = None
+            self._show()
+
+    def _scan_left(self) -> int | None:
+        """The open window's whole seconds left (rounded up); None once closed or run out."""
+        if self._scan_until is not None and self.machine.state is State.IDLE:
+            left = (self._scan_until - self.clock.now()).total_seconds()
+            if left > 0:
+                return math.ceil(left)
+        self._scan_until = None
+        return None
+
+    async def _waits_for_scan(self) -> bool:
+        """A MANUAL lane, idle, with no "Mulai scan" window open: a tag or the loop starts nothing.
+        The mode not read yet (a tag right after a restart): read it first, so a MANUAL lane never
+        takes one as AUTO; unreadable: the error drops the event (fails closed)."""
+        if not self._mode_loaded:
+            await self.load_mode()
+        return (
+            self.mode == "MANUAL" and self.machine.state is State.IDLE and self._scan_left() is None
+        )
+
     async def exit_qty(self, qty: float | None, staff_id: uuid.UUID | None = None) -> None:
         """Lane OUT: the agent truck's filled cylinders (against its LO), or the skid tank's kg
         received (None: the SPA's, OQ #14), for the Good Issue / Good Received."""
@@ -627,6 +711,10 @@ class LaneController:
 
     async def tick(self) -> None:
         """Timeouts that came due; BARRIER_STUCK once if the vehicle stays on the loop too long."""
+        if not self._mode_loaded:  # the first tick after a start, or the DB was away
+            await self.load_mode()
+        if self._photo_due is not None and self.clock.now() >= self._photo_due[2]:
+            self._take_due_photo()
         await self.act(lambda m, now: [])
         await self._idle_switches()
         now = self.clock.now()
@@ -696,11 +784,13 @@ class LaneController:
         """Take what the devices and services publish for this lane, and let its timeouts come
         due, until cancelled."""
         lane = self.lane.id
+        # the gate mode loads on the first tick, tag or loop (_waits_for_scan): subscribe first
         with (
             self.bus.subscribe(lane, RFID) as rfid,
             self.bus.subscribe(lane, LOOP) as loop,
             self.bus.subscribe(lane, ANPR) as anpr,
             self.bus.subscribe(lane, ANPR_PENDING) as anpr_pending,
+            self.bus.subscribe(lane, ANPR_TRY) as anpr_tries,
             self.bus.subscribe(lane, FACE) as face,
             self.bus.subscribe(lane, BARRIER_STATE) as barrier,
         ):
@@ -709,6 +799,7 @@ class LaneController:
                 tasks.create_task(self._each(loop, self._loop))
                 tasks.create_task(self._each(anpr, self._anpr))
                 tasks.create_task(self._each(anpr_pending, self._anpr_pending))
+                tasks.create_task(self._each(anpr_tries, self._anpr_try))
                 tasks.create_task(self._each(face, self.face))
                 tasks.create_task(self._each(barrier, self._barrier))
                 tasks.create_task(self._ticker())
@@ -736,13 +827,22 @@ class LaneController:
             finally:
                 self._handling -= 1
 
+    def _take_due_photo(self) -> None:
+        if self._photo_due is not None:
+            visit, jenis, _ = self._photo_due
+            self._photo_due = None
+            self.photo(visit, jenis)
+
     async def _loop(self, e: LoopState) -> None:
+        if e.state == "occupied":
+            self._take_due_photo()  # the truck is under the barrier, in the CCTV's view
         if e.state == "clear":
             self._loop_at = None
             await self.leave()
             return
         self._loop_at = self._loop_at or self.clock.now()
-        if not self.loop_shared:  # the gate's loop: a tag, or the gate keeper, names the lane
+        # shared, the gate's loop: a tag, or the gate keeper, names the lane
+        if not self.loop_shared and not await self._waits_for_scan():
             await self.arrive()
 
     def _dropped(self, reason: str, epc: str, msg: str, *args: object) -> None:
@@ -775,7 +875,12 @@ class LaneController:
             return  # read for a pass that has ended
         if (p := normalize(e.plate)) is not None:
             self._read_plate = (p.display, e.raw_text.startswith("claude:"))  # anpr/service.py
+            self._camera_read = self._read_plate
             await self.plate(p)
+
+    async def _anpr_try(self, e: AnprTry) -> None:
+        if e.attempt_id == self.attempt_id:
+            self._tries.append(e)
 
     async def _anpr_pending(self, e: AnprPending) -> None:
         async with self._lock:
@@ -825,8 +930,14 @@ class LaneController:
             raise
         for topic, payload in self._outgoing:
             self.bus.publish(self.lane.id, topic, payload)
+        if self.machine.state is State.IDLE:  # it left without the loop saying so: better late
+            self._take_due_photo()
         for visit, jenis in self._photos:  # after the barrier command: never in its way
-            self.photo(visit, jenis)
+            if jenis == "keluar" and self._loop_at is None:
+                # a tag reads metres before the barrier: the photo was of an empty gate
+                self._photo_due = visit, jenis, self.clock.now() + PHOTO_WAIT
+            else:
+                self.photo(visit, jenis)
         self._said[1].difference_update(again)
         for attempt, clip in self._voicing:
             self._speak(attempt, clip)
@@ -885,7 +996,9 @@ class LaneController:
             s.add(attempt)
             await s.flush()
             self.attempt_id, self._attempt_vehicle, self._stuck_told = attempt.id, None, False
-            self._tag_at = None
+            self._scan_until = None  # the window's tag came: the pass goes on as on AUTO
+            self._tag_at = self._camera_read = None
+            self._tries = []
             await self._take_switches(s)  # a change counts from the next vehicle
         if m.vehicle is not None and m.vehicle.id != self._attempt_vehicle:
             known = await s.get(Attempt, self.attempt_id)
@@ -1033,8 +1146,40 @@ class LaneController:
             e.outcome,
             list(e.flags),
         )
+        if e.tag_plate is not None or self._tries:
+            _, lane_id = await self._db_ids(s)
+            s.add(self._camera_check(lane_id, e.tag_plate))
         self.attempt_id = None
         self.barrier = "closed"  # it closes by itself once the loop is clear (§3.4, OQ #4)
+
+    def _camera_check(self, lane_id: uuid.UUID, tag_plate: str | None) -> GateEvent:
+        """What the plate camera read of a truck, and each try, beside its tag's plate (None: no
+        tag named it): the Developer's tab Cek Kamera Plat only, never the logbook nor the gate
+        keeper's screen (Abel 2026-12-24/25)."""
+        camera, claude = self._camera_read or (None, False)
+        tag = normalize(tag_plate) if tag_plate else None
+
+        def same(plate: str | None) -> bool | None:
+            read = normalize(plate) if plate else None
+            return None if read is None or tag is None else read.key == tag.key
+
+        tries = [
+            {**t.model_dump(mode="json", include=TRY_FIELDS), "same": same(t.plate)}
+            for t in self._tries
+        ]
+        return GateEvent(
+            attempt_id=self.attempt_id,
+            lane_id=lane_id,
+            type="ANPR",
+            payload={
+                "tag": tag_plate,
+                "camera": camera,
+                "same": same(camera),
+                "claude": claude,
+                "tries": tries,
+            },
+            ts=self.clock.now(),
+        )
 
     def _barrier_step(
         self, lane_id: uuid.UUID, visit: uuid.UUID | None, now: datetime, action: str = "open"
@@ -1133,7 +1278,7 @@ class LaneController:
             flow=m.flow,
             vehicle=LaneVehicle(id=v.id, plate=v.plate, type=v.type) if v else None,
             rfid_epc=m.rfid_epc,
-            plate=v.plate if from_tag and v else m.plate_text,
+            plate=m.shown_plate(),
             document=LaneDocument(type=d.type, number=d.number, qty=d.qty, uom=d.uom)
             if d
             else None,
@@ -1181,10 +1326,12 @@ class LaneController:
             facility_ready=m.facility_ready,
             checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
             loop_sensor=self.loop_sensor,
+            mode=self.mode,
+            scan_left_s=self._scan_left(),
         )
 
     def _plate_source(self) -> Literal["local", "backup"] | None:
-        read, shown = self._read_plate, self.machine.plate_text
+        read, shown = self._read_plate, self.machine.shown_plate()
         if read is None or shown is None or read[0] != shown:
             return None
         return "backup" if read[1] else "local"

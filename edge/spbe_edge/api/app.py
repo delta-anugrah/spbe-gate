@@ -120,6 +120,7 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
         face.router,
         anpr.router,
         lanes.router,
+        lanes.tries,
         rfid.router,
         anpr_cameras.router,
         barrier.router,

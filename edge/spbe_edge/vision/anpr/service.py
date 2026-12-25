@@ -14,7 +14,8 @@ from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from pathlib import Path
+from typing import Any, Literal
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
@@ -22,17 +23,22 @@ from spbe_edge.config import CameraConfig, LaneConfig, Settings
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.devices.snapshot import PictureOrStream
-from spbe_edge.topics import ANPR, ANPR_PENDING, STATE, AnprPending, AnprRead
+from spbe_edge.evidence import keep_try
+from spbe_edge.topics import ANPR, ANPR_PENDING, ANPR_TRY, STATE, AnprPending, AnprRead, AnprTry
 from spbe_edge.vision.anpr.area import ReadArea, within
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.claude import PlateFallback
-from spbe_edge.vision.anpr.pipeline import PlateRead, read_plate
+from spbe_edge.vision.anpr.pipeline import FRAME_INTERVAL_MS, PlateRead, read_plate
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 log = logging.getLogger(__name__)
+# DOC_CHECK too, for the Developer's tab Cek Kamera Plat; the face check needs the CPU
+READS_IN = ("IDENTIFYING", "DOC_CHECK")
 RETRY_GAP_S = 0.3  # between two reads of one pass: the OCR runs on the CPU
 KEPT_EVERY_S = 1.0  # one stream frame a second is kept
 KEPT_FRAMES = 6  # ~11 MB each at 2560x1440
+TRIES_KEPT = 30  # a pass's tries told to the Developer; a truck held for long adds no more
+TEXT_KEPT = 160  # characters of what one try read
 KEEP_OPEN_S = 5.0  # how soon a camera changed on the Kamera ANPR page is opened (RELOAD_S)
 
 
@@ -47,6 +53,20 @@ class Still:
 
     async def frames(self, n: int, interval_ms: int) -> list[tuple[Image, datetime]]:
         return [(self.img, datetime.now(UTC))]
+
+
+@dataclass(frozen=True)
+class Heard:
+    """The OCR, remembering what it read: a text that is no plate says where the model fails."""
+
+    ocr: PlateOcr
+    texts: list[str] = field(default_factory=list)
+
+    def read(self, crop: Image) -> tuple[str, float]:
+        text, conf = self.ocr.read(crop)
+        if text and text not in self.texts:
+            self.texts.append(text)
+        return text, conf
 
 
 async def _first(*reads: Awaitable[tuple[Plate, str] | None]) -> tuple[Plate, str] | None:
@@ -79,6 +99,8 @@ class AnprService:
 
     _kept: dict[str, deque[Image]] = field(default_factory=dict)  # lane -> its last seconds
     _tagged: dict[str, str] = field(default_factory=dict)  # lane -> its tag's vehicle's plate key
+
+    _tries: dict[str, tuple[uuid.UUID, int]] = field(default_factory=dict)  # lane -> pass, tries
 
     async def run(self) -> None:
         """Read every lane's plate as its vehicles come, until cancelled."""
@@ -120,7 +142,7 @@ class AnprService:
                     self._tagged[lane.id] = key.key if key is not None else ""
                     if snap.state == "IDLE" and seen is not None and lane.id in self._kept:
                         self._kept[lane.id].clear()  # the truck that just passed
-                    if snap.state != "IDENTIFYING" or snap.attempt_id != seen:
+                    if snap.state not in READS_IN or snap.attempt_id != seen:
                         if reading is not None:  # the pass moved on: its plate is no use now
                             reading.cancel()
                             reading = None
@@ -155,7 +177,7 @@ class AnprService:
         starts at once because a local read takes 2-7 s on a site PC's Celeron (pc-spbe-01,
         2026-12-22). `before`: frames from before the tag, which count only for the tag's own
         plate. Also "Baca plat lagi" (api/lanes.py reread_plate)."""
-        local = asyncio.create_task(self._read_local(lane, before))
+        local = asyncio.create_task(self._read_local(lane, attempt_id, before))
         claude = (
             self._ask_claude(lane, attempt_id, self.fallback, before) if self.fallback else None
         )
@@ -179,7 +201,9 @@ class AnprService:
             if claude is not None:
                 claude.cancel()
 
-    async def _read_local(self, lane: LaneConfig, before: Sequence[Image] = ()) -> PlateRead:
+    async def _read_local(
+        self, lane: LaneConfig, attempt_id: uuid.UUID, before: Sequence[Image] = ()
+    ) -> PlateRead:
         """Reads one frame a try, again and again, until a plate shows up. One frame, not
         anpr.vote_frames: five took longer than identify_s on the Celeron, so no vote ever ended;
         the tag check (PLATE_RFID_MISMATCH) still catches a misread. A live frame and one
@@ -192,7 +216,12 @@ class AnprService:
             try:
                 detector = within(self.detector, self.area_for(lane))
                 source = self._source(lane) if old is None else Still(old)
-                r = await read_plate(source, detector, self.ocr, cfg)
+                r, frames = None, await source.frames(1, FRAME_INTERVAL_MS)
+                if frames:
+                    img, heard = frames[0][0], Heard(self.ocr)
+                    r = await read_plate(Still(img), detector, heard, cfg)
+                    plate, text = r.plate if r else None, " | ".join(heard.texts)
+                    self._tried(lane, attempt_id, img, "local", plate, text, old is not None)
             except Exception:  # a camera away: try again, logged once per pass
                 if not failed:
                     log.exception("plate read failed on lane %s", lane.id)
@@ -200,6 +229,29 @@ class AnprService:
             if r is not None and (old is None or self._is_tags(lane, r.key)):
                 return r
             await asyncio.sleep(RETRY_GAP_S)
+
+    def _tried(
+        self,
+        lane: LaneConfig,
+        attempt_id: uuid.UUID,
+        img: Image,
+        by: Literal["local", "claude"],
+        plate: str | None,
+        text: str,
+        kept: bool,
+    ) -> None:
+        """One try told to the lane, its picture written in the background: never in the way."""
+        last, n = self._tries.get(lane.id, (attempt_id, 0))
+        n = n + 1 if last == attempt_id else 1
+        if n > TRIES_KEPT:
+            return
+        self._tries[lane.id] = attempt_id, n
+        tried = AnprTry(ts=self.clock.now(), attempt_id=attempt_id, n=n, by=by, plate=plate,
+                        text=text[:TEXT_KEPT], kept=kept)  # fmt: skip
+        self.bus.publish(lane.id, ANPR_TRY, tried)
+        if folder := self.cfg.evidence.dir:
+            loop = asyncio.get_running_loop()
+            loop.run_in_executor(None, keep_try, Path(folder), attempt_id, n, img)
 
     def _source(self, lane: LaneConfig) -> FrameSource:
         """The camera's full-resolution pictures, falling back to the stream per read (a failed or
@@ -221,8 +273,8 @@ class AnprService:
         self.bus.publish(lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=True))
         task = asyncio.create_task(
             _first(
-                self._claude_tries(lane, reader, live := asyncio.Event()),
-                self._claude_before(lane, reader, before, live),
+                self._claude_tries(lane, attempt_id, reader, live := asyncio.Event()),
+                self._claude_before(lane, attempt_id, reader, before, live),
             )
         )
         task.add_done_callback(
@@ -233,7 +285,7 @@ class AnprService:
         return task
 
     async def _claude_tries(
-        self, lane: LaneConfig, reader: PlateFallback, tried: asyncio.Event
+        self, lane: LaneConfig, attempt_id: uuid.UUID, reader: PlateFallback, tried: asyncio.Event
     ) -> tuple[Plate, str] | None:
         """`tried` is set once the first live frame was read, whatever came of it."""
         cfg = self.cfg.anpr.claude
@@ -254,14 +306,27 @@ class AnprService:
                 continue
             log.info("claude try %d/%d on lane %s: %s", n, cfg.max_tries, lane.id,
                      got[0].display if got else "no plate")  # fmt: skip
+            self._claude_tried(lane, attempt_id, frames[0][0], got)
             if got is not None:
                 return got
         tried.set()
         return None
 
+    def _claude_tried(
+        self,
+        lane: LaneConfig,
+        attempt_id: uuid.UUID,
+        img: Image,
+        got: tuple[Plate, str] | None,
+        kept: bool = False,
+    ) -> None:
+        plate, text = (got[0].display, got[1]) if got else (None, "")
+        self._tried(lane, attempt_id, img, "claude", plate, text, kept)
+
     async def _claude_before(
         self,
         lane: LaneConfig,
+        attempt_id: uuid.UUID,
         reader: PlateFallback,
         before: Sequence[Image],
         live_tried: asyncio.Event,
@@ -274,6 +339,7 @@ class AnprService:
                 log.warning("claude on a frame before the tag, lane %s, failed: %s", lane.id,
                             type(e).__name__)  # fmt: skip
                 continue
+            self._claude_tried(lane, attempt_id, img, got, kept=True)
             if got is not None and self._is_tags(lane, got[0].key):
                 log.info("claude on a frame before the tag, lane %s: %s", lane.id, got[0].display)
                 return got

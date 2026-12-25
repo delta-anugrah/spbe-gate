@@ -34,9 +34,7 @@ SOFT = {
     "NO_ENROLLED_CREW",
 }
 INFO_FLAGS = {"OVERRIDE"}  # note something, no check failed (web: failedChecks)
-TAG_CHOICE = (
-    "TAG_CHOICE"  # tags of several trucks, no plate: the gate keeper picks the one in front
-)
+TAG_CHOICE = "TAG_CHOICE"  # tags of several trucks, no plate of theirs: the gate keeper picks
 # a new read decides
 IDENTITY_HOLDS = {"VEHICLE_UNKNOWN", "RFID_MISSING", "PLATE_RFID_MISMATCH", TAG_CHOICE}
 FACE_HOLDS = {"FACE_MISMATCH", "FACE_TIMEOUT", "LIVENESS_FAIL", "NO_ENROLLED_CREW"}
@@ -195,6 +193,8 @@ class OpenGate:
 class EndAttempt:
     outcome: str  # PASSED | REJECTED | ABANDONED
     flags: tuple[str, ...]
+    # the plate of the truck its tag named, to judge the camera by; None: no tag, or no plate asked
+    tag_plate: str | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -291,6 +291,7 @@ class LaneIn:
     tagged_at: datetime | None = None  # the first registered tag of the pass
     plate_text: str | None = None
     plate_vehicle: VehicleRef | None = None
+    plate_typed: bool = False  # by the gate keeper, who is believed; the camera only next to a tag
     vehicle: VehicleRef | None = None
     document: DocRef | None = None
     typed_document: TypedDoc | None = None  # the last typed number that failed, while unbound
@@ -375,7 +376,9 @@ class LaneIn:
         better read is not spelled again."""
         if not self._identifying():
             return []  # a read after the tag decided is ignored
-        self.plate_text, self.plate_vehicle = text, vehicle
+        if read and self.plate_typed and self.state is State.IDENTIFYING:
+            return []  # the camera, answering late, never replaces what the gate keeper typed
+        self.plate_text, self.plate_vehicle, self.plate_typed = text, vehicle, not read
         self._lead()
         spell: list[Effect] = []
         # "Plat dari RFID" never spells: the tag names the plate (Abel 2026-12-22)
@@ -387,6 +390,17 @@ class LaneIn:
     def rereads_plate(self) -> bool:
         """ "Baca plat lagi": held on the identity. While IDENTIFYING the ANPR reads by itself."""
         return self.state is State.HOLD and self.hold in IDENTITY_HOLDS
+
+    def shown_plate(self) -> str | None:
+        """The plate the tablet shows. Never the camera's while the tag still decides ("Plat dari
+        RFID") or the gate keeper picks: a misread is not theirs to see (Abel 2026-12-24)."""
+        if self.plate_from_tag() and self.vehicle is not None:
+            return self.vehicle.plate
+        deciding = self.state is State.IDENTIFYING and self.rules.plate_from_rfid
+        picking = self.vehicle is None and self._several()  # also once the pick was rejected
+        if not self.plate_typed and (deciding or picking):
+            return None
+        return self.plate_text
 
     def plate_from_tag(self) -> bool:
         """Identified by the tag while "Plat dari RFID" is on, or by the tag alone once the camera
@@ -587,7 +601,10 @@ class LaneIn:
         """Loop clear: the vehicle passed, or backed out; RESET: the gate keeper ended the pass."""
         if self.state is State.IDLE:
             return []
-        end = EndAttempt(self.outcome or "ABANDONED", tuple(self.flags))
+        v = self.vehicle
+        tagged = v is not None and v.id in self.tags and self._reads_plate()
+        tag_plate = v.plate if v is not None and tagged else None
+        end = EndAttempt(self.outcome or "ABANDONED", tuple(self.flags), tag_plate)
         closed = [Say("gerbang_tertutup")] if self.state is State.PASSING else []
         out = [*self._go(now, State.IDLE, reason), *closed, end]
         self._reset()
@@ -622,6 +639,8 @@ class LaneIn:
             return
         plate = self.plate_vehicle
         own = self.tags.get(plate.id) if plate is not None else None
+        if own not in seen and self.rules.plate_from_rfid and not self.plate_typed:
+            own = None  # a truck of the other direction: the camera alone does not bring it back
         lead = own or seen[0]
         self.rfid_epc, self.rfid_vehicle = lead.epc, lead.vehicle
 
@@ -638,10 +657,11 @@ class LaneIn:
         return True
 
     def _which_truck(self, now: datetime) -> list[Effect]:
-        """Several trucks' tags and no plate among them. A plate of yet another vehicle is the
-        truck in front, none of the tags its own: a mismatch, held as strictly as with one tag.
-        Without a plate the gate keeper picks, never a guess."""
-        if plate := self.plate_vehicle:
+        """Several trucks' tags and no plate among them: the gate keeper picks, also when the
+        camera read yet another truck's plate, which may be a misread (Abel 2026-12-24). Only a
+        plate the gate keeper typed names a truck none of the tags belongs to: a mismatch, held
+        as strictly as with one tag."""
+        if (plate := self.plate_vehicle) and self.plate_typed:
             code = "PLATE_RFID_MISMATCH" if self.rules.tag_check else "RFID_MISSING"
             if self.hold == code and self.vehicle == plate:
                 return []
@@ -756,4 +776,4 @@ class LaneIn:
         self.flags = []
         self.typed_by = self.no_doc_by = None
         self.approvers = {}
-        self.plate_spelled = self.plate_by_tag = False
+        self.plate_spelled = self.plate_by_tag = self.plate_typed = False

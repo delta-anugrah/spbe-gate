@@ -369,7 +369,7 @@ ST=""
 for _ in $(seq 1 15); do ST="$(status_agen 2>/dev/null)" && break; sleep 1; done
 [ -n "$ST" ] || { echo "Loket agen-lokasi (127.0.0.1:8472) tidak menjawab: periksa systemctl status agen-lokasi." >&2; exit 1; }
 if [ "$(baca "$ST" activated)" != True ]; then
-  langkah "Aktivasi PC (kode dari halaman Bengkel)"
+  langkah "Aktivasi PC (kode dari halaman Lokasi di BPT Auto)"
   [ -t 0 ] || { echo "PC belum diaktivasi: jalankan installer ini di terminal untuk mengetik kode aktivasi." >&2; exit 1; }
   bash "$SUMBER/deploy/pc-spbe/aktivasi.sh" runuser -u pertapas -- "$AGEN_PY" -m agen aktivasi
   ST="$(status_agen)"
@@ -380,7 +380,7 @@ if [ -z "$KODE" ]; then
   if [ -n "$KODE" ]; then
     echo "SPBE dari aktivasi: $KODE ($NAMA)"
   else
-    echo "Server tidak mengirim identitas SPBE. Isi sesuai data SPBE di halaman Bengkel."
+    echo "Server tidak mengirim identitas SPBE. Isi sesuai data SPBE di halaman Lokasi BPT Auto."
     [ -t 0 ] || { echo "Jalankan di terminal, atau pakai --kode dan --nama." >&2; exit 1; }
     read -r -p "Kode SPBE: " KODE
     read -r -p "Nama SPBE: " NAMA
@@ -473,7 +473,7 @@ runuser -u postgres -- psql -qtAc "SELECT 1 FROM pg_database WHERE datname = '$D
   || runuser -u postgres -- psql -q -c "CREATE DATABASE $DB OWNER $USER_SVC"
 (cd "$APP/edge" && edge_env .venv/bin/alembic upgrade head)
 
-langkah "Site dan lajur"
+langkah "Site dan jalur"
 (cd "$APP/edge" && edge_env .venv/bin/python -m spbe_edge.provision --code "$KODE" --name "$NAMA")
 
 # ---------- services ----------

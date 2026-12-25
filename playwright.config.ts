@@ -18,15 +18,17 @@ const DB_SPECS = [
   "**/kendaraan.spec.ts",
   "**/dokumen-gate.spec.ts",
   "**/palang-darurat.spec.ts",
+  "**/gate-mode.spec.ts",
   "**/pilih-truk.spec.ts",
   "**/belajar.spec.ts",
 ];
-// Desktop only: the fake agent holds one PC state and one barrier hold; the tablet spec sets its own viewports; the gate's manual document is one flow.
+// Desktop only: the fake agent holds one PC state and one barrier hold; the tablet and gate mode specs set their own viewports; the gate's manual document is one flow.
 const ONE_PROJECT_SPECS = [
   "**/aktivasi-pc.spec.ts",
   "**/tablet.spec.ts",
   "**/dokumen-gate.spec.ts",
   "**/palang-darurat.spec.ts",
+  "**/gate-mode.spec.ts",
   "**/pilih-truk.spec.ts",
   "**/belajar.spec.ts",
 ];

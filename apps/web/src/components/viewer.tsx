@@ -64,6 +64,8 @@ function Screen({ src, alt, empty }: { src: string | null; alt: string | null; e
   );
 }
 
+export const LEAVE = "page-leave"; // window event: a menu link was pressed, the live pictures let go of the line
+
 /** A plain <img> (a live MJPEG stream: nothing for next/image to optimize) fed frame by frame by lib/mjpeg, which connects again when the stream ends, fails or stalls (an <img> on the stream itself froze silently: the plate reads stopped until the tab was switched, Abel 2026-12-21) and when the screen comes back (a tablet that slept or left the app kept a dead stream, Abel 2026-12-16). Set in an effect, so it starts again after a dev-mode remount. */
 export function Picture({ src, alt }: { src: string; alt: string }) {
   const ref = useRef<HTMLImageElement>(null);
@@ -83,9 +85,12 @@ export function Picture({ src, alt }: { src: string; alt: string }) {
       if (document.visibilityState === "visible") stop = play(src, show);
     };
     document.addEventListener("visibilitychange", back);
+    const leave = () => stop();
+    window.addEventListener(LEAVE, leave);
     return () => {
       stop();
       document.removeEventListener("visibilitychange", back);
+      window.removeEventListener(LEAVE, leave);
       img.removeAttribute("src");
       if (shown) URL.revokeObjectURL(shown);
     };
