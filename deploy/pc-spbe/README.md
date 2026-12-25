@@ -555,10 +555,10 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
 
 ## Plate read fallback through Claude (pilot only)
 
-From the moment a pass is IDENTIFYING, and on every press of "Baca plat lagi", alongside the local read, the edge can send one frame of the lane's ANPR camera to the
-Anthropic API and take the plate from Claude's answer (`docs/SPEC-EDGE.md` §5). Off by default. To switch it on:
+From the moment a pass is IDENTIFYING, and on every press of "Baca plat lagi", alongside the local read, the edge can send one frame of the lane's ANPR camera, or a close-up of the plate the local read found, to the
+Anthropic API, and compare Claude's plate with the local one: the tag's plate wins, else Claude's (`docs/SPEC-EDGE.md` §5). Off by default. To switch it on:
 
-1. Make a key in a dedicated Anthropic workspace with a spend limit (every pass, and every "Baca plat lagi" press, costs one to `max_tries` (3) calls: Claude reads alongside the local read; one press at a time per lane, 409 `REREAD_BUSY`). The tablet never says Claude reads; only Developer > Kamera ANPR does.
+1. Make a key in a dedicated Anthropic workspace with a spend limit (every pass, and every "Baca plat lagi" press, costs one to `max_tries` (3) calls, as many again on the frames from before the tag, plus at most one that checks a local read that is not the tag's plate (at most 7): Claude reads alongside the local read; one press at a time per lane, 409 `REREAD_BUSY`). The tablet never says Claude reads; only Developer > Kamera ANPR does.
 2. Add it to `/etc/spbe-gate/edge.env` by hand, like `SPBE_RELAY_KEY`: `SPBE_ANTHROPIC_KEY=<key>` (the file stays
    0600 root). Never put the key in config.yaml. The installer keeps it when run again or updated.
 3. In `/etc/spbe-gate/config.yaml` under `anpr:`: `claude: { enabled: true }` (model `claude-sonnet-5-5`,
@@ -566,10 +566,11 @@ Anthropic API and take the plate from Claude's answer (`docs/SPEC-EDGE.md` §5).
    Enabled without the key, the edge logs a warning on start and runs without the fallback.
 4. Check: `journalctl -u spbe-edge -f | grep claude`. Each try writes `claude try 1/3 on lane IN-1: <plate>`
    (or `no plate`, `the plate camera sent no picture` when the camera is off or unreachable, or `failed: <ExceptionType>`;
+   a compared read writes `lane IN-1: local read <plate>, claude <plate | the same | no answer>`;
    a refused call reads `claude plate read failed: HTTP <code>`, 401 wrong key, 429 limit), plus `claude plate read: ...` (the edge logs INFO since v0.1.22; before,
    only warnings reached the journal).
 
-Limits: it needs internet (offline the tag's plate stands in as if read, no flag); the whole frame goes to
+Limits: it needs internet (offline the tag's plate stands in as if read, no flag); unless it checks a local read (a plate close-up), the whole frame goes to
 Anthropic, and a driver's face may be in it through the windshield (open PDP question, `docs/OPEN_QUESTIONS.md`); a
 key per PC is a pilot shortcut, to be routed through the cloud (bptauto) before rollout (`docs/TODO.md`).
 

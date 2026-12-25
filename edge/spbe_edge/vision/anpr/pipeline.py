@@ -4,6 +4,9 @@ reading; the most frequent region and number win, then the series letters most f
 import asyncio
 from dataclasses import dataclass
 
+import cv2
+import numpy as np
+
 from spbe_edge.config import AnprConfig
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
@@ -15,6 +18,7 @@ FRAME_INTERVAL_MS = 150
 MAX_BOXES = 3
 # a plate line is ~4:1 (a whole plate ~2.4:1): a lone glyph, logo or sliver gets no OCR slot
 MIN_ASPECT, MIN_HEIGHT_PX = 1.5, 10
+CLOSE_UP_WIDTH = 640
 SUFFIX_VOTES = 2  # frames that must agree on a series letter: one misread adds none
 
 
@@ -34,6 +38,7 @@ class PlateRead:
     raw_text: str
     votes: int
     frame: Image  # evidence frame; the caller stores it
+    box: PlateBox  # the plate in `frame`
 
 
 def read_frame(
@@ -52,6 +57,15 @@ def read_frame(
             if conf >= cfg.min_text_conf and (plate := normalize(text)) is not None:
                 return FrameReading(plate, conf, text, box)
     return None
+
+
+def close_up(img: Image, box: PlateBox) -> Image:
+    """The plate with one line height around it, for Claude: larger characters than in the whole
+    frame, and mostly no driver's face."""
+    x, y, w, h = box.bbox
+    part = img[max(y - h, 0) : y + 2 * h, max(x - h, 0) : x + w + h]
+    size = (CLOSE_UP_WIDTH, max(1, round(CLOSE_UP_WIDTH * part.shape[0] / part.shape[1])))
+    return np.asarray(cv2.resize(part, size, interpolation=cv2.INTER_CUBIC), np.uint8)
 
 
 def plate_shaped(box: PlateBox) -> bool:
@@ -98,4 +112,4 @@ def _vote(readings: list[tuple[FrameReading, Image]]) -> PlateRead:
     plate = Plate(best.plate.region, best.plate.number, suffix)
     # the reads of this plate, whole, cut short of it, or with a letter past it
     votes = sum(r.plate.suffix[: len(suffix)] == suffix[: len(r.plate.suffix)] for r, _ in group)
-    return PlateRead(plate.display, plate.key, best.conf, best.raw_text, votes, frame)
+    return PlateRead(plate.display, plate.key, best.conf, best.raw_text, votes, frame, best.box)

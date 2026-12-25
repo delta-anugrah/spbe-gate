@@ -1,21 +1,22 @@
 """The plate read of the gate lanes (SPEC-EDGE §5): while a pass is IDENTIFYING, the lane's ANPR
 camera is read one frame at a time (pipeline.py), again and again until a plate shows up, with
-Claude reading alongside when enabled; the first plate is published on `anpr` for that pass. Each
-lane's camera is kept open from startup, so the first vehicle after a restart already has frames.
-The stream's last seconds are kept too: a truck's plate faces the camera while it drives up, often
-2-3 s before its tag is read (pc-spbe-01, 2026-12-23). Trucks follow each other within 8 s, so a
-kept frame may show the one before: it can only confirm the tag's plate, never contradict it."""
+Claude reading alongside when enabled; one plate is published on `anpr` for that pass, a local
+read that is not the tag's plate only once Claude has checked it (read_once). Each lane's camera is
+kept open from startup, so the first vehicle after a restart already has frames. The stream's last
+seconds are kept too: a truck's plate faces the camera while it drives up, often 2-3 s before its
+tag is read (pc-spbe-01, 2026-12-23). Trucks follow each other within 8 s, so a kept frame may show
+the one before: it can only confirm the tag's plate, never contradict it."""
 
 import asyncio
 import contextlib
 import logging
 import uuid
 from collections import deque
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
@@ -28,13 +29,15 @@ from spbe_edge.topics import ANPR, ANPR_PENDING, ANPR_TRY, STATE, AnprPending, A
 from spbe_edge.vision.anpr.area import ReadArea, within
 from spbe_edge.vision.anpr.base import PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.claude import PlateFallback
-from spbe_edge.vision.anpr.pipeline import FRAME_INTERVAL_MS, PlateRead, read_plate
+from spbe_edge.vision.anpr.pipeline import FRAME_INTERVAL_MS, PlateRead, close_up, read_plate
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 
 log = logging.getLogger(__name__)
+T = TypeVar("T")
 # DOC_CHECK too, for the Developer's tab Cek Kamera Plat; the face check needs the CPU
 READS_IN = ("IDENTIFYING", "DOC_CHECK")
 RETRY_GAP_S = 0.3  # between two reads of one pass: the OCR runs on the CPU
+DECIDE_S = 1.0  # a plate waits for no second reader in the last second of identify_s
 KEPT_EVERY_S = 1.0  # one stream frame a second is kept
 KEPT_FRAMES = 6  # ~11 MB each at 2560x1440
 TRIES_KEPT = 30  # a pass's tries told to the Developer; a truck held for long adds no more
@@ -80,6 +83,14 @@ async def _first(*reads: Awaitable[tuple[Plate, str] | None]) -> tuple[Plate, st
     finally:
         for t in tasks:
             t.cancel()
+
+
+def _local_answer(r: PlateRead) -> tuple[str, float, str]:
+    return r.plate, r.conf, r.raw_text
+
+
+def _claude_answer(got: tuple[Plate, str]) -> tuple[str, float, str]:
+    return got[0].display, 0.0, f"claude:{got[1]}"
 
 
 @dataclass(frozen=True)
@@ -171,43 +182,100 @@ class AnprService:
     async def read_once(
         self, lane: LaneConfig, attempt_id: uuid.UUID, before: Sequence[Image] = ()
     ) -> tuple[str, float, str] | None:
-        """The local reads and Claude's tries (self.fallback, up to anpr.claude.max_tries fresh
-        frames) side by side from the start: the first plate wins, as (plate, conf, raw_text).
-        Bounded by identify_s: the lane takes the tag's plate by then (plate_from_tag). Claude
-        starts at once because a local read takes 2-7 s on a site PC's Celeron (pc-spbe-01,
-        2026-12-22). `before`: frames from before the tag, which count only for the tag's own
-        plate. Also "Baca plat lagi" (api/lanes.py reread_plate)."""
+        """The lane's plate as (plate, conf, raw_text), from the local reads and Claude's tries
+        (self.fallback, up to anpr.claude.max_tries fresh frames) side by side from the start: a
+        local read takes 2-7 s on a site PC's Celeron (pc-spbe-01, 2026-12-22). The tag's own
+        plate wins at once, whoever read it. Any other local read is checked by Claude on the same
+        plate, and Claude's answer wins when they differ (W read as H: 64 of 64 right against 44,
+        2026-12-25); any other plate Claude's own tries found first waits for a local read of the
+        tag's when there is a tag. No answer in time, or offline: the plate there is. Bounded by
+        identify_s: the lane takes the tag's plate by then (plate_from_tag). `before`: frames from
+        before the tag, which count only for the tag's own plate. Also "Baca plat lagi"
+        (api/lanes.py reread_plate)."""
+        ends = asyncio.get_running_loop().time() + self.cfg.timeouts.identify_s
         local = asyncio.create_task(self._read_local(lane, attempt_id, before))
         claude = (
             self._ask_claude(lane, attempt_id, self.fallback, before) if self.fallback else None
         )
         try:
             with contextlib.suppress(TimeoutError):
-                async with asyncio.timeout(self.cfg.timeouts.identify_s):
+                async with asyncio.timeout_at(ends):
                     waiting: set[asyncio.Task[Any]] = {local} if claude is None else {local, claude}
                     while waiting:
                         done, waiting = await asyncio.wait(
                             waiting, return_when=asyncio.FIRST_COMPLETED
                         )
                         if local in done:
-                            r = local.result()
-                            return r.plate, r.conf, r.raw_text
+                            r, _ = local.result()
+                            if claude is None or self._is_tags(lane, r.key):
+                                return _local_answer(r)
+                            got = await self._checked(lane, attempt_id, r, claude, ends)
+                            return _claude_answer(got) if got else _local_answer(r)
                         if claude in done and (got := claude.result()):
-                            plate, answer = got
-                            return plate.display, 0.0, f"claude:{answer}"
+                            if self._tagged.get(lane.id) and not self._is_tags(lane, got[0].key):
+                                late = await self._in_time(local, ends)
+                                # a kept frame may show the truck before: it contradicts nothing
+                                if late and not late[1] and self._is_tags(lane, late[0].key):
+                                    return _local_answer(late[0])
+                            return _claude_answer(got)
             return None
         finally:
             local.cancel()
             if claude is not None:
                 claude.cancel()
 
+    async def _in_time(self, answer: Awaitable[T], ends: float) -> T | None:
+        """The other reader's answer, waited for anpr.claude.timeout_s at most and never up to the
+        lane's own identify_s: the plate already read must still reach the pass."""
+        left = ends - DECIDE_S - asyncio.get_running_loop().time()
+        try:
+            return await asyncio.wait_for(answer, min(self.cfg.anpr.claude.timeout_s, left))
+        except TimeoutError:
+            return None
+
+    async def _checked(
+        self,
+        lane: LaneConfig,
+        attempt_id: uuid.UUID,
+        r: PlateRead,
+        claude: asyncio.Task[tuple[Plate, str] | None],
+        ends: float,
+    ) -> tuple[Plate, str] | None:
+        """Claude's plate when it is not the local read `r`; None: the same, or no answer. Its own
+        tries end first: they may look at a frame without the plate."""
+        if not claude.done():
+            claude.cancel()
+            await asyncio.wait({claude})
+        got = None if claude.cancelled() else claude.result()
+        if got is None:
+            check = self._pending(lane, attempt_id, self._claude_check(lane, attempt_id, r))
+            got = await self._in_time(check, ends)
+        same = got is not None and got[0].key == r.key
+        log.info("lane %s: local read %s, claude %s", lane.id, r.plate,
+                 "the same" if same else got[0].display if got else "no answer")  # fmt: skip
+        return None if same else got
+
+    async def _claude_check(
+        self, lane: LaneConfig, attempt_id: uuid.UUID, r: PlateRead
+    ) -> tuple[Plate, str] | None:
+        assert self.fallback is not None
+        try:
+            view = close_up(r.frame, r.box)
+            got = await self.fallback.read(view)
+        except Exception as e:  # the type only, as in _claude_tries
+            log.warning("claude check on lane %s failed: %s", lane.id, type(e).__name__)
+            return None
+        self._claude_tried(lane, attempt_id, view, got)
+        return got
+
     async def _read_local(
         self, lane: LaneConfig, attempt_id: uuid.UUID, before: Sequence[Image] = ()
-    ) -> PlateRead:
-        """Reads one frame a try, again and again, until a plate shows up. One frame, not
-        anpr.vote_frames: five took longer than identify_s on the Celeron, so no vote ever ended;
-        the tag check (PLATE_RFID_MISMATCH) still catches a misread. A live frame and one
-        of `before` take turns, the live one first: it may contradict the tag."""
+    ) -> tuple[PlateRead, bool]:
+        """The read, and whether it is off a frame of `before`. Reads one frame a try, again and
+        again, until a plate shows up. One frame, not anpr.vote_frames: five took longer than
+        identify_s on the Celeron, so no vote ever ended; the tag check (PLATE_RFID_MISMATCH) and
+        Claude's (_checked) still catch a misread. A live frame and one of `before` take turns, the
+        live one first: it may contradict the tag."""
         cfg = self.cfg.anpr.model_copy(update={"vote_frames": 1})
         failed, kept, turn = False, list(before), False  # a live frame first
         while True:
@@ -227,7 +295,7 @@ class AnprService:
                     log.exception("plate read failed on lane %s", lane.id)
                 failed, r = True, None
             if r is not None and (old is None or self._is_tags(lane, r.key)):
-                return r
+                return r, old is not None
             await asyncio.sleep(RETRY_GAP_S)
 
     def _tried(
@@ -268,15 +336,22 @@ class AnprService:
         before: Sequence[Image] = (),
     ) -> asyncio.Task[tuple[Plate, str] | None]:
         """Claude's tries in the background, each on a fresh frame, until a plate or max_tries,
-        and alongside them as many frames of `before`.
-        The lane shows "pending" until the series ends, answered, failed or cancelled."""
+        and alongside them as many frames of `before`."""
+        live = asyncio.Event()
+        tries = self._claude_tries(lane, attempt_id, reader, live)
+        kept = self._claude_before(lane, attempt_id, reader, before, live)
+        return self._pending(lane, attempt_id, _first(tries, kept))
+
+    def _pending(
+        self,
+        lane: LaneConfig,
+        attempt_id: uuid.UUID,
+        reading: Coroutine[Any, Any, tuple[Plate, str] | None],
+    ) -> asyncio.Task[tuple[Plate, str] | None]:
+        """Claude's reading as a task, the lane showing "pending" until it ends, answered, failed
+        or cancelled."""
         self.bus.publish(lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=True))
-        task = asyncio.create_task(
-            _first(
-                self._claude_tries(lane, attempt_id, reader, live := asyncio.Event()),
-                self._claude_before(lane, attempt_id, reader, before, live),
-            )
-        )
+        task = asyncio.create_task(reading)
         task.add_done_callback(
             lambda _t: self.bus.publish(
                 lane.id, ANPR_PENDING, AnprPending(attempt_id=attempt_id, pending=False)
@@ -287,7 +362,8 @@ class AnprService:
     async def _claude_tries(
         self, lane: LaneConfig, attempt_id: uuid.UUID, reader: PlateFallback, tried: asyncio.Event
     ) -> tuple[Plate, str] | None:
-        """`tried` is set once the first live frame was read, whatever came of it."""
+        """`tried` is set once the first live frame was read, whatever came of it. The frames go
+        whole: the detector's tallest text lines are often the truck's lettering, not its plate."""
         cfg = self.cfg.anpr.claude
         for n in range(1, cfg.max_tries + 1):
             if n > 1:
