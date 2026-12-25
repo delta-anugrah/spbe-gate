@@ -2105,7 +2105,10 @@
     "triesCount": "{count} tries",
     "triesEmpty": "No tries on this day.",
     "kept": "before the tag",
-    "by": { "local": "The PC's model", "claude": "Claude" },
+    "by": {
+      "local": "The PC's model",
+      "claude": "Claude"
+    },
     "tryCol": {
       "time": "Time",
       "lane": "Lane",
@@ -2142,9 +2145,9 @@
     }
   },
   "learn": {
-    "title": "Learn",
-    "subtitle": "Practise the app on its real screens",
-    "intro": "Do the missions from top to bottom. <b>All data in practice is made up:</b> the real barrier does not move and nothing is saved. When a real truck arrives, practice closes by itself.",
+    "title": "Guide",
+    "subtitle": "The SPBE Gate tutorial, on the real screens",
+    "intro": "Learn this app step by step, on its real screens. Start at number 1. <b>All data here is made up:</b> the real barrier does not move and nothing is saved. If a real vehicle comes, the tutorial closes by itself.",
     "start": "Start",
     "redo": "Again",
     "finished": "Done",
@@ -2155,15 +2158,15 @@
     "waiting": "One moment…",
     "press": "Press the lit part",
     "sample": "Fill in an example",
-    "leave": "Leave practice",
+    "leave": "Leave the tutorial",
     "toList": "Missions",
     "again": "Restart mission",
     "end": "Mission done",
     "following": "Next: {title}",
-    "lost": "The lesson stopped",
+    "lost": "The tutorial stopped",
     "lostBody": "The part of the screen to show did not appear. Start this mission again, no data is lost.",
-    "truckCame": "A truck has arrived",
-    "truckCameBody": "Practice is closed. Opening the gate…",
+    "truckCame": "A vehicle has come",
+    "truckCameBody": "The tutorial closes. Opening Gate…",
     "missions": {
       "tour": {
         "title": "Meet the screen",
@@ -2214,7 +2217,7 @@
       "vehicles": "The trucks, their plates and their RFID tags.",
       "rfid": "Put a new RFID tag on a truck already registered.",
       "documents": "The SPA and LO, the papers a truck brings.",
-      "staff": "The staff who may use this app."
+      "staff": "The staff who may use this app. A new one is made here too, with <b>Add staff</b>."
     },
     "steps": {
       "tour": {
@@ -2227,15 +2230,15 @@
           "body": "Every page is inside the menu. Press the lit button with <b>three lines</b>."
         },
         "lights": {
-          "title": "Device lights",
-          "body": "<b>Green</b> means the device is connected. <b>Red</b> means it is not: tell a technician."
+          "title": "Indicator colours",
+          "body": "<b>Green</b> means the device is connected. <b>Red</b> means it is not: tell the Perta team."
         },
         "pull": {
           "title": "Fetch data",
           "body": "A new truck or paper is not here yet? Press <b>{pull}</b> to fetch the latest data."
         },
         "learn": {
-          "title": "Learn",
+          "title": "Guide",
           "body": "Forgot how? Open this menu at any time to practise again."
         },
         "closeMenu": {
@@ -2244,7 +2247,7 @@
         },
         "lanes": {
           "title": "Gate in and gate out",
-          "body": "These buttons choose the gate you see. When a truck arrives, the screen <b>moves there by itself</b>."
+          "body": "These buttons pick the gate you see. In <b>Automatic</b> mode, as soon as a vehicle's RFID tag is read, the screen <b>moves by itself</b> to the gate that read it."
         },
         "stages": {
           "title": "The checks",
@@ -2358,7 +2361,7 @@
         },
         "stranger": {
           "title": "Example 3: an unknown truck",
-          "body": "This truck is not registered, so there is <b>no {allow} button</b>."
+          "body": "This vehicle is not registered, so {allow} <b>is not there</b>."
         },
         "reject": {
           "title": "Reject the truck",
@@ -2483,6 +2486,7 @@
           "body": "Check the data once more here. From now on this truck and AMT are <b>recognised at the gate</b>."
         }
       }
-    }
+    },
+    "heading": "SPBE Gate tutorial"
   }
 }

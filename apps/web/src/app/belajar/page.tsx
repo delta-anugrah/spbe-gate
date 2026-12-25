@@ -66,6 +66,9 @@ export default function LearnPage() {
   return (
     <Shell view="learn" title={t("title")} subtitle={t("subtitle")}>
       <section className="panel">
+        <div className="panel-head">
+          <h2>{t("heading")}</h2>
+        </div>
         <p className="missions-intro">{t.rich("intro", { b: (c) => <b>{c}</b> })}</p>
         {missions ? (
           <ol className="missions">

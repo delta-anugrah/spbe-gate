@@ -13,6 +13,7 @@ import {
   type Side,
 } from "@/lib/learn/spot";
 
+import { LoadWait } from "./load-wait";
 import { boxOf, FAR, far, find, list, PAD, scrollTo, sight, sizeOf, unlist } from "./sight";
 import { stopTyping, trim, trimmed } from "./trim";
 
@@ -70,6 +71,7 @@ export class Stage {
   private scroll: { scroller: Element; from: number; to: number } | null = null;
   private missing = 0; // since when the lit part is not there
   private misplaced = 0;
+  private readonly load: LoadWait;
   private popup: Element | null = null;
   private wasMet = false;
   private reached = false; // this step's part has been lit
@@ -82,6 +84,7 @@ export class Stage {
     private readonly watcher: Watcher,
     private readonly calm: boolean, // the tablet asks for no motion
   ) {
+    this.load = new LoadWait(parts.shade.parentElement);
     this.light = new Glide(FAR, calm ? 0 : GLIDE_MS);
     this.place = new Glide(FAR, calm ? 0 : GLIDE_MS);
     this.fade = calm ? 1 : FADE_MS;
@@ -140,7 +143,8 @@ export class Stage {
       glide: () => this.arrive(now),
       on: () => this.stay(now),
     };
-    does[this.phase]();
+    if (this.phase === "find" && this.load.holds(now)) this.since = now;
+    else does[this.phase]();
     this.draw(now, step);
   }
 

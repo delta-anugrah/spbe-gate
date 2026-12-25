@@ -33,6 +33,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
+- After the owner's review (2026-12-25): the page is called Panduan and says it is a tutorial; the words are kendaraan, dokumen, diproses and Gate Keeper; the lesson waits for its screen to load before it draws anything; the browser test now plays Kendaraan keluar too.
 - New page Belajar: five missions on the real screens (the screen itself, truck in, truck out, a held truck, Daftar Baru), one lit part and one card per step; Keluar latihan at any time, repeatable from the menu.
 - The practice answers itself in the browser; nothing it does reaches the lanes, the barrier or the database. A real truck closes it and opens the gate.
 - A Gate Keeper's first sign-in on a tablet opens it once.

@@ -135,7 +135,8 @@ export function Tour(props: TourProps) {
   const step = page.kind === "step" ? props.mission.steps[page.at] : undefined;
   const miss = () => setAstray((n) => n + 1);
   return createPortal(
-    <div ref={root} className="tour-parts">
+    // hidden until the stage has seen the screen loaded (load-wait.ts)
+    <div ref={root} className="tour-parts" style={{ visibility: "hidden" }}>
       <div className="tour-shade" aria-hidden="true" onClick={miss} />
       <div className="tour-block" aria-hidden="true" onClick={miss} />
       <div className="tour-ring" aria-hidden="true">

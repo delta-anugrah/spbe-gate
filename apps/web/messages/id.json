@@ -2105,7 +2105,10 @@
     "triesCount": "{count} percobaan",
     "triesEmpty": "Belum ada percobaan pada tanggal ini.",
     "kept": "sebelum tag",
-    "by": { "local": "Model di PC", "claude": "Claude" },
+    "by": {
+      "local": "Model di PC",
+      "claude": "Claude"
+    },
     "tryCol": {
       "time": "Waktu",
       "lane": "Lajur",
@@ -2142,9 +2145,9 @@
     }
   },
   "learn": {
-    "title": "Belajar",
-    "subtitle": "Latihan memakai aplikasi, langsung di layar aslinya",
-    "intro": "Kerjakan misi dari atas ke bawah. <b>Semua data di latihan cuma contoh:</b> palang sungguhan tidak bergerak dan tidak ada yang tersimpan. Kalau ada truk sungguhan datang, latihan tertutup sendiri.",
+    "title": "Panduan",
+    "subtitle": "Tutorial SPBE Gate, langsung di layar aslinya",
+    "intro": "Belajar memakai aplikasi ini langkah demi langkah, langsung di layar aslinya. Kerjakan dari nomor 1. <b>Semua data di sini cuma contoh:</b> palang sungguhan tidak bergerak dan tidak ada yang tersimpan. Kalau ada kendaraan sungguhan datang, tutorial tertutup sendiri.",
     "start": "Mulai",
     "redo": "Ulangi",
     "finished": "Selesai",
@@ -2155,88 +2158,88 @@
     "waiting": "Tunggu sebentar…",
     "press": "Tekan yang menyala",
     "sample": "Isikan contoh",
-    "leave": "Keluar latihan",
+    "leave": "Keluar tutorial",
     "toList": "Daftar misi",
     "again": "Ulangi misi",
     "end": "Misi selesai",
     "following": "Lanjut: {title}",
-    "lost": "Latihannya terhenti",
+    "lost": "Tutorial terhenti",
     "lostBody": "Bagian layar yang mau ditunjukkan tidak muncul. Ulangi misi ini dari awal, tidak ada data yang hilang.",
-    "truckCame": "Ada truk datang",
-    "truckCameBody": "Latihan ditutup. Membuka Gate…",
+    "truckCame": "Ada kendaraan datang",
+    "truckCameBody": "Tutorial ditutup. Membuka Gate…",
     "missions": {
       "tour": {
         "title": "Kenalan dengan layar",
         "about": "Kenali semua menu dan tombol, serta gunanya.",
-        "done": "Sekarang Anda tahu isi setiap menu. Lanjutkan dengan melayani truk masuk."
+        "done": "Sekarang Gate Keeper tahu isi setiap menu. Lanjutkan dengan memproses kendaraan masuk."
       },
       "in": {
-        "title": "Truk masuk",
-        "about": "Layani satu truk dari datang sampai palang terbuka.",
-        "done": "Urutannya: <b>truk dikenali, dokumen, wajah AMT, APD, buka palang</b>. Ikuti layarnya, urutannya selalu sama."
+        "title": "Kendaraan masuk",
+        "about": "Proses satu kendaraan dari datang sampai palang terbuka.",
+        "done": "Urutannya: <b>kendaraan dikenali, dokumen, wajah AMT, APD, buka palang</b>. Ikuti layarnya, urutannya selalu sama."
       },
       "out": {
-        "title": "Truk keluar",
-        "about": "Layani truk yang mau pulang lewat gate keluar.",
-        "done": "Truk keluar lebih singkat: <b>tidak ada scan wajah lagi</b>, cukup sampai palang terbuka."
+        "title": "Kendaraan keluar",
+        "about": "Proses kendaraan yang mau pulang lewat gate keluar.",
+        "done": "Kendaraan keluar lebih singkat: <b>tidak ada scan wajah lagi</b>, cukup sampai palang terbuka."
       },
       "held": {
-        "title": "Truk tertahan",
-        "about": "Apa yang dilakukan kalau wajah, tag, atau truk tidak cocok.",
-        "done": "Ingat: <b>baca tulisan merahnya, cek sendiri ke truk, baru putuskan</b>. Alasan Anda selalu tersimpan di Riwayat Kendaraan."
+        "title": "Kendaraan tertahan",
+        "about": "Apa yang dilakukan kalau wajah, tag, atau kendaraan tidak cocok.",
+        "done": "Ingat: <b>baca tulisan merahnya, cek sendiri ke kendaraan, baru putuskan</b>. Alasan Gate Keeper selalu tersimpan di Riwayat Kendaraan."
       },
       "register": {
         "title": "Daftar baru",
-        "about": "Daftarkan agen, truk, tag RFID, dan wajah AMT.",
-        "done": "Agen, truk, tag RFID, dan AMT sudah terdaftar dalam satu alur. Truk ini siap dikenali di gate."
+        "about": "Daftarkan agen, kendaraan, tag RFID, dan wajah AMT.",
+        "done": "Agen, kendaraan, tag RFID, dan AMT sudah terdaftar dalam satu proses. Kendaraan ini siap dikenali di gate."
       }
     },
     "samples": {
       "count": "560",
       "allowReason": "Tag rusak, plat sudah dicocokkan",
-      "rejectReason": "Truk belum terdaftar",
+      "rejectReason": "Kendaraan belum terdaftar",
       "company": "Latihan Gas Mandiri",
       "plate": "B 9456 KTR",
       "driver": "Andi Pratama",
       "document": "LO-CONTOH-002"
     },
     "pages": {
-      "gate": "Layar utama Anda. Truk masuk dan keluar dilayani di sini.",
-      "gateLive": "Layar utama Anda. Truk masuk dan keluar dilayani di sini.",
-      "process": "Untuk truk yang masih di dalam: catat hasil bongkar dan cek kualitasnya sebelum truk keluar.",
-      "logbook": "Catatan semua truk yang pernah lewat, lengkap dengan jam dan fotonya.",
+      "gate": "Layar utama Gate Keeper. Kendaraan masuk dan keluar diproses di sini.",
+      "gateLive": "Layar utama Gate Keeper. Kendaraan masuk dan keluar diproses di sini.",
+      "process": "Untuk kendaraan yang masih di dalam: catat hasil bongkar dan cek kualitasnya sebelum kendaraan keluar.",
+      "logbook": "Catatan semua kendaraan yang pernah lewat, lengkap dengan jam dan fotonya.",
       "tank": "Gambar isi truk tangki (skid tank) menurut jumlah liternya.",
       "truck": "Gambar muatan truk agen menurut jumlah tabungnya.",
       "faceId": "Daftarkan wajah AMT, atau coba kamera wajah.",
       "plate": "Coba kamera plat: apakah plat nomor terbaca dengan benar.",
-      "register": "Daftarkan agen, truk, tag RFID, dan AMT baru dalam satu alur.",
+      "register": "Daftarkan agen, kendaraan, tag RFID, dan AMT baru sekaligus, dalam satu proses.",
       "companies": "Daftar perusahaan: agen dan transportir.",
       "vehicles": "Daftar truk, plat nomornya, dan tag RFID yang terpasang.",
       "rfid": "Pasang tag RFID baru ke truk yang sudah terdaftar.",
-      "documents": "Daftar SPA dan LO, yaitu surat yang dibawa truk.",
-      "staff": "Daftar petugas yang boleh masuk ke aplikasi ini."
+      "documents": "Daftar SPA dan LO, yaitu dokumen yang dibawa kendaraan.",
+      "staff": "Daftar petugas yang boleh masuk ke aplikasi ini. Petugas baru juga dibuat di sini, tombol <b>Tambah petugas</b>."
     },
     "steps": {
       "tour": {
         "hello": {
           "title": "Selamat datang",
-          "body": "Ini layar yang Anda pakai setiap hari, tapi <b>semua datanya cuma contoh</b>. Ikuti bagian yang menyala, satu per satu."
+          "body": "Ini layar yang Gate Keeper pakai setiap hari, tapi <b>semua datanya cuma contoh</b>. Ikuti bagian yang menyala, satu per satu."
         },
         "openMenu": {
           "title": "Buka menu",
           "body": "Semua halaman ada di dalam menu. Tekan tombol <b>garis tiga</b> yang menyala."
         },
         "lights": {
-          "title": "Lampu alat",
-          "body": "<b>Hijau</b> artinya alat tersambung. <b>Merah</b> artinya terputus: beri tahu teknisi."
+          "title": "Warna indikator",
+          "body": "<b>Hijau</b> artinya alat tersambung. <b>Merah</b> artinya terputus: beri tahu Tim Perta."
         },
         "pull": {
           "title": "Tarik data",
-          "body": "Truk atau surat yang baru dibuat belum muncul? Tekan <b>{pull}</b> untuk mengambil data terbaru."
+          "body": "Data kendaraan atau dokumen yang baru dibuat belum muncul? Tekan <b>{pull}</b> untuk mengambil data terbaru."
         },
         "learn": {
-          "title": "Belajar",
-          "body": "Lupa caranya? Buka menu ini kapan saja untuk mengulang latihan."
+          "title": "Panduan",
+          "body": "Lupa caranya? Buka menu ini kapan saja untuk mengulang tutorial."
         },
         "closeMenu": {
           "title": "Tutup menu",
@@ -2244,11 +2247,11 @@
         },
         "lanes": {
           "title": "Gate masuk dan gate keluar",
-          "body": "Tombol ini memilih gate yang dilihat. Kalau truk datang, layar <b>pindah sendiri</b> ke gate-nya."
+          "body": "Tombol ini memilih gate yang dilihat. Di mode <b>Otomatis</b>, begitu tag RFID kendaraan terbaca, layar <b>pindah sendiri</b> ke gate tempat tag itu terbaca."
         },
         "stages": {
           "title": "Tahap pemeriksaan",
-          "body": "Berurutan untuk setiap truk. <b>Hijau</b>: selesai. <b>Kuning</b>: sedang jalan. <b>Merah</b>: ada masalah."
+          "body": "Berurutan untuk setiap kendaraan. <b>Hijau</b>: selesai. <b>Kuning</b>: sedang jalan. <b>Merah</b>: ada masalah."
         },
         "barrier": {
           "title": "Keadaan palang",
@@ -2256,25 +2259,25 @@
         },
         "mode": {
           "title": "Otomatis atau Manual",
-          "body": "Biarkan di <b>Otomatis</b>: truk dibaca sendiri. Kalau dipindah ke <b>Manual</b>, truk baru dibaca setelah Anda menekan <b>{start}</b>."
+          "body": "Biarkan di <b>Otomatis</b>: kendaraan dibaca sendiri. Kalau dipindah ke <b>Manual</b>, kendaraan baru dibaca setelah Gate Keeper menekan <b>{start}</b>."
         },
         "emergency": {
           "title": "Palang Darurat",
-          "body": "<b>Hanya untuk keadaan darurat.</b> Palang naik saat itu juga dan tetap naik sampai Anda menekan <b>{lower}</b> atau <b>{end}</b>."
+          "body": "<b>Hanya untuk keadaan darurat.</b> Palang naik saat itu juga dan tetap naik sampai Gate Keeper menekan <b>{lower}</b> atau <b>{end}</b>."
         }
       },
       "in": {
         "idle": {
           "title": "Gate masih kosong",
-          "body": "Belum ada truk. Anda <b>tidak perlu menekan apa pun</b>: sistem tahu sendiri saat truk datang."
+          "body": "Belum ada kendaraan. Gate Keeper <b>tidak perlu menekan apa pun</b>: sistem tahu sendiri saat kendaraan datang."
         },
         "read": {
-          "title": "Truk datang",
-          "body": "Sistem membaca <b>tag RFID</b> dan <b>plat nomor</b> truk. Tunggu sampai keduanya hijau."
+          "title": "Kendaraan datang",
+          "body": "Sistem membaca <b>tag RFID</b> dan <b>plat nomor</b> kendaraan. Tunggu sampai keduanya hijau."
         },
         "document": {
-          "title": "Cocokkan surat",
-          "body": "Lihat nomor di surat yang dibawa AMT. Kalau nomornya ada di sini, tekan <b>{use}</b>. Kalau tidak ada, ketik nomornya lalu tekan {check}. Tanpa surat, tekan {skip}."
+          "title": "Cocokkan dokumen",
+          "body": "Lihat nomor di dokumen yang dibawa AMT. Kalau nomornya ada di sini, tekan <b>{use}</b>. Kalau tidak ada, ketik nomornya lalu tekan {check}. Tanpa dokumen, tekan {skip}."
         },
         "face": {
           "title": "Cek wajah AMT",
@@ -2286,7 +2289,7 @@
         },
         "cargo": {
           "title": "Cek muatan",
-          "body": "Hitung tabung yang dibawa. Kalau <b>sama dengan suratnya</b>, centang kotak ini."
+          "body": "Hitung tabung yang dibawa. Kalau <b>sama dengan dokumennya</b>, centang kotak ini."
         },
         "open": {
           "title": "Buka palang",
@@ -2294,21 +2297,21 @@
         },
         "pass": {
           "title": "Palang terbuka",
-          "body": "Persilakan truk masuk. Setelah truk lewat, <b>palang turun sendiri</b> dan layar siap untuk truk berikutnya."
+          "body": "Persilakan kendaraan masuk. Setelah kendaraan lewat, <b>palang turun sendiri</b> dan layar siap untuk kendaraan berikutnya."
         }
       },
       "out": {
         "choose": {
           "title": "Pilih gate keluar",
-          "body": "Tekan tombol ini untuk melihat gate keluar. Saat truk sungguhan datang, layar pindah sendiri."
+          "body": "Tekan tombol ini untuk melihat gate keluar. Di mode Otomatis, layar pindah sendiri saat tag RFID terbaca di gate keluar."
         },
         "read": {
-          "title": "Truk mau keluar",
-          "body": "Sistem mengenali truknya lagi. AMT <b>tidak perlu scan wajah</b>. Tunggu sampai hijau."
+          "title": "Kendaraan mau keluar",
+          "body": "Sistem mengenali kendaraannya lagi. AMT <b>tidak perlu scan wajah</b>. Tunggu sampai hijau."
         },
         "visit": {
           "title": "Mencari catatan masuk",
-          "body": "Sistem mencocokkan truk ini dengan catatannya saat masuk. Kalau ada, <b>palang terbuka sendiri</b>."
+          "body": "Sistem mencocokkan kendaraan ini dengan catatannya saat masuk. Kalau ada, <b>palang terbuka sendiri</b>."
         },
         "count": {
           "title": "Isi jumlah tabung",
@@ -2320,13 +2323,13 @@
         },
         "pass": {
           "title": "Palang terbuka",
-          "body": "Truk boleh keluar. Setelah truk lewat, <b>palang turun sendiri</b>."
+          "body": "Kendaraan boleh keluar. Setelah kendaraan lewat, <b>palang turun sendiri</b>."
         }
       },
       "held": {
         "why": {
-          "title": "Kenapa truk tertahan?",
-          "body": "Kalau ada yang tidak cocok, palang <b>tetap tertutup</b> dan layar menunggu keputusan Anda. Kita coba tiga contoh."
+          "title": "Kenapa kendaraan tertahan?",
+          "body": "Kalau ada yang tidak cocok, palang <b>tetap tertutup</b> dan layar menunggu keputusan Gate Keeper. Kita coba tiga contoh."
         },
         "face": {
           "title": "Contoh 1: wajah tidak cocok",
@@ -2342,27 +2345,27 @@
         },
         "tag": {
           "title": "Contoh 2: tag tidak terbaca",
-          "body": "Plat truk terbaca, tapi tag RFID-nya tidak. <b>Lihat sendiri plat di badan truk</b>: sama dengan yang di layar?"
+          "body": "Plat kendaraan terbaca, tapi tag RFID-nya tidak. <b>Lihat sendiri plat di badan kendaraan</b>: sama dengan yang di layar?"
         },
         "allow": {
           "title": "Izinkan kalau yakin",
-          "body": "Platnya sama, jadi truknya benar. Tekan <b>{allow}</b>."
+          "body": "Platnya sama, jadi kendaraannya benar. Tekan <b>{allow}</b>."
         },
         "reason": {
           "title": "Tulis alasannya",
-          "body": "Alasan <b>wajib diisi</b> dan tersimpan di Riwayat Kendaraan atas nama Anda."
+          "body": "Alasan <b>wajib diisi</b> dan tersimpan di Riwayat Kendaraan atas nama Gate Keeper yang masuk."
         },
         "send": {
           "title": "Kirim keputusan",
-          "body": "Tekan <b>{allow}</b>. Pemeriksaan truk berlanjut."
+          "body": "Tekan <b>{allow}</b>. Pemeriksaan kendaraan berlanjut."
         },
         "stranger": {
-          "title": "Contoh 3: truk tidak dikenal",
-          "body": "Truk ini belum terdaftar, jadi tombol {allow} <b>memang tidak ada</b>."
+          "title": "Contoh 3: kendaraan tidak dikenal",
+          "body": "Kendaraan ini belum terdaftar, jadi tombol {allow} <b>memang tidak ada</b>."
         },
         "reject": {
-          "title": "Tolak truknya",
-          "body": "Tekan <b>{reject}</b>. Truk ini harus didaftarkan dulu sebelum boleh masuk."
+          "title": "Tolak kendaraannya",
+          "body": "Tekan <b>{reject}</b>. Kendaraan ini harus didaftarkan dulu sebelum boleh masuk."
         },
         "rejectReason": {
           "title": "Tulis alasannya",
@@ -2374,17 +2377,17 @@
         },
         "rejected": {
           "title": "Palang tetap tertutup",
-          "body": "Minta truk mundur. Setelah truk pergi, layar kosong lagi dengan sendirinya."
+          "body": "Minta kendaraan mundur. Setelah kendaraan pergi, layar kosong lagi dengan sendirinya."
         },
         "reset": {
           "title": "Tombol {reset}",
-          "body": "Pakai ini kalau layar mulai memeriksa <b>padahal tidak ada truk</b>. Pemeriksaannya dibatalkan dan gate kosong lagi."
+          "body": "Pakai ini kalau layar mulai memeriksa <b>padahal tidak ada kendaraan</b>. Pemeriksaannya dibatalkan dan gate kosong lagi."
         }
       },
       "register": {
         "plan": {
           "title": "Lima langkah pendaftaran",
-          "body": "Urutannya: <b>agen, kendaraan, AMT, surat, ringkasan</b>. Kita daftarkan satu truk baru sampai selesai."
+          "body": "Urutannya: <b>agen, kendaraan, AMT, dokumen, ringkasan</b>. Kita daftarkan satu kendaraan baru sampai selesai."
         },
         "addCompany": {
           "title": "Tambah agen",
@@ -2392,7 +2395,7 @@
         },
         "companyName": {
           "title": "Nama agen",
-          "body": "Ketik <b>nama PT</b> sesuai suratnya."
+          "body": "Ketik <b>nama PT</b> sesuai dokumennya."
         },
         "saveCompany": {
           "title": "Simpan agen",
@@ -2403,15 +2406,15 @@
           "body": "Agennya sudah terpilih. Tekan <b>{next}</b>."
         },
         "addVehicle": {
-          "title": "Tambah truk",
-          "body": "Truk ini belum ada di daftar. Tekan <b>{add}</b>."
+          "title": "Tambah kendaraan",
+          "body": "Kendaraan ini belum ada di daftar. Tekan <b>{add}</b>."
         },
         "plate": {
           "title": "Plat nomor",
-          "body": "Ketik plat nomor <b>persis seperti di badan truk</b>."
+          "body": "Ketik plat nomor <b>persis seperti di badan kendaraan</b>."
         },
         "saveVehicle": {
-          "title": "Simpan truk",
+          "title": "Simpan kendaraan",
           "body": "Tekan <b>{save}</b>. Sesudah ini langsung memasang tag RFID."
         },
         "side": {
@@ -2424,7 +2427,7 @@
         },
         "saveTag": {
           "title": "Simpan tag",
-          "body": "Tekan <b>{save}</b>. Sekarang gate bisa mengenali truk ini."
+          "body": "Tekan <b>{save}</b>. Sekarang gate bisa mengenali kendaraan ini."
         },
         "toDriver": {
           "title": "Lanjut ke AMT",
@@ -2455,19 +2458,19 @@
           "body": "Tekan <b>{save}</b>."
         },
         "toDocument": {
-          "title": "Lanjut ke surat",
+          "title": "Lanjut ke dokumen",
           "body": "Tekan <b>{next}</b>."
         },
         "addDocument": {
-          "title": "Tambah surat SPA atau LO",
-          "body": "Biasanya surat datang sendiri dari BPT Auto dan langkah ini boleh dilewati. Untuk latihan, tekan <b>{add}</b>."
+          "title": "Tambah dokumen SPA atau LO",
+          "body": "Biasanya dokumen datang sendiri dari BPT Auto dan langkah ini boleh dilewati. Untuk latihan, tekan <b>{add}</b>."
         },
         "number": {
-          "title": "Nomor surat",
-          "body": "Ketik <b>nomor surat</b> sesuai kertasnya."
+          "title": "Nomor dokumen",
+          "body": "Ketik <b>nomor dokumen</b> sesuai kertasnya."
         },
         "saveDocument": {
-          "title": "Simpan surat",
+          "title": "Simpan dokumen",
           "body": "Tekan <b>{save}</b>."
         },
         "toSummary": {
@@ -2475,14 +2478,15 @@
           "body": "Tekan <b>{next}</b>."
         },
         "skipDocument": {
-          "title": "Lewati surat",
-          "body": "Suratnya datang sendiri dari BPT Auto. Tekan <b>{skip}</b>."
+          "title": "Lewati dokumen",
+          "body": "Dokumennya datang sendiri dari BPT Auto. Tekan <b>{skip}</b>."
         },
         "summary": {
           "title": "Semua sudah tersimpan",
-          "body": "Periksa lagi datanya di sini. Mulai sekarang truk dan AMT ini <b>dikenali di gate</b>."
+          "body": "Periksa lagi datanya di sini. Mulai sekarang kendaraan dan AMT ini <b>dikenali di gate</b>."
         }
       }
-    }
+    },
+    "heading": "Tutorial SPBE Gate"
   }
 }

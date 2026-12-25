@@ -127,7 +127,7 @@ async function allPages(page: Page): Promise<void> {
   });
 }
 
-for (const mission of ["tour", "in", "held", "register"] as const) {
+for (const mission of ["tour", "in", "out", "held", "register"] as const) {
   test(`mission ${mission} plays to its end and asks nothing of the real gate`, async ({
     page,
   }) => {
@@ -201,6 +201,31 @@ for (const { how, size, taken } of HELD) {
       fields += 1;
     });
     expect(fields).toBe(4); // company, plate, AMT, paper
+  });
+}
+
+for (const mission of ["in", "held"] as const) {
+  test(`mission ${mission} shows nothing of the lesson while its screen loads`, async ({
+    page,
+  }) => {
+    await realGate(page);
+    await developer(page, "/belajar");
+    await page.addInitScript(() => {
+      const seen: string[] = ((window as unknown as { early: string[] }).early = []);
+      const look = () => {
+        const shown = (s: string) =>
+          document.querySelector(s)?.checkVisibility({ visibilityProperty: true }) === true;
+        if (shown(".memuat"))
+          for (const part of [".tour-shade", ".tour-ring", ".tour-card"])
+            if (shown(part)) seen.push(part);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto(`/belajar/latihan?misi=${mission}`);
+    await expect(card(page)).toBeVisible();
+    const early = await page.evaluate(() => (window as unknown as { early: string[] }).early);
+    expect(early).toEqual([]);
   });
 }
 
