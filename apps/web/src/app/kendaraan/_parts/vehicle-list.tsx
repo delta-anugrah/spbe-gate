@@ -59,16 +59,25 @@ interface RowProps {
 function RowActions({ v, actions, onEdit, onTag }: RowProps) {
   const t = useTranslations("vehicles");
   const active = activeTags(v);
-  const items: MenuItem[] = [{ label: t("edit"), onSelect: () => onEdit(v) }];
+  const items: MenuItem[] = [{ label: t("edit"), icon: "edit", onSelect: () => onEdit(v) }];
   if (onTag) {
     if (active.length < MAX_TAGS)
-      items.push({ label: t(active.length ? "addTag" : "setTag"), onSelect: () => onTag(v) });
+      items.push({
+        label: t(active.length ? "addTag" : "setTag"),
+        icon: "tag",
+        onSelect: () => onTag(v),
+      });
     for (const { epc } of active) {
       const label = active.length > 1 ? t("loseTagOf", { end: epc.slice(-EPC_END) }) : t("loseTag");
-      items.push({ label, onSelect: () => void actions.loseTag(v, epc) });
+      items.push({ label, icon: "tagOff", onSelect: () => void actions.loseTag(v, epc) });
     }
   }
-  items.push({ label: t("remove"), danger: true, onSelect: () => void actions.remove(v) });
+  items.push({
+    label: t("remove"),
+    icon: "trash",
+    danger: true,
+    onSelect: () => void actions.remove(v),
+  });
   return <RowMenu name={v.plate} items={items} disabled={actions.busy !== null} />;
 }
 

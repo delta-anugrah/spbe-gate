@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { TextInput } from "@/components/inputs";
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
@@ -147,6 +148,7 @@ export function ChecklistForm(props: ChecklistFormProps) {
           onValue={c.setNotes}
         />
         <button type="submit" className="primary" disabled={c.missing}>
+          <ButtonIcon name={c.ok ? "barrierUp" : "check"} />
           {c.ok ? t("openBarrier") : t("saveChecklist")}
         </button>
       </form>

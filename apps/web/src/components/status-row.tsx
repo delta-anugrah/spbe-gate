@@ -11,6 +11,7 @@ import { DAY, INT, SECONDS, TIME, WEEKDAY } from "@/lib/format";
 import { usePoll } from "@/lib/use-poll";
 import { forgetMe } from "@/lib/use-switches";
 
+import { ButtonIcon } from "./button-icon";
 import { InfoDialog } from "./dialog";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -144,6 +145,7 @@ export function StaffMenu({ staff }: { staff: Me | null }) {
         {t("staff", { name: staff.name, role: staff.roleName })}
       </Link>
       <button type="button" className="danger" onClick={signOut}>
+        <ButtonIcon name="logout" />
         {t("logout")}
       </button>
     </span>

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { edge, type Lane } from "@/lib/api";
 
 import { useDocAmount } from "./amount";
@@ -41,6 +42,7 @@ export function ExitForm({ lane, laneId, run }: { lane: Lane; laneId: string; ru
         />
       </label>
       <button type="submit" className="primary" disabled={!valid}>
+        <ButtonIcon name="barrierUp" />
         {receiving ? t("recordGr") : t("recordGi")}
       </button>
     </form>

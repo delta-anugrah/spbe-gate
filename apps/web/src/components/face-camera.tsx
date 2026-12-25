@@ -14,6 +14,8 @@ import { useReasonText } from "@/lib/reasons";
 import { usePoll } from "@/lib/use-poll";
 import type { NoticeText } from "@/components/notice";
 
+import { ButtonIcon } from "./button-icon";
+
 /** A lane camera as this device has it: the tablet's own camera (driver tablet) is on while this device sends it, on the side it last used. */
 function onThisDevice(camera: FaceCamera, facing: Facing | null): FaceCamera {
   if (!camera.tablet) return camera;
@@ -78,6 +80,7 @@ export function CameraSwitch({
     <span className="camera-buttons">
       {camera.tablet && camera.on && onFlip && (
         <button className="cam-switch" onClick={onFlip} disabled={disabled}>
+          <ButtonIcon name="swap" />
           {t("flip")}
         </button>
       )}

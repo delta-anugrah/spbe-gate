@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { type ActionChange, edge, type GrantChange, type Matrix } from "@/lib/api";
 import { FEATURES, type Level } from "@/lib/features";
 import { useSubmit } from "@/lib/use-submit";
@@ -194,6 +195,7 @@ export function GrantTable({ matrix, onSaved, onError }: GrantTableProps) {
             disabled={count === 0 || saving}
             onClick={() => void save()}
           >
+            <ButtonIcon name="check" />
             {saving ? t("saving") : t("save", { count })}
           </button>
         </div>

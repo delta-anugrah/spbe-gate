@@ -24,6 +24,7 @@ import { localMinute, todayWib } from "@/lib/clock";
 import { DAY } from "@/lib/format";
 import { usePopover } from "@/lib/use-popover";
 
+import { ButtonIcon } from "./button-icon";
 import { FieldProxy } from "./select";
 
 const WEEK = 7;
@@ -135,9 +136,11 @@ function Calendar(props: CalendarProps) {
       <Days {...props} focus={focus} today={today} move={move} />
       <div className="calendar-foot">
         <button type="button" disabled={!value} onClick={() => onPick("")}>
+          <ButtonIcon name="close" />
           {t("clear")}
         </button>
         <button type="button" disabled={!inRange(today, min, max)} onClick={() => onPick(today)}>
+          <ButtonIcon name="calendar" />
           {t("today")}
         </button>
       </div>
@@ -184,6 +187,7 @@ function NowButton({ onClick, disabled }: { onClick: () => void; disabled?: bool
   const t = useTranslations("calendar");
   return (
     <button type="button" className="date-now" disabled={disabled} onClick={onClick}>
+      <ButtonIcon name="clock" />
       {t("now")}
     </button>
   );

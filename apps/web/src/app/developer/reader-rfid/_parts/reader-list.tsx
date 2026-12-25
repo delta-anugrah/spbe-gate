@@ -67,8 +67,8 @@ function ReaderRow({ r, live, busy, onEdit, onRemove }: ReaderRowProps) {
           name={r.name}
           disabled={busy}
           items={[
-            { label: t("edit"), onSelect: onEdit },
-            { label: t("remove"), danger: true, onSelect: onRemove },
+            { label: t("edit"), icon: "edit", onSelect: onEdit },
+            { label: t("remove"), icon: "trash", danger: true, onSelect: onRemove },
           ]}
         />
       </td>

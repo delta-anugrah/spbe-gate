@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
+import { ButtonIcon } from "./button-icon";
+
 export interface ErrorNoticeProps {
   digest: string | undefined;
   onRetry: () => void;
@@ -20,7 +22,10 @@ export function ErrorNotice({ digest, onRetry }: ErrorNoticeProps) {
           {t("reference")} <code>{digest}</code>
         </p>
       ) : null}
-      <Button onClick={onRetry}>{t("retry")}</Button>
+      <Button onClick={onRetry}>
+        <ButtonIcon name="refresh" />
+        {t("retry")}
+      </Button>
     </main>
   );
 }

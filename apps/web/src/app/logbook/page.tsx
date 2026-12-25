@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { Notice, type NoticeText } from "@/components/notice";
 import { Shell } from "@/components/shell";
 import { edge } from "@/lib/api";
@@ -42,6 +43,16 @@ function useLogbook(day: string, order: LogOrder, onNotice: (text: NoticeText) =
   return { book, reload };
 }
 
+function Reload({ onClick }: { onClick: () => void }) {
+  const t = useTranslations("logbook");
+  return (
+    <button onClick={onClick}>
+      <ButtonIcon name="refresh" />
+      {t("reload")}
+    </button>
+  );
+}
+
 /** Logbook: one row per visit on a day, in place of the manual logbook, and apart the passes that became no visit; each with its steps as the edge recorded them (gate_events). */
 export default function LogbookPage() {
   const t = useTranslations("logbook");
@@ -77,7 +88,7 @@ export default function LogbookPage() {
           </option>
         ))}
       </Select>
-      <button onClick={() => asked(reload)}>{t("reload")}</button>
+      <Reload onClick={() => asked(reload)} />
     </>
   );
   return (

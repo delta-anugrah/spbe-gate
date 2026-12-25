@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DAY, TIME } from "@/lib/format";
 import { type PcUpdate, pcUpdate, pollMs, reasonKey, running, stepKey } from "@/lib/pc-update";
 import { useReasonText } from "@/lib/reasons";
@@ -109,6 +110,7 @@ export function UpdateCard() {
       )}
       <div className="acts">
         <button type="button" className="primary" onClick={() => void check()} disabled={busy}>
+          <ButtonIcon name="refresh" />
           {busy ? t("checking") : t("check")}
         </button>
       </div>

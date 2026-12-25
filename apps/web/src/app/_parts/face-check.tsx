@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { CameraSwitch, FaceView, useFaceCamera } from "@/components/face-camera";
 import { Notice, type NoticeText } from "@/components/notice";
 import { edge, type VerifyResult } from "@/lib/api";
@@ -88,6 +89,7 @@ export function FaceCheck() {
           onClick={() => camera && void check(camera.lane)}
           disabled={!camera?.on || checking}
         >
+          <ButtonIcon name="face" />
           {checking ? t("checking") : t("check")}
         </button>
       </section>

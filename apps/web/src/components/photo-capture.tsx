@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
+import { ButtonIcon } from "./button-icon";
+
 const PHOTO_MAX_PX = 1600; // a document page stays readable; the JPEG stays well under the server's 2 MB
 const JPEG_QUALITY = 0.8;
 
@@ -39,6 +41,7 @@ function PhotoList({ label, value, onChange }: Omit<PhotoCaptureProps, "max">) {
             className="danger"
             onClick={() => onChange(value.filter((_, j) => j !== i))}
           >
+            <ButtonIcon name="trash" />
             {t("remove")}
           </button>
         </figure>
@@ -74,6 +77,7 @@ export function PhotoCapture({ label, value, max, onChange }: PhotoCaptureProps)
       <div className="photo-actions">
         {(taken !== null || value.length < max) && (
           <button type="button" onClick={take}>
+            <ButtonIcon name={taken !== null ? "refresh" : "camera"} />
             {t(taken !== null ? "retake" : value.length > 0 ? "takeMore" : "take")}
           </button>
         )}
@@ -86,6 +90,7 @@ export function PhotoCapture({ label, value, max, onChange }: PhotoCaptureProps)
               setTaken(null);
             }}
           >
+            <ButtonIcon name="check" />
             {t("use")}
           </button>
         )}

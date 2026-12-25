@@ -23,9 +23,16 @@ function RoleRow({ r, actions }: { r: Role; actions: RoleActions }) {
   const t = useTranslations("rolesPage");
   const idle = actions.busy === null;
   // a built-in role is never deleted; the server refuses one still held, and says by how many
-  const items: MenuItem[] = [{ label: t("rename"), onSelect: () => void actions.rename(r) }];
+  const items: MenuItem[] = [
+    { label: t("rename"), icon: "edit", onSelect: () => void actions.rename(r) },
+  ];
   if (!r.builtIn)
-    items.push({ label: t("remove"), danger: true, onSelect: () => void actions.remove(r) });
+    items.push({
+      label: t("remove"),
+      icon: "trash",
+      danger: true,
+      onSelect: () => void actions.remove(r),
+    });
   return (
     <tr>
       <td>

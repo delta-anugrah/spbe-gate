@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { ButtonIcon } from "@/components/button-icon";
 import type { Lane } from "@/lib/api";
 import { useGateVoice } from "@/lib/use-gate-voice";
 
@@ -12,6 +13,7 @@ export function VoiceUnlock({ lane }: { lane: Lane | null }) {
   if (!locked) return null;
   return (
     <button type="button" className="primary" onClick={unlock}>
+      <ButtonIcon name="sound" />
       {t("unlock")}
     </button>
   );

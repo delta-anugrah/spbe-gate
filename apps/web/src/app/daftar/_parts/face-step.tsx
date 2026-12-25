@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { CameraSwitch } from "@/components/face-camera";
 import { edge, type FaceCamera, type FaceDraft } from "@/lib/api";
 import { type CaptureProgress, captureProgress } from "@/lib/face-guide";
@@ -106,6 +107,7 @@ export function FaceStep(props: FaceStepProps) {
       </label>
       {draft ? (
         <button className="wide" onClick={() => setDraft(null)} disabled={busy}>
+          <ButtonIcon name="refresh" />
           {t("retake")}
         </button>
       ) : (
@@ -114,6 +116,7 @@ export function FaceStep(props: FaceStepProps) {
           onClick={() => lane && void capture(lane)}
           disabled={!consent || !lane || busy}
         >
+          <ButtonIcon name="face" />
           {busy ? t("capturing") : t("capture")}
         </button>
       )}

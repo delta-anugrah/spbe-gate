@@ -74,11 +74,13 @@ function useRowItems({
 }: RowProps): MenuItem[] {
   const t = useTranslations("documents");
   const offers = docOffers(d, can);
-  const items: MenuItem[] = [{ label: t("detail"), onSelect: () => onOpen(d) }];
-  if (offers.edit) items.push({ label: t("edit"), onSelect: () => onEdit(d) });
-  items.push({ label: t("history"), onSelect: () => onHistory(d) });
-  if (offers.cancel) items.push({ label: t("cancel"), danger: true, onSelect: () => onCancel(d) });
-  if (can.hapus) items.push({ label: t("remove"), danger: true, onSelect: () => onRemove(d) });
+  const items: MenuItem[] = [{ label: t("detail"), icon: "view", onSelect: () => onOpen(d) }];
+  if (offers.edit) items.push({ label: t("edit"), icon: "edit", onSelect: () => onEdit(d) });
+  items.push({ label: t("history"), icon: "history", onSelect: () => onHistory(d) });
+  if (offers.cancel)
+    items.push({ label: t("cancel"), icon: "close", danger: true, onSelect: () => onCancel(d) });
+  if (can.hapus)
+    items.push({ label: t("remove"), icon: "trash", danger: true, onSelect: () => onRemove(d) });
   return items;
 }
 

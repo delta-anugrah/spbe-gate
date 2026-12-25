@@ -1,12 +1,8 @@
-// Line icons of the modals (24px grid, stroke drawn by the CSS)
+// Line icons of the modals (24px grid, stroke drawn by the CSS); the ones a button also shows come from its set
+import { ButtonIcon } from "./button-icon";
 
 export function IconAlert() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 3.5 2.5 20h19L12 3.5Z" />
-      <path d="M12 10v4.5M12 17.5v.01" />
-    </svg>
-  );
+  return <ButtonIcon name="alert" />;
 }
 
 export function IconInfo() {
@@ -19,26 +15,13 @@ export function IconInfo() {
 }
 
 export function IconLock() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="5" y="10.5" width="14" height="10" rx="2" />
-      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
+  return <ButtonIcon name="lock" />;
 }
 
 export function IconCheck() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="m5 12.5 4.5 4.5L19 7.5" />
-    </svg>
-  );
+  return <ButtonIcon name="check" />;
 }
 
 export function IconClose() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
-  );
+  return <ButtonIcon name="close" />;
 }

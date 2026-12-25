@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { ButtonIcon } from "@/components/button-icon";
 import type { Lane } from "@/lib/api";
 import { LANE_MODES, laneMode, manualBanner, scanButton } from "@/lib/lane-mode";
 
@@ -43,6 +44,7 @@ function ScanButton({ lane, laneId, run }: Props) {
         className="primary"
         onClick={() => void run(() => laneMode.scan(laneId))}
       >
+        <ButtonIcon name="scan" />
         {t("start")}
       </button>
     );
@@ -51,6 +53,7 @@ function ScanButton({ lane, laneId, run }: Props) {
     <span className="row-tools">
       <b className="scan-left">{t("scanning", { s: lane.scan_left_s ?? 0 })}</b>
       <button type="button" onClick={() => void run(() => laneMode.cancel(laneId))}>
+        <ButtonIcon name="close" />
         {t("cancel")}
       </button>
     </span>

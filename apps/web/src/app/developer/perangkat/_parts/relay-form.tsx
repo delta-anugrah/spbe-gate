@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { type NoticeText, ok } from "@/components/notice";
 import { barrier, type BarrierPortal, relayDraft, relayInput } from "@/lib/barrier";
 import { useSubmit } from "@/lib/use-submit";
@@ -55,6 +56,7 @@ function RelayForm({ r, name, onSaved, onNotice, onError }: RelayFormProps) {
       <strong>{t("relayTitle", { name })}</strong>
       {r.coils.map((_, i) => [field("up", i), field("down", i)])}
       <button type="submit" className="primary" disabled={saving || !input}>
+        <ButtonIcon name="check" />
         {saving ? t("relaySaving") : t("relaySave")}
       </button>
       {!input && <span className="muted">{t("relayInvalid")}</span>}

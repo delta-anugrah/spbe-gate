@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { NumberInput } from "@/components/inputs";
 import type { NoticeText } from "@/components/notice";
 import {
@@ -165,6 +166,7 @@ function ReadAreaSummary({ area, onEdit }: { area: ReadArea | null; onEdit: () =
           : t("readAreaAll")}
       </p>
       <button type="button" onClick={onEdit}>
+        <ButtonIcon name="edit" />
         {t("readAreaEdit")}
       </button>
     </div>
@@ -206,12 +208,15 @@ export function ReadAreaPanel(props: PanelProps) {
           disabled={!draft}
           onClick={() => void save(draft)}
         >
+          <ButtonIcon name="check" />
           {t("readAreaSave")}
         </button>
         <button type="button" onClick={() => void save(null)}>
+          <ButtonIcon name="photo" />
           {t("readAreaClear")}
         </button>
         <button type="button" onClick={() => onEdit(false)}>
+          <ButtonIcon name="close" />
           {t("readAreaCancel")}
         </button>
       </div>

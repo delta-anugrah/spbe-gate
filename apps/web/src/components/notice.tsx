@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
+import { ButtonIcon } from "./button-icon";
 import { Dialog, DialogHead } from "./dialog";
 import { IconAlert, IconCheck } from "./modal-icons";
 
@@ -60,6 +61,7 @@ function NoticeModal({ text }: { text: Popup }) {
         </p>
         <div className="modal-actions">
           <button type="button" onClick={hide}>
+            <ButtonIcon name="close" />
             {t("close")}
           </button>
         </div>

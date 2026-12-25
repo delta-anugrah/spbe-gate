@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { InfoDialog } from "@/components/dialog";
 import type { Document } from "@/lib/api";
 import { amountText, DAY } from "@/lib/format";
@@ -102,20 +103,24 @@ export function DocumentDetail({ d, nowMs, can, busy, ...props }: DetailProps) {
   const actions = (
     <>
       <button type="button" onClick={() => props.onHistory(d)}>
+        <ButtonIcon name="history" />
         {t("history")}
       </button>
       {can.hapus && (
         <button type="button" className="danger" disabled={busy} onClick={() => props.onRemove(d)}>
+          <ButtonIcon name="trash" />
           {t("remove")}
         </button>
       )}
       {offers.cancel && (
         <button type="button" className="danger" disabled={busy} onClick={() => props.onCancel(d)}>
+          <ButtonIcon name="close" />
           {t("cancel")}
         </button>
       )}
       {offers.edit && (
         <button type="button" className="primary" disabled={busy} onClick={() => props.onEdit(d)}>
+          <ButtonIcon name="edit" />
           {t("edit")}
         </button>
       )}

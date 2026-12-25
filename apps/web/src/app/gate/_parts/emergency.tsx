@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DialogEmpty, InfoDialog } from "@/components/dialog";
 import { useModal } from "@/components/modal";
 import { Loading } from "@/components/perta-pas-mark";
@@ -54,6 +55,7 @@ function BarrierRows(props: {
           title={noCloseRelay(r, a) ? names("noCloseRelay") : undefined}
           onClick={() => onPress(step(a))}
         >
+          <ButtonIcon name={a.move === "open" ? "barrierUp" : "barrierDown"} />
           {t(`buttons.${a.label}`)}
         </button>
       ))}
@@ -87,6 +89,7 @@ function PortalRow(props: {
               onPress(r, name, { action: "end_hold", which: "both", label: t("endHold") })
             }
           >
+            <ButtonIcon name="check" />
             {t("endHold")}
           </button>
         </div>
@@ -219,6 +222,7 @@ export function EmergencyButton({ feature }: { feature: string }) {
   return (
     <>
       <button type="button" className="danger emergency-button" onClick={() => setOpen(true)}>
+        <ButtonIcon name="alert" />
         {t("button")}
       </button>
       {open && <EmergencyDialog onClose={() => setOpen(false)} />}

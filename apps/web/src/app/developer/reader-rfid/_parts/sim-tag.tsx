@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { NumberInput, TextInput } from "@/components/inputs";
 import { rfid } from "@/lib/rfid";
 import { useSubmit } from "@/lib/use-submit";
@@ -22,6 +23,7 @@ export function SimTag({ code, onError }: { code: string; onError: (e: unknown) 
       <TextInput aria-label={t("simEpc")} placeholder={t("simEpc")} value={epc} onValue={setEpc} />
       <NumberInput aria-label={t("antenna")} value={antenna} onValue={setAntenna} />
       <button disabled={saving || !EPC.test(tag)} onClick={() => void send()}>
+        <ButtonIcon name="tag" />
         {t("simSend")}
       </button>
     </span>

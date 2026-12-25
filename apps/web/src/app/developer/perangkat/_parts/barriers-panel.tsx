@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DataTable } from "@/components/data-table";
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import {
@@ -102,6 +103,7 @@ function BarrierRow({ r, nth, busy, onMove }: RowProps) {
             title={noRelay(a) ? t("noCloseRelay") : undefined}
             onClick={() => void onMove(r, a)}
           >
+            <ButtonIcon name={a.move === "open" ? "barrierUp" : "barrierDown"} />
             {busy === key(r.lane, a) ? t(a.move === "open" ? "opening" : "closing") : t(a.label)}
           </button>
         ))}
@@ -171,10 +173,12 @@ function Esp32AccessRow() {
       <Esp32State access={access} />
       <div className="actions">
         <button className="primary" disabled={busy} onClick={() => void set(true)}>
+          <ButtonIcon name="unlock" />
           {t(access.active ? "esp32Renew" : "esp32Open")}
         </button>
         {access.active && (
           <button disabled={busy} onClick={() => void set(false)}>
+            <ButtonIcon name="lock" />
             {t("esp32Close")}
           </button>
         )}

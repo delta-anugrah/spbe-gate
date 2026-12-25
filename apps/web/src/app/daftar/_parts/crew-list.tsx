@@ -35,6 +35,7 @@ function CrewButtons({ crew, lane, actions }: ButtonsProps) {
   const items: MenuItem[] = [
     {
       label: face ? t("reenroll") : t("enroll"),
+      icon: "face",
       disabled: !crew.consent || !lane, // taking a face needs the consent and the camera on
       onSelect: () => lane && void actions.enroll(crew, lane),
     },
@@ -42,6 +43,7 @@ function CrewButtons({ crew, lane, actions }: ButtonsProps) {
   if (face) {
     items.push({
       label: t("removeFace"),
+      icon: "trash",
       danger: true,
       onSelect: () => void actions.removeFace(crew),
     });
@@ -49,9 +51,15 @@ function CrewButtons({ crew, lane, actions }: ButtonsProps) {
   items.push(
     {
       label: crew.consent ? t("revoke") : t("grant"),
+      icon: crew.consent ? "ban" : "check",
       onSelect: () => void actions.toggleConsent(crew),
     },
-    { label: t("removeCrew"), danger: true, onSelect: () => void actions.removeCrew(crew) },
+    {
+      label: t("removeCrew"),
+      icon: "trash",
+      danger: true,
+      onSelect: () => void actions.removeCrew(crew),
+    },
   );
   return <RowMenu name={crew.name} items={items} disabled={actions.busy !== null} />;
 }

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
 
@@ -23,6 +24,7 @@ export function ResetButton({ laneId, run }: { laneId: string; run: Run }) {
   return (
     <>
       <button type="button" className="danger" onClick={() => void reset()}>
+        <ButtonIcon name="refresh" />
         {t("reset")}
       </button>
       {modal}
@@ -36,6 +38,7 @@ export function DoneButton({ lane, laneId, run }: { lane: Lane; laneId: string; 
   if (lane.direction !== "IN" || lane.state !== "PASSING" || lane.loop_sensor) return null;
   return (
     <button type="button" onClick={() => void run(() => edge.laneLeave(laneId))}>
+      <ButtonIcon name="check" />
       {t("done")}
     </button>
   );

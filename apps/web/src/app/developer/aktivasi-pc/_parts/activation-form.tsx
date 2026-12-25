@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { FormPanel } from "@/components/form-panel";
 import { TextInput } from "@/components/inputs";
 import { ApiError } from "@/lib/api";
@@ -85,6 +86,7 @@ export function ActivationForm(props: ActivationFormProps) {
       <div className="acts">
         <PhotoButton reading={f.reading} onFile={(file) => void f.readPhoto(file)} />
         <button type="submit" className="primary" disabled={f.tidy === null}>
+          <ButtonIcon name="key" />
           {f.saving ? t("activating") : t("activate")}
         </button>
       </div>

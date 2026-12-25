@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { CompanySelect } from "@/components/company-select";
 import { Select, TextInput } from "@/components/inputs";
 import { type Company, type Crew, edge, type FaceDraft, type Role } from "@/lib/api";
@@ -119,6 +120,7 @@ export function CrewStep(props: CrewStepProps) {
             className="primary"
             disabled={f.name.trim().length < NAME_MIN || !f.company}
           >
+            <ButtonIcon name="check" />
             {f.saving ? t("saving") : t("save")}
           </button>
         </fieldset>

@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { type PointerEvent, useEffect, useRef } from "react";
 
+import { ButtonIcon } from "./button-icon";
+
 const STROKE_PX = 2.5;
 const INK = "#0a1220";
 
@@ -81,6 +83,7 @@ export function SignaturePad({
         onPointerCancel={up}
       />
       <button type="button" onClick={clear}>
+        <ButtonIcon name="trash" />
         {t("clear")}
       </button>
     </div>

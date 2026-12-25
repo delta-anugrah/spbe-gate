@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { useModal } from "@/components/modal";
 import type { Lane } from "@/lib/api";
 import { call, send } from "@/lib/call";
@@ -47,6 +48,7 @@ export function InsideBox({
       <strong>{t("stillInside", { plate: inside.plate, since })}</strong>
       <div className="acts">
         <button className="danger" onClick={() => void cancel()}>
+          <ButtonIcon name="close" />
           {t("cancelVisit")}
         </button>
       </div>

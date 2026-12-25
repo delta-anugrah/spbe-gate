@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { Select } from "@/components/inputs";
 import {
   BARRIER_CHOICES,
@@ -54,6 +55,7 @@ export function BarrierForm({ saved, onSaved, onError }: BarrierFormProps) {
           </div>
         ))}
         <button type="submit" className="primary" disabled={saving}>
+          <ButtonIcon name="check" />
           {saving ? t("saving") : t("barriers.save")}
         </button>
       </form>

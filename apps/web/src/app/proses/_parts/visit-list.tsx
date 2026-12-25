@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { DataTable } from "@/components/data-table";
 import type { Visit } from "@/lib/api";
 import { timeOf } from "@/lib/format";
@@ -38,7 +39,10 @@ function VisitRow({ v, onChoose }: { v: Visit; onChoose: (id: string) => void })
         <span className={`tag ${p.done ? "ok" : "warn"}`}>{t(`progress.${p.key}`)}</span>
       </td>
       <td className="actions">
-        <button onClick={() => onChoose(v.id)}>{p.done ? t("view") : fill}</button>
+        <button onClick={() => onChoose(v.id)}>
+          <ButtonIcon name={p.done ? "view" : "edit"} />
+          {p.done ? t("view") : fill}
+        </button>
       </td>
     </tr>
   );
@@ -66,7 +70,12 @@ export function VisitList({ visits, onChoose, onReload }: VisitListProps) {
       count={t("count", { count: visits.length })}
       table={table}
       empty={visits.length === 0 ? t("none") : null}
-      tools={<button onClick={onReload}>{t("reload")}</button>}
+      tools={
+        <button onClick={onReload}>
+          <ButtonIcon name="refresh" />
+          {t("reload")}
+        </button>
+      }
     >
       {table.rows.map((v) => (
         <VisitRow key={v.id} v={v} onChoose={onChoose} />

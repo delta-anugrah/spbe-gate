@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { PlateInput } from "@/components/plate-input";
 import { edge, type Lane, type Vehicle } from "@/lib/api";
 import { plateOk } from "@/lib/plate";
@@ -58,6 +59,7 @@ function TagForm({ lane, laneId, run, vehicles }: DeviceProps & { vehicles: Vehi
         onChange={(e) => setEpc(e.target.value)}
       />
       <button type="submit" disabled={!epc.trim() || !open}>
+        <ButtonIcon name="scan" />
         {t("readTag")}
       </button>
     </form>
@@ -85,6 +87,7 @@ function PhotoPicker({ file, onPick }: { file: File | null; onPick: (file: File 
       />
       <span className="file-pick">
         <button type="button" aria-describedby={labelId} onClick={() => input.current?.click()}>
+          <ButtonIcon name="photo" />
           {t("pickPhoto")}
         </button>
         <span className="muted">{file?.name ?? t("noFile")}</span>
@@ -137,6 +140,7 @@ function PhotoForm({ lane, laneId, run }: DeviceProps) {
         </p>
       )}
       <button type="submit" disabled={!photo || !(lane.state === "IDLE" || identifying(lane))}>
+        <ButtonIcon name="scan" />
         {t("readPhoto")}
       </button>
     </form>
@@ -162,6 +166,7 @@ function PlateForm({ lane, laneId, run }: DeviceProps) {
         onValue={setPlate}
       />
       <button type="submit" disabled={!plateOk(plate) || !identifying(lane)}>
+        <ButtonIcon name="check" />
         {t("usePlate")}
       </button>
     </form>
@@ -190,9 +195,11 @@ export function DevicePanel({
           disabled={!idle}
           onClick={() => void run(() => edge.laneArrive(laneId))}
         >
+          <ButtonIcon name="truck" />
           {t("arrive")}
         </button>
         <button disabled={idle} onClick={() => void run(() => edge.laneLeave(laneId))}>
+          <ButtonIcon name="check" />
           {t("leave")}
         </button>
       </div>

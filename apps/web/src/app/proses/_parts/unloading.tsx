@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { NumberInput } from "@/components/inputs";
 import { useModal } from "@/components/modal";
 import { edge, type Reading, type Visit } from "@/lib/api";
@@ -164,6 +165,7 @@ export function Unloading(props: UnloadingProps) {
           <strong>{t(`phase.${phase}`)}</strong>
           <ReadingFields values={values} set={set} />
           <button type="submit" className="primary" disabled={!ready}>
+            <ButtonIcon name="check" />
             {t("saveReading", { phase: t(`phaseLower.${phase}`) })}
           </button>
         </form>
