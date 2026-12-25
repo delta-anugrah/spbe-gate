@@ -10,6 +10,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
   Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Ikon di tiap tombol (2026-12-25; belum dilihat di tablet asli):** semua tombol berlabel punya ikon garis di sebelah teksnya
+  (`apps/web/src/components/button-icon.tsx`; satu ikon satu arti, aturannya di [DEVELOPMENT](DEVELOPMENT.md)). Hanya tampilan.
 - **Mode gate Otomatis / Manual per lajur (2026-12-23, migrasi 0037; belum dicoba di tablet):** halaman Gate punya
   pilihan Otomatis / Manual per lajur (tersimpan di PC, bawaan Otomatis). Manual: tag RFID dan loop di lajur kosong
   diabaikan sampai gate keeper menekan Mulai scan (jendela 15 detik, hitung mundur, Batal); spanduk merah tetap tampil
