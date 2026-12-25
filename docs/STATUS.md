@@ -8,7 +8,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu (operasional: Gate, Gate (alat asli),
   Proses, Skid tank, Truk agen, Logbook, Face ID (tab Uji dan Daftar), Plat, Perusahaan, Kendaraan (tab Kendaraan dan Tag RFID),
   Daftar RFID, Dokumen, Daftar Baru (hanya selama `tablet_register` nyala), Petugas, Akun; dan 5 menu Developer: Peran & Akses (tab Peran, Hak Akses, Halaman), Perangkat (tab Reader RFID,
-  Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Riwayat Putus), Setelan Gate, Gate Keluar Saja, Aktivasi PC; menu digabung 2026-12-16, alamat lama dialihkan) plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Mode gate Otomatis / Manual per lajur (2026-12-23, migrasi 0037; belum dicoba di tablet):** halaman Gate punya
   pilihan Otomatis / Manual per lajur (tersimpan di PC, bawaan Otomatis). Manual: tag RFID dan loop di lajur kosong
@@ -409,6 +409,11 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   dari tag, plat tag di sebelah bacaan kamera (Cocok, Beda, Tidak terbaca; "Claude" bila Claude yang membaca), ringkasan sehari, pilih tanggal, foto
   lewat "Lihat foto" (GET /api/v1/plate-checks). Di bawahnya daftar Percobaan baca plat: tiap gambar yang dicoba, dibaca model di PC atau
   Claude, teks mentahnya, hasilnya dibanding tag, fotonya (14 hari), dan ringkasan cocok/beda/tidak terbaca per model. Tidak pernah tampil di Logbook atau layar gate.
+- **Riwayat Putus** (Developer > Perangkat, tab Riwayat Putus, fitur `reader-rfid`, hanya Developer, 2026-12-25; belum dicoba di pc-spbe-01):
+  kapan tiap reader RFID, kamera plat, papan relay dan kamera wajah terputus, tersambung lagi, dan berapa lama; filter jenis dan tanggal
+  (bawaan 7 hari terakhir), cari, urut, halaman (GET /api/v1/device-outages). Dicatat edge (`edge/spbe_edge/device_history.py`) dari status yang sama dengan
+  lampu di menu, jadi reader sim tidak ikut. Putus di bawah 30 detik tidak dicatat, selama PC atau edge mati tidak ada catatan, disimpan
+  90 hari, belum dikirim ke cloud.
 - **Loop** (Developer > Perangkat, tab Loop, fitur `palang`, hanya Developer, baca saja): loop detector tiap lajur seperti yang dipakai gate
   (Ada kendaraan / Kosong / Tidak terbaca / Tanpa loop, sejak jam berapa), dicek tiap 500 ms (cepatnya ikut edge: langsung bila ESP32 mengirim perubahan, paling lambat 5 s), plus perubahan terakhir sejak tab dibuka (perubahan loop berjam `since` edge, Tidak terbaca dan pulihnya berjam saat tab melihatnya; `apps/web/src/lib/loops.ts`)
   (GET /api/v1/io/loops). Kendaraan di loop tetap diproses gate, jadi uji saat jalur kosong.

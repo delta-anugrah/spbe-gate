@@ -209,13 +209,18 @@ export const FEATURES: readonly Feature[] = [
     write: [VEHICLE_TAG, /^\/api\/rfid-tags\/cloud$/],
     developerOnly: true, // the cloud keys a truck by its tag: only our team registers one
   },
-  // Perangkat: tab Reader RFID, Kamera ANPR, Palang and Loop (palang's), Rekaman and Cek Kamera Plat (kamera-anpr's)
+  // Perangkat: tab Reader RFID, Kamera ANPR, Palang and Loop (palang's), Rekaman and Cek Kamera Plat (kamera-anpr's), Riwayat Putus (reader-rfid's)
   {
     code: "reader-rfid",
     menu: PERANGKAT,
     pages: [PERANGKAT],
     // an Electron reader's network as it reports it, and its relays, beep and network change (edge)
-    read: [RFID_READERS, RFID_LIVE, /^\/api\/rfid\/readers\/[^/]+\/network$/],
+    read: [
+      RFID_READERS,
+      RFID_LIVE,
+      /^\/api\/rfid\/readers\/[^/]+\/network$/,
+      /^\/api\/device-outages$/, // tab Riwayat Putus, every kind of device
+    ],
     write: [
       /^\/api\/rfid-readers(\/[^/]+)?$/,
       /^\/api\/rfid\/readers\/[^/]+\/(?:sim|relay|beep|network)$/,
