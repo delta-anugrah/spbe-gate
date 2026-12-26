@@ -52,7 +52,7 @@ function useRegistration(reload: () => Promise<void>, setNotice: (text: NoticeTe
   return { consent, setConsent, draft, setDraft, saved, failed };
 }
 
-/** AMT's tab Daftar Wajah: the face first (with the crew's consent), then the crew's data. */
+/** AMT's tab Daftarkan Wajah: the face first (with the crew's consent), then the crew's data. */
 export function RegisterPanel() {
   const { errorNotice } = useReasonText();
   const [notice, setNotice] = useState<NoticeText>(null);

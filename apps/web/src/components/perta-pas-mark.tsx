@@ -1,3 +1,5 @@
+import { useTranslations } from "next-intl";
+
 /** The PERTA PAS mark (the red and blue P), as in bpt's perta-pas-mark.svg. */
 export function PertaPasMark() {
   return (
@@ -11,12 +13,15 @@ export function PertaPasMark() {
   );
 }
 
-/** A loading state as in bpt (`bpt-memuat`): the PERTA PAS mark breathing over what is loading. */
-export function Loading({ text }: { text: string }) {
+/** A loading state: the PERTA PAS mark breathing in a turning ring, over "Memuat…" or what is loading. */
+export function Loading({ text }: { text?: string }) {
+  const t = useTranslations("loading");
   return (
     <div className="memuat" role="status">
-      <PertaPasMark />
-      <span>{text}</span>
+      <span className="memuat-ring">
+        <PertaPasMark />
+      </span>
+      <span>{text ?? t("text")}</span>
     </div>
   );
 }

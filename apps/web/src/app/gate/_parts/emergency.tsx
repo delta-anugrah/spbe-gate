@@ -228,7 +228,7 @@ function EmergencyDialog({ onClose }: { onClose: () => void }) {
             {result.text}
           </p>
         )}
-        {rows === null && <Loading text={t("title")} />}
+        {rows === null && <Loading />}
         {rows?.length === 0 && <DialogEmpty text={t("empty")} />}
         {rows?.map((r, i) => (
           <PortalRow

@@ -95,7 +95,7 @@ export const FEATURES: readonly Feature[] = [
   },
   { code: "skid-tank", menu: "/skid-tank", pages: ["/skid-tank"], read: [], write: [] },
   { code: "truk-agen", menu: "/truk-agen", pages: ["/truk-agen"], read: [], write: [] },
-  // AMT (/): tab Daftar Wajah and tab Uji Wajah; "/" is always open, each tab shows for its feature
+  // AMT (/): tab Daftarkan Wajah and tab Cek Wajah; "/" is always open, each tab shows for its feature
   {
     code: "uji-wajah",
     menu: "/",

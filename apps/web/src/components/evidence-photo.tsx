@@ -20,11 +20,12 @@ const TRIES = 4;
 export function EvidencePhoto({ src, caption }: { src: string; caption: string }) {
   const t = useTranslations("photoZoom");
   const [tries, setTries] = useState(0);
+  const [loaded, setLoaded] = useState(false); // until then no broken picture
   const [open, setOpen] = useState(false);
   if (tries >= TRIES) return null;
   const url = tries === 0 ? src : `${src}?try=${tries}`;
   return (
-    <figure className="evidence-photo">
+    <figure className="evidence-photo" hidden={!loaded}>
       <button
         type="button"
         title={t("open")}
@@ -35,6 +36,7 @@ export function EvidencePhoto({ src, caption }: { src: string; caption: string }
           key={tries}
           src={url}
           alt={caption}
+          onLoad={() => setLoaded(true)}
           onError={() => setTimeout(() => setTries((n) => n + 1), RETRY_MS)}
         />
       </button>

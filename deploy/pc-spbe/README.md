@@ -62,7 +62,7 @@ One pass, top to bottom, for a new mini PC or a reinstall. Every step below link
 3. `https://10.42.0.1:8443/`, sign in as the Developer, allow the camera; install the app (Tambahkan ke layar utama)
    and pin it.
 4. Developer > Perangkat: add the RFID readers (tab Reader RFID); every device answers.
-5. Walk the flow once: AMT (tab Daftar Wajah: consent, capture), one truck through Gate to the barrier, Logbook.
+5. Walk the flow once: AMT (tab Daftarkan Wajah: consent, capture), one truck through Gate to the barrier, Logbook.
 
 **G. Lock-down left by hand** ("Locked down")
 

@@ -924,8 +924,9 @@ html[data-sidebar="folded"] {
     display: none;
   }
 }
-/* a phone: the site and section wrap to a second short line instead of being cut; the down dot keeps only its title */
-@media (max-width: 600px) {
+/* a phone or the upright tablet: the site and section wrap to a second short line, and the down dot keeps only its title,
+   so the page's name is never cut beside Palang Darurat (GATE KELUAR read "GAT…" at 633 px, Abel 2026-12-26) */
+@media (max-width: 760px) {
   .eyebrow {
     line-height: 1.25;
     white-space: normal;
@@ -1331,6 +1332,13 @@ video.mirror {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.viewer .empty + img {
+  visibility: hidden; /* no picture yet: no broken-image mark behind the loading one */
+}
+.viewer .empty .memuat {
+  padding: 0;
+  color: inherit;
 }
 .viewer .empty .cam-icon {
   width: 44px;
@@ -1827,6 +1835,30 @@ fieldset {
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 14px;
+}
+/* a page's tabs: one bar of equal tabs, the open one filled (Abel 2026-12-26) */
+.choices.tabs {
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel2);
+}
+.choices.tabs button {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: max-content;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.choices.tabs button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-ink);
 }
 /* the gate's lanes: one full-width row of equal tabs */
 .choices.lanes {
@@ -3498,9 +3530,30 @@ th[aria-sort="descending"] .sort-icon .down {
   padding: 72px 0;
   color: var(--muted);
 }
+.memuat-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+}
+.memuat-ring::before {
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--line);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  content: "";
+  animation: putar 0.9s linear infinite;
+}
+@keyframes putar {
+  to {
+    rotate: 360deg;
+  }
+}
 .memuat svg {
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   animation: denyut 1.2s ease-in-out infinite;
 }
 @keyframes denyut {
@@ -3515,7 +3568,8 @@ th[aria-sort="descending"] .sort-icon .down {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .memuat svg {
+  .memuat svg,
+  .memuat-ring::before {
     animation: none;
   }
 }
@@ -3917,6 +3971,9 @@ th[aria-sort="descending"] .sort-icon .down {
   gap: 4px;
   width: min(160px, 45%);
   margin: 0;
+}
+.evidence-photo[hidden] {
+  display: none;
 }
 .evidence-photo img {
   width: 100%;

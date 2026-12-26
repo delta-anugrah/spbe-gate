@@ -43,7 +43,7 @@ function Verdict({ result }: { result: VerifyResult }) {
   );
 }
 
-/** AMT's tab Uji Wajah: a registered driver looks at the camera, the edge says who it is (1:N); a test of the face check. */
+/** AMT's tab Cek Wajah: a registered driver looks at the camera, the edge says who it is (1:N); a test of the face check. */
 export function FaceCheck() {
   const t = useTranslations("check");
   const { errorNotice } = useReasonText();

@@ -56,6 +56,7 @@ async def test_a_password_is_sealed_and_the_lane_reads_with_it(
         "rtsp://admin:baru%3A123@192.168.1.64:554/Streaming/Channels/101"
     )
     assert camera == {"code": "ANPR-001", "lane": "IN-1", "has_password": True, "live": True}
+    assert [s["id"] for s in sources] == ["lane:IN-1"]  # OUT-1 has no camera on the page
     assert "baru" not in str(sources)  # the address with its password never leaves the edge
 
 
