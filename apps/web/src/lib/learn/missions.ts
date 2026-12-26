@@ -131,8 +131,7 @@ const truckOut = (s: Setting): Step[] => [
   { id: "pass", target: BARRIER },
 ];
 
-// as `enforcement: warn` (every site) shows it: a failed check goes on to the checklist, marked red
-// shortcut: `block` is not practised, add its Izinkan once a site runs it
+// shortcut: `enforcement: warn` only (every site runs it), add `block` with its Izinkan once a site does
 const held = (s: Setting): Step[] => [
   { id: "why" },
   { id: "face", target: ".crew-missing", enter: "failedFace" },
