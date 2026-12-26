@@ -227,7 +227,9 @@ export function GateView({
   const face = useFaceCamera(setNotice);
   const [lane, setLane, stale] = useLane(laneId);
   useFollowLanes(lanes, laneId, lane, choose);
-  const run = useRun(setNotice, setLane, stale);
+  // a truck moved to the other lane (to-exit.tsx) answers that lane: the page goes along
+  const show = (l: Lane) => (l.lane === laneId ? setLane(l) : choose(l.lane));
+  const run = useRun(setNotice, show, stale);
 
   function choose(id: string) {
     setNotice(null);

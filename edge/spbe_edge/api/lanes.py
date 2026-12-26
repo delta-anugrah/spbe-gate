@@ -492,6 +492,20 @@ async def reset(lane_id: str, svc: Svc) -> LaneSnapshot:
     return await _answer(lane, lane.reset())
 
 
+@router.post("/{lane_id}/to-exit")
+async def to_exit(
+    lane_id: str,
+    svc: Svc,
+    x_staff_id: Annotated[uuid.UUID, Header()],  # the web proxy sets it from the session
+) -> LaneSnapshot:
+    """The truck lane IN took is leaving: on to the gate's lane OUT, whose snapshot is answered."""
+    try:
+        out = await _lane(svc, lane_id).to_exit(x_staff_id)
+    except Refused as e:
+        raise HTTPException(e.status, {"reason": e.reason}) from e
+    return out.snapshot()
+
+
 @router.post("/{lane_id}/exit-qty")
 async def exit_qty(
     lane_id: str,

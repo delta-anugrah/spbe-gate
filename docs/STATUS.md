@@ -112,6 +112,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   lintasan seperti loop.
 - Gate bersama IN dan OUT: tag yang terbaca di lajur kosong selagi lajur lain gate itu masih memegang truk tidak
   dihitung, dan lajur itu menulis "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat." (`portal_busy`).
+- Truk keluar yang tidak tercatat masuk (2026-12-26, belum dites dengan truk): bila antena gate keluar membacanya lebih
+  dulu, Gate Masuk bertanya "masuk atau keluar?"; "Kendaraan ini keluar" memindahkannya ke Gate Keluar, yang minta alasan
+  sebelum palang dibuka (`to_exit`, SPEC-EDGE §3.3).
 - Antrean RFID (2026-12-23, T-108, belum dites dengan truk): hanya tag terdaftar yang memulai lintasan; beberapa truk
   terbaca tanpa plat salah satunya (juga bila kamera membaca plat truk lain, 2026-12-25) = gate keeper memilih (`TAG_CHOICE`); lintasan yang ditinggal batal sendiri setelah 5 menit
   (`TAG_GONE`); peringatan truk ikut lewat (`TAILGATE`). SPEC-EDGE §3.3 dan §4.1.

@@ -194,6 +194,8 @@ class LaneSnapshot(_Payload):
     barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
     inside: LaneInside | None = None  # lane IN, idle: a tag of a vehicle still recorded inside
+    # lane IN: its truck can move to lane OUT (POST to-exit); likely: OUT's antenna read it first
+    to_exit: Literal["possible", "likely"] | None = None
     portal_busy: bool = False  # idle: a tag read while the portal's other lane has a truck
     unknown_tag: str | None = None  # idle: an unregistered tag's EPC, which starts nothing
     tag_choices: list[LaneTagChoice] = []  # HOLD TAG_CHOICE: the trucks read, strongest first

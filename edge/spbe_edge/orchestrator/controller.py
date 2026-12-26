@@ -115,6 +115,7 @@ TAILGATE_SHOWN = timedelta(minutes=2)
 # shortcut: a fixed wait for the truck when the loop says nothing; tune it on the site's photos
 PHOTO_WAIT = timedelta(seconds=6)
 TRY_FIELDS = {"n", "ts", "by", "plate", "text", "kept"}
+OUT_FIRST = timedelta(seconds=30)  # lane OUT read the tag this long before lane IN took it
 DROP_LOG_EVERY = timedelta(seconds=30)  # a tag not counted is logged once per reason this often
 SCAN_WINDOW = timedelta(seconds=15)  # a MANUAL lane's "Mulai scan": the next tag starts the pass
 Mode = Literal["AUTO", "MANUAL"]
@@ -190,6 +191,8 @@ class LaneController:
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
         self._typed: dict[str, str | None] | None = None  # the number being checked, and by whom
         self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
+        self._idle_reads: dict[str, datetime] = {}  # tags read with the whole gate idle
+        self._out_first: str | None = None  # lane IN: this pass's tag, if lane OUT read it first
         self._busy_at: datetime | None = None  # last tag dropped as the portal's other lane is busy
         self._unknown_tag: tuple[str, datetime] | None = None  # the last unregistered tag, idle
         self._tag_at: datetime | None = None  # when a tag of this pass's truck was last read
@@ -285,6 +288,7 @@ class LaneController:
         through it: the truck that just went in is still in view of the OUT antenna. A tag of no
         registered vehicle starts nothing: the tablet only shows it was read. A MANUAL
         lane takes one only in its "Mulai scan" window."""
+        self._note_idle_read(epc)
         if await self._waits_for_scan():
             self._dropped("manual", epc, "tag %s on a manual lane, no scan: not counted", epc)
             return
@@ -324,6 +328,84 @@ class LaneController:
         vehicle = self._ref(found)
         here = not wrong_side
         await self.act(lambda m, now: m.rfid(now, epc, vehicle, strength, here), self._no_new_pass)
+
+    def _note_idle_read(self, epc: str) -> None:
+        """Which antenna saw the truck first: a hint of its direction when no visit tells it."""
+        if any(o.machine.state is not State.IDLE for o in (self, *self.portal)):
+            return
+        now = self.clock.now()
+        self._idle_reads = {k: t for k, t in self._idle_reads.items() if now - t <= OUT_FIRST}
+        self._idle_reads[epc] = now
+        if self.lane.direction == "IN":
+            at = [o._idle_reads.get(epc) for o in self.portal if o.lane.direction == "OUT"]
+            self._out_first = epc if any(t and now - t <= OUT_FIRST for t in at) else None
+
+    def _to_exit(self) -> Literal["possible", "likely"] | None:
+        m = self.machine
+        if (
+            self.lane.direction != "IN"
+            or m.vehicle is None
+            or m.state in (State.IDLE, State.OPENING, State.PASSING)
+            or not any(o.lane.direction == "OUT" for o in self.portal)
+        ):
+            return None
+        return "likely" if self._out_first and self._out_first == m.rfid_epc else "possible"
+
+    async def to_exit(self, staff_id: uuid.UUID) -> "LaneController":
+        """Lane IN took a truck that is leaving (no open visit: it came in unrecorded). The gate
+        keeper moves it to lane OUT, which holds it at NO_OPEN_VISIT to allow with a reason; one
+        whose visit is open after all leaves by lane OUT's usual checks. Both lanes or neither:
+        OUT starts inside IN's transaction, and ends again if that is not committed."""
+        started = False
+        out = next((o for o in self.portal if o.lane.direction == "OUT"), None)
+
+        def check(m: LaneIn) -> None:
+            if out is None or self._to_exit() is None:
+                raise Refused(409, "NOT_LEAVING")
+
+        def start(m: LaneIn, now: datetime) -> list[Effect]:
+            own, v = self.machine, self.machine.vehicle
+            effects = m.arrive(now)
+            m.typed_by = own.typed_by
+            if own.rfid_epc and own.rfid_vehicle and v and own.rfid_vehicle.id == v.id:
+                return effects + m.rfid(now, own.rfid_epc, v)
+            typed = own.plate_typed
+            return effects + (m.plate(now, v.plate, v, read=not typed) if v else [])
+
+        def free(m: LaneIn) -> None:
+            _in(State.IDLE, "LANE_BUSY")(m)
+            self._no_new_pass(m)
+
+        async def save(s: AsyncSession) -> None:
+            nonlocal started
+            assert out is not None and self.machine.vehicle is not None
+            user = await s.get(User, staff_id)
+            _, lane_id = await self._db_ids(s)
+            await out.act(start, free)
+            started = True
+            step = GateEvent(
+                attempt_id=self.attempt_id,
+                lane_id=lane_id,
+                type="OVERRIDE",
+                payload={
+                    "action": "to_exit",
+                    "plate": self.machine.vehicle.plate,
+                    "out_first": self._to_exit() == "likely",
+                    "user": str(staff_id),
+                    "by": user.label if user else str(staff_id),
+                },
+                ts=self.clock.now(),
+            )
+            s.add(step)
+
+        try:
+            await self.act(lambda m, now: m.leave(now, "WRONG_WAY"), check, save)
+        except Exception:
+            if out is not None and started:
+                await out.reset()  # lane IN still has the truck
+            raise
+        assert out is not None
+        return out
 
     def _note_tag(self, found: Vehicle | None, strength: int) -> None:
         """A registered tag in view: this pass's truck is still here, or another one is close."""
@@ -1300,6 +1382,7 @@ class LaneController:
             barrier=self.barrier,
             visit_id=visit.id if visit else None,
             inside=self._shown_inside(),
+            to_exit=self._to_exit(),
             portal_busy=self._portal_busy(),
             unknown_tag=self._shown_unknown(),
             tag_choices=[

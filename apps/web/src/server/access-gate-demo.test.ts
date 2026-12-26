@@ -16,7 +16,15 @@ describe("the demo gate while the real one is on (live_gate)", () => {
       expect(post("GATE_KEEPER", GATE_KEEPER, action), action).toBe(true); // the demo gate, live_gate off
       expect(post("DEVELOPER", live, action), action).toBe(true); // Uji Gate
     }
-    for (const action of ["leave", "reset", "checklist", "override", "document", "pick-vehicle"])
+    for (const action of [
+      "leave",
+      "reset",
+      "checklist",
+      "override",
+      "document",
+      "pick-vehicle",
+      "to-exit",
+    ])
       expect(post("GATE_KEEPER", live, action), action).toBe(true);
   });
 });

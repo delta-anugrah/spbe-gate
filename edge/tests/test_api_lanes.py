@@ -654,6 +654,15 @@ async def test_a_tag_of_a_truck_still_inside_shows_it_and_a_cancel_lets_it_in_ag
     )
 
 
+async def test_to_exit_needs_who_asks_and_a_truck_in_hand(gate: Gate) -> None:
+    url = "/api/v1/lanes/IN-1/to-exit"
+    nobody = await gate.http.post(url)
+    idle = await gate.http.post(url, headers={"x-staff-id": str(uuid.uuid4())})
+
+    assert nobody.status_code == 422
+    assert (idle.status_code, idle.json()["detail"]["reason"]) == (409, "NOT_LEAVING")
+
+
 async def test_who_typed_the_number_is_in_the_logbook_step_it_caused(gate: Gate) -> None:
     user = await _gate_keeper(gate)
     await gate.post("arrive")

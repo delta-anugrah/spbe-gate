@@ -31,6 +31,7 @@ export function useStepText(): (e: LogStep) => string {
   const answer = (p: LogStep["payload"]): string => {
     if (p.action === "pick_vehicle")
       return t("picked", { plate: String(p.plate), by: String(p.by) });
+    if (p.action === "to_exit") return t("toExit", { plate: String(p.plate), by: String(p.by) });
     const said = { hold: hold(String(p.hold)), reason: String(p.reason) };
     return p.action === "allow" ? t("allowed", said) : t("rejected", said);
   };

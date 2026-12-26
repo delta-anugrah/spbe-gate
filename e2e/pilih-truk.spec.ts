@@ -163,3 +163,54 @@ test("the plate camera runs only on request once the truck is known, and by itse
   await expect.poll(() => streams).toBeGreaterThan(0);
   await expect(show).toHaveCount(0);
 });
+
+test("a truck the OUT antenna read first: the gate keeper is asked, and Keluar moves the page to gate out", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "ARAH_UJI" } });
+  expect(made.ok()).toBe(true);
+  const vehicle = { id: NEAR.vehicle_id, plate: NEAR.plate, type: "AGENT_TRUCK" };
+  const pass = { ...LANE, state: "FACE_CHECK", hold: null, rfid_epc: "E2000001", vehicle };
+  const out = { ...pass, lane: "OUT-1", direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" };
+  const free = { ...IDLE, unknown_tag: null, tailgate: null };
+  const lanes: Record<string, object> = {
+    "IN-1": { ...pass, attempt_id: "A1", to_exit: "likely" },
+    "OUT-1": { ...free, lane: "OUT-1", direction: "OUT" },
+  };
+  await fakeLane(page, () => free);
+  await page.route(
+    (url) => url.pathname === "/api/v1/lanes",
+    (route) =>
+      route.fulfill({
+        json: Object.keys(lanes).map((id) => ({
+          id,
+          direction: id.split("-")[0],
+          purpose: "MIXED",
+        })),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => {
+      const [id = "", action] = new URL(route.request().url()).pathname.split("/").slice(4);
+      if (action !== "to-exit") return route.fulfill({ json: lanes[id] });
+      lanes["IN-1"] = free;
+      lanes["OUT-1"] = { ...out, can_allow: true };
+      return route.fulfill({ json: lanes["OUT-1"] });
+    },
+  );
+
+  await signIn(page, (await made.json()) as Account, "/gate");
+  await hydrated(page);
+  const asked = page.getByText(fill(G.whichWay, { plate: NEAR.plate }));
+  const leaving = page.getByRole("button", { name: G.toExit });
+  await expect(asked).toBeVisible();
+  await page.getByRole("button", { name: G.entering, exact: true }).click();
+  await expect(asked).toHaveCount(0); // answered: only the button stays, for a second thought
+  await leaving.click();
+  await page.getByRole("button", { name: G.toExitConfirm }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(G.title.OUT);
+  await expect(page.getByText(TEXT.holds.NO_OPEN_VISIT).first()).toBeVisible();
+});
