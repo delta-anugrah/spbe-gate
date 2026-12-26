@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 
 const NOT_FOUND = 404;
+const UNPROCESSABLE = 422;
 const NONCE = /'nonce-([^']+)'/;
 
 test("security headers and csp are set", async ({ page }) => {
@@ -47,3 +48,14 @@ test("source maps are not served", async ({ page, request }) => {
     expect(map.status(), `${script}.map`).toBe(NOT_FOUND);
   }
 });
+
+// The PC SPBE serves the tablet over HTTPS (apps/web/tools/tls-proxy.ts): 500 on every call from v0.1.43 to v0.1.46.
+for (const proto of ["http", "https"]) {
+  test(`the public api address answers behind ${proto}`, async ({ request }) => {
+    const answer = await request.post("/api/v1/auth/login", {
+      data: {},
+      headers: { "x-forwarded-proto": proto },
+    });
+    expect(answer.status()).toBe(UNPROCESSABLE); // the route's own answer: no PIN in the body
+  });
+}

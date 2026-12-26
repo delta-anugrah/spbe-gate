@@ -29,6 +29,16 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-26 · web · Every tablet API call answered 500 over HTTPS (branch fix/api-v1-over-https)
+
+- Cause: `apps/web/src/proxy.ts` rewrote /api/v1/x to /api/x. Next names the server 127.0.0.1 in one place and localhost in the
+  other, so it took the rewrite for another server and called itself, with TLS when `spbe-tls` says the request was
+  HTTPS: `EPROTO`, 500. On pc-spbe-01 this broke login and every button on the tablet in v0.1.43 to v0.1.46.
+- Fix: the rewrite is in `apps/web/next.config.ts` (internal), with `caseSensitiveRoutes` so /API/v1/x cannot reach an API that
+  `authorize` judged as a page.
+- Test: `e2e/security.spec.ts` sends `x-forwarded-proto: https`; it answered 500 on the old code and 422 on the new.
+  The e2e suite only used plain HTTP before, and the update's own check asks the edge, not the web app over HTTPS.
+
 ## 2026-12-25 · web, edge · Abel's 27 corrections on the tablet's screens (branch feat/menu-ringkas)
 
 **1. Result**

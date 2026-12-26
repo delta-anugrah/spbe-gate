@@ -904,7 +904,7 @@ kurva ROC (PNG), per embedder (`sface`, `arcface_onnx` jika ada). Dipakai untuk 
 
 ## 7. Edge API (prefix /api)
 
-Alamat publik semua API: /api/v1 (2026-12-24, nama Inggris, kata benda, kebab-case; path di tabel ini relatif ke sana). Di web app, `apps/web/src/proxy.ts` mengubah /api/v1/x menjadi route /api/x sesudah cek hak akses (`unversioned()` di `apps/web/src/server/edge-path.ts`); service proses melayani /api/v1 langsung. Alamat lama /api/x tetap dijawab keduanya untuk tablet yang belum memuat ulang halaman, updater agen-lokasi lama (/api/health, /api/pemeliharaan) dan deploy/pc-spbe/cek.sh; kode baru memakai /api/v1.
+Alamat publik semua API: /api/v1 (2026-12-24, nama Inggris, kata benda, kebab-case; path di tabel ini relatif ke sana). Di web app, `rewrites` di `apps/web/next.config.ts` mengubah /api/v1/x menjadi route /api/x sesudah cek hak akses di `apps/web/src/proxy.ts` (yang menilai path tanpa v1, `unversioned()` di `apps/web/src/server/edge-path.ts`); jangan memindahkannya ke proxy.ts: di balik HTTPS PC, Next memanggil dirinya sendiri lewat TLS dan semua panggilan tablet menjawab 500 (v0.1.43 sampai v0.1.46); service proses melayani /api/v1 langsung. Alamat lama /api/x tetap dijawab keduanya untuk tablet yang belum memuat ulang halaman, updater agen-lokasi lama (/api/health, /api/pemeliharaan) dan deploy/pc-spbe/cek.sh; kode baru memakai /api/v1.
 
 Dua layanan menjawab di bawah /api/v1 pada PC edge (ADR 0001): baris bertanda **web** dilayani web app (`apps/web/src/server`, Next.js, SQL langsung ke Postgres edge); sisanya dilayani service proses (`edge/spbe_edge/api/`, FastAPI), dan web app meneruskannya ke sana.
 
