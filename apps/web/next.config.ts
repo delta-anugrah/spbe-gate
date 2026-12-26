@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pg"],
   // dev only: Next blocks its dev scripts on another host name, so 127.0.0.1 never hydrated (Abel 2026-12-08)
   allowedDevOrigins: ["127.0.0.1"],
+  // /api/v1/x is /api/x; not in src/proxy.ts (500 behind HTTPS), nor beforeFiles, which ignores caseSensitiveRoutes
+  rewrites: () =>
+    Promise.resolve({
+      beforeFiles: [],
+      afterFiles: [{ source: "/api/v1/:path*", destination: "/api/:path*" }],
+      fallback: [],
+    }),
   // pages merged into tabbed ones (2026-12-16): old links and bookmarks open their tab; run before the proxy
   redirects: () =>
     Promise.resolve(
@@ -29,6 +36,8 @@ const nextConfig: NextConfig = {
       ).map(([source, destination]) => ({ source, destination, permanent: false })),
     ),
   experimental: {
+    // /API/v1/x must not match the rewrite: with a prefetch header it skips the sign-in check
+    caseSensitiveRoutes: true,
     // dev only: a stale cache from an earlier run told every browser tab to reload, over and over (Abel 2026-12-08)
     turbopackFileSystemCacheForDev: false,
   },

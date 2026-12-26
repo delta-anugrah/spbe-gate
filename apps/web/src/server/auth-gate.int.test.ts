@@ -91,7 +91,7 @@ describe("a path that would move on the way to the edge", () => {
       expect(await post(cookie, path), path).toBe(403);
   });
 
-  it("the proxy rewrites /api/v1/x to /api/x with the staff it signed in, never one the caller sent", async () => {
+  it("the proxy passes /api/v1/x on (next.config.ts rewrites it) with the staff it signed in, never one the caller sent", async () => {
     const cookie = await signedInWith(["buat_manual"]);
     const answer = await proxy(
       new NextRequest("http://localhost/api/v1/documents?a=1", {
@@ -99,7 +99,7 @@ describe("a path that would move on the way to the edge", () => {
         headers: { cookie: `${SESSION_COOKIE}=${cookie}`, [STAFF_HEADER]: "forged" },
       }),
     );
-    expect(answer.headers.get("x-middleware-rewrite")).toBe("http://localhost/api/documents?a=1");
+    expect(answer.headers.get("x-middleware-rewrite")).toBeNull(); // a rewrite here is a 500 behind HTTPS
     const staff = answer.headers.get(`x-middleware-request-${STAFF_HEADER}`);
     expect(staff).toMatch(/^[0-9a-f-]{36}$/);
   });

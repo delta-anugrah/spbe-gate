@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import { TEXT } from "./i18n.ts";
 
 const NOT_FOUND = 404;
+const UNPROCESSABLE = 422;
 const NONCE = /'nonce-([^']+)'/;
 
 test("security headers and csp are set", async ({ page }) => {
@@ -47,3 +48,34 @@ test("source maps are not served", async ({ page, request }) => {
     expect(map.status(), `${script}.map`).toBe(NOT_FOUND);
   }
 });
+
+// The PC SPBE serves the tablet over HTTPS (apps/web/tools/tls-proxy.ts): 500 on every call from v0.1.43 to v0.1.46.
+for (const proto of ["http", "https"]) {
+  test(`the public api address answers behind ${proto}`, async ({ request }) => {
+    const answer = await request.post("/api/v1/auth/login", {
+      data: {},
+      headers: { "x-forwarded-proto": proto },
+    });
+    expect(answer.status()).toBe(UNPROCESSABLE); // the route's own answer: no PIN in the body
+  });
+}
+
+// A prefetch header skips the sign-in check on pages, so no other spelling of /api may reach an API route.
+for (const path of [
+  "/API/v1",
+  "/api/V1",
+  "/Api/V1",
+  "/%61pi/v1",
+  "/api/%761",
+  "//api/v1",
+  "/API",
+]) {
+  test(`${path} does not reach an api route`, async ({ request, baseURL }) => {
+    const answer = await request.post(`${baseURL ?? ""}${path}/auth/login`, {
+      data: {},
+      headers: { "x-forwarded-proto": "https", purpose: "prefetch" },
+      maxRedirects: 0,
+    });
+    expect(answer.status()).not.toBe(UNPROCESSABLE);
+  });
+}

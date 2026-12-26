@@ -2,7 +2,7 @@
 
 import { practiceCall, practising } from "./practice/switch";
 
-/** The public address of an API route: the proxy serves /api/v1/x with the handler of /api/x (server/edge-path.ts). */
+/** The public address of an API route: next.config.ts's rewrite serves /api/v1/x with the handler of /api/x. */
 export const API = "/api/v1";
 
 export class ApiError extends Error {
