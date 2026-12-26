@@ -10,6 +10,7 @@ export type TagChoice = { vehicle_id: string; plate: string; type: string; stren
 export type LaneHints = LaneRetry &
   LaneModeState & {
     inside: { visit_id: string; plate: string; gate_in_at: string } | null; // lane IN: a tag of a truck still inside
+    to_exit?: "possible" | "likely" | null; // lane IN: its truck can be moved to lane OUT; likely: the OUT antenna read it first
     portal_busy?: boolean; // a tag read while the gate's other lane still has its truck
     unknown_tag?: string | null; // idle: an unregistered tag's EPC, which starts nothing
     tag_choices?: TagChoice[]; // HOLD TAG_CHOICE, strongest tag first

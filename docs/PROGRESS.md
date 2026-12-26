@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-26 · gate · A truck leaving through lane IN can be moved to lane OUT (branch feat/wrong-direction)
+
+**1. Result**
+
+- A truck that never got recorded coming in was taken by lane IN when it left (7 "wrong side" reads on pc-spbe-01, 24 to 26 Dec, at the very times of the photos from behind). When lane OUT's antenna read it first, the tablet now asks "masuk atau keluar?"; a button moves any known truck to lane OUT (`POST /lanes/{lane}/to-exit`), which still asks for a reason.
+- The question never holds the pass or opens the barrier. Not yet tried with a truck.
+- Docs: SPEC-EDGE §3.3 and §7, STATUS, DEVELOPMENT.
+
+**2. Tests**
+
+| Check                                     | Result                       |
+| ----------------------------------------- | ---------------------------- |
+| `pytest tests/test_to_exit.py` and 3 more | pass: 68                     |
+| `e2e/pilih-truk.spec.ts`                  | pass (see the PR for counts) |
+
+**3. Needed from you**
+
+- [ ] On site: one truck out without an entry record, and one normal truck in (no question expected).
+
+**4. Next**
+
+- Tune `OUT_FIRST` (30 s) on the site's log if the question comes for trucks coming in.
+
 ## 2026-12-26 · web · Photos open large (branch feat/photo-zoom)
 
 - A press on a plate or face photo (Riwayat, Gate, Perangkat) opens it in a dialog with Perbesar / Perkecil up to 5x; a press on
