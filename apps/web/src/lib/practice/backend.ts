@@ -66,7 +66,7 @@ function gateRoutes(gate: PracticeGate, camera: FaceCamera, faceSeen: () => Face
     [
       "POST",
       /^\/lanes\/([^/]+)\/([^/]+)$/,
-      ([id, action], body) => (isLane(id) ? gate.act(id, action ?? "", body) : undefined),
+      ([id, action]) => (isLane(id) ? gate.act(id, action ?? "") : undefined),
     ],
     ["GET", /^\/io\/barriers$/, () => LANES.map((l) => portal(l.id))],
     ["GET", /^\/io\/loops$/, () => LANES.map((l) => loop(l.id))],

@@ -2246,7 +2246,7 @@
     },
     "samples": {
       "count": "560",
-      "allowReason": "Tag broken, plate checked",
+      "note": "Tag broken, plate checked",
       "rejectReason": "Truck not registered yet",
       "company": "Latihan Gas Mandiri",
       "plate": "B 9456 KTR",
@@ -2375,11 +2375,11 @@
       "held": {
         "why": {
           "title": "Why is a truck held?",
-          "body": "When something does not match, the barrier <b>stays closed</b> and the screen waits for your decision. Let's try three examples."
+          "body": "When something does not match, it turns <b>red</b> and the barrier <b>stays closed</b> until you decide. Let's try three examples."
         },
         "face": {
           "title": "Example 1: the face does not match",
-          "body": "<b>The red text</b> says what is wrong. Do not allow it straight away, scan the face once more first."
+          "body": "<b>This text</b> says what is wrong. Do not open the barrier straight away, scan the face once more first."
         },
         "rescan": {
           "title": "Scan once more",
@@ -2391,23 +2391,23 @@
         },
         "tag": {
           "title": "Example 2: the tag is not read",
-          "body": "The plate was read, the RFID tag was not. <b>Look at the plate on the truck</b>: is it the one on the screen?"
+          "body": "The plate was read, but the RFID tag is <b>red</b>. <b>Look at the plate on the truck</b>: is it the one on the screen?"
         },
-        "allow": {
-          "title": "Allow it if you are sure",
-          "body": "The plate is the same, so it is the right truck. Press <b>{allow}</b>."
+        "note": {
+          "title": "Write a note",
+          "body": "The plate matches, so it is the right truck. A check failed, so the note <b>is required</b>. It is kept in Vehicle history under your name."
         },
-        "reason": {
-          "title": "Write the reason",
-          "body": "A reason is <b>required</b> and is kept in Vehicle history under your name."
+        "open": {
+          "title": "Open the barrier",
+          "body": "Press <b>{open}</b>. The screen asks once more."
         },
-        "send": {
-          "title": "Send your decision",
-          "body": "Press <b>{allow}</b>. The truck's checks go on."
+        "confirm": {
+          "title": "Read it once more",
+          "body": "The screen names the check that <b>failed</b>. If you are sure, press <b>{yes}</b>."
         },
         "stranger": {
           "title": "Example 3: an unknown truck",
-          "body": "This vehicle is not registered, so {allow} <b>is not there</b>. If it may come in, register it first with <b>{register}</b>."
+          "body": "This vehicle is not registered, so it <b>cannot be let in</b>. If it may come in, register it first with <b>{register}</b>."
         },
         "reject": {
           "title": "Reject the truck",

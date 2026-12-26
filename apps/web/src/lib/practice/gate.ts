@@ -14,8 +14,8 @@ export type Scene =
   | "truckOut"
   | "checkOut"
   | "leaveOut"
-  | "heldFace"
-  | "heldTag"
+  | "failedFace"
+  | "failedTag"
   | "heldStranger";
 
 export const LANES: LaneInfo[] = [
@@ -103,11 +103,11 @@ export class PracticeGate {
     else if (scene === "truckOut") this.arrive("OUT-1");
     else if (scene === "checkIn") this.checkIn();
     else if (scene === "checkOut") this.checkOut();
-    else this.held(scene);
+    else this.failed(scene);
   }
 
   /** A press on the lane's panel: its new state, or undefined for one the practice does not know. */
-  act(id: LaneId, action: string, body: { action?: unknown }): Lane | undefined {
+  act(id: LaneId, action: string): Lane | undefined {
     const does: Record<string, () => void> = {
       reset: () => this.empty(id),
       leave: () => this.empty(id),
@@ -118,7 +118,7 @@ export class PracticeGate {
       "retry-face": () => this.checkFace(id),
       checklist: () => this.open(id),
       "exit-qty": () => this.open(id),
-      override: () => this.decide(id, body.action === "allow"),
+      override: () => this.set(id, { state: "REJECTED", hold: null }), // only an unknown truck is held
     };
     const run = does[action];
     if (!run) return undefined;
@@ -181,7 +181,7 @@ export class PracticeGate {
 
   private checkFace(id: LaneId): void {
     this.still(id);
-    this.set(id, { state: "FACE_CHECK", hold: null, can_allow: false, face_rescan: false });
+    this.set(id, { state: "FACE_CHECK", flags: [], face_rescan: false });
     this.later(id, READ_MS.face, () =>
       this.set(id, { state: "CHECKLIST", face: MATCH, crew: DRIVER }),
     );
@@ -203,30 +203,28 @@ export class PracticeGate {
     this.set(id, { state: "PASSING", barrier: "open" });
   }
 
-  private held(scene: "heldFace" | "heldTag" | "heldStranger"): void {
-    const known = { rfid_epc: TRUCK.tags[0]?.epc ?? null, plate: TRUCK.plate };
+  /** A failed check as `enforcement: warn` leaves it: on to the checklist, flagged; only an unknown truck is held. */
+  private failed(scene: "failedFace" | "failedTag" | "heldStranger"): void {
     const patches: Record<typeof scene, Patch> = {
-      heldFace: {
-        ...known,
+      failedFace: {
+        state: "CHECKLIST",
+        rfid_epc: TRUCK.tags[0]?.epc ?? null,
+        plate: TRUCK.plate,
         vehicle: vehicleOf(TRUCK),
-        hold: "FACE_MISMATCH",
-        can_allow: true,
+        flags: ["FACE_MISMATCH"],
         face: NO_MATCH,
         face_rescan: true,
       },
-      heldTag: {
+      failedTag: {
+        state: "CHECKLIST",
         plate: TRUCK_NO_TAG.plate,
         vehicle: vehicleOf(TRUCK_NO_TAG),
-        hold: "RFID_MISSING",
-        can_allow: true,
+        flags: ["RFID_MISSING"],
+        face: MATCH,
+        crew: DRIVER,
       },
-      heldStranger: { plate: STRANGER, flow: null, hold: "VEHICLE_UNKNOWN" },
+      heldStranger: { state: "HOLD", plate: STRANGER, flow: null, hold: "VEHICLE_UNKNOWN" },
     };
-    this.begin("IN-1", { state: "HOLD", ...patches[scene] });
-  }
-
-  private decide(id: LaneId, allowed: boolean): void {
-    if (allowed) this.checkFace(id);
-    else this.set(id, { state: "REJECTED", hold: null, can_allow: false });
+    this.begin("IN-1", patches[scene]);
   }
 }

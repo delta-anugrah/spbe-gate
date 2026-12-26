@@ -83,19 +83,20 @@ describe("a truck going out", () => {
   });
 });
 
-describe("a truck held", () => {
+describe("a truck with a failed check", () => {
   it("passes after another look at the face", async () => {
-    backend.cue("heldFace");
-    expect(await lane()).toMatchObject({ hold: "FACE_MISMATCH", face_rescan: true });
+    backend.cue("failedFace");
+    expect(await lane()).toMatchObject({ flags: ["FACE_MISMATCH"], face_rescan: true });
     await send("/lanes/IN-1/retry-face", {});
     await wait(READ_MS.face);
-    expect(await lane()).toMatchObject({ state: "CHECKLIST", hold: null });
+    expect(await lane()).toMatchObject({ state: "CHECKLIST", flags: [] });
   });
 
-  it("goes on when allowed and stops when refused", async () => {
-    backend.cue("heldTag");
-    const on = await send<Lane>("/lanes/IN-1/override", { action: "allow", reason: "tag copot" });
-    expect(on.state).toBe("FACE_CHECK");
+  it("opens from the checklist, and an unknown truck stops when refused", async () => {
+    backend.cue("failedTag");
+    expect(await lane()).toMatchObject({ state: "CHECKLIST", flags: ["RFID_MISSING"] });
+    const on = await send<Lane>("/lanes/IN-1/checklist", { apd_ok: true, notes: "tag copot" });
+    expect(on.barrier).toBe("open");
     backend.cue("heldStranger");
     expect((await lane()).can_allow).toBe(false);
     const off = await send<Lane>("/lanes/IN-1/override", { action: "reject", reason: "asing" });

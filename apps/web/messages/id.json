@@ -2246,7 +2246,7 @@
     },
     "samples": {
       "count": "560",
-      "allowReason": "Tag rusak, plat sudah dicocokkan",
+      "note": "Tag rusak, plat sudah dicocokkan",
       "rejectReason": "Kendaraan belum terdaftar",
       "company": "Latihan Gas Mandiri",
       "plate": "B 9456 KTR",
@@ -2375,11 +2375,11 @@
       "held": {
         "why": {
           "title": "Kenapa kendaraan tertahan?",
-          "body": "Kalau ada yang tidak cocok, palang <b>tetap tertutup</b> dan layar menunggu keputusan Gate Keeper. Kita coba tiga contoh."
+          "body": "Kalau ada yang tidak cocok, tandanya <b>merah</b> dan palang <b>tetap tertutup</b> sampai Gate Keeper memutuskan. Kita coba tiga contoh."
         },
         "face": {
           "title": "Contoh 1: wajah tidak cocok",
-          "body": "<b>Tulisan merah</b> menjelaskan masalahnya. Jangan langsung diizinkan, coba scan wajahnya sekali lagi."
+          "body": "<b>Tulisan ini</b> menjelaskan masalahnya. Jangan langsung buka palang, coba scan wajahnya sekali lagi."
         },
         "rescan": {
           "title": "Scan sekali lagi",
@@ -2391,23 +2391,23 @@
         },
         "tag": {
           "title": "Contoh 2: tag tidak terbaca",
-          "body": "Plat kendaraan terbaca, tapi tag RFID-nya tidak. <b>Lihat sendiri plat di badan kendaraan</b>: sama dengan yang di layar?"
+          "body": "Plat kendaraan terbaca, tapi tag RFID-nya <b>merah</b>. <b>Lihat sendiri plat di badan kendaraan</b>: sama dengan yang di layar?"
         },
-        "allow": {
-          "title": "Izinkan kalau yakin",
-          "body": "Platnya sama, jadi kendaraannya benar. Tekan <b>{allow}</b>."
+        "note": {
+          "title": "Tulis catatannya",
+          "body": "Platnya sama, jadi kendaraannya benar. Karena ada cek yang tidak lolos, catatan <b>wajib diisi</b>. Catatan tersimpan di Riwayat Kendaraan atas nama Gate Keeper yang masuk."
         },
-        "reason": {
-          "title": "Tulis alasannya",
-          "body": "Alasan <b>wajib diisi</b> dan tersimpan di Riwayat Kendaraan atas nama Gate Keeper yang masuk."
+        "open": {
+          "title": "Buka palang",
+          "body": "Tekan <b>{open}</b>. Layar bertanya sekali lagi."
         },
-        "send": {
-          "title": "Kirim keputusan",
-          "body": "Tekan <b>{allow}</b>. Pemeriksaan kendaraan berlanjut."
+        "confirm": {
+          "title": "Baca sekali lagi",
+          "body": "Layar menyebut cek yang <b>tidak lolos</b>. Kalau sudah yakin, tekan <b>{yes}</b>."
         },
         "stranger": {
           "title": "Contoh 3: kendaraan tidak dikenal",
-          "body": "Kendaraan ini belum terdaftar, jadi tombol {allow} <b>memang tidak ada</b>. Kalau memang boleh masuk, daftarkan dulu lewat tombol <b>{register}</b>."
+          "body": "Kendaraan ini belum terdaftar, jadi <b>tidak bisa diizinkan masuk</b>. Kalau memang boleh masuk, daftarkan dulu lewat tombol <b>{register}</b>."
         },
         "reject": {
           "title": "Tolak kendaraannya",

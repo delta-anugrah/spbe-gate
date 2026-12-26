@@ -30,7 +30,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Panduan (dulu Belajar, 2026-12-25, T-62; dicoba di emulator Android 15 seukuran Tab A11, belum di tablet aslinya):** tutorial gate keeper di menu Panduan (`apps/web/src/app/belajar`): daftar misi (Kenalan dengan layar, Truk masuk,
   Truk keluar, Truk tertahan, dan Daftar baru bila menu Daftar Baru terbuka), tiap misi berjalan di layar aslinya dengan sorotan yang harus ditekan. Semua data dibuat di browser:
   tidak ada permintaan latihan yang sampai ke lajur, palang atau database; yang dibaca dari PC hanya siapa yang masuk dan keadaan lajur asli (tiap 2 detik);
-  truk yang datang ke lajur yang tadinya kosong menutup latihan lalu membuka Gate. Langkah mengikuti saklar Setelan Gate dan hak petugas. Terbuka sendiri saat Gate Keeper pertama kali
+  truk yang datang ke lajur yang tadinya kosong menutup latihan lalu membuka Gate. Langkah mengikuti saklar Setelan Gate dan hak petugas. Misi Truk tertahan berlatih mode peringatan (`enforcement: warn`), seperti di lokasi: catatan, Buka palang, Ya, buka palang (2026-12-27). Terbuka sendiri saat Gate Keeper pertama kali
   masuk di tablet itu; sesudahnya lewat menu Panduan. Misi yang selesai dicatat per petugas di tablet itu saja.
 - **Menu diringkas (2026-12-25, T-112, migrasi 0038; belum dicoba di Tab A11):** Gate Keeper melihat 9 menu (dulu 12 sampai 14):
   Gate, Dokumen, Riwayat Kendaraan, Daftar Baru, Kendaraan, AMT, Perusahaan, Petugas, Panduan. Skid tank, Truk agen dan Plat dimatikan
