@@ -353,8 +353,10 @@ class LaneController:
 
     async def to_exit(self, staff_id: uuid.UUID) -> "LaneController":
         """Lane IN took a truck that is leaving (no open visit: it came in unrecorded). The gate
-        keeper moves it to lane OUT, which holds it at NO_OPEN_VISIT to allow with a reason:
-        this alone opens nothing. Both or neither: OUT starts inside IN's transaction."""
+        keeper moves it to lane OUT, which holds it at NO_OPEN_VISIT to allow with a reason; one
+        whose visit is open after all leaves by lane OUT's usual checks. Both lanes or neither:
+        OUT starts inside IN's transaction, and ends again if that is not committed."""
+        started = False
         out = next((o for o in self.portal if o.lane.direction == "OUT"), None)
 
         def check(m: LaneIn) -> None:
@@ -364,19 +366,23 @@ class LaneController:
         def start(m: LaneIn, now: datetime) -> list[Effect]:
             own, v = self.machine, self.machine.vehicle
             effects = m.arrive(now)
+            m.typed_by = own.typed_by
             if own.rfid_epc and own.rfid_vehicle and v and own.rfid_vehicle.id == v.id:
                 return effects + m.rfid(now, own.rfid_epc, v)
-            return effects + (m.plate(now, v.plate, v, read=False) if v else [])
+            typed = own.plate_typed
+            return effects + (m.plate(now, v.plate, v, read=not typed) if v else [])
 
         def free(m: LaneIn) -> None:
             _in(State.IDLE, "LANE_BUSY")(m)
             self._no_new_pass(m)
 
         async def save(s: AsyncSession) -> None:
+            nonlocal started
             assert out is not None and self.machine.vehicle is not None
             user = await s.get(User, staff_id)
             _, lane_id = await self._db_ids(s)
             await out.act(start, free)
+            started = True
             step = GateEvent(
                 attempt_id=self.attempt_id,
                 lane_id=lane_id,
@@ -392,7 +398,12 @@ class LaneController:
             )
             s.add(step)
 
-        await self.act(lambda m, now: m.leave(now, "WRONG_WAY"), check, save)
+        try:
+            await self.act(lambda m, now: m.leave(now, "WRONG_WAY"), check, save)
+        except Exception:
+            if out is not None and started:
+                await out.reset()  # lane IN still has the truck
+            raise
         assert out is not None
         return out
 

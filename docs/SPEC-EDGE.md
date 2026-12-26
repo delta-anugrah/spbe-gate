@@ -227,7 +227,8 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
   keluar?" hanya saat `likely`; tombol "Kendaraan ini keluar" ada di keduanya. Pertanyaan itu tidak menahan lintasan.
   `POST /lanes/{lane}/to-exit` (header `x-staff-id`) mengakhiri lintasan IN (ABANDONED, alasan `WRONG_WAY`, langkah
   OVERRIDE `to_exit` atas nama gate keeper) dan memulai lajur OUT dengan tag atau plat yang sama, dua-duanya atau tidak
-  sama sekali; jawabannya snapshot lajur OUT, yang menahan di `NO_OPEN_VISIT` sampai gate keeper memberi alasan. 409
+  sama sekali; jawabannya snapshot lajur OUT, yang menahan di `NO_OPEN_VISIT` sampai gate keeper memberi alasan
+  (kunjungannya ternyata terbuka: keluar lewat cek biasa). 409
   `NOT_LEAVING`, 409 `LANE_BUSY` (lajur OUT tidak kosong), 503 `MAINTENANCE`.
 - Antrean rapat (Abel 2026-12-23; reader Electron membaca beberapa truk sekaligus, tanpa RSSI):
   - **Tag tak terdaftar** (bukan milik kendaraan mana pun) tidak memulai lintasan dan tidak pernah mengganti tag

@@ -10,7 +10,7 @@ from test_api_lanes import CFG
 from test_gate_portal import OUTSIDE, UNKNOWN, gate
 
 from spbe_edge.clock import FakeClock
-from spbe_edge.db.models import Attempt, GateEvent
+from spbe_edge.db.models import Attempt, GateEvent, Visit
 from spbe_edge.orchestrator.controller import OUT_FIRST, LaneController, Refused
 from spbe_edge.orchestrator.lane_in import State
 
@@ -122,3 +122,39 @@ async def test_never_once_the_barrier_opens_or_without_a_lane_out(
     lane_in.machine.state, lane_in.portal = State.HOLD, []
 
     assert lane_in.snapshot().to_exit is None
+
+
+async def test_lane_out_lets_go_when_lane_in_cannot_be_saved(
+    db: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane_in, lane_out, clock = gate(db)
+    await known(lane_in, clock)
+    before = lane_in.attempt_id
+
+    async def broken(*_: object) -> None:
+        raise ConnectionError("the DB went away")
+
+    monkeypatch.setattr(lane_in, "_apply", broken)
+    with pytest.raises(ConnectionError):
+        await lane_in.to_exit(STAFF)
+
+    assert lane_out.machine.state is State.IDLE
+    assert lane_in.attempt_id == before and lane_in.machine.vehicle is not None
+
+
+async def test_a_plate_only_truck_is_held_at_lane_out_too_with_who_typed_it(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, lane_out, clock = gate(db)
+    await known(lane_in, clock)
+    lane_in.machine.rfid_epc = lane_in.machine.rfid_vehicle = None
+    lane_in.machine.plate_typed, lane_in.machine.typed_by = True, "Budi"
+
+    await lane_in.to_exit(STAFF)
+    await clock.advance(CFG.timeouts.identify_s)
+    await lane_out.tick()
+
+    assert lane_out.machine.typed_by == "Budi" and lane_out.machine.state is State.HOLD
+    assert lane_out.snapshot().barrier == "closed"
+    async with db() as s:
+        assert await s.scalar(select(Visit).where(Visit.state == "COMPLETED")) is None
