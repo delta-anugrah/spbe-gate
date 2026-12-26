@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-27 · web · The Panduan mission "Truk tertahan" plays the warn mode (branch fix/latihan-mode-peringatan)
+
+**1. Result**
+
+- The mission taught the block mode's buttons (Izinkan masuk, then a reason), which no site shows: sites run `enforcement: warn`. It now practises what the gate keeper really sees: a failed face or tag is red, a note is required, then Buka palang and Ya, buka palang.
+- The practice backend answers like the edge in warn mode, and the third example (an unregistered truck) still ends in Tolak.
+- Docs: STATUS, DEVELOPMENT.
+
+**2. Tests**
+
+| Check                                                                   | Result   |
+| ----------------------------------------------------------------------- | -------- |
+| `pnpm exec vitest run apps/web/src/lib/learn apps/web/src/lib/practice` | pass: 32 |
+| `E2E_DB=1 pnpm exec playwright test e2e/belajar.spec.ts`                | pass: 11 |
+| `tsc`, `eslint`, `prettier`, web production build                       | pass     |
+
+**3. Needed from you**
+
+- [ ] Nothing.
+
+**4. Next**
+
+- Try the mission on the real Tab A11 (T-62).
+
 ## 2026-12-26 · gate · A truck leaving through lane IN can be moved to lane OUT (branch feat/wrong-direction)
 
 **1. Result**

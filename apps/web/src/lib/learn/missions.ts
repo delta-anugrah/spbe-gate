@@ -9,7 +9,15 @@ const NO_HOLD = `.lane-panel:not(:has(.hold))`;
 const REASON = "dialog[open] input[name=answer]";
 const FACE = ".gate-face, .face-done";
 const FACE_OK = ".face-done"; // 3 s after the match, once the screen has settled
+const OPEN = ".lane-info form button[type=submit]";
+const OPEN_READY = `${OPEN}:not(:disabled)`;
 const READS_IN = ".id-checks:not(:has(li:not(.done)))";
+
+/** The words another mission has for the same step. */
+const wordsOf = (mission: string, id: string): Step["text"] => ({
+  title: `learn.steps.${mission}.${id}.title`,
+  body: `learn.steps.${mission}.${id}.body`,
+});
 
 const page = ({ id, href }: Setting["pages"][number]): Step => ({
   id: `page-${id}`,
@@ -45,18 +53,8 @@ const tour = (s: Setting): Step[] => [
   }),
 ];
 
-const truckIn = (s: Setting): Step[] => [
-  { id: "idle", target: ".lane-panel .lane-state", enter: "clear" },
-  { id: "read", target: ".id-checks", act: "wait", done: READS_IN, enter: "truckIn" },
-  ...when(s.docCheck, {
-    id: "document",
-    target: ".document-input .tag-picks li button",
-    act: "tap",
-    done: ".lane-panel:not(:has(.document-input))",
-    enter: "checkIn",
-    names: { use: "gate.docPick", check: "gate.docCheck", skip: "gate.docSkip" },
-  }),
-  { id: "face", target: FACE, act: "wait", done: FACE_OK, enter: "checkIn" },
+/** What the gate keeper ticks at the checklist. */
+const checks = (s: Setting): Step[] => [
   {
     id: "ppe",
     target: "label.check:has([name=apd_ok])",
@@ -69,9 +67,24 @@ const truckIn = (s: Setting): Step[] => [
     act: "tap",
     done: "[name=qty_ok]:checked",
   }),
+];
+
+const truckIn = (s: Setting): Step[] => [
+  { id: "idle", target: ".lane-panel .lane-state", enter: "clear" },
+  { id: "read", target: ".id-checks", act: "wait", done: READS_IN, enter: "truckIn" },
+  ...when(s.docCheck, {
+    id: "document",
+    target: ".document-input .tag-picks li button",
+    act: "tap",
+    done: ".lane-panel:not(:has(.document-input))",
+    enter: "checkIn",
+    names: { use: "gate.docPick", check: "gate.docCheck", skip: "gate.docSkip" },
+  }),
+  { id: "face", target: FACE, act: "wait", done: FACE_OK, enter: "checkIn" },
+  ...checks(s),
   {
     id: "open",
-    target: ".lane-info form button[type=submit]",
+    target: OPEN,
     act: "tap",
     done: `${BARRIER}.ok`,
     names: { open: "gate.openBarrier" },
@@ -94,13 +107,13 @@ const truckOut = (s: Setting): Step[] => [
           id: "count",
           target: ".lane-info form label.field",
           act: "fill",
-          done: ".lane-info form button[type=submit]:not(:disabled)",
+          done: OPEN_READY,
           sample: "count",
           enter: "checkOut",
         },
         {
           id: "send",
-          target: ".lane-info form button[type=submit]",
+          target: OPEN,
           act: "tap",
           done: `${BARRIER}.ok`,
           names: { send: "gate.recordGi" },
@@ -118,32 +131,35 @@ const truckOut = (s: Setting): Step[] => [
   { id: "pass", target: BARRIER },
 ];
 
-const held = (): Step[] => [
+// as `enforcement: warn` (every site) shows it: a failed check goes on to the checklist, marked red
+// shortcut: `block` is not practised, add its Izinkan once a site runs it
+const held = (s: Setting): Step[] => [
   { id: "why" },
-  { id: "face", target: HOLD, enter: "heldFace" },
+  { id: "face", target: ".crew-missing", enter: "failedFace" },
   {
     id: "rescan",
     target: ".face-retry > button", // not the camera's own switch above it
     act: "tap",
-    done: NO_HOLD,
+    done: ".lane-panel:not(:has(.face-retry))",
     names: { rescan: "gate.rescanFace" },
   },
   { id: "matched", target: FACE, act: "wait", done: FACE_OK },
-  { id: "tag", target: HOLD, enter: "heldTag" },
+  { id: "tag", target: ".id-checks", enter: "failedTag" },
+  ...checks(s).map((step) => ({ ...step, text: wordsOf("in", step.id) })),
+  { id: "note", target: "input[name=notes]", act: "fill", done: OPEN_READY, sample: "note" },
+  { id: "open", target: OPEN, act: "tap", done: SAVE, names: { open: "gate.openBarrier" } },
   {
-    id: "allow",
-    target: `${HOLD} .acts button.primary`,
+    id: "confirm",
+    target: SAVE,
     act: "tap",
-    done: REASON,
-    names: { allow: "gate.allow" },
+    done: `${BARRIER}.ok`,
+    names: { yes: "gate.openAnyway" },
   },
-  { id: "reason", target: REASON, act: "fill", done: SAVE_READY, sample: "allowReason" },
-  { id: "send", target: SAVE, act: "tap", done: NO_HOLD, names: { allow: "gate.allow" } },
   {
     id: "stranger",
     target: HOLD,
     enter: "heldStranger",
-    names: { allow: "gate.allow", register: "gate.registerVehicle" },
+    names: { register: "gate.registerVehicle" },
   },
   {
     id: "reject",
@@ -169,7 +185,7 @@ export function missionsFor(s: Setting): Mission[] {
     { id: "tour", screen: "gate", steps: tour(s) },
     { id: "in", screen: "gate", steps: truckIn(s) },
     { id: "out", screen: "gate", steps: truckOut(s) },
-    { id: "held", screen: "gate", steps: held() },
+    { id: "held", screen: "gate", steps: held(s) },
     ...(s.register
       ? [{ id: "register", screen: "register", steps: registerSteps(s) } satisfies Mission]
       : []),
