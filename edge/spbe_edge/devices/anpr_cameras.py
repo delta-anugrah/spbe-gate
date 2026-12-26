@@ -72,6 +72,10 @@ class AnprCameras:
         found = self._by_lane.get(lane.id)
         return found[1] if found else lane.anpr_camera
 
+    def missing(self, lane: LaneConfig) -> bool:
+        """The page has plate cameras, but none for this lane: at UJBS only gate IN has one."""
+        return bool(self._by_lane) and lane.id not in self._by_lane
+
     def area_for(self, lane: LaneConfig) -> ReadArea | None:
         """The part of the lane camera's picture the plate read looks at; None: all of it."""
         return self._areas.get(lane.id)

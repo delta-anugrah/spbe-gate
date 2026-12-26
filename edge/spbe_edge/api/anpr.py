@@ -95,6 +95,8 @@ def _sources(svc: Services) -> dict[str, Source]:
     out: dict[str, Source] = {}
     first: dict[tuple[str, str], str] = {}
     for lane in svc.cfg.lanes:
+        if svc.anpr_cameras.missing(lane):
+            continue
         cam = svc.anpr_cameras.for_lane(lane)
         if (sid := first.get((cam.driver, cam.url))) is not None:
             label, _, area = out[sid]

@@ -86,7 +86,7 @@ export default function LearnPage() {
             ))}
           </ol>
         ) : (
-          <Loading text={t("title")} />
+          <Loading />
         )}
         <a className="button missions-gate" href={GATE}>
           {t(next ? "skip" : "toGate")}

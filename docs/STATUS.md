@@ -153,7 +153,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Halaman Petugas tidak menampilkan akun Developer kecuali ke Developer sendiri (Abel 2026-12-23).
   Hasil Face ID (kotak merah atau hijau) tampil di bawah kamera wajah, tidak lagi menutupi gambar dan tombol Nyalakan kamera (Abel 2026-12-23).
   Detail kendaraan sebagai kotak dua kolom di samping kamera wajah (bertumpuk di layar sempit): kendaraan, tag RFID, dokumen (bila cek dokumen nyala), awak dan
-  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah AMT" ke AMT tab Daftar Wajah (/?tab=daftar; hanya bagi peran yang boleh
+  catatan selebar kotak, alur dan plat terbaca berdampingan; tanpa awak cocok ada tombol "Daftarkan wajah AMT" ke AMT tab Daftarkan Wajah (/?tab=daftar; hanya bagi peran yang boleh
   membukanya). Form checklist di bawah kolom detail, sejajar kaki kamera; kamera tanpa label LIVE
   dan lajur, berbingkai hijau saat wajah cocok dan merah saat tidak; tombol kamera kecil di pojok kanan atas, ikon
   kamera dicoret saat mati. Panel kendaraan setinggi layar, panel simulasi di bawahnya. Saat lajur dimuat tampil logo PERTA PAS berdenyut (seperti bpt). Baris Dokumen hanya tampil bila cek dokumen nyala. Kotak wajah tanpa angka skor: kuning
@@ -218,7 +218,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   wajah terdaftar (AMT untuk skid tank, driver untuk lainnya; PR #99); kalau tidak, di mode warn langsung dicatat
   "Belum ada awak terdaftar".
 - Kamera wajah bawaan = kamera depan tablet gate keeper (driver `tablet`): web mengirim frame JPEG
-  640 px ke edge selama layar tampil, untuk Gate dan tab Daftar Wajah di AMT. Butuh HTTPS di LAN
+  640 px ke edge selama layar tampil, untuk Gate dan tab Daftarkan Wajah di AMT. Butuh HTTPS di LAN
   (`https://10.42.0.1:8443` lewat hotspot PC, sertifikat CA dari `http://10.42.0.1:8009`). Hanya RGB tanpa IR, jadi
   anti-spoofing bergantung pada MiniFASNet saja (T-56).
 
@@ -275,6 +275,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Sumbernya baris `gate_events` BARRIER tanpa attempt (GET /api/v1/logbook → `presses`). Baris BARRIER yang punya
   `source` di dalam Riwayat sebuah attempt dibaca dengan kalimat yang sama (tanpa nama petugas); edge saat ini selalu
   mencatat tekan di luar attempt.
+- Foto plat dan wajah di dialog Riwayat, halaman Gate dan Perangkat bisa ditekan untuk dibesarkan (`apps/web/src/components/photo-zoom.tsx`):
+  Perbesar / Perkecil sampai 5x, atau tekan bagian foto yang mau dilihat; geser dengan scroll (Abel 2026-12-26).
 - _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
   keputusan gate keeper beserta alasannya, palang).
 - _Hapus_ (hanya Developer, untuk merapikan data uji, 2026-12-24): menghapus satu kunjungan yang sudah selesai atau
@@ -287,14 +289,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 ### Face ID
 
 - Aplikasi dibuka dan masuk langsung ke **Gate** (/mulai: Gate, atau Gate demo selama saklar Gate alat asli mati; Face ID bila role tanpa gate; 2026-12-16).
-- Menu **AMT** (`/`, dulu Face ID) dengan tab Daftar Wajah (`daftar-wajah`, /?tab=daftar) dan Uji Wajah (fitur `uji-wajah`, /?tab=uji;
-  /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Daftar Wajah.
-- **Uji Wajah** (tab Uji Wajah, dulu Absen): untuk menguji pengenalan wajah AMT. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
+- Menu **AMT** (`/`, dulu Face ID) dengan tab Daftarkan Wajah (`daftar-wajah`, /?tab=daftar) dan Cek Wajah (fitur `uji-wajah`, /?tab=uji;
+  /daftar dialihkan ke sana); tiap tab tampil hanya bagi peran yang memegang fiturnya, tanpa keduanya tab Daftarkan Wajah.
+- **Cek Wajah** (tab Cek Wajah, dulu Uji Wajah dan Absen): untuk menguji pengenalan wajah AMT. Kamera besar, tombol _Cek wajah_, hasil 1:N tampil besar di atas kamera (nama,
   kode, peran, perusahaan; skor, liveness dan jumlah frame hanya untuk peran Developer, `showFaceScores`).
 - Kamera wajah (Uji Face ID, Gate, Gate (alat asli)): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
-- **Daftar Wajah** (tab Daftar Wajah): wajah dulu, lalu data crew.
+- **Daftarkan Wajah** (tab Daftarkan Wajah): wajah dulu, lalu data crew.
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
      Face ID (wajahnya dicerminkan seperti kamera depan ponsel): 5 foto lurus diambil otomatis (lolos
      quality gate dan liveness), lalu toleh kiri dan kanan mengikuti panah, urutan acak (salah arah:
@@ -305,7 +307,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.
-- **Kelola crew** (tabel di tab Daftar Wajah di AMT): daftar ulang wajah (lewat lingkaran
+- **Kelola crew** (tabel di tab Daftarkan Wajah di AMT): daftar ulang wajah (lewat lingkaran
   panduan yang sama; halaman menggulir ke sana), hapus wajah, cabut/beri izin (cabut =
   wajah dihapus), SIM tidak ditampilkan dan tidak bisa diubah di web sejak 2026-12-16 (edge tetap menahan `LICENSE_EXPIRED` untuk tanggal yang sudah tersimpan),
   hapus crew (soft delete, template wajah dihapus permanen).
@@ -514,7 +516,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   semua role kecuali Developer, juga lewat URL dan API-nya (API yang dipakai halaman lain yang masih aktif tetap jalan).
   Dokumen, Proses, Gate (alat asli) dan Daftar Baru terkunci di situ: ikut saklar `doc_check` / `exit_check` / `live_gate` / `tablet_register`, yang
   kini juga menutup URL dan API-nya, untuk Developer juga (sejak 2026-12-16: menu hilang, URL dialihkan ke halaman pertama yang boleh).
-  Gate (demo) terkunci mati selama `live_gate` nyala. Uji Wajah tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
+  Gate (demo) terkunci mati selama `live_gate` nyala. Cek Wajah tidak bisa dimatikan (tidak ada di daftar): halamannya `/`, yang selalu terbuka. Halaman yang dimatikan di tab Halaman tetap
   terlihat oleh Developer di menu dengan tanda "Nonaktif".
 - **Aktivasi PC** (/developer/aktivasi-pc, hanya Developer; kartu **Pembaruan aplikasi** di bawahnya: versi terpasang dan tujuan dari cloud, langkah/hasil/keterangan pembaru, tombol **Cek pembaruan** yang meminta PC menanyakan cloud sekarang, sekali per 2 menit; selama pembaruan semua layar memasang banner "Sedang pembaruan, tunggu sebentar" dan memuat ulang sendiri saat diam begitu versi berganti; deploy/pc-spbe/README.md "Update from the cloud"): status agen-lokasi di PC ini (Belum diaktivasi / "Aktif sebagai
   PL-00012", server, jenis, sertifikat sampai, lapor terakhir, antrian, alarm; diperbarui tiap 10 detik) lewat

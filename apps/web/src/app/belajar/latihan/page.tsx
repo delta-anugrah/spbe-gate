@@ -92,7 +92,7 @@ export default function PracticePage() {
         </div>
       </main>
     );
-  if (!me || !missions || !mission || !backend) return <Loading text={t("title")} />;
+  if (!me || !missions || !mission || !backend) return <Loading />;
   return (
     <>
       <Screen mission={mission} me={me} />

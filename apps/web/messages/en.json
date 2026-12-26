@@ -291,6 +291,16 @@
     "remove": "Remove photo",
     "full": "{max} photos taken, the most allowed."
   },
+  "loading": {
+    "text": "Loading…",
+    "camera": "Waiting for the camera picture…"
+  },
+  "photoZoom": {
+    "times": "{zoom}x",
+    "open": "Enlarge photo",
+    "in": "Zoom in",
+    "out": "Zoom out"
+  },
   "plateField": {
     "invalid": "Wrong plate format: 1-2 letters, 1-4 digits (not starting with 0), then 0-3 letters, e.g. B 1234 UJI. At most {max} characters."
   },

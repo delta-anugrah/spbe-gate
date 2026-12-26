@@ -8,7 +8,7 @@ import { Tabs } from "@/components/tabs";
 import { FaceCheck } from "./_parts/face-check";
 import { RegisterPanel } from "./daftar/_parts/register-panel";
 
-/** AMT, the home page: tab Daftar Wajah (register a crew member's face, and their list; /daftar redirects here) and tab Uji Wajah (test the face check). */
+/** AMT, the home page: tab Daftarkan Wajah (register a crew member's face, and their list; /daftar redirects here) and tab Cek Wajah (test the face check). */
 export default function FaceIdPage() {
   const t = useTranslations("faceIdPage");
   return (
@@ -19,10 +19,17 @@ export default function FaceIdPage() {
           {
             id: "daftar",
             label: t("tabs.daftar"),
+            icon: "plus",
             feature: "daftar-wajah",
             content: <RegisterPanel />,
           },
-          { id: "uji", label: t("tabs.uji"), feature: "uji-wajah", content: <FaceCheck /> },
+          {
+            id: "uji",
+            label: t("tabs.uji"),
+            icon: "face",
+            feature: "uji-wajah",
+            content: <FaceCheck />,
+          },
         ]}
       />
     </Shell>

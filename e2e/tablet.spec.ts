@@ -225,3 +225,28 @@ test("the exit lane without the plate check shows the RFID read alone", async ({
   await expect(page.getByText("Tidak terbaca")).toHaveCount(0);
   await expect(page.getByText("Identifikasi 1/1").first()).toBeVisible();
 });
+
+test("the header never cuts the page's name, even with a device down", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
+  expect(made.ok()).toBe(true);
+  await fakeEdge(page);
+  await signIn(page, (await made.json()) as Account, "/gate");
+  await page.route("**/api/v1/health", (route) =>
+    route.fulfill({
+      json: { status: "degraded", db: true, cameras: {}, rfid: { "RFID-001": false } },
+    }),
+  );
+  await page.goto("/gate-langsung?lane=OUT-1");
+  await hydrated(page);
+  await page.getByRole("button", { name: "Gate keluar" }).click();
+  const title = page.locator(".topbar h1");
+  await expect(title).toHaveText("Gate Keluar", { ignoreCase: true });
+  for (const width of [533, 600, 633, 725, 761, 893]) {
+    await page.setViewportSize({ width, height: 837 });
+    const cut = () => title.evaluate((h) => h.scrollWidth - h.clientWidth);
+    await expect.poll(cut, { message: `${width} px` }).toBe(0);
+  }
+});

@@ -5,11 +5,13 @@ import { type ReactNode, Suspense } from "react";
 
 import { useMe } from "@/lib/use-switches";
 
+import { ButtonIcon, type IconName } from "./button-icon";
 import { mayOpen } from "./may-open";
 
 export interface Tab {
   id: string; // in the address: ?tab=<id>
   label: string;
+  icon?: IconName;
   feature?: string; // shown only to a role that holds it (as the sidebar counts it)
   content: ReactNode;
 }
@@ -26,12 +28,12 @@ export function TabRow({
   current,
 }: {
   label: string;
-  tabs: readonly Pick<Tab, "id" | "label">[];
+  tabs: readonly Pick<Tab, "id" | "label" | "icon">[];
   current: string | undefined;
 }) {
   const path = usePathname();
   return (
-    <div className="choices" role="group" aria-label={label}>
+    <div className="choices tabs" role="group" aria-label={label}>
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -40,6 +42,7 @@ export function TabRow({
           // the address only: no server round trip, useSearchParams follows it
           onClick={() => window.history.replaceState(null, "", `${path}?tab=${t.id}`)}
         >
+          {t.icon && <ButtonIcon name={t.icon} />}
           {t.label}
         </button>
       ))}

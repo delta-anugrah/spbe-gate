@@ -29,6 +29,18 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-26 · web · Photos open large (branch feat/photo-zoom)
+
+- A press on a plate or face photo (Riwayat, Gate, Perangkat) opens it in a dialog with Perbesar / Perkecil up to 5x; a press on
+  the photo zooms 3x on that spot and back. No library: a scrolling box in `apps/web/src/components/photo-zoom.tsx`.
+- Test: `e2e/logbook.spec.ts` opens a photo, zooms, and closes it with the steps dialog still open.
+- Loading: a turning ring around the mark with "Memuat…" (Palang Darurat showed its own title, which read as finished); a live
+  camera says "Menunggu gambar kamera…" until its first picture instead of a broken image.
+- Tabs are one bar of equal buttons, the open one filled; AMT's read Daftarkan Wajah and Cek Wajah (were Daftar Wajah, Uji Wajah).
+- The header keeps the page's whole name up to 760 px wide (the down alert keeps its dot): GATE KELUAR read "GAT…" at 633 px.
+- Nomor Plat lists only the lanes with a camera on the Kamera ANPR page: OUT-1 has none at UJBS (`edge/spbe_edge/api/anpr.py`).
+- Docs: STATUS, DEVELOPMENT.
+
 ## 2026-12-26 · web · Every tablet API call answered 500 over HTTPS (branch fix/api-v1-over-https)
 
 - Cause: `apps/web/src/proxy.ts` rewrote /api/v1/x to /api/x. Next names the server 127.0.0.1 in one place and localhost in the

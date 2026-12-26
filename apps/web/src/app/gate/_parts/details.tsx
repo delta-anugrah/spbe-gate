@@ -96,7 +96,7 @@ function DocumentRow({ lane }: { lane: Lane }) {
   );
 }
 
-/** No matched crew: a shortcut to AMT's tab Daftar Wajah, for a role that may open it. */
+/** No matched crew: a shortcut to AMT's tab Daftarkan Wajah, for a role that may open it. */
 function AddFace() {
   const t = useTranslations("gate");
   const me = useMe();

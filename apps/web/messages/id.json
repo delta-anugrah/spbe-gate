@@ -125,7 +125,7 @@
     "logbook": "Riwayat Kendaraan",
     "skid-tank": "Skid tank",
     "truk-agen": "Truk agen",
-    "uji-wajah": "Uji Wajah",
+    "uji-wajah": "Cek Wajah",
     "daftar-wajah": "Daftar Wajah AMT",
     "plat": "Plat",
     "perusahaan": "Perusahaan",
@@ -148,8 +148,8 @@
     "title": "AMT",
     "subtitle": "Daftarkan wajah AMT, dan uji pengenalannya",
     "tabs": {
-      "daftar": "Daftar Wajah",
-      "uji": "Uji Wajah"
+      "daftar": "Daftarkan Wajah",
+      "uji": "Cek Wajah"
     }
   },
   "accessPage": {
@@ -290,6 +290,16 @@
     "use": "Pakai foto ini",
     "remove": "Hapus foto",
     "full": "Sudah {max} foto, paling banyak {max}."
+  },
+  "loading": {
+    "text": "Memuat…",
+    "camera": "Menunggu gambar kamera…"
+  },
+  "photoZoom": {
+    "times": "{zoom}x",
+    "open": "Perbesar foto",
+    "in": "Perbesar",
+    "out": "Perkecil"
   },
   "plateField": {
     "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
@@ -719,7 +729,7 @@
     "FACE_MISMATCH": "Wajah tidak cocok dengan AMT terdaftar kendaraan ini. Pastikan AMT yang benar menghadap kamera, lalu Scan ulang Face ID",
     "FACE_TIMEOUT": "Wajah AMT tidak terlihat jelas sampai waktu habis. Minta AMT mendekat dan diam menghadap kamera, lalu Scan ulang Face ID",
     "LIVENESS_FAIL": "Wajah dikira foto atau layar. Minta AMT lepas masker atau kacamata gelap, hindari cahaya dari belakang, lalu Scan ulang Face ID",
-    "NO_ENROLLED_CREW": "Kendaraan ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (menu AMT, tab Daftar Wajah), lalu Scan ulang Face ID",
+    "NO_ENROLLED_CREW": "Kendaraan ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (menu AMT, tab Daftarkan Wajah), lalu Scan ulang Face ID",
     "LICENSE_EXPIRED": "SIM AMT sudah habis masa berlakunya",
     "CHECKLIST_TIMEOUT": "Checklist belum diisi",
     "ANPR_MISS": "Plat tidak terbaca kamera",
@@ -763,7 +773,7 @@
     "PHOTO_TOO_LARGE": "Foto terlalu besar (maks 10 MB)",
     "NO_CONSENT": "AMT belum memberi persetujuan data biometrik",
     "NO_ENROLLED_FACE": "Belum ada wajah yang terdaftar",
-    "NO_CANDIDATES": "Kendaraan ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (menu AMT, tab Daftar Wajah)",
+    "NO_CANDIDATES": "Kendaraan ini belum punya AMT dengan wajah terdaftar. Daftarkan wajahnya dulu (menu AMT, tab Daftarkan Wajah)",
     "NO_FACE_CAMERA": "Kamera wajah tidak ditemukan",
     "CAMERA_OFF": "Kamera wajah sedang dimatikan, nyalakan dulu",
     "CAMERA_NOT_SWITCHABLE": "Kamera ini tidak bisa dimatikan",
@@ -2240,7 +2250,7 @@
       "logbook": "Catatan semua kendaraan yang pernah lewat, lengkap dengan jam dan fotonya.",
       "tank": "Gambar isi truk tangki (skid tank) menurut jumlah liternya.",
       "truck": "Gambar muatan truk agen menurut jumlah tabungnya.",
-      "faceId": "Daftarkan wajah AMT supaya dikenali saat Face ID di gate. Di tab <b>Uji Wajah</b>, cek apakah wajah yang sudah terdaftar dikenali dengan benar.",
+      "faceId": "Daftarkan wajah AMT supaya dikenali saat Face ID di gate. Di tab <b>Cek Wajah</b>, cek apakah wajah yang sudah terdaftar dikenali dengan benar.",
       "plate": "Coba kamera plat: apakah plat nomor terbaca dengan benar.",
       "register": "Daftarkan agen, kendaraan, tag RFID, dan AMT baru sekaligus, dalam satu proses.",
       "companies": "Daftar perusahaan: agen dan transportir.",
