@@ -11,8 +11,9 @@ import { companyByCode } from "./companies";
 import { inTx, type Queryable } from "./db";
 import { HTTP, Problem } from "./http";
 import type { NormalizePlate } from "./plates";
+import { audit } from "./roles";
 
-const COMPANY_KIND = { SKID_TANK: "TRANSPORTER", AGENT_TRUCK: "AGENT" } as const;
+const COMPANY_KIND = { SKID_TANK: "TRANSPORTER", AGENT_TRUCK: "AGENT", OWNER: null } as const; // OWNER (Truk BPT): any company's
 // hex; a Gen2 tag holds a 96-bit EPC, 24 characters, as a rule
 const EPC = /^[0-9A-F]{8,64}$/;
 const CAPACITY_MAX = 100_000; // kg or cylinders, far above any skid tank or truck
@@ -22,7 +23,7 @@ const CAPACITY = z.number().positive().max(CAPACITY_MAX); // kg (skid tank) or c
 // its RFID tag comes after, through setTag: the cloud registers every tag first
 export const vehicleIn = z.object({
   plate: z.string(),
-  type: z.enum(["SKID_TANK", "AGENT_TRUCK"]),
+  type: z.enum(["SKID_TANK", "AGENT_TRUCK", "OWNER"]),
   company_code: z.string(),
   capacity: CAPACITY.nullish(),
 });
@@ -193,12 +194,14 @@ export async function createVehicle(
   pool: Pool,
   input: VehicleIn,
   plates: NormalizePlate,
+  by?: string,
 ): Promise<Vehicle> {
   const plate = await plates(input.plate);
   if (plate === null) throw new Problem(HTTP.UNPROCESSABLE, "BAD_PLATE");
   const id = await inTx(pool, async (tx) => {
     const company = await companyByCode(tx, input.company_code);
-    if (company === null || company.kind !== COMPANY_KIND[input.type])
+    const kind = COMPANY_KIND[input.type];
+    if (company === null || (kind !== null && company.kind !== kind))
       throw new Problem(HTTP.UNPROCESSABLE, "COMPANY_TYPE_MISMATCH");
     const vehicleId = await register(tx, { ...plate, type: input.type, companyId: company.id });
     if (input.capacity != null) {
@@ -206,6 +209,8 @@ export async function createVehicle(
       const sql = "UPDATE vehicles SET capacity_kg = $2, capacity_cylinders = $3 WHERE id = $1";
       await tx.query(sql, [vehicleId, kg, cylinders]);
     }
+    // a Truk BPT passes on RFID and plate alone, so who registered it must be on record
+    if (by) await audit(tx, by, "VEHICLE_CREATED", { plate: plate.display, type: input.type });
     return vehicleId;
   });
   return one(pool, id);

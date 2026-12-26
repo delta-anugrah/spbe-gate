@@ -61,15 +61,17 @@ test("a page switched off is refused to a Supervisor by its address, then opens 
   const developer = (await made.json()) as Account;
   const box = page.getByRole("checkbox", { name, exact: true });
   const asDeveloper = async (on: boolean) => {
+    await page.goto("about:blank"); // a page still polling would turn to the login in the middle of the next sign-in
     await page.context().clearCookies();
-    // the page switches: Peran & Akses, tab Halaman
-    await signIn(page, developer, "/developer/peran-akses");
-    await page.getByRole("button", { name: TEXT.accessPage.tabs.halaman, exact: true }).click();
+    // the page switches: Setelan Gate, tab Halaman
+    await signIn(page, developer, "/developer/setelan-gate");
+    await page.getByRole("button", { name: TEXT.gateSettingsPage.tabs.pages, exact: true }).click();
     await box.setChecked(on);
     await page.getByRole("button", { name: TEXT.gateSettingsPage.pages.save }).click();
     await seeSuccess(page, TEXT.gateSettingsPage.pages.saved);
   };
   const supervisorOpens = async () => {
+    await page.goto("about:blank"); // a page still polling would turn to the login in the middle of the next sign-in
     await page.context().clearCookies();
     await signIn(page, SUPERVISOR, "/petugas");
     return page.request.get(path, { maxRedirects: 0 });

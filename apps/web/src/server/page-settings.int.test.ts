@@ -52,6 +52,11 @@ describe("Setelan Gate, Halaman (disabled_features)", () => {
     expect((await disabledFeatures(db())).has("dokumen")).toBe(true);
     await saveGateSwitches(db(), dev.id, { ...before, doc_check: true });
     expect((await disabledFeatures(db())).has("dokumen")).toBe(false);
+    // the other way round: the demo gate closes while the real one is on
+    await saveGateSwitches(db(), dev.id, { ...before, live_gate: true });
+    expect((await disabledFeatures(db())).has("gate")).toBe(true);
+    await saveGateSwitches(db(), dev.id, { ...before, live_gate: false });
+    expect((await disabledFeatures(db())).has("gate")).toBe(false);
     await saveGateSwitches(db(), dev.id, before);
   });
 });

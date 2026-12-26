@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { ButtonIcon } from "@/components/button-icon";
 import { Loading } from "@/components/perta-pas-mark";
 import { Shell } from "@/components/shell";
 import type { Mission } from "@/lib/learn/step";
@@ -44,7 +45,9 @@ function MissionRow({ mission, number, done, first }: MissionRowProps) {
         <p>{t(`missions.${mission.id}.about`)}</p>
       </div>
       <button type="button" className={first ? "primary" : undefined} onClick={open}>
+        {done && <ButtonIcon name="refresh" />}
         {done ? t("redo") : t("start")}
+        {!done && <ButtonIcon name="next" />}
       </button>
     </li>
   );

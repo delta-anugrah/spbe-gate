@@ -132,8 +132,8 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
 - 2026-12-22 (daftar tablet, contract C2): the master page may carry `"setelan": {"daftar_tablet": bool}`. The inbox
   stores it as `gate_settings` `tablet_register` in the same transaction (only when it changes). A page without
   `setelan` keeps the stored value; a malformed one (not an object, or `daftar_tablet` not a bool) is ignored and
-  logged, and never fails the page. On, the tablet shows Daftar Baru to the gate keeper and a manual SPA/LO may be
-  saved without a reason (the web stores "Dibuat lewat Daftar Baru di tablet": the DB and the cloud need one).
+  logged, and never fails the page. On, the tablet shows Daftar Baru to the gate keeper. The reason of a manual
+  SPA/LO is optional whatever this switch says (2026-12-25; the web stores "Dibuat manual di tablet": the DB and the cloud need one).
 
 Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `company_name`, `document_type`,
 `document_number`, `crew_code`, `driver_name`; `override` `lane_code`, `plate`, `user_code`; `kendaraan`/`dokumen`

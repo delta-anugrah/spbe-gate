@@ -255,7 +255,8 @@ A_SPA_OF_OTHERS = replace(SPA, vehicle_id=uuid.uuid4())
         (TRUCK, replace(LO, status="CONSUMED"), "DOC_USED"),  # 1 LO = 1 truck = 1 trip
         (SKID, replace(SPA, valid_from=T0 + timedelta(hours=1)), "DOC_NOT_YET"),
         (SKID, replace(SPA, valid_to=T0 - timedelta(hours=1)), "DOC_EXPIRED"),
-        (SKID, LO, "DOC_WRONG_TYPE"),  # an LO for a skid tank
+        (SKID, replace(LO, uom="KG"), "DOC_WRONG_VEHICLE"),  # an LO that does not name it
+        (SKID, replace(LO, vehicle_id=SKID.id), "DOC_WRONG_TYPE"),  # names it, but for cylinders
         (TRUCK, SPA, "DOC_WRONG_TYPE"),  # an SPA for an agent truck
         (SKID, A_SPA_OF_OTHERS, "DOC_WRONG_VEHICLE"),
         (TRUCK, A_LO_OF_OTHERS, "DOC_WRONG_COMPANY"),
@@ -279,7 +280,10 @@ def test_a_typed_number_that_does_not_fit_holds_even_in_warn_mode(
 
 
 def test_a_good_number_binds_the_document_for_either_vehicle() -> None:
-    for vehicle, doc in ((SKID, SPA), (TRUCK, LO)):
+    own_lo = replace(
+        LO, uom="KG", vehicle_id=SKID.id, company_id=SKID.company_id
+    )  # its own LO (2026-12-25)
+    for vehicle, doc in ((SKID, SPA), (SKID, own_lo), (TRUCK, LO)):
         g = lane()
         identified(g, vehicle)
         g.documents(at(1))
@@ -650,7 +654,7 @@ def test_an_early_identity_hold_never_lends_its_resume_to_another_vehicle() -> N
     g = lane()
     g.arrive(at(0))
     g.plate(at(0.5), owner.plate, owner)
-    g.tick(at(6))  # RFID_MISSING, resume OPENING (the SPBE's own vehicle)
+    g.tick(at(6))  # RFID_MISSING, a Truk BPT's plate
 
     g.rfid(at(7), "E28011700000020A1B2C3D01", SKID)  # a skid tank's tag
 

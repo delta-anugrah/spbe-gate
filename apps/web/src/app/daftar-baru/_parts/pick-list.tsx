@@ -31,6 +31,7 @@ export function PickList({ items, picked, onPick, onAdd, addLabel }: PickListPro
     <div className="flow-pick">
       <div className="flow-pick-head">
         <label className="table-search">
+          <ButtonIcon name="search" />
           <input
             type="search"
             name="cari"

@@ -2,6 +2,16 @@ import type { Document } from "@/lib/api";
 
 export type DocState = "CANCELLED" | "CONSUMED" | "IN_USE" | "NOT_YET" | "EXPIRED" | "ACTIVE";
 
+/** The states in the order a filter offers them. */
+export const DOC_STATES: readonly DocState[] = [
+  "ACTIVE",
+  "IN_USE",
+  "NOT_YET",
+  "EXPIRED",
+  "CONSUMED",
+  "CANCELLED",
+];
+
 export const DOC_TONE: Record<DocState, "ok" | "warn" | "bad"> = {
   CANCELLED: "bad",
   CONSUMED: "ok",

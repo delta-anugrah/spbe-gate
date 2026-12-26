@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import { mayDo, mayOpen, VIEWS } from "@/components/views";
+import { inMenu, mayDo, mayOpen } from "@/components/may-open";
+import { VIEWS } from "@/components/views";
 import type { Me } from "@/lib/api";
 import { missionsFor } from "@/lib/learn/missions";
 import { GATE_WORK, type Mission } from "@/lib/learn/step";
@@ -18,14 +19,13 @@ export function useMissions(me: Me | null): Mission[] | null {
     if (me === null || drawer === null) return null;
     const { doc_check, cargo_check, exit_check } = me.switches;
     const gate = mayOpen(me, { feature: "gate-langsung" }) ? "gate-langsung" : "gate";
-    const demo = gate === "gate-langsung" ? "gate" : null; // two pages called Gate: the one they work on
     return missionsFor({
       docCheck: doc_check,
       cargoCheck: cargo_check,
       exitCheck: exit_check,
       drawer,
       gate: mayOpen(me, GATE_WORK),
-      pages: VIEWS.filter((v) => v.group !== "developer" && v.id !== demo && mayOpen(me, v)),
+      pages: VIEWS.filter((v) => v.group !== "developer" && inMenu(me, v)),
       pull: mayOpen(me, { feature: "dokumen" }),
       emergency: mayDo(me, gate, "barrier_emergency"),
       register: mayOpen(me, { feature: "daftar-baru" }),

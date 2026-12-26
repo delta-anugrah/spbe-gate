@@ -92,15 +92,18 @@ async def owner_vehicle(gate: Gate) -> uuid.UUID:
     return v.id
 
 
-async def test_an_owner_vehicle_comes_in_on_its_sticker_and_the_barrier_is_logged(
+async def test_an_owner_vehicle_comes_in_without_a_document_and_the_barrier_is_logged(
     gate: Gate,
 ) -> None:
     await owner_vehicle(gate)
     await gate.post("arrive")
     await gate.post("rfid", {"epc": OWNER_TAG})
-    passing = await gate.post("plate", {"plate": "D 1 SPB"})
+    await gate.post("plate", {"plate": "D 1 SPB"})
+    asked = await gate.until("CHECKLIST")  # no enrolled crew: the face flagged in warn mode
+    passing = await gate.post("checklist", {"apd_ok": True, "notes": "tanpa dokumen"})
     await gate.post("leave")
 
+    assert (asked["cargo_check"], "NO_ENROLLED_CREW" in asked["flags"]) == (False, True)
     assert (passing["state"], passing["flow"], passing["barrier"]) == ("PASSING", "OWNER", "open")
     async with gate.db() as s:
         visit = await s.scalar(select(m.Visit))

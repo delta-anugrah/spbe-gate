@@ -165,7 +165,7 @@ function EdgeMarks({ lane, ...checked }: Checked & { lane: string }) {
 type FaceViewProps = Checked & {
   camera: FaceCamera | null;
   big?: boolean;
-  bare?: boolean; // no LIVE and lane chips
+  bare?: boolean; // no LIVE chip
   action?: ReactNode; // in the picture's top right corner (the camera switch)
   children?: ReactNode;
 };
@@ -177,7 +177,7 @@ function EdgeFaceView(props: FaceViewProps) {
   return (
     <Viewer
       src={camera?.on ? facePreviewUrl(camera.lane) : null}
-      label={camera && !bare ? t("lane", { lane: camera.lane }) : null}
+      label={null}
       live={!bare}
       empty={camera ? t("off") : t("missing")}
       big={big}
@@ -203,7 +203,7 @@ function DeviceFaceView(props: FaceViewProps & { camera: FaceCamera }) {
     <Viewer
       media={camera.on && <video ref={videoRef} className={mirror ? "mirror" : ""} playsInline />}
       src={null}
-      label={bare ? null : t("lane", { lane: camera.lane })}
+      label={null}
       live={!bare}
       empty={t("deviceOff")}
       big={big}

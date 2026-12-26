@@ -15,6 +15,7 @@ interface DataTableProps {
   buttons?: boolean; // false: the rows have none, so no column for them
   empty: string | null; // shown instead of the table while there are no rows at all
   add?: { label: string; onClick: () => void };
+  filter?: ReactNode; // the groups to show, over the search (filter-chips.tsx)
   tools?: ReactNode; // other controls for the head: a day picker, a reload button
   children: ReactNode; // the rows of the current page
 }
@@ -169,6 +170,7 @@ export function DataTable(props: DataTableProps) {
       <TableHead title={props.title} count={props.count} add={props.add} tools={props.tools} />
       {empty === null ? (
         <>
+          {props.filter}
           <TableToolbar table={table} />
           <div className="table-wrap">
             <table className="table cards">
@@ -182,10 +184,10 @@ export function DataTable(props: DataTableProps) {
               </thead>
               <tbody ref={body}>
                 {table.total > 0 && children}
-                {table.total === 0 && query && (
+                {table.total === 0 && (query || props.filter) && (
                   <tr>
                     <td colSpan={span} className="table-none">
-                      {t("noMatch", { query })}
+                      {query ? t("noMatch", { query }) : t("noneHere")}
                     </td>
                   </tr>
                 )}

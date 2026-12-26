@@ -296,11 +296,8 @@ export type TagSide = (typeof TAG_SIDES)[number];
 export const freeSides = (v: Vehicle): TagSide[] =>
   TAG_SIDES.filter((s) => !activeTags(v).some((t) => t.side === s));
 
-/** The side to preselect: the one free side, else none (the person picks). */
-export const onlySide = (v: Vehicle): TagSide | "" => {
-  const free = freeSides(v);
-  return free.length === 1 ? (free[0] ?? "") : "";
-};
+/** The side a new tag is stored on, never asked for (Abel 2026-12-25): the driver's, or the co-driver's for a second tag, since the PC and the cloud keep one tag a side. */
+export const nextSide = (v: Vehicle): TagSide => freeSides(v)[0] ?? "SOPIR";
 
 /** The vehicle whose active tag this is, if any. */
 export const ownerOf = (vehicles: Vehicle[], epc: string): Vehicle | undefined =>

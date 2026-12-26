@@ -11,6 +11,7 @@ from spbe_edge.orchestrator.checklist import Row, rows
 from spbe_edge.orchestrator.lane_in import (
     CREW_SUBSTITUTE,
     FACILITY_WAIT,
+    CheckFace,
     CloseVisit,
     CrewRef,
     DocRef,
@@ -116,12 +117,40 @@ def test_an_allowed_hold_shows_the_approver_on_its_row() -> None:
     assert state(g) is State.CHECKLIST
 
 
-def test_an_owner_vehicle_passes_on_its_rfid_alone() -> None:
-    g = LaneIn(ON)
+def test_an_owner_vehicle_skips_only_the_document() -> None:
+    g = LaneIn(replace(ON, doc_check=True, cargo_check=True))
     effects = identified(g, OWNER)
-    assert state(g) is State.OPENING and g.flow == "OWNER"
-    assert any(isinstance(e, OpenGate) and e.flow == "OWNER" for e in effects)
-    assert marks(g) == [("identity", "ok"), ("barrier", "wait")]
+    assert state(g) is State.FACE_CHECK and g.flow == "OWNER"
+    assert any(isinstance(e, CheckFace) for e in effects)
+    assert [k for k, _ in marks(g)] == ["identity", "face", "checklist", "barrier"]
+
+    g.face(at(1), "MATCH", AMT)
+    assert state(g) is State.CHECKLIST and not g.cargo_asked()  # APD only: no document to count
+    effects = g.checklist(at(2), apd_ok=True, seal_ok=None, qty_ok=None)
+    assert any(isinstance(e, OpenGate) and e.flow == "OWNER" and e.crew == AMT for e in effects)
+
+
+def test_an_owner_vehicle_past_its_kir_is_held() -> None:
+    g = LaneIn(replace(ON, doc_check=True, kir_check=True))
+    identified(g, replace(OWNER, kir_expired=True))
+    assert (state(g), g.hold) == (State.HOLD, "KIR_EXPIRED")
+
+    g.override(at(2), "allow", "KIR sedang diperpanjang")
+    g.documents(at(2))  # the controller's LoadDocuments
+    assert state(g) is State.FACE_CHECK and "KIR_EXPIRED" in g.flags
+
+
+def test_an_owner_vehicle_with_an_unknown_face_is_held() -> None:
+    g = LaneIn(ON)
+    identified(g, OWNER)
+    g.face(at(1), "NO_CANDIDATES", None)
+    assert (state(g), g.hold) == (State.HOLD, "NO_ENROLLED_CREW")
+
+
+def test_an_owner_vehicle_with_the_face_check_off_goes_to_the_checklist() -> None:
+    g = LaneIn(replace(ON, face_required=False))
+    identified(g, OWNER)
+    assert state(g) is State.CHECKLIST
 
 
 def test_a_typed_plate_is_a_manual_identity() -> None:

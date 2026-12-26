@@ -7,7 +7,7 @@ import { ButtonIcon } from "@/components/button-icon";
 import { DialogEmpty, InfoDialog } from "@/components/dialog";
 import { useModal } from "@/components/modal";
 import { Loading } from "@/components/perta-pas-mark";
-import { mayDo } from "@/components/views";
+import { mayDo } from "@/components/may-open";
 import {
   barrier,
   type BarrierAction,
@@ -63,6 +63,37 @@ function BarrierRows(props: {
   ));
 }
 
+/** Which barrier is which on a two-barrier portal, seen from above: 1 beside the RFID reader and plate camera, 2 across the road (Abel 2026-12-25). */
+function BarrierMap() {
+  const t = useTranslations("emergency.where");
+  return (
+    <figure className="barrier-map">
+      <svg viewBox="0 0 120 84" aria-hidden="true">
+        <rect className="road" x="0" y="22" width="120" height="40" />
+        <path className="lane-line" d="M4 42h112" />
+        <rect className="device" x="4" y="3" width="36" height="16" rx="3" />
+        <path className="arm" d="M60 14v26M60 70V44" />
+        <circle cx="60" cy="12" r="8" />
+        <circle cx="60" cy="72" r="8" />
+        <text x="60" y="15.5">
+          1
+        </text>
+        <text x="60" y="75.5">
+          2
+        </text>
+        <text className="small" x="22" y="15">
+          {t("device")}
+        </text>
+      </svg>
+      <figcaption>
+        <strong>{t("title")}</strong>
+        <span>{t("left")}</span>
+        <span>{t("right")}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 /** One portal: its name, its hold, its barrier buttons and, while held, Selesai darurat. */
 function PortalRow(props: {
   r: BarrierPortal;
@@ -79,6 +110,7 @@ function PortalRow(props: {
         {r.emergency.held && <span className="tag bad">{t("held")}</span>}
       </div>
       {!r.holdable && <p className="hint">{t("notHoldable")}</p>}
+      {r.coils.length > 1 && <BarrierMap />}
       <BarrierRows r={r} disabled={disabled} onPress={(step) => onPress(r, name, step)} />
       {r.emergency.held && (
         <div className="actions">

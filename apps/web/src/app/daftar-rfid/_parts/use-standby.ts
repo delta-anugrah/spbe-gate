@@ -5,10 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useModal } from "@/components/modal";
 import { type NoticeText, ok } from "@/components/notice";
-import { useSideLabel } from "@/components/tag-side";
 import { edge, type Vehicle } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
-import { rfid, type RfidReader, type TagSide } from "@/lib/rfid";
+import { nextSide, rfid, type RfidReader } from "@/lib/rfid";
 import { usePoll } from "@/lib/use-poll";
 
 import { arrivals, type Detected, detected, forget, type Marks, nextStep } from "./standby";
@@ -51,7 +50,6 @@ export function useStandby(readers: RfidReader[] | null, vehicles: Vehicle[] | n
 
 interface BindProps {
   vehicle: Vehicle | undefined;
-  side: TagSide | ""; // standby runs only once it is picked
   standby: ReturnType<typeof useStandby>;
   setNotice: (n: NoticeText) => void;
   onError: (e: unknown) => void;
@@ -59,10 +57,9 @@ interface BindProps {
 }
 
 /** Once one free tag came in: ask, read standby again (another tag may have come meanwhile), then bind it. */
-export function useBindTag({ vehicle, side, standby, setNotice, onError, onBound }: BindProps) {
+export function useBindTag({ vehicle, standby, setNotice, onError, onBound }: BindProps) {
   const t = useTranslations("rfidRegister");
   const where = useWhere();
-  const sideText = useSideLabel();
   const { confirm, modal } = useModal();
   const asking = useRef(false);
   const latest = useRef(standby.fresh);
@@ -70,8 +67,8 @@ export function useBindTag({ vehicle, side, standby, setNotice, onError, onBound
     latest.current = standby.fresh;
   });
 
-  async function bind(v: Vehicle, s: TagSide, tag: Detected) {
-    const said = { epc: tag.epc, where: where(tag), plate: v.plate, side: sideText(s) };
+  async function bind(v: Vehicle, tag: Detected) {
+    const said = { epc: tag.epc, where: where(tag), plate: v.plate };
     const yes = await confirm({
       title: t("confirmTitle", { plate: v.plate }),
       message: t("confirmMessage", said),
@@ -80,16 +77,16 @@ export function useBindTag({ vehicle, side, standby, setNotice, onError, onBound
     if (!yes) return standby.skip(tag.epc);
     const still = latest.current;
     if (still.length !== 1 || still[0]?.epc !== tag.epc) return setNotice(t("changed")); // never guess
-    const saved = await edge.vehicleTag(v.id, tag.epc, s);
+    const saved = await edge.vehicleTag(v.id, tag.epc, nextSide(v));
     setNotice(ok(t("saved", { ...said, plate: saved.plate })));
     await onBound();
   }
 
   useEffect(() => {
     const { step } = standby;
-    if (step.kind !== "confirm" || !vehicle || !side || asking.current) return;
+    if (step.kind !== "confirm" || !vehicle || asking.current) return;
     asking.current = true;
-    bind(vehicle, side, step.tag)
+    bind(vehicle, step.tag)
       .catch((e: unknown) => {
         standby.skip(step.tag.epc); // not asked again until it is taken away and held up again
         onError(e);

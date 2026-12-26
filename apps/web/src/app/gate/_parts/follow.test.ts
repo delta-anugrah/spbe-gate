@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { laneToFollow } from "./follow";
+import { laneToFollow, seenStates } from "./follow";
 
 describe("laneToFollow", () => {
   it("moves to the lane whose truck just arrived while the shown lane is idle", () => {
@@ -17,5 +17,10 @@ describe("laneToFollow", () => {
   it("moves only once per arrival, so the gate keeper can go back", () => {
     expect(laneToFollow("IDLE", { "OUT-1": "HOLD" }, { "OUT-1": "HOLD" })).toBeNull();
     expect(laneToFollow("IDLE", { "OUT-1": "IDLE" }, { "OUT-1": "IDLE" })).toBeNull();
+  });
+
+  it("stays on the lane the gate keeper chose while the one just left still holds its truck", () => {
+    const before = seenStates({ "OUT-1": "IDLE" }, "IN-1", "HOLD"); // IN-1 shown, then OUT-1 tapped
+    expect(laneToFollow("IDLE", before, { "IN-1": "HOLD" })).toBeNull();
   });
 });

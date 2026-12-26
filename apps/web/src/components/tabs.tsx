@@ -5,7 +5,7 @@ import { type ReactNode, Suspense } from "react";
 
 import { useMe } from "@/lib/use-switches";
 
-import { mayOpen } from "./views";
+import { mayOpen } from "./may-open";
 
 export interface Tab {
   id: string; // in the address: ?tab=<id>
@@ -19,9 +19,36 @@ interface TabsProps {
   tabs: Tab[];
 }
 
+/** The row of tabs alone, for a page whose tabs change more than what is under them. */
+export function TabRow({
+  label,
+  tabs,
+  current,
+}: {
+  label: string;
+  tabs: readonly Pick<Tab, "id" | "label">[];
+  current: string | undefined;
+}) {
+  const path = usePathname();
+  return (
+    <div className="choices" role="group" aria-label={label}>
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          aria-pressed={t.id === current}
+          // the address only: no server round trip, useSearchParams follows it
+          onClick={() => window.history.replaceState(null, "", `${path}?tab=${t.id}`)}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function TabsIn({ label, tabs }: TabsProps) {
   const me = useMe();
-  const path = usePathname();
   const asked = useSearchParams().get("tab");
   if (me === null) return null;
   const held = tabs.filter((t) => t.feature === undefined || mayOpen(me, { feature: t.feature }));
@@ -30,21 +57,7 @@ function TabsIn({ label, tabs }: TabsProps) {
   const current = shown.find((t) => t.id === asked) ?? shown[0];
   return (
     <>
-      {shown.length > 1 && (
-        <div className="choices" role="group" aria-label={label}>
-          {shown.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={t === current}
-              // the address only: no server round trip, useSearchParams follows it
-              onClick={() => window.history.replaceState(null, "", `${path}?tab=${t.id}`)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {shown.length > 1 && <TabRow label={label} tabs={shown} current={current?.id} />}
       {current?.content}
     </>
   );

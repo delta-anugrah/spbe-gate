@@ -29,6 +29,80 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-25 · web, edge · Abel's 27 corrections on the tablet's screens (branch feat/menu-ringkas)
+
+**1. Result**
+
+- Gate: the barrier's state sits right of the lane's title; Otomatis and Manual are the same width, each explained under them; a vehicle nobody registered has a button that opens its registration with the plate filled in.
+- Palang Darurat draws where Palang 1 (level with the reader and the plate camera) and Palang 2 are, on a lane with two barriers.
+- Daftar Baru: numbered circles for the steps, AMT renamed by what they drive (Skid Tank, Truk Agen), the tag is fitted without leaving the page, read by any reader in use (IN, OUT or desk).
+- The tag's side is no longer asked: the first is stored SOPIR, the second KENEK (PC and cloud keep one active tag per side).
+- Documents: LO (Truk Agen) first, LO (Skid Tank), SPA (Skid Tank); LPG 3 kg first; the note is optional, blank is stored as "Dibuat manual di tablet". The gate takes a skid tank's LO when it names that skid tank (`_doc_problem`).
+- Lists: Dokumen filters by state and shows the vehicle's type beside the plate; Kendaraan filters by having a tag. Pasang Tag's vehicle picker no longer waits for a reader.
+- Vehicle type Truk BPT (the existing `OWNER`): at gate IN it takes the usual steps (RFID, plate, face, APD) and skips only the document number; the KIR is still checked. The gate keeper may register one too (Abel 2026-12-26). Every registration is audited (`VEHICLE_CREATED`).
+- Found in review and fixed: Daftar Baru's "Ganti tag" only added a tag (the old one kept opening the gate), so it now says a second tag and stops at two; its vehicle type can no longer move the truck to another company; a skid tank's LO for cylinders is refused (`DOC_WRONG_TYPE`), or its count would be booked as kg received; tapping the other gate no longer bounces back to a truck already waiting; the practice survives an edge restart. Old words (teknisi, Anda, truk for any vehicle) replaced in the gate keeper's texts.
+- Docs: STATUS, SPEC-EDGE, SPEC-DATA, FLOW-GATE, DEVELOPMENT, TODO T-102.
+
+**2. Tests**
+
+| Check                                               | Result                                                                                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| tsc (web, e2e), eslint, prettier, `check-doc-links` | pass                                                                                                                                          |
+| `pnpm exec vitest run`                              | 658 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` (rebind), known on this Mac                                                           |
+| `make test-web-db`                                  | pass; 4 PIN tests hit the 5 s limit on the busy Mac, 30 pass when run alone                                                                   |
+| edge ruff, mypy                                     | pass                                                                                                                                          |
+| `cd edge && pytest`                                 | 1182 pass on the final code (2026-12-26), with the edge's own Python first on PATH                                                            |
+| Playwright desktop (51)                             | 43 pass at first; the other 8 (Mac asleep, and the mode hint bug, fixed) pass on the rerun                                                    |
+| Playwright, desktop and phone size (77)             | 70 pass, 7 fail on time limits with the dev Mac at load 250; the five Belajar missions pass on the final build, CI's run decides for the rest |
+| Screens at 533x837 and 893x477, light and dark      | looked at: gate, Palang Darurat, unknown vehicle, Kendaraan, Pasang Tag, Dokumen, Daftar Baru, Panduan                                        |
+| A real Galaxy Tab A11, a real tag and barrier       | not tested: no device here                                                                                                                    |
+
+**3. Needed from you**
+
+- [ ] Register a face for each Truk BPT's driver, under that truck's company: without one the gate holds the truck (or flags it in warn mode).
+
+**4. Next**
+
+- Merge after PR #191, then try it on the Tab A11 (T-112).
+
+## 2026-12-25 · web · Nine menus for the gate keeper, checked on the Tab A11's screen sizes (branch feat/menu-ringkas)
+
+**1. Result**
+
+- The gate keeper's menu is nine pages in three groups, all in view upright without scrolling: Gate, Dokumen, Riwayat Kendaraan; Daftar Baru, Kendaraan, AMT, Perusahaan; Petugas, Belajar.
+- Skid tank, Truk agen and Plat are switched off by migration 0038; a Developer still sees them, marked Nonaktif, and can switch them on again on Setelan Gate, tab Halaman.
+- The demo gate is closed to every role but the Developer while the real one is on: a tag simulated there reaches the real lane and barrier.
+- Merged pages: Daftar RFID is Kendaraan's tab Pasang Tag, Face ID is AMT, Gate Keluar Saja and the demo gate are Developer > Uji Gate, Halaman moved to Setelan Gate. Old addresses redirect.
+- The device lights are one line while all are up. The tablet's header has no theme button any more (it is on Akun), so "Gate masuk" is no longer cut.
+- On its side: the checklist sits above the details, "Face ID cocok" is one line instead of a full column, and the backdrop truck no longer sits behind text. Daftar Baru's search box has its icon again.
+- `E2E_AGEN_PORT` lets two sessions run `make e2e` at once.
+- Docs: STATUS, DEVELOPMENT, SPEC-DATA, SPEC-EDGE, FLOW-GATE, TODO T-112, the new-worktree skill, the PC README.
+
+**2. Tests**
+
+| Check                                                                                                     | Result                                                                                                          |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `playwright test` (E2E_DB=1, all specs, longer time limits: the Mac was at load 25-50)                    | 69 pass, 2 fail: `swipe.spec.ts:40` on both projects, flaky under load on `dev` too; 7 of 8 when repeated alone |
+| `pnpm exec vitest run`                                                                                    | 647 pass, 1 fail: `packages/core/src/http/ssrf.test.ts` rebind, known on this Mac                               |
+| `make test-web-db`                                                                                        | pass: 180                                                                                                       |
+| `uv run ruff check .`, `uv run mypy .`                                                                    | pass                                                                                                            |
+| `uv run pytest tests/test_migration_0038.py tests/test_migration_0012.py tests/test_migrasi_hak_akses.py` | pass: 4; the rest of the edge suite not run, no other edge code changed                                         |
+| Every page, the gate's states, dialogs and dark mode photographed at 533x837 and 893x477                  | pass: no sideways scroll, no cut button or title                                                                |
+| Tab A11 itself                                                                                            | not tested: no tablet here (TODO T-112)                                                                         |
+
+**3. Needed from you**
+
+- [ ] Check it on the Tab A11 after the release (TODO T-112).
+
+**4. Next**
+
+- Make the manual book on this menu.
+
+**Decisions**
+
+- Pages keep their feature codes, so no role loses a right. A role with only the demo gate has no gate page once the real one is on: give it Gate on Hak Akses.
+- Plat is switched off, not deleted: it can play a recorded gate video, which Perangkat cannot.
+
 ## 2026-12-25 · web · Belajar: guided practice for the gate keeper (branch feat/belajar)
 
 **1. Result**
@@ -798,7 +872,7 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- New Developer-only page Gate Keluar Saja (`apps/web/src/app/developer/gate-keluar-saja/page.tsx`): the live Gate page with lanes OUT only and a "Mulai gate keluar" button that starts the lane by hand; the truck's tag is then taken even without an open visit, held at `NO_OPEN_VISIT`, and Izinkan with a reason opens the barrier.
+- New Developer-only page Gate Keluar Saja (developer/gate-keluar-saja/page.tsx): the live Gate page with lanes OUT only and a "Mulai gate keluar" button that starts the lane by hand; the truck's tag is then taken even without an open visit, held at `NO_OPEN_VISIT`, and Izinkan with a reason opens the barrier.
 - No edge change: a started lane already takes such a tag (docs/SPEC-EDGE.md §3.3); a new test pins it (`edge/tests/test_gate_portal.py`).
 - Docs: docs/SPEC-EDGE.md, docs/DEVELOPMENT.md, this entry.
 

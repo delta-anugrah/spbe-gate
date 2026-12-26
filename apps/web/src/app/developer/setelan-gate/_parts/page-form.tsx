@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
-import { FEATURES, SWITCHABLE, SWITCHED } from "@/lib/features";
+import { FEATURES, REPLACED, SWITCHABLE, SWITCHED } from "@/lib/features";
 import type { GateSwitches } from "@/lib/gate-settings";
 import { pageSettings, type PagesOff } from "@/lib/page-settings";
 import { useSubmit } from "@/lib/use-submit";
@@ -18,7 +18,7 @@ type GateSwitchKey = (typeof SWITCHED)[string];
 
 interface PageFormProps {
   saved: PagesOff;
-  switches: GateSwitches; // the three pages that follow a gate switch show it, locked
+  switches: GateSwitches; // the pages that follow a gate switch show it, locked
   onSaved: (fresh: PagesOff) => void;
   onError: (e: unknown) => void;
 }
@@ -27,10 +27,11 @@ interface PageRowProps {
   feature: string;
   on: boolean;
   gate: GateSwitchKey | undefined; // set: locked, it follows that switch
+  replaced: boolean; // locked too: shut while that switch is on
   onToggle: (on: boolean) => void;
 }
 
-function PageRow({ feature, on, gate, onToggle }: PageRowProps) {
+function PageRow({ feature, on, gate, replaced, onToggle }: PageRowProps) {
   const t = useTranslations("gateSettingsPage");
   const names = useTranslations("features");
   // the note stays out of the label: the checkbox is named by its page alone
@@ -47,7 +48,9 @@ function PageRow({ feature, on, gate, onToggle }: PageRowProps) {
         <strong>{names(feature)}</strong>
       </label>
       {gate !== undefined && (
-        <p className="muted">{t("pages.locked", { setting: t(`${gate}.label`) })}</p>
+        <p className="muted">
+          {t(replaced ? "pages.replaced" : "pages.locked", { setting: t(`${gate}.label`) })}
+        </p>
       )}
     </>
   );
@@ -66,8 +69,10 @@ export function PageForm({ saved, switches, onSaved, onError }: PageFormProps) {
   };
   return (
     <section className="panel">
-      <h2>{t("pages.title")}</h2>
-      <p className="muted">{t("pages.hint")}</p>
+      <div className="panel-head">
+        <h2>{t("pages.title")}</h2>
+      </div>
+      <p className="hint">{t("pages.hint")}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -75,13 +80,17 @@ export function PageForm({ saved, switches, onSaved, onError }: PageFormProps) {
         }}
       >
         {PAGES.map((feature) => {
-          const gate = SWITCHED[feature];
+          const by = REPLACED[feature];
+          const replaced = by !== undefined && switches[by];
+          const gate = replaced ? by : SWITCHED[feature];
+          const on = gate === undefined ? !off.has(feature) : switches[gate];
           return (
             <PageRow
               key={feature}
               feature={feature}
-              on={gate === undefined ? !off.has(feature) : switches[gate]}
+              on={on && !replaced}
               gate={gate}
+              replaced={replaced}
               onToggle={(on) => toggle(feature, on)}
             />
           );

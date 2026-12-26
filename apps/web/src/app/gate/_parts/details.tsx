@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
-import { mayOpen } from "@/components/views";
+import { mayOpen } from "@/components/may-open";
 import type { Lane } from "@/lib/api";
 import { failHint } from "@/lib/face-guide";
 import { shownFlags } from "@/lib/flags";
@@ -96,7 +96,7 @@ function DocumentRow({ lane }: { lane: Lane }) {
   );
 }
 
-/** No matched crew: a shortcut to Face ID's tab Daftar, for a role that may open it. */
+/** No matched crew: a shortcut to AMT's tab Daftar Wajah, for a role that may open it. */
 function AddFace() {
   const t = useTranslations("gate");
   const me = useMe();

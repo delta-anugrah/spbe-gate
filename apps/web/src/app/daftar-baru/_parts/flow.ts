@@ -31,7 +31,7 @@ export function useFlowData(onError: (e: unknown) => void) {
   return { companies, vehicles, crews, reload };
 }
 
-/** The picks so far; a new company drops the truck and driver of the old one. */
+/** The picks so far; a new company drops the truck, driver and documents of the old one. */
 export function usePicks() {
   const [company, setCompanyRaw] = useState<Company | null>(null);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
@@ -41,6 +41,7 @@ export function usePicks() {
     if (c.code !== company?.code) {
       setVehicle(null);
       setCrew(null);
+      setDocs([]);
     }
     setCompanyRaw(c);
   };
@@ -82,6 +83,19 @@ export function stepBy(step: Step, by: 1 | -1): Step {
 /** The vehicle's active tag, if it has one. */
 export function activeTag(v: Vehicle | null): string | undefined {
   return v?.tags.find((x) => x.status === "ACTIVE")?.epc;
+}
+
+/** The plate of an unknown vehicle held at the gate, which sent the gate keeper here (hold-box.tsx). */
+export const plateAsked = (): string =>
+  typeof window === "undefined"
+    ? ""
+    : (new URLSearchParams(window.location.search).get("plat") ?? "");
+
+/** That vehicle is registered: the next one starts with an empty plate. */
+export function plateDone(): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("plat");
+  window.history.replaceState(null, "", url);
 }
 
 export type FlowNotice = (text: NoticeText) => void;

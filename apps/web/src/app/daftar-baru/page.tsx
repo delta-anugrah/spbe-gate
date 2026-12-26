@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
-import { mayDo } from "@/components/views";
+import { mayDo } from "@/components/may-open";
 import { useReasonText } from "@/lib/reasons";
 import { useMe } from "@/lib/use-switches";
 
@@ -79,7 +79,9 @@ export default function RegisterFlowPage() {
       <Stepper step={step} onStep={go} done={doneSteps(p, step)} />
       <Notice text={notice} />
       <section className="panel flow-body">
-        <h2>{t(`steps.${step}`)}</h2>
+        <div className="panel-head">
+          <h2>{t(`steps.${step}`)}</h2>
+        </div>
         <p className="muted">{t(`hints.${step}`)}</p>
         <StepBody {...shared} step={step} data={data} open={setDialog} />
       </section>

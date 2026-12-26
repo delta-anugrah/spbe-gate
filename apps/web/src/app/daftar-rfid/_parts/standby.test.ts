@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { Vehicle } from "@/lib/api";
 import type { ReaderLive, RfidReader } from "@/lib/rfid";
 
-import { freeSides, onlySide } from "../../../lib/rfid";
-import { arrivals, detected, nextStep, sideOf, stillHere, untagged } from "./standby";
+import { freeSides, nextSide } from "../../../lib/rfid";
+import { arrivals, detected, nextStep, stillHere, untagged } from "./standby";
 
 const reader = (code: string, enabled: boolean, lanes: (string | null)[]): RfidReader =>
   ({
@@ -90,12 +90,12 @@ describe("Daftar RFID's standby", () => {
     const lostKenek = { epc: "Z", status: "LOST", side: "KENEK" };
     expect(freeSides(truck("A", []))).toEqual(["SOPIR", "KENEK"]);
     expect(freeSides(truck("B", [sopir, lostKenek]))).toEqual(["KENEK"]);
-    expect(onlySide(truck("B", [sopir]))).toBe("KENEK");
+    expect(nextSide(truck("B", [sopir]))).toBe("KENEK");
     expect(freeSides(truck("C", [oldOne]))).toEqual(["SOPIR", "KENEK"]);
-    expect(onlySide(truck("C", [oldOne]))).toBe("");
+    expect(nextSide(truck("C", [oldOne]))).toBe("SOPIR");
   });
 
-  it("names the side of a read tag on its vehicle, none for an unknown tag", () => {
+  it("names the vehicle of a read tag, none for an unknown tag", () => {
     const owner = truck("D 1", [
       { epc: "BB", status: "ACTIVE", side: "KENEK" },
       { epc: "CC", status: "ACTIVE", side: null },
@@ -105,7 +105,6 @@ describe("Daftar RFID's standby", () => {
       READERS,
       [owner],
     );
-    expect(found.map(sideOf)).toEqual([null, "KENEK", null]);
     expect(found.map((d) => d.owner?.plate)).toEqual([undefined, "D 1", "D 1"]);
   });
 });

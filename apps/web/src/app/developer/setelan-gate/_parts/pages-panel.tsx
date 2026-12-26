@@ -10,7 +10,7 @@ import { useReasonText } from "@/lib/reasons";
 
 import { PageForm } from "./page-form";
 
-/** Peran & Akses's tab Halaman (Developer only): the pages switched off for every other role. */
+/** Setelan Gate's tab Halaman (Developer only): the pages switched off for every other role. */
 export function PagesPanel() {
   const t = useTranslations("gateSettingsPage");
   const { errorNotice } = useReasonText();

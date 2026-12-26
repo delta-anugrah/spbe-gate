@@ -59,6 +59,7 @@ export function document(now: Date, over: Partial<Document> = {}): Document {
     company_code: "AGT-001",
     company_name: "PT Contoh Gas Jaya",
     vehicle_plate: null,
+    vehicle_type: null,
     qty: 560,
     uom: "CYL",
     product: "LPG_3KG",

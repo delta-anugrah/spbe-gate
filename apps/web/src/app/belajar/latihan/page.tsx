@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import RegisterFlowPage from "@/app/daftar-baru/page";
 import { GateView } from "@/app/gate/_parts/gate-view";
+import { mayOpen } from "@/components/may-open";
 import { Loading } from "@/components/perta-pas-mark";
 import type { Me } from "@/lib/api";
 import { browserClock } from "@/lib/clock";
@@ -63,7 +64,8 @@ function useMission(missions: Mission[] | null): Mission | null {
 
 function Screen({ mission, me }: { mission: Mission; me: Me }) {
   if (mission.screen === "register") return <RegisterFlowPage />;
-  return <GateView view={me.grants["gate-langsung"] ? "gateLive" : "gate"} simulate={false} />;
+  const live = mayOpen(me, { feature: "gate-langsung" }); // off too while its switch is, as the missions count it
+  return <GateView view={live ? "gateLive" : "gate"} simulate={false} />;
 }
 
 /** Latihan: one mission on a real screen, its data made up in this browser. A truck at the real gate ends it. */

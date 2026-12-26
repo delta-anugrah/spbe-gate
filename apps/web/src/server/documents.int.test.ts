@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CekDokumen } from "./agen";
 import { db } from "./db";
 import { cancelDocument, documentHistory, editDocument } from "./document-edits";
-import { createDocument, type DocumentIn, type EditIn, listDocuments } from "./documents";
+import { createDocument, type DocumentIn, type EditIn, listDocuments, NO_NOTE } from "./documents";
 import { Problem } from "./http";
 import { newStaff, passIn, refusal, testPlates, unique } from "./testing";
 import { createVehicle } from "./vehicles";
@@ -136,9 +136,9 @@ describe("documents made at the gate", () => {
     expect(await rowsWithNumber("LO", input.number)).toBe(0);
   });
 
-  it("needs a clear reason", async () => {
-    expect(await refusal(make(lo({ reason: undefined })))).toEqual([400, "REASON_REQUIRED"]);
-    expect(await refusal(make(lo({ reason: "   " })))).toEqual([400, "REASON_REQUIRED"]);
+  it("stores its own text for a note left empty, and judges a typed one", async () => {
+    expect((await make(lo({ reason: undefined }))).reason).toBe(NO_NOTE);
+    expect((await make(lo({ reason: "   " }))).reason).toBe(NO_NOTE);
     expect(await refusal(make(lo({ reason: "aa" })))).toEqual([422, "REASON_UNCLEAR"]);
     expect(await refusal(make(lo({ reason: "x" })))).toEqual([422, "REASON_UNCLEAR"]);
     expect((await make(lo({ reason: "ok" }))).reason).toBe("ok"); // 2 characters: the table takes it
@@ -156,7 +156,7 @@ describe("documents made at the gate", () => {
       [spa({ vehicle_plate: "-" }), [422, "UNKNOWN_VEHICLE"]],
       [lo({ company_code: "TRP-001" }), [422, "LO_NEEDS_AGENT"]],
       [lo({ company_code: "NONE" }), [422, "UNKNOWN_COMPANY"]],
-      [lo({ vehicle_plate: skidTank }), [422, "VEHICLE_COMPANY_MISMATCH"]],
+      [lo({ vehicle_plate: skidTank }), [422, "PRODUCT_MISMATCH"]],
       // the number's key folds case and spaces (documents_number_key)
       [{ ...taken, number: ` ${taken.number.toUpperCase()}  ` }, [409, "DOCUMENT_TAKEN"]],
     ];

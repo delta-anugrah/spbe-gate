@@ -9,6 +9,7 @@ export type Document = {
   company_code: string;
   company_name: string;
   vehicle_plate: string | null; // an SPA's skid tank; null: any truck of the company
+  vehicle_type: string | null; // that vehicle's; null with it
   qty: number;
   uom: "KG" | "CYL";
   product: string;

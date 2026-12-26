@@ -56,7 +56,7 @@ FACE_GRACE_S = 2.0  # the service's face_s deadline starts later; a non-match an
 class VehicleRef:
     id: uuid.UUID
     plate: str
-    type: str  # SKID_TANK | AGENT_TRUCK | OWNER (the SPBE's own: RFID only)
+    type: str  # SKID_TANK | AGENT_TRUCK | OWNER (Truk BPT: no document)
     blocked: bool = False  # status BLOCKED in the register: never let in
     kir_expired: bool = False  # roadworthiness (KIR) past its date
     company_id: uuid.UUID | None = None  # its transporter (skid tank) or agent (agent truck)
@@ -145,13 +145,14 @@ def _doc_problem(d: DocRef | None, v: VehicleRef, now: datetime) -> str | None:
         return "DOC_NOT_YET"
     if d.valid_to is not None and now > d.valid_to:
         return "DOC_EXPIRED"
-    if d.type != ("SPA" if v.type == "SKID_TANK" else "LO"):
+    if d.type not in (("SPA", "LO") if v.type == "SKID_TANK" else ("LO",)):
         return "DOC_WRONG_TYPE"
-    if d.type == "SPA" and d.vehicle_id != v.id:
-        return "DOC_WRONG_VEHICLE"
-    if d.type == "LO" and d.company_id != v.company_id:
-        return "DOC_WRONG_COMPANY"
-    return None
+    # a skid tank's document names it: its SPA, or an LO of its own (Abel 2026-12-25)
+    if v.type == "SKID_TANK":
+        if d.uom != "KG":
+            return "DOC_WRONG_TYPE"  # an LO for cylinders: its count would be booked as kg received
+        return "DOC_WRONG_VEHICLE" if d.vehicle_id != v.id else None
+    return "DOC_WRONG_COMPANY" if d.company_id != v.company_id else None
 
 
 @dataclass(frozen=True)
@@ -410,7 +411,7 @@ class LaneIn:
         return on and tag is not None and self.vehicle == tag
 
     def documents(self, now: datetime) -> list[Effect]:
-        """Entering DOC_CHECK: the KIR first; then, with the document check off, on at once, else
+        """Entering DOC_CHECK: the KIR first; then, with no document needed, on at once, else
         wait for the number the gate keeper types (`number`)."""
         if self.state is not State.DOC_CHECK:
             return []
@@ -418,7 +419,7 @@ class LaneIn:
         held = v is not None and v.kir_expired and self.rules.kir_check
         if held and "KIR_EXPIRED" not in self.flags:
             return self._stop(now, "KIR_EXPIRED", State.DOC_CHECK)  # allowed: flagged, look again
-        return [] if self.rules.doc_check else self._go(now, self._after_doc())
+        return [] if self.needs_document() else self._go(now, self._after_doc())
 
     def number(
         self, now: datetime, doc: DocRef | None, typed: tuple[str, str] | None = None
@@ -451,9 +452,13 @@ class LaneIn:
         self.no_doc_by = by
         return self._go(now, target, NO_DOCUMENT)
 
+    def needs_document(self) -> bool:
+        """The document check is on and this is no Truk BPT, which has none (Abel 2026-12-26)."""
+        return self.rules.doc_check and self.flow != "OWNER"
+
     def awaiting_number(self) -> bool:
         """DOC_CHECK, or held on a DOC_* code: a number may be typed (again)."""
-        if not self.rules.doc_check:
+        if not self.needs_document():
             return False
         held = self.state is State.HOLD and (self.hold or "").startswith("DOC_")
         return self.state is State.DOC_CHECK or held
@@ -565,8 +570,8 @@ class LaneIn:
     def cargo_asked(self) -> bool:
         """Whether the checklist asks the seal (skid tank) or the LO's cylinder count (agent
         truck): an LO without a quantity (qty 0) has nothing to count against."""
-        if not self.rules.cargo_check:
-            return False
+        if not self.rules.cargo_check or self.flow == "OWNER":
+            return False  # a Truk BPT has no document, so nothing to count against
         return self.flow == "RECEIVING" or self.document is None or self.document.qty > 0
 
     def failed_checks(self) -> list[str]:
@@ -713,7 +718,7 @@ class LaneIn:
         said: tuple[bool, bool | None],  # the tag's and the plate's result, for the voice clips
     ) -> list[Effect]:
         prior, self.vehicle = self.vehicle, vehicle
-        # a late-plate hold resumes at its step, same vehicle only (never an OWNER's OPENING)
+        # a late-plate hold resumes at its step, same vehicle only
         same = prior is not None and prior.id == vehicle.id
         held = self.resume if self.state is State.HOLD and same else None
         self.hold = self.resume = None
@@ -725,9 +730,7 @@ class LaneIn:
             return [*voice, *self._stop(now, doubt, after)]
         return [*voice, *self._go(now, after)]
 
-    def _after_identity(self) -> State:
-        if self.vehicle is not None and self.vehicle.type == "OWNER":
-            return State.OPENING  # the SPBE's own vehicle: its RFID sticker is enough
+    def _after_identity(self) -> State:  # lane OUT: VISIT_CHECK
         return State.DOC_CHECK
 
     def _refused(self, vehicle: VehicleRef) -> str | None:

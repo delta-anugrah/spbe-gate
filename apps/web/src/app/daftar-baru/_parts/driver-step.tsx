@@ -14,7 +14,7 @@ import { FaceStep } from "@/app/daftar/_parts/face-step";
 import { PickList } from "./pick-list";
 import { sameName } from "./same-name";
 
-const NAME_MIN = 3; // as Face ID's Daftar asks
+const NAME_MIN = 3; // as AMT's Daftar Wajah asks
 
 interface NewDriverProps {
   company: Company;
@@ -42,7 +42,7 @@ function NamePanel({ company, crews, onSaved, onError, notice, draft }: NamePane
     });
   const ready = draft !== null && !saving && name.trim().length >= NAME_MIN;
   return (
-    <section className="panel">
+    <section className="panel flow-name">
       <Notice text={notice} />
       <TextInput
         name="name"
@@ -57,7 +57,7 @@ function NamePanel({ company, crews, onSaved, onError, notice, draft }: NamePane
       {!draft && <p className="hint">{t("faceFirst")}</p>}
       <button
         type="button"
-        className="primary wide"
+        className="primary"
         disabled={!ready}
         onClick={() => draft && void save(draft.token)}
       >
