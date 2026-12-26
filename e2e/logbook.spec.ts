@@ -160,6 +160,26 @@ test("the logbook shows one row per visit and the passes that did not get in apa
   ).toBeVisible();
   await expect(dialog).toContainText(L.barrierOpen);
   await expect(dialog).toContainText(L.barrierClose);
+
+  // a press on an evidence photo opens it large; it zooms, and closing it keeps the steps open
+  const Z = TEXT.photoZoom;
+  await dialog
+    .getByRole("button", { name: `${Z.open}: ${L.photoPlate}` })
+    .first()
+    .click();
+  const large = page.getByRole("dialog", { name: L.photoPlate });
+  // offsetWidth: the opening animation scales what boundingBox measures
+  const width = () =>
+    large.getByRole("img").evaluate((img) => (img as HTMLImageElement).offsetWidth);
+  const fitted = await width();
+  await expect(large.getByRole("button", { name: Z.out })).toBeDisabled();
+  await large.getByRole("button", { name: Z.in }).click();
+  await expect.poll(width).toBeCloseTo(fitted * 2, -1);
+  await large.getByRole("img").click();
+  await expect.poll(width).toBeCloseTo(fitted, -1);
+  await page.keyboard.press("Escape");
+  await expect(large).toHaveCount(0);
+
   await dialog.getByRole("button", { name: TEXT.modal.close }).click();
   await expect(dialog).toHaveCount(0);
 

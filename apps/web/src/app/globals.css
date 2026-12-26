@@ -3926,6 +3926,44 @@ th[aria-sort="descending"] .sort-icon .down {
   border-radius: var(--r-md);
   background: var(--panel2);
 }
+.evidence-photo > button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  cursor: zoom-in;
+}
+/* the photo opened large (components/photo-zoom.tsx) */
+.photo-zoom {
+  height: min(62dvh, 620px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-md);
+  background: var(--panel2);
+}
+.photo-zoom img {
+  max-width: none;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.photo-zoom img.in {
+  cursor: zoom-out;
+}
+.photo-zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.photo-zoom-bar output {
+  min-width: 3ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .evidence-photo figcaption {
   color: var(--muted);
   font-size: 0.8rem;

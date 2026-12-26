@@ -275,6 +275,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Sumbernya baris `gate_events` BARRIER tanpa attempt (GET /api/v1/logbook → `presses`). Baris BARRIER yang punya
   `source` di dalam Riwayat sebuah attempt dibaca dengan kalimat yang sama (tanpa nama petugas); edge saat ini selalu
   mencatat tekan di luar attempt.
+- Foto plat dan wajah di dialog Riwayat, halaman Gate dan Perangkat bisa ditekan untuk dibesarkan (`apps/web/src/components/photo-zoom.tsx`):
+  Perbesar / Perkecil sampai 5x, atau tekan bagian foto yang mau dilihat; geser dengan scroll (Abel 2026-12-26).
 - _Riwayat_ membuka dialog berisi tahap lewat masuk lalu keluar, dari `gate_events` (cek dokumen, wajah, HOLD,
   keputusan gate keeper beserta alasannya, palang).
 - _Hapus_ (hanya Developer, untuk merapikan data uji, 2026-12-24): menghapus satu kunjungan yang sudah selesai atau

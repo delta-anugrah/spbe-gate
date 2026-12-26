@@ -291,6 +291,12 @@
     "remove": "Hapus foto",
     "full": "Sudah {max} foto, paling banyak {max}."
   },
+  "photoZoom": {
+    "times": "{zoom}x",
+    "open": "Perbesar foto",
+    "in": "Perbesar",
+    "out": "Perkecil"
+  },
   "plateField": {
     "invalid": "Format plat salah: 1-2 huruf, 1-4 angka (tidak diawali 0), lalu 0-3 huruf, mis. B 1234 UJI. Paling banyak {max} karakter."
   },
