@@ -548,7 +548,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 
 ### Edge & web
 
-- Alamat `/api/v1` di web app dijawab juga di balik HTTPS PC (2026-12-26): v0.1.43 sampai v0.1.46 menjawab 500, jadi
+- Alamat /api/v1 di web app dijawab juga di balik HTTPS PC (2026-12-26): v0.1.43 sampai v0.1.46 menjawab 500, jadi
   tablet tidak bisa login; perbaikannya di `apps/web/next.config.ts`, belum dicek di tablet asli.
 - Edge: FastAPI proses (kamera, ANPR, wajah dan crew, lajur gate) + SQLAlchemy async + Postgres lokal
   (pgserver). `tools/dev.py` menyiapkan DB, migrasi, seed, lalu menjalankan service proses.

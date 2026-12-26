@@ -59,3 +59,23 @@ for (const proto of ["http", "https"]) {
     expect(answer.status()).toBe(UNPROCESSABLE); // the route's own answer: no PIN in the body
   });
 }
+
+// A prefetch header skips the sign-in check on pages, so no other spelling of /api may reach an API route.
+for (const path of [
+  "/API/v1",
+  "/api/V1",
+  "/Api/V1",
+  "/%61pi/v1",
+  "/api/%761",
+  "//api/v1",
+  "/API",
+]) {
+  test(`${path} does not reach an api route`, async ({ request, baseURL }) => {
+    const answer = await request.post(`${baseURL ?? ""}${path}/auth/login`, {
+      data: {},
+      headers: { "x-forwarded-proto": "https", purpose: "prefetch" },
+      maxRedirects: 0,
+    });
+    expect(answer.status()).not.toBe(UNPROCESSABLE);
+  });
+}

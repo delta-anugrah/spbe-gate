@@ -34,8 +34,9 @@ Newest first. Every entry follows this format:
 - Cause: `apps/web/src/proxy.ts` rewrote /api/v1/x to /api/x. Next names the server 127.0.0.1 in one place and localhost in the
   other, so it took the rewrite for another server and called itself, with TLS when `spbe-tls` says the request was
   HTTPS: `EPROTO`, 500. On pc-spbe-01 this broke login and every button on the tablet in v0.1.43 to v0.1.46.
-- Fix: the rewrite is in `apps/web/next.config.ts` (internal), with `caseSensitiveRoutes` so /API/v1/x cannot reach an API that
-  `authorize` judged as a page.
+- Fix: the rewrite is in `apps/web/next.config.ts` (internal), as `afterFiles` with `caseSensitiveRoutes`. As `beforeFiles`,
+  which ignores that switch, /API/v1/x with a prefetch header reached an API without the sign-in check (found in review,
+  never released); the same spec now tries seven other spellings.
 - Test: `e2e/security.spec.ts` sends `x-forwarded-proto: https`; it answered 500 on the old code and 422 on the new.
   The e2e suite only used plain HTTP before, and the update's own check asks the edge, not the web app over HTTPS.
 
