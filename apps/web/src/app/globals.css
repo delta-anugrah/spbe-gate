@@ -931,6 +931,11 @@ html[data-sidebar="folded"] {
     line-height: 1.25;
     white-space: normal;
   }
+  /* a font wider than ours (Android's, Linux's) takes a second line instead of being cut */
+  .topbar h1 {
+    line-height: 1.1;
+    white-space: normal;
+  }
   .health-alert {
     padding-left: 0;
   }
