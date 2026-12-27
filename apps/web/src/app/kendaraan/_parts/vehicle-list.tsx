@@ -128,7 +128,7 @@ function VehicleRow(props: RowProps) {
           {blocked ? t("blocked") : t("statusActive")}
         </span>
       </td>
-      <td className="nowrap">{dayTimeOf(v.created_at)}</td>
+      <td>{dayTimeOf(v.created_at)}</td>
       <td className="actions">
         <RowActions {...props} />
       </td>

@@ -13,5 +13,5 @@ describe("amountText", () => {
 });
 
 it("shows when a record was made on the site's day, not UTC's", () => {
-  expect(dayTimeOf("2026-12-26T18:05:00+00:00")).toBe("27 Des 2026, 01.05");
+  expect(dayTimeOf("2026-12-26T18:05:00+00:00")).toBe("27\u00a0Des\u00a02026, 01.05");
 });

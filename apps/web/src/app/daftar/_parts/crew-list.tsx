@@ -90,7 +90,7 @@ function CrewRow(props: ButtonsProps) {
           {crew.templates > 0 ? t("templates", { count: crew.templates }) : t("noFace")}
         </span>
       </td>
-      <td className="nowrap">{dayTimeOf(crew.created_at)}</td>
+      <td>{dayTimeOf(crew.created_at)}</td>
       <td className="actions">
         <CrewButtons {...props} />
       </td>

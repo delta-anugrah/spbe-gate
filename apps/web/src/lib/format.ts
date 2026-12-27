@@ -26,10 +26,10 @@ export const INT = new Intl.NumberFormat("id-ID");
 export const amountText = (qty: number, unit: string, none: string): string =>
   qty === 0 ? none : `${INT.format(qty)} ${unit}`;
 
-/** A UTC ISO-8601 timestamp as "27 Des 2026, 14.57" WIB: when a record was made. */
+/** A UTC ISO-8601 timestamp as "27 Des 2026, 14.57" WIB: when a record was made. In a narrow column only the time goes to a second line. */
 export const dayTimeOf = (iso: string): string => {
   const at = new Date(iso);
-  return `${DAY.format(at)}, ${TIME.format(at)}`;
+  return `${DAY.format(at).replaceAll(" ", "\u00a0")}, ${TIME.format(at)}`;
 };
 
 /** A UTC ISO-8601 timestamp as HH.MM WIB. */

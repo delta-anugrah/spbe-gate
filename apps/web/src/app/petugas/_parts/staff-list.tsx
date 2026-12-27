@@ -52,7 +52,7 @@ function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
         <strong>{s.name}</strong>
       </td>
       <td>{s.roleName}</td>
-      <td className="nowrap">{dayTimeOf(s.created_at)}</td>
+      <td>{dayTimeOf(s.created_at)}</td>
       <td className="actions">
         {items.length > 0 && <RowMenu name={s.name} disabled={!idle} items={items} />}
       </td>

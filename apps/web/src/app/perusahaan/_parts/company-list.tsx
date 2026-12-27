@@ -51,7 +51,7 @@ function CompanyRow({ c, docs, actions, onOpen }: RowProps) {
       <td>{c.vehicles}</td>
       <td>{c.crews}</td>
       {docs && <td>{c.documents}</td>}
-      <td className="nowrap">{dayTimeOf(c.created_at)}</td>
+      <td>{dayTimeOf(c.created_at)}</td>
       <td className="actions">
         <RowMenu
           name={c.name}
