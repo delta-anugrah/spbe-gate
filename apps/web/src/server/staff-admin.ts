@@ -5,7 +5,7 @@ import { newId, systemClock } from "@spbe-gate/core";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
-import type { Staff } from "../lib/api";
+import type { Staff, StaffEntry } from "../lib/api";
 import type { Level } from "../lib/features";
 import { createRateLimiter } from "../platform/rate-limit";
 import { nextCode } from "./codes";
@@ -41,8 +41,6 @@ export const staffIn = pinIn.extend({
 });
 export const roleChangeIn = z.object({ role: roleCode });
 
-export type StaffListed = Staff & { roleName: string };
-
 const RANK: Record<Level, number> = { VIEW: 1, EDIT: 2 };
 const rankOf = (level: Level | undefined): number => (level === undefined ? 0 : RANK[level]);
 // the Developers in service, locked in one order: two requests that may each remove the other wait here
@@ -52,13 +50,14 @@ const LOCK_DEVELOPERS =
 const ROLE_NAME = "SELECT code_prefix AS prefix FROM roles WHERE code = $1 FOR SHARE";
 
 /** The staff in service, supervisors first, by code; Developer accounts only to a Developer (Abel 2026-12-23). */
-export async function listStaff(q: Queryable, by: string): Promise<StaffListed[]> {
-  const sql = `SELECT u.id, u.code, u.name, u.role, r.name AS "roleName"
+export async function listStaff(q: Queryable, by: string): Promise<StaffEntry[]> {
+  const sql = `SELECT u.id, u.code, u.name, u.role, r.name AS "roleName",
+      to_json(u.created_at) #>> '{}' AS created_at
     FROM users u JOIN roles r ON r.code = u.role
     WHERE u.deleted_at IS NULL
       AND (u.role <> '${DEVELOPER}' OR (SELECT role FROM users WHERE id = $1) = '${DEVELOPER}')
     ORDER BY u.role DESC, u.code`;
-  return (await q.query<StaffListed>(sql, [by])).rows;
+  return (await q.query<StaffEntry>(sql, [by])).rows;
 }
 
 async function lockDevelopers(tx: PoolClient): Promise<string[]> {

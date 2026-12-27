@@ -88,6 +88,7 @@ describe("staff", () => {
     expect(await listStaff(db(), boss.id)).toContainEqual({
       ...first,
       roleName: "Petugas Gate",
+      created_at: expect.any(String) as string,
     });
   });
 

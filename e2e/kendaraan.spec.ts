@@ -14,6 +14,7 @@ const COMPANY = {
   code: "TRP-001",
   name: "PT Transportir Uji",
   kind: "TRANSPORTER",
+  created_at: "2026-12-01T02:00:00Z",
   vehicles: 0,
   crews: 0,
   documents: 0,
@@ -28,6 +29,7 @@ const VEHICLE = {
   status: "ACTIVE",
   kir_valid_until: null,
   capacity: null,
+  created_at: "2026-12-01T02:00:00Z",
   tags: [],
 };
 

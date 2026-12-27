@@ -103,6 +103,7 @@ async def test_lists_crews_with_consent_and_enrolled_templates(api: Api) -> None
     assert set(crews) == {"AMT-001", "AMT-002", "DRV-001", "DRV-002"}
     assert crews["AMT-001"]["consent"] is True
     assert crews["AMT-001"]["company_code"] == "TRP-001"
+    assert datetime.fromisoformat(crews["AMT-001"]["created_at"]).tzinfo is not None
     assert crews["AMT-001"]["templates"] == 0  # seed templates are for sface, not the active model
 
 
@@ -275,6 +276,75 @@ async def test_a_face_is_only_taken_with_consent(api: Api) -> None:
     r = await api.http.post("/api/v1/face/drafts?lane=IN-1", json={"consent": False})
 
     assert (r.status_code, r.json()["detail"]["reason"]) == (409, "NO_CONSENT")
+
+
+async def _enrolled(api: Api, code: str) -> uuid.UUID:
+    crew_id = await api.crew_id(code)
+    api.camera.play(guided())
+    assert (await api.http.post(f"/api/v1/crews/{crew_id}/enroll")).status_code == 200
+    return crew_id
+
+
+@pytest.mark.parametrize("status", ["ACTIVE", "INACTIVE"])
+async def test_a_registered_face_is_refused_naming_its_crew(api: Api, status: str) -> None:
+    crew_id = await _enrolled(api, "AMT-001")
+    async with api.db() as s, s.begin():  # a switched-off crew must not come back under a new name
+        await s.execute(update(m.Crew).where(m.Crew.id == crew_id).values(status=status))
+    crew = next(c for c in (await api.http.get("/api/v1/crews")).json() if c["code"] == "AMT-001")
+    api.camera.play(guided())
+
+    r = await api.http.post("/api/v1/face/drafts?lane=IN-1", json={"consent": True})
+
+    assert r.status_code == 409
+    assert r.json()["detail"] == {
+        "reason": "FACE_TAKEN",
+        "name": crew["name"],
+        "code": "AMT-001",
+        "company": crew["company_name"],
+    }
+
+
+async def test_two_captures_of_one_face_make_one_crew(api: Api) -> None:
+    drafts = []
+    for _ in range(2):  # both taken before either is saved
+        api.camera.play(guided())
+        r = await api.http.post("/api/v1/face/drafts?lane=IN-1", json={"consent": True})
+        drafts.append(r.json()["token"])
+
+    first = await api.http.post("/api/v1/crews", json=REGISTER | {"face_token": drafts[0]})
+    second = await api.http.post("/api/v1/crews", json=REGISTER | {"face_token": drafts[1]})
+
+    assert first.status_code == 201
+    assert (second.status_code, second.json()["detail"]["reason"]) == (409, "FACE_TAKEN")
+    assert len((await api.http.get("/api/v1/crews")).json()) == 5  # the four seeded and the first
+
+
+async def test_two_tablets_saving_one_face_at_once_make_one_crew(api: Api) -> None:
+    drafts = []
+    for _ in range(2):
+        api.camera.play(guided())
+        r = await api.http.post("/api/v1/face/drafts?lane=IN-1", json={"consent": True})
+        drafts.append(r.json()["token"])
+
+    saved = await asyncio.gather(
+        *(api.http.post("/api/v1/crews", json=REGISTER | {"face_token": d}) for d in drafts)
+    )
+
+    assert sorted(r.status_code for r in saved) == [201, 409]
+
+
+async def test_enrolling_again_is_for_the_crews_own_face_only(api: Api) -> None:
+    own = await _enrolled(api, "AMT-001")
+    api.camera.play(guided())
+    again = await api.http.post(f"/api/v1/crews/{own}/enroll")
+    other = await api.crew_id("AMT-002")
+    before = len(await api.templates(other))
+    api.camera.play(guided())
+    taken = await api.http.post(f"/api/v1/crews/{other}/enroll")
+
+    assert again.status_code == 200
+    assert (taken.status_code, taken.json()["detail"]["code"]) == (409, "AMT-001")
+    assert len(await api.templates(other)) == before  # what it had stays
 
 
 async def test_a_rejected_form_keeps_the_captured_face(api: Api) -> None:

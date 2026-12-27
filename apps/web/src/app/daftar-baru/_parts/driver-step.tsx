@@ -8,15 +8,19 @@ import { useFaceCamera } from "@/components/face-camera";
 import { TextInput } from "@/components/inputs";
 import { Notice, type NoticeText, info } from "@/components/notice";
 import { ApiError, type Company, type Crew, edge, type FaceDraft, type Role } from "@/lib/api";
+import { browserClock } from "@/lib/clock";
 import { useSubmit } from "@/lib/use-submit";
 import { FaceStep } from "@/app/daftar/_parts/face-step";
 
 import { PickList } from "./pick-list";
 import { sameName } from "./same-name";
+import { type DriverDraft, NO_DRIVER } from "./saved-flow";
 
 const NAME_MIN = 3; // as AMT's Daftar Wajah asks
 
 interface NewDriverProps {
+  driver: DriverDraft; // what was filled in, kept by the page
+  setDriver: (change: Partial<DriverDraft>) => void;
   company: Company;
   crews: Crew[];
   onSaved: (crew: Crew) => Promise<void>;
@@ -25,13 +29,13 @@ interface NewDriverProps {
 
 interface NamePanelProps extends NewDriverProps {
   notice: NoticeText;
-  draft: FaceDraft | null;
 }
 
 /** The driver's name, a warning when the company already has a driver of that name, and Simpan once the face is in. */
-function NamePanel({ company, crews, onSaved, onError, notice, draft }: NamePanelProps) {
+function NamePanel(props: NamePanelProps) {
+  const { company, crews, driver, setDriver, onSaved, onError, notice } = props;
+  const { name, face: draft } = driver;
   const t = useTranslations("registerFlow");
-  const [name, setName] = useState("");
   const { saving, submit } = useSubmit(onError);
   const twin = sameName(crews, company.code, name)[0];
   const save = (token: string) =>
@@ -49,7 +53,7 @@ function NamePanel({ company, crews, onSaved, onError, notice, draft }: NamePane
         placeholder={t("driverName")}
         aria-label={t("driverName")}
         value={name}
-        onValue={setName}
+        onValue={(typed) => setDriver({ name: typed })}
         minLength={NAME_MIN}
         required
       />
@@ -72,23 +76,23 @@ function NamePanel({ company, crews, onSaved, onError, notice, draft }: NamePane
 function NewDriver(props: NewDriverProps) {
   const [notice, setNotice] = useState<NoticeText>(null);
   const face = useFaceCamera(setNotice);
-  const [consent, setConsent] = useState(false);
-  const [draft, setDraft] = useState<FaceDraft | null>(null);
+  const { driver, setDriver } = props;
+  const setDraft = (taken: FaceDraft | null) =>
+    setDriver({ face: taken, faceAt: browserClock.now().getTime() });
   return (
     <div className="columns">
       <FaceStep
         {...face}
         lane={face.camera?.on ? face.camera.lane : null}
-        consent={consent}
-        setConsent={setConsent}
-        draft={draft}
+        consent={driver.consent}
+        setConsent={(consent) => setDriver({ consent })}
+        draft={driver.face}
         setDraft={setDraft}
         onNotice={setNotice}
       />
       <NamePanel
         {...props}
         notice={notice}
-        draft={draft}
         onError={(e) => {
           if (e instanceof ApiError && e.reason === "FACE_DRAFT_GONE") setDraft(null); // take the face again
           props.onError(e);
@@ -98,33 +102,26 @@ function NewDriver(props: NewDriverProps) {
   );
 }
 
-interface DriverStepProps {
-  company: Company;
-  crews: Crew[];
+interface DriverStepProps extends NewDriverProps {
   picked: Crew | null;
   onPick: (crew: Crew) => void;
-  onSaved: (crew: Crew) => Promise<void>;
-  onError: (e: unknown) => void;
 }
 
 /** Step 3: a driver of the company picked, or a new one with Face ID. */
 export function DriverStep(props: DriverStepProps) {
   const t = useTranslations("registerFlow");
-  const [adding, setAdding] = useState(false);
   const own = props.crews.filter((c) => c.company_code === props.company.code);
-  if (adding)
+  if (props.driver.adding)
     return (
       <>
         <NewDriver
-          company={props.company}
-          crews={props.crews}
+          {...props}
           onSaved={async (crew) => {
-            setAdding(false);
+            props.setDriver(NO_DRIVER);
             await props.onSaved(crew);
           }}
-          onError={props.onError}
         />
-        <button type="button" className="wide" onClick={() => setAdding(false)}>
+        <button type="button" className="wide" onClick={() => props.setDriver(NO_DRIVER)}>
           <ButtonIcon name="back" />
           {t("backToList")}
         </button>
@@ -138,7 +135,7 @@ export function DriverStep(props: DriverStepProps) {
         const crew = own.find((c) => c.id === id);
         if (crew) props.onPick(crew);
       }}
-      onAdd={() => setAdding(true)}
+      onAdd={() => props.setDriver({ adding: true })}
       addLabel={t("addDriver")}
     />
   );

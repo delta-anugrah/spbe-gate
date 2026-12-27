@@ -11,6 +11,7 @@ import { edge } from "@/lib/api";
 import { offered } from "@/lib/learn/progress";
 import { useReasonText } from "@/lib/reasons";
 import { useSubmit } from "@/lib/use-submit";
+import { forgetFlow } from "@/app/daftar-baru/_parts/saved-flow";
 
 const PIN_RULE = "[0-9]{4,8}"; // the edge's rule too (server/sign-in.ts)
 const HOME = "/mulai"; // the proxy sends it on to the gate the staff may open (server/access.ts startPage)
@@ -76,6 +77,7 @@ export default function LoginPage() {
     submit(async () => {
       const staff = await edge.login(field(form, "code"), field(form, "pin"));
       setLeaving(true);
+      forgetFlow(sessionStorage); // another staff may take over this tablet
       window.location.assign(firstPage(staff));
     });
   const busy = saving || leaving;

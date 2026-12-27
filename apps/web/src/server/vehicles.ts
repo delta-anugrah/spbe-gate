@@ -53,6 +53,7 @@ const LIST = `
   SELECT v.id, v.plate_display AS plate, v.plate_key, v.type, c.code AS company_code,
          c.name AS company_name, v.status, v.kir_valid_until::text AS kir_valid_until,
          COALESCE(v.capacity_kg, v.capacity_cylinders)::float8 AS capacity,
+         to_json(v.created_at) #>> '{}' AS created_at,
          COALESCE((SELECT json_agg(json_build_object('epc', t.epc, 'status', t.status, 'side', t.side)
                                    ORDER BY t.status, t.issued_at DESC NULLS LAST)
                    FROM rfid_tags t WHERE t.vehicle_id = v.id AND t.deleted_at IS NULL), '[]') AS tags

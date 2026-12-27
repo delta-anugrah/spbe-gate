@@ -3,6 +3,7 @@
 import type { Company, Crew, Vehicle } from "../api";
 import type { Document } from "../documents";
 
+const MADE_AT = "2026-12-01T02:00:00Z";
 const DAY_MS = 86_400_000;
 
 const truck = (id: string, plate: string, epc: string | null): Vehicle => ({
@@ -15,6 +16,7 @@ const truck = (id: string, plate: string, epc: string | null): Vehicle => ({
   status: "ACTIVE",
   kir_valid_until: null,
   capacity: 560,
+  created_at: MADE_AT,
   tags: epc === null ? [] : [{ epc, status: "ACTIVE", side: "SOPIR" }],
 });
 
@@ -30,6 +32,7 @@ export const companies = (): Company[] => [
     code: "AGT-001",
     name: "PT Contoh Gas Jaya",
     kind: "AGENT",
+    created_at: MADE_AT,
     vehicles: 2,
     crews: 1,
     documents: 1,
@@ -45,6 +48,7 @@ export const crews = (): Crew[] => [
     company_name: "PT Contoh Gas Jaya",
     consent: true,
     templates: 5,
+    created_at: MADE_AT,
   },
 ];
 
@@ -67,6 +71,7 @@ export function document(now: Date, over: Partial<Document> = {}): Document {
     valid_to: days(now, 1),
     status: "OPEN",
     source: "CLOUD",
+    created_at: days(now, -1),
     created_by_name: null,
     reason: null,
     cloud_checked: true,

@@ -128,6 +128,12 @@ describe("where the app opens", () => {
     expect(await landing(null, "/logbook")).toBe("/login?next=%2Flogbook");
   });
 
+  it("answers a voice clip with the clip for any role, never with a redirect to its page", async () => {
+    const cookie = await signedInWith([]);
+    expect(await landing(cookie, "/suara/eja_a.mp3")).toBeNull();
+    expect(await landing(cookie, "/suarakan")).not.toBeNull();
+  });
+
   it("sends START on to a page the role may open", async () => {
     const cookie = await signedInWith([]); // dokumen only: no gate, so Face ID
     expect(await landing(cookie, "/mulai")).toBe("/");

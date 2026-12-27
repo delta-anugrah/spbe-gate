@@ -5,12 +5,13 @@ import { useTranslations } from "next-intl";
 import { DataTable } from "@/components/data-table";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
 import type { Crew } from "@/lib/api";
+import { dayTimeOf } from "@/lib/format";
 import { useTable } from "@/lib/use-table";
 
 import { type CrewActions, useCrewActions } from "./crew-actions";
 import type { NoticeText } from "@/components/notice";
 
-const COLUMNS = ["code", "name", "role", "company", "consent", "face"] as const;
+const COLUMNS = ["code", "name", "role", "company", "consent", "face", "created"] as const;
 
 const VALUE: Record<(typeof COLUMNS)[number], (c: Crew) => string | number> = {
   code: (c) => c.code,
@@ -19,6 +20,7 @@ const VALUE: Record<(typeof COLUMNS)[number], (c: Crew) => string | number> = {
   company: (c) => c.company_name,
   consent: (c) => Number(c.consent),
   face: (c) => c.templates,
+  created: (c) => c.created_at,
 };
 
 const TEXT = (c: Crew) => [c.code, c.name, c.role, c.company_name].join(" ");
@@ -88,6 +90,7 @@ function CrewRow(props: ButtonsProps) {
           {crew.templates > 0 ? t("templates", { count: crew.templates }) : t("noFace")}
         </span>
       </td>
+      <td>{dayTimeOf(crew.created_at)}</td>
       <td className="actions">
         <CrewButtons {...props} />
       </td>

@@ -4,25 +4,27 @@ import { useTranslations } from "next-intl";
 
 import { DataTable } from "@/components/data-table";
 import { type MenuItem, RowMenu } from "@/components/row-menu";
-import type { StaffListed } from "@/lib/api";
+import type { StaffEntry } from "@/lib/api";
+import { dayTimeOf } from "@/lib/format";
 import { useTable } from "@/lib/use-table";
 
 import { type StaffActions, useStaffActions } from "./staff-actions";
 import type { NoticeText } from "@/components/notice";
 
-const COLUMNS = ["code", "name", "role"] as const;
+const COLUMNS = ["code", "name", "role", "created"] as const;
 
-const VALUE: Record<(typeof COLUMNS)[number], (s: StaffListed) => string> = {
+const VALUE: Record<(typeof COLUMNS)[number], (s: StaffEntry) => string> = {
   code: (s) => s.code,
   name: (s) => s.name,
   role: (s) => s.roleName,
+  created: (s) => s.created_at,
 };
 
 interface RowProps {
-  s: StaffListed;
+  s: StaffEntry;
   actions: StaffActions;
   isDeveloper: boolean;
-  onChangeRole: (s: StaffListed) => void;
+  onChangeRole: (s: StaffEntry) => void;
 }
 
 function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
@@ -50,6 +52,7 @@ function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
         <strong>{s.name}</strong>
       </td>
       <td>{s.roleName}</td>
+      <td>{dayTimeOf(s.created_at)}</td>
       <td className="actions">
         {items.length > 0 && <RowMenu name={s.name} disabled={!idle} items={items} />}
       </td>
@@ -58,11 +61,11 @@ function StaffRow({ s, actions, isDeveloper, onChangeRole }: RowProps) {
 }
 
 interface StaffListProps {
-  staff: StaffListed[];
+  staff: StaffEntry[];
   isDeveloper: boolean;
   reload: () => Promise<void>;
   onNotice: (text: NoticeText) => void;
-  onChangeRole: (s: StaffListed) => void;
+  onChangeRole: (s: StaffEntry) => void;
   onAdd: () => void;
 }
 

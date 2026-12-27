@@ -2,6 +2,7 @@
 
 import type { Facing } from "./browser-camera";
 import { API, call, LOGIN, send } from "./call";
+import type { Company, CompanyDetail } from "./companies";
 import type {
   Document,
   DocumentChanges,
@@ -20,6 +21,7 @@ import type { LaneSop } from "./sop";
 import type { LaneVoice } from "./voice-player";
 
 export { ApiError } from "./call";
+export type { Company, CompanyDetail };
 export type { Document, DocumentChanges, DocumentEdit, DocumentInput, DocumentType };
 
 export type Role = "AMT" | "DRIVER";
@@ -33,6 +35,9 @@ export type Staff = { id: string; code: string; name: string; role: StaffRole };
 
 /** A staff as the Petugas list shows it, with its role's name. */
 export type StaffListed = Staff & { roleName: string };
+
+/** A row of the Petugas list. */
+export type StaffEntry = StaffListed & { created_at: string };
 
 /** The signed-in staff with its role's name and grants (feature code to level), the features switched off, and this PC's switches and site. */
 export type Me = StaffListed &
@@ -71,28 +76,13 @@ export type Crew = {
   company_name: string;
   consent: boolean;
   templates: number;
+  created_at: string; // UTC ISO-8601: when it was registered; a row from the cloud, when it first reached this PC
 };
 
 export type CrewLicense = {
   id: string; // the crew
   license_no: string | null; // the SIM
   license_valid_until: string | null; // YYYY-MM-DD, its last valid day (WIB)
-};
-
-export type Company = {
-  id: string;
-  code: string; // TRP-001, AGT-001, …
-  name: string;
-  kind: "TRANSPORTER" | "AGENT";
-  vehicles: number; // what still belongs to it: vehicles and crews in use, open documents
-  crews: number;
-  documents: number;
-};
-
-/** A company with what belongs to it, for its detail (Perusahaan). */
-export type CompanyDetail = Company & {
-  vehicle_list: { plate: string; type: string; status: string }[];
-  crew_list: { code: string; name: string; role: string }[];
 };
 
 export type VerifyResult = FaceHint & {
@@ -119,6 +109,7 @@ export type Vehicle = {
   company_name: string;
   status: "ACTIVE" | "BLOCKED"; // BLOCKED: held at the gate
   kir_valid_until: string | null; // YYYY-MM-DD, the KIR's last valid day (WIB)
+  created_at: string;
   capacity: number | null; // kg (skid tank) or cylinders (agent truck)
   // RFID tags, the ACTIVE ones (at most MAX_TAGS) first; side null: an older tag, not set yet
   tags: { epc: string; status: string; side: TagSide | null }[];
@@ -222,7 +213,7 @@ export const edge = {
   me: () => call<Me>("/auth/me"),
   changeOwnPin: (current: string, pin: string) =>
     call<void>("/auth/pin", send("PUT", { current, pin })),
-  staff: () => call<StaffListed[]>("/staff"),
+  staff: () => call<StaffEntry[]>("/staff"),
   createStaff: (body: { name: string; role: StaffRole; pin: string; code?: string }) =>
     call<Staff>("/staff", send("POST", body)),
   setStaffPin: (id: string, pin: string) => call<void>(`/staff/${id}/pin`, send("PUT", { pin })),

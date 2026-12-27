@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { ButtonIcon } from "@/components/button-icon";
 import { InfoDialog } from "@/components/dialog";
 import type { Document } from "@/lib/api";
-import { amountText, DAY } from "@/lib/format";
+import { amountText, DAY, dayTimeOf } from "@/lib/format";
 
 import { DOC_TONE, docOffers, docState } from "./document-state";
 
@@ -88,6 +88,7 @@ function Facts({ d }: { d: Document }) {
       </Fact>
       <Fact label={t("col.source")}>{t(`source.${d.source}`)}</Fact>
       <Fact label={t("col.check")}>{check}</Fact>
+      <Fact label={t("col.created")}>{dayTimeOf(d.created_at)}</Fact>
       <Fact label={t("col.createdBy")}>{d.created_by_name ?? "-"}</Fact>
       <Fact label={t("col.reason")} wide>
         {d.reason ?? "-"}

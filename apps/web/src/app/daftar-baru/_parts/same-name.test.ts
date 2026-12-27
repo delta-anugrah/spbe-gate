@@ -13,6 +13,7 @@ const crew = (name: string, company_code: string): Crew => ({
   company_name: company_code,
   consent: true,
   templates: 5,
+  created_at: "2026-12-01T02:00:00Z",
 });
 
 const CREWS = [crew("Budi Santoso", "AGT-001"), crew("Budi Santoso", "AGT-002")];

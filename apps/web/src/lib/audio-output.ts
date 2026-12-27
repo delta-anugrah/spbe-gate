@@ -1,3 +1,4 @@
+import { clipUrl } from "./clip-url";
 import { ApiError, call, send } from "./call";
 import { NORMAL_SPEED, type VoiceClip, type VoiceSpeed } from "./voice-player";
 
@@ -14,7 +15,7 @@ export const audioOutput = {
 
 /** "Tes suara": call it straight from the click, or the browser blocks the tablet's sound. The speed is the tablet's only: aplay plays at 1x. */
 export async function testClip({ output, speed }: AudioSettings, clip: VoiceClip): Promise<void> {
-  const audio = output !== "gate" && new Audio(`/suara/${clip}.mp3`);
+  const audio = output !== "gate" && new Audio(clipUrl(clip));
   if (audio) {
     audio.preservesPitch = true;
     audio.playbackRate = speed / NORMAL_SPEED;

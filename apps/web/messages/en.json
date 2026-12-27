@@ -354,7 +354,8 @@
     "col": {
       "code": "Code",
       "name": "Name",
-      "role": "Role"
+      "role": "Role",
+      "created": "Created"
     }
   },
   "rolesPage": {
@@ -790,7 +791,7 @@
     "FACE_DRAFT_GONE": "The captured face has expired (over 10 minutes), capture it again",
     "NO_TURN": "The head did not turn as asked, try again and follow the arrow",
     "WRONG_TURN": "Turned the wrong way, try again and follow the arrow",
-    "NOT_SAME_FACE": "The face turning is not the face photographed",
+    "NOT_SAME_FACE": "The photos are not of the same person. Take the face again.",
     "CAPTURE_BUSY": "This camera is already taking a face, wait until it is done",
     "CREW_NOT_FOUND": "AMT not found",
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (skid tank AMT at a transporter, agent truck AMT at an agent)",
@@ -935,7 +936,8 @@
     "ESP32_ACCESS_FAILED": "ESP32 access could not open: the PC's hotspot is off or port 8037 is in use",
     "VISIT_INSIDE": "The vehicle is still inside. Finish or cancel its visit at the gate first.",
     "PASS_RUNNING": "The gate is still working on this vehicle. Wait until it is done, then delete again.",
-    "UNKNOWN_PASS": "This record was not found"
+    "UNKNOWN_PASS": "This record was not found",
+    "FACE_TAKEN": "This face is already registered as {name} with code {code} at {company}. No need to register it again, look the name up in the AMT list."
   },
   "check": {
     "title": "AMT Face ID test",
@@ -1000,7 +1002,10 @@
       "driver": "AMT",
       "document": "Document",
       "summary": "Summary"
-    }
+    },
+    "restart": "Start over",
+    "restartTitle": "Clear what was filled in and start over?",
+    "restartHint": "Companies, vehicles, AMTs and documents already saved stay."
   },
   "register": {
     "title": "AMT Face ID registration",
@@ -1063,7 +1068,8 @@
       "role": "Role",
       "company": "Company",
       "consent": "Biometric consent",
-      "face": "Face"
+      "face": "Face",
+      "created": "Created"
     }
   },
   "plate": {
@@ -1131,7 +1137,8 @@
       "kind": "Kind",
       "vehicles": "Vehicles",
       "crews": "AMTs",
-      "documents": "Active documents"
+      "documents": "Active documents",
+      "created": "Created"
     },
     "noneOfKind": "No {kind} company yet.",
     "addNew": "Make one"
@@ -1204,8 +1211,8 @@
       "company": "Company",
       "tag": "RFID tag",
       "kir": "KIR",
-      "capacity": "Capacity",
-      "status": "Status"
+      "status": "Status",
+      "created": "Created"
     },
     "tagWait": "No tag read yet. Hold the tag to the IN or OUT reader.",
     "tagOwned": "Already on {plate}",
@@ -1311,7 +1318,8 @@
       "source": "Source",
       "createdBy": "Made by",
       "reason": "Reason",
-      "check": "Check"
+      "check": "Check",
+      "created": "Created"
     },
     "noCompany": "No company yet.",
     "goCompanies": "Make one on Companies",

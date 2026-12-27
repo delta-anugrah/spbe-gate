@@ -73,7 +73,7 @@ const LIST = `
   SELECT d.id, d.type, d.number, c.code AS company_code, c.name AS company_name,
          v.plate_display AS vehicle_plate, v.type AS vehicle_type, d.qty::float8 AS qty, d.uom, d.product,
          to_json(d.valid_from) #>> '{}' AS valid_from, to_json(d.valid_to) #>> '{}' AS valid_to,
-         d.status, d.source, d.created_by_name, d.reason, d.cloud_checked, d.conflict,
+         d.status, d.source, to_json(d.created_at) #>> '{}' AS created_at, d.created_by_name, d.reason, d.cloud_checked, d.conflict,
          d.edited_by_name, d.edit_reason, to_json(d.edited_at) #>> '{}' AS edited_at,
          EXISTS (SELECT 1 FROM document_edits e WHERE e.document_id = d.id AND e.origin = 'GATE')
            AS gate_edited
