@@ -319,6 +319,20 @@ async def test_two_captures_of_one_face_make_one_crew(api: Api) -> None:
     assert len((await api.http.get("/api/v1/crews")).json()) == 5  # the four seeded and the first
 
 
+async def test_two_tablets_saving_one_face_at_once_make_one_crew(api: Api) -> None:
+    drafts = []
+    for _ in range(2):
+        api.camera.play(guided())
+        r = await api.http.post("/api/v1/face/drafts?lane=IN-1", json={"consent": True})
+        drafts.append(r.json()["token"])
+
+    saved = await asyncio.gather(
+        *(api.http.post("/api/v1/crews", json=REGISTER | {"face_token": d}) for d in drafts)
+    )
+
+    assert sorted(r.status_code for r in saved) == [201, 409]
+
+
 async def test_enrolling_again_is_for_the_crews_own_face_only(api: Api) -> None:
     own = await _enrolled(api, "AMT-001")
     api.camera.play(guided())

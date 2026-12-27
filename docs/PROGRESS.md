@@ -43,7 +43,7 @@ Newest first. Every entry follows this format:
 
 | Check                                        | Result                                                                                                                 |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `cd edge && uv run pytest`                   | pass: 1188, 11 skipped                                                                                                 |
+| `cd edge && uv run pytest`                   | pass: 1190, 11 skipped                                                                                                 |
 | `make test-web-db`                           | pass: 184                                                                                                              |
 | `pnpm exec vitest run apps/web/src`          | pass: 483                                                                                                              |
 | `pnpm exec playwright test`                  | 96 of 97 pass, `e2e/kendaraan.spec.ts` after its fixture was fixed; `e2e/swipe.spec.ts` fails on and off, on `dev` too |

@@ -791,7 +791,7 @@
     "FACE_DRAFT_GONE": "Wajah yang diambil sudah tidak berlaku (lewat 10 menit), ambil wajah lagi",
     "NO_TURN": "Kepala tidak menoleh seperti diminta, ulangi dan ikuti arah panah",
     "WRONG_TURN": "Arah toleh salah, ulangi dan ikuti arah panah",
-    "NOT_SAME_FACE": "Wajah yang menoleh bukan wajah yang difoto",
+    "NOT_SAME_FACE": "Fotonya bukan wajah orang yang sama. Ulangi ambil wajah.",
     "CAPTURE_BUSY": "Kamera ini sedang mengambil wajah, tunggu sampai selesai",
     "CREW_NOT_FOUND": "AMT tidak ditemukan",
     "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT skid tank di transportir, AMT truk agen di agen)",
@@ -1211,7 +1211,6 @@
       "company": "Perusahaan",
       "tag": "Tag RFID",
       "kir": "KIR",
-      "capacity": "Kapasitas",
       "status": "Status",
       "created": "Dibuat"
     },

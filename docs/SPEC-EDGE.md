@@ -906,7 +906,7 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
 - Template dengan `model_name` berbeda dari embedder aktif diabaikan (perlu re-enroll saat ganti model).
 - Satu wajah hanya untuk satu awak (Abel 2026-12-27): `POST /face/drafts`, `POST /crews` dan `POST /crews/{id}/enroll`
   membandingkan wajah baru dengan semua template tersimpan, juga milik awak nonaktif (`registered_as` di enroll.py: median skor semua
-  foto ≥ `match_threshold`). Cocok dengan awak lain: 409 `FACE_TAKEN` `{name, code, company}`, tidak ada yang disimpan.
+  foto ≥ `match_threshold`). Kunci Postgres (`FACE_LOCK`) menahan dua tablet yang menyimpan wajah sama bersamaan. Semua foto satu pendaftaran harus orang yang sama (422 `NOT_SAME_FACE`). Cocok dengan awak lain: 409 `FACE_TAKEN` `{name, code, company}`, tidak ada yang disimpan.
   Tidak ada tombol lewati: wajah yang terlanjur dobel dibereskan dengan menghapus salah satu awak.
 
 ### 6.5 Benchmark (`tools/benchmark/face_bench.py`)

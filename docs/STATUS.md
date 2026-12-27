@@ -50,7 +50,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 - **Wajah dobel, isian tersimpan, kapan dibuat, klip suara (2026-12-27):** wajah yang sudah terdaftar ditolak dengan nama,
   kode dan PT pemiliknya (`FACE_TAKEN`, SPEC-EDGE §6.4). Isian Daftar Baru tetap ada saat pindah halaman atau muat ulang
   (tab itu saja, sampai login berikutnya; wajah yang belum disimpan diminta ulang sesudah 9 menit), dengan tombol Mulai dari awal. Kolom
-  Dibuat (WIB) di Kendaraan, AMT, Perusahaan dan Petugas, dan di detail Dokumen; data dari BPT Auto: saat masuk PC ini.
+  Dibuat (WIB) di Kendaraan (kapasitasnya pindah ke bawah Jenis supaya muat di tablet), AMT, Perusahaan dan Petugas, dan di detail Dokumen; data dari BPT Auto: saat masuk PC ini.
   Klip suara (`apps/web/public/suara/`) terbuka tanpa cek peran: sebelumnya tiap klip untuk Gate Keeper dialihkan ke halaman Gate utuh.
 - **Daftar Baru (2026-12-22, T-93):** menu Daftar Baru di tablet (Agen, Kendaraan + tag RFID, Driver + Face ID, SPA/LO,
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.

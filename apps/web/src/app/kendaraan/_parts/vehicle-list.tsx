@@ -17,16 +17,7 @@ import { type VehicleActions, useVehicleActions } from "./vehicle-actions";
 import type { NoticeText } from "@/components/notice";
 import { rowOpen } from "@/lib/row-open";
 
-const COLUMNS = [
-  "plate",
-  "type",
-  "company",
-  "tag",
-  "kir",
-  "capacity",
-  "status",
-  "created",
-] as const;
+const COLUMNS = ["plate", "type", "company", "tag", "kir", "status", "created"] as const;
 const EPC_END = 6; // Tag hilang names each of two tags by its EPC's last characters
 const NO_KIR = COLUMNS.filter((c) => c !== "kir"); // the KIR switch is off (Setelan Gate)
 
@@ -36,7 +27,6 @@ const VALUE: Record<(typeof COLUMNS)[number], (v: Vehicle) => string | number> =
   company: (v) => v.company_name,
   tag: (v) => v.tags.find((x) => x.status === "ACTIVE")?.epc ?? "",
   kir: (v) => v.kir_valid_until ?? "",
-  capacity: (v) => v.capacity ?? -1,
   status: (v) => v.status,
   created: (v) => v.created_at,
 };
@@ -104,7 +94,14 @@ function VehicleRow(props: RowProps) {
       <td>
         <span className="plate small">{v.plate}</span>
       </td>
-      <td>{types(v.type)}</td>
+      <td>
+        {types(v.type)}
+        {v.capacity !== null && (
+          <small className="nowrap block">
+            {t("capacityLine", { capacity: NUM.format(v.capacity), unit: units(unitOf(v)) })}
+          </small>
+        )}
+      </td>
       <td>{v.company_name}</td>
       <td>
         <TagCell v={v} />
@@ -119,10 +116,6 @@ function VehicleRow(props: RowProps) {
           />
         </td>
       )}
-      <td className="nowrap">
-        {v.capacity !== null &&
-          t("capacityLine", { capacity: NUM.format(v.capacity), unit: units(unitOf(v)) })}
-      </td>
       <td>
         <span className={`tag ${blocked ? "bad" : "ok"}`}>
           {blocked ? t("blocked") : t("statusActive")}

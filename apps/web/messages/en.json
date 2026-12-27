@@ -791,7 +791,7 @@
     "FACE_DRAFT_GONE": "The captured face has expired (over 10 minutes), capture it again",
     "NO_TURN": "The head did not turn as asked, try again and follow the arrow",
     "WRONG_TURN": "Turned the wrong way, try again and follow the arrow",
-    "NOT_SAME_FACE": "The face turning is not the face photographed",
+    "NOT_SAME_FACE": "The photos are not of the same person. Take the face again.",
     "CAPTURE_BUSY": "This camera is already taking a face, wait until it is done",
     "CREW_NOT_FOUND": "AMT not found",
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (skid tank AMT at a transporter, agent truck AMT at an agent)",
@@ -1211,7 +1211,6 @@
       "company": "Company",
       "tag": "RFID tag",
       "kir": "KIR",
-      "capacity": "Capacity",
       "status": "Status",
       "created": "Created"
     },

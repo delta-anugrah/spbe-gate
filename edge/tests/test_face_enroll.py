@@ -32,8 +32,9 @@ def test_enrollment_needs_three_to_five_photos(count: int) -> None:
         (textured(tag=2), {2: (2, (1.0, 0.0, 0.0), 0.95)}, "MULTIPLE_FACES"),
         (flat(tag=2), {2: (1, (1.0, 0.0, 0.0), 0.95)}, "BLUR"),
         (textured(tag=2), {2: (1, (1.0, 0.0, 0.0), 0.3)}, "NOT_LIVE"),
+        (textured(tag=2), {2: (1, (0.0, 0.0, 1.0), 0.95)}, "NOT_SAME_FACE"),
     ],
-    ids=["no-face", "two-faces", "blurry", "spoof"],
+    ids=["no-face", "two-faces", "blurry", "spoof", "another-person"],
 )
 def test_every_photo_must_pass_detection_quality_and_liveness(
     bad_photo: Image, script: dict[int, tuple[int, tuple[float, ...], float]], reason: str

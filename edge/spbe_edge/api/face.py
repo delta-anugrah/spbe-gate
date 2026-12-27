@@ -42,6 +42,7 @@ from spbe_edge.vision.face.verifier import FrameAnalysis, analyze_frame, verify
 
 router = APIRouter()
 CAPTURE_COUNT = 5
+FACE_LOCK = 0x46414345  # "FACE": the Postgres advisory lock of the one-face-one-crew check
 CAPTURE_GAP_S = 0.4  # spread the enrollment photos over a couple of seconds
 CAPTURE_TIMEOUT_S = 30.0  # the frontal photos, then the head turns
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -326,6 +327,8 @@ async def _refuse_registered(
 ) -> None:
     """409 FACE_TAKEN, naming the crew, when the face is another crew's (`own`: the one enrolled
     again): one person, one crew, else the gate's 1:N check may answer the wrong one."""
+    # held to the commit: a second tablet saving the same face waits, then sees the first one's
+    await s.execute(select(func.pg_advisory_xact_lock(FACE_LOCK)))
     try:
         known = await load_templates(s, svc.face.embedder.name, svc.face_key, None, inactive=True)
     except TemplateKeyMismatch as e:

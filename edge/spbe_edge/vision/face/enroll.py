@@ -30,7 +30,7 @@ class Template:
 def enroll(photos: Sequence[Image], engine: FaceEngine, cfg: FaceConfig) -> list[Template]:
     if not 3 <= len(photos) <= 5:
         raise EnrollError("PHOTO_COUNT")
-    templates = []
+    templates: list[Template] = []
     for i, img in enumerate(photos, start=1):
         faces = engine.detector.detect(img)
         if not faces:
@@ -42,7 +42,11 @@ def enroll(photos: Sequence[Image], engine: FaceEngine, cfg: FaceConfig) -> list
             raise EnrollError(reason, i)
         if engine.liveness and engine.liveness.score(img, face) < cfg.live_threshold:
             raise EnrollError("NOT_LIVE", i)
-        templates.append(Template(engine.embedder.embed(img, face), face.score))
+        template = Template(engine.embedder.embed(img, face), face.score)
+        # two people's photos in one enrollment would pass as either, and slip by registered_as
+        if templates and float(templates[0].embedding @ template.embedding) < cfg.match_threshold:
+            raise EnrollError("NOT_SAME_FACE", i)
+        templates.append(template)
     return templates
 
 
