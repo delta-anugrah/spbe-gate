@@ -14,7 +14,7 @@ import { laneRetry } from "@/lib/lane-retry";
 
 import { FaceResult, FaceVerdict } from "./face-verdict";
 import type { Run } from "./run";
-import { cameraNeeded, faceResult, unreadTagPlate } from "./steps";
+import { cameraNeeded, cameraOffered, faceResult, unreadTagPlate } from "./steps";
 
 /** The Gate page's face camera and its switches (gate-view's useFaceCamera). */
 export type FaceControl = {
@@ -56,25 +56,48 @@ export function GateFace({
 // the lane's plate camera, not analysed: the Gate page's small preview
 const lanePlatePreviewUrl = (lane: string) => `${API}/lanes/${encodeURIComponent(lane)}/plate.mjpg`;
 
-/** "Lihat kamera" / "Tutup kamera": the choice counts for this pass only. */
+/** "Lihat kamera" / "Tutup kamera": the choice counts for this pass only, and until its plate is known. */
 function useLive(lane: Lane) {
   const [opened, setOpened] = useState<string | null>(null);
   const pass = lane.attempt_id ?? "idle";
   const needed = cameraNeeded(lane);
-  const live = needed || opened === pass;
-  return { live, needed, toggle: () => setOpened(live ? null : pass) };
+  const offered = !needed && cameraOffered(lane);
+  const live = needed || (offered && opened === pass);
+  return { live, offered, toggle: () => setOpened(live ? null : pass) };
 }
 
-/** The lane's plate camera, small, live only while the gate keeper must look at the truck or asked to (Abel 2026-12-25: not needed once the plate is known, and it held the line); "Baca plat lagi" while the plate is missing or the vehicle not known (Abel 2026-12-17), not while the tag's plate stands in (Abel 2026-12-22). */
-function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+function CameraToggle({ live, onClick }: { live: boolean; onClick: () => void }) {
+  const t = useTranslations("gate");
+  return (
+    <button type="button" aria-expanded={live} onClick={onClick}>
+      <ButtonIcon name={live ? "cameraOff" : "camera"} />
+      {t(live ? "hideCamera" : "showCamera")}
+    </button>
+  );
+}
+
+function RereadPlate({ laneId, run }: { laneId: string; run: Run }) {
   const t = useTranslations("gate");
   const [reading, setReading] = useState(false);
-  const { live, needed, toggle } = useLive(lane);
   async function reread() {
     setReading(true);
     await run(() => laneRetry.plate(laneId)); // the edge reads for up to identify_s
     setReading(false);
   }
+  return (
+    <button type="button" disabled={reading} onClick={() => void reread()}>
+      <ButtonIcon name="scan" />
+      {reading ? t("rereading") : t("rereadPlate")}
+    </button>
+  );
+}
+
+/** The lane's plate camera, small, live only while the gate keeper must look at the truck or asked to (Abel 2026-12-25: not needed once the plate is known, and it held the line); "Baca plat lagi" while the plate is missing or the vehicle not known (Abel 2026-12-17), not while the tag's plate stands in (Abel 2026-12-22). */
+function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
+  const t = useTranslations("gate");
+  const { live, offered, toggle } = useLive(lane);
+  const canReread = lane.plate_reread && unreadTagPlate(lane) === null;
+  if (![live, offered, lane.plate_reading, canReread].some(Boolean)) return null;
   return (
     <figure className="plate-preview">
       {/* the stream covers the empty text once a frame comes; alt "" so a dead stream shows no broken-image icon (the figcaption names it) */}
@@ -87,23 +110,13 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
           <figcaption>{t("platePreview")}</figcaption>
         </>
       )}
-      {!needed && (
-        <button type="button" aria-expanded={live} onClick={toggle}>
-          <ButtonIcon name={live ? "cameraOff" : "camera"} />
-          {t(live ? "hideCamera" : "showCamera")}
-        </button>
-      )}
+      {offered && <CameraToggle live={live} onClick={toggle} />}
       {lane.plate_reading && (
         <p className="plate-reading" role="status">
           {t("plateReading")}
         </p>
       )}
-      {lane.plate_reread && unreadTagPlate(lane) === null && (
-        <button type="button" disabled={reading} onClick={() => void reread()}>
-          <ButtonIcon name="scan" />
-          {reading ? t("rereading") : t("rereadPlate")}
-        </button>
-      )}
+      {canReread && <RereadPlate laneId={laneId} run={run} />}
     </figure>
   );
 }

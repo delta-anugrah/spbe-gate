@@ -96,7 +96,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Koneksi putus di Gate (2026-12-22): layar lajur tetap tampil saat satu poll gagal (WiFi putus sebentar), tapi tombol aksi lajur ditolak dengan "Koneksi ke PC terputus…" sampai poll berhasil lagi; tap kedua selama aksi berjalan diabaikan.
 - Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/v1/lanes/{lane}/plate.mjpg, 480 px, 2 fps, tanpa analisis). Sejak
   2026-12-25 tampil sendiri hanya saat truk tertahan karena identitasnya (`VEHICLE_UNKNOWN`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `TAG_CHOICE`);
-  selain itu tombol "Lihat kamera" / "Tutup kamera", berlaku untuk lintasan itu saja.
+  selain itu tombol "Lihat kamera" / "Tutup kamera", berlaku untuk lintasan itu saja. Sejak 2026-12-28 tombol itu hanya ada
+  selama plat belum diketahui (dari kamera atau tag), dan tidak ada di gate keluar yang cukup RFID.
 - Menu tidak lagi tertahan jaringan lambat (2026-12-25): menekan menu langsung menutup gambar kamera dan menandai menu yang
   sedang dibuka, dan halaman tidak bertanya lagi ke PC selama jawaban sebelumnya belum datang (paling lama 10 detik).
 - Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/v1/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.

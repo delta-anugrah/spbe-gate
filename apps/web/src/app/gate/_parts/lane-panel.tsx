@@ -23,6 +23,7 @@ import {
   dirClass,
   faceShown,
   identifying,
+  platePass,
   stepOf,
   stepsOf,
   type Tone,
@@ -38,9 +39,6 @@ const MARK: Record<Tone, ReactNode> = {
   stop: <path d="M7 7l10 10M17 7L7 17" />,
   todo: null,
 };
-
-/** Whether this pass reads the plate: lane IN always, lane OUT only with "Cek plat di gate keluar" on. */
-const platePass = (lane: Lane): boolean => lane.direction === "IN" || lane.exit_plate_check;
 
 // lane OUT has no checklist: its gate step is the barrier alone; without the plate, the tag alone
 function hintKey(s: string, lane: Lane): string {
