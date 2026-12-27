@@ -16,6 +16,8 @@ export type RecordingCamera = {
 
 export type RecordingStatus = {
   configured: boolean;
+  mode: "gerakan" | "terus"; // only clips with a plate read, or everything
+  piece_s: number; // the length of one file in that mode
   max_gb: number;
   min_free_gb: number;
   total_bytes: number;
@@ -36,7 +38,15 @@ export type RecordingLook = "on" | "idle" | "off";
 export const lookOf = (c: RecordingCamera): RecordingLook =>
   !c.recording ? "off" : c.active ? "on" : "idle";
 
-const MB = 1_048_576; // 1024²
-const GB = 1_073_741_824; // 1024³
+// decimal, as the recorder counts max_gb (edge recording.py): a full folder reads 100 of 100 GB
+const MB = 1_000_000;
+const GB = 1_000_000_000;
 export const mbOf = (bytes: number): number => bytes / MB;
 export const gbOf = (bytes: number): number => bytes / GB;
+
+const MINUTE_S = 60;
+/** A file's length for the screen: whole minutes as minutes, anything else in seconds. */
+export const lengthOf = (seconds: number): { n: number; unit: "minute" | "second" } =>
+  seconds % MINUTE_S === 0
+    ? { n: seconds / MINUTE_S, unit: "minute" }
+    : { n: seconds, unit: "second" };

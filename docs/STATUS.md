@@ -428,8 +428,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   untuk semua perubahan. Tab **Peran**: daftar role (nama, awalan kode, jenis, jumlah akun), tambah role
   (nama, awalan kode, boleh salin izin dari role lain), ubah nama, hapus (hanya role buatan tanpa akun; bila masih dipakai:
   "Role ini masih dipakai N akun. Pindahkan akunnya dulu.").
-- **Rekaman** (Developer > Perangkat, tab Rekaman, fitur `kamera-anpr`, hanya Developer): status rekaman kamera plat per kamera (bawaan: klip 30 detik dengan gerakan dan plat terbaca, mode gerakan)
-  (Merekam / Tidak merekam / Mati, klip tersimpan terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk), dicek tiap 5 s dari edge `GET /api/v1/recording`
+- **Rekaman** (Developer > Perangkat, tab Rekaman, fitur `kamera-anpr`, hanya Developer): status rekaman kamera plat per kamera (bawaan: klip 30 detik dengan gerakan dan plat terbaca, mode gerakan; layar menulis mode yang sedang jalan dan panjang filenya)
+  (Merekam / Tidak merekam / Mati, klip tersimpan terbaru dan ukurannya, ukuran folder; total GB dari maks dan sisa disk, 1 GB = 1.000.000.000 byte seperti batas perekam), dicek tiap 5 s dari edge `GET /api/v1/recording`
   (sengaja bukan `/api/v1/anpr/*`, yang terbuka untuk fitur `plat`: rekaman memuat wajah pengemudi), dan saklar per kamera `PUT /api/v1/anpr-cameras/{id}/recording`
   (kolom `recording` di tabel `anpr_cameras`, migrasi 0027, audit `ANPR_CAMERA_RECORDING`; perekam mengikutinya dalam ~35 s). Unduh belum ada.
 - **Cek Kamera Plat** (Developer > Perangkat, tab Cek Kamera Plat, fitur `kamera-anpr`, hanya Developer, 2026-12-25): per truk yang dikenal

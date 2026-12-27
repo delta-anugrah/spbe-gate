@@ -29,6 +29,30 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-27 · edge, web · Rekaman screen: the running mode and decimal GB (branch fix/recording-screen)
+
+**1. Result**
+
+- Perangkat, tab Rekaman names the mode the PC really runs and its file length (`piece_s` in GET /recording); it always described clip mode, also on pc-spbe-01, which records nonstop.
+- Sizes count decimal GB, as the recorder's limit does: a full folder read "93,09 GB dari maks 100 GB".
+- The text says the oldest recordings go by themselves, so the disk does not fill up.
+- Docs: SPEC-EDGE, STATUS, DEVELOPMENT.
+
+**2. Tests**
+
+| Check                                                                          | Result    |
+| ------------------------------------------------------------------------------ | --------- |
+| `cd edge && uv run pytest tests/test_api_recording.py tests/test_recording.py` | pass: 12  |
+| `pnpm exec vitest run apps/web/src`                                            | pass: 484 |
+
+**3. Needed from you**
+
+- Nothing.
+
+**4. Next**
+
+- Release to pc-spbe-01.
+
 ## 2026-12-27 · edge, web · One face one AMT, Daftar Baru kept, created dates, voice clips for gate keepers (branch fix/register-duplicate-face)
 
 **1. Result**

@@ -2177,7 +2177,11 @@
     }
   },
   "recording": {
-    "subtitle": "Recording of the plate cameras (Full HD): by default only 30-second clips when a truck passes and its plate is read (mode terus: everything, one file per 10 minutes). A switch takes effect within about 35 seconds. Clips are kept until the recording folder passes its maximum, then the oldest go.",
+    "subtitle": "Plate camera recording (Full HD). The switch takes effect within about 35 seconds. Once the recording folder reaches its limit, the oldest files are deleted automatically, so the disk does not fill up.",
+    "mode": {
+      "gerakan": "Clip mode: only when a truck passes and its plate is read, {unit, select, minute {{n} min} other {{n} seconds}} per file.",
+      "terus": "Continuous mode: records nonstop, {unit, select, minute {{n} min} other {{n} seconds}} per file."
+    },
     "notConfigured": "The recorder is not set up on this PC.",
     "total": "Recordings {used} GB of max {max} GB, free disk {free} GB",
     "listTitle": "Plate cameras",

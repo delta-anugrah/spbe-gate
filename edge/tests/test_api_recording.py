@@ -60,9 +60,11 @@ async def test_no_folder_set_lists_the_cameras_and_no_files(db: Sessions, face_k
 
 
 async def test_a_missing_folder_reads_empty(db: Sessions, face_key: bytes, tmp_path: Path) -> None:
-    body = await _get(db, face_key, RecordingConfig(dir=str(tmp_path / "belum")))
+    rec = RecordingConfig(dir=str(tmp_path / "belum"), mode="terus", segment_s=60)
+    body = await _get(db, face_key, rec)
 
     assert body["configured"] is True and body["total_bytes"] == 0 and body["free_bytes"] is None
+    assert (body["mode"], body["piece_s"]) == ("terus", 60)
     assert body["cameras"] == []
 
 
@@ -104,5 +106,5 @@ async def test_mode_gerakan_is_active_while_its_pieces_are_fresh(
     body = await _get(db, face_key, RecordingConfig(dir=str(tmp_path)))
 
     [cam] = body["cameras"]
-    assert body["mode"] == "gerakan" and cam["active"] is True
+    assert body["mode"] == "gerakan" and body["piece_s"] == 30 and cam["active"] is True
     assert cam["bytes"] == 300 and cam["newest"]["file"] == "20261222T010000Z.mp4"

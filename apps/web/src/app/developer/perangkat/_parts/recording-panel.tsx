@@ -9,6 +9,7 @@ import { DAY, NUM, TIME } from "@/lib/format";
 import { useReasonText } from "@/lib/reasons";
 import {
   gbOf,
+  lengthOf,
   lookOf,
   mbOf,
   recording,
@@ -114,17 +115,20 @@ function Summary({ status }: { status: RecordingStatus }) {
   const t = useTranslations("recording");
   if (!status.configured) return <p>{t("notConfigured")}</p>;
   return (
-    <p>
-      {t("total", {
-        used: NUM.format(gbOf(status.total_bytes)),
-        max: NUM.format(status.max_gb),
-        free: status.free_bytes === null ? "-" : NUM.format(gbOf(status.free_bytes)),
-      })}
-    </p>
+    <>
+      <p>{t(`mode.${status.mode}`, lengthOf(status.piece_s))}</p>
+      <p>
+        {t("total", {
+          used: NUM.format(gbOf(status.total_bytes)),
+          max: NUM.format(status.max_gb),
+          free: status.free_bytes === null ? "-" : NUM.format(gbOf(status.free_bytes)),
+        })}
+      </p>
+    </>
   );
 }
 
-/** Perangkat's tab Rekaman (Developer only): the plate camera recording (clips with a plate by default), and a switch per camera. */
+/** Perangkat's tab Rekaman (Developer only): the plate camera recording (its mode as the edge runs it), and a switch per camera. */
 export function RecordingPanel() {
   const t = useTranslations("recording");
   const { status, notice, loadError, busy, onSwitch } = useRecording();

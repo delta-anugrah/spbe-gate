@@ -2177,7 +2177,11 @@
     }
   },
   "recording": {
-    "subtitle": "Rekaman kamera plat (Full HD): bawaannya hanya klip 30 detik saat ada truk lewat dan platnya terbaca (mode terus: semua, file per 10 menit). Saklar berlaku paling lambat sekitar 35 detik. Klip disimpan sampai folder rekaman melewati batas maks, lalu yang paling lama dihapus.",
+    "subtitle": "Rekaman kamera plat (Full HD). Saklar berlaku paling lambat sekitar 35 detik. Kalau folder rekaman sudah sampai batas maks, yang paling lama dihapus otomatis, jadi disk tidak penuh.",
+    "mode": {
+      "gerakan": "Mode klip: hanya saat ada truk lewat dan platnya terbaca, {unit, select, minute {{n} menit} other {{n} detik}} per file.",
+      "terus": "Mode terus: merekam nonstop, {unit, select, minute {{n} menit} other {{n} detik}} per file."
+    },
     "notConfigured": "Perekam belum diatur di PC ini.",
     "total": "Total rekaman {used} GB dari maks {max} GB, disk kosong {free} GB",
     "listTitle": "Kamera plat",
