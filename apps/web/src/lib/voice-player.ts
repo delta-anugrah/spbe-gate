@@ -1,3 +1,5 @@
+import { clipUrl } from "./clip-url";
+
 const SLOW = 75;
 export const DEFAULT_SPEED = 85; // the edge's default too
 export const NORMAL_SPEED = 100;
@@ -104,7 +106,7 @@ export class VoicePlayer {
 
   constructor(private readonly deps: Deps) {
     for (const clip of ALL) {
-      const a = deps.createAudio(`/suara/${clip}.mp3`);
+      const a = deps.createAudio(clipUrl(clip));
       a.preload = "auto";
       this.audio.set(clip, a);
     }

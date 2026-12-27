@@ -354,7 +354,8 @@
     "col": {
       "code": "Kode",
       "name": "Nama",
-      "role": "Peran"
+      "role": "Peran",
+      "created": "Dibuat"
     }
   },
   "rolesPage": {
@@ -935,7 +936,8 @@
     "ESP32_ACCESS_FAILED": "Akses ESP32 gagal dibuka: hotspot PC tidak aktif atau port 8037 sedang dipakai",
     "VISIT_INSIDE": "Kendaraan masih di dalam. Selesaikan atau batalkan kunjungannya di gate dulu.",
     "PASS_RUNNING": "Kendaraan masih diproses di gate. Tunggu sampai selesai, lalu hapus lagi.",
-    "UNKNOWN_PASS": "Catatan ini tidak ditemukan"
+    "UNKNOWN_PASS": "Catatan ini tidak ditemukan",
+    "FACE_TAKEN": "Wajah ini sudah terdaftar atas nama {name} dengan kode {code} di {company}. Tidak perlu didaftarkan lagi, cari namanya di daftar AMT."
   },
   "check": {
     "title": "Uji Face ID AMT",
@@ -1000,7 +1002,10 @@
       "driver": "AMT",
       "document": "Dokumen",
       "summary": "Ringkasan"
-    }
+    },
+    "restart": "Mulai dari awal",
+    "restartTitle": "Kosongkan isian dan mulai dari awal?",
+    "restartHint": "PT, kendaraan, AMT dan dokumen yang sudah disimpan tetap ada."
   },
   "register": {
     "title": "Daftar Face ID AMT",
@@ -1063,7 +1068,8 @@
       "role": "Peran",
       "company": "Perusahaan",
       "consent": "Izin biometrik",
-      "face": "Wajah"
+      "face": "Wajah",
+      "created": "Dibuat"
     }
   },
   "plate": {
@@ -1131,7 +1137,8 @@
       "kind": "Jenis",
       "vehicles": "Kendaraan",
       "crews": "AMT",
-      "documents": "Dokumen aktif"
+      "documents": "Dokumen aktif",
+      "created": "Dibuat"
     },
     "noneOfKind": "Belum ada perusahaan {kind}.",
     "addNew": "Buat baru"
@@ -1205,7 +1212,8 @@
       "tag": "Tag RFID",
       "kir": "KIR",
       "capacity": "Kapasitas",
-      "status": "Status"
+      "status": "Status",
+      "created": "Dibuat"
     },
     "tagWait": "Belum ada tag yang terbaca. Dekatkan tag ke reader IN atau OUT.",
     "tagOwned": "Sudah dipakai {plate}",
@@ -1311,7 +1319,8 @@
       "source": "Sumber",
       "createdBy": "Dibuat oleh",
       "reason": "Alasan",
-      "check": "Status cek"
+      "check": "Status cek",
+      "created": "Dibuat"
     },
     "noCompany": "Belum ada perusahaan.",
     "goCompanies": "Buat di halaman Perusahaan",

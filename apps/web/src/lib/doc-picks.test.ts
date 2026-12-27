@@ -7,6 +7,7 @@ const NOW = new Date("2026-12-23T03:00:00Z");
 function doc(p: Partial<Document>): Document {
   return {
     ...{ id: "x", type: "LO", number: "LO-1", company_code: "KOP", company_name: "Kopana Bandung" },
+    created_at: "2026-12-23T03:00:00Z",
     ...{
       vehicle_plate: null,
       vehicle_type: null,

@@ -24,7 +24,7 @@ export const renameIn = companyIn.pick({ name: true });
 type CompanyIn = z.infer<typeof companyIn>;
 
 const LIST = `
-  SELECT c.id, c.code, c.name, c.kind,
+  SELECT c.id, c.code, c.name, c.kind, to_json(c.created_at) #>> '{}' AS created_at,
     (SELECT count(*)::int FROM vehicles v WHERE v.company_id = c.id AND v.deleted_at IS NULL) AS vehicles,
     (SELECT count(*)::int FROM crews w WHERE w.company_id = c.id AND w.deleted_at IS NULL) AS crews,
     (SELECT count(*)::int FROM documents d WHERE d.company_id = c.id AND d.deleted_at IS NULL

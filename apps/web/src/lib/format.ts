@@ -26,5 +26,11 @@ export const INT = new Intl.NumberFormat("id-ID");
 export const amountText = (qty: number, unit: string, none: string): string =>
   qty === 0 ? none : `${INT.format(qty)} ${unit}`;
 
+/** A UTC ISO-8601 timestamp as "27 Des 2026, 14.57" WIB: when a record was made. */
+export const dayTimeOf = (iso: string): string => {
+  const at = new Date(iso);
+  return `${DAY.format(at)}, ${TIME.format(at)}`;
+};
+
 /** A UTC ISO-8601 timestamp as HH.MM WIB. */
 export const timeOf = (iso: string): string => TIME.format(new Date(iso));

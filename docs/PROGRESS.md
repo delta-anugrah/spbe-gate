@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-27 · edge, web · One face one AMT, Daftar Baru kept, created dates, voice clips for gate keepers (branch fix/register-duplicate-face)
+
+**1. Result**
+
+- A face already registered is refused with its owner's name, code and company (`FACE_TAKEN`), while capturing, saving and enrolling again.
+- Daftar Baru keeps what was filled in when another page is opened or the page reloads; Mulai dari awal empties it after a confirm.
+- Column Dibuat (WIB) on Kendaraan, AMT, Perusahaan and Petugas, and in a document's detail.
+- Voice clips (`apps/web/public/suara/`) answer the clip for every role and are fetched once per release; each of the 51 was redirected to the whole Gate page for a Gate Keeper, which held up page changes.
+- Docs: SPEC-EDGE §6.4, STATUS, DEVELOPMENT, OPEN_QUESTIONS #12, TODO T-6.
+
+**2. Tests**
+
+| Check                                        | Result                                                                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `cd edge && uv run pytest`                   | pass: 1188, 11 skipped                                                                                                 |
+| `make test-web-db`                           | pass: 184                                                                                                              |
+| `pnpm exec vitest run apps/web/src`          | pass: 483                                                                                                              |
+| `pnpm exec playwright test`                  | 96 of 97 pass, `e2e/kendaraan.spec.ts` after its fixture was fixed; `e2e/swipe.spec.ts` fails on and off, on `dev` too |
+| `pnpm exec vitest run packages/core`         | 86 of 87 pass; `packages/core/src/http/ssrf.test.ts` (rebind to loopback) fails on `dev` too, on this Mac              |
+| The flow as a Gate Keeper in a real Chromium | pass, one-off script; the edge's answers faked                                                                         |
+| Two real faces on the site's camera          | not tested: needs somebody at the gate                                                                                 |
+
+**3. Needed from you**
+
+- [ ] After the release: register a face twice at the gate and see the refusal; delete one of any AMT already registered twice.
+
+**4. Next**
+
+- Release to pc-spbe-01.
+
+**Decisions**
+
+- A duplicate face is refused with no override: a warning would let the 1:N check pick the wrong crew. A lookalike above `match_threshold` is refused too.
+
 ## 2026-12-27 · web · The Panduan mission "Truk tertahan" plays the warn mode (branch fix/latihan-mode-peringatan)
 
 **1. Result**

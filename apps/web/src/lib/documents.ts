@@ -17,6 +17,7 @@ export type Document = {
   valid_to: string;
   status: "OPEN" | "IN_USE" | "CONSUMED" | "CANCELLED";
   source: "CLOUD" | "GATE"; // CLOUD: issued in BPT Auto and pulled; GATE: made here by hand with a reason
+  created_at: string;
   created_by_name: string | null;
   reason: string | null;
   cloud_checked: boolean; // a gate-made number the cloud confirmed free when it was saved

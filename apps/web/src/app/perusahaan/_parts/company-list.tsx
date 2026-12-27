@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { RowMenu } from "@/components/row-menu";
 import type { Company } from "@/lib/api";
+import { dayTimeOf } from "@/lib/format";
 import { useSwitches } from "@/lib/use-switches";
 import { rowOpen } from "@/lib/row-open";
 import { useTable } from "@/lib/use-table";
@@ -14,7 +15,7 @@ import { type CompanyActions, useCompanyActions } from "./company-actions";
 import { CompanyDetail } from "./company-detail";
 import type { NoticeText } from "@/components/notice";
 
-const COLUMNS = ["code", "name", "kind", "vehicles", "crews", "documents"] as const;
+const COLUMNS = ["code", "name", "kind", "vehicles", "crews", "documents", "created"] as const;
 const NO_DOCS = COLUMNS.filter((c) => c !== "documents"); // the document check is off (Setelan Gate)
 
 const VALUE: Record<(typeof COLUMNS)[number], (c: Company) => string | number> = {
@@ -24,6 +25,7 @@ const VALUE: Record<(typeof COLUMNS)[number], (c: Company) => string | number> =
   vehicles: (c) => c.vehicles,
   crews: (c) => c.crews,
   documents: (c) => c.documents,
+  created: (c) => c.created_at,
 };
 
 interface RowProps {
@@ -49,6 +51,7 @@ function CompanyRow({ c, docs, actions, onOpen }: RowProps) {
       <td>{c.vehicles}</td>
       <td>{c.crews}</td>
       {docs && <td>{c.documents}</td>}
+      <td className="nowrap">{dayTimeOf(c.created_at)}</td>
       <td className="actions">
         <RowMenu
           name={c.name}

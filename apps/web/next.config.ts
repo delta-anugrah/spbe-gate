@@ -19,6 +19,15 @@ const nextConfig: NextConfig = {
       afterFiles: [{ source: "/api/v1/:path*", destination: "/api/:path*" }],
       fallback: [],
     }),
+  // 51 voice clips are asked for each time the gate opens: kept a year, their address carries the app's version (clip-url.ts)
+  headers: () =>
+    Promise.resolve([
+      {
+        source: "/suara/:clip*",
+        has: [{ type: "query", key: "v" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ]),
   // pages merged into tabbed ones (2026-12-16): old links and bookmarks open their tab; run before the proxy
   redirects: () =>
     Promise.resolve(

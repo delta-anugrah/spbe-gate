@@ -34,7 +34,7 @@ from spbe_edge.text import aman
 from spbe_edge.vision.face import preview
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import encrypt_template
-from spbe_edge.vision.face.enroll import EnrollError, Template, enroll
+from spbe_edge.vision.face.enroll import EnrollError, Template, enroll, registered_as
 from spbe_edge.vision.face.guide import Challenge, Progress, look, random_turns
 from spbe_edge.vision.face.preview import FaceSeen
 from spbe_edge.vision.face.templates import TemplateKeyMismatch, load_templates
@@ -59,6 +59,7 @@ class CrewOut(BaseModel):
     company_name: str
     consent: bool
     templates: int  # usable by the active face model
+    created_at: datetime
 
 
 class CrewIn(BaseModel):
@@ -111,7 +112,7 @@ class FaceCameraIn(BaseModel):
     on: bool
 
 
-def _problem(code: int, reason: str, **extra: object) -> HTTPException:
+def _problem(code: int, reason: str, /, **extra: object) -> HTTPException:
     return HTTPException(code, {"reason": reason, **extra})
 
 
@@ -143,6 +144,7 @@ async def _crews(
             company_name=company.name,
             consent=crew.consent_at is not None,
             templates=n,
+            created_at=crew.created_at,
         )
         for crew, company, n in (await s.execute(q)).all()
     ]
@@ -319,6 +321,23 @@ async def _candidates(
         raise _problem(500, "TEMPLATE_KEY_MISMATCH") from e
 
 
+async def _refuse_registered(
+    s: AsyncSession, svc: Services, templates: Sequence[Template], own: uuid.UUID | None = None
+) -> None:
+    """409 FACE_TAKEN, naming the crew, when the face is another crew's (`own`: the one enrolled
+    again): one person, one crew, else the gate's 1:N check may answer the wrong one."""
+    try:
+        known = await load_templates(s, svc.face.embedder.name, svc.face_key, None, inactive=True)
+    except TemplateKeyMismatch as e:
+        raise _problem(500, "TEMPLATE_KEY_MISMATCH") from e
+    known.pop(str(own), None)
+    photos = [t.embedding for t in templates]
+    if (found := registered_as(photos, known, svc.cfg.face.match_threshold)) is None:
+        return
+    crew = (await _crews(s, svc.face.embedder.name, [uuid.UUID(found)]))[0]
+    raise _problem(409, "FACE_TAKEN", name=crew.name, code=crew.code, company=crew.company_name)
+
+
 @router.get("/crews")
 async def list_crews(svc: Svc) -> list[CrewOut]:
     async with svc.sessions() as s:
@@ -355,6 +374,8 @@ async def create_crew(body: CrewIn, svc: Svc) -> CrewOut:
                 if body.consent
                 else None,
             )
+            if draft is not None:
+                await _refuse_registered(s, svc, draft.templates)  # saved since the capture
             s.add(crew)
             if draft is not None:
                 await s.flush()  # the crew's id: the templates' foreign key and AAD
@@ -397,6 +418,7 @@ async def enroll_face(
         # the capture took seconds: consent again under the row lock, which a delete waits for
         if (await _crew(s, crew_id, lock=True)).consent_at is None:
             raise _problem(409, "NO_CONSENT")
+        await _refuse_registered(s, svc, templates, own=crew_id)
         await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
         _add_templates(s, svc, crew_id, templates)
     return EnrollOut(templates=len(templates))
@@ -405,11 +427,14 @@ async def enroll_face(
 @router.post("/face/drafts", status_code=status.HTTP_201_CREATED)
 async def capture_face_draft(body: FaceDraftIn, svc: Svc, lane: str | None = None) -> FaceDraftOut:
     """Registration, face first: capture the face of a crew not saved yet. Its embeddings wait in
-    memory for POST /crews with the returned face_token."""
+    memory for POST /crews with the returned face_token. A registered face is refused here already,
+    before anything is typed."""
     if not body.consent:
         raise _problem(409, "NO_CONSENT")
     consent_at = datetime.now(UTC)
     templates = await _face_templates(svc, lane)
+    async with svc.sessions() as s:
+        await _refuse_registered(s, svc, templates)
     return FaceDraftOut(token=svc.face_drafts.put(templates, consent_at), templates=len(templates))
 
 

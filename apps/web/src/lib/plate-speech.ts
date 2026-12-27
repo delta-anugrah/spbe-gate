@@ -1,3 +1,4 @@
+import { clipUrl } from "./clip-url";
 import { type AudioLike, GAP_MS, NORMAL_SPEED } from "./voice-player";
 
 const SPELLABLE = /^[A-Z0-9]$/;
@@ -56,7 +57,7 @@ export class PlateSpeaker {
     const [clip, ...rest] = clips;
     if (token !== this.token) return;
     if (clip === undefined) return this.stop();
-    const a = this.deps.createAudio(`/suara/${clip}.mp3`);
+    const a = this.deps.createAudio(clipUrl(clip));
     this.audio = a;
     a.preservesPitch = true; // slower, not deeper
     a.playbackRate = rate;

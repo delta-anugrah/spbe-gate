@@ -75,6 +75,7 @@ export class PracticeRegistry {
       code: code(prefix, this.companies.length),
       name: name.trim(),
       kind,
+      created_at: this.now().toISOString(),
       vehicles: 0,
       crews: 0,
       documents: 0,
@@ -93,6 +94,7 @@ export class PracticeRegistry {
       plate_key: plate.replaceAll(" ", ""),
       company_name: this.companyName(input.company_code),
       tags: [],
+      created_at: this.now().toISOString(),
     };
     this.vehicles = [...this.vehicles, vehicle];
     return vehicle;
@@ -116,6 +118,7 @@ export class PracticeRegistry {
       company_name: this.companyName(input.company_code),
       consent: true,
       templates: 5,
+      created_at: this.now().toISOString(),
     };
     this.crews = [...this.crews, crew];
     return crew;
@@ -128,6 +131,7 @@ export class PracticeRegistry {
       company_name: this.companyName(input.company_code ?? ""),
       vehicle_plate: input.vehicle_plate ?? null,
       source: "GATE",
+      created_at: this.now().toISOString(),
     });
     this.documents = [made, ...this.documents];
     return made;

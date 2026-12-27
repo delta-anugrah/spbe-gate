@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Notice, type NoticeText, ok } from "@/components/notice";
 import { Shell } from "@/components/shell";
-import { edge, type RoleRow, type Staff, type StaffListed } from "@/lib/api";
+import { edge, type RoleRow, type Staff, type StaffEntry, type StaffListed } from "@/lib/api";
 import { useReasonText } from "@/lib/reasons";
 
 import { AddStaff } from "./_parts/add-staff";
@@ -15,7 +15,7 @@ import { StaffList } from "./_parts/staff-list";
 
 /** The staff, the roles the signed-in staff may hand out, and whether it is a Developer. */
 function useStaffData(onError: (e: unknown) => void) {
-  const [staff, setStaff] = useState<StaffListed[]>([]);
+  const [staff, setStaff] = useState<StaffEntry[]>([]);
   const [roles, setRoles] = useState<RoleRow[]>([]);
   const [isDeveloper, setDeveloper] = useState(false);
   const reload = useCallback(async () => setStaff(await edge.staff()), []);

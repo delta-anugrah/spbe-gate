@@ -3,7 +3,8 @@
 Returns embeddings only. The caller encrypts them (crypto.py) and keeps no photo unless
 face.keep_enrollment_photos is set (CLAUDE.md hard rule 2)."""
 
-from collections.abc import Sequence
+import statistics
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from spbe_edge.config import FaceConfig
@@ -43,3 +44,16 @@ def enroll(photos: Sequence[Image], engine: FaceEngine, cfg: FaceConfig) -> list
             raise EnrollError("NOT_LIVE", i)
         templates.append(Template(engine.embedder.embed(img, face), face.score))
     return templates
+
+
+def registered_as(
+    photos: Sequence[Embedding], crews: Mapping[str, Sequence[Embedding]], threshold: float
+) -> str | None:
+    """The crew id whose face these photos already are: the best median score over the photos, at
+    least `threshold` (one odd photo neither makes nor breaks a match). None: a new face."""
+    best, best_score = None, threshold
+    for crew_id, templates in crews.items():
+        score = statistics.median(max(float(t @ p) for t in templates) for p in photos)
+        if score >= best_score:
+            best, best_score = crew_id, score
+    return best

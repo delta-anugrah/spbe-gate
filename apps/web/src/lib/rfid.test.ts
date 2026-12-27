@@ -164,6 +164,7 @@ describe("Electron reader helpers", () => {
 
 const vehicle = (plate: string, tags: { epc: string; status: string }[]): Vehicle => ({
   id: plate,
+  created_at: "2026-12-01T02:00:00Z",
   plate,
   plate_key: plate,
   type: "SKID_TANK",
