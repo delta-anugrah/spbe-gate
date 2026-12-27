@@ -4,6 +4,7 @@ import {
   apdTickSent,
   awaitingNumber,
   cameraNeeded,
+  cameraOffered,
   DOC_HOLDS,
   dirClass,
   faceResult,
@@ -199,6 +200,28 @@ describe("dirClass", () => {
   it("colours lane IN and lane OUT apart", () => {
     expect(dirClass("IN")).toBe("dir-in");
     expect(dirClass("OUT")).toBe("dir-out");
+  });
+});
+
+describe("cameraOffered", () => {
+  const vehicle = { id: "v1", plate: "B 1234 XY", type: "AGENT_TRUCK" } as const;
+  const waiting = {
+    direction: "IN",
+    exit_plate_check: false,
+    plate: null,
+    rfid_epc: null,
+    vehicle: null,
+  } as const;
+
+  it("offers the camera only while the plate is still unknown", () => {
+    expect(cameraOffered(waiting)).toBe(true);
+    expect(cameraOffered({ ...waiting, plate: "B 1234 XY" })).toBe(false);
+    expect(cameraOffered({ ...waiting, rfid_epc: "E1", vehicle })).toBe(false);
+  });
+
+  it("never offers it at an exit that checks the tag alone", () => {
+    expect(cameraOffered({ ...waiting, direction: "OUT" })).toBe(false);
+    expect(cameraOffered({ ...waiting, direction: "OUT", exit_plate_check: true })).toBe(true);
   });
 });
 

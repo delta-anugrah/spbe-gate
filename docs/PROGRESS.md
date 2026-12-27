@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-28 · web · Gate: "Lihat kamera" gone once the plate is known (branch fix/tombol-kamera-gate)
+
+**1. Result**
+
+- "Lihat kamera" / "Tutup kamera" is offered only while the pass still waits for a plate, the camera's or the tag's; an opened camera closes once the plate is in.
+- An exit that checks the tag alone never offers it. A truck held on its identity still shows the camera by itself, in both directions.
+- Docs: STATUS, DEVELOPMENT, TODO (T-111).
+
+**2. Tests**
+
+| Check                                                    | Result   |
+| -------------------------------------------------------- | -------- |
+| `pnpm exec vitest run apps/web/src/app/gate`             | pass     |
+| `playwright test` (`pilih-truk`, `gate-mode`, `belajar`) | pass: 15 |
+
+**3. Needed from you**
+
+- [ ] Look at the Gate page on the tablet after the release.
+
+**4. Next**
+
+- Release to pc-spbe-01; record the manual video's gate parts again.
+
 ## 2026-12-27 · edge, web · Rekaman screen: the running mode and decimal GB (branch fix/recording-screen)
 
 **1. Result**
@@ -1934,7 +1957,7 @@ Newest first. Every entry follows this format:
 | ------------------------------------------------------- | --------- |
 | `cd edge && uv run pytest -q`                           | pass: 790 |
 | `pnpm exec vitest run src/app/gate src/i18n src/lib`    | pass: 124 |
-| `pnpm exec tsc --noEmit`, eslint, prettier on the files | pass      |
+| `pnpm exec tsc --noEmit`, eslint, prettier on the files | pass: 27  |
 
 **3. Needed from you**
 

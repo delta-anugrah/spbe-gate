@@ -113,7 +113,7 @@ test("the gate keeper picks the truck among several tags; an idle lane names an 
   expect(picked).toEqual({ vehicle_id: FAR.vehicle_id });
 });
 
-// the tag named the truck, so its plate is known: nobody has to look at the camera
+// the tag named the truck, so its plate is known: the camera is not offered any more
 const IDENTIFIED = {
   ...LANE,
   state: "DOC_CHECK",
@@ -125,13 +125,19 @@ const IDENTIFIED = {
   vehicle: { id: NEAR.vehicle_id, plate: NEAR.plate, type: "AGENT_TRUCK" },
 };
 
-test("the plate camera runs only on request once the truck is known, and by itself when the gate keeper must choose", async ({
+test("the plate camera is offered only until the plate is known, and runs by itself when the gate keeper must choose", async ({
   page,
   request,
 }) => {
   const made = await request.post("/test-only/developer", { data: { clearRole: "PILIH_UJI" } });
   expect(made.ok()).toBe(true);
-  let lane: object = IDENTIFIED;
+  let lane: object = {
+    ...IDENTIFIED,
+    state: "IDENTIFYING",
+    rfid_epc: null,
+    plate: null,
+    vehicle: null,
+  };
   let streams = 0;
   await fakeLane(page, () => lane);
   await page.route(
@@ -154,8 +160,16 @@ test("the plate camera runs only on request once the truck is known, and by itse
   await show.click();
   await expect(picture).toBeVisible();
   await expect.poll(() => streams).toBeGreaterThan(0);
-  await page.getByRole("button", { name: G.hideCamera }).click();
+  const hide = page.getByRole("button", { name: G.hideCamera });
+  await hide.click();
   await expect(show).toBeVisible();
+
+  await show.click();
+  await expect(hide).toBeVisible();
+  lane = IDENTIFIED; // the plate is in: an opened camera closes and its button goes
+  await expect(hide).toHaveCount(0);
+  await expect(show).toHaveCount(0);
+  await expect(picture).toHaveCount(0);
 
   lane = CHOOSING;
   streams = 0;

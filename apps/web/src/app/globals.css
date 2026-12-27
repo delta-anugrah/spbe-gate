@@ -3915,6 +3915,9 @@ th[aria-sort="descending"] .sort-icon .down {
   gap: 10px;
   margin: 0 0 12px;
 }
+.camera-row:empty {
+  display: none;
+}
 .camera-row > figure {
   flex: 1 1 0;
   min-width: 0;
