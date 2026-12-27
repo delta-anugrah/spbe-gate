@@ -94,6 +94,7 @@ async def recording_status(svc: Svc) -> dict[str, object]:
     return {
         "configured": bool(cfg.dir),
         "mode": cfg.mode,
+        "piece_s": cfg.segment_s if cfg.mode == "terus" else cfg.clip_s,
         "max_gb": cfg.max_gb,
         "min_free_gb": cfg.min_free_gb,
         "total_bytes": sum(f[3] for f in files),
