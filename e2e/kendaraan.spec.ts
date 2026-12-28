@@ -161,6 +161,7 @@ test("no company of the fitting kind yet: one is made in a modal and the vehicle
 test("Pasang Tag says how many tags each vehicle has, those without one first, and finds one by plate", async ({
   page,
   request,
+  hasTouch,
 }) => {
   const made = await request.post("/test-only/developer", { data: { clearRole: "KENDARAAN_UJI" } });
   expect(made.ok()).toBe(true);
@@ -196,7 +197,8 @@ test("Pasang Tag says how many tags each vehicle has, those without one first, a
   ]);
 
   const search = page.getByRole("searchbox", { name: TEXT.searchSelect.search });
-  await expect(search).toBeFocused();
+  // a touch screen's keyboard would cover the list, so there the field keeps the focus
+  await expect(hasTouch ? field : search).toBeFocused();
   await search.fill("zz");
   await expect(page.getByText(TEXT.searchSelect.none)).toBeVisible();
   await search.fill("d8083");
