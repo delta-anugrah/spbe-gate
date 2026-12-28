@@ -63,7 +63,13 @@ function CrewButtons({ crew, lane, actions }: ButtonsProps) {
       onSelect: () => void actions.removeCrew(crew),
     },
   );
-  return <RowMenu name={crew.name} items={items} disabled={actions.busy !== null} />;
+  return (
+    <RowMenu
+      name={`${crew.name} (${crew.company_name})`}
+      items={items}
+      disabled={actions.busy !== null}
+    />
+  );
 }
 
 function CrewRow(props: ButtonsProps) {

@@ -80,12 +80,12 @@ export function FaceStep(props: FaceStepProps) {
   const active = progress !== null;
   const busy = capturing || active;
   const ref = useRef<HTMLElement>(null);
-  // a capture started from the crew list further down: the crew must see the guide
+  // a capture started from the crew list further down: the guide and the line above it naming the AMT must show
   useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ block: "nearest" });
+    if (active) ref.current?.scrollIntoView({ block: "start" });
   }, [active]);
   return (
-    <section className="panel" ref={ref}>
+    <section className="panel face-step" ref={ref}>
       <div className="panel-head">
         <h2>{t("faceStep")}</h2>
         <CameraSwitch camera={camera} onClick={() => void toggle()} onFlip={flip} disabled={busy} />
