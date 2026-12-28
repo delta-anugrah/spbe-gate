@@ -17,7 +17,12 @@ export interface CrewActions {
   removeCrew: (crew: Crew) => Promise<void>;
 }
 
-const named = (crew: Crew) => ({ name: crew.name, code: crew.code });
+/** Two crews of different companies can share a name, so every message names the company too. */
+const named = (crew: Crew) => ({
+  name: crew.name,
+  code: crew.code,
+  company: crew.company_name,
+});
 
 /** What can be done to a registered crew, each confirmed in the app's modal when it deletes something. */
 export function useCrewActions(

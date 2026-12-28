@@ -9,6 +9,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Data (Daftar Baru hanya selama `tablet_register` nyala, Kendaraan, AMT, Perusahaan), Lainnya (Petugas, Panduan untuk yang memegang gate; untuk Developer juga
   Skid tank, Truk agen dan Plat, bawaan Nonaktif) dan 5 menu Developer: Perangkat (tab Reader RFID, Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Riwayat Putus), Setelan Gate (tab Gate dan Halaman), Uji Gate, Peran & Akses, Aktivasi PC; Akun lewat nama petugas; plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Nama perusahaan di pesan AMT (2026-12-28; belum dilihat di tablet asli):** rekam wajah, hapus wajah, izin dan hapus AMT menyebut
+  nama dan perusahaannya, supaya dua AMT bernama sama tidak tertukar; saat merekam dari daftar AMT, baris namanya tetap terlihat.
 - **Ikon di tiap tombol (2026-12-25; belum dilihat di tablet asli):** semua tombol berlabel punya ikon garis di sebelah teksnya
   (`apps/web/src/components/button-icon.tsx`; satu ikon satu arti, aturannya di [DEVELOPMENT](DEVELOPMENT.md)). Hanya tampilan.
 - **Mode gate Otomatis / Manual per lajur (2026-12-23, migrasi 0037; belum dicoba di tablet):** halaman Gate punya

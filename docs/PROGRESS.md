@@ -29,6 +29,28 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-28 · web · AMT: the company beside the name (branch feat/enroll-company-name)
+
+**1. Result**
+
+- Registering a face, deleting it, giving or revoking consent and deleting an AMT name the AMT's company too: the agents' list has five names used at two companies each.
+- A face taken from the AMT list keeps that line in view; the page scrolled it away under the header before.
+- Docs: STATUS, DEVELOPMENT, CLAUDE.md (the new e2e spec).
+
+**2. Tests**
+
+| Check                            | Result  |
+| -------------------------------- | ------- |
+| `playwright test` (daftar-wajah) | pass: 1 |
+
+**3. Needed from you**
+
+- [ ] Take one AMT's face on the tablet after the release.
+
+**4. Next**
+
+- Release to pc-spbe-01.
+
 ## 2026-12-28 · web · Gate: "Lihat kamera" gone once the plate is known (branch fix/tombol-kamera-gate)
 
 **1. Result**

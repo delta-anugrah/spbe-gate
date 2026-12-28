@@ -38,7 +38,8 @@ function useRegistration(reload: () => Promise<void>, setNotice: (text: NoticeTe
   const [draft, setDraft] = useState<FaceDraft | null>(null);
 
   async function saved(crew: Crew) {
-    setNotice(ok(t("saved", { name: crew.name, code: crew.code, count: crew.templates })));
+    const who = { name: crew.name, company: crew.company_name, code: crew.code };
+    setNotice(ok(t("saved", { ...who, count: crew.templates })));
     setDraft(null);
     setConsent(false); // the next crew is asked again
     await reload();

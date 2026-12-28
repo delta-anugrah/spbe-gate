@@ -1441,6 +1441,9 @@ video.mirror {
 }
 
 /* ---- face guide: the crew's own view while their face is taken, like a phone's face ID ---- */
+.face-step {
+  scroll-margin-top: 190px; /* the sticky header, then the notice naming whose face is taken */
+}
 .face-guide {
   display: grid;
   justify-items: center;
