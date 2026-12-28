@@ -4,12 +4,12 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { EmptyHint } from "@/components/empty-hint";
-import { Select } from "@/components/inputs";
 import { info, Notice, type NoticeText } from "@/components/notice";
 import { ReaderState } from "@/components/rfid-reads";
+import { SearchSelect } from "@/components/search-select";
 import { ActiveTags } from "@/components/tag-side";
 import { edge, type Vehicle } from "@/lib/api";
-import { type ReaderLive, rfid, type RfidReader } from "@/lib/rfid";
+import { activeTags, type ReaderLive, rfid, type RfidReader } from "@/lib/rfid";
 import { useReasonText } from "@/lib/reasons";
 
 import { SeenTags } from "./seen-tags";
@@ -52,14 +52,18 @@ function VehiclePick({ vehicles, pick, onPick }: PickProps) {
       {vehicles && choices.length === 0 ? (
         <EmptyHint text={t("noVehicles")} href="/kendaraan?tab=kendaraan" link={t("goVehicles")} />
       ) : (
-        <Select aria-label={t("pick")} value={pick} onValue={onPick}>
-          <option value="">{t("pick")}</option>
-          {choices.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.plate} · {v.company_name}
-            </option>
-          ))}
-        </Select>
+        <SearchSelect
+          label={t("pick")}
+          value={pick}
+          onValue={onPick}
+          options={[
+            { value: "", label: t("pick") },
+            ...choices.map((v) => ({
+              value: v.id,
+              label: `${v.plate} · ${v.company_name} · ${t("tagCount", { count: activeTags(v).length })}`,
+            })),
+          ]}
+        />
       )}
       {vehicle && <ActiveTags vehicle={vehicle} />}
     </section>

@@ -81,6 +81,12 @@ export function typeAhead(
   return null;
 }
 
+const squash = (text: string) => text.toLocaleLowerCase("id").replace(/\s+/g, "");
+
+/** The options whose label holds the typed text anywhere, case and spaces ignored, so "d8083" finds "D 8083 FU". */
+export const matching = <T extends { label: string }>(options: T[], query: string): T[] =>
+  options.filter((o) => squash(o.label).includes(squash(query)));
+
 interface Box {
   top: number;
   bottom: number;

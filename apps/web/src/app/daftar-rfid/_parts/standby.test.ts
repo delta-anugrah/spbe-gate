@@ -72,8 +72,8 @@ describe("Daftar RFID's standby", () => {
 
   it("offers only active vehicles with fewer than two active tags", () => {
     const list = untagged([
-      truck("A", []),
       truck("B", [{ epc: "X", status: "ACTIVE" }]),
+      truck("A", []),
       truck("C", [{ epc: "Y", status: "REPLACED" }]),
       truck("D", [], "BLOCKED"),
       truck("E", [
@@ -81,7 +81,7 @@ describe("Daftar RFID's standby", () => {
         { epc: "Q", status: "ACTIVE" },
       ]),
     ]);
-    expect(list.map((v) => v.id)).toEqual(["A", "B", "C"]);
+    expect(list.map((v) => v.id)).toEqual(["A", "C", "B"]); // without a tag first
   });
 
   it("offers only the sides no active tag holds, and preselects the one left", () => {

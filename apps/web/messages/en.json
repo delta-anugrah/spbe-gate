@@ -1906,10 +1906,15 @@
       "sudah": "already on BPT Auto"
     }
   },
+  "searchSelect": {
+    "search": "Search…",
+    "none": "Nothing matches."
+  },
   "rfidRegister": {
     "vehicleTitle": "1. Pick a vehicle",
     "vehicleHint": "Only vehicles with fewer than 2 active tags (a second tag is fine). A vehicle that has 2: mark one of them lost first.",
     "pick": "Pick a vehicle",
+    "tagCount": "{count, plural, =0 {No RFID tag yet} other {Has # tag}}",
     "noVehicles": "Every vehicle already has 2 active tags.",
     "goVehicles": "See the vehicles",
     "readersTitle": "2. Hold the tag up to a reader",

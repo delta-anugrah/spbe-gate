@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { keyAction, moveActive, placeBelow, typeAhead } from "./listbox";
+import { keyAction, matching, moveActive, placeBelow, typeAhead } from "./listbox";
 
 const OPEN = [false, true, false, false]; // the second option is disabled
 
@@ -43,6 +43,21 @@ describe("the select's keys", () => {
     expect(typeAhead(labels, [false, false, false, false], 0, "am")).toBe(2);
     expect(typeAhead(labels, [false, true, false, false], -1, "b")).toBe(3);
     expect(typeAhead(labels, [false, false, false, false], 0, "x")).toBeNull();
+  });
+});
+
+describe("a searched list", () => {
+  it("finds the typed text anywhere, whatever its case and spaces", () => {
+    const options = ["D 8083 FU · PT KHARISMA RADJA", "D 8265 FE · Kopana Bandung"].map(
+      (label) => ({
+        label,
+      }),
+    );
+    const found = (q: string) => matching(options, q).map((o) => o.label.slice(0, 6));
+    expect(found("d8083")).toEqual(["D 8083"]);
+    expect(found("kopana ")).toEqual(["D 8265"]);
+    expect(found("")).toHaveLength(2);
+    expect(found("zz")).toEqual([]);
   });
 });
 

@@ -76,6 +76,8 @@ export function nextStep(fresh: Detected[]) {
   return tag.owner ? ({ kind: "taken", tag } as const) : ({ kind: "confirm", tag } as const);
 }
 
-/** Vehicles a tag can go to: active, with fewer than MAX_TAGS active tags (a third is refused, `TAG_LIMIT`). */
+/** Vehicles a tag can go to, those without one first: active, with fewer than MAX_TAGS active tags (a third is refused, `TAG_LIMIT`). */
 export const untagged = (vehicles: Vehicle[]): Vehicle[] =>
-  vehicles.filter((v) => v.status === "ACTIVE" && activeTags(v).length < MAX_TAGS);
+  vehicles
+    .filter((v) => v.status === "ACTIVE" && activeTags(v).length < MAX_TAGS)
+    .sort((a, b) => activeTags(a).length - activeTags(b).length);

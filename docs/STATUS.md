@@ -46,7 +46,8 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Kenek). Dokumen: LO (Truk Agen) bawaan, LO (Skid Tank), SPA (Skid Tank), produk 3 kg bawaan, Catatan opsional, saringan status dan
   jenis kendaraan di samping plat; Kendaraan: saringan Sudah / Belum ada RFID, jenis Truk BPT (`OWNER`). Skid tank boleh masuk dengan LO yang menyebutnya.
 - **Pasang Tag (dulu Daftar RFID, 2026-12-22, T-100):** tab Pasang Tag di Kendaraan untuk Gate Keeper (fitur `daftar-rfid`, migrasi 0033, tanpa
-  saklar). Pilih kendaraan dengan kurang dari 2 tag aktif, semua reader aktif (antena lajur IN/OUT dan meja) dibaca sekaligus; satu tag
+  saklar). Pilih kendaraan dengan kurang dari 2 tag aktif (sejak 2026-12-28 daftarnya menyebut "Belum ada tag RFID" atau "Sudah 1 tag",
+  yang belum punya tag di atas, dan ada kotak cari plat atau PT), semua reader aktif (antena lajur IN/OUT dan meja) dibaca sekaligus; satu tag
   baru yang bebas memunculkan konfirmasi yang menyebut reader dan lajurnya, hanya Ya yang memasang (lewat cloud dulu).
   Dua tag baru sekaligus tidak ditebak; Batal menyisihkan tag itu sampai diangkat. Tag hilang tetap tab Cek Tag (Developer).
 - **Wajah dobel, isian tersimpan, kapan dibuat, klip suara (2026-12-27):** wajah yang sudah terdaftar ditolak dengan nama,
