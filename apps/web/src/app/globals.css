@@ -2025,6 +2025,18 @@ form .row:has(.date-input) {
   color: var(--fg);
   box-shadow: 0 14px 36px rgba(10, 18, 32, 0.18);
 }
+/* components/search-select.tsx: as wide as its field, long rows wrap; an option scrolled to stops below the search box */
+.select-list:has(> .table-search) {
+  width: min-content;
+  scroll-padding-top: 56px;
+}
+.select-list .table-search {
+  position: sticky;
+  top: 0;
+  max-width: none;
+  margin-bottom: 6px;
+  background: var(--card);
+}
 .select-list [role="option"] {
   display: flex;
   align-items: center;

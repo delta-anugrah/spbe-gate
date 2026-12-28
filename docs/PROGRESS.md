@@ -29,6 +29,29 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-28 · web · Pasang Tag says which vehicle has a tag (branch feat/tag-picker)
+
+**1. Result**
+
+- The vehicle list on Kendaraan, tab Pasang Tag, ends each row with "Belum ada tag RFID" or "Sudah 1 tag", puts those without one first and has a search box (plate or company, spaces ignored).
+- New `apps/web/src/components/search-select.tsx`, used there only; every other dropdown is unchanged.
+- Docs: DEVELOPMENT.md, STATUS.md.
+
+**2. Tests**
+
+| Check                                                        | Result    |
+| ------------------------------------------------------------ | --------- |
+| `make check` targets (fmt-check to ai-lint, web build)       | pass: 672 |
+| `playwright test --project=desktop kendaraan tablet belajar` | pass: 19  |
+
+**3. Needed from you**
+
+- [ ] After the next release: open the list on the gate tablet.
+
+**4. Next**
+
+- Move the other long dropdowns to it if the tablet test is good.
+
 ## 2026-12-28 · web · AMT: the company beside the name (branch feat/enroll-company-name)
 
 **1. Result**

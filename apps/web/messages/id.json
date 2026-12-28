@@ -1906,10 +1906,15 @@
       "sudah": "sudah ada di BPT Auto"
     }
   },
+  "searchSelect": {
+    "search": "Cari…",
+    "none": "Tidak ada yang cocok."
+  },
   "rfidRegister": {
     "vehicleTitle": "1. Pilih kendaraan",
     "vehicleHint": "Hanya kendaraan dengan kurang dari 2 tag aktif (tag kedua boleh). Kendaraan yang sudah punya 2: tandai dulu salah satunya hilang.",
     "pick": "Pilih kendaraan",
+    "tagCount": "{count, plural, =0 {Belum ada tag RFID} other {Sudah # tag}}",
     "noVehicles": "Semua kendaraan sudah punya 2 tag aktif.",
     "goVehicles": "Lihat daftar kendaraan",
     "readersTitle": "2. Dekatkan tag ke reader",

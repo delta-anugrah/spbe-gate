@@ -157,3 +157,59 @@ test("no company of the fitting kind yet: one is made in a modal and the vehicle
   await expect(add.getByRole("textbox", { name: V.plate })).toHaveValue("B9123KXA");
   expect(vehiclePosts).toEqual([]); // saving the company did not submit the vehicle form
 });
+
+test("Pasang Tag says how many tags each vehicle has, those without one first, and finds one by plate", async ({
+  page,
+  request,
+  hasTouch,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KENDARAAN_UJI" } });
+  expect(made.ok()).toBe(true);
+  const R = TEXT.rfidRegister;
+  const tag = (epc: string) => ({ epc, status: "ACTIVE", side: "SOPIR" });
+  await page.route(
+    (url) => url.pathname === "/api/v1/vehicles",
+    (route) =>
+      route.fulfill({
+        json: [
+          { ...VEHICLE, id: "v1", plate: "D 8083 FU", tags: [tag("E2AA")] },
+          { ...VEHICLE, id: "v2", plate: "D 8265 FE", tags: [] },
+          { ...VEHICLE, id: "v3", plate: "D 8710 FU", tags: [tag("E2BB"), tag("E2CC")] },
+        ],
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/rfid/readers",
+    (route) => route.fulfill({ json: [] }),
+  );
+  await signIn(page, (await made.json()) as Account, "/kendaraan");
+  await page
+    .getByRole("group", { name: V.title })
+    .getByRole("button", { name: V.tabs.pasang })
+    .click();
+  const field = page.getByRole("combobox", { name: R.pick });
+  const options = page.getByRole("listbox", { name: R.pick }).getByRole("option");
+  await field.click();
+  await expect(options).toHaveText([
+    R.pick,
+    `D 8265 FE · ${COMPANY.name} · Belum ada tag RFID`,
+    `D 8083 FU · ${COMPANY.name} · Sudah 1 tag`,
+  ]);
+
+  const search = page.getByRole("searchbox", { name: TEXT.searchSelect.search });
+  // a touch screen's keyboard would cover the list, so there the field keeps the focus
+  await expect(hasTouch ? field : search).toBeFocused();
+  await search.fill("zz");
+  await expect(page.getByText(TEXT.searchSelect.none)).toBeVisible();
+  await search.fill("d8083");
+  await expect(options).toHaveCount(1);
+  await search.press("Enter");
+  await expect(field).toBeFocused();
+  await expect(field).toContainText("D 8083 FU");
+  await expect(page.getByText("E2AA")).toBeVisible();
+
+  await field.click();
+  await search.press("Escape");
+  await expect(options).toHaveCount(0);
+  await expect(field).toContainText("D 8083 FU");
+});
