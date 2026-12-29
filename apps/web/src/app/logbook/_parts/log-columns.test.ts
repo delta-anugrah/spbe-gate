@@ -19,6 +19,7 @@ const off = {
   voice_facility: false,
   voice_plate_spell: false,
   plate_from_rfid: false,
+  event_log: false,
   tablet_register: false,
   manager_hold: false,
   facility_check: false,

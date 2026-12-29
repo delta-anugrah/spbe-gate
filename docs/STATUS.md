@@ -516,13 +516,14 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Dua-duanya / Palang 1 saja / Palang 2 saja (tabel `barrier_rules`, migrasi 0014, API GET/PUT /api/v1/barrier-rules, audit
   `BARRIER_RULES`). Belum diatur, jenis tidak dikenal atau aturan gagal dibaca: keduanya dibuka. Lajur satu palang
   selalu membuka palangnya.
-- **Setelan Gate** (/developer/setelan-gate, hanya Developer): delapan saklar yang bisa disimpan, "Cek dokumen SPA / LO" (`doc_check`),
+- **Setelan Gate** (/developer/setelan-gate, hanya Developer): sembilan saklar yang bisa disimpan, "Cek dokumen SPA / LO" (`doc_check`),
   "Cek muatan di checklist" (`cargo_check`), "Cek keluar (bongkar, QC, jumlah)" (`exit_check`), "Cek masa berlaku
   KIR" (`kir_check`), "Blokir tukar tag RFID" (`tag_check`, tag milik kendaraan lain ditahan walau mode warn), "Cek plat
   di gate keluar" (`exit_plate_check`, migrasi 0018; mati: gate keluar cukup RFID, tanpa tag ditahan `RFID_MISSING`), "Alat gate
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli) dan menutup Gate demo untuk selain Developer), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028, nyala sejak 0036;
   mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag
-  memutuskan setelah sekitar 2,5 detik, kamera plat diabaikan, tablet menampilkan plat tag biasa), mati
+  memutuskan setelah sekitar 2,5 detik, kamera plat diabaikan, tablet menampilkan plat tag biasa), "Catat semua kejadian gate" (`event_log`,
+  migrasi 0039; tabel `site_events` dan `event_photos` sudah ada, perekam dan pengirimnya belum), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009) dan Plat dari RFID (nyala, migrasi 0036); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/v1/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya

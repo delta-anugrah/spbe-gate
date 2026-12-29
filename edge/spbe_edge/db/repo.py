@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db.models import (
     AUDIO_OUTPUTS,
+    EVENT_LOG,
     FACILITY_READY,
     GATE_SWITCHES,
     LANE_MODES,
@@ -193,6 +194,12 @@ async def candidate_crews(s: AsyncSession, *, vehicle: Vehicle) -> list[Crew]:
 async def facility_ready(s: AsyncSession) -> bool:
     """The Manager's facility switch (SOP 6.1.5); never set reads as not ready."""
     q = select(GateSetting.enabled).where(GateSetting.key == FACILITY_READY)
+    return bool(await s.scalar(q))
+
+
+async def event_log_on(s: AsyncSession) -> bool:
+    """Whether the gate's events are recorded (Setelan Gate); not one of gate_switches."""
+    q = select(GateSetting.enabled).where(GateSetting.key == EVENT_LOG)
     return bool(await s.scalar(q))
 
 

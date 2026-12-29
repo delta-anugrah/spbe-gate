@@ -558,6 +558,10 @@
       "label": "Plate from RFID (the tag decides)",
       "hint": "At the entry gate, a registered RFID tag decides the vehicle (about 2.5 seconds) and all visit data comes from the tag. Several trucks read at once: the plate or the gate keeper picks. Otherwise the plate camera result is ignored: no waiting, no \"plate unreadable\" or plate mismatch flag. The camera photo is still kept as evidence. Risk: a tag moved to another truck shows only on Devices, tab Plate camera check."
     },
+    "event_log": {
+      "label": "Record every gate event",
+      "hint": "Tags, plates, the loop, the barrier and passing vehicles are sent to BPT Auto. Does not change how the barrier works."
+    },
     "tablet_register": {
       "label": "Register from the tablet",
       "hint": "Set from BPT Auto (Lokasi page). On: the New registration menu shows for gate keepers, and a manual SPA/LO may have no reason. AMTs registered on the tablet go up to BPT Auto without face data."
