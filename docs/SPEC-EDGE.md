@@ -339,6 +339,10 @@ karena bacaan pertama loop hanya diumumkan sekali.
   itu jadi `OK` dengan `revision` baru. Kejadian yang punya `visit_id` tidak dapat foto ini. Batasnya sama: 5000 foto atau 500 MB.
   Lajur yang loopnya sendiri memulai proses (loop tidak dipakai bersama, mode otomatis) tidak IDLE lagi saat itu, jadi tanpa foto.
 - Jam terakhir hidup ada di `sync_state` `events_alive`; jeda mati ditulis `EDGE_GAP` saat mulai lagi. Baris lebih dari 90 hari dihapus.
+- Bukti gate tidak berubah: `edge/tests/test_events_gate_unchanged.py` memutar semua skenario di yang dirangkai `start_lanes`, tanpa
+  perekam lalu dengan perekam mati, nyala, melempar error di tiap kejadian, ditolak database, dan dengan foto CCTV yang macet. Semua pesan
+  bus, pulse relay, jawaban tombol dan baris database (selain milik perekam) harus sama, termasuk jam palsunya. Merah berarti
+  gate bertingkah lain: perbaiki perekamnya, jangan longgarkan perbandingannya. Beban CPU tidak terlihat di sini (jamnya palsu).
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
 
@@ -1098,3 +1102,7 @@ Skenario wajib (folder `edge/tests/scenarios/`):
 `face_mismatch_block`, `liveness_fail_block`, `face_timeout_warn`, `checklist_fail`, `vehicle_reverses`,
 `exit_qty_mismatch`, `exit_no_open_visit`, `barrier_close_blocked_by_loop`, `offline_then_sync`, `focus_in_no_document`, `focus_exit_no_unloading`,
 `rfid_in_vehicle_inside_ignored`, `rfid_out_vehicle_outside_ignored`.
+
+Skenario di `edge/tests/scenarios/events/` hanya diputar `edge/tests/test_events_gate_unchanged.py` (§3.8), bersama semua skenario wajib. Di sana
+boleh juga `portal` (IN dan OUT satu gate, satu loop, relay turun) dan langkah `claude` (plat jawaban Claude), `press` (tombol
+Perangkat atau Palang Darurat) dan `relay_fails` (pulse berikutnya yang gagal).

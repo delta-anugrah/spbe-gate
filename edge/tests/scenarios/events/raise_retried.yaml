@@ -1,0 +1,19 @@
+name: raise_retried
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+portal: true
+steps:
+  - { at: 0.5, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } }
+  - { at: 1.0, loop: occupied }
+  - { at: 1.2, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  - { at: 4.0, tablet.document: { type: SPA, number: SPA-2026-000123 } }
+  - { at: 5.0, face: { crew_id: "AMT-001", score: 0.62, live_score: 0.97 } }
+  - { at: 6.0, relay_fails: 3 } # the relay board answers again after a few seconds
+  - { at: 7.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
+  - { at: 14.0, loop: clear }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  visit: { state: IN_SITE, flow: RECEIVING }
+  outcome: PASSED

@@ -491,8 +491,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   darurat", atau edge restart (palang yang naik tetap naik sampai ada Turun); Turun lewat LaneIo.close, jadi ditolak
   409 `LOOP_OCCUPIED` / `LOOP_UNREADABLE` / `PORTAL_BUSY` / `NO_LOOP_CONFIRM` dengan pesan; tanpa petugas 422
   `NO_STAFF`. Satu gerakan per portal (kunci asyncio bersama, LaneIo.portal_lock). POST
-  /api/v1/io/barriers/{lane}/emergency; tiap tekan, juga dari Perangkat, menulis `gate_events` BARRIER. Sinkron ke cloud
-  belum (T-97). Di web: Turun di portal yang salah satu lajurnya tanpa loop meminta
+  /api/v1/io/barriers/{lane}/emergency; tiap tekan, juga dari Perangkat, menulis `gate_events` BARRIER. Ke cloud
+  lewat kejadian gate (`BARRIER` di `site_events`, saklar `event_log`). Di web: Turun di portal yang salah satu lajurnya tanpa loop meminta
   konfirmasi kedua lalu mengirim `confirm_no_loop`; lajur tanpa relay turun (`holdable` false) menampilkan "Palang ini
   menutup sendiri, mode darurat tidak bisa menahannya." dan Naik-nya tidak menahan. Proxy dan forwarder /api menolak
   segmen path yang memindahkan path (404, lihat `docs/DEVELOPMENT.md`). Tiap tekan, jalan atau ditolak, tampil di
