@@ -6,8 +6,10 @@ picture of a 1080p minute costs 7 to 11 s of CPU on a Mac, its key frames 0.1 s.
 key frames are over KEY_S apart is decoded whole."""
 
 import asyncio
+import contextlib
 import logging
 import re
+import signal
 import time
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from datetime import UTC, datetime
@@ -31,7 +33,7 @@ KEY_S = 2.1  # vehicle_finder takes pictures at most 2 s apart
 STEP_S = 0.9  # nearer pictures would read as "stands still"
 PER_S = 5  # pictures looked at in a second of a read window
 KEPT = 3  # of a second's pictures: about 110 MB in a 6 s window at 1080p
-SLICE_S = 0.5  # of decoding, then the gate is looked at again
+SLICE_S = 0.05  # of work, then the gate is looked at again: 0.5 slowed a pass's first read by 70%
 SEEK_S = 1.0  # a seek lands a little before the window
 MARGIN = 1 / 16  # of the picture around the vehicle: one cell of the finder
 MAX_SIDE, MAX_BYTES = 1920, 200_000  # the cloud's limits for a photo
@@ -41,7 +43,7 @@ PTS = re.compile(rb"pts_time:\s*([0-9.]+)")
 async def small_pictures(piece: Path, idle: Idle) -> tuple[Timed, float | None]:
     """The file's small pictures, and the seconds between its key frames when those were enough;
     None: every picture was decoded. No pictures: the file is unreadable."""
-    shots = await _key_frames(piece)
+    shots = await _key_frames(piece, idle)
     if len(shots) > 1:
         gaps = sorted((b[0] - a[0]).total_seconds() for a, b in zip(shots, shots[1:], strict=False))
         if (usual := gaps[int(0.9 * len(gaps))]) <= KEY_S:
@@ -64,8 +66,9 @@ def _slice(work: Iterator[None]) -> bool:
     return any(time.monotonic() >= end for _ in work)
 
 
-async def _key_frames(piece: Path) -> Timed:
-    """[]: ffmpeg is missing, or it cannot tell the time of each picture."""
+async def _key_frames(piece: Path, idle: Idle) -> Timed:
+    """[]: ffmpeg is missing, or it cannot tell the time of each picture. ffmpeg is
+    stopped while the gate is not idle."""
     start = piece_start(piece)
     if start is None:
         return []
@@ -78,13 +81,19 @@ async def _key_frames(piece: Path) -> Timed:
         "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1",
     ]  # fmt: skip
     pipe, none = asyncio.subprocess.PIPE, asyncio.subprocess.DEVNULL
+    await idle()
     try:
         proc = await asyncio.create_subprocess_exec(*args, stdin=none, stdout=pipe, stderr=pipe)
     except OSError:
         return []
+    told = asyncio.create_task(proc.communicate())
     try:
-        raw, said = await proc.communicate()
+        while not told.done():
+            await _stopped_until(idle, proc)
+            await asyncio.wait({told}, timeout=SLICE_S)
+        raw, said = await told
     finally:
+        told.cancel()
         if proc.returncode is None:
             proc.kill()
             await proc.wait()
@@ -96,6 +105,24 @@ async def _key_frames(piece: Path) -> Timed:
         (datetime.fromtimestamp(t, UTC), np.asarray(cv2.GaussianBlur(p, (5, 5), 0), np.uint8))
         for t, p in zip(times, pictures, strict=True)
     ]
+
+
+async def _stopped_until(idle: Idle, proc: asyncio.subprocess.Process) -> None:
+    """Back once the gate is idle, `proc` standing still until then."""
+    waiting = asyncio.ensure_future(idle())
+    try:
+        await asyncio.wait({waiting}, timeout=SLICE_S / 5)
+        if waiting.done():
+            return waiting.result()
+        with contextlib.suppress(ProcessLookupError):  # it was done
+            proc.send_signal(signal.SIGSTOP)
+        try:
+            await waiting
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                proc.send_signal(signal.SIGCONT)
+    finally:
+        waiting.cancel()
 
 
 def _every_second(piece: Path, pictures: Timed) -> Iterator[None]:

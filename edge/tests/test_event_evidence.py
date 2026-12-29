@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import shutil
+import subprocess
 import uuid
 from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, datetime, timedelta
@@ -35,6 +36,7 @@ from spbe_edge.events import _id_at, around
 from spbe_edge.ids import uuid7
 from spbe_edge.passages import Vehicle
 from spbe_edge.vehicle_finder import Blind, Sighting, VehicleFinder
+from spbe_edge.vision import onnx
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.pipeline import FrameReading
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
@@ -598,6 +600,29 @@ async def test_models_load_only_with_the_switch_on(
     task.cancel()
 
 
+async def test_its_models_use_one_thread_so_a_gate_read_keeps_a_core(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(onnx, "THREADS", onnx.THREADS)  # put back afterwards
+    before, loaded = cv2.getNumThreads(), asyncio.Event()
+    seen: list[tuple[int, int]] = []
+    loop = asyncio.get_running_loop()
+
+    def load(*_: object) -> None:
+        seen.append((onnx.THREADS, cv2.getNumThreads()))
+        loop.call_soon_threadsafe(loaded.set)
+        raise ValueError
+
+    monkeypatch.setattr(event_evidence, "load_anpr", load)
+    task = asyncio.create_task(event_evidence.serve(site.cfg, site.db, recording.EDGE))
+    try:
+        await asyncio.wait_for(loaded.wait(), 5)
+    finally:
+        task.cancel()
+        cv2.setNumThreads(before)
+    assert seen == [(1, 1)]
+
+
 async def test_stopped_in_a_file_it_is_done_again_with_one_row_and_one_photo(
     site: Site, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1036,7 +1061,7 @@ async def at_once() -> None:
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 async def test_key_frames_alone_find_the_same_vehicle(site: Site) -> None:
     piece = site.write(0, a_minute(drive(WAY_IN)))
-    cheap = await event_pictures._key_frames(piece)  # every 12th picture here: 2.4 s
+    cheap = await event_pictures._key_frames(piece, at_once)  # every 12th picture here: 2.4 s
     assert [round((b[0] - a[0]).total_seconds(), 1) for a, b in zip(cheap, cheap[1:], strict=False)]
     assert all(shot.shape == (180, 320) for _, shot in cheap)
     whole = list[Any]()
@@ -1049,6 +1074,41 @@ async def test_key_frames_alone_find_the_same_vehicle(site: Site) -> None:
     shots, every = await small_pictures(piece, at_once)
     assert every is None and len(shots) == 60  # too far apart: all of it was decoded
     assert VehicleFinder().box(shots[0][1]) is None
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+async def test_ffmpeg_stands_still_while_a_pass_is_open(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    piece = site.write(0, a_minute(drive(WAY_IN)))
+    cheap = await event_pictures._key_frames(piece, at_once)
+    looked: list[int] = []
+    started: list[asyncio.subprocess.Process] = []
+    opened, ended, spawn = asyncio.Event(), asyncio.Event(), asyncio.create_subprocess_exec
+
+    async def start(*args: Any, **more: Any) -> asyncio.subprocess.Process:
+        slow = "sh", "-c", 'sleep 0.5; exec "$@"', "sh"  # not done before it is looked at
+        started.append(await spawn(*slow, *args, **more))
+        return started[0]
+
+    async def idle() -> None:
+        looked.append(1)
+        if len(looked) == 2:  # the first look once it runs
+            opened.set()
+            await ended.wait()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", start)
+    task = asyncio.create_task(event_pictures._key_frames(piece, idle))
+    await asyncio.wait_for(opened.wait(), 10)
+    await asyncio.sleep(0.2)
+    state = await asyncio.to_thread(
+        subprocess.check_output, ["ps", "-o", "stat=", "-p", str(started[0].pid)], text=True
+    )
+    assert state.startswith("T") and not task.done()
+    ended.set()
+    again = await task
+    assert [t for t, _ in again] == [t for t, _ in cheap] and len(again) > 10
+    assert all(np.array_equal(a[1], b[1]) for a, b in zip(again, cheap, strict=True))
 
 
 async def test_without_ffmpeg_every_picture_is_decoded(

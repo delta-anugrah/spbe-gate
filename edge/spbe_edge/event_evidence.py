@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 from zoneinfo import ZoneInfo
 
+import cv2
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -73,6 +74,7 @@ from spbe_edge.vehicle_finder import (
     VehicleFinder,
     Window,
 )
+from spbe_edge.vision import onnx
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.claude import build_claude_reader
 from spbe_edge.vision.anpr.engine import load_anpr
@@ -720,6 +722,7 @@ class EvidenceWorker:
             return await s.scalar(q.where(EventPhoto.kind == "plate").limit(1)) is not None
 
     async def _keep(self, event_id: uuid.UUID, img: Image) -> bool:
+        await self._gate_idle()
         return await self.photos.store(event_id, "plate", await asyncio.to_thread(webp, img))
 
     # --- its row -------------------------------------------------------------------------------
@@ -1020,6 +1023,8 @@ async def serve(cfg: Settings, sessions: async_sessionmaker[AsyncSession], base:
             async with sessions() as s:
                 on = await repo.event_log_on(s)
             if on:
+                onnx.THREADS = 1  # this process only: a gate read that starts keeps a core
+                cv2.setNumThreads(0)  # none beside the caller
                 detector, ocr = await asyncio.to_thread(load_anpr, cfg.anpr, base)
                 claude = build_claude_reader(cfg.anpr.claude)
                 photos = EventPhotos(cfg.cctv, sessions, clock)

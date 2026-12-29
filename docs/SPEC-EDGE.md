@@ -353,6 +353,8 @@ karena bacaan pertama loop hanya diumumkan sekali.
   perekam lalu dengan perekam mati, nyala, melempar error di tiap kejadian, ditolak database, dan dengan foto CCTV yang macet. Semua pesan
   bus, pulse relay, jawaban tombol dan baris database (selain milik perekam, sesudah penilaian terakhirnya) harus sama, termasuk jam palsunya. Merah berarti
   gate bertingkah lain: perbaiki perekamnya, jangan longgarkan perbandingannya. Beban CPU tidak terlihat di sini (jamnya palsu).
+  `edge/tests/test_evidence_gate_unchanged.py` memutar skenario yang sama dengan pekerja bukti (di bawah) di proses lain: sedang membaca berkas, melempar
+  error, atau memegang kunci barisnya selama semua langkah gate.
 
 Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 2026-12-29, dipakai pekerja bukti di bawah): satu
 `VehicleFinder` per kamera diberi gambar abu kecil berurutan, berkas demi berkas, tiap 1 s (paling jarang 2 s), dan memberi tiap kendaraan
@@ -374,7 +376,7 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Gal
   paling lama 10 menit sesudah berkasnya selesai. Sesudah itu kamera menulis barisnya sendiri; perekam tidak menganggap baris kamera yang waktunya sama sebagai kendaraan sebelumnya.
 - Berkas yang membuat galat dicoba sekali lagi, lalu dilewati: nama berkas dan jenis galatnya di log, hitungannya di `evidence_until` `failed`, jadi restart tidak mengulangnya.
   Kendaraan lain di berkas itu yang belum tersimpan ikut hilang. Database yang tidak menjawab tidak dihitung: dicoba lagi terus. Berkas berjam depan (jam PC pernah salah) diabaikan.
-- Pencarian memakai key frame saja (`ffmpeg -skip_frame nokey`, sekitar 0,1 detik CPU per menit 1080p di Mac); kalau
+- Pencarian memakai key frame saja (`ffmpeg -skip_frame nokey`, sekitar 0,1 detik CPU per menit 1080p di Mac; kamera UJB menulis key frame tiap 1,0 detik); kalau
   jaraknya lebih dari 2 detik seluruh gambar dibuka. Caranya dicatat sekali per kamera. Key frame berjarak lebih dari 1,5 detik: dua truk
   berjarak di bawah 3 detik tidak diberi arah.
 - Urutan: berkas 2 jam terakhir dulu, urut waktu. Yang lebih lama hanya kalau tidak ada yang baru: per blok 2 jam, blok terbaru dulu, urut waktu di dalamnya. Tiap
@@ -384,8 +386,8 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Gal
 - Plat: paling banyak 12 gambar ukuran penuh, dipotong ke kendaraannya, yang paling tajam dan besar dulu; dua bacaan sama = selesai. Dari potongan itu dibaca 65% bagian bawahnya, dalam kotak 736 piksel
   tanpa dikecilkan yang saling tumpang seperempat lebar truk, dan semua baris tulisannya, bukan tiga yang tertinggi seperti di gate: tulisan di bak truk lebih besar dari platnya. Yang diterima hanya
   plat dengan minimal 3 angka dan huruf belakang (alamat di bak terbaca seperti plat pendek); plat asli yang lebih pendek tinggal untuk Claude atau orang. Selagi ada lintasan
-  terbuka tidak ada gambar yang dibaca atau dibuka (paling lama 5 menit per lintasan); membuka gambar berjalan per setengah detik, jadi lintasan baru menunggu
-  paling lama itu, atau satu bacaan model yang sedang jalan. Tidak terbaca, atau beda dari plat tag: Claude ditanya sekali, paling
+  terbuka tidak ada gambar yang dibaca atau dibuka (paling lama 5 menit per lintasan): kerjanya dipotong per 0,05 detik (`SLICE_S`), `ffmpeg` dihentikan sementara
+  (SIGSTOP), dan model hanya memakai satu thread. Yang masih bisa jalan di awal lintasan: satu langkah model, atau satu foto yang sedang disimpan. Tidak terbaca, atau beda dari plat tag: Claude ditanya sekali, paling
   banyak 100 kali sehari (`sync_state` `evidence_claude`, hari menurut site.timezone). Plat yang sudah terbaca dua kali hanya kalah dari jawaban Claude yang sama dengan plat tag (atau salah baca darinya). Dua plat dalam satu penampakan = dua kendaraan.
 - Baris yang dicocokkan: `PASSAGE` portal itu di waktu yang sama atau paling jauh 20 detik; plat lain tidak digabung, kecuali di waktu yang sama dan hanya terbaca sekali. Baris dikunci (`for update`), dibaca lagi, dinilai lagi
   dari baris yang tersimpan, `revision` naik. Penilaian ulang boleh mengisi arah dan plat, `visit_id` hanya di baris `YES`, mengubah `NO` jadi `UNKNOWN`, dan `YES` jadi `UNKNOWN` `PLATE_DIFFERS`;
