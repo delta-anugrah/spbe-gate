@@ -47,11 +47,11 @@ async def small_pictures(piece: Path, idle: Idle) -> tuple[Timed, float | None]:
         if (usual := gaps[int(0.9 * len(gaps))]) <= KEY_S:
             return shots, usual
     pictures: Timed = []
-    await _in_slices(_every_second(piece, pictures), idle)
+    await in_slices(_every_second(piece, pictures), idle)
     return pictures, None
 
 
-async def _in_slices(work: Iterator[None], idle: Idle) -> None:
+async def in_slices(work: Iterator[None], idle: Idle) -> None:
     """All of `work` in a thread, SLICE_S at a time, each once the gate is idle."""
     more = True
     while more:
@@ -114,7 +114,7 @@ async def best_shots(
     """The vehicle cut out of the window's pictures, sharpest and largest first. The best of each
     second come before any second's next best: the largest may no longer show the plate."""
     seconds: dict[int, list[tuple[float, Image]]] = {}
-    await _in_slices(_best(pieces, window, box, seconds), idle)
+    await in_slices(_best(pieces, window, box, seconds), idle)
     ranked = [(n, -score, i, img) for i, shots in seconds.items()
               for n, (score, img) in enumerate(shots)]  # fmt: skip
     return [img for *_, img in sorted(ranked, key=lambda r: r[:3])[:most]]

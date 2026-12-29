@@ -26,7 +26,7 @@ import json
 import logging
 import traceback
 import uuid
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -38,12 +38,12 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.clock import Clock, SystemClock
-from spbe_edge.config import LaneConfig, Settings
+from spbe_edge.config import AnprConfig, LaneConfig, Settings
 from spbe_edge.db import repo
 from spbe_edge.db.models import Attempt, EventPhoto, SiteEvent, SyncState
 from spbe_edge.devices.base import Image
 from spbe_edge.event_photos import EventPhotos
-from spbe_edge.event_pictures import Small, Timed, best_shots, small_pictures, webp
+from spbe_edge.event_pictures import Small, Timed, best_shots, in_slices, small_pictures, webp
 from spbe_edge.events import (
     ALIVE,
     CARRIED,
@@ -76,8 +76,10 @@ from spbe_edge.vehicle_finder import (
 from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
 from spbe_edge.vision.anpr.claude import build_claude_reader
 from spbe_edge.vision.anpr.engine import load_anpr
-from spbe_edge.vision.anpr.pipeline import FrameReading, close_up, read_frame
+from spbe_edge.vision.anpr.number_row import number_row
+from spbe_edge.vision.anpr.pipeline import FrameReading, close_up, plate_shaped
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
+from spbe_edge.vision.anpr.ppocr import DET_MAX_SIDE
 
 UNTIL = "evidence_until"  # sync_state: what is done, per camera
 ASKED = "evidence_claude"  # sync_state: the day and how often Claude was asked on it
@@ -100,6 +102,8 @@ BUSY = timedelta(minutes=5)  # an open pass holds the reading up this long at mo
 ROWS = timedelta(days=3)  # how far back rows are still closed
 PICTURES = 12  # of one vehicle
 ENOUGH = 2  # equal reads
+PLATES_FROM = 0.35  # of the vehicle's height: no plate is higher
+MIN_DIGITS = 3  # an address painted on the truck reads as a plate with fewer
 CLAUDE_A_DAY = 100
 log = logging.getLogger(__name__)
 
@@ -177,6 +181,49 @@ def merge(
         if best is None or (named, -apart) > best:
             best, found = (named, -apart), r
     return found
+
+
+def _squares(img: Image) -> Iterator[tuple[int, int, Image]]:
+    """The lower part of the vehicle in squares the text detector takes unshrunk, and where each
+    starts. They overlap by a plate's width, a quarter of the truck's at most."""
+    h, w = img.shape[:2]
+    lap = min(w // 4, DET_MAX_SIDE // 2)
+
+    def starts(a: int, b: int) -> list[int]:
+        return [*range(a, max(b - DET_MAX_SIDE, a), DET_MAX_SIDE - lap), max(b - DET_MAX_SIDE, a)]
+
+    for y in starts(round(h * PLATES_FROM), h):
+        for x in starts(0, w):
+            yield x, y, img[y : y + DET_MAX_SIDE, x : x + DET_MAX_SIDE]
+
+
+def _lines(
+    img: Image,
+    detector: PlateDetector,
+    ocr: PlateOcr,
+    cfg: AnprConfig,
+    found: list[tuple[bool, FrameReading]],
+) -> Iterator[None]:
+    """Every text line that is a plate, into `found`, and whether no edge can have cut it. Unlike
+    the gate's read_frame, which sees a plate from near: on a whole truck the signs are taller."""
+    for x0, y0, square in _squares(img):
+        boxes = detector.detect(square)
+        yield
+        for b in boxes:
+            x, y, w, h = b.bbox
+            crop = square[max(y, 0) : y + h, max(x, 0) : x + w]
+            if b.conf < cfg.detector.conf or not plate_shaped(b) or crop.size == 0:
+                continue
+            row = number_row(crop)
+            for part in (crop,) if row is None else (row, crop):
+                text, conf = ocr.read(part)
+                yield
+                plate = normalize(text) if conf >= cfg.min_text_conf else None
+                if plate and len(plate.number) >= MIN_DIGITS and plate.suffix:
+                    box = PlateBox((x + x0, y + y0, w, h), b.conf)
+                    whole = x > 0 and y > 0 and x + w < square.shape[1] and y + h < square.shape[0]
+                    found.append((whole, FrameReading(plate, conf, text, box)))
+                    break
 
 
 def plates_in(readings: Sequence[Reading]) -> list[Car]:
@@ -594,7 +641,6 @@ class EvidenceWorker:
             shots = await best_shots(near, window, box, most, self._gate_idle)
             for img in shots:
                 best = img if best is None else best
-                await self._gate_idle()
                 if (read := await self._read_picture(img)) is None:
                     continue
                 readings.append((n, read, img))
@@ -604,11 +650,18 @@ class EvidenceWorker:
         return plates_in(readings) or ([] if best is None else [Car(None, best)])
 
     async def _read_picture(self, img: Image) -> FrameReading | None:
-        try:
-            return await asyncio.to_thread(read_frame, img, self.detector, self.ocr, self.cfg.anpr)
-        except Exception as e:  # a picture without a plate; the type only
-            log.warning("evidence: a picture not read: %s", type(e).__name__)
-            return None
+        """Its surest plate, one no edge cut before others."""
+        found: list[tuple[bool, FrameReading]] = []
+
+        def work() -> Iterator[None]:
+            try:
+                yield from _lines(img, self.detector, self.ocr, self.cfg.anpr, found)
+            except Exception as e:  # a picture without a plate; the type only
+                log.warning("evidence: a picture not read: %s", type(e).__name__)
+
+        await in_slices(work(), self._gate_idle)
+        best = max(found, key=lambda f: (f[0], f[1].conf), default=None)
+        return best[1] if best else None
 
     async def _gate_idle(self) -> None:
         """Neither reading nor decoding while a pass is open: the gate needs the processor. BUSY at

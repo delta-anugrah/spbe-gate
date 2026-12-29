@@ -381,7 +381,9 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Gal
   sambungan baru membaca ulang 10 menit sebelumnya supaya jalan kosongnya dikenal, tanpa mencatat kendaraannya lagi. `sync_state` `evidence_until` menyimpan
   rentang yang selesai per kamera dan jam baris pertama perekam (rekaman sebelum itu tidak dibaca), satu transaksi dengan baris kendaraannya: restart
   mengulang berkas, tidak menggandakan baris atau foto.
-- Plat: paling banyak 12 gambar ukuran penuh, dipotong ke kendaraannya, yang paling tajam dan besar dulu; dua bacaan sama = selesai. Selagi ada lintasan
+- Plat: paling banyak 12 gambar ukuran penuh, dipotong ke kendaraannya, yang paling tajam dan besar dulu; dua bacaan sama = selesai. Dari potongan itu dibaca 65% bagian bawahnya, dalam kotak 736 piksel
+  tanpa dikecilkan yang saling tumpang seperempat lebar truk, dan semua baris tulisannya, bukan tiga yang tertinggi seperti di gate: tulisan di bak truk lebih besar dari platnya. Yang diterima hanya
+  plat dengan minimal 3 angka dan huruf belakang (alamat di bak terbaca seperti plat pendek); plat asli yang lebih pendek tinggal untuk Claude atau orang. Selagi ada lintasan
   terbuka tidak ada gambar yang dibaca atau dibuka (paling lama 5 menit per lintasan); membuka gambar berjalan per setengah detik, jadi lintasan baru menunggu
   paling lama itu, atau satu bacaan model yang sedang jalan. Tidak terbaca, atau beda dari plat tag: Claude ditanya sekali, paling
   banyak 100 kali sehari (`sync_state` `evidence_claude`, hari menurut site.timezone). Plat yang sudah terbaca dua kali hanya kalah dari jawaban Claude yang sama dengan plat tag (atau salah baca darinya). Dua plat dalam satu penampakan = dua kendaraan.

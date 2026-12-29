@@ -1114,7 +1114,7 @@ async def test_no_plate_reaches_the_log(site: Site, caplog: pytest.LogCaptureFix
 
 # --- what a weak read may change ---------------------------------------------------------------
 
-NEAR_B, CUT_B = "D 8223 AC", "D 8222"  # one digit wrong; cut short
+NEAR_B, CUT_B = "D 8223 AC", "D 8222 A"  # one digit wrong; cut short
 
 
 @pytest.mark.parametrize("read", [NEAR_B, CUT_B])
@@ -1495,3 +1495,57 @@ async def test_no_picture_is_decoded_while_a_pass_is_open(
     assert len(looked) == 3
     ended.set()
     assert len(await task) == 12 and len(looked) > 20
+
+
+# --- the plate on the vehicle's picture ---------------------------------------------------------
+
+
+class Painted:
+    """The text models on a drawn truck: each line a rectangle of its own grey. As PP-OCR, the
+    detector sees a picture shrunk to 736 px, and no line lower than 8 px in it."""
+
+    def __init__(self, *lines: tuple[str, tuple[int, int, int, int]], width: int = 1320) -> None:
+        self.texts = [text for text, _ in lines]
+        self.img = np.zeros((1000, width, 3), np.uint8)
+        for n, (_, (x, y, w, h)) in enumerate(lines, 1):
+            self.img[y : y + h, x : x + w] = n * 10
+
+    def detect(self, img: Image) -> list[PlateBox]:
+        shrunk = min(1.0, 736 / max(img.shape[:2]))
+        found = [cv2.boundingRect((img[:, :, 0] == n * 10).astype(np.uint8))
+                 for n in range(1, len(self.texts) + 1)]  # fmt: skip
+        return [PlateBox((x, y, w, h), 0.9) for x, y, w, h in found if h * shrunk >= 8]
+
+    def read(self, crop: Image) -> tuple[str, float]:
+        text = self.texts[int(crop.max()) // 10 - 1]
+        return text, 0.9
+
+    async def plate(self, site: Site) -> FrameReading | None:
+        site.worker.detector = site.worker.ocr = self
+        return await site.worker._read_picture(self.img)
+
+
+SIGNS = [(text, (100, 400 + 70 * n, 500, 60 - n)) for n, text in enumerate(
+    ["ELPIJI", "PT CONTOH", "AGEN RESMI", "HATI HATI", "JAGA JARAK"]
+)]  # fmt: skip
+
+
+async def test_a_plate_lower_than_five_signs_is_read(site: Site) -> None:
+    read = await Painted(*SIGNS, (A, (700, 800, 150, 36))).plate(site)
+    assert read is not None and read.plate.display == A
+    assert read.box.bbox == (700, 800, 150, 36)  # in the whole picture, for Claude's close-up
+
+
+@pytest.mark.parametrize("x", [0, 380, 560, 730, 1170])  # the edges of the squares among them
+async def test_a_plate_too_small_once_shrunk_is_read_whole(site: Site, x: int) -> None:
+    read = await Painted((A, (x, 700, 150, 13))).plate(site)
+    assert read is not None and read.box.bbox == (x, 700, 150, 13)
+
+
+@pytest.mark.parametrize("text", ["D 12 AB", "B 1234", "JL RAYA 45", "KM 7", "D 45"])
+async def test_an_address_is_no_plate(site: Site, text: str) -> None:
+    assert await Painted((text, (300, 700, 300, 50))).plate(site) is None
+
+
+async def test_text_high_on_the_truck_is_not_looked_at(site: Site) -> None:
+    assert await Painted((B, (300, 200, 300, 50))).plate(site) is None
