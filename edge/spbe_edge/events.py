@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from itertools import islice
 from typing import Any
 
 from pydantic import BaseModel
@@ -82,6 +83,7 @@ ALIVE_EVERY = timedelta(seconds=60)
 DB_S = 30  # a database that hangs: the round is given up, the bus is drained meanwhile
 MAX_KEPT = 5000  # events in memory while the database is away
 BATCH = 500
+JUDGED = 100  # vehicles a round
 LOOKBACK = timedelta(minutes=10)  # a row can be committed after one with a later id
 KEEP = timedelta(days=90)
 GAP = timedelta(minutes=2)
@@ -280,13 +282,14 @@ class EventRecorder:
         self._fresh()
 
     def _fresh(self) -> None:
-        """Nothing known yet: the start of the edge, or the switch turned on again."""
+        """Nothing known: the start of the edge, or the switch turned off."""
         self._kept: dict[str, SiteEvent] = {}  # to store, by source, oldest first
         self._epcs: dict[str, str] = {}  # a kept TAG's full EPC, for its plate; never stored
         self._dropped: tuple[datetime, datetime, int] | None = None
         self._tags: dict[str, _Tag] = {}
         self._loops: dict[Loop, _LoopView] = {}
         self._gone: deque[_Gone] = deque()
+        self._judging = False  # a round's results are paired with the first of _gone
         self._reads: deque[_Read] = deque(maxlen=MAX_KEPT)
         self._plates: deque[_Read] = deque(maxlen=100)
         self._moves: deque[_Move] = deque(maxlen=300)
@@ -321,7 +324,6 @@ class EventRecorder:
 
     async def _record(self) -> None:
         """Listen and store until the switch goes off."""
-        self._fresh()
         with ExitStack() as subs:
             listening = [
                 asyncio.create_task(
@@ -337,6 +339,7 @@ class EventRecorder:
                 for task in listening:
                     task.cancel()
                 await asyncio.gather(*listening, return_exceptions=True)
+                self._fresh()  # no EPC stays in memory
 
     async def _listen(self, lane: str, events: Subscription[Any]) -> None:
         """Take each event at once, whatever the database does: the bus never piles up for us."""
@@ -394,8 +397,13 @@ class EventRecorder:
 
     def _make_room(self) -> None:
         """The oldest goes, counted: the newest are the ones still to be judged."""
-        if self._kept and len(self._kept) + len(self._tags) + len(self._gone) >= MAX_KEPT:
+        if len(self._kept) + len(self._tags) + len(self._gone) < MAX_KEPT:
+            return
+        if self._kept:
             self._drop(next(iter(self._kept)))
+        elif self._gone and not self._judging:
+            gone = self._gone.popleft()
+            self._lost(gone.seen.start, gone.end)
 
     def _drop(self, source: str) -> None:
         self._epcs.pop(source, None)
@@ -496,7 +504,8 @@ class EventRecorder:
             if view.now and snap and snap.state not in ("IDLE", "OPENING", "PASSING"):
                 view.now.turned = True  # as the lane was before it heard of this clear
         if was == bool(view.on):
-            view.doubt = view.doubt and was
+            # switched on mid-run, a first "clear" may be a truck leaving: the doubt stays
+            view.doubt = view.doubt and (was or self._was_off)
             return
         there = view.now
         if view.on:
@@ -534,7 +543,7 @@ class EventRecorder:
 
     async def _round(self) -> bool:
         """Store what there is; False once the switch is off."""
-        now, on = self.clock.now(), True
+        now, on, self._judging = self.clock.now(), True, False
         for epc, tag in list(self._tags.items()):
             if now - tag.last > TAG_GONE:
                 self._tag_gone(epc, tag)
@@ -557,6 +566,7 @@ class EventRecorder:
             judged: list[SiteEvent | None] = []
             last_tag = dict(self._last_tag)
             if on and whole and not refused:  # a lost row is told first: it may be a raise
+                self._judging = True
                 judged = await self._judge(s, now, last_tag)
             alive = whole and (
                 not on or self._alive_at is None or now - self._alive_at >= ALIVE_EVERY
@@ -577,6 +587,7 @@ class EventRecorder:
                 self._lost(gone.seen.start, gone.end)
             else:
                 self._tell(row)
+        self._judging = False
         return on or not whole or self._dropped is not None  # off: all of it is written first
 
     async def _save(self, s: AsyncSession, batch: list[tuple[str, SiteEvent]]) -> list[str]:
@@ -800,7 +811,7 @@ class EventRecorder:
         """The vehicles gone for JUDGE_AFTER, oldest first, once all before them is stored. None,
         and nothing after it: the database refused this one, so it is told as lost first."""
         ready: list[_Gone] = []
-        for g in self._gone:
+        for g in islice(self._gone, JUDGED):
             waits = any(p.row.at <= g.end for p in self._presses)
             if now - g.end < JUDGE_AFTER or waits:
                 break

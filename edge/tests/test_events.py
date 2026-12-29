@@ -638,7 +638,7 @@ async def test_a_refused_passage_does_not_stop_the_next_vehicle(
     assert len(await gate.rows("LOOP")) == 2 and len(await gate.rows("PLATE")) == 1
     dropped = await gate.one("SYSTEM")
     assert (dropped.at, dropped.until) == (START, START + timedelta(seconds=5))
-    assert dropped.data["count"] == 1 and [r.at for r in gate.passed] != [START]
+    assert dropped.data["count"] == 1 and START not in [r.at for r in gate.passed]
 
 
 async def test_a_move_that_found_no_room_counts_as_lost(gate: Gate) -> None:
@@ -670,6 +670,66 @@ async def test_switched_off_with_much_in_memory_all_of_it_is_written(
     await gate.wait(4)
     assert len(await gate.rows("PLATE")) == 5
     assert sum(map(len, gate.bus._subs.values())) == 0
+
+
+async def test_vehicles_waiting_for_the_database_are_bounded_too(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(events, "MAX_KEPT", 3)
+    await gate.known()
+    gate.database.down = True
+    for _ in range(8):
+        await gate.drive()
+        await gate.wait(4)
+    waiting = len(gate.recorder._gone)
+    gate.database.down = False
+    await gate.wait(12)
+    assert waiting <= 3
+    assert {v[0] for v in await gate.verdicts()} == {"UNKNOWN"}
+    lost = (await gate.one("SYSTEM")).data["count"]
+    assert lost + len(await gate.rows("PASSAGE")) + len(await gate.rows("LOOP")) == 16
+
+
+async def test_no_vehicle_is_dropped_while_a_round_judges(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    passage = EventRecorder._passage
+
+    async def crowded(rec: EventRecorder, *a: Any) -> m.SiteEvent:
+        monkeypatch.setattr(events, "MAX_KEPT", 0)
+        rec._make_room()
+        monkeypatch.setattr(events, "MAX_KEPT", 5000)
+        return await passage(rec, *a)
+
+    monkeypatch.setattr(EventRecorder, "_passage", crowded)
+    await gate.known()
+    await gate.drive()
+    await gate.wait(12)
+    assert len(await gate.rows("PASSAGE")) == 1 and await gate.rows("SYSTEM") == []
+
+
+async def test_a_round_judges_so_many_vehicles_and_no_more(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(events, "JUDGED", 2, raising=False)
+    await gate.known()
+    gate.database.down = True
+    for _ in range(5):
+        await gate.drive()
+        await gate.wait(12)
+    gate.database.down = False
+    seen = []
+    for _ in range(3):
+        await gate.wait(1)
+        seen.append(len(await gate.rows("PASSAGE")))
+    assert seen == [2, 4, 5]
+
+
+async def test_switched_off_no_tag_stays_in_memory(gate: Gate) -> None:
+    await gate.tag(UNKNOWN_EPC)
+    await gate.switch(False)
+    await gate.wait(12)
+    assert UNKNOWN_EPC not in repr(vars(gate.recorder))
 
 
 async def test_two_starts_over_the_same_rows_double_nothing(gate: Gate) -> None:
@@ -873,6 +933,20 @@ async def test_an_empty_gate_at_the_start_is_no_vehicle_and_the_next_is_sure(db:
     await g.wait(12)
     await g.stop()
     assert await g.verdicts() == [("NO", "NOT_APP", None)]
+
+
+async def test_switched_on_under_a_truck_the_next_one_is_unsure(db: Sessions) -> None:
+    """Its "clear" may be a board's first reading: it tells no vehicle and ends no doubt."""
+    g = Gate(db)
+    await g.start("occupied")
+    await g.switch(True)
+    await g.wait(25)
+    await g.loop("clear")
+    await g.wait(5)
+    await g.drive()
+    await g.wait(12)
+    await g.stop()
+    assert await g.verdicts() == [("UNKNOWN", "UNKNOWN", "EDGE_GAP")]
 
 
 async def test_an_unreachable_board_makes_the_next_change_unsure_only(gate: Gate) -> None:
