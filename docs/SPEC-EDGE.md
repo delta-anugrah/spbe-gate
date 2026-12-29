@@ -222,7 +222,7 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
   masuk selesai lewat." (di lajur IN: jalur keluar).
 - Truk keluar yang tidak tercatat masuk (Abel 2026-12-26): tanpa kunjungan terbuka datanya bilang IN, jadi lajur IN
   mengambilnya. Snapshot lajur IN membawa `to_exit` selama kendaraannya dikenal dan palang belum dibuka: `likely` bila
-  antena OUT membaca tag itu paling lama 30 s (`OUT_FIRST`) sebelum lajur IN mengambilnya, saat semua lajur gate kosong
+  antena OUT membaca truk itu (tag mana pun, satu truk punya dua) paling lama 30 s (`OUT_FIRST`) sebelum lajur IN mengambilnya, saat semua lajur gate kosong
   (juga di mode Manual), selain itu `possible`; `null` bila gate tidak punya lajur OUT. Tablet bertanya "masuk atau
   keluar?" hanya saat `likely`; tombol "Kendaraan ini keluar" ada di keduanya. Pertanyaan itu tidak menahan lintasan.
   `POST /lanes/{lane}/to-exit` (header `x-staff-id`) mengakhiri lintasan IN (ABANDONED, alasan `WRONG_WAY`, langkah

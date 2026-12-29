@@ -10,7 +10,7 @@ from test_api_lanes import CFG
 from test_gate_portal import OUTSIDE, UNKNOWN, gate
 
 from spbe_edge.clock import FakeClock
-from spbe_edge.db.models import Attempt, GateEvent, Visit
+from spbe_edge.db.models import Attempt, GateEvent, RfidTag, Visit
 from spbe_edge.orchestrator.controller import OUT_FIRST, LaneController, Refused
 from spbe_edge.orchestrator.lane_in import State
 
@@ -38,6 +38,23 @@ async def test_the_out_antenna_first_makes_the_tablet_ask(
     await clock.advance(OUT_FIRST.total_seconds())  # still asked later in the pass
 
     assert lane_in.snapshot().to_exit == "likely" and lane_out.snapshot().to_exit is None
+
+
+async def test_the_trucks_other_tag_at_the_out_antenna_makes_the_tablet_ask_too(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    """A truck has a tag on each side: the two antennas may each read another one of them."""
+    other = "E28011606000020412345678"
+    async with db.begin() as s:
+        first = await s.scalar(select(RfidTag).where(RfidTag.epc == OUTSIDE))
+        assert first is not None
+        s.add(RfidTag(epc=other, vehicle_id=first.vehicle_id))
+    lane_in, lane_out, clock = gate(db)
+    await lane_out.rfid(other)
+    await clock.advance(5)
+    await known(lane_in, clock)
+
+    assert lane_in.snapshot().to_exit == "likely"
 
 
 @pytest.mark.parametrize("out_read", ["never", "long ago", "another tag", "during the pass"])
