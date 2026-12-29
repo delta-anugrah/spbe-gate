@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-29 · edge, web · Connection notice, raise retry, in or out (branch feat/connection-notice)
+
+**1. Result**
+
+- The tablet says when its WiFi to the PC is weak (answer over 3 s) or cut off (10 s), and when the barrier's relay is; the sign-in gives up after 20 s instead of spinning.
+- A raise that fails is tried again every second, no new try after 10 s; a lowering never, and nothing is raised later by itself. The lane shows "Palang tidak merespons".
+- "Masuk atau keluar?" also appears when the exit antenna read the truck's other tag first.
+- Docs: SPEC-EDGE, FLOW-GATE, STATUS, DEVELOPMENT, TODO, two skills.
+
+**2. Tests**
+
+| Check                                 | Result                                                                                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| edge `pytest`, four shards            | pass: 1213                                                                                                                             |
+| `make test-web-db`                    | pass: 184                                                                                                                              |
+| `make test`                           | 678 pass, 1 fail on this Mac: `packages/core/src/http/ssrf.test.ts` "rebinds to loopback", also without this branch; green in dev's CI |
+| `playwright test`, desktop and mobile | pass: 102                                                                                                                              |
+
+**3. Needed from you**
+
+- [ ] After the next release: T-117 on pc-spbe-01 and the gate tablet.
+
+**4. Next**
+
+- The gate's WiFi itself: an outdoor 2.4 GHz access point.
+
 ## 2026-12-28 · web · Pasang Tag says which vehicle has a tag (branch feat/tag-picker)
 
 **1. Result**

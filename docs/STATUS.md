@@ -9,6 +9,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Data (Daftar Baru hanya selama `tablet_register` nyala, Kendaraan, AMT, Perusahaan), Lainnya (Petugas, Panduan untuk yang memegang gate; untuk Developer juga
   Skid tank, Truk agen dan Plat, bawaan Nonaktif) dan 5 menu Developer: Perangkat (tab Reader RFID, Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Riwayat Putus), Setelan Gate (tab Gate dan Halaman), Uji Gate, Peran & Akses, Aktivasi PC; Akun lewat nama petugas; plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Pemberitahuan koneksi dan palang dicoba ulang (2026-12-29; belum dipasang di PC, belum dicoba di tablet asli):** di semua halaman
+  dan halaman Masuk, satu baris di bawah layar: "Sinyal ke PC lemah" (jawaban lebih dari 3 detik) atau "Tablet terputus dari PC"
+  (10 detik tanpa jawaban, atau dua kali gagal). Di halaman Gate juga "Alat palang terputus dari PC" selama relay tidak menjawab, dan label
+  lajur "Palang tidak merespons". Masuk menyerah setelah 20 detik. Perintah naik yang gagal diulang sampai 10 detik ([SPEC-EDGE](SPEC-EDGE.md) §3.4).
 - **Nama perusahaan di pesan AMT (2026-12-28; belum dilihat di tablet asli):** rekam wajah, hapus wajah, izin dan hapus AMT menyebut
   nama dan perusahaannya, supaya dua AMT bernama sama tidak tertukar; saat merekam dari daftar AMT, baris namanya tetap terlihat.
 - **Ikon di tiap tombol (2026-12-25; belum dilihat di tablet asli):** semua tombol berlabel punya ikon garis di sebelah teksnya

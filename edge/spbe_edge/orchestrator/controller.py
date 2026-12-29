@@ -191,8 +191,8 @@ class LaneController:
         self._switches_at: datetime | None = None  # when Setelan Gate's switches were last read
         self._typed: dict[str, str | None] | None = None  # the number being checked, and by whom
         self._inside: tuple[LaneInside, datetime] | None = None  # and when its tag was last read
-        self._idle_reads: dict[str, datetime] = {}  # tags read with the whole gate idle
-        self._out_first: str | None = None  # lane IN: this pass's tag, if lane OUT read it first
+        self._idle_reads: dict[uuid.UUID, datetime] = {}  # trucks read with the whole gate idle
+        self._out_first: uuid.UUID | None = None  # lane IN: the truck, if lane OUT read it first
         self._busy_at: datetime | None = None  # last tag dropped as the portal's other lane is busy
         self._unknown_tag: tuple[str, datetime] | None = None  # the last unregistered tag, idle
         self._tag_at: datetime | None = None  # when a tag of this pass's truck was last read
@@ -269,6 +269,7 @@ class LaneController:
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if m.state is State.PASSING:
+                self._send(BARRIER_CMD, BarrierCmd(action="stop", reason="RESET"))
                 self._rest(m, now)
             return m.leave(now, "RESET")
 
@@ -288,7 +289,7 @@ class LaneController:
         through it: the truck that just went in is still in view of the OUT antenna. A tag of no
         registered vehicle starts nothing: the tablet only shows it was read. A MANUAL
         lane takes one only in its "Mulai scan" window."""
-        self._note_idle_read(epc)
+        await self._note_idle_read(epc)
         if await self._waits_for_scan():
             self._dropped("manual", epc, "tag %s on a manual lane, no scan: not counted", epc)
             return
@@ -329,16 +330,22 @@ class LaneController:
         here = not wrong_side
         await self.act(lambda m, now: m.rfid(now, epc, vehicle, strength, here), self._no_new_pass)
 
-    def _note_idle_read(self, epc: str) -> None:
-        """Which antenna saw the truck first: a hint of its direction when no visit tells it."""
+    async def _note_idle_read(self, epc: str) -> None:
+        """Which antenna saw the truck first, by any of its tags (it has one on each side): a hint
+        of its direction when no visit tells it."""
         if any(o.machine.state is not State.IDLE for o in (self, *self.portal)):
             return
+        async with self.sessions() as s:
+            truck = await repo.vehicle_by_epc(s, epc, blocked=True)
         now = self.clock.now()
         self._idle_reads = {k: t for k, t in self._idle_reads.items() if now - t <= OUT_FIRST}
-        self._idle_reads[epc] = now
+        if truck is not None:
+            self._idle_reads[truck.id] = now
         if self.lane.direction == "IN":
-            at = [o._idle_reads.get(epc) for o in self.portal if o.lane.direction == "OUT"]
-            self._out_first = epc if any(t and now - t <= OUT_FIRST for t in at) else None
+            outs = [o for o in self.portal if o.lane.direction == "OUT"]
+            at = [o._idle_reads.get(truck.id) for o in outs] if truck is not None else []
+            first = any(t and now - t <= OUT_FIRST for t in at)
+            self._out_first = truck.id if truck is not None and first else None
 
     def _to_exit(self) -> Literal["possible", "likely"] | None:
         m = self.machine
@@ -349,7 +356,7 @@ class LaneController:
             or not any(o.lane.direction == "OUT" for o in self.portal)
         ):
             return None
-        return "likely" if self._out_first and self._out_first == m.rfid_epc else "possible"
+        return "likely" if self._out_first == m.vehicle.id else "possible"
 
     async def to_exit(self, staff_id: uuid.UUID) -> "LaneController":
         """Lane IN took a truck that is leaving (no open visit: it came in unrecorded). The gate

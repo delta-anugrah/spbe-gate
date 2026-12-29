@@ -137,7 +137,7 @@ for (const mission of ["tour", "in", "out", "held", "register"] as const) {
     await allPages(page);
     gate.asked.length = 0;
     await play(page, mission);
-    const allowed = /^GET \/api\/v1\/(lanes(\/[\w-]+)?|auth\/me)$/;
+    const allowed = /^GET \/api\/v1\/(lanes(\/[\w-]+)?|auth\/me|ping)$/; // ping: the WiFi's own check
     expect(gate.asked.filter((r) => !allowed.test(r))).toEqual([]);
 
     await card(page).getByRole("button", { name: L.toList }).click();

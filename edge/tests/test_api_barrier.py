@@ -1,8 +1,9 @@
 """The Perangkat page's tab Palang (api/barrier.py): each lane's relay, and a manual pulse."""
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +25,14 @@ CFG = load_config(Path(__file__).parents[1] / "config.example.yaml")
 STAFF = uuid.uuid4()
 H = {"x-staff-id": str(STAFF)}  # the web proxy sets it on every Palang Darurat press
 T0 = datetime(2026, 12, 22, 3, 0, tzinfo=UTC)
+
+
+class QuickClock(FakeClock):
+    """A sleep takes no real time: the gaps between a failing raise's tries."""
+
+    async def sleep(self, seconds: float) -> None:
+        self._now += timedelta(seconds=seconds)
+        await asyncio.sleep(0)
 
 
 class Relay:
@@ -55,7 +64,7 @@ def services(
 ) -> SimpleNamespace:
     """As start_lanes leaves them: a LaneIo per lane on a module, linked by portal; the lane
     controllers stubbed (no pass in hand). watch=False: relay boards, no loop input."""
-    clock, bus = FakeClock(T0), Bus()
+    clock, bus = QuickClock(T0), Bus()
     lane_io = {
         ln.id: LaneIo(ln, io[ln.io.module], cfg.timeouts.barrier_pulse_ms, bus, clock, watch)
         for ln in cfg.lanes

@@ -150,7 +150,7 @@ export type Lane = LaneVoice & {
   hold: string | null;
   can_allow: boolean;
   flags: string[];
-  barrier: "open" | "closed"; // simulated until the IO driver
+  barrier: "open" | "closed" | "fault"; // fault: its relay did not answer the last command
   visit_id: string | null; // lane OUT: the visit found for the vehicle
   loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
 } & LaneSop & // the optional checks this pass runs (a step left out is not shown) and the SOP checklist
@@ -203,12 +203,17 @@ export type PlateCapture = {
 };
 
 // a lane action with no body: the lane as it stands after it
+const LOGIN_TIMEOUT_MS = 20_000; // the browser alone waits minutes on a dead WiFi; a weak one took up to 6.6 s to answer
 const laneUrl = (id: string, action: string) => `/lanes/${encodeURIComponent(id)}/${action}`;
 const lanePost = (id: string, action: string) =>
   call<Lane>(laneUrl(id, action), { method: "POST" });
 
 export const edge = {
-  login: (code: string, pin: string) => call<Staff>(LOGIN, send("POST", { code, pin })),
+  login: (code: string, pin: string) =>
+    call<Staff>(LOGIN, {
+      ...send("POST", { code, pin }),
+      signal: AbortSignal.timeout(LOGIN_TIMEOUT_MS),
+    }),
   logout: () => call<void>("/auth/logout", { method: "POST" }),
   me: () => call<Me>("/auth/me"),
   changeOwnPin: (current: string, pin: string) =>

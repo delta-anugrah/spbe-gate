@@ -8,8 +8,14 @@ import {
 } from "../lib/features";
 import { type Actions, DEVELOPER, type Grants } from "./permissions";
 
-// Open without signing in: the login, its icons, the app manifest (installed before sign-in), the voice clips (no page of a role: guarded, each clip was redirected to the whole gate page) and the framework's files.
-const PUBLIC_PATHS = new Set(["/login", "/api/auth/login", "/icon.svg", "/manifest.webmanifest"]);
+// Open without signing in: the login, the ping that times the WiFi (it says nothing), its icons, the app manifest (installed before sign-in), the voice clips (no page of a role: guarded, each clip was redirected to the whole gate page) and the framework's files.
+const PUBLIC_PATHS = new Set([
+  "/login",
+  "/api/auth/login",
+  "/api/ping",
+  "/icon.svg",
+  "/manifest.webmanifest",
+]);
 const PUBLIC_PREFIXES = ["/_next/", "/__nextjs", "/test-only/", "/icons/", "/suara/"]; // test-only answers 404 outside APP_ENV=test
 const HOME = "/";
 /** Where the app opens and a sign-in lands (no page of its own): the gate, see startPage. */

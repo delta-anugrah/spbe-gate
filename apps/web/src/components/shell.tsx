@@ -11,11 +11,12 @@ import {
 } from "react";
 
 import type { Me } from "@/lib/api";
-import type { Health } from "@/lib/health";
+import { type Health, relayDown } from "@/lib/health";
 import { FOLDED, SIDEBAR_COOKIE, UNFOLDED } from "@/lib/sidebar";
 import { useMe } from "@/lib/use-switches";
 import { useReloadOnNewVersion } from "@/lib/version-reload";
 
+import { ConnectionNotice } from "./connection-notice";
 import { PageNav } from "./page-nav";
 import { PertaPasMark } from "./perta-pas-mark";
 import { PullData } from "./pull-data";
@@ -24,6 +25,7 @@ import { ToTop } from "./to-top";
 import { type View, VIEWS } from "./views";
 
 type ShellView = View | "account"; // opened by its own link, not from the groups
+const GATE_VIEWS: ReadonlySet<ShellView> = new Set<ShellView>(["gate", "gateLive"]); // where barriers are worked
 
 const FOLD_COOKIE_AGE_S = 31_536_000; // a year
 const FOLD_EVENT = "sidebar-fold";
@@ -268,6 +270,7 @@ export function Shell({ view, title, subtitle, actions, children }: ShellProps) 
           {health?.pemeliharaan && <MaintenanceNotice />}
           {children}
         </main>
+        <ConnectionNotice barrier={GATE_VIEWS.has(view) && relayDown(health)} />
         <ToTop />
       </div>
     </div>

@@ -222,6 +222,31 @@ async def test_reset_ends_a_pass_started_by_mistake(gate: Gate) -> None:
     assert logbook[-1] == ("IDLE", "RESET")
 
 
+async def test_reset_after_the_barrier_was_told_to_open_stops_its_raise(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A raise still being retried must not lift the barrier once the pass was ended by hand."""
+    sent: list[tuple[str, str]] = []
+    real = controller.LaneController._send
+
+    def spy(self: controller.LaneController, topic: Any, payload: Any) -> None:
+        if isinstance(payload, BarrierCmd):
+            sent.append((payload.action, payload.reason))
+        real(self, topic, payload)
+
+    monkeypatch.setattr(controller.LaneController, "_send", spy)
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": TRUCK_TAG})
+    await gate.post("plate", {"plate": "D 8123 ABC"})
+    await gate.paper(TRUCK_TAG)
+    await gate.until("CHECKLIST")
+    await gate.post("checklist", {"apd_ok": True, "qty_ok": True, "notes": NOTE})
+    await gate.post("reset")
+    await gate.post("reset")  # idle: nothing to stop
+
+    assert [a for a, _ in sent] == ["open", "stop"]
+
+
 async def test_an_agent_truck_with_no_enrolled_driver_goes_on_flagged_in_warn_mode(
     gate: Gate,
 ) -> None:

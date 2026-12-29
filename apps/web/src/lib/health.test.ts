@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ago, cloudLight as cloud, type Health, lights } from "./health";
+import { ago, cloudLight as cloud, type Health, lights, relayDown } from "./health";
 
 const health = (h: Partial<Health>): Health => ({ db: true, cameras: {}, ...h });
 const empty = { pending: 0, oldest_age_s: null };
@@ -112,4 +112,12 @@ describe("the lights' last-up times", () => {
     expect(down?.last).toBeUndefined();
     expect(down?.times?.every(([, at]) => at === null)).toBe(true);
   });
+});
+
+it("tells a barrier relay that does not answer, and nothing without one", () => {
+  const base = { db: true, cameras: {} };
+  expect(relayDown({ ...base, io: { "relay-wifi": false } })).toBe(true);
+  expect(relayDown({ ...base, io: { "relay-wifi": true } })).toBe(false);
+  expect(relayDown(base)).toBe(false);
+  expect(relayDown(null)).toBe(false);
 });
