@@ -33,19 +33,21 @@ Newest first. Every entry follows this format:
 
 **1. Result**
 
-- The worker of 2026-12-29 (plate and photo of each passing from the recording) no longer slows a pass's plate reads: it stops within 0.05 s when a pass opens, `ffmpeg` too, and its models use one thread. Before, the first read of a pass took 72 % longer.
+- The worker of 2026-12-29 (plate and photo of each passing from the recording) no longer slows a pass's plate reads: it looks at the gate every 0.05 s and starts nothing new once a pass is open, `ffmpeg` stands still, and its models use one thread. What it has begun still runs on: one model step (130 to 260 ms) or one try at a photo's WebP (a whole WebP took 0.7 to 2 s). Before, the first read of a pass took 72 % longer.
 - 2 CPU container, worker always busy between passes, the site's own recordings (2560x1440, key frame each second), Mac in low power mode: a pass's reads 126.3 to 127.2 ms median (+0.7 %), 132.5 to 136.3 ms mean (+2.9 %). The first read alone: +8.0 % median, +12.3 % mean, so its mean is still over the 10 % limit.
-- 11 trucks in 17 minutes were done 19 minutes after the first one, on the same 2 CPUs. The N4500 is slower and not measured.
+- A rush of 11 trucks in 17 minutes of footage, on the same 2 CPUs: ten rows were written 19 minutes after the first file began. The eleventh truck was still in view when the footage ended. The N4500 is slower and not measured.
 - 25 full-size recordings of 2026-12-28 (daylight): nine of nine passings with the right way and a photo of the truck, 8 of 9 plates exact, the ninth W read as H.
 - A camera without a recording yet no longer stops the worker, and a camera passing without a plate that names the pass is `UNKNOWN`, not `YES`.
-- The gate does the same with the worker working, failing, or holding its row locks: `edge/tests/test_evidence_gate_unchanged.py`, 29 scenarios.
-- Docs: SPEC-EDGE 3.8, STATUS, DEVELOPMENT, TODO T-118 to T-120.
+- One pass gives at most one `YES`, also when the camera misreads its plate while another pass is free.
+- A photo without a plate is taken while the vehicle was there. Two trucks whose recording ended (12:50, 15:03) had a photo of the road before they came, one with two people in it.
+- The gate does the same with the worker working, failing, or holding its row locks: `edge/tests/test_evidence_gate_unchanged.py`, 29 scenarios, the worker in the way before every step.
+- Docs: SPEC-EDGE 3.8, STATUS, DEVELOPMENT, TODO T-118 and T-119.
 
 **2. Tests**
 
 | Check                                   | Result                                          |
 | --------------------------------------- | ----------------------------------------------- |
-| edge `pytest`                           | pass: 1663; the 7 tests on real clips run apart |
+| edge `pytest`                           | pass: 1673; the 7 tests on real clips run apart |
 | `ruff check`, `mypy`                    | pass                                            |
 | night, rain, the N4500, the real camera | not tested: needs pc-spbe-01                    |
 

@@ -376,7 +376,7 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Gal
   paling lama 10 menit sesudah berkasnya selesai. Sesudah itu kamera menulis barisnya sendiri; perekam tidak menganggap baris kamera yang waktunya sama sebagai kendaraan sebelumnya.
 - Berkas yang membuat galat dicoba sekali lagi, lalu dilewati: nama berkas dan jenis galatnya di log, hitungannya di `evidence_until` `failed`, jadi restart tidak mengulangnya.
   Kendaraan lain di berkas itu yang belum tersimpan ikut hilang. Database yang tidak menjawab tidak dihitung: dicoba lagi terus. Berkas berjam depan (jam PC pernah salah) diabaikan.
-- Pencarian memakai key frame saja (`ffmpeg -skip_frame nokey`, sekitar 0,1 detik CPU per menit 1080p di Mac; kamera UJB menulis key frame tiap 1,0 detik); kalau
+- Pencarian memakai key frame saja (`ffmpeg -skip_frame nokey`, sekitar 0,1 detik CPU per menit 1080p di Mac; rekaman UJB 1440p dengan key frame tiap 1,0 detik: 2,6 detik CPU per menit, 4,7 sampai 5,1 detik di mode hemat daya); kalau
   jaraknya lebih dari 2 detik seluruh gambar dibuka. Caranya dicatat sekali per kamera. Key frame berjarak lebih dari 1,5 detik: dua truk
   berjarak di bawah 3 detik tidak diberi arah.
 - Urutan: berkas 2 jam terakhir dulu, urut waktu. Yang lebih lama hanya kalau tidak ada yang baru: per blok 2 jam, blok terbaru dulu, urut waktu di dalamnya. Tiap
@@ -387,15 +387,15 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Gal
   tanpa dikecilkan yang saling tumpang seperempat lebar truk, dan semua baris tulisannya, bukan tiga yang tertinggi seperti di gate: tulisan di bak truk lebih besar dari platnya. Yang diterima hanya
   plat dengan minimal 3 angka dan huruf belakang (alamat di bak terbaca seperti plat pendek); plat asli yang lebih pendek tinggal untuk Claude atau orang. Selagi ada lintasan
   terbuka tidak ada gambar yang dibaca atau dibuka (paling lama 5 menit per lintasan): kerjanya dipotong per 0,05 detik (`SLICE_S`), `ffmpeg` dihentikan sementara
-  (SIGSTOP), dan model hanya memakai satu thread. Yang masih bisa jalan di awal lintasan: satu langkah model, atau satu foto yang sedang disimpan. Tidak terbaca, atau beda dari plat tag: Claude ditanya sekali, paling
+  (SIGSTOP), dan model hanya memakai satu thread. Yang masih bisa jalan di awal lintasan: satu langkah model, atau satu percobaan WebP foto. Tidak terbaca, atau beda dari plat tag: Claude ditanya sekali, paling
   banyak 100 kali sehari (`sync_state` `evidence_claude`, hari menurut site.timezone). Plat yang sudah terbaca dua kali hanya kalah dari jawaban Claude yang sama dengan plat tag (atau salah baca darinya). Dua plat dalam satu penampakan = dua kendaraan.
 - Baris yang dicocokkan: `PASSAGE` portal itu di waktu yang sama atau paling jauh 20 detik; plat lain tidak digabung, kecuali di waktu yang sama dan hanya terbaca sekali. Baris dikunci (`for update`), dibaca lagi, dinilai lagi
   dari baris yang tersimpan, `revision` naik. Penilaian ulang boleh mengisi arah dan plat, `visit_id` hanya di baris `YES`, mengubah `NO` jadi `UNKNOWN`, dan `YES` jadi `UNKNOWN` `PLATE_DIFFERS`;
   tidak pernah membuat `NO` atau `YES` (kalau ada lintasan yang belum diketahui perekam waktu menilai: `UNKNOWN` `EDGE_GAP`). Plat yang terpotong atau beda satu karakter dari plat barisnya, plat tag, atau plat lintasannya = salah baca:
   penilaian tetap, plat itu tidak disimpan. Plat yang jelas lain mengubah `YES` hanya kalau terbaca dua kali; lintasannya tetap milik baris itu, tidak pindah ke truk berikutnya.
   Loop yang tidak bisa dipercaya (`LOOP` `unsure`): waktu barisnya diganti waktu dari kamera. Tanpa baris: `PASSAGE` baru, `seen_by` `["camera"]`, `UNKNOWN` `CAMERA_ONLY`.
-  `YES` dengan `visit_id` hanya kalau platnya (juga yang salah baca) menunjuk truk lintasan itu, boleh juga di revisi belakangan. Tanpa plat, atau truk lintasannya tidak dikenal: tetap `UNKNOWN` `CAMERA_ONLY`, `allowed` false, dan lintasannya bebas untuk truk berikutnya, jadi satu lintasan tidak pernah memberi dua `YES`.
-- Foto: WebP, sisi paling panjang 1920 piksel, paling besar 200 KB, `kind` `plate`, tersimpan sebelum revisi barisnya. Satu per kejadian.
+  `YES` hanya dengan `visit_id`: platnya (juga yang salah baca, dinilai memakai plat lintasannya) menunjuk truk satu lintasan, boleh juga di revisi belakangan. Tanpa plat, truk lintasannya tidak dikenal, atau platnya mirip dua lintasan: tetap `UNKNOWN` `CAMERA_ONLY`, `allowed` false, dan lintasannya bebas untuk truk berikutnya, jadi satu lintasan tidak pernah memberi dua `YES`.
+- Foto: WebP, sisi paling panjang 1920 piksel, paling besar 200 KB, `kind` `plate`, tersimpan sebelum revisi barisnya. Satu per kejadian. Tanpa plat terbaca, gambarnya diambil selagi kendaraannya terlihat (dari detik bacanya, kalau tidak ada dari 6 detik pertamanya); tidak ada = tanpa foto.
 - `photo_note`: perekam menulis `WAITING` kalau rekaman penuh diharapkan, selain itu null. Pekerja menutupnya: `OK`, `NO_PLATE` (fotonya bisa tetap ada; tidak kalau gate sendiri sudah membaca platnya, tanpa foto jadi null),
   atau `NO_RECORDING` sesudah satu jam tanpa berkas. `OK` dari foto CCTV tidak ditimpa. Pekerja yang mati: perekam menutup yang lebih dari sehari
   (dicek sekali sehari) jadi `NO_RECORDING`.
