@@ -920,8 +920,8 @@ class EvidenceWorker:
         # shortcut: a camera that never recorded a file has none; its rows still say NO_RECORDING
         now, rows = self.clock.now(), []
         for cam, pieces in files.items():
-            ends: list[datetime | None] = [p.start for p in pieces[1:]]
-            for p, back in zip(pieces, [*ends, None], strict=True):
+            starts: list[datetime | None] = [p.start for p in pieces]
+            for p, back in zip(pieces, [*starts[1:], None], strict=False):
                 if (back or now) - p.end <= (HOLE if back else GIVE_UP):
                     continue
                 source = f"rec:{cam}:{p.path.stem}"

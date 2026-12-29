@@ -860,9 +860,7 @@ async def test_a_truck_cut_by_a_pause_is_one(site: Site) -> None:
     assert second.at < at(85) < at(95) < (second.until or T0)
 
 
-async def test_two_cameras_on_one_portal_make_one_row(
-    site: Site,
-) -> None:
+async def second_camera(site: Site) -> None:
     async with site.db() as s, s.begin():
         lane = await s.scalar(select(m.Lane.id).where(m.Lane.code == "OUT-1"))
         assert lane is not None
@@ -872,6 +870,18 @@ async def test_two_cameras_on_one_portal_make_one_row(
                 host="192.168.1.65", port=554, username="admin", channel=101,
             )
         )  # fmt: skip
+
+
+async def test_a_camera_without_a_recording_stops_nothing(site: Site) -> None:
+    await second_camera(site)
+    site.record(a_minute(drive(WAY_IN)))
+    assert await site.work() == 1
+
+
+async def test_two_cameras_on_one_portal_make_one_row(
+    site: Site,
+) -> None:
+    await second_camera(site)
     site.record(a_minute(drive(WAY_IN)))
     site.write(2, a_minute(drive(WAY_IN)), cam="ANPR-002")
     await site.work()
