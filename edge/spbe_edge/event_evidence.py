@@ -798,7 +798,8 @@ class EvidenceWorker:
         if d["process"] is None or by_camera:
             d["process"], d["opened_by"] = verdict.process, verdict.opened_by
             d["reason"], d["allowed"] = verdict.reason, verdict.allowed
-            visit = verdict.visit_id
+            # no plate named the pass: it may be a later truck's, so it stays free
+            visit = verdict.visit_id if d["plate"] or said else row.visit_id
         else:
             visit = row.visit_id or (verdict.visit_id if d["process"] == "YES" else None)
             if d["process"] == "NO" and verdict.process != "NO":

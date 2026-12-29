@@ -1422,6 +1422,26 @@ async def gate_pass(site: Site, second: float, plate: str) -> uuid.UUID:
     return visit
 
 
+@pytest.mark.parametrize("read", [None, B, NEAR_B])
+async def test_only_a_plate_gives_a_camera_passing_the_pass(both: Both, read: str | None) -> None:
+    """A pass for B, a vehicle the loop missed, then one on the loop within 10 minutes."""
+    gate, site = both.gate, both.site
+    site.eyes.plates = {BLUE: read} if read else {}
+    site.write(DAY, a_minute(drive(WAY_IN)))
+    site.write(DAY + 60, road(60))
+    await gate.wait(20)
+    visit = await gate_pass(site, DAY + 20, B)
+    await both.wait(180)
+    camera = await site.one()
+    await gate.drive(8)
+    await both.wait(30)
+    loop = (await site.rows())[1]
+    assert loop.source_id.startswith("pass:loop:")
+    want = ("NO", None) if read else ("YES", visit)
+    assert (loop.data["process"], loop.visit_id) == want
+    assert (camera.data["process"], camera.visit_id) == ("YES", visit if read else None)
+
+
 async def test_the_recorder_says_who_is_still_there(both: Both) -> None:
     gate, site = both.gate, both.site
     await gate.loop("occupied")

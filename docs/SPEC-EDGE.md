@@ -391,14 +391,14 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Gal
   dari baris yang tersimpan, `revision` naik. Penilaian ulang boleh mengisi arah dan plat, `visit_id` hanya di baris `YES`, mengubah `NO` jadi `UNKNOWN`, dan `YES` jadi `UNKNOWN` `PLATE_DIFFERS`;
   tidak pernah membuat `NO` atau `YES` (kalau ada lintasan yang belum diketahui perekam waktu menilai: `UNKNOWN` `EDGE_GAP`). Plat yang terpotong atau beda satu karakter dari plat barisnya, plat tag, atau plat lintasannya = salah baca:
   penilaian tetap, plat itu tidak disimpan. Plat yang jelas lain mengubah `YES` hanya kalau terbaca dua kali; lintasannya tetap milik baris itu, tidak pindah ke truk berikutnya.
-  Loop yang tidak bisa dipercaya (`LOOP` `unsure`): waktu barisnya diganti waktu dari kamera. Tanpa baris: `PASSAGE` baru, `seen_by` `["camera"]`, `UNKNOWN` `CAMERA_ONLY` kecuali ada lintasannya.
+  Loop yang tidak bisa dipercaya (`LOOP` `unsure`): waktu barisnya diganti waktu dari kamera. Tanpa baris: `PASSAGE` baru, `seen_by` `["camera"]`, `UNKNOWN` `CAMERA_ONLY` kecuali ada lintasannya. `visit_id` hanya kalau platnya (juga yang salah baca) menunjuk lintasan itu; tanpa plat lintasannya tetap bebas untuk truk berikutnya.
 - Foto: WebP, sisi paling panjang 1920 piksel, paling besar 200 KB, `kind` `plate`, tersimpan sebelum revisi barisnya. Satu per kejadian.
 - `photo_note`: perekam menulis `WAITING` kalau rekaman penuh diharapkan, selain itu null. Pekerja menutupnya: `OK`, `NO_PLATE` (fotonya bisa tetap ada; tidak kalau gate sendiri sudah membaca platnya, tanpa foto jadi null),
   atau `NO_RECORDING` sesudah satu jam tanpa berkas. `OK` dari foto CCTV tidak ditimpa. Pekerja yang mati: perekam menutup yang lebih dari sehari
   (dicek sekali sehari) jadi `NO_RECORDING`.
 - Loop tanpa kendaraan di rekaman yang utuh: `NO` jadi `UNKNOWN` `TURNED_BACK`, hanya kalau tidak ada rentang buta di dekatnya dan portalnya punya satu kamera.
 - Rekaman bolong lebih dari 60 detik, atau berhenti satu jam: `SYSTEM` `RECORDING_MISSING`, sekali per bolong, `until` diisi saat rekaman kembali.
-- Batas: truk yang masih di atas loop lebih dari 10 menit sesudah hilang dari kamera jadi dua baris; dua truk yang platnya beda satu karakter dan bertukar lintasan tidak ketahuan; kamera yang belum pernah merekam satu berkas pun tidak dapat
+- Batas: truk yang masih di atas loop lebih dari 10 menit sesudah hilang dari kamera jadi dua baris; kendaraan yang lebih dari 10 menit di atas loop dan waktunya bertumpuk dengan truk lain yang hanya terlihat kamera bisa diberi lintasan truk itu; dua truk yang platnya beda satu karakter dan bertukar lintasan tidak ketahuan; kamera yang belum pernah merekam satu berkas pun tidak dapat
   `RECORDING_MISSING`; dua kendaraan yang platnya beda satu karakter dalam satu penampakan dibaca sebagai salah baca.
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
