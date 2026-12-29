@@ -384,7 +384,7 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Gal
 - Plat: paling banyak 12 gambar ukuran penuh, dipotong ke kendaraannya, yang paling tajam dan besar dulu; dua bacaan sama = selesai. Selagi ada lintasan
   terbuka tidak ada gambar yang dibaca atau dibuka (paling lama 5 menit per lintasan); membuka gambar berjalan per setengah detik, jadi lintasan baru menunggu
   paling lama itu, atau satu bacaan model yang sedang jalan. Tidak terbaca, atau beda dari plat tag: Claude ditanya sekali, paling
-  banyak 100 kali sehari (`sync_state` `evidence_claude`, hari menurut site.timezone). Dua plat dalam satu penampakan = dua kendaraan.
+  banyak 100 kali sehari (`sync_state` `evidence_claude`, hari menurut site.timezone). Plat yang sudah terbaca dua kali hanya kalah dari jawaban Claude yang sama dengan plat tag (atau salah baca darinya). Dua plat dalam satu penampakan = dua kendaraan.
 - Baris yang dicocokkan: `PASSAGE` portal itu di waktu yang sama atau paling jauh 20 detik; plat lain tidak digabung, kecuali di waktu yang sama dan hanya terbaca sekali. Baris dikunci (`for update`), dibaca lagi, dinilai lagi
   dari baris yang tersimpan, `revision` naik. Penilaian ulang boleh mengisi arah dan plat, `visit_id` hanya di baris `YES`, mengubah `NO` jadi `UNKNOWN`, dan `YES` jadi `UNKNOWN` `PLATE_DIFFERS`;
   tidak pernah membuat `NO` atau `YES` (kalau ada lintasan yang belum diketahui perekam waktu menilai: `UNKNOWN` `EDGE_GAP`). Plat yang terpotong atau beda satu karakter dari plat barisnya, plat tag, atau plat lintasannya = salah baca:

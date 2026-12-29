@@ -638,6 +638,8 @@ class EvidenceWorker:
             return car
         if same_plate(plate, car.plate):
             return replace(car, sure=True)
+        if car.sure and not _misread(plate, tag):
+            return car  # a third plate proves nothing against two equal reads
         return replace(car, plate=plate, by="claude", sure=False)
 
     async def _ask(self, img: Image) -> str | None:

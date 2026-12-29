@@ -367,7 +367,7 @@ async def test_claude_failing_is_no_plate(site: Site) -> None:
     assert (await site.one()).data["photo_note"] == "NO_PLATE"
 
 
-@pytest.mark.parametrize(("says", "plate"), [(C, C), (A, A), (None, A)])
+@pytest.mark.parametrize(("says", "plate"), [(C, A), (A, A), (None, A), (B, B)])
 async def test_plate_and_tag_differ_both_are_kept_and_claude_checks(
     site: Site, says: str | None, plate: str
 ) -> None:
@@ -1146,6 +1146,27 @@ async def test_another_plate_read_once_is_no_proof(site: Site, mark: str) -> Non
     site.eyes.on_look = on_look
     assert await judged(site) == ("YES", "PASS", None, marks.get("plate"))
     assert (await site.one()).visit_id == visit
+
+
+@pytest.mark.parametrize(
+    ("says", "want"),
+    [
+        (C, ("UNKNOWN", "PASS", "PLATE_DIFFERS", A)),
+        (B, ("YES", "PASS", None, B)),
+        (NEAR_B, ("YES", "PASS", None, None)),
+    ],
+)
+async def test_claude_overrules_a_sure_read_only_for_the_tag(
+    site: Site, says: str, want: tuple[Any, ...]
+) -> None:
+    """A truck with another truck's tag, read twice: a third plate from Claude excuses nobody."""
+    site.claude = Claude(says)
+    site.restart()
+    visit = await site.raised(COMES, B)
+    marks: dict[str, Any] = {"tag_plate": B, "seen_by": ["loop", "tag"]}
+    await site.loop(COMES + 2, GOES, process="YES", opened_by="PASS", visit_id=visit, **marks)
+    assert await judged(site) == want
+    assert site.claude.asked == 1
 
 
 @pytest.mark.parametrize(
