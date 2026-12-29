@@ -60,6 +60,17 @@ the bpt cloud that accepts `awak` again first, then 0028 on a PC.
   photo to bpt `spbe.unggah_foto` once its visit's event was acked and acks it on `ok`, `sudah` or `tolak`. A photo
   still unsent 7 days after it was taken is given up by the list (marked sent, file deleted, a log line naming
   `photo_id` and `visit_id`), so it never holds the head of the list; at most 5000 photos or 500 MB wait unsent.
+- Gate events (migration 0039, `edge/spbe_edge/events.py`; wire contract bpt `2026-12-29-kontrak-kejadian-v1`), same bearer, beside
+  the outbox and never in it. `GET /v1/outbox/site-events?limit=1..200` (default 200) -> `{"events": [{"id",
+"revision", "code", "at", "until", "lane", "visit_id", "data"}]}`, unsent only, by `at` then `id`.
+  `POST /v1/outbox/site-event-acks {"acks": [{"id", "revision", "result"}]}` (1..500; `result` 1..100 characters, no
+  NUL: `baru`, `diperbarui`, `sudah` or `tolak:<alasan>`) -> `{"acked": n}`, sets `sent_at` and `result`; an ack of
+  another revision than the row's changes nothing, so a rewritten event is sent again. The agent does not ack `tunda`.
+  `GET /v1/outbox/event-photos?limit=1..500` (default 50) -> `{"photos": [{"photo_id", "event_id", "kind", "sha256",
+"size"}]}`, `kind` `cctv` or `plate` as stored, oldest first, only of an event already acked and not refused; a photo
+  of a rewritten event waits until the new revision is acked. `GET /v1/outbox/event-photos/{photo_id}` and
+  `POST /v1/outbox/event-photo-acks {"photo_ids": [...]}` work as the visit photos' routes. The list gives up (marked
+  sent, file deleted, a log line) a photo of a refused event and one unsent for 7 days.
 
 kind -> jenis: `visits` `visit`, `overrides` `override`, `vehicles` `kendaraan`, `companies` `perusahaan`,
 `documents` `dokumen`, `crews` `awak` (0004 to 0026 left crews out; before 0004 also `transactions` `transaksi`,
