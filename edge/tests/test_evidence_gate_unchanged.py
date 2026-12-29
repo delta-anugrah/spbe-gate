@@ -91,7 +91,7 @@ async def beside(
     steps, and the gate's slowest step in seconds."""
     fresh, listening, rested = same._fresh, same._listening, same._rested
     done, step, sc = same.Steady.done, same.Gate.step, load(path)
-    slowest, busy, before = 0.0, False, Counter[str]()
+    slowest, busy, before, met = 0.0, False, Counter[str](), Counter[str]()
     during: Counter[str] = Counter()
 
     async def camera_too(db: Sessions) -> None:
@@ -99,10 +99,10 @@ async def beside(
         await add_camera(db, FACE_KEY, None)
 
     async def begin(rec: same.Recorder) -> None:
-        nonlocal busy, before
+        nonlocal busy, before, met
         await listening(rec)
         if process:
-            before = process.told.copy()
+            before = met = process.told.copy()
             process.say(f"{mode} {process.folder / f'{sc.start:%Y%m%d}'} {sc.start.isoformat()}")
             busy = True
 
@@ -114,11 +114,16 @@ async def beside(
         slowest = max(slowest, time.monotonic() - began)
 
     async def one_more() -> None:
-        """The worker is in the way as `mode` means it before the gate goes on, then busy."""
+        """The worker is in the way as `mode` means it before each step of the gate: it holds its
+        rows until freed, or wrote or failed once more since the step before."""
+        nonlocal met
         if process:
-            was = process.told.total()
-            await process.hears(lambda: any((process.told - before)[w] for w in DONE[mode]), 5)
-            await process.hears(lambda: process.told.total() > was, 0.2)
+            since = before if mode == "holds" else met
+            there = await process.hears(
+                lambda: any((process.told - since)[w] for w in DONE[mode]), 20
+            )
+            assert there, f"{mode}: the worker was not in the way of this step"
+            met = process.told.copy()
 
     async def beside_step(self: same.Gate, one: same.GateStep) -> None:
         if self._elapsed() > 0:  # the recorder's first round is what the worker needs
