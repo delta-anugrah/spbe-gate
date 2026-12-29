@@ -354,6 +354,10 @@ karena bacaan pertama loop hanya diumumkan sekali.
   bus, pulse relay, jawaban tombol dan baris database (selain milik perekam, sesudah penilaian terakhirnya) harus sama, termasuk jam palsunya. Merah berarti
   gate bertingkah lain: perbaiki perekamnya, jangan longgarkan perbandingannya. Beban CPU tidak terlihat di sini (jamnya palsu).
 
+Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 2026-12-29, belum dipakai proses mana pun): dari satu
+gambar per detik ia memberi tiap kendaraan di tiang palang, arahnya, dan detik saat platnya terlihat (masuk: sampai 6 s sebelum berhenti
+atau sampai tiang; keluar: 3 s sesudah ekornya lewat). Diukur di 30 klip siang 2026-12-28; malam dan hujan belum.
+
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
 
 Satu instance `LaneController` per lane. Murni async, semua waktu lewat `Clock` yang bisa di-mock.
