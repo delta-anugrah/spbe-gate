@@ -2,8 +2,9 @@
 
 Every lane scenario is played on what `start_lanes` wires, on a fake clock: with no recorder, and
 once for each way the recorder can be. All the gate said (every bus message, in order), did (every
-relay) and wrote (every table but the recorder's own) must be equal, times on the fake clock
-included. Never loosen this: a difference is a gate that behaves differently."""
+relay) and wrote (every row but the recorder's own, once its late judgements are in) must be
+equal, times on the fake clock included. Never loosen this: a difference is a gate that behaves
+differently."""
 
 import asyncio
 import heapq
@@ -72,7 +73,8 @@ PORTAL = {"barrier_coils": [1, 3], "close_coils": [2, 4], "loop_input": 0}  # th
 DEVICES = {t.name for t in (RFID, LOOP, ANPR, ANPR_PENDING, FACE, BARRIER_STATE)}
 TAIL_S = 6  # after the last step: the recorder judges a vehicle that long after it left
 JUDGE_AFTER = timedelta(seconds=1)  # not 10: every scenario is played six times
-OURS = {"site_events", "event_photos", "sync_state", "gate_settings"}  # the recorder's, its switch
+OURS = {"site_events", "event_photos"}  # the recorder's tables, and below its rows in others'
+OURS_IN = {"sync_state": events.ALIVE, "gate_settings": m.EVENT_LOG}
 Mode = Literal["none", "off", "on", "raises", "refused", "hangs"]
 MODES: tuple[Mode, ...] = ("off", "on", "raises", "refused", "hangs")
 
@@ -108,9 +110,7 @@ def config(sc: GateScenario, folder: Path) -> Settings:
         ln.model_copy(update={"io": ln.io.model_copy(update=PORTAL if sc.portal else {})})
         for ln in CFG.lanes
     ]
-    cctv = CctvConfig(
-        url=URL, timeout_s=0.5, foto_dir=str(folder / "foto"), event_dir=str(folder / "kejadian")
-    )
+    cctv = CctvConfig(url=URL, timeout_s=0.5, foto_dir=str(folder / "foto"))
     site = CFG.site.model_copy(update={"enforcement": sc.enforcement or CFG.site.enforcement})
     new = {"lanes": lanes, "cctv": cctv, "site": site, "speaker": SpeakerConfig()}
     return CFG.model_copy(update=new)
@@ -197,6 +197,7 @@ class Recorder:
     running: list[events.EventRecorder] = field(default_factory=list)
     history: DeviceHistory | None = None
     raised: int = 0
+    busy: bool = False  # in a round: its database work is real time
     grabs: int = 0
     writing: int = 0  # presses and reversals on their way to the logbook
     warned: set[str] = field(default_factory=set)
@@ -311,6 +312,7 @@ async def _tables(db: Sessions) -> dict[str, list[Any]]:
     async with db() as s:
         for table in sorted(set(Base.metadata.tables) - OURS):
             rows = [r for r in await s.scalars(text(f'SELECT to_jsonb(t) FROM "{table}" t'))]
+            rows = [r for r in rows if table not in OURS_IN or r["key"] != OURS_IN[table]]
 
             def order(row: dict[str, Any]) -> tuple[Any, ...]:
                 content = UNIQUE.sub("", json.dumps(_plain(row), sort_keys=True))
@@ -382,6 +384,13 @@ async def _recording(db: Sessions, mode: Mode, board: Board) -> AsyncIterator[Re
         async def run(self) -> None:
             if mode != "none":
                 await super().run()
+
+        async def _safe_round(self) -> bool:
+            rec.busy = True
+            try:
+                return await super()._safe_round()
+            finally:
+                rec.busy = False
 
         def _take(self, lane: str, event: BaseModel) -> None:
             if mode == "raises":
@@ -483,7 +492,9 @@ async def play(
                     await run.until(step.at, seen)
                     await run.step(step)
                     await run.settle(seen)
-                await run.until(sc.steps[-1].at + TAIL_S, seen)
+                for second in range(1, TAIL_S + 1):  # each round is waited for, in every mode alike
+                    await run.until(sc.steps[-1].at + second, seen)
+                    await _rested(rec)
                 did = {
                     "bus": sorted(bus.log, key=_when),
                     "relays": list(board.pulses),
@@ -492,7 +503,7 @@ async def play(
                 }
                 outcome = await sim._outcome(run, given)
                 if mode in ("on", "hangs"):
-                    await _stored(db, rec, clock, _to_store(sc, did))
+                    await _stored(db, _to_store(sc, did))
                 async with db() as s:
                     rec.rows.update(await s.scalars(select(m.SiteEvent.code)))
             finally:
@@ -525,17 +536,19 @@ def _to_store(sc: GateScenario, did: dict[str, Any]) -> Counter[str]:
     return Counter(want)
 
 
-async def _stored(db: Sessions, rec: Recorder, clock: Steady, want: Counter[str]) -> None:
-    """The recorder writes in real time and may be behind the clock: let it finish its rounds."""
-    have: Counter[str] = Counter()
-    for _ in range(300):
-        async with db() as s:
-            have = Counter(await s.scalars(select(m.SiteEvent.code)))
-        if want <= have:
+async def _rested(rec: Recorder) -> None:
+    for _ in range(30000):
+        if not rec.busy:
             return
-        await clock.advance(1)
-        await asyncio.sleep(0.01)
-    raise AssertionError(f"recorded {dict(have)}, not {dict(want)}: this run proves nothing")
+        await asyncio.sleep(0.001)
+    raise TimeoutError("the recorder did not finish its round")
+
+
+async def _stored(db: Sessions, want: Counter[str]) -> None:
+    """All of it was in, the judgements too, when the tables were read."""
+    async with db() as s:
+        have = Counter(await s.scalars(select(m.SiteEvent.code)))
+    assert want <= have, f"recorded {dict(have)}, not {dict(want)}: this run proves nothing"
 
 
 # --- the tests -----------------------------------------------------------------------------------
@@ -611,7 +624,31 @@ async def _writes(self: events.EventRecorder, _lane: str) -> None:
         await s.execute(update(m.Attempt).values(flags=["X"]))
 
 
-@pytest.mark.parametrize("fault", ["a command lost", "a message more", "a row changed"])
+async def _sets(self: events.EventRecorder, _lane: str) -> None:
+    async with self.sessions() as s, s.begin():
+        await s.merge(m.SyncState(key="docs_pulled_at", value="X"))
+
+
+MEDDLES = {"a message more": _speaks, "a row changed": _writes, "a setting changed": _sets}
+
+
+async def test_a_row_changed_by_the_late_judgement_is_seen(
+    gate_db: Sessions, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sc = load(HERE / "scenarios" / "receiving_happy.yaml")
+    before, _ = await play(sc, gate_db, "none", tmp_path)
+    passage = events.EventRecorder._passage
+
+    async def meddling(self: events.EventRecorder, *args: Any) -> m.SiteEvent:
+        await _writes(self, "")
+        return await passage(self, *args)
+
+    monkeypatch.setattr(events.EventRecorder, "_passage", meddling)
+    after, _ = await play(sc, gate_db, "on", tmp_path, expects=False)
+    assert changes(before, after)
+
+
+@pytest.mark.parametrize("fault", ["a command lost", *MEDDLES])
 async def test_a_gate_that_differs_is_seen(
     fault: str, gate_db: Sessions, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -620,7 +657,7 @@ async def test_a_gate_that_differs_is_seen(
     if fault == "a command lost":
         after, _ = await play(sc, gate_db, "none", tmp_path, BARRIER_CMD.name, False)
     else:
-        meddles = _speaks if fault == "a message more" else _writes
+        meddles = MEDDLES[fault]
         take = events.EventRecorder._take
         begun: list[asyncio.Task[None]] = []
 
