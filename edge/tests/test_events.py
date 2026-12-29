@@ -132,6 +132,12 @@ class Gate:
             await asyncio.gather(self.task, return_exceptions=True)
             self.task = None
 
+    def set_clock(self, seconds: float) -> None:
+        """The PC's clock is put right: a running sleep lasts as long as before."""
+        by = timedelta(seconds=seconds)
+        self.clock._now += by
+        self.clock._sleepers = [(at + by, n, wake) for at, n, wake in self.clock._sleepers]
+
     async def idle(self) -> None:
         """The recorder is back to sleep: its database work is real time, the clock is not."""
         for _ in range(5000):
@@ -455,15 +461,28 @@ async def test_the_first_switch_on_ever_leaves_no_gap(gate: Gate) -> None:
     assert await gate.rows() == []
 
 
-async def test_a_restart_after_a_while_is_a_gap_and_a_quick_one_is_not(gate: Gate) -> None:
+async def test_a_quick_restart_is_a_gap_too(gate: Gate) -> None:
+    await gate.known()
     await gate.stop()
-    await gate.clock.advance(100)
-    await gate.start()
-    assert await gate.rows() == []
+    await gate.clock.advance(40)
+    await gate.start("clear")
+    await gate.wait(1)
+    gap = await gate.one("SYSTEM")
+    assert (gap.at, gap.until) == (START, START + timedelta(seconds=40))
+    for _ in range(2):
+        await gate.drive()
+        await gate.wait(20)
+    assert await gate.verdicts() == [
+        ("UNKNOWN", "UNKNOWN", "EDGE_GAP"),
+        ("NO", "NOT_APP", None),
+    ]
+
+
+async def test_a_restart_after_a_while_is_a_gap(gate: Gate) -> None:
     await gate.stop()
     async with gate.db() as s, s.begin():
         await s.execute(update(m.SyncState).values(value=START.isoformat()))
-    await gate.clock.advance(200)
+    await gate.clock.advance(300)
     await gate.start()
 
     example = {k: v for k, v in EXAMPLES["SYSTEM"].items() if k != "id"}
@@ -491,6 +510,116 @@ async def test_switched_off_and_on_is_a_gap_from_off_to_on(gate: Gate, restarts:
     assert abs(gap.at - off) <= timedelta(seconds=12)
     assert gap.until and gap.until - gap.at >= timedelta(seconds=30)
     assert (await gate.one("BARRIER")).at > gap.until
+
+
+@pytest.mark.parametrize("restarts", [False, True])
+async def test_a_pass_made_while_off_is_no_event_and_no_excuse(gate: Gate, restarts: bool) -> None:
+    """Its truck may cross after the switch went on: no other gets its visit, none is accused."""
+    await gate.known()
+    await gate.switch(False)
+    await gate.wait(12)
+    await gate.pass_(A)
+    await gate.wait(3)
+    await gate.switch(True)
+    await gate.wait(12)
+    if restarts:
+        await gate.stop()
+        await gate.start("clear")
+    await gate.drive()  # the first is unsure anyway
+    await gate.wait(30)
+    await gate.drive()
+    await gate.wait(600)
+    await gate.drive()
+    await gate.wait(12)
+    assert await gate.rows("BARRIER") == []
+    first, second, late = await gate.verdicts()
+    assert first == second == ("UNKNOWN", "UNKNOWN", "EDGE_GAP")
+    assert late == ("NO", "NOT_APP", None)
+
+
+async def test_the_pcs_clock_set_back(gate: Gate) -> None:
+    await gate.known()
+    await gate.drive()
+    await gate.wait(15)
+    await gate.pass_(A)
+    await gate.wait(2)
+    gate.set_clock(-3600)
+    await gate.wait(2)
+    for pause in (30, 600, 30):  # unsure as after a start; A's pass may be its; nothing any more
+        await gate.drive()
+        await gate.wait(pause)
+    visit = await gate.pass_(B)
+    await gate.drive()
+    await gate.wait(12)
+
+    assert await gate.verdicts() == [
+        ("NO", "NOT_APP", None),
+        ("UNKNOWN", "UNKNOWN", "EDGE_GAP"),
+        ("UNKNOWN", "UNKNOWN", "EDGE_GAP"),
+        ("NO", "NOT_APP", None),
+        ("YES", "PASS", None),
+    ]
+    assert (await gate.rows("PASSAGE"))[-1].visit_id == visit
+    assert (await gate.one("SYSTEM")).data["what"] == "EDGE_GAP"
+    await gate.switch(False)
+    await gate.wait(12)
+    assert sum(map(len, gate.bus._subs.values())) == 0
+
+
+@pytest.mark.parametrize("restarts", [False, True])
+async def test_rows_of_the_wrong_time_mean_nothing_once_it_comes(
+    gate: Gate, restarts: bool
+) -> None:
+    await gate.known()
+    await gate.wait(50)
+    await gate.pass_(A)
+    await gate.drive()
+    await gate.wait(15)
+    if restarts:
+        await gate.stop()
+    gate.set_clock(-140)
+    if restarts:
+        await gate.start("clear")
+    await gate.wait(2)
+    await gate.drive()
+    await gate.wait(110)
+    visit = await gate.pass_(B)  # just before A's
+    await gate.wait(20)
+    await gate.drive()
+    await gate.wait(12)
+    row = (await gate.rows("PASSAGE"))[-1]
+    assert (row.data["process"], row.visit_id) == ("YES", visit)
+
+
+async def test_the_pcs_clock_set_forward_accuses_nobody(gate: Gate) -> None:
+    await gate.known()
+    await gate.pass_(A)
+    await gate.tag(B_EPC)
+    await gate.drive()  # not A: its pass waits for it
+    await gate.wait(12)
+    gate.set_clock(3600)
+    await gate.wait(2)
+    for pause in (30, 600, 12):
+        await gate.drive()
+        await gate.wait(pause)
+    assert [(p, why) for p, _, why in await gate.verdicts()] == [
+        ("UNKNOWN", "PLATE_DIFFERS"),
+        ("UNKNOWN", "EDGE_GAP"),
+        ("UNKNOWN", "EDGE_GAP"),
+        ("NO", None),
+    ]
+
+
+async def test_a_truck_on_the_loop_when_the_clock_is_set_is_told(gate: Gate) -> None:
+    await gate.known()
+    await gate.loop("occupied")
+    await gate.wait(3)
+    gate.set_clock(-3600)
+    await gate.wait(3)
+    await gate.loop("clear")
+    await gate.wait(12)
+    assert (await gate.one("LOOP")).data["unsure"] is True
+    assert await gate.verdicts() == [("UNKNOWN", "UNKNOWN", "EDGE_GAP")]
 
 
 async def test_switch_off_no_rows_no_subscription(db: Sessions) -> None:
@@ -744,6 +873,23 @@ async def test_switched_off_no_tag_stays_in_memory(gate: Gate) -> None:
     assert UNKNOWN_EPC not in repr(vars(gate.recorder))
 
 
+async def test_a_judgement_reads_so_many_rows_and_doubts_what_it_did_not_read(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(events, "JUDGE_ROWS", 5, raising=False)
+    await gate.known()
+    await gate.pass_(A)
+    for _ in range(6):
+        await gate.wait(1)
+        await gate.press()
+    await gate.drive()
+    await gate.wait(700)
+    await gate.press()
+    await gate.drive()
+    await gate.wait(12)
+    assert [v[0] for v in await gate.verdicts()] == ["UNKNOWN", "NO"]  # 10 minutes were read
+
+
 async def test_two_starts_over_the_same_rows_double_nothing(gate: Gate) -> None:
     await heartbeat(gate, "DOWN")
     await gate.pass_(A)
@@ -753,8 +899,8 @@ async def test_two_starts_over_the_same_rows_double_nothing(gate: Gate) -> None:
     await gate.stop()
     await gate.start()
     await gate.wait(20)
-    assert len(before) == 3
-    assert [(r.id, r.revision, r.data) for r in await gate.rows()] == before
+    after = [(r.id, r.revision, r.data) for r in await gate.rows() if r.code != "SYSTEM"]
+    assert len(before) == 3 and after == before
 
 
 async def test_rows_older_than_90_days_go(gate: Gate, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -764,6 +910,26 @@ async def test_rows_older_than_90_days_go(gate: Gate, monkeypatch: pytest.Monkey
     await gate.press()
     await gate.wait(62)
     assert [r.code for r in await gate.rows()] == ["BARRIER"]
+
+
+async def test_switched_off_they_still_go_once_a_day(db: Sessions) -> None:
+    async def old(source: str) -> None:
+        row = uuid.UUID(int=events._id_at(timedelta(days=91)).int + 1)
+        async with db() as s, s.begin():
+            s.add(m.SiteEvent(id=row, code="LOOP", at=START, source_id=source, data={}))
+
+    g = Gate(db)
+    await old("one")
+    await g.start()
+    await g.wait(21)
+    assert await g.rows() == []
+    await old("two")
+    await g.wait(21)
+    assert len(await g.rows()) == 1
+    g.set_clock(86400)
+    await g.wait(11)
+    await g.stop()
+    assert await g.rows() == []
 
 
 # --- what the barrier did ----------------------------------------------------------------------
@@ -1119,6 +1285,22 @@ async def test_a_vehicle_that_backed_out_is_never_accused(gate: Gate, case: str,
     assert await gate.verdicts() == [("UNKNOWN", by, "TURNED_BACK")]
 
 
+@pytest.mark.parametrize("press", [False, True])
+async def test_a_pass_reset_under_a_truck_that_then_backs_out(gate: Gate, press: bool) -> None:
+    await gate.known()
+    await gate.loop("occupied")
+    await gate.state("HOLD", attempt_id=uuid.uuid4())
+    await gate.wait(5)
+    await gate.state("IDLE")
+    if press:
+        await gate.press()
+    await gate.wait(5)
+    await gate.loop("clear")
+    await gate.wait(12)
+    left = ("NO", "HAND", None) if press else ("UNKNOWN", "NOT_APP", "TURNED_BACK")
+    assert await gate.verdicts() == [left]
+
+
 @pytest.mark.parametrize("state", ["HOLD", "IDENTIFYING"])
 async def test_a_truck_that_drives_off_under_palang_darurat(gate: Gate, state: str) -> None:
     """Under a held-up arm a lane never reaches its barrier step: leaving is no turning back."""
@@ -1227,6 +1409,27 @@ async def test_the_tag_of_the_truck_before_is_not_the_followers(gate: Gate, epc:
     _, second = await gate.rows("PASSAGE")
     assert (second.data["process"], second.data["reason"]) == ("UNKNOWN", "CLOSE_BEHIND")
     assert second.data["tag_plate"] is None
+
+
+async def test_the_rear_axles_that_turned_the_barrier_around(gate: Gate) -> None:
+    await gate.known()
+    await gate.pass_(A)
+    await gate.tag(A_EPC)
+    await gate.drive()
+    await gate.cmd("close")
+    await gate.moved("closed")
+    await gate.wait(6)
+    await gate.loop("occupied")
+    await gate.wait(1)
+    again = {"action": "open", "basis": "REVERSE", "which": "both", "result": "done"}
+    await gate.write("BARRIER", payload=again)
+    await gate.wait(4)
+    await gate.loop("clear")
+    await gate.wait(12)
+    assert await gate.verdicts() == [
+        ("YES", "PASS", None),
+        ("UNKNOWN", "UNKNOWN", "CLOSE_BEHIND"),
+    ]
 
 
 def stored(code: str, at: int, until: int | None = None, **row: Any) -> m.SiteEvent:

@@ -47,6 +47,7 @@ class Around:
     edge_gap: bool = False
     camera_trusted: bool = False
     prev_marks: frozenset[str] = frozenset()  # plates and tag ids of the vehicle before it
+    reversed_for_it: bool = False  # the barrier went up again as it came: the last truck, maybe
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ def judge(v: Vehicle, a: Around) -> Verdict:
         )
 
     close = a.prev_end is not None and v.start - a.prev_end < CLOSE_BEHIND
-    if close and not _own_mark(v, a.prev_marks):
+    if (close or a.reversed_for_it) and not _own_mark(v, a.prev_marks):
         return Verdict("UNKNOWN", opened_by, "CLOSE_BEHIND")
     if v.seen_by == {"camera"} and not a.camera_trusted:
         return Verdict("UNKNOWN", opened_by, "CAMERA_ONLY")

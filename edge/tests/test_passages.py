@@ -51,6 +51,9 @@ SILENT_HAND = replace(HAND, confirmed=False)
             "NO",
             None,
         ),
+        # the barrier turned around for it: maybe the same truck's rear axles
+        (LOOP_VEHICLE, Around(reversed_for_it=True), "UNKNOWN", "CLOSE_BEHIND"),
+        (replace(LOOP_VEHICLE, plate="B 1 A"), Around(reversed_for_it=True), "NO", None),
         (CAMERA_VEHICLE, Around(), "UNKNOWN", "CAMERA_ONLY"),
         (CAMERA_VEHICLE, Around(camera_trusted=True), "NO", None),
         (LOOP_VEHICLE, Around(), "NO", None),
