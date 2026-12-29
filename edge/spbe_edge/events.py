@@ -212,6 +212,7 @@ class _OnLoop:
     unsure: bool  # its start or end is only "since unknown"
     emergency: bool
     end: datetime | None = None  # None: still there
+    grab: uuid.UUID | None = None  # its photo (event_photos.py)
     turned: bool = False  # its lane ended its pass before the barrier was told to open
 
 
@@ -274,10 +275,11 @@ class EventRecorder:
         bus: Bus,
         clock: Clock,
         emergency: Callable[[str], bool],  # Palang Darurat holds the lane's portal up
-        passed: Callable[[SiteEvent], None],  # each new PASSAGE, once stored
+        came: Callable[[Callable[[], bool]], uuid.UUID | None],  # a new vehicle at an idle gate
+        passed: Callable[[SiteEvent, uuid.UUID | None], None],  # a stored PASSAGE, what `came` gave
     ) -> None:
         self.cfg, self.sessions, self.bus, self.clock = cfg, sessions, bus, clock
-        self.emergency, self.passed = emergency, passed
+        self.emergency, self.came, self.passed = emergency, came, passed
         self._was_off = False
         self._fresh()
 
@@ -303,6 +305,7 @@ class EventRecorder:
         self._gap: tuple[datetime, datetime] | None = None
         self._alive_at: datetime | None = None
         self._switch_at: datetime | None = None
+        self._on = False  # what the switch last said
         self._failing = False
 
     # --- running -------------------------------------------------------------------------------
@@ -515,10 +518,24 @@ class EventRecorder:
             else:
                 self._leaves(key, view)
                 view.now = _OnLoop(e.ts, view.doubt, self.emergency(lane))
+                if not view.doubt and self._idle(key):
+                    view.now.grab = self._photo(key)
         elif there is not None:
             there.end, there.unsure = e.ts, there.unsure or view.doubt
             there.emergency = there.emergency or self.emergency(lane)
         view.doubt = False
+
+    def _idle(self, key: Loop) -> bool:
+        """Recording, and every lane of the portal is known to have no pass."""
+        lanes = [self._lane.get(ln) for ln in self._portal(key)]
+        return self._on and all(snap is not None and snap.state == "IDLE" for snap in lanes)
+
+    def _photo(self, key: Loop) -> uuid.UUID | None:
+        try:
+            return self.came(lambda: self._idle(key))
+        except Exception as e:  # a photo is never worth the events
+            log.warning("a vehicle's photo not started: %s", type(e).__name__)
+            return None
 
     def _leaves(self, key: Loop, view: _LoopView) -> None:
         """The vehicle is gone for good: its LOOP row, and its judgement a little later."""
@@ -553,7 +570,7 @@ class EventRecorder:
         asked = self._switch_at is None or now - self._switch_at >= SWITCH_EVERY
         async with asyncio.timeout(DB_S), self.sessions() as s, s.begin():
             if asked:
-                on = await repo.event_log_on(s)
+                self._on = on = await repo.event_log_on(s)
                 if not on and self._switch_at is None:
                     return False  # never on: what was heard meanwhile is not kept
             if on:
@@ -586,7 +603,7 @@ class EventRecorder:
             if row is None:
                 self._lost(gone.seen.start, gone.end)
             else:
-                self._tell(row)
+                self._tell(row, gone.seen.grab)
         self._judging = False
         return on or not whole or self._dropped is not None  # off: all of it is written first
 
@@ -616,9 +633,9 @@ class EventRecorder:
             first, last, n = self._dropped
             self._dropped = (first, last, n - dropped[2]) if n > dropped[2] else None
 
-    def _tell(self, row: SiteEvent) -> None:
+    def _tell(self, row: SiteEvent, grab: uuid.UUID | None) -> None:
         try:
-            self.passed(row)
+            self.passed(row, grab)
         except Exception as e:  # a photo is never worth the events
             log.warning("a passing's photo not started: %s", type(e).__name__)
 

@@ -52,6 +52,7 @@ def test_without_cctv_only_the_folder_is_set(pc: Path) -> None:
         "SPBE_CONFIG=/etc/spbe-gate/config.yaml",
         "FACE_TEMPLATE_KEY=k",
         "SPBE_CCTV__FOTO_DIR=/var/lib/spbe-gate/data/foto-gate",
+        "SPBE_CCTV__EVENT_DIR=/var/lib/spbe-gate/data/foto-kejadian",
     ]
 
 
@@ -66,7 +67,7 @@ def test_the_url_is_mediamtxs_kamera_url_and_a_rerun_changes_nothing(pc: Path) -
     assert edge_env(pc)[-1] == (
         "SPBE_CCTV__URL=rtsp://admin:ABCD1234@10.43.0.10:554/Streaming/Channels/102"
     )
-    assert sum(line.startswith("SPBE_CCTV__") for line in edge_env(pc)) == 2
+    assert sum(line.startswith("SPBE_CCTV__") for line in edge_env(pc)) == 3
 
 
 def test_no_edge_env_is_left_alone(tmp_path: Path) -> None:

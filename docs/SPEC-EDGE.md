@@ -124,6 +124,7 @@ cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_di
   url: "" # installer: SPBE_CCTV__URL (= kamera_url MediaMTX dari cctv.sh, berisi kodenya); tidak pernah di-log
   timeout_s: 4
   foto_dir: null # installer: /var/lib/spbe-gate/data/foto-gate
+  event_dir: null # foto kendaraan tanpa proses (§3.8); null = mati; installer: /var/lib/spbe-gate/data/foto-kejadian
 ```
 
 ---
@@ -331,6 +332,12 @@ karena bacaan pertama loop hanya diumumkan sekali.
   Ragu selalu `UNKNOWN`: kendaraan yang sudah di loop saat start, yang pertama setelah saklar nyala atau papan relay putus, dan yang
   lewat sampai 10 menit setelah ada kejadian terbuang tidak pernah dituduh. Truk yang sudah di loop saat saklar dinyalakan di tengah
   jalan tidak tercatat: bacaan "kosong"-nya sama dengan bacaan pertama gate kosong.
+- Foto CCTV kendaraan yang tidak dikenal proses mana pun (`edge/spbe_edge/event_photos.py`, `cctv.event_dir`): saat kendaraan baru naik
+  ke loop dan semua lajur portalnya IDLE, satu frame dari cctv.url diambil 1 detik kemudian, hanya kalau lajurnya masih IDLE (foto
+  lintasan §4.3 selalu didahulukan). Paling banyak satu per 5 detik, di satu thread sendiri; kamera yang macet tidak menahan apa pun. Frame
+  tetap di memori sampai `PASSAGE`-nya tersimpan, lalu jadi file dan baris `event_photos` (`kind` `cctv`), dan `photo_note` kejadian
+  itu jadi `OK` dengan `revision` baru. Kejadian yang punya `visit_id` tidak dapat foto ini. Batasnya sama: 5000 foto atau 500 MB.
+  Lajur yang loopnya sendiri memulai proses (loop tidak dipakai bersama, mode otomatis) tidak IDLE lagi saat itu, jadi tanpa foto.
 - Jam terakhir hidup ada di `sync_state` `events_alive`; jeda mati ditulis `EDGE_GAP` saat mulai lagi. Baris lebih dari 90 hari dihapus.
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)

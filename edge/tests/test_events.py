@@ -90,6 +90,9 @@ class Gate:
         self.held: set[str] = set()  # lanes whose portal Palang Darurat holds up
         self.passed: list[m.SiteEvent] = []
         self.on_passed: Callable[[m.SiteEvent], None] = self.passed.append
+        self.came: list[tuple[uuid.UUID, Callable[[], bool]]] = []  # the photo hook's calls
+        self.on_came: Callable[[Callable[[], bool]], uuid.UUID | None] = self._came
+        self.grabs: list[uuid.UUID | None] = []  # what came with each passing
         self.task: asyncio.Task[None] | None = None
 
     # --- the recorder --------------------------------------------------------------------------
@@ -106,13 +109,22 @@ class Gate:
             self.bus,
             self.clock,
             lambda lane: lane in self.held,
-            lambda row: self.on_passed(row),
+            lambda idle: self.on_came(idle),
+            self._passed,
         )
         self.task = asyncio.create_task(self.recorder.run())
         if first is not None:
             await asyncio.sleep(0)
             await self.loop(first)
         await self.idle()
+
+    def _came(self, idle: Callable[[], bool]) -> uuid.UUID:
+        self.came.append((uuid.uuid4(), idle))
+        return self.came[-1][0]
+
+    def _passed(self, row: m.SiteEvent, grab: uuid.UUID | None) -> None:
+        self.grabs.append(grab)
+        self.on_passed(row)
 
     async def stop(self) -> None:
         if self.task is not None:
@@ -968,6 +980,57 @@ async def test_a_board_lost_under_a_truck_makes_its_end_unsure(gate: Gate) -> No
     assert (await gate.one("LOOP")).data["unsure"] is True
 
 
+# --- a vehicle comes: the photo hook -----------------------------------------------------------
+
+
+async def test_a_new_vehicle_at_an_idle_gate_is_told_once(gate: Gate) -> None:
+    await gate.known()
+    for lane in ("IN-1", "OUT-1"):
+        await gate.state("IDLE", lane)
+    for _ in range(3):  # flaps
+        await gate.drive(3)
+        await gate.wait(1)
+    [(grab, idle)] = gate.came
+    assert idle() is True
+    await gate.state("IDENTIFYING", "OUT-1", attempt_id=uuid.uuid4())
+    assert idle() is False
+    await gate.wait(12)
+    assert gate.grabs == [grab]
+
+
+@pytest.mark.parametrize("case", ["not known yet", "unknown lane", "busy lane", "switched off"])
+async def test_no_photo_is_asked(gate: Gate, case: str) -> None:
+    if case != "not known yet":
+        await gate.known()
+    await gate.state("IDLE", "IN-1")
+    if case != "unknown lane":
+        await gate.state("HOLD" if case == "busy lane" else "IDLE", "OUT-1")
+    if case == "switched off":
+        gate.recorder._on = False
+    await gate.loop("occupied")
+    assert gate.came == []
+    await gate.wait(3)
+    await gate.loop("clear")
+    await gate.wait(12)
+    assert gate.grabs == [None]
+
+
+async def test_a_photo_hook_that_fails_costs_no_event(
+    gate: Gate, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(_idle: Callable[[], bool]) -> None:
+        raise RuntimeError("rtsp://admin:kode@camera")
+
+    gate.on_came = broken
+    await gate.known()
+    for lane in ("IN-1", "OUT-1"):
+        await gate.state("IDLE", lane)
+    await gate.drive()
+    await gate.wait(12)
+    assert gate.grabs == [None] and len(await gate.rows("LOOP")) == 1
+    assert "RuntimeError" in caplog.text and "admin" not in caplog.text
+
+
 # --- the verdicts ------------------------------------------------------------------------------
 
 
@@ -1195,7 +1258,15 @@ async def test_a_whole_pass_of_the_real_lane(db: Sessions, monkeypatch: pytest.M
     jobs = scenario._Run.jobs
 
     def with_recorder(run: scenario._Run) -> list[Any]:
-        rec = EventRecorder(run.cfg, db, run.bus, run.clock, lambda _lane: False, lambda _row: None)
+        rec = EventRecorder(
+            run.cfg,
+            db,
+            run.bus,
+            run.clock,
+            lambda _lane: False,
+            lambda _idle: None,
+            lambda *_: None,
+        )
         return [rec.run(), *jobs(run)]  # first, as in api/lanes.py
 
     monkeypatch.setattr(scenario._Run, "jobs", with_recorder)
