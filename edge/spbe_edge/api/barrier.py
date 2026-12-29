@@ -223,6 +223,8 @@ async def _move(io: LaneIo, action: Action, which: Barriers, *, emergency: bool)
             io.hold()  # before the pulse: a LEFT close arriving meanwhile is skipped
         # only an emergency raise claims the portal; a Perangkat raise leaves the other lane free
         if await io.open(which, claim=hold):
+            if hold:
+                io.hold()  # again: an earlier press that failed meanwhile ended the hold
             return "done"
         if hold and not held_before:
             io.end_hold()  # the barrier never went up: no hold of ours to keep

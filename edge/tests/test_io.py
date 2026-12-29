@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 import pytest
 
+from spbe_edge.api.barrier import _move
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
 from spbe_edge.config import LaneConfig, load_config
@@ -701,6 +702,19 @@ async def test_a_hand_lowering_stops_a_raise_still_being_tried() -> None:
         await p.clock.advance(60)
         assert await lowering is None  # nothing was raised: lane A holds nothing
         assert p.module.tried == [1, 3, 2, 4]
+
+
+async def test_a_second_emergency_raise_keeps_its_hold_when_the_first_one_fails() -> None:
+    async with portal({1: 1, 3: 1}) as p:
+        first = asyncio.create_task(_move(p.a, "open", "both", emergency=True))
+        await p.clock.advance(0.5)
+        second = asyncio.create_task(_move(p.a, "open", "both", emergency=True))
+        await p.clock.advance(5)
+        assert (await first, await second) == ("FAULT", "done")
+        assert p.a.emergency() is not None  # up, and no truck leaving lowers it
+        p.command("close", "LEFT")
+        await p.clock.advance(5)
+        assert p.module.tried == [1, 3, 1, 3]
 
 
 async def test_the_other_lane_does_not_lower_during_a_raise_being_tried() -> None:
