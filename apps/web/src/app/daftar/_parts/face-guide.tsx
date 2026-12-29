@@ -6,7 +6,7 @@ import { FaceMark } from "@/components/face-mark";
 import { useBrowserCamera } from "@/components/use-browser-camera";
 import { Picture } from "@/components/viewer";
 import { type FaceCamera, facePreviewUrl } from "@/lib/api";
-import { type CaptureProgress, guideShare, turnsDone } from "@/lib/face-guide";
+import { type CaptureProgress, guideShare } from "@/lib/face-guide";
 import { PERCENT } from "@/lib/load";
 import { useReasonText } from "@/lib/reasons";
 
@@ -77,7 +77,7 @@ function Say({ progress, ready, scanning }: Omit<FaceGuideProps, "camera">) {
   const t = useTranslations("register");
   const { reason } = useReasonText();
   let say = t("guide.idle");
-  if (progress) say = t(`guide.${progress.step}`);
+  if (progress) say = t("guide.FRONT");
   else if (ready !== null) say = t("faceReadyChip");
   return (
     <p className="face-say" aria-live="polite">
@@ -88,12 +88,10 @@ function Say({ progress, ready, scanning }: Omit<FaceGuideProps, "camera">) {
   );
 }
 
-/** The crew's own view while their face is taken, like a phone's face ID: their face in a circle, a ring of ticks that fills with the frontal photos and each head turn, an arrow for the turn asked, and what to do now. */
+/** The crew's own view while their face is taken, like a phone's face ID: their face in a circle, a ring of ticks that fills with the photos, and what to do now. */
 export function FaceGuide({ camera, progress, ready, scanning }: FaceGuideProps) {
   const t = useTranslations("register");
   const share = guideShare(progress, ready !== null);
-  const turn = progress?.step === "FRONT" ? null : progress?.step;
-  const turned = progress ? turnsDone(progress) : 0;
   return (
     <div className="face-guide">
       <div
@@ -106,13 +104,7 @@ export function FaceGuide({ camera, progress, ready, scanning }: FaceGuideProps)
       >
         <Ticks share={share} />
         <Hole camera={camera} scanning={scanning} />
-        {/* a head turn that counted flashes, the face done stays; keyed: each new turn flashes again */}
-        {ready !== null ? (
-          <FaceMark result="ok" />
-        ) : (
-          turned > 0 && <FaceMark key={turned} result="ok" flash />
-        )}
-        {turn && <span className={`face-turn ${turn.toLowerCase()}`} aria-hidden="true" />}
+        {ready !== null && <FaceMark result="ok" />}
       </div>
       <Say progress={progress} ready={ready} scanning={scanning} />
     </div>

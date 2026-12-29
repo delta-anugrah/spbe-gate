@@ -7,7 +7,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
 
 - **Sudah bisa dicoba di satu laptop:** web app (Next.js, `apps/web`) dengan menu Gate (Gate, Bongkar & QC, Dokumen, Riwayat Kendaraan),
   Data (Daftar Baru hanya selama `tablet_register` nyala, Kendaraan, AMT, Perusahaan), Lainnya (Petugas, Panduan untuk yang memegang gate; untuk Developer juga
-  Skid tank, Truk agen dan Plat, bawaan Nonaktif) dan 5 menu Developer: Perangkat (tab Reader RFID, Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Riwayat Putus), Setelan Gate (tab Gate dan Halaman), Uji Gate, Peran & Akses, Aktivasi PC; Akun lewat nama petugas; plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
+  Skid tank, Truk agen dan Plat, bawaan Nonaktif) dan 5 menu Developer: Perangkat (tab Reader RFID, Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Wajah Gagal, Riwayat Putus), Setelan Gate (tab Gate dan Halaman), Uji Gate, Peran & Akses, Aktivasi PC; Akun lewat nama petugas; plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
 - **Pemberitahuan koneksi dan palang dicoba ulang (2026-12-29; belum dipasang di PC, belum dicoba di tablet asli):** di semua halaman
   dan halaman Masuk, satu baris di bawah layar: "Sinyal ke PC lemah" (jawaban lebih dari 3 detik) atau "Tablet terputus dari PC"
@@ -314,11 +314,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
 - **Daftarkan Wajah** (tab Daftarkan Wajah): wajah dulu, lalu data crew.
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
-     Face ID (wajahnya dicerminkan seperti kamera depan ponsel): 5 foto lurus diambil otomatis (lolos
-     quality gate dan liveness), lalu toleh kiri dan kanan mengikuti panah, urutan acak (salah arah:
-     ulangi). Cincin di sekeliling wajah terisi tiap foto dan tiap toleh. Tiap toleh yang terhitung
-     menyalakan ceklis dan cahaya hijau sekitar 1 detik (terlihat dari sudut mata walau kepala masih
-     menoleh); setelah toleh terakhir ceklis tetap tampil. Selama pengambilan berjalan, garis scan hijau
+     Face ID (wajahnya dicerminkan seperti kamera depan ponsel): cukup melihat lurus ke kamera, 5 foto diambil
+     otomatis (lolos quality gate dan liveness, satu wajah saja; toleh kiri dan kanan dihapus 2026-12-30, T-118).
+     Cincin di sekeliling wajah terisi tiap foto. Selama pengambilan berjalan, garis scan hijau
      menyapu lingkaran dan tulisan "Sedang memindai wajah…" tampil di atas petunjuk.
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
@@ -336,8 +334,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   (`https://10.42.0.1:8443/` lewat hotspot PC); tablet yang mencoba laptop dev lewat Wi-Fi perlu flag Chrome (docs/DEVELOPMENT.md).
 - Kamera edge (webcam, `driver: webcam`) hanya menyala selama ada yang membaca frame dan mati 5 detik
   sesudahnya; tombolnya mematikannya langsung di edge, untuk semua halaman.
-- **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto,
-  tidak pernah di-log.
+- **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto mentah,
+  tidak pernah di-log. Pengecualian: satu foto bukti wajah saat cocok (90 hari) dan satu foto per scan wajah yang gagal (7 hari, hanya di PC, hanya Developer).
 
 ### Plat (ANPR)
 
@@ -444,6 +442,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   dari tag, plat tag di sebelah bacaan kamera (Cocok, Beda, Tidak terbaca; "Claude" bila Claude yang membaca), ringkasan sehari, pilih tanggal, foto
   lewat "Lihat foto" (GET /api/v1/plate-checks). Di bawahnya daftar Percobaan baca plat: tiap gambar yang dicoba, dibaca model di PC atau
   Claude, teks mentahnya, hasilnya dibanding tag, fotonya (14 hari), dan ringkasan cocok/beda/tidak terbaca per model. Tidak pernah tampil di Logbook atau layar gate.
+- **Wajah Gagal** (Developer > Perangkat, tab Wajah Gagal, fitur `kamera-anpr`, hanya Developer, 2026-12-30; belum dicoba di pc-spbe-01):
+  foto dan alasan tiap scan wajah yang gagal (daftar wajah, gate, Cek Wajah), filter jenis scan, cari, urut, halaman (GET /api/v1/face-failures).
+  Hanya di PC gate, terhapus sendiri setelah 7 hari, tidak pernah ke log atau cloud.
 - **Riwayat Putus** (Developer > Perangkat, tab Riwayat Putus, fitur `reader-rfid`, hanya Developer, 2026-12-25; belum dicoba di pc-spbe-01):
   kapan tiap reader RFID, kamera plat, papan relay dan kamera wajah terputus, tersambung lagi, dan berapa lama; filter jenis dan tanggal
   (bawaan 7 hari terakhir), cari, urut, halaman (GET /api/v1/device-outages). Dicatat edge (`edge/spbe_edge/device_history.py`) dari status yang sama dengan
@@ -604,7 +605,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 | Cek wajah sampai cocok (wajah jelas, laptop tidak sibuk)                     | 0,22–0,32 s (7 frame, diukur sebelum cocok awal 3 frame) |
 | Cek wajah saat laptop sibuk program lain                                     | 1,0–1,5 s                                                |
 | Webcam menyala dari mati                                                     | 0,85–1,5 s                                               |
-| Daftar wajah, 5 foto lurus (sebelum toleh)                                   | ±2,4 s                                                   |
+| Daftar wajah, 5 foto lurus                                                   | ±2,4 s                                                   |
 | Baca plat (`POST /api/v1/anpr/read`, voting 5 frame)                         | ±1,1–1,3 s                                               |
 | Uji plat di video uji (68 jendela voting)                                    | 24 plat lengkap benar, 41 tanpa plat terlihat, 3 lainnya |
 | CPU edge tanpa halaman terbuka                                               | ±0% (webcam mati)                                        |

@@ -28,7 +28,7 @@ interface FaceStepProps {
   onNotice: (text: NoticeText) => void;
 }
 
-/** The face taken by the edge (frontal photos, then the head turns), kept only as an embedding until the crew is saved. */
+/** The face taken by the edge (photos looking straight at the camera), kept only as an embedding until the crew is saved. */
 function useCapture({
   consent,
   setDraft,

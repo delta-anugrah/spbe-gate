@@ -19,7 +19,7 @@ const crew = (n: number, company: string) => ({
 });
 const PICKED = crew(2, "PT Kharisma Radja");
 const CREWS = [crew(1, "PT Appia Mandiri"), PICKED];
-const CAPTURE = { turns: ["LEFT"], needed: 5, photos: 1, step: "FRONT", hint: null };
+const CAPTURE = { needed: 5, photos: 1, hint: null };
 
 const say = (text: string) =>
   text.replace("{name}", PICKED.name).replace("{company}", PICKED.company_name);

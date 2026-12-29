@@ -10,9 +10,8 @@ type NewCompany = Pick<Company, "name" | "kind">;
 type NewVehicle = Pick<Vehicle, "plate" | "type" | "company_code" | "capacity">;
 type NewCrew = Pick<Crew, "name" | "role" | "company_code">;
 
-const PHOTO_MS = 700; // one photo, or one turn of the head
-const PHOTOS = 3;
-const TURNS = ["LEFT", "RIGHT"] as const;
+const PHOTO_MS = 700; // one photo
+const PHOTOS = 5;
 const READER = "RFID-001";
 const CODE_DIGITS = 3;
 
@@ -137,16 +136,17 @@ export class PracticeRegistry {
     return made;
   }
 
-  /** The guided capture: the frontal photos, then a turn each way, as the edge reports it. */
+  /** The guided capture: the photos, one by one, as the edge reports them. */
   takeFace(): Promise<FaceDraft> {
-    const steps: CaptureProgress[] = [
-      ...Array.from({ length: PHOTOS }, (_, photos) => ({ photos, step: "FRONT" as const })),
-      ...TURNS.map((step) => ({ photos: PHOTOS, step })),
-    ].map((s) => ({ turns: [...TURNS], needed: PHOTOS, hint: null, ...s }));
+    const steps = Array.from({ length: PHOTOS }, (_, photos) => ({
+      needed: PHOTOS,
+      photos,
+      hint: null,
+    }));
     return new Promise((resolve) => {
       const next = (at: number): void => {
         this.capture = steps[at] ?? null;
-        if (this.capture === null) resolve({ token: "latihan", templates: PHOTOS + TURNS.length });
+        if (this.capture === null) resolve({ token: "latihan", templates: PHOTOS });
         else this.timers.push(setTimeout(() => next(at + 1), PHOTO_MS));
       };
       next(0);
