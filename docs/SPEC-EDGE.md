@@ -124,7 +124,6 @@ cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_di
   url: "" # installer: SPBE_CCTV__URL (= kamera_url MediaMTX dari cctv.sh, berisi kodenya); tidak pernah di-log
   timeout_s: 4
   foto_dir: null # installer: /var/lib/spbe-gate/data/foto-gate
-  event_dir: null # foto kendaraan tanpa proses (§3.8); null = mati; installer: /var/lib/spbe-gate/data/foto-kejadian
 ```
 
 ---
@@ -332,16 +331,27 @@ karena bacaan pertama loop hanya diumumkan sekali.
   Ragu selalu `UNKNOWN`: kendaraan yang sudah di loop saat start, yang pertama setelah saklar nyala atau papan relay putus, dan yang
   lewat sampai 10 menit setelah ada kejadian terbuang tidak pernah dituduh. Truk yang sudah di loop saat saklar dinyalakan di tengah
   jalan tidak tercatat: bacaan "kosong"-nya sama dengan bacaan pertama gate kosong.
-- Foto CCTV kendaraan yang tidak dikenal proses mana pun (`edge/spbe_edge/event_photos.py`, `cctv.event_dir`): saat kendaraan baru naik
+- Foto CCTV kendaraan yang tidak dikenal proses mana pun (`edge/spbe_edge/event_photos.py`, folder
+  `foto-kejadian` di sebelah `cctv.foto_dir`, tanpa setelan sendiri: rilis lama menolak kunci yang tidak dikenalnya, jadi rollback
+  tidak akan bisa start): saat kendaraan baru naik
   ke loop dan semua lajur portalnya IDLE, satu frame dari cctv.url diambil 1 detik kemudian, hanya kalau lajurnya masih IDLE (foto
-  lintasan §4.3 selalu didahulukan). Paling banyak satu per 5 detik, di satu thread sendiri; kamera yang macet tidak menahan apa pun. Frame
+  lintasan §4.3 selalu didahulukan). Paling banyak satu per 5 detik, di satu thread sendiri; kamera yang macet tidak menahan apa pun. Pengambilan yang
+  sudah berjalan tidak dibatalkan saat lintasan mulai: ia memegang kamera paling lama 5 detik (2,5 membuka, 2,5 membaca). Frame
   tetap di memori sampai `PASSAGE`-nya tersimpan, lalu jadi file dan baris `event_photos` (`kind` `cctv`), dan `photo_note` kejadian
   itu jadi `OK` dengan `revision` baru. Kejadian yang punya `visit_id` tidak dapat foto ini. Batasnya sama: 5000 foto atau 500 MB.
   Lajur yang loopnya sendiri memulai proses (loop tidak dipakai bersama, mode otomatis) tidak IDLE lagi saat itu, jadi tanpa foto.
-- Jam terakhir hidup ada di `sync_state` `events_alive`; jeda mati ditulis `EDGE_GAP` saat mulai lagi. Baris lebih dari 90 hari dihapus.
+- `CLOSE_BEHIND` juga untuk kendaraan tanpa tanda sendiri yang membuat palang naik lagi (`REVERSE` dalam 2 detik dari datangnya): bisa
+  jadi roda belakang truk sebelumnya. Lintasan yang direset gate keeper selagi truknya di loop: `TURNED_BACK`, kecuali palang lalu dibuka.
+- Jam terakhir hidup ada di `sync_state` `events_alive`; tiap start edge menulis satu `EDGE_GAP` dari jam itu, juga restart singkat, begitu
+  pula saklar yang mati lalu nyala. Yang ditulis gate selagi saklar mati tidak disalin, juga sesudah restart; lintasan di waktu itu membuat
+  `NO` jadi `UNKNOWN` selama 10 menit, karena truknya bisa lewat belakangan.
+- Jam PC yang diubah (mundur lebih dari 5 detik, atau maju lebih dari 45 detik di antara dua putaran) = mulai lagi seperti sesudah restart,
+  dengan `EDGE_GAP`; baris berjam depan dari waktu yang salah tidak dipakai menilai.
+- Satu putaran penilaian membaca paling banyak 2000 baris terbaru; yang 10 menit sebelumnya tidak terbaca semua jadi `UNKNOWN`.
+  Baris lebih dari 90 hari dihapus, dengan saklar mati sekali sehari.
 - Bukti gate tidak berubah: `edge/tests/test_events_gate_unchanged.py` memutar semua skenario di yang dirangkai `start_lanes`, tanpa
   perekam lalu dengan perekam mati, nyala, melempar error di tiap kejadian, ditolak database, dan dengan foto CCTV yang macet. Semua pesan
-  bus, pulse relay, jawaban tombol dan baris database (selain milik perekam) harus sama, termasuk jam palsunya. Merah berarti
+  bus, pulse relay, jawaban tombol dan baris database (selain milik perekam, sesudah penilaian terakhirnya) harus sama, termasuk jam palsunya. Merah berarti
   gate bertingkah lain: perbaiki perekamnya, jangan longgarkan perbandingannya. Beban CPU tidak terlihat di sini (jamnya palsu).
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
@@ -1025,7 +1035,8 @@ Semua POST tablet idempotent via header `Idempotency-Key`.
 **Outbox API /v1/outbox (app terpisah, bukan bagian /api):** satu proses `spbe-edge` menjalankan dua server uvicorn: API edge
 (`--port`, di belakang proxy web) dan serah di `127.0.0.1:{serah.port}` (8471), yang tidak pernah lewat proxy /api;
 port yang sama dengan `--port` ditolak saat start. `GET /v1/outbox/events?limit=1..500`, `POST /v1/outbox/acks`,
-`POST /v1/outbox/resends`, dan foto gate `GET /v1/outbox/photos`, `GET /v1/outbox/photos/{photo_id}`, `POST /v1/outbox/photo-acks` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503 (dan 404 untuk foto yang tidak ada).
+`POST /v1/outbox/resends`, dan foto gate `GET /v1/outbox/photos`, `GET /v1/outbox/photos/{photo_id}`, `POST /v1/outbox/photo-acks`, dan kejadian gate `GET /v1/outbox/site-events`, `POST /v1/outbox/site-event-acks`,
+`GET /v1/outbox/event-photos`, `GET /v1/outbox/event-photos/{photo_id}`, `POST /v1/outbox/event-photo-acks` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503 (dan 404 untuk foto yang tidak ada).
 
 ---
 
@@ -1057,6 +1068,9 @@ last_error)`. Hanya enam tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   filenya hilang); `POST /v1/outbox/photo-acks {"photo_ids": [...]}` (1..500) jawab `{"acknowledged": n}`,
   `sent_at = now()` lalu filenya dihapus, idempoten. Agen mengunggah tiap foto ke bpt `spbe.unggah_foto` setelah event
   kunjungannya di-ack, dan meng-ack-nya saat cloud menjawab `ok`, `sudah` atau `tolak`.
+- **Kejadian gate** (bearer yang sama, tabel `site_events` dan `event_photos`, §3.8; di luar outbox): `GET /v1/outbox/site-events?limit=1..500`
+  (bawaan 200), `POST /v1/outbox/site-event-acks` `{"acks": [{id, revision, result}]}`, lalu `GET /v1/outbox/event-photos`,
+  `GET /v1/outbox/event-photos/{photo_id}`, `POST /v1/outbox/event-photo-acks`. Rinci: SPEC-SYNC-BPT.
 - **Downlink** (bearer yang sama, maks 2 MB, tanpa baris outbox): `POST /v1/inbox/documents` (SPA/LO dari cloud) dan
   `POST /v1/inbox/master` (perusahaan, kendaraan, awak, tag RFID buatan MOR di cloud; `edge/spbe_edge/sync/inbox_master.py`). Satu
   baris master salah = 422 `INBOX_ROW` untuk seluruh halaman. Baris cloud yang membawa kode, plat atau EPC milik baris

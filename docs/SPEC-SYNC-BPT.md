@@ -72,6 +72,7 @@ the bpt cloud that accepts `awak` again first, then 0028 on a PC.
   of a rewritten event waits until the new revision is acked. `GET /v1/outbox/event-photos/{photo_id}` and
   `POST /v1/outbox/event-photo-acks {"photo_ids": [...]}` work as the visit photos' routes. The list gives up (marked
   sent, file deleted, a log line) a photo of a refused event and one unsent for 7 days.
+  Needs agen-lokasi 1.7.0 and bpt cloud v0.0.159 or later; with an older one the events stay on the PC (at most 90 days).
 
 kind -> jenis: `visits` `visit`, `overrides` `override`, `vehicles` `kendaraan`, `companies` `perusahaan`,
 `documents` `dokumen`, `crews` `awak` (0004 to 0026 left crews out; before 0004 also `transactions` `transaksi`,
