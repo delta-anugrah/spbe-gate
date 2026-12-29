@@ -1422,7 +1422,7 @@ async def test_a_truck_still_on_the_loop_is_one_and_never_no(
         assert "camera" in loop.data["seen_by"] and loop.data["photo_note"] == "OK"
 
 
-async def gate_pass(site: Site, second: float, plate: str) -> uuid.UUID:
+async def gate_pass(site: Site, second: float, plate: str | None) -> uuid.UUID:
     visit = await site.raised(second, plate)
     async with site.db() as s, s.begin():
         await s.execute(
@@ -1432,24 +1432,52 @@ async def gate_pass(site: Site, second: float, plate: str) -> uuid.UUID:
     return visit
 
 
-@pytest.mark.parametrize("read", [None, B, NEAR_B])
-async def test_only_a_plate_gives_a_camera_passing_the_pass(both: Both, read: str | None) -> None:
-    """A pass for B, a vehicle the loop missed, then one on the loop within 10 minutes."""
+@pytest.mark.parametrize(
+    ("read", "owner"), [(None, B), (B, B), (NEAR_B, B), (A, None)], ids=lambda p: p or "none"
+)
+async def test_only_a_plate_gives_a_camera_passing_the_pass(
+    both: Both, read: str | None, owner: str | None
+) -> None:
+    """A pass for B or for an unknown truck, a vehicle the loop missed, then one on the loop within
+    10 minutes."""
     gate, site = both.gate, both.site
     site.eyes.plates = {BLUE: read} if read else {}
     site.write(DAY, a_minute(drive(WAY_IN)))
     site.write(DAY + 60, road(60))
     await gate.wait(20)
-    visit = await gate_pass(site, DAY + 20, B)
+    visit = await gate_pass(site, DAY + 20, owner)
     await both.wait(180)
     camera = await site.one()
     await gate.drive(8)
     await both.wait(30)
     loop = (await site.rows())[1]
     assert loop.source_id.startswith("pass:loop:")
-    want = ("NO", None) if read else ("YES", visit)
+    named = read is not None and owner is not None
+    want = ("NO", None) if named else ("YES", visit)
     assert (loop.data["process"], loop.visit_id) == want
-    assert (camera.data["process"], camera.visit_id) == ("YES", visit if read else None)
+    told = (camera.data["process"], camera.data["reason"], camera.visit_id)
+    assert told == (("YES", None, visit) if named else ("UNKNOWN", "CAMERA_ONLY", None))
+    assert camera.data["allowed"] is False
+
+
+@pytest.mark.parametrize("owner", [A, None], ids=lambda p: p or "none")
+async def test_the_other_cameras_plate_may_name_the_pass_later(
+    site: Site, owner: str | None
+) -> None:
+    visit = await site.raised(COMES + 2, owner)
+    await second_camera(site)
+    site.eyes.plates = {}
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    first = await site.one()
+    assert (first.data["process"], first.visit_id) == ("UNKNOWN", None)
+    site.eyes.plates = {BLUE: A}
+    site.write(0, a_minute(drive(WAY_IN)), cam="ANPR-002")
+    await site.work()
+    row = await site.one()
+    want = ("YES", None, visit) if owner else ("UNKNOWN", "CAMERA_ONLY", None)
+    assert (row.data["process"], row.data["reason"], row.visit_id) == want
+    assert row.data["plate"] == A
 
 
 async def test_the_recorder_says_who_is_still_there(both: Both) -> None:
