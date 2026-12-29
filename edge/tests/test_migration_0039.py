@@ -33,6 +33,7 @@ async def _switch_on(url: str) -> bool:
     engine = create_async_engine(url)
     try:
         async with async_sessionmaker(engine)() as s:
+            assert "event_log" not in await repo.gate_switches(s)
             return await repo.event_log_on(s)
     finally:
         await engine.dispose()

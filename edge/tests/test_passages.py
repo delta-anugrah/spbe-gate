@@ -2,11 +2,12 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid4
 
 import pytest
 
-from spbe_edge.passages import Around, Raise, Vehicle, Verdict, judge, same_plate
+from spbe_edge.passages import Around, Raise, Vehicle, Verdict, judge, same_plate, used_up
 
 NOW = datetime(2026, 12, 29, 2, tzinfo=UTC)
 VISIT = uuid4()
@@ -45,8 +46,8 @@ SILENT_HAND = replace(HAND, confirmed=False)
         (LOOP_VEHICLE, Around(prev_end=NOW - timedelta(seconds=5)), "NO", None),
         # a tag nobody registered is still a tag of its own
         (
-            replace(LOOP_VEHICLE, seen_by=frozenset({"loop", "tag"})),
-            Around(prev_end=NOW),
+            replace(LOOP_VEHICLE, seen_by=frozenset({"loop", "tag"}), tag_id="9F3A"),
+            Around(prev_end=NOW, prev_marks=frozenset({"D 8783 FW", "0B21"})),
             "NO",
             None,
         ),
@@ -126,3 +127,68 @@ def test_follower_with_its_own_plate_skipped_the_process() -> None:
 
 def test_camera_alone_with_a_matching_pass_is_yes() -> None:
     assert judge(CAMERA_VEHICLE, Around(raises=(PASS,))).process == "YES"
+
+
+@pytest.mark.parametrize(
+    "mark",
+    [
+        {"plate": "D 8783 FH"},  # the previous D 8783 FW, its W read as an H
+        {"tag_plate": "D 8783 FW", "tag_id": "9F3A"},
+        {"tag_id": "9F3A"},
+        {"plate": "???"},  # not a plate
+    ],
+)
+def test_the_previous_vehicles_mark_is_not_the_followers(mark: dict[str, Any]) -> None:
+    around = Around(prev_end=NOW, prev_marks=frozenset({"D 8783 FW", "9F3A"}))
+    v = judge(replace(LOOP_VEHICLE, **mark), around)
+    assert (v.process, v.reason) == ("UNKNOWN", "CLOSE_BEHIND")
+
+
+@pytest.mark.parametrize("late", [PASS, HAND])
+def test_a_raise_after_the_vehicle_left_is_not_its_raise(late: Raise) -> None:
+    after = replace(late, at=LOOP_VEHICLE.end + timedelta(seconds=1))
+    assert judge(LOOP_VEHICLE, Around(raises=(after,))) == Verdict("NO", "NOT_APP")
+    assert used_up(LOOP_VEHICLE, [after]) == []
+
+
+OTHER = replace(PASS, at=NOW + timedelta(seconds=1), plate="B 1 A", visit_id=uuid4())
+
+
+def test_two_passes_and_nothing_to_choose_by_give_no_visit() -> None:
+    v = judge(LOOP_VEHICLE, Around(raises=(ALLOWED, OTHER)))
+    assert (v.process, v.visit_id, v.direction, v.allowed) == ("YES", None, "IN", False)
+    out = replace(OTHER, lane="OUT-1", allowed=True)
+    v = judge(LOOP_VEHICLE, Around(raises=(ALLOWED, out)))
+    assert (v.direction, v.allowed) == (None, True)
+
+
+def test_a_vehicle_uses_up_one_pass_its_own_or_the_oldest() -> None:
+    again = replace(PASS, at=NOW + timedelta(seconds=2))
+    assert used_up(LOOP_VEHICLE, [OTHER, PASS, again]) == [PASS, again]
+    assert used_up(replace(LOOP_VEHICLE, plate="B 1 A"), [PASS, OTHER]) == [OTHER]
+
+
+def test_the_same_visit_raised_twice_keeps_its_visit() -> None:
+    again = replace(ALLOWED, at=NOW + timedelta(seconds=2))
+    v = judge(LOOP_VEHICLE, Around(raises=(SILENT_PASS, again)))
+    assert (v.visit_id, v.allowed, v.reason) == (VISIT, True, None)
+
+
+def test_another_trucks_confirmed_pass_does_not_confirm_this_one() -> None:
+    v = judge(replace(LOOP_VEHICLE, plate="D 8783 FW"), Around(raises=(SILENT_PASS, OTHER)))
+    assert (v.process, v.reason) == ("YES", "RAISE_UNCONFIRMED")
+
+
+def test_plates_no_rule_knows_are_compared_without_their_punctuation() -> None:
+    assert same_plate("RI-1 ", "ri 1")
+    assert not same_plate("--", "??")
+
+
+def test_confirmed_hand_beside_a_silent_pass() -> None:
+    v = judge(LOOP_VEHICLE, Around(raises=(SILENT_PASS, HAND)))
+    assert (v.process, v.opened_by, v.reason) == ("YES", "HAND", "RAISE_UNCONFIRMED")
+
+
+def test_a_silent_pass_under_palang_darurat() -> None:
+    v = judge(LOOP_VEHICLE, Around(raises=(SILENT_PASS,), emergency=True))
+    assert (v.process, v.opened_by, v.reason) == ("YES", "EMERGENCY", "RAISE_UNCONFIRMED")
