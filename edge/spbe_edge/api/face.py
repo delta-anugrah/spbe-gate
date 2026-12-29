@@ -1,11 +1,12 @@
 """Face enrollment and face test for the tablet (SPEC-EDGE §6.4, §7 /crews/{id}/enroll).
 
 Faces are stored only as encrypted embeddings (crew id bound as AAD). Photos stay in memory just
-long enough to be embedded, and nothing about a face is logged. Responses carry English reason
-codes; the tablet turns them into Indonesian text."""
+long enough to be embedded; a scan that fails leaves one picture on the PC (face_failures.py). A
+registration logs its outcome in reason codes and counts, never a picture, an embedding or whose
+face it is. Responses carry English reason codes; the tablet turns them into Indonesian text."""
 
 import asyncio
-import statistics
+import logging
 import time
 import uuid
 from collections import Counter
@@ -30,21 +31,24 @@ from spbe_edge.db.repo import next_crew_code
 from spbe_edge.devices.base import FrameSource, Image
 from spbe_edge.devices.camera import CaptureSource
 from spbe_edge.devices.pushed_source import PushedSource
+from spbe_edge.face_failures import keep_failure
 from spbe_edge.text import aman
 from spbe_edge.vision.face import preview
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import encrypt_template
 from spbe_edge.vision.face.enroll import EnrollError, Template, enroll, registered_as
-from spbe_edge.vision.face.guide import Challenge, Progress, look, random_turns
+from spbe_edge.vision.face.guide import Progress
 from spbe_edge.vision.face.preview import FaceSeen
 from spbe_edge.vision.face.templates import TemplateKeyMismatch, load_templates
 from spbe_edge.vision.face.verifier import FrameAnalysis, analyze_frame, verify
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 CAPTURE_COUNT = 5
 FACE_LOCK = 0x46414345  # "FACE": the Postgres advisory lock of the one-face-one-crew check
 CAPTURE_GAP_S = 0.4  # spread the enrollment photos over a couple of seconds
-CAPTURE_TIMEOUT_S = 30.0  # the frontal photos, then the head turns
+CAPTURE_TIMEOUT_S = 30.0  # all the photos
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_FRAME_BYTES = 2 * 1024 * 1024  # one pushed camera frame; a 1280x720 JPEG is ~0.1 MB
 DEVICE_ID = r"^[A-Za-z0-9-]{8,64}$"  # the pushing page's own random id
@@ -185,108 +189,101 @@ async def _new_frames(source: FrameSource, deadline: float) -> AsyncIterator[Ima
         yield img
 
 
-async def _capture(svc: Services, lane: str, camera: CameraConfig) -> list[Template]:
-    """Guided enrollment on the lane's camera (guide.py): CAPTURE_COUNT frontal photos, then the
-    head turns in a random order, shown on the tablet as it goes (GET /face/cameras/{lane}/capture).
-    Without liveness (`liveness: none`, dev only) no turns are asked either."""
+async def _capture(svc: Services, lane: str, camera: CameraConfig) -> tuple[list[Template], Image]:
+    """Guided enrollment on the lane's camera: CAPTURE_COUNT frontal photos, shown on the tablet as
+    it goes (GET /face/cameras/{lane}/capture)."""
     source = _source(svc, camera)
     if lane in svc.captures:
         raise _problem(409, "CAPTURE_BUSY")
-    progress = Progress(random_turns() if svc.face.liveness else (), CAPTURE_COUNT)
+    progress = Progress(CAPTURE_COUNT)
     svc.captures[lane] = progress
     try:
         deadline = time.monotonic() + CAPTURE_TIMEOUT_S
-        photos, yaws = await _frontal(svc, source, progress, deadline)
-        templates = await _enroll(svc, photos)
-        challenge = Challenge(progress.turns, statistics.median(yaws))
-        await _turns(svc, source, progress, challenge, templates, deadline)
-        return templates
+        return await _enroll(svc, await _frontal(svc, source, progress, deadline))
     finally:
         del svc.captures[lane]
 
 
 async def _frontal(
     svc: Services, source: FrameSource, progress: Progress, deadline: float
-) -> tuple[list[Image], list[float]]:
-    """CAPTURE_COUNT frames that pass the quality gate and liveness, CAPTURE_GAP_S apart, and their
-    yaw. On a timeout the 422 names the most common problem of the faces seen, with the count of
+) -> list[Image]:
+    """CAPTURE_COUNT frames of one face alone that pass the quality gate and liveness, CAPTURE_GAP_S
+    apart. On a timeout the 422 names the most common problem of the faces seen, with the count of
     frames per reason and the best liveness/sharpness reached (numbers only, no image)."""
     cfg, loop = svc.cfg.face, asyncio.get_running_loop()
     photos: list[Image] = []
-    yaws: list[float] = []
     seen: Counter[str] = Counter()
+    shots: dict[str, Image] = {}  # the last frame refused for each reason
     best_live = best_blur = 0.0
     async for img in _new_frames(source, deadline):
         a = await loop.run_in_executor(None, analyze_frame, img, {}, cfg, svc.face)
-        if a.quality is not None and a.quality.ok and a.live >= cfg.live_threshold:
+        if a.valid and a.live >= cfg.live_threshold and a.faces == 1:
             photos.append(img)
-            yaws.append(a.quality.yaw_deg)
             progress.photos, progress.hint = len(photos), None
             if len(photos) == CAPTURE_COUNT:
-                return photos, yaws
+                return photos
             await asyncio.sleep(CAPTURE_GAP_S)
             continue
         if a.quality is not None:
             best_blur = max(best_blur, a.quality.blur)
         if a.valid:
             best_live = max(best_live, a.live)
-        reason = "NO_FACE" if a.quality is None else a.quality.reason or "NOT_LIVE"
+        if a.faces > 1:  # someone behind the crew: wait for them to leave, enroll() refuses it
+            reason = "MULTIPLE_FACES"
+        else:
+            reason = "NO_FACE" if a.quality is None else a.quality.reason or "NOT_LIVE"
         progress.hint = reason
         seen[reason] += 1
+        shots[reason] = img
     faces = {k: n for k, n in seen.items() if k != "NO_FACE"}  # says more than an empty frame
+    worst = max(faces, key=faces.__getitem__) if faces else "NO_FACE"
+    await keep_failure(svc.cfg.evidence, "register", worst, shots.get(worst))
     raise _problem(
         422,
-        max(faces, key=faces.__getitem__) if faces else "NO_FACE",
+        worst,
         frames=dict(seen),
         best_live=round(best_live, 2),
         best_blur=round(best_blur),
     )
 
 
-async def _turns(
-    svc: Services,
-    source: FrameSource,
-    progress: Progress,
-    challenge: Challenge,
-    templates: Sequence[Template],
-    deadline: float,
-) -> None:
-    """The head turns asked, each by the face just photographed; the wrong way fails at once. On a
-    timeout the 422 names what most frames showed: NO_TURN (the face, not turning), NO_FACE,
-    TOO_SMALL or NOT_SAME_FACE, with the count of frames per reason."""
-    cfg, loop = svc.cfg.face, asyncio.get_running_loop()
-    photographed = [t.embedding for t in templates]
-    seen: Counter[str] = Counter()
-    if (step := challenge.step) is None:
-        return
-    progress.step = step
-    async for img in _new_frames(source, deadline):
-        problem, yaw = await loop.run_in_executor(None, look, img, photographed, cfg, svc.face)
-        progress.hint = problem
-        if problem is None and not challenge.see(yaw):
-            raise _problem(422, "WRONG_TURN")
-        if (step := challenge.step) is None:
-            return
-        progress.step = step
-        seen[problem or "NO_TURN"] += 1
-    raise _problem(422, seen.most_common(1)[0][0] if seen else "NO_FACE", frames=dict(seen))
-
-
-async def _enroll(svc: Services, images: list[Image]) -> list[Template]:
+async def _enroll(svc: Services, images: list[Image]) -> tuple[list[Template], Image]:
+    """The templates, and a photo of the face for _refuse_registered()."""
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, enroll, images, svc.face, svc.cfg.face)
+    try:
+        templates = await loop.run_in_executor(None, enroll, images, svc.face, svc.cfg.face)
+    except EnrollError as e:
+        shot = images[e.photo - 1] if e.photo else None
+        await keep_failure(svc.cfg.evidence, "register", e.reason, shot)
+        raise
+    return templates, images[0]
 
 
 async def _face_templates(
     svc: Services, lane: str | None, photos: list[UploadFile] | None = None
-) -> list[Template]:
-    """From uploaded photos, or else guided on the lane's face camera."""
+) -> tuple[list[Template], Image]:
+    """From uploaded photos, or else guided on the lane's face camera; with one photo of it."""
+    start = time.monotonic()
     try:
         if photos:
-            return await _enroll(svc, [_decode(await p.read()) for p in photos])
-        return await _capture(svc, *_face_camera(svc, lane))
+            captured = await _enroll(svc, [_decode(await p.read()) for p in photos])
+        else:
+            captured = await _capture(svc, *_face_camera(svc, lane))
     except EnrollError as e:
-        raise _problem(422, e.reason, photo=e.photo) from e
+        refused = _problem(422, e.reason, photo=e.photo)
+        _log_refused(lane, refused, start)
+        raise refused from e
+    except HTTPException as e:
+        _log_refused(lane, e, start)
+        raise
+    log.info("face registration lane=%r captured took=%.1fs", lane, time.monotonic() - start)
+    return captured
+
+
+def _log_refused(lane: str | None, e: HTTPException, start: float) -> None:
+    """Why the capture failed: `e.detail` holds the reason code and numbers only (_problem)."""
+    took = time.monotonic() - start
+    log.info("face registration lane=%r refused %s took=%.1fs", lane, e.detail, took)
 
 
 def _add_templates(
@@ -323,7 +320,11 @@ async def _candidates(
 
 
 async def _refuse_registered(
-    s: AsyncSession, svc: Services, templates: Sequence[Template], own: uuid.UUID | None = None
+    s: AsyncSession,
+    svc: Services,
+    templates: Sequence[Template],
+    own: uuid.UUID | None = None,
+    photo: Image | None = None,
 ) -> None:
     """409 FACE_TAKEN, naming the crew, when the face is another crew's (`own`: the one enrolled
     again): one person, one crew, else the gate's 1:N check may answer the wrong one."""
@@ -337,6 +338,8 @@ async def _refuse_registered(
     photos = [t.embedding for t in templates]
     if (found := registered_as(photos, known, svc.cfg.face.match_threshold)) is None:
         return
+    log.info("face registration refused reason=FACE_TAKEN")  # whose face: only in the answer
+    await keep_failure(svc.cfg.evidence, "register", "FACE_TAKEN", photo)
     crew = (await _crews(s, svc.face.embedder.name, [uuid.UUID(found)]))[0]
     raise _problem(409, "FACE_TAKEN", name=crew.name, code=crew.code, company=crew.company_name)
 
@@ -416,12 +419,12 @@ async def enroll_face(
     async with svc.sessions() as s:
         if (await _crew(s, crew_id)).consent_at is None:
             raise _problem(409, "NO_CONSENT")
-    templates = await _face_templates(svc, lane, photos)
+    templates, photo = await _face_templates(svc, lane, photos)
     async with svc.sessions() as s, s.begin():
         # the capture took seconds: consent again under the row lock, which a delete waits for
         if (await _crew(s, crew_id, lock=True)).consent_at is None:
             raise _problem(409, "NO_CONSENT")
-        await _refuse_registered(s, svc, templates, own=crew_id)
+        await _refuse_registered(s, svc, templates, own=crew_id, photo=photo)
         await s.execute(delete(FaceTemplate).where(FaceTemplate.crew_id == crew_id))
         _add_templates(s, svc, crew_id, templates)
     return EnrollOut(templates=len(templates))
@@ -435,9 +438,9 @@ async def capture_face_draft(body: FaceDraftIn, svc: Svc, lane: str | None = Non
     if not body.consent:
         raise _problem(409, "NO_CONSENT")
     consent_at = datetime.now(UTC)
-    templates = await _face_templates(svc, lane)
+    templates, photo = await _face_templates(svc, lane)
     async with svc.sessions() as s:
-        await _refuse_registered(s, svc, templates)
+        await _refuse_registered(s, svc, templates, photo=photo)
     return FaceDraftOut(token=svc.face_drafts.put(templates, consent_at), templates=len(templates))
 
 
@@ -504,6 +507,8 @@ async def face_test(body: VerifyIn, svc: Svc) -> VerifyOut:
         raise _problem(409, "NO_ENROLLED_FACE")
     deadline = time.monotonic() + (body.timeout_s or svc.cfg.timeouts.face_s)
     r = await verify(source, candidates, svc.cfg.face, deadline, svc.face)
+    if r.reason != "MATCH":
+        await keep_failure(svc.cfg.evidence, "test", r.reason, r.best_frame, r.hint)
     crew = None
     if r.crew_id is not None:
         async with svc.sessions() as s:

@@ -29,6 +29,38 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-30 · edge, web · Failed face scans: why, with a picture, and no head turn (branch feat/face-refusal-log)
+
+**1. Result**
+
+- A face registration only needs the crew to look straight at the camera: the left and right turns are gone. Someone behind the crew delays the photos instead of failing them at the end.
+- The edge log says how each registration ended: the reason, frames per reason, best liveness and sharpness. Never a name or a picture.
+- Every failed face scan (registration, gate, Face Check) leaves one picture on the PC for 7 days, shown to a Developer in Perangkat, tab Wajah Gagal.
+- Docs: CLAUDE.md rule 2, SPEC-EDGE, STATUS, DEVELOPMENT, TODO, ADR 0002, local-app-qa.
+
+**2. Tests**
+
+| Check                                                          | Result                                                                                  |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                                         | pass: 1211                                                                              |
+| `make test-web-db`                                             | pass: 184                                                                               |
+| `pnpm exec vitest run`                                         | 679 pass, 1 fail on the dev Mac: `packages/core` ssrf.test.ts, not touched here         |
+| `pnpm lint`, `pnpm typecheck`, `uv run mypy`, `make dup-check` | pass                                                                                    |
+| Playwright, every spec                                         | 97 pass, 5 fail on an overloaded Mac; the 5 pass when repeated (swipe on the third run) |
+| pc-spbe-01 and a real tablet                                   | not tested (T-118)                                                                      |
+
+**3. Needed from you**
+
+- [ ] Include the pictures of failed scans in the DPIA (they may show a person who gave no consent).
+
+**4. Next**
+
+- Try T-118 on pc-spbe-01, then tune the thresholds from the pictures.
+
+**Decisions**
+
+- 7 days, on the PC only, Developer only: enough to find the cause, the least personal data kept.
+
 ## 2026-12-29 · edge, web · Connection notice, raise retry, in or out (branch feat/connection-notice)
 
 **1. Result**

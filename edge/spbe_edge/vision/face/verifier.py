@@ -32,6 +32,7 @@ class FrameAnalysis:
     live: float = 0.0
     crew_id: str | None = None  # best-scoring candidate, even below the threshold
     score: float = 0.0
+    faces: int = 1  # in the frame; `face` is the largest
 
     @property
     def valid(self) -> bool:
@@ -45,29 +46,31 @@ class VerifyResult:
     live_score: float
     frames_used: int
     reason: Reason
-    best_frame: Image | None = None  # evidence frame; the caller stores it
+    # a match: its best frame; else one that shows why it failed (face_failures.py keeps it)
+    best_frame: Image | None = None
     hint: str | None = None  # most common reason a frame did not count (quality code or NO_FACE)
 
 
 def analyze_frame(
     img: Image, candidates: Candidates, cfg: FaceConfig, engine: FaceEngine
 ) -> FrameAnalysis:
-    face = largest(engine.detector.detect(img))
+    faces = engine.detector.detect(img)
+    face = largest(faces)
     if face is None:
         return FrameAnalysis(None, None)
     quality = check_quality(img, face, cfg)
     if not quality.ok:
-        return FrameAnalysis(face, quality)
+        return FrameAnalysis(face, quality, faces=len(faces))
     live = engine.liveness.score(img, face) if engine.liveness else 1.0
     if not candidates:  # preview, enrollment capture: skip the embedder's ~13 ms a frame
-        return FrameAnalysis(face, quality, live)
+        return FrameAnalysis(face, quality, live, faces=len(faces))
     emb = engine.embedder.embed(img, face)
     crew_id, score = None, 0.0
     for cid, templates in candidates.items():
         s = max((float(t @ emb) for t in templates), default=0.0)
         if s > score:
             crew_id, score = cid, s
-    return FrameAnalysis(face, quality, live, crew_id, score)
+    return FrameAnalysis(face, quality, live, crew_id, score, len(faces))
 
 
 async def verify(
@@ -82,6 +85,7 @@ async def verify(
     window: deque[tuple[FrameAnalysis, Image]] = deque(maxlen=cfg.window_frames)
     used, last_ts = 0, None
     rejected: Counter[str] = Counter()
+    shots: dict[str, Image] = {}  # the last frame rejected for each reason
     while time.monotonic() < deadline:
         latest = source.latest()
         if latest is None or latest[1] == last_ts:
@@ -90,14 +94,21 @@ async def verify(
         img, last_ts = latest
         a = await loop.run_in_executor(None, analyze_frame, img, candidates, cfg, engine)
         if not a.valid:
-            rejected[a.quality.reason if a.quality and a.quality.reason else "NO_FACE"] += 1
+            why = a.quality.reason if a.quality and a.quality.reason else "NO_FACE"
+            rejected[why] += 1
+            shots[why] = img
             continue
         window.append((a, img))
         used += 1
         if len(window) >= cfg.min_votes and (match := _match(window, used, cfg)):
             return match
     hint = rejected.most_common(1)[0][0] if rejected else None
-    return dataclasses.replace(_no_match(window, used, cfg), hint=hint)
+    shot: Image | None = None
+    if hint and len(window) < cfg.window_frames:
+        shot = shots[hint]
+    elif window:  # enough good frames, or nothing rejected: the one nearest to a match
+        shot = max(window, key=lambda p: p[0].score)[1]
+    return dataclasses.replace(_no_match(window, used, cfg), hint=hint, best_frame=shot)
 
 
 def _match(

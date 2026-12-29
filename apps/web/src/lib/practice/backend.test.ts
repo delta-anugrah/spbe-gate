@@ -125,7 +125,7 @@ describe("Daftar Baru", () => {
 
     const draft = backend.answer("/face/drafts?lane=IN-1", { method: "POST", body: "{}" });
     await wait(400);
-    expect(await send("/face/cameras/IN-1/capture")).toMatchObject({ step: "FRONT" });
+    expect(await send("/face/cameras/IN-1/capture")).toMatchObject({ needed: 5, photos: 0 });
     await wait(5000);
     expect(await draft).toEqual({ token: "latihan", templates: 5 });
     expect(await send("/face/cameras/IN-1/capture")).toBeNull();
