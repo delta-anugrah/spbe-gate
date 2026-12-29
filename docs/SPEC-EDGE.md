@@ -354,9 +354,15 @@ karena bacaan pertama loop hanya diumumkan sekali.
   bus, pulse relay, jawaban tombol dan baris database (selain milik perekam, sesudah penilaian terakhirnya) harus sama, termasuk jam palsunya. Merah berarti
   gate bertingkah lain: perbaiki perekamnya, jangan longgarkan perbandingannya. Beban CPU tidak terlihat di sini (jamnya palsu).
 
-Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 2026-12-29, belum dipakai proses mana pun): dari satu
-gambar per detik ia memberi tiap kendaraan di tiang palang, arahnya, dan detik saat platnya terlihat (masuk: sampai 6 s sebelum berhenti
-atau sampai tiang; keluar: 3 s sesudah ekornya lewat). Diukur di 30 klip siang 2026-12-28; malam dan hujan belum.
+Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 2026-12-29, belum dipakai proses mana pun): satu
+`VehicleFinder` per kamera diberi gambar abu kecil berurutan, berkas demi berkas, tiap 1 s (paling jarang 2 s), dan memberi tiap kendaraan
+di tiang palang, arahnya, dan detik saat platnya terlihat (masuk: sampai 6 s sebelum berhenti atau sampai tiang; keluar: 3 s sesudah
+ekornya lewat). Jalan kosong dikenali dari gambar yang kembali sesudah tertutup kendaraan, jadi truk yang lama parkir tidak dianggap jalan.
+Selama jalan belum dikenal, kamera tergeser, atau gambar terlalu gelap, ia memberi rentang buta (`Blind`), bukan "tidak ada kendaraan";
+orang di dekat kamera dan sorot lampu juga hanya jadi `Blind`. Arah yang tidak terlihat jelas ditulis `None`, dan `more` berarti mungkin
+lebih dari satu kendaraan: platnya dicari di kedua ujung (`also`). Batas: dua truk berjarak di bawah 1 s (2 s kalau gambarnya tiap 2 s)
+bisa terbaca satu tanpa tanda. Syarat angkanya: tiang di tepi kiri gambar, siang, kering, 30 klip 2026-12-28 berisi sembilan kendaraan;
+malam sungguhan, lampu sungguhan, dan hujan belum diukur.
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
 
