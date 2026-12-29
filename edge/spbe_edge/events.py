@@ -858,7 +858,9 @@ class EventRecorder:
             (r for r in reversed(g.plates) if not any(same_plate(r.what, m) for m in old)), None
         )
         seen_by = ["loop", *(["camera"] if read else []), *(["tag"] if epc else [])]
-        let_in = any(r.confirmed and v.start - NEAR <= r.at <= v.end for r in a.raises)
+        let_in = a.emergency or any(
+            r.confirmed and v.start - NEAR <= r.at <= v.end for r in a.raises
+        )
         v = replace(
             v,
             seen_by=frozenset(seen_by),

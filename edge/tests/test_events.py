@@ -982,6 +982,22 @@ async def test_a_vehicle_that_backed_out_is_never_accused(gate: Gate, case: str,
     assert await gate.verdicts() == [("UNKNOWN", by, "TURNED_BACK")]
 
 
+@pytest.mark.parametrize("state", ["HOLD", "IDENTIFYING"])
+async def test_a_truck_that_drives_off_under_palang_darurat(gate: Gate, state: str) -> None:
+    """Under a held-up arm a lane never reaches its barrier step: leaving is no turning back."""
+    await gate.known()
+    gate.held = {"IN-1", "OUT-1"}
+    await gate.loop("occupied")
+    await gate.tag(A_EPC)
+    await gate.state(state, attempt_id=uuid.uuid4(), rfid_epc=A_EPC)
+    await gate.wait(3)
+    await gate.loop("clear")
+    await gate.state("IDLE")
+    gate.held = set()
+    await gate.wait(12)
+    assert await gate.verdicts() == [("NO", "EMERGENCY", None)]
+
+
 async def test_a_flicker_in_hold_and_then_its_pass(gate: Gate) -> None:
     await gate.known()
     await gate.loop("occupied")
