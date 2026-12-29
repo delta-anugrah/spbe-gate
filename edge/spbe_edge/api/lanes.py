@@ -29,6 +29,7 @@ from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.speaker import GateSpeaker
+from spbe_edge.events import EventRecorder
 from spbe_edge.evidence import EvidenceService, Kind, photo_path, try_path
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import REASON_MIN, aman
@@ -81,6 +82,14 @@ def start_lanes(svc: Services) -> None:
         EvidenceService(svc.cfg, svc.cameras, svc.bus, svc.anpr_cameras.for_lane).run(),
         svc.foto.sapu(),
         DeviceHistory(svc.sessions, svc.clock, lambda: _flat(svc.device_states())).run(),
+        EventRecorder(
+            svc.cfg,
+            svc.sessions,
+            svc.bus,
+            svc.clock,
+            emergency=lambda: any(io.emergency() for io in svc.lane_io.values()),
+            passed=lambda _passage: None,
+        ).run(),
     ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr

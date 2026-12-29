@@ -1,0 +1,966 @@
+"""Every event of the gate, recorded beside the lanes for the cloud (`site_events`, switch
+`event_log`; design 2026-12-29-gate-events).
+
+It only listens: what the bus tells is taken at once into memory, and once a second one short
+transaction copies the rows the gate wrote itself (barrier, HOLD, tailgate, devices), stores all of
+it and judges the vehicles that have gone (passages.py). It may lose an event; it never holds up a
+lane, the bus or the start. Every row is made from one source (`source_id`), so nothing doubles."""
+
+import asyncio
+import logging
+import time
+import uuid
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import ExitStack
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
+from typing import Any
+
+from pydantic import BaseModel
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on, insert
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from spbe_edge.bus import Bus, Subscription, Topic
+from spbe_edge.clock import Clock
+from spbe_edge.config import LaneConfig, Settings
+from spbe_edge.db import repo
+from spbe_edge.db.models import (
+    Attempt,
+    DeviceHeartbeat,
+    GateEvent,
+    Lane,
+    SiteEvent,
+    SyncState,
+    Vehicle,
+)
+from spbe_edge.ids import uuid7
+from spbe_edge.passages import Around, Raise, judge, same_plate, used_up
+from spbe_edge.passages import Vehicle as Seen
+from spbe_edge.topics import (
+    ALERT,
+    ANPR,
+    BARRIER_CMD,
+    BARRIER_STATE,
+    FACE,
+    LOOP,
+    RFID,
+    STATE,
+    Alert,
+    AnprRead,
+    BarrierCmd,
+    BarrierState,
+    FaceResult,
+    LaneSnapshot,
+    LoopState,
+    RfidRead,
+)
+from spbe_edge.vision.anpr.plate_rules import normalize
+
+TOPICS: tuple[Topic[Any], ...] = (
+    RFID,
+    LOOP,
+    ANPR,
+    FACE,
+    BARRIER_CMD,
+    BARRIER_STATE,
+    STATE,
+    ALERT,
+)
+FACES = {"MATCH", "NO_MATCH", "NOT_LIVE", "NO_FACE", "TIMEOUT", "NO_CANDIDATES"}
+MOVES = {"PERANGKAT": "HAND", "EMERGENCY": "EMERGENCY"}  # who pressed -> why
+REFUSALS = {"LOOP_OCCUPIED", "LOOP_UNREADABLE", "PORTAL_BUSY"}
+ALIVE = "events_alive"  # sync_state: until when everything is recorded
+# a vehicle the camera alone saw is no accusation yet (design section 7 item 7)
+CAMERA_TRUSTED = False
+
+ROUND_S = 1.0
+SWITCH_EVERY = timedelta(seconds=10)
+ALIVE_EVERY = timedelta(seconds=60)
+DB_S = 30  # a database that hangs: the round is given up, the bus is drained meanwhile
+MAX_KEPT = 5000  # events in memory while the database is away
+BATCH = 500
+LOOKBACK = timedelta(minutes=10)  # a row can be committed after one with a later id
+KEEP = timedelta(days=90)
+GAP = timedelta(minutes=2)
+TAG_GONE = timedelta(seconds=30)
+FLICKER = timedelta(seconds=3)  # a loop clear for less is still the same vehicle
+NEAR = timedelta(seconds=20)  # a tag or plate read this long before the loop is the vehicle's
+JUDGE_AFTER = timedelta(seconds=10)
+LINGERS = timedelta(seconds=60)  # a truck that passed is still in the antenna's view this long
+CLOSE_ANSWER = timedelta(seconds=5)
+RAISE_ANSWER = timedelta(seconds=18)  # devices/io.py tries a failed raise again for 10 s
+HAND_ROW = timedelta(seconds=5)  # a hand press's row comes after its move
+UNEXPLAINED = timedelta(seconds=10)
+CARRIED = timedelta(minutes=10)
+HORIZON = timedelta(days=1)  # how far back a judgement looks
+
+Loop = tuple[str, int]  # IO module, loop input
+log = logging.getLogger(__name__)
+
+
+def around(
+    rows: Iterable[SiteEvent],
+    v: Seen,
+    plates: Mapping[uuid.UUID, str] | None = None,
+    *,
+    emergency: bool = False,
+    edge_gap: bool = False,
+    marks: frozenset[str] = frozenset(),
+) -> Around:
+    """What the stored rows of the vehicle's portal say of the time around it: BARRIER, SYSTEM and
+    the PASSAGE rows before it. `plates`: an attempt's truck; `marks`: more of the vehicle before.
+
+    One vehicle uses up one pass. A PASS its vehicle did not use (another visit's, a vehicle whose
+    plate differs, one that turned back) goes on to the next one, at most CARRIED old."""
+    rows = sorted(rows, key=lambda r: r.at)
+    raises = [_raise(r, plates or {}) for r in rows if r.code == "BARRIER" and _raises(r)]
+    since: datetime | None = None
+    prev_end: datetime | None = None
+    left: list[Raise] = []
+    names: set[str] = set()
+    for p in rows:
+        if p.code != "PASSAGE" or p.at >= v.start:
+            continue
+        prev = _seen(p)
+        names = {m for m in (prev.plate, prev.tag_plate) if m}
+        prev_end = prev.end
+        if prev.seen_by == {"camera"} and not prev.plate and not CAMERA_TRUSTED:
+            continue  # maybe no vehicle at all: the truck behind it keeps its pass
+        left = [r for r in left if p.at - r.at <= CARRIED]
+        there = left + [r for r in raises if (since is None or r.at > since) and r.at <= prev.end]
+        used = used_up(prev, there) if p.data.get("process") == "YES" else []
+        names |= {r.plate for r in used if r.plate}
+        left = [r for r in there if r.kind == "PASS" and r not in used]
+        since = prev.end
+    own = [r for r in raises if (since is None or r.at > since) and r.at <= v.end]
+    return Around(
+        prev_end=prev_end,
+        raises=(*(r for r in left if v.start - r.at <= CARRIED), *own),
+        emergency=emergency,
+        arm_may_be_up=_arm_may_be_up(rows, v),
+        edge_gap=edge_gap or any(_gap_near(r, v) for r in rows),
+        camera_trusted=CAMERA_TRUSTED,
+        prev_marks=marks | names,
+    )
+
+
+def _raises(r: SiteEvent) -> bool:
+    return r.data.get("action") == "open" and r.data.get("why") != "REVERSE"
+
+
+def _raise(r: SiteEvent, plates: Mapping[uuid.UUID, str]) -> Raise:
+    why = r.data.get("why")
+    return Raise(
+        at=r.at,
+        kind="PASS" if why in ("PASS", "OVERRIDE") else "HAND",
+        confirmed=r.data.get("result") == "ok",
+        plate=plates.get(r.attempt_id) if r.attempt_id else None,
+        allowed=why == "OVERRIDE",
+        visit_id=r.visit_id,
+        lane=r.lane,
+    )
+
+
+def _seen(p: SiteEvent) -> Seen:
+    d = p.data
+    return Seen(
+        p.at, p.until or p.at, frozenset(d.get("seen_by") or ()), d.get("plate"), d.get("tag_plate")
+    )
+
+
+def _arm_may_be_up(rows: Iterable[SiteEvent], v: Seen) -> bool:
+    """The last lowering before it was refused, failed or skipped, or was turned around."""
+    up = False
+    for r in rows:
+        if r.code != "BARRIER":
+            continue
+        if r.data.get("action") == "close" and r.at <= v.start:
+            up = r.data.get("result") != "ok"
+        elif r.data.get("why") == "REVERSE" and r.at <= v.end:
+            up = True
+    return up
+
+
+def _gap_near(r: SiteEvent, v: Seen) -> bool:
+    gap = r.code == "SYSTEM" and r.data.get("what") == "EDGE_GAP" and r.until is not None
+    return gap and r.at <= v.end and r.until is not None and r.until >= v.start - NEAR
+
+
+@dataclass
+class _Tag:
+    """A tag in view of the antennas, until not read for TAG_GONE."""
+
+    source: str
+    first: datetime
+    last: datetime
+    strength: int
+    lanes: list[str]
+    started: bool = False
+
+
+@dataclass
+class _OnLoop:
+    start: datetime
+    unsure: bool  # its start or end is only "since unknown"
+    emergency: bool
+    end: datetime | None = None  # None: still there
+    turned: bool = False  # its lane ended its pass before the barrier was told to open
+
+
+@dataclass
+class _LoopView:
+    """One physical loop, whichever lanes read it."""
+
+    on: set[str] = field(default_factory=set)  # the lanes that say occupied
+    doubt: bool = True  # what it did since the start or the last outage is unknown
+    now: _OnLoop | None = None
+
+
+@dataclass(frozen=True)
+class _Read:
+    at: datetime
+    lane: str
+    what: str  # the EPC, or the plate
+    strength: int = 0
+    by: str = ""
+
+
+@dataclass(frozen=True)
+class _Gone:
+    """A vehicle that left the loop, waiting for its judgement."""
+
+    key: Loop
+    source: str
+    seen: _OnLoop
+    end: datetime
+    tags: tuple[_Read, ...]
+    plates: tuple[_Read, ...]
+
+
+@dataclass
+class _Move:
+    """What the bus said about a barrier, in its order."""
+
+    at: datetime
+    lane: str
+    what: str  # cmd, or an answer: open, closed, fault, blocked
+    action: str = ""  # a cmd's
+    which: str | None = None  # a cmd's
+    note: str = ""  # a blocked close's
+    used: bool = False
+
+
+@dataclass
+class _Press:
+    """A BARRIER row of a pass, waiting for its relay's answer."""
+
+    row: SiteEvent
+    cmd: _Move | None = None
+
+
+class EventRecorder:
+    def __init__(
+        self,
+        cfg: Settings,
+        sessions: async_sessionmaker[AsyncSession],
+        bus: Bus,
+        clock: Clock,
+        emergency: Callable[[], bool],  # Palang Darurat holds the barriers up
+        passed: Callable[[SiteEvent], None],  # each new PASSAGE, once stored
+    ) -> None:
+        self.cfg, self.sessions, self.bus, self.clock = cfg, sessions, bus, clock
+        self.emergency, self.passed = emergency, passed
+        self._was_off = False
+        self._fresh()
+
+    def _fresh(self) -> None:
+        """Nothing known yet: the start of the edge, or the switch turned on again."""
+        self._kept: dict[str, SiteEvent] = {}  # to store, by source, oldest first
+        self._epcs: dict[str, str] = {}  # a kept TAG's full EPC, for its plate; never stored
+        self._dropped: tuple[datetime, datetime, int] | None = None
+        self._tags: dict[str, _Tag] = {}
+        self._loops: dict[Loop, _LoopView] = {}
+        self._gone: deque[_Gone] = deque()
+        self._reads: deque[_Read] = deque(maxlen=MAX_KEPT)
+        self._plates: deque[_Read] = deque(maxlen=100)
+        self._moves: deque[_Move] = deque(maxlen=300)
+        self._presses: list[_Press] = []
+        self._lane: dict[str, LaneSnapshot] = {}
+        self._no_face: dict[str, uuid.UUID] = {}  # lane -> the attempt whose NO_CANDIDATES is kept
+        self._down: dict[str, tuple[str, datetime]] = {}  # device -> its open DEVICE row
+        self._copied: set[str] = set()  # sources already read, of the rows still looked at
+        self._last_tag: dict[Loop, tuple[datetime, str]] = {}  # the vehicle before: gone at, EPC
+        self._floor: datetime | None = None  # rows from here on are copied; None: not begun
+        self._gap: tuple[datetime, datetime] | None = None
+        self._alive_at: datetime | None = None
+        self._switch_at: datetime | None = None
+        self._failing = False
+
+    # --- running -------------------------------------------------------------------------------
+
+    async def run(self) -> None:
+        while True:
+            try:
+                if await self._switched_on():
+                    await self._record()
+                self._was_off = True
+            except Exception as e:  # the database away: the switch is asked again
+                self._failed(e)
+            await self.clock.sleep(SWITCH_EVERY.total_seconds())
+
+    async def _switched_on(self) -> bool:
+        async with asyncio.timeout(DB_S), self.sessions() as s:
+            return await repo.event_log_on(s)
+
+    async def _record(self) -> None:
+        """Listen and store until the switch goes off."""
+        self._fresh()
+        with ExitStack() as subs:
+            listening = [
+                asyncio.create_task(
+                    self._listen(lane.id, subs.enter_context(self.bus.subscribe(lane.id, topic)))
+                )
+                for lane in self.cfg.lanes
+                for topic in TOPICS
+            ]
+            try:
+                while await self._safe_round():
+                    await self.clock.sleep(ROUND_S)
+            finally:
+                for task in listening:
+                    task.cancel()
+                await asyncio.gather(*listening, return_exceptions=True)
+
+    async def _listen(self, lane: str, events: Subscription[Any]) -> None:
+        """Take each event at once, whatever the database does: the bus never piles up for us."""
+        async for event in events:
+            try:
+                self._take(lane, event)
+            except Exception as e:  # the type only: a message could carry an EPC
+                log.warning("gate event %s not taken: %s", type(event).__name__, type(e).__name__)
+
+    async def _safe_round(self) -> bool:
+        try:
+            on = await self._round()
+        except Exception as e:  # all of it is still in memory: the next round tries again
+            if _refused(e):
+                self._drop_batch()  # a row the database refuses would hold up all the others
+            self._failed(e)
+            return True
+        self._failing = False
+        return on
+
+    def _failed(self, e: Exception) -> None:
+        if not self._failing:  # once per outage, the type only: a message could carry an EPC
+            log.warning("gate events not written: %s", type(e).__name__)
+        self._failing = True
+
+    # --- the bus -------------------------------------------------------------------------------
+
+    def _take(self, lane: str, event: BaseModel) -> None:
+        now = self.clock.now()
+        match event:
+            case RfidRead():
+                self._tag(lane, event)
+            case AnprRead():
+                self._plate(lane, event)
+            case FaceResult():
+                if event.reason in FACES:
+                    self._face(lane, event.ts, f"bus:{event.event_id}", event)
+            case LoopState():
+                self._loop(lane, event)
+            case LaneSnapshot():
+                self._state(lane, event, now)
+            case BarrierCmd() if event.action != "stop":
+                self._moves.append(_Move(now, lane, "cmd", event.action, event.which))
+            case BarrierState():
+                self._moves.append(_Move(event.ts, lane, event.state))
+            case Alert(code="BARRIER_CLOSE_BLOCKED"):
+                self._moves.append(_Move(event.ts, lane, "blocked", note=event.message))
+            case Alert(code="IO_UNREACHABLE") if (key := self._key(lane)) is not None:
+                self._loops.setdefault(key, _LoopView()).doubt = True
+
+    def _keep(self, row: SiteEvent, epc: str | None = None) -> None:
+        if row.source_id not in self._kept and not self._room(row.at):
+            return
+        self._kept[row.source_id] = row
+        if epc is not None:
+            self._epcs[row.source_id] = epc
+
+    def _room(self, at: datetime) -> bool:
+        if len(self._kept) + len(self._tags) + len(self._gone) < MAX_KEPT:
+            return True
+        self._lost(at, 1)
+        return False
+
+    def _lost(self, at: datetime, count: int) -> None:
+        first, last, n = self._dropped or (at, at, 0)
+        self._dropped = min(first, at), max(last, at), n + count
+
+    def _tag(self, lane: str, e: RfidRead) -> None:
+        self._reads.append(_Read(e.ts, lane, e.epc, e.strength))
+        tag = self._tags.get(e.epc)
+        if tag is not None and e.ts - tag.last > TAG_GONE:
+            self._tag_gone(e.epc, tag)
+            tag = None
+        if tag is None:
+            if not self._room(e.ts):
+                return
+            tag = self._tags[e.epc] = _Tag(f"bus:{e.event_id}", e.ts, e.ts, e.strength, [lane])
+        tag.last, tag.strength = max(tag.last, e.ts), max(tag.strength, e.strength)
+        if lane not in tag.lanes:
+            tag.lanes.append(lane)
+
+    def _tag_gone(self, epc: str, tag: _Tag) -> None:
+        del self._tags[epc]
+        data = {
+            "tag": epc[-4:],
+            "plate": None,
+            "strength": max(0, min(100, tag.strength)),
+            "lanes": tag.lanes,
+            "started_pass": tag.started,
+        }
+        self._keep(_row("TAG", tag.source, tag.first, data, until=tag.last, lane=tag.lanes[0]), epc)
+
+    def _plate(self, lane: str, e: AnprRead) -> None:
+        if (plate := normalize(e.plate)) is None:
+            return
+        claude = e.raw_text.startswith("claude:")  # vision/anpr/service.py
+        by = "claude" if claude else "camera"
+        self._plates.append(_Read(e.ts, lane, plate.display, by=by))
+        data = {"plate": plate.display, "by": "claude" if claude else "local"}
+        attempt = e.attempt_id or self._attempt(lane)
+        self._keep(_row("PLATE", f"bus:{e.event_id}", e.ts, data, lane=lane, attempt_id=attempt))
+
+    def _face(self, lane: str, at: datetime, source: str, e: FaceResult | None) -> None:
+        data = {"result": e.reason if e else "NO_CANDIDATES"}
+        attempt = e.attempt_id if e else self._attempt(lane)
+        self._keep(_row("FACE", source, at, data, lane=lane, attempt_id=attempt))
+
+    def _attempt(self, lane: str) -> uuid.UUID | None:
+        return snap.attempt_id if (snap := self._lane.get(lane)) else None
+
+    def _state(self, lane: str, snap: LaneSnapshot, now: datetime) -> None:
+        self._lane[lane] = snap
+        if snap.attempt_id is None:
+            return
+        if snap.rfid_epc is not None and (tag := self._tags.get(snap.rfid_epc)) is not None:
+            tag.started = True
+        nobody = snap.face is not None and snap.face.reason == "NO_CANDIDATES"  # not on the bus
+        if nobody and self._no_face.get(lane) != snap.attempt_id:
+            self._no_face[lane] = snap.attempt_id
+            self._face(lane, now, f"bus:{snap.attempt_id}", None)
+
+    # --- the loop ------------------------------------------------------------------------------
+
+    def _key(self, lane_id: str) -> Loop | None:
+        io = next((ln.io for ln in self.cfg.lanes if ln.id == lane_id), None)
+        return (io.module, io.loop_input) if io else None
+
+    def _lanes_on(self, key: Loop) -> list[LaneConfig]:
+        return [ln for ln in self.cfg.lanes if (ln.io.module, ln.io.loop_input) == key]
+
+    def _portal(self, key: Loop) -> set[str]:
+        """The lanes on the loop, and those that move the same barriers."""
+        arms = {(ln.io.module, tuple(ln.io.barrier_coils)) for ln in self._lanes_on(key)}
+        same = {
+            ln.id for ln in self.cfg.lanes if (ln.io.module, tuple(ln.io.barrier_coils)) in arms
+        }
+        return same | {ln.id for ln in self._lanes_on(key)}
+
+    def _loop(self, lane: str, e: LoopState) -> None:
+        """Occupied while any of its lanes says so. The first change after the start or an outage
+        ends the doubt, and what it starts or ends is unsure."""
+        if (key := self._key(lane)) is None:
+            return
+        view = self._loops.setdefault(key, _LoopView())
+        was = bool(view.on)
+        if e.state == "occupied":
+            view.on.add(lane)
+        else:
+            view.on.discard(lane)
+            snap = self._lane.get(lane)
+            if view.now and snap and snap.state not in ("IDLE", "OPENING", "PASSING"):
+                view.now.turned = True  # as the lane was before it heard of this clear
+        if was == bool(view.on):
+            view.doubt = view.doubt and was
+            return
+        there = view.now
+        if view.on:
+            if there is not None and there.end is not None and e.ts - there.end < FLICKER:
+                there.end, there.turned = None, False
+                there.unsure = there.unsure or view.doubt
+            else:
+                self._leaves(key, view)
+                view.now = _OnLoop(e.ts, view.doubt, self.emergency())
+        elif there is not None:
+            there.end, there.unsure = e.ts, there.unsure or view.doubt
+            there.emergency = there.emergency or self.emergency()
+        view.doubt = False
+
+    def _leaves(self, key: Loop, view: _LoopView) -> None:
+        """The vehicle is gone for good: its LOOP row, and its judgement a little later."""
+        there, view.now = view.now, None
+        if there is None or there.end is None:
+            return
+        lanes = [ln.id for ln in self._lanes_on(key)]
+        source = f"{_loop_name(key)}{there.start.isoformat()}"
+        lane = lanes[0] if len(lanes) == 1 else None
+        data = {"lanes": lanes, "unsure": there.unsure}
+        self._keep(_row("LOOP", source, there.start, data, until=there.end, lane=lane))
+        if not self._room(there.start):
+            return
+        portal, first = self._portal(key), there.start - NEAR
+
+        def near(reads: Iterable[_Read], end: datetime = there.end) -> tuple[_Read, ...]:
+            return tuple(r for r in reads if r.lane in portal and first <= r.at <= end)
+
+        tags, plates = near(self._reads), near(self._plates)
+        self._gone.append(_Gone(key, source, there, there.end, tags, plates))
+
+    # --- a round: one short transaction --------------------------------------------------------
+
+    async def _round(self) -> bool:
+        """Store what there is; False once the switch is off."""
+        now, on = self.clock.now(), True
+        for epc, tag in list(self._tags.items()):
+            if now - tag.last > TAG_GONE:
+                self._tag_gone(epc, tag)
+        for key, view in self._loops.items():
+            if view.now and view.now.end and now - view.now.end >= FLICKER:
+                self._leaves(key, view)
+        asked = self._switch_at is None or now - self._switch_at >= SWITCH_EVERY
+        async with asyncio.timeout(DB_S), self.sessions() as s, s.begin():
+            if asked:
+                on = await repo.event_log_on(s)
+            if on:
+                await self._copy(s, now)
+            dropped = self._dropped
+            batch = list(self._kept.items())[:BATCH]
+            whole = len(batch) == len(self._kept)
+            rows = [await self._ready(s, source, row) for source, row in batch]
+            await _store(s, [*rows, *_dropped_row(dropped)])
+            judged: list[SiteEvent] = []
+            last_tag = dict(self._last_tag)
+            if on and whole:
+                judged = await self._judge(s, now, last_tag)
+            alive = whole and (
+                not on or self._alive_at is None or now - self._alive_at >= ALIVE_EVERY
+            )
+            if alive:
+                await _alive(s, now)
+        if asked:
+            self._switch_at = now
+        if alive:
+            self._alive_at = now
+        self._stored(batch, dropped)
+        self._last_tag = last_tag
+        for row in judged:
+            self._gone.popleft()
+            self._tell(row)
+        return on
+
+    def _stored(
+        self, batch: list[tuple[str, SiteEvent]], dropped: tuple[datetime, datetime, int] | None
+    ) -> None:
+        for source, row in batch:
+            if self._kept.get(source) is row:  # not written anew meanwhile
+                del self._kept[source]
+                self._epcs.pop(source, None)
+        if dropped is not None and self._dropped is not None:
+            first, last, n = self._dropped
+            self._dropped = (first, last, n - dropped[2]) if n > dropped[2] else None
+
+    def _drop_batch(self) -> None:
+        for source, row in list(self._kept.items())[:BATCH]:
+            del self._kept[source]
+            self._epcs.pop(source, None)
+            self._lost(row.at, 1)
+
+    def _tell(self, row: SiteEvent) -> None:
+        try:
+            self.passed(row)
+        except Exception as e:  # a photo is never worth the events
+            log.warning("a passing's photo not started: %s", type(e).__name__)
+
+    async def _ready(self, s: AsyncSession, source: str, row: SiteEvent) -> SiteEvent:
+        if (epc := self._epcs.get(source)) is not None:
+            row.data = {**row.data, "plate": await _plate_of(s, epc)}
+        return row
+
+    # --- the rows the gate wrote itself --------------------------------------------------------
+
+    async def _begin(
+        self, s: AsyncSession, now: datetime
+    ) -> tuple[datetime, list[DeviceHeartbeat]]:
+        """Where the last recording stopped, and the devices that are down already."""
+        value = await s.scalar(select(SyncState.value).where(SyncState.key == ALIVE))
+        alive = datetime.fromisoformat(value) if value else None
+        hb = DeviceHeartbeat
+        last = select(hb).ext(distinct_on(hb.device_id)).order_by(hb.device_id, hb.ts.desc())
+        down = [r for r in await s.scalars(last) if r.status == "DOWN"]
+        q = select(SiteEvent).where(SiteEvent.code == "DEVICE", SiteEvent.until.is_(None))
+        for r in await s.scalars(q):
+            self._down[r.data["device"]] = r.source_id, r.at
+        floor = now if alive is None else min(alive, now) - LOOKBACK
+        stored = select(SiteEvent.source_id).where(SiteEvent.id >= _id_at(now - floor))
+        self._copied |= set(await s.scalars(stored))
+        self._copied |= {source for source, _ in self._down.values()}
+        if alive is not None and now - alive > (timedelta(0) if self._was_off else GAP):
+            data = {"what": "EDGE_GAP", "count": 1}
+            self._keep(_row("SYSTEM", f"edge:{alive.isoformat()}", alive, data, until=now))
+            self._gap = (alive if self._was_off else alive + ALIVE_EVERY), now
+        return floor, down
+
+    async def _copy(self, s: AsyncSession, now: datetime) -> None:
+        floor, down = (self._floor, []) if self._floor else await self._begin(s, now)
+        ids, looked_at = _id_at(now - floor), set[str]()
+        hb = DeviceHeartbeat
+        beats = {r.id: r for r in await s.scalars(select(hb).where(hb.id >= ids))}
+        for beat in sorted((beats | {r.id: r for r in down}).values(), key=lambda r: r.ts):
+            self._device(beat)
+            looked_at.add(f"beat:{beat.id}")
+        ge, to, code = GateEvent, GateEvent.payload["to"], GateEvent.payload["code"]
+        q = (
+            select(ge, Lane.code)
+            .join(Lane, Lane.id == ge.lane_id)
+            .where(ge.id >= ids, ge.ts >= floor)
+            .where(or_(ge.type == "BARRIER", to.astext == "HOLD", code.astext == "TAILGATE"))
+            .order_by(ge.ts, ge.id)
+        )
+        for event, lane in await s.execute(q):
+            self._gate_row(event, lane)
+            looked_at.add(f"gate:{event.id}")
+        self._answers(now)
+        self._floor = max(floor, now - LOOKBACK)
+        self._copied = looked_at
+
+    def _device(self, beat: DeviceHeartbeat) -> None:
+        if f"beat:{beat.id}" in self._copied:
+            return
+        device, source = beat.device_id, f"device:{beat.id}"
+        if beat.status == "DOWN":
+            if source not in self._copied:
+                self._down[device] = source, beat.ts
+                self._keep(_row("DEVICE", source, beat.ts, {"device": device}))
+        elif device in self._down and beat.ts > self._down[device][1]:
+            source, at = self._down.pop(device)
+            if self._gap and self._gap[0] < at and beat.ts < self._gap[1]:
+                self._kept.pop(source, None)  # all of it while nothing was recorded
+                return
+            self._keep(_row("DEVICE", source, at, {"device": device}, until=beat.ts))
+
+    def _gate_row(self, e: GateEvent, lane: str) -> None:
+        source, p = f"gate:{e.id}", e.payload
+        if source in self._copied:
+            return
+        if self._gap and self._gap[0] < e.ts < self._gap[1]:
+            return  # written while the switch was off
+        base = _row("", source, e.ts, {}, lane=lane, attempt_id=e.attempt_id, visit_id=e.visit_id)
+        if e.type == "STATE_CHANGE":
+            base.code, base.data = "HOLD", {"hold": p.get("reason")}
+        elif e.type == "ALERT":
+            base.code, base.data = "TAILGATE", {"plate": _clean(p.get("plate"))}
+        else:
+            self._barrier(base, p)
+            return
+        self._keep(base)
+
+    def _barrier(self, row: SiteEvent, p: Mapping[str, Any]) -> None:
+        """A press (Perangkat, Palang Darurat, a reversal) has its result in its row; a pass's row
+        is only the wish, written before the relay moves."""
+        action, result = p.get("action"), p.get("result")
+        if action not in ("open", "close"):
+            return  # end_hold moves nothing
+        by_pass = "OVERRIDE" if p.get("basis") == "OVERRIDE" else "PASS"
+        why = "REVERSE" if p.get("basis") == "REVERSE" else MOVES.get(p.get("source", ""), by_pass)
+        row.code = "BARRIER"
+        row.data = {
+            "action": action,
+            "which": p.get("which"),
+            "why": why,
+            "result": "unconfirmed",
+            "refusal": None,
+        }
+        if result is None:
+            self._presses.append(_Press(row))
+            return
+        if result == "done":
+            self._answer(row, "ok")
+            if action == "open":  # its answer explains no other raise
+                said = [m for m in self._moves if m.what == "open" and m.lane == row.lane]
+                before = [m for m in said if not m.used and m.at <= row.at]
+                if before:
+                    before[-1].used = True
+        elif result in REFUSALS:
+            self._answer(row, "refused", result)
+        else:
+            self._answer(row, "unconfirmed")
+
+    def _answer(self, row: SiteEvent, result: str, refusal: str | None = None) -> None:
+        row.data = {**row.data, "result": result, "refusal": refusal}
+        self._keep(row)
+
+    def _answers(self, now: datetime) -> None:
+        """The passes' moves whose relay has answered, or had its time."""
+        self._presses = [p for p in self._presses if not self._answered(p, now)]
+        for m in self._moves:
+            if m.what != "open" or m.used or now - m.at < UNEXPLAINED:
+                continue
+            m.used = True
+            if any(
+                c.what == "cmd" and c.lane == m.lane and m.at - RAISE_ANSWER <= c.at <= m.at
+                for c in self._moves
+            ):
+                continue  # a pass's late answer
+            # a hand press whose row was lost: the barrier went up all the same
+            data = {"action": "open", "which": None, "why": "HAND", "result": "ok", "refusal": None}
+            self._keep(_row("BARRIER", f"bus:{uuid7()}", m.at, data, lane=m.lane))
+        while self._moves and now - self._moves[0].at > 2 * LINGERS:
+            self._moves.popleft()
+
+    def _answered(self, p: _Press, now: datetime) -> bool:
+        row, action = p.row, p.row.data["action"]
+        moves = [m for m in self._moves if m.lane == row.lane]
+        if p.cmd is None:
+            mine = (m for m in moves if m.what == "cmd" and m.action == action and not m.used)
+            p.cmd = next((m for m in mine if m.at >= row.at), None)
+            if p.cmd is None:  # the edge restarted between the two
+                if now - row.at < CLOSE_ANSWER:
+                    return False
+                self._answer(row, "unconfirmed")
+                return True
+            p.cmd.used = True
+            row.data = {**row.data, "which": p.cmd.which}
+        cmd = p.cmd
+        # by identity: the moves keep the bus's order, and equal ones exist
+        after = moves[next((i for i, m in enumerate(moves) if m is cmd), -1) + 1 :]
+        if action == "close":
+            return self._lowered(row, cmd, after, now)
+        opened = next((m for m in after if m.what == "open" and not m.used), None)
+        if opened is not None and opened.at - cmd.at <= RAISE_ANSWER:
+            failed = any(m.what == "fault" for m in after[: after.index(opened)])
+            if failed and now - opened.at < HAND_ROW:
+                return False  # it may be the answer to a hand press, whose row is on its way
+            opened.used = True
+            self._answer(row, "ok")
+            return True
+        if now - cmd.at < RAISE_ANSWER:
+            return False
+        self._answer(row, "unconfirmed")
+        return True
+
+    def _lowered(self, row: SiteEvent, cmd: _Move, after: list[_Move], now: datetime) -> bool:
+        said = [m for m in after if m.what in ("closed", "fault", "blocked")]
+        first = next((m for m in said if m.at - cmd.at <= CLOSE_ANSWER), None)
+        if first is None and now - cmd.at < CLOSE_ANSWER:
+            return False
+        if first is not None and first.what == "blocked":
+            unreadable = "cannot be read" in first.note
+            busy = "PORTAL_BUSY" if "still uses it" in first.note else "LOOP_OCCUPIED"
+            self._answer(row, "refused", "LOOP_UNREADABLE" if unreadable else busy)
+        else:  # nothing said: Palang Darurat skipped it
+            ok = first is not None and first.what == "closed"
+            self._answer(row, "ok" if ok else "unconfirmed")
+        return True
+
+    # --- the judgement -------------------------------------------------------------------------
+
+    async def _judge(
+        self, s: AsyncSession, now: datetime, last_tag: dict[Loop, tuple[datetime, str]]
+    ) -> list[SiteEvent]:
+        """The vehicles gone for JUDGE_AFTER, oldest first, once all before them is stored."""
+        ready: list[_Gone] = []
+        for g in self._gone:
+            waits = any(p.row.at <= g.end for p in self._presses)
+            if now - g.end < JUDGE_AFTER or waits:
+                break
+            ready.append(g)
+        if not ready:
+            return []
+        since = _id_at(now - ready[0].seen.start + HORIZON)
+        codes = ("BARRIER", "SYSTEM", "PASSAGE")
+        q = select(SiteEvent).where(SiteEvent.code.in_(codes), SiteEvent.id >= since)
+        rows = list(await s.scalars(q))
+        attempts = {r.attempt_id for r in rows if r.attempt_id is not None}
+        trucks = select(Attempt.id, Vehicle.plate_display).join(
+            Vehicle, Vehicle.id == Attempt.vehicle_id
+        )
+        found = await s.execute(trucks.where(Attempt.id.in_(attempts)))
+        plates = {attempt: plate for attempt, plate in found}
+        out: list[SiteEvent] = []
+        for g in ready:
+            row = await self._passage(s, g, rows, plates, last_tag)
+            await _store(s, [row])
+            rows.append(row)
+            out.append(row)
+        return out
+
+    async def _passage(
+        self,
+        s: AsyncSession,
+        g: _Gone,
+        rows: Sequence[SiteEvent],
+        plates: Mapping[uuid.UUID, str],
+        last_tag: dict[Loop, tuple[datetime, str]],
+    ) -> SiteEvent:
+        portal, prefix = self._portal(g.key), f"pass:{_loop_name(g.key)}"
+        here = [
+            r
+            for r in rows
+            if r.code == "SYSTEM"
+            or (r.code == "BARRIER" and r.lane in portal)
+            or (r.code == "PASSAGE" and _same_gate(r, prefix, portal))
+        ]
+        v = Seen(g.seen.start, g.end, frozenset({"loop"}))
+        gone, tag_before = last_tag.get(g.key, (None, ""))
+        marks = frozenset({tag_before} - {""})
+        a = around(here, v, plates, emergency=g.seen.emergency, edge_gap=g.seen.unsure, marks=marks)
+        # the truck before it is still in the antenna's view: its marks are not this one's
+        old = a.prev_marks if a.prev_end and v.start - a.prev_end < LINGERS else frozenset[str]()
+        epc, tag_plate = await _best_tag(s, g, old)
+        read = next(
+            (r for r in reversed(g.plates) if not any(same_plate(r.what, m) for m in old)), None
+        )
+        seen_by = ["loop", *(["camera"] if read else []), *(["tag"] if epc else [])]
+        by_hand = a.emergency or any(r.kind == "HAND" for r in a.raises)
+        v = replace(
+            v,
+            seen_by=frozenset(seen_by),
+            plate=read.what if read else None,
+            tag_plate=tag_plate,
+            tag_id=epc,
+            turned_back=g.seen.turned and not by_hand,
+        )
+        verdict = judge(v, a)
+        last_tag.pop(g.key, None)
+        if epc is not None:
+            last_tag[g.key] = g.end, epc
+        lanes = self._lanes_on(g.key)
+        way = [ln.id for ln in lanes if len(lanes) == 1 or ln.direction == verdict.direction]
+        data = {
+            "direction": verdict.direction,
+            "seen_by": seen_by,
+            "process": verdict.process,
+            "opened_by": verdict.opened_by,
+            "reason": verdict.reason,
+            "allowed": verdict.allowed,
+            "plate": v.plate,
+            "plate_by": read.by if read else None,
+            "tag_plate": v.tag_plate,
+            "photo_note": "WAITING",
+        }
+        return _row(
+            "PASSAGE",
+            f"pass:{g.source}",
+            v.start,
+            data,
+            until=v.end,
+            lane=way[0] if len(way) == 1 else None,
+            visit_id=verdict.visit_id,
+        )
+
+
+def _same_gate(r: SiteEvent, prefix: str, portal: set[str]) -> bool:
+    if r.source_id.startswith("pass:loop:"):
+        return r.source_id.startswith(prefix)
+    return r.lane is None or r.lane in portal
+
+
+def _loop_name(key: Loop) -> str:
+    return f"loop:{key[0]}/{key[1]}:"
+
+
+def _row(
+    code: str,
+    source: str,
+    at: datetime,
+    data: dict[str, Any],
+    *,
+    until: datetime | None = None,
+    lane: str | None = None,
+    attempt_id: uuid.UUID | None = None,
+    visit_id: uuid.UUID | None = None,
+) -> SiteEvent:
+    return SiteEvent(
+        id=uuid7(),
+        code=code,
+        at=at,
+        until=until,
+        lane=lane,
+        attempt_id=attempt_id,
+        visit_id=visit_id,
+        source_id=source,
+        data=data,
+        revision=1,
+    )
+
+
+def _dropped_row(dropped: tuple[datetime, datetime, int] | None) -> list[SiteEvent]:
+    if dropped is None:
+        return []
+    first, last, count = dropped
+    data = {"what": "EVENTS_DROPPED", "count": count}
+    return [_row("SYSTEM", f"dropped:{uuid7()}", first, data, until=last)]
+
+
+def _refused(e: Exception) -> bool:
+    """The database will not take the data itself (SQLSTATE class 22 or 23), now or later."""
+    state = getattr(e.orig, "sqlstate", None) if isinstance(e, DBAPIError) else None
+    return str(state)[:2] in ("22", "23")
+
+
+def _id_at(ago: timedelta) -> uuid.UUID:
+    """The first uuid7 of that long ago (and a minute): the only index on a row's time."""
+    ms = max(0, int((time.time() - ago.total_seconds()) * 1000) - 60_000)
+    return uuid.UUID(int=ms << 80)
+
+
+def _clean(plate: str | None) -> str | None:
+    """A plate as the contract takes it."""
+    found = normalize(plate) if plate else None
+    return found.display if found else None
+
+
+async def _plate_of(s: AsyncSession, epc: str) -> str | None:
+    vehicle = await repo.vehicle_by_epc(s, epc, blocked=True)
+    return _clean(vehicle.plate_display) if vehicle else None
+
+
+async def _best_tag(
+    s: AsyncSession, g: _Gone, old: frozenset[str]
+) -> tuple[str | None, str | None]:
+    """The strongest tag read on the loop, else shortly before it, with its truck's plate."""
+    best: dict[str, tuple[bool, int]] = {}
+    for r in g.tags:
+        best[r.what] = max(best.get(r.what, (False, 0)), (r.at >= g.seen.start, r.strength))
+    for epc in sorted(best, key=lambda e: best[e], reverse=True):
+        plate = await _plate_of(s, epc)
+        if epc not in old and not (plate and any(same_plate(plate, m) for m in old)):
+            return epc, plate
+    return None, None
+
+
+async def _store(s: AsyncSession, rows: list[SiteEvent]) -> None:
+    """New rows, and new content of stored ones: a higher revision, to be sent again."""
+    if not rows:
+        return
+    names = ("id", "code", "at", "until", "lane", "attempt_id", "visit_id", "source_id", "data")
+    q = insert(SiteEvent).values([{n: getattr(r, n) for n in names} for r in rows])
+    new, old = q.excluded, SiteEvent
+    changed = or_(old.until.is_distinct_from(new.until), old.data.is_distinct_from(new.data))
+    content = {n: new[n] for n in ("until", "lane", "visit_id", "data")}
+    again = {"revision": old.revision + 1, "sent_at": None, "result": None}
+    await s.execute(
+        q.on_conflict_do_update(index_elements=["source_id"], set_=content | again, where=changed)
+    )
+
+
+async def _alive(s: AsyncSession, now: datetime) -> None:
+    q = insert(SyncState).values(key=ALIVE, value=now.isoformat())
+    new = {"value": q.excluded.value, "updated_at": func.now()}
+    await s.execute(q.on_conflict_do_update(index_elements=["key"], set_=new))
+    await s.execute(delete(SiteEvent).where(SiteEvent.id < _id_at(KEEP)))

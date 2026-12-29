@@ -314,6 +314,22 @@ bukan putus. Setelah restart, putus yang masih terbuka diteruskan dari baris ter
 dengan jam yang sama dan tidak pernah menghentikan gate. Baris lebih dari 90 hari dihapus saat ada baris baru, kecuali milik alat yang masih putus. Selama PC atau
 edge mati tidak ada catatan. Tampil di Perangkat, tab Riwayat Putus (`GET /device-outages` §7); tidak masuk outbox.
 
+### 3.8 Perekam kejadian gate (`edge/spbe_edge/events.py`, saklar `event_log`, 2026-12-29)
+
+Perekam mendengar bus di samping lajur dan mengisi `site_events` (kode dan isi `data`: kontrak kejadian v1). Ia boleh kehilangan
+kejadian, tetapi tidak pernah menahan lajur, bus atau start: tidak menulis ke bus, tidak menyentuh relay, dan database yang mati
+hanya membuatnya mencoba lagi tiap detik (paling banyak 5000 kejadian di memori, sisanya dihitung di satu `EVENTS_DROPPED`).
+Saklar mati: tidak mendengar, tidak ada baris. Saklar dibaca tiap 10 detik.
+
+- Tiap detik, satu transaksi menyalin yang sudah ditulis gate sendiri (`gate_events`: palang, HOLD, tailgate; `device_heartbeats`)
+  dan menyimpan yang didengar (tag, plat, wajah, loop). `source_id` unik, jadi restart tidak menggandakan. Isi yang berubah
+  menaikkan `revision` dan mengosongkan `sent_at`.
+- Tag hanya 4 karakter terakhir EPC; `TAG` ditulis sekali, 30 detik setelah bacaan terakhir. `LOOP` ditulis 3 detik setelah kosong;
+  kosong di bawah 3 detik = kendaraan yang sama. Dua lajur dengan satu input loop = satu kendaraan.
+- `PASSAGE`: tiap kendaraan yang meninggalkan loop dinilai `edge/spbe_edge/passages.py`: `YES`, `NO` atau `UNKNOWN` dengan alasannya.
+  Ragu selalu `UNKNOWN`: kendaraan pertama setelah start, saklar baru nyala atau papan relay putus tidak pernah dituduh.
+- Jam terakhir hidup ada di `sync_state` `events_alive`; jeda mati ditulis `EDGE_GAP` saat mulai lagi. Baris lebih dari 90 hari dihapus.
+
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
 
 Satu instance `LaneController` per lane. Murni async, semua waktu lewat `Clock` yang bisa di-mock.
