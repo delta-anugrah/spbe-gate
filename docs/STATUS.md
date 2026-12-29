@@ -502,7 +502,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   alat): selama `timeouts.barrier_reverse_s` (bawaan 6 s) setelah pulse turun lewat LaneIo.close (otomatis `LEFT`,
   Perangkat, darurat), loop portal dibaca mentah tiap 20 ms; terisi langsung mem-pulse naik palang yang baru turun,
   alert `BARRIER_REVERSED` (critical) dan baris `gate_events` BARRIER basis `REVERSE`. Di ESP32 tanpa push loop bisa
-  sampai 5 s. Lajur tanpa loop: tidak ada (SPEC-EDGE §3.4).
+  sampai 5 s. Lajur tanpa loop: tidak ada (SPEC-EDGE §3.4). Sejak 2026-12-30 juga jalan bila jawaban relay atas
+  perintah turun hilang (branch fix/barrier-watch-on-lost-answer, belum diuji di alat, T-119).
 - **Loop di ESP32, gate bersama** (branch feat/esp32-loop-gate, 2026-12-20, belum diuji di alat): modul `esp32_http` dengan
   `loops: n` membaca loop lewat `GET /loop` (dibaca ulang tepat sebelum palang turun; makin jarang saat ESP32 mati) dan
   menerima kiriman ESP32 di `http://10.42.0.1:8039/api/devices/loop` (hotspot saja, X-Key; `edge/spbe_edge/devices/esp32_loop.py`). IN dan OUT

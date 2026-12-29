@@ -118,8 +118,8 @@ ditekan untuk truk lain; kalau lintasan yang salah mulai, gate keeper menekan Re
    Turun ditolak selama loop melihat kendaraan, loop tidak terbaca, atau lajur lain portal itu masih memakai palang.
    Bila salah satu lajur portal itu tanpa loop, Turun (juga dari Perangkat > Palang) meminta konfirmasi kedua
    "Pastikan tidak ada kendaraan di bawah palang", lalu dikirim dengan `confirm_no_loop`. Palang naik lagi saat
-   menurunkan: selama `timeouts.barrier_reverse_s` (bawaan 6 s) setelah palang turun (otomatis, Perangkat, atau
-   darurat), loop portal itu terisi langsung menaikkan palang lagi, dengan alert `BARRIER_REVERSED` dan baris
+   menurunkan: selama `timeouts.barrier_reverse_s` (bawaan 6 s) setelah perintah turun (otomatis, Perangkat, atau
+   darurat; juga bila jawaban relay hilang), loop portal itu terisi langsung menaikkan palang lagi, dengan alert `BARRIER_REVERSED` dan baris
    `gate_events` BARRIER (basis `REVERSE`, tidak tampil di tabel "Tombol palang manual"; SPEC-EDGE §3.4). Tiap tekan, jalan atau
    ditolak, tampil di Logbook, tabel "Tombol palang manual" (desain
    docs/superpowers/2026-12-22-palang-darurat-design.md).
