@@ -1,6 +1,7 @@
 /** The tablet's link to the site PC, timed with small pings of its own: the health poll also waits for the edge and agen-lokasi, so a slow one is no proof of a weak WiFi. */
 export type Link = "good" | "slow" | "lost";
 
+export const FIRST_PING_MS = 1_000; // the page itself loads first, and one only passed through asks nothing
 export const PING_EVERY_MS = 5_000; // after the last answer, never two at once
 export const SLOW_MS = 3_000; // a good link answers in milliseconds; pc-spbe-01's weak one took up to 6.6 s (2026-12-29)
 export const LOST_MS = 10_000;
@@ -14,7 +15,6 @@ export function watchLink(
   let link: Link = "good";
   let refused = 0;
   let stopped = false;
-  let next: ReturnType<typeof setTimeout> | undefined;
   let abort = new AbortController();
   const now = (is: Link): void => {
     if (stopped || is === link) return;
@@ -44,7 +44,7 @@ export function watchLink(
     clearTimeout(lost);
     if (!stopped) next = setTimeout(() => void ask(), PING_EVERY_MS);
   };
-  void ask();
+  let next = setTimeout(() => void ask(), FIRST_PING_MS);
   return () => {
     stopped = true;
     clearTimeout(next);

@@ -27,6 +27,7 @@ export async function signIn(page: Page, who: Account, next: string): Promise<vo
   await page.route("**/api/v1/health", (route) =>
     route.fulfill({ json: { status: "ok", db: true, cameras: {} } }),
   );
+  await page.route("**/api/v1/ping", (route) => route.fulfill({ status: 204 })); // a good WiFi
   await page.goto(`/login?next=${encodeURIComponent(next)}`);
   await page.getByLabel(TEXT.login.code).fill(who.code);
   await page.getByLabel(TEXT.login.pin, { exact: true }).fill(who.pin);

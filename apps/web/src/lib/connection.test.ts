@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { LOST_MS, PING_EVERY_MS, SLOW_MS, watchLink } from "./connection";
+import { FIRST_PING_MS, LOST_MS, PING_EVERY_MS, SLOW_MS, watchLink } from "./connection";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -17,7 +17,7 @@ async function told(waits: (number | null | "fail")[], runMs: number): Promise<s
     });
   });
   const stop = watchLink(ping, (link) => seen.push(link));
-  await vi.advanceTimersByTimeAsync(runMs);
+  await vi.advanceTimersByTimeAsync(FIRST_PING_MS + runMs);
   stop();
   return seen;
 }

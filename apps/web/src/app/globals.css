@@ -1261,7 +1261,7 @@ a.button.add-face {
   margin: 0 auto;
   padding: 12px 18px;
   border-radius: var(--r-md);
-  background: var(--warn-bg);
+  background: linear-gradient(var(--warn-bg), var(--warn-bg)), var(--card);
   color: var(--warn);
   border: 1px solid currentColor;
   box-shadow: var(--shadow-card);
@@ -1272,7 +1272,7 @@ a.button.add-face {
   display: none;
 }
 .link-notice.bad {
-  background: var(--bad-bg);
+  background: linear-gradient(var(--bad-bg), var(--bad-bg)), var(--card);
   color: var(--bad);
 }
 .page:has(.link-notice:not(:empty)) .view {
