@@ -905,7 +905,7 @@ class EventRecorder:
         since = _id_at(now - ready[0].seen.start + HORIZON)
         codes = ("BARRIER", "SYSTEM", "PASSAGE")
         q = select(SiteEvent).where(SiteEvent.code.in_(codes), SiteEvent.id >= since)
-        q = q.where(SiteEvent.at <= ready[-1].end + REVERSED)
+        q = q.where(SiteEvent.at <= max(g.end for g in ready) + REVERSED)
         read = list(await s.scalars(q.order_by(SiteEvent.id.desc()).limit(JUDGE_ROWS)))
         # not all of it: a pass older than what was read may be missing
         known = read[-1].at + LINGERS if len(read) == JUDGE_ROWS else None

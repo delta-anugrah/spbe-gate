@@ -890,6 +890,38 @@ async def test_a_judgement_reads_so_many_rows_and_doubts_what_it_did_not_read(
     assert [v[0] for v in await gate.verdicts()] == ["UNKNOWN", "NO"]  # 10 minutes were read
 
 
+async def test_a_stalled_round_judges_the_last_to_leave_by_its_own_raise(
+    db: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two loops: both leave in one round, in the loops' order, not in the order they left."""
+    monkeypatch.setitem(globals(), "CFG", BASE)
+    g = Gate(db)
+    await g.switch(True)
+    await g.start("clear")
+
+    async def at(second: int) -> None:  # no round runs meanwhile
+        g.clock._now = START + timedelta(seconds=second)
+
+    await at(1)
+    await g.loop("occupied", "OUT-1")
+    await at(6)
+    await g.loop("clear", "OUT-1")
+    await at(12)
+    visit = await g.pass_(A)
+    await at(14)
+    await g.loop("occupied", "IN-1")
+    await at(19)
+    await g.loop("clear", "IN-1")
+    await at(32)
+    await g.wait(3)
+    await g.stop()
+    got = {r.at: (r.data["process"], r.visit_id) for r in await g.rows("PASSAGE")}
+    assert got == {
+        START + timedelta(seconds=1): ("NO", None),
+        START + timedelta(seconds=14): ("YES", visit),
+    }
+
+
 async def test_two_starts_over_the_same_rows_double_nothing(gate: Gate) -> None:
     await heartbeat(gate, "DOWN")
     await gate.pass_(A)
