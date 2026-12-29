@@ -3,7 +3,8 @@ loop debounce, the open pulse, and the safety rule (hard rule 3): never close on
 
 import asyncio
 import logging
-from collections.abc import Coroutine
+from collections.abc import AsyncIterator, Coroutine
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,7 +15,7 @@ import pytest
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
 from spbe_edge.config import LaneConfig, load_config
-from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io import RAISE_GAP_S, RAISE_RETRY_S, LaneIo, link_portals
 from spbe_edge.devices.io_sim import SimIoModule
 from spbe_edge.topics import ALERT, BARRIER_CMD, BARRIER_STATE, LOOP, BarrierCmd, Barriers
 
@@ -211,7 +212,9 @@ async def test_an_unreachable_module_is_a_barrier_fault_and_one_warning(
     ):
         running = asyncio.create_task(gate.io.run())
         await gate.clock.advance(1)
-        await gate.io.open()
+        opening = asyncio.create_task(gate.io.open())
+        await gate.clock.advance(RAISE_RETRY_S + RAISE_GAP_S)
+        assert await opening is False
         alive = not running.done()
         running.cancel()
 
@@ -596,3 +599,134 @@ async def test_a_failed_logbook_row_still_leaves_the_barriers_up(
         await g.clock.advance(1)
     assert g.module.pulsed == [1, 3]
     assert "reversal not recorded" in caplog.text
+
+
+class Flaky(NoInputs):
+    """Relays that fail as many times as told, then answer; every try is noted."""
+
+    def __init__(self, clock: FakeClock, fails: dict[int, int]) -> None:
+        super().__init__(clock)
+        self.fails, self.tried = fails, list[int]()
+
+    async def pulse(self, coil: int, ms: int) -> None:
+        self.tried.append(coil)
+        if self.fails.get(coil, 0) > 0:
+            self.fails[coil] -= 1
+            raise OSError("io module unreachable")
+        await super().pulse(coil, ms)
+
+
+@dataclass
+class Portal:
+    """Lane A (IN-1) and B (OUT-1) on one portal, both listening to their commands."""
+
+    clock: FakeClock
+    bus: Bus
+    module: Flaky
+    a: LaneIo
+    b: LaneIo
+
+    def command(self, action: Literal["open", "close", "stop"], reason: str) -> None:
+        self.bus.publish(self.a.lane.id, BARRIER_CMD, BarrierCmd(action=action, reason=reason))
+
+
+@asynccontextmanager
+async def portal(fails: dict[int, int]) -> AsyncIterator[Portal]:
+    clock, bus = FakeClock(T0), Bus()
+    module = Flaky(clock, fails)
+    out = PORTAL.model_copy(update={"id": "OUT-1"})
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+    b = LaneIo(out, module, PULSE_MS, bus, clock, watch_loop=False)
+    link_portals([a, b])
+    running = [asyncio.create_task(io.run()) for io in (a, b)]
+    await clock.advance(0.05)
+    yield Portal(clock, bus, module, a, b)
+    for task in running:
+        task.cancel()
+
+
+ALWAYS = 1000
+
+
+async def test_a_raise_that_failed_is_tried_again_for_the_failed_barrier_only() -> None:
+    async with portal({3: 2}) as p:
+        with p.bus.subscribe(LANE.id, BARRIER_STATE) as barrier:
+            p.command("open", "PASS_AUTO")
+            await p.clock.advance(5)
+            assert p.module.tried == [1, 3, 3, 3]
+            states = [barrier.get_nowait().state for _ in range(barrier.qsize())]
+            assert states == ["fault", "fault", "open"]
+
+
+async def test_a_raise_is_given_up_after_its_time_and_never_comes_later() -> None:
+    async with portal({1: ALWAYS, 3: ALWAYS}) as p:
+        p.command("open", "PASS_AUTO")
+        await p.clock.advance(RAISE_RETRY_S + 1)
+        tried = len(p.module.tried)
+        assert tried > 2
+        p.module.fails.clear()  # the board is back, too late for this truck
+        await p.clock.advance(60)
+        assert len(p.module.tried) == tried
+
+
+@pytest.mark.parametrize(("action", "reason"), [("close", "LEFT"), ("stop", "RESET")])
+async def test_a_pass_that_ended_stops_its_raise(
+    action: Literal["close", "stop"], reason: str
+) -> None:
+    """The truck left or the gate keeper pressed Reset: the barrier must not rise by itself."""
+    async with portal({1: 1, 3: 1}) as p:
+        p.command("open", "PASS_AUTO")
+        await p.clock.advance(0.5)
+        p.command(action, reason)
+        await p.clock.advance(60)
+        assert p.module.tried == [1, 3, *([2, 4] if action == "close" else [])]
+
+
+async def test_a_raise_that_waited_its_turn_is_dropped_once_its_pass_ended() -> None:
+    async with portal({}) as p:
+        pressing = asyncio.create_task(p.b.open("left", claim=False))  # holds the portal
+        await p.clock.advance(0.1)
+        p.command("open", "PASS_AUTO")
+        p.command("stop", "RESET")
+        await p.clock.advance(60)
+        assert await pressing
+        assert p.module.tried == [1]
+
+
+async def test_a_hand_lowering_stops_a_raise_still_being_tried() -> None:
+    async with portal({1: ALWAYS, 3: ALWAYS}) as p:
+        p.command("open", "PASS_AUTO")
+        await p.clock.advance(0.5)
+        lowering = asyncio.create_task(p.b.close())
+        await p.clock.advance(60)
+        assert await lowering is None  # nothing was raised: lane A holds nothing
+        assert p.module.tried == [1, 3, 2, 4]
+
+
+async def test_the_other_lane_does_not_lower_during_a_raise_being_tried() -> None:
+    async with portal({1: 1, 3: 1}) as p:
+        p.command("open", "PASS_AUTO")
+        await p.clock.advance(0.5)
+        lowering = asyncio.create_task(p.b.close(auto=True))
+        await p.clock.advance(5)
+        assert await lowering == "PORTAL_BUSY"
+        assert p.module.tried == [1, 3, 1, 3]
+
+
+async def test_a_failed_lowering_is_not_tried_again() -> None:
+    async with portal({2: 1, 4: 1}) as p:
+        p.command("close", "LEFT")
+        await p.clock.advance(60)
+        assert p.module.tried == [2, 4]
+
+
+async def test_a_failed_move_waits_for_its_other_barrier() -> None:
+    """A slow pulse left behind by its neighbour's failure must not raise a barrier later."""
+    clock, bus = FakeClock(T0), Bus()
+    module = Flaky(clock, {2: 1})
+    a = LaneIo(PORTAL, module, PULSE_MS, bus, clock, watch_loop=False)
+    lowering = asyncio.create_task(a.close())
+    await clock.advance(0.25)
+    assert not lowering.done()
+    await clock.advance(0.5)
+    assert await lowering == "FAULT"

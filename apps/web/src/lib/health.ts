@@ -1,5 +1,9 @@
 type ByCode<T> = Record<string, T>;
 
+/** Whether a barrier's relay board does not answer: a barrier command may not move it. */
+export const relayDown = (health: Health | null | undefined): boolean =>
+  Object.values(health?.io ?? {}).includes(false);
+
 // The status row's /api/health: io modules (all but sim) by id, rfid readers and anpr cameras by code.
 export type Health = Partial<Record<"io" | "rfid" | "anpr", ByCode<boolean>>> & {
   db: boolean;

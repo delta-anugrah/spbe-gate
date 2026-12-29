@@ -269,6 +269,7 @@ class LaneController:
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if m.state is State.PASSING:
+                self._send(BARRIER_CMD, BarrierCmd(action="stop", reason="RESET"))
                 self._rest(m, now)
             return m.leave(now, "RESET")
 

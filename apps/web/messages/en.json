@@ -55,6 +55,9 @@
     "hidePin": "Hide PIN",
     "version": "Version {version}",
     "maintenance": "App update in progress, please wait. New vehicles cannot enter yet; the one in a lane is still served.",
+    "linkSlow": "Weak signal to the PC. Bring the tablet closer to the post.",
+    "linkLost": "The tablet is cut off from the PC. Bring it closer to the post, then check its WiFi.",
+    "relayDown": "The barrier relay is cut off from the PC. The barrier may not move, be ready to open it by hand.",
     "toTop": "Back to top",
     "never": "never",
     "ago": {
@@ -1633,6 +1636,7 @@
     },
     "barrierOpen": "Barrier open",
     "barrierClosed": "Barrier closed",
+    "barrierFault": "Barrier not responding",
     "allowTitle": "Let the vehicle through?",
     "rejectTitle": "Reject the vehicle?",
     "decideMessage": "{hold}. The reason goes into Vehicle history.",

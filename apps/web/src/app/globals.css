@@ -1251,6 +1251,33 @@ a.button.add-face {
   color: var(--warn);
   font-weight: 600;
 }
+/* the tablet's link to the PC, or the barrier relay, is down: over the page's foot, so nothing moves under a finger */
+.link-notice {
+  position: fixed;
+  z-index: 40;
+  inset: auto 16px 16px;
+  width: fit-content;
+  max-width: min(640px, 100% - 32px);
+  margin: 0 auto;
+  padding: 12px 18px;
+  border-radius: var(--r-md);
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid currentColor;
+  box-shadow: var(--shadow-card);
+  font-weight: 600;
+  pointer-events: none;
+}
+.link-notice:empty {
+  display: none;
+}
+.link-notice.bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.page:has(.link-notice:not(:empty)) .view {
+  padding-bottom: 96px;
+}
 /* a refusal shown where it happened, inside a dialog (Palang Darurat's Turun) */
 .notice.warn {
   background: var(--warn-bg);

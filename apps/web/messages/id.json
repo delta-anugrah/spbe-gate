@@ -55,6 +55,9 @@
     "hidePin": "Sembunyikan PIN",
     "version": "Versi {version}",
     "maintenance": "Sedang pembaruan aplikasi, tunggu sebentar. Kendaraan baru belum bisa masuk; yang sedang di gate tetap diproses.",
+    "linkSlow": "Sinyal ke PC lemah. Dekatkan tablet ke pos.",
+    "linkLost": "Tablet terputus dari PC. Dekatkan tablet ke pos, lalu cek WiFi tablet.",
+    "relayDown": "Alat palang terputus dari PC. Palang mungkin tidak bergerak, siapkan buka manual.",
     "toTop": "Kembali ke atas",
     "never": "belum pernah",
     "ago": {
@@ -1633,6 +1636,7 @@
     },
     "barrierOpen": "Palang terbuka",
     "barrierClosed": "Palang tertutup",
+    "barrierFault": "Palang tidak merespons",
     "allowTitle": "Izinkan kendaraan lewat?",
     "rejectTitle": "Tolak kendaraan?",
     "decideMessage": "{hold}. Alasannya dicatat di Riwayat Kendaraan.",

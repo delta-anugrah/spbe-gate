@@ -6,7 +6,8 @@ or unreadable: hard rule 3, checked here again after the orchestrator. Every low
 by hand (Perangkat, Palang Darurat), goes through LaneIo.close. Palang Darurat's hold (in memory,
 per portal) skips the orchestrator's automatic close until it ends. For reverse_s after a lowering,
 a loop of the portal going occupied raises the just-lowered barriers at once: the first raw read,
-polled every REVERSE_POLL_S, no debounce."""
+polled every REVERSE_POLL_S, no debounce. A raise that fails is tried again for RAISE_RETRY_S, only
+while nothing newer was asked of the portal; a lowering is never tried again by itself."""
 
 import asyncio
 import logging
@@ -14,7 +15,7 @@ from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from spbe_edge.bus import Bus
+from spbe_edge.bus import Bus, Subscription
 from spbe_edge.clock import Clock
 from spbe_edge.config import LaneConfig
 from spbe_edge.devices.base import FreshInput, IoModule
@@ -24,6 +25,7 @@ from spbe_edge.topics import (
     BARRIER_STATE,
     LOOP,
     Alert,
+    BarrierCmd,
     Barriers,
     BarrierState,
     LoopState,
@@ -35,6 +37,8 @@ CloseRefusal = Literal["LOOP_OCCUPIED", "LOOP_UNREADABLE", "PORTAL_BUSY", "FAULT
 POLL_S = 0.1
 DEBOUNCE = timedelta(milliseconds=200)
 REVERSE_POLL_S = 0.02  # an ESP32's read_input is its cache, which its pushes update: no HTTP
+RAISE_RETRY_S = 10.0  # a failed raise starts no new try after this: the truck may be gone by then
+RAISE_GAP_S = 1.0  # between two tries of a raise
 # a reversal for the logbook: (lane id, gate_events BARRIER payload); api/lanes.py writes the row
 Recorder = Callable[[str, dict[str, str | None]], Awaitable[None]]
 log = logging.getLogger(__name__)
@@ -55,8 +59,11 @@ def link_portals(ios: Iterable["LaneIo"]) -> None:
 
 
 async def _all(actions: list[Coroutine[Any, Any, None]]) -> None:
-    """Drive the barriers together: two side by side open in the same pulse."""
-    await asyncio.gather(*actions)
+    """Drive the barriers together: two side by side open in the same pulse. Waits for all of them
+    even when one fails: a pulse left running could move a barrier after a later command."""
+    for result in await asyncio.gather(*actions, return_exceptions=True):
+        if isinstance(result, BaseException):
+            raise result
 
 
 class LaneIo:
@@ -85,6 +92,7 @@ class LaneIo:
         self._emergency: datetime | None = None  # Palang Darurat's hold, from when
         self._reverse_s, self._record = reverse_s, record
         self._reverse: asyncio.Task[None] | None = None  # the watch after the last lowering
+        self._presses = 0  # moves asked of the portal by hand or a reversal: each ends a retry
 
     @property
     def lane(self) -> LaneConfig:
@@ -118,28 +126,62 @@ class LaneIo:
                     tasks.create_task(self._watch())
                 async for cmd in commands:
                     if cmd.action == "open":
-                        await self.open(cmd.which)
-                    else:
+                        await self.open(cmd.which, commands=commands)
+                    elif cmd.action == "close":  # "stop" only had to end the raise before it
                         await self.close(cmd.which, auto=cmd.reason == "LEFT")
 
-    async def open(self, which: Barriers = "both", claim: bool = True) -> bool:
+    async def open(
+        self,
+        which: Barriers = "both",
+        claim: bool = True,
+        commands: Subscription[BarrierCmd] | None = None,
+    ) -> bool:
         """Raise the barriers (never checks the loop: raising hurts no one); False: a fault.
         claim=False (a hand press): the portal stays free for the other lane, whose own loop is
-        still checked."""
-        coils = chosen_coils(self._lane.io.barrier_coils, which)
+        still checked. commands: the lane's own, waiting behind this automatic raise."""
         if self._reverse is not asyncio.current_task():
             self._stop_reverse()  # going up anyway: nothing left to reverse
+        if commands is None:
+            self._newer()
+        presses = self._presses
         async with self.portal_lock:
-            pulses = [self._module.pulse(c, self._pulse_ms) for c in coils]
-            done = await self._drive(_all(pulses), "open")
+            if commands and not commands.empty():
+                return False  # its pass ended while it waited for the portal
+            done = await self._raise(
+                chosen_coils(self._lane.io.barrier_coils, which),
+                lambda: self._presses != presses or bool(commands and not commands.empty()),
+            )
             if claim:
                 self._holds = done
         return done
+
+    async def _raise(self, left: list[int], stale: Callable[[], bool]) -> bool:
+        """Pulse the raise relays, those that failed again until RAISE_RETRY_S, unless `stale`: a
+        newer move, or the pass is over. Under the portal's lock, so the other lane cannot lower
+        in between. A pulse that did land but whose answer was lost only raises once more."""
+
+        async def pulse(coil: int) -> None:
+            await self._module.pulse(coil, self._pulse_ms)
+            left.remove(coil)
+
+        until = self._clock.now() + timedelta(seconds=RAISE_RETRY_S)
+        while not await self._drive(_all([pulse(c) for c in left]), "open"):
+            await self._clock.sleep(RAISE_GAP_S)
+            if stale() or self._clock.now() >= until:
+                log.warning("lane %s: barrier raise given up", self._lane.id)
+                return False
+        return True
+
+    def _newer(self) -> None:
+        for io in (self, *self.sharing):
+            io._presses += 1
 
     async def close(self, which: Barriers = "both", auto: bool = False) -> CloseRefusal | None:
         """Close the barriers, never onto a vehicle; None once down (or, auto: the orchestrator's
         LEFT close, skipped under Palang Darurat's hold), else why not. A lane with no loop input
         (a relay board) has the tablet's leave as its loop: nothing here to read."""
+        if not auto:
+            self._newer()
         async with self.portal_lock:  # the hold is judged under the lock an emergency raise takes
             if auto and (since := self.emergency()):
                 log.warning(

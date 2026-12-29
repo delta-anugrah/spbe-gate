@@ -75,7 +75,7 @@ Barriers = Literal["both", "left", "right"]  # which of a lane's barriers; barri
 
 class BarrierCmd(_Payload):
     event_id: uuid.UUID = Field(default_factory=uuid7)
-    action: Literal["open", "close"]
+    action: Literal["open", "close", "stop"]  # stop: the pass ended, give up a raise being retried
     reason: str
     which: Barriers = "both"  # open and close; a one-barrier lane moves its only one
 

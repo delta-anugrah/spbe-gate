@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
+import { ConnectionNotice } from "@/components/connection-notice";
 import { FormPanel } from "@/components/form-panel";
 import { Notice, type NoticeText } from "@/components/notice";
 import { PinInput } from "@/components/pin-input";
@@ -95,6 +96,7 @@ export default function LoginPage() {
       >
         <LoginFields busy={busy} />
       </FormPanel>
+      <ConnectionNotice />
     </main>
   );
 }

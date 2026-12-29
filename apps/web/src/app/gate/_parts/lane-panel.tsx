@@ -217,17 +217,21 @@ interface LanePanelProps {
   run: Run;
 }
 
+const BARRIER = {
+  open: { tone: "ok", text: "barrierOpen" },
+  closed: { tone: "warn", text: "barrierClosed" },
+  fault: { tone: "bad", text: "barrierFault" },
+} as const;
+
 /** The panel's title, the barrier and, while the lane is busy, Reset; Selesai ends a lane IN pass the way the loop would, on a lane without one. */
 function LaneHead({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
-  const open = lane.barrier === "open";
+  const barrier = BARRIER[lane.barrier];
   return (
     <>
       <div className="panel-head">
         <h2>{t("atGate")}</h2>
-        <span className={`tag ${open ? "ok" : "warn"}`}>
-          {open ? t("barrierOpen") : t("barrierClosed")}
-        </span>
+        <span className={`tag ${barrier.tone}`}>{t(barrier.text)}</span>
       </div>
       <div className="row-tools lane-tools">
         <ModeSwitch lane={lane} laneId={laneId} run={run} />

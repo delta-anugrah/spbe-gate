@@ -104,6 +104,9 @@ ditekan untuk truk lain; kalau lintasan yang salah mulai, gate keeper menekan Re
    ("Plat sedang dibaca ulang, tunggu sebentar"); hasilnya diperiksa seperti saat tiba. Tidak terbaca apa pun: "Plat tidak terbaca" lagi.
 3. Gate keeper mencentang APD.
 4. Lolos: palang buka, kunjungan dibuka dengan jam masuk.
+   Relay palang tidak menjawab: dicoba lagi sendiri selama kira-kira 10 detik, dan berhenti begitu truk pergi, lintasan di-Reset,
+   atau palang digerakkan dengan tangan. Tetap gagal: lajur menulis "Palang tidak merespons", buka lewat Palang Darurat atau
+   manual. Palang tidak pernah naik sendiri belakangan karena perintah lama. Menurunkan tidak diulang sendiri.
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.
    Gate yang terpicu tidak sengaja (tag atau loop): tombol Reset di halaman Gate mengosongkan lajur, kapan pun selama ada kendaraan.
    Darurat (evakuasi, damkar/ambulans, alat error): tombol merah **Palang Darurat** di kepala halaman Gate, tampil untuk
