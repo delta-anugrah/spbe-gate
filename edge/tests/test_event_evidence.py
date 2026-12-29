@@ -31,7 +31,7 @@ from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
 from spbe_edge.event_evidence import EvidenceWorker, _tidy, merge, plates_in
 from spbe_edge.event_photos import EventPhotos
-from spbe_edge.event_pictures import best_shots, small_pictures, webp
+from spbe_edge.event_pictures import best_shots, in_slices, small_pictures, webp
 from spbe_edge.events import _id_at, around
 from spbe_edge.ids import uuid7
 from spbe_edge.passages import Vehicle
@@ -1111,6 +1111,48 @@ async def test_ffmpeg_stands_still_while_a_pass_is_open(
     assert all(np.array_equal(a[1], b[1]) for a, b in zip(again, cheap, strict=True))
 
 
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+@pytest.mark.parametrize("how", ["cancelled", "raises"])
+async def test_an_ffmpeg_that_stands_still_is_gone_with_its_scan(
+    site: Site, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    """The worker stops, or the database goes away, while a pass is open."""
+    piece = site.write(0, a_minute(drive(WAY_IN)))
+    looked: list[int] = []
+    started: list[asyncio.subprocess.Process] = []
+    opened, ended, spawn = asyncio.Event(), asyncio.Event(), asyncio.create_subprocess_exec
+
+    async def start(*args: Any, **more: Any) -> asyncio.subprocess.Process:
+        slow = "sh", "-c", 'sleep 0.5; exec "$@"', "sh"
+        started.append(await spawn(*slow, *args, **more))
+        return started[0]
+
+    async def idle() -> None:
+        looked.append(1)
+        if len(looked) == 2:
+            opened.set()
+            await ended.wait()
+            raise ConnectionError
+
+    async def state() -> str:
+        ps = ["ps", "-o", "stat=", "-p", str(started[0].pid)]
+        said = await asyncio.to_thread(subprocess.run, ps, text=True, capture_output=True)
+        return str(said.stdout).strip()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", start)
+    task = asyncio.create_task(event_pictures._key_frames(piece, idle))
+    await asyncio.wait_for(opened.wait(), 10)
+    await asyncio.sleep(0.2)
+    assert (await state()).startswith("T")
+    if how == "cancelled":
+        task.cancel()
+    else:
+        ended.set()
+    with pytest.raises(asyncio.CancelledError if how == "cancelled" else ConnectionError):
+        await asyncio.wait_for(task, 5)
+    assert await state() == "" and started[0].returncode is not None  # no zombie either
+
+
 async def test_without_ffmpeg_every_picture_is_decoded(
     site: Site, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1152,6 +1194,43 @@ async def test_a_scan_that_is_cancelled_leaves_no_ffmpeg(
     assert proc.killed
 
 
+PERSON: Box = (200, 60, 236, 130)  # walks on the road just before the truck is there
+
+
+@pytest.mark.parametrize("missing", [False, True])
+async def test_the_photo_is_of_the_vehicle_not_of_who_walked_there_before(
+    site: Site, monkeypatch: pytest.MonkeyPatch, missing: bool
+) -> None:
+    """No way (the recording ends while it stands) and no plate."""
+    site.eyes.plates = {}
+    walks = [picture(PERSON, truck=paint(GREEN))] * 3
+    site.record(
+        a_minute(drive(WAY_IN, RED)) + a_minute(walks, [picture(STAND, truck=paint(BLUE))] * 37)
+    )
+    site.clock = site.worker.clock = FakeClock(at(3800))  # no recording after it
+    await site.alive(3790)
+    windows: list[tuple[datetime, datetime]] = []
+
+    async def shots(pieces: Any, window: tuple[datetime, datetime], *more: Any) -> list[Image]:
+        windows.append(window)
+        if missing and window[1] > at(84):
+            return []
+        return await best_shots(pieces, window, *more)
+
+    monkeypatch.setattr(event_evidence, "best_shots", shots)
+    await site.work()
+    row = (await site.rows())[1]
+    assert (row.data["direction"], row.data["photo_note"]) == (None, "NO_PLATE")
+    assert any(a < at(82) for a, _ in windows)  # the person was looked at
+    photos = [p for p in await site.photos() if p.event_id == row.id]
+    if missing:
+        assert photos == []
+        return
+    [photo] = photos
+    kept = cv2.imread(photo.path)
+    assert kept is not None and int(np.argmax(kept.reshape(-1, 3).mean(axis=0))) == BLUE
+
+
 @pytest.mark.parametrize("cut", [False, True])
 async def test_a_window_is_read_without_the_seconds_around_it(site: Site, cut: bool) -> None:
     shots = [np.full((180, 320, 3), i * 4, np.uint8) for i in range(60)]
@@ -1166,9 +1245,17 @@ async def test_a_window_is_read_without_the_seconds_around_it(site: Site, cut: b
     assert await best_shots([piece], (at(20), at(23)), lambda _: None, 12, at_once) == []
 
 
-def test_a_photo_fits_the_clouds_limits() -> None:
+async def test_a_photo_fits_the_clouds_limits() -> None:
     noise = np.random.default_rng(1).integers(0, 256, (1440, 2560, 3), np.uint8)
-    data = webp(noise)
+    done: list[bytes] = []
+    looks: list[int] = []
+
+    async def idle() -> None:
+        looks.append(len(done))
+
+    await in_slices(webp(noise, done), idle)
+    [data] = done
+    assert len(looks) > 3  # the gate is looked at between two tries
     small = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     assert small is not None
     assert len(data) <= 200_000 and max(small.shape) <= 1920
@@ -1338,9 +1425,9 @@ async def test_a_file_that_raises_is_given_up_after_two_tries(
         monkeypatch.setattr(event_evidence, "best_shots", shots)
     elif where == "webp":
 
-        def encode(img: Image) -> Any:
+        def encode(img: Image, done: list[bytes]) -> Any:
             blue = int(np.argmax(img.reshape(-1, 3).mean(axis=0))) == BLUE
-            return bad() if blue else webp(img)
+            return bad() if blue else webp(img, done)
 
         monkeypatch.setattr(event_evidence, "webp", encode)
     elif where == "finder":
@@ -1518,6 +1605,69 @@ async def test_only_a_plate_gives_a_camera_passing_the_pass(
     told = (camera.data["process"], camera.data["reason"], camera.visit_id)
     assert told == (("YES", None, visit) if named else ("UNKNOWN", "CAMERA_ONLY", None))
     assert camera.data["allowed"] is False
+
+
+async def second_pass(site: Site, second: float, plate: str) -> uuid.UUID:
+    """A pass for another truck than gate_pass's."""
+    visit = await gate_pass(site, second, None)
+    async with site.db() as s, s.begin():
+        truck = list(await s.scalars(select(m.Vehicle).order_by(m.Vehicle.id)))[1]
+        truck.plate_display, truck.plate_key = plate, plate.replace(" ", "")
+        ours = select(m.SiteEvent.attempt_id).where(m.SiteEvent.visit_id == visit)
+        await s.execute(
+            update(m.Attempt).where(m.Attempt.id == ours.scalar_subquery())
+            .values(vehicle_id=truck.id)
+        )  # fmt: skip
+    return visit
+
+
+@pytest.mark.parametrize("read", [B, NEAR_B])
+@pytest.mark.parametrize("other", [C, None], ids=lambda p: p or "none")
+async def test_two_passes_never_give_three_yes(both: Both, read: str, other: str | None) -> None:
+    """Free passes for C or an unknown truck and for B; the loop misses B and the camera reads it,
+    then two vehicles come over the loop."""
+    gate, site = both.gate, both.site
+    site.eyes.plates = {BLUE: read}
+    site.write(DAY, a_minute(drive(WAY_IN)))
+    site.write(DAY + 60, road(60))
+    await gate.wait(20)
+    first = await gate_pass(site, DAY + 12, other)
+    second = await second_pass(site, DAY + 20, B)
+    await both.wait(180)
+    camera = await site.one()
+    assert (camera.data["process"], camera.visit_id) == ("YES", second)
+    assert camera.data["plate"] == (B if read == B else None)
+    for _ in range(2):
+        await gate.drive(8)
+        await both.wait(30)
+    told = [(r.data["process"], r.visit_id) for r in await site.rows()]
+    assert told == [("YES", second), ("YES", first), ("NO", None)]
+
+
+async def test_a_plate_near_two_passes_names_neither(both: Both) -> None:
+    gate, site = both.gate, both.site
+    site.eyes.plates = {BLUE: "D 8223 AC"}
+    site.write(DAY, a_minute(drive(WAY_IN)))
+    site.write(DAY + 60, road(60))
+    await gate.wait(20)
+    await gate_pass(site, DAY + 12, "D 8224 AC")
+    await second_pass(site, DAY + 20, B)
+    await both.wait(180)
+    camera = await site.one()
+    told = (camera.data["process"], camera.data["reason"], camera.visit_id)
+    assert told == ("UNKNOWN", "CAMERA_ONLY", None)
+
+
+async def test_a_pass_without_a_visit_is_no_yes_for_the_camera(site: Site) -> None:
+    visit = await site.raised(COMES + 2, A)
+    async with site.db() as s, s.begin():
+        ours = m.SiteEvent.visit_id == visit
+        await s.execute(update(m.SiteEvent).where(ours).values(visit_id=None))
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    row = await site.one()
+    told = (row.data["process"], row.data["reason"], row.visit_id)
+    assert told == ("UNKNOWN", "CAMERA_ONLY", None)
 
 
 @pytest.mark.parametrize("owner", [A, None], ids=lambda p: p or "none")

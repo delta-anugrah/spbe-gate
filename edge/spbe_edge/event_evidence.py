@@ -104,6 +104,8 @@ BUSY = timedelta(minutes=5)  # an open pass holds the reading up this long at mo
 ROWS = timedelta(days=3)  # how far back rows are still closed
 PICTURES = 12  # of one vehicle
 ENOUGH = 2  # equal reads
+SHOWN = timedelta(seconds=6)  # from its start: where a photo without a plate is looked for
+A_PICTURE = timedelta(seconds=0.2)  # best_shots takes five a second
 PLATES_FROM = 0.35  # of the vehicle's height: no plate is higher
 MIN_DIGITS = 3  # an address painted on the truck reads as a plate with fewer
 CLAUDE_A_DAY = 100
@@ -183,6 +185,17 @@ def merge(
         if best is None or (named, -apart) > best:
             best, found = (named, -apart), r
     return found
+
+
+def _named(read: Iterable[str | None], a: Around) -> str | None:
+    """The plate of the one pass that these reads, right or a misread, are of."""
+    plates = [p for p in read if p]
+    passes = [r.plate for r in a.raises if r.kind == "PASS" and r.plate]
+    for near in (same_plate, _misread):
+        found = [m for m in passes if any(near(p, m) for p in plates)]
+        if found:
+            return found[0] if all(same_plate(found[0], m) for m in found) else None
+    return None
 
 
 def _squares(img: Image) -> Iterator[tuple[int, int, Image]]:
@@ -633,23 +646,31 @@ class EvidenceWorker:
     async def _look(
         self, pieces: list[Piece], s: Sighting, box: Callable[[Small], Box | None]
     ) -> list[Car]:
-        """The plates in the sighting's windows; without one, its best picture alone."""
+        """The plates in the sighting's windows; without one, its best picture while it was there:
+        a window may lie before it came or after it had gone, with only people in it."""
         windows: list[Window] = [(s.read_from, s.read_to), *([s.also] if s.also else [])]
         readings: list[Reading] = []
-        best: Image | None = None
-        for n, window in enumerate(windows):
+
+        async def shots(window: Window, most: int) -> list[Image]:
             near = [p.path for p in pieces if p.start <= window[1] and window[0] <= p.end + JOINED]
-            most = PICTURES // len(windows)
-            shots = await best_shots(near, window, box, most, self._gate_idle)
-            for img in shots:
-                best = img if best is None else best
+            return await best_shots(near, window, box, most, self._gate_idle)
+
+        for n, window in enumerate(windows):
+            for img in await shots(window, PICTURES // len(windows)):
                 if (read := await self._read_picture(img)) is None:
                     continue
                 readings.append((n, read, img))
                 same = [r for r in readings if r[0] == n and _alike(r[1].plate, read.plate)]
                 if len(same) >= ENOUGH:
                     break
-        return plates_in(readings) or ([] if best is None else [Car(None, best)])
+        if cars := plates_in(readings):
+            return cars
+        there = [(max(a, s.start), min(b, s.end)) for a, b in windows]
+        first = s.start, min(s.end, s.start + SHOWN) + A_PICTURE
+        for window in (*(w for w in there if w[0] < w[1]), first):
+            if best := await shots(window, 1):
+                return [Car(None, best[0])]
+        return []
 
     async def _read_picture(self, img: Image) -> FrameReading | None:
         """Its surest plate, one no edge cut before others."""
@@ -722,8 +743,9 @@ class EvidenceWorker:
             return await s.scalar(q.where(EventPhoto.kind == "plate").limit(1)) is not None
 
     async def _keep(self, event_id: uuid.UUID, img: Image) -> bool:
-        await self._gate_idle()
-        return await self.photos.store(event_id, "plate", await asyncio.to_thread(webp, img))
+        photo: list[bytes] = []
+        await in_slices(webp(img, photo), self._gate_idle)
+        return await self.photos.store(event_id, "plate", photo[0])
 
     # --- its row -------------------------------------------------------------------------------
 
@@ -797,17 +819,16 @@ class EvidenceWorker:
             row.at, row.until or row.at, frozenset(d["seen_by"]), d["plate"], d["tag_plate"],
             s.turned_back, "tag" if "tag" in d["seen_by"] and not d["tag_plate"] else None,
         )  # fmt: skip
+        named = _named((car.plate, d["plate"]), a) if by_camera else None
+        if named:  # a misread is not stored: judged with the pass's plate, so it takes that pass
+            v = replace(v, plate=named)
         verdict = judge(v, a)
         if d["process"] is None or by_camera:
             d["process"], d["opened_by"] = verdict.process, verdict.opened_by
             d["reason"], d["allowed"] = verdict.reason, verdict.allowed
-            passes = [r.plate for r in a.raises if r.kind == "PASS" and r.plate]
-            plates = [p for p in (car.plate, d["plate"]) if p]
-            visit = row.visit_id
-            if any(_misread(p, m) for p in plates for m in passes):
-                visit = verdict.visit_id
-            elif verdict.process == "YES" and visit is None:
-                # no plate named the pass: it may be a later truck's, so it stays free
+            visit = verdict.visit_id if named else row.visit_id
+            if verdict.process == "YES" and visit is None:
+                # no plate named one pass: it may be a later truck's, so it stays free
                 d["process"], d["reason"], d["allowed"] = "UNKNOWN", "CAMERA_ONLY", False
         else:
             visit = row.visit_id or (verdict.visit_id if d["process"] == "YES" else None)

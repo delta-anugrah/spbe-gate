@@ -2,8 +2,9 @@
 a second apart to find vehicles in, and the best full-size ones of the seconds a plate shows.
 
 A file is scanned by its key frames alone (ffmpeg, which the recording needs anyway): decoding every
-picture of a 1080p minute costs 7 to 11 s of CPU on a Mac, its key frames 0.1 s. Only a file whose
-key frames are over KEY_S apart is decoded whole."""
+picture of a 1080p minute costs 7 to 11 s of CPU on a Mac, its key frames 0.1 s. At the site's 1440p
+with a key frame a second they cost 2.6 s a minute, 4.7 to 5.1 s with the Mac in low power mode.
+Only a file whose key frames are over KEY_S apart is decoded whole."""
 
 import asyncio
 import contextlib
@@ -209,8 +210,8 @@ def _cut(img: Image, box: Box) -> Image:
     ]
 
 
-def webp(img: Image) -> bytes:
-    """Within the cloud's limits: less quality first, then fewer pixels."""
+def webp(img: Image, done: list[bytes]) -> Iterator[None]:
+    """Within the cloud's limits, into `done`: less quality first, then fewer pixels."""
     scale = min(1.0, MAX_SIDE / max(img.shape[:2]))
     while True:
         size = max(1, round(img.shape[1] * scale)), max(1, round(img.shape[0] * scale))
@@ -220,5 +221,7 @@ def webp(img: Image) -> bytes:
             if not ok:
                 raise ValueError("webp encode failed")
             if len(data) <= MAX_BYTES:
-                return data.tobytes()
+                done.append(data.tobytes())
+                return
+            yield
         scale *= 0.75
