@@ -40,11 +40,12 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                      | Result                                                                                                                       |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| edge `pytest`, four shards | 1212 pass, 1 fail: `test_voice` under heavy load; that file passed five times out of five afterwards                         |
-| `vitest run`               | `packages/core/src/http/ssrf.test.ts` "rebinds to loopback" fails, also without this branch; 4 others failed only under load |
-| `playwright test`, desktop | the 8 specs that failed in the full run pass since; `dokumen-gate` passes alone, not beside others                           |
+| Check                                 | Result                                                                                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| edge `pytest`, four shards            | pass: 1213                                                                                                                             |
+| `make test-web-db`                    | pass: 184                                                                                                                              |
+| `make test`                           | 678 pass, 1 fail on this Mac: `packages/core/src/http/ssrf.test.ts` "rebinds to loopback", also without this branch; green in dev's CI |
+| `playwright test`, desktop and mobile | pass: 102                                                                                                                              |
 
 **3. Needed from you**
 
