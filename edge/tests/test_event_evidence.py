@@ -1,0 +1,1105 @@
+"""The evidence worker (spbe_edge/event_evidence.py): every passing gets its plate and photo from
+the recording, a vehicle the loop missed gets a row, and nothing at the gate waits for it."""
+
+import asyncio
+import json
+import logging
+import os
+import shutil
+import uuid
+from collections.abc import AsyncIterator, Callable, Sequence
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import cv2
+import numpy as np
+import pytest
+import test_events
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from test_anpr_cameras import add_camera
+from test_events import CFG, Gate
+from test_vehicle_finder import EMPTY, OFF, STAND, T0, Box, at, picture, texture
+
+from spbe_edge import event_evidence, event_pictures, recording
+from spbe_edge.clock import FakeClock
+from spbe_edge.config import CctvConfig, RecordingConfig
+from spbe_edge.db import models as m
+from spbe_edge.devices.base import Image
+from spbe_edge.event_evidence import EvidenceWorker, _tidy, merge, plates_in
+from spbe_edge.event_photos import EventPhotos
+from spbe_edge.event_pictures import best_shots, small_pictures, webp
+from spbe_edge.events import _id_at
+from spbe_edge.ids import uuid7
+from spbe_edge.vehicle_finder import Blind, Sighting, VehicleFinder
+from spbe_edge.vision.anpr.base import PlateBox
+from spbe_edge.vision.anpr.pipeline import FrameReading
+from spbe_edge.vision.anpr.plate_rules import Plate, normalize
+
+Sessions = async_sessionmaker[AsyncSession]
+CAM, FPS = "ANPR-001", 5
+A, B, C = "D 8111 AB", "D 8222 AC", "D 8333 AD"
+# in for some seconds before it stands, so that several pictures show its plate
+NEARER: list[Box] = [(200, 50, 266, 110), (180, 40, 268, 130), (155, 30, 270, 145)]
+WAY_IN = [*NEARER, (130, 20, 270, 160), STAND, *OFF]
+BLUE, GREEN, RED = range(3)  # what a drawn truck is painted, and the fake reader's plate for it
+
+
+def paint(channel: int, seed: int = 2) -> Image:
+    truck = texture(seed) // 2
+    truck[:, :, channel] += 120
+    return truck
+
+
+def drive(way: Sequence[Box], colour: int = BLUE, stand: int = 5) -> list[Image]:
+    truck = paint(colour)
+    boxes = [b for box in way for b in ([box] * stand if box == STAND else [box])]
+    return [picture(b, truck=truck) for b in boxes]
+
+
+def road(seconds: int) -> list[Image]:
+    return [EMPTY] * seconds
+
+
+def a_minute(*parts: list[Image], lead: int = 20) -> list[Image]:
+    shots = [*road(lead), *(shot for part in parts for shot in part)]
+    return shots + road(60 - len(shots))
+
+
+COMES, GOES = 23, 32  # of a_minute(drive(WAY_IN)): large on the road, the road is back
+
+
+class Eyes:
+    """The plate models: a truck's plate by its paint, and what was looked at."""
+
+    def __init__(self) -> None:
+        self.plates: dict[int, str] = {BLUE: A, GREEN: B, RED: C}
+        self.looked = 0
+        self.broken = False
+        self.on_look: Callable[[], None] = lambda: None
+
+    def detect(self, img: Image) -> list[PlateBox]:
+        self.looked += 1
+        self.on_look()
+        if self.broken:
+            raise RuntimeError("the model is broken")
+        h, w = img.shape[:2]
+        return [PlateBox((0, 0, w, min(h, w // 2)), 0.9)]
+
+    def read(self, crop: Image) -> tuple[str, float]:
+        mean = crop.reshape(-1, 3).mean(axis=0)
+        return self.plates.get(int(np.argmax(mean)), ""), 0.9
+
+
+class Claude:
+    def __init__(self, answer: str | None) -> None:
+        self.answer, self.asked = answer, 0
+
+    async def read(self, img: Image) -> tuple[Plate, str] | None:
+        self.asked += 1
+        plate = normalize(self.answer) if self.answer else None
+        return (plate, self.answer or "") if plate else None
+
+
+class Site:
+    """The PC: the recording's folder, the recorder's rows, and the worker."""
+
+    def __init__(self, db: Sessions, tmp: Path) -> None:
+        self.db, self.tmp = db, tmp
+        self.dir = tmp / "rekaman"
+        self.clock = FakeClock(at(600))
+        self.eyes = Eyes()
+        self.claude: Claude | None = None
+        self.cfg = CFG.model_copy(
+            update={
+                "recording": RecordingConfig(dir=str(self.dir), mode="terus", segment_s=60),
+                "cctv": CctvConfig(foto_dir=str(tmp / "foto")),
+            }
+        )
+        self.restart()
+
+    def restart(self) -> None:
+        photos = EventPhotos(self.cfg.cctv, self.db, self.clock)
+        self.worker = EvidenceWorker(
+            self.cfg, self.db, self.eyes, self.eyes, self.claude, photos, self.clock
+        )
+
+    def write(self, second: int, shots: Sequence[Image], cam: str = CAM) -> Path:
+        """A recording file that starts at this second."""
+        piece = self.dir / cam / f"{at(second):%Y%m%dT%H%M%SZ}.mp4"
+        piece.parent.mkdir(parents=True, exist_ok=True)
+        made = self.tmp / "made.ismv"
+        out = cv2.VideoWriter(str(made), cv2.VideoWriter.fourcc(*"mp4v"), FPS, (320, 180))
+        for shot in shots:
+            for _ in range(FPS):
+                out.write(shot)
+        out.release()
+        shutil.move(made, piece)
+        self.written(piece, second + len(shots))
+        return piece
+
+    @staticmethod
+    def written(piece: Path, second: float) -> None:
+        end = (T0 + timedelta(seconds=second)).timestamp()
+        os.utime(piece, (end, end))
+
+    def record(self, shots: Sequence[Image], start: int = 0) -> list[Path]:
+        """One-minute files."""
+        parts = range(0, len(shots), 60)
+        return [self.write(start + i, shots[i : i + 60]) for i in parts]
+
+    async def switch(self, on: bool) -> None:
+        async with self.db() as s, s.begin():
+            await s.merge(m.GateSetting(key="event_log", enabled=on))
+
+    async def alive(self, second: float) -> None:
+        async with self.db() as s, s.begin():
+            value = (T0 + timedelta(seconds=second)).isoformat()
+            await s.merge(m.SyncState(key="events_alive", value=value))
+
+    async def state(self, key: str = "evidence_until") -> Any:
+        async with self.db() as s:
+            value = await s.scalar(select(m.SyncState.value).where(m.SyncState.key == key))
+        return json.loads(value) if value and value[0] == "{" else value
+
+    async def put(self, code: str, start: float, end: float | None = None, **more: Any) -> Any:
+        source = more.pop("source", f"test:{uuid.uuid4()}")
+        row = m.SiteEvent(
+            id=uuid7(),
+            code=code,
+            at=T0 + timedelta(seconds=start),
+            until=None if end is None else T0 + timedelta(seconds=end),
+            source_id=source,
+            sent_at=T0,
+            result="baru",
+            **{k: more.pop(k) for k in ("lane", "visit_id", "attempt_id") if k in more},
+            data=more,
+        )
+        async with self.db() as s, s.begin():
+            s.add(row)
+        return row.id
+
+    async def loop(self, start: float, end: float, **more: Any) -> Any:
+        """The recorder's PASSAGE of a vehicle on IN-1 and OUT-1's loop."""
+        io = CFG.lanes[0].io
+        source = f"pass:loop:{io.module}/{io.loop_input}:{at(int(start)).isoformat()}"
+        data = {
+            "direction": None, "seen_by": ["loop"], "process": "NO", "opened_by": "NOT_APP",
+            "reason": None, "allowed": False, "plate": None, "plate_by": None, "tag_plate": None,
+            "photo_note": "WAITING",
+        }  # fmt: skip
+        return await self.put("PASSAGE", start, end, source=source, **data | more)
+
+    async def raised(self, second: float, plate: str | None = None) -> uuid.UUID:
+        """A pass's raise on IN-1, for the truck of that plate; its visit."""
+        visit = uuid.uuid4()
+        async with self.db() as s, s.begin():
+            truck = await s.scalar(select(m.Vehicle).limit(1))
+            lane = await s.scalar(select(m.Lane.id).where(m.Lane.code == "IN-1"))
+            assert truck is not None and lane is not None
+            if plate is not None:
+                truck.plate_display, truck.plate_key = plate, plate.replace(" ", "")
+            attempt = m.Attempt(
+                lane_id=lane, started_at=T0, ended_at=T0, vehicle_id=truck.id if plate else None
+            )
+            s.add(attempt)
+            await s.flush()
+        await self.put(
+            "BARRIER", second, lane="IN-1", visit_id=visit, attempt_id=attempt.id,
+            action="open", which="left", why="PASS", result="ok", refusal=None,
+        )  # fmt: skip
+        return visit
+
+    async def work(self, steps: int = 40) -> int:
+        """Until there is nothing to do; how many files it took."""
+        for n in range(steps):
+            if not await self.worker.step():
+                return n
+        raise AssertionError("the worker never rests")
+
+    async def rows(self, code: str = "PASSAGE") -> list[m.SiteEvent]:
+        async with self.db() as s:
+            q = select(m.SiteEvent).where(m.SiteEvent.code == code).order_by(m.SiteEvent.at)
+            return list(await s.scalars(q))
+
+    async def one(self, code: str = "PASSAGE") -> m.SiteEvent:
+        rows = await self.rows(code)
+        assert len(rows) == 1, [(r.source_id, r.at, r.until, r.data) for r in rows]
+        return rows[0]
+
+    async def photos(self) -> list[m.EventPhoto]:
+        async with self.db() as s:
+            return list(await s.scalars(select(m.EventPhoto)))
+
+
+@pytest.fixture
+async def site(db: Sessions, face_key: bytes, tmp_path: Path) -> AsyncIterator[Site]:
+    await add_camera(db, face_key)
+    s = Site(db, tmp_path)
+    await s.switch(True)
+    await s.alive(590)
+    await s.put("HOLD", -86400 * 3, hold="X")  # the recorder has run for days
+    yield s
+
+
+# --- the plate and the photo of a loop passing --------------------------------------------------
+
+
+async def test_a_loop_passing_gets_its_plate_and_its_photo(site: Site) -> None:
+    event = await site.loop(COMES + 2, GOES - 1)
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+
+    row, [photo] = await site.one(), await site.photos()
+    assert (row.id, row.revision, row.sent_at, row.result) == (event, 2, None, None)
+    assert row.data == {
+        "direction": "IN", "seen_by": ["loop", "camera"], "process": "NO", "opened_by": "NOT_APP",
+        "reason": None, "allowed": False, "plate": A, "plate_by": "camera", "tag_plate": None,
+        "photo_note": "OK",
+    }  # fmt: skip
+    assert row.lane == "IN-1"  # one loop for two lanes: the way tells which
+    assert (photo.event_id, photo.kind) == (event, "plate")
+    kept = cv2.imread(photo.path)
+    assert kept is not None and kept.shape[1] < 320  # the vehicle, not the whole picture
+    assert (row.at, row.until) == (at(COMES + 2), at(GOES - 1))  # the loop's own times
+
+
+async def test_two_equal_reads_are_enough_and_12_pictures_the_most(site: Site) -> None:
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    assert site.eyes.looked == 2 and (await site.one()).data["plate"] == A
+
+    site.eyes.looked, site.eyes.plates = 0, {}
+    slow: list[Box] = [(200 - 9 * i, 50 - 4 * i, 266, 110 + 6 * i) for i in range(8)]
+    site.record(a_minute(drive([*slow, STAND, *OFF])), start=60)
+    await site.work()
+    assert site.eyes.looked == 12
+    second = (await site.rows())[1]
+    assert (second.data["plate"], second.data["photo_note"]) == (None, "NO_PLATE")
+    assert len(await site.photos()) == 2  # a photo without a plate
+
+
+async def test_no_picture_is_read_while_a_pass_is_open(site: Site) -> None:
+    async def attempt(ended: bool) -> None:
+        async with site.db() as s, s.begin():
+            lane = await s.scalar(select(m.Lane.id).where(m.Lane.code == "IN-1"))
+            s.add(m.Attempt(lane_id=lane, started_at=T0))
+            if ended:
+                await s.execute(update(m.Attempt).values(ended_at=T0))
+
+    def on_look() -> None:
+        if site.eyes.looked == 1:  # from the reader's thread: a pass opens after the first picture
+            asyncio.run_coroutine_threadsafe(attempt(ended=False), loop).result(10)
+
+    loop = asyncio.get_running_loop()
+    site.eyes.on_look = on_look
+    site.record(a_minute(drive(WAY_IN)))
+    work = asyncio.create_task(site.work())
+    await sleeping(site)
+    for _ in range(100):
+        await site.clock.advance(1)
+        await sleeping(site)
+    assert site.eyes.looked == 1 and await site.rows() == []
+    async with site.db() as s, s.begin():
+        await s.execute(update(m.Attempt).values(ended_at=T0))
+    await finish(site, work)
+    assert site.eyes.looked == 2
+
+    # a pass that never ends holds the work up for five minutes, once
+    site.eyes.on_look, before = lambda: None, site.clock.now()
+    await attempt(ended=False)
+    site.record(a_minute(drive(WAY_IN)), start=60)
+    await finish(site, asyncio.create_task(site.work()))
+    assert site.eyes.looked == 4
+    assert 299 <= (site.clock.now() - before).total_seconds() <= 303
+
+
+async def sleeping(site: Site) -> None:
+    for _ in range(5000):
+        if any(not wake.done() for _, _, wake in site.clock._sleepers):
+            return
+        await asyncio.sleep(0.001)
+    raise TimeoutError
+
+
+async def finish(site: Site, work: "asyncio.Task[Any]") -> None:
+    for _ in range(20000):
+        if work.done():
+            await work
+            return
+        if any(not wake.done() for _, _, wake in site.clock._sleepers):
+            await site.clock.advance(1)
+        await asyncio.sleep(0.001)
+    raise TimeoutError
+
+
+async def test_claude_is_asked_once_when_nothing_was_read_and_100_times_a_day(site: Site) -> None:
+    site.eyes.plates, site.claude = {}, Claude(B)
+    site.restart()
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    row = await site.one()
+    assert site.claude.asked == 1
+    assert (row.data["plate"], row.data["plate_by"], row.data["photo_note"]) == (B, "claude", "OK")
+
+    day, _, count = str(await site.state("evidence_claude")).partition(" ")
+    assert (day, count) == ("2026-12-28", "1")
+    async with site.db() as s, s.begin():
+        await s.merge(m.SyncState(key="evidence_claude", value=f"{day} 100"))
+    site.restart()  # a restart does not start the count again
+    site.record(a_minute(drive(WAY_IN)), start=60)
+    await site.work()
+    assert site.claude.asked == 1 and len(await site.rows()) == 2
+
+
+async def test_claude_failing_is_no_plate(site: Site) -> None:
+    class Failing(Claude):
+        async def read(self, img: Image) -> tuple[Plate, str] | None:
+            raise OSError("https://key@host")
+
+    site.eyes.plates, site.claude = {}, Failing(None)
+    site.restart()
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    assert (await site.one()).data["photo_note"] == "NO_PLATE"
+
+
+@pytest.mark.parametrize(("says", "plate"), [(C, C), (A, A), (None, A)])
+async def test_plate_and_tag_differ_both_are_kept_and_claude_checks(
+    site: Site, says: str | None, plate: str
+) -> None:
+    site.claude = Claude(says)
+    site.restart()
+    await site.loop(COMES, GOES, tag_plate=B, seen_by=["loop", "tag"])
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    row = await site.one()
+    assert site.claude.asked == 1
+    assert (row.data["plate"], row.data["tag_plate"]) == (plate, B)
+    assert row.data["process"] == "NO"  # no pass: its own marks change nothing
+
+
+async def test_three_trucks_in_a_minute_are_three_rows(site: Site) -> None:
+    trucks = [drive(WAY_IN, c, stand=2) for c in (BLUE, GREEN, RED)]
+    gap = road(4)
+    site.record(a_minute(trucks[0], gap, trucks[1], gap, trucks[2], lead=10))
+    await site.work()
+    rows = await site.rows()
+    assert [r.data["plate"] for r in rows] == [A, B, C]
+    assert {r.data["reason"] for r in rows} <= {"CAMERA_ONLY", "CLOSE_BEHIND"}
+    assert len(await site.photos()) == 3
+
+
+async def test_a_row_is_one_vehicles_alone(site: Site) -> None:
+    """No plates to tell them apart: the second is not the first one's passing."""
+    site.eyes.plates = {}
+    event = await site.loop(12, 18)
+    site.record(a_minute(drive(WAY_IN, stand=2), road(6), drive(WAY_IN, GREEN, stand=2), lead=10))
+    await site.work()
+    first, second = await site.rows()
+    assert (first.id, first.revision) == (event, 2)
+    assert second.data["seen_by"] == ["camera"]
+
+
+async def test_a_vehicle_the_loop_missed_gets_a_row(site: Site) -> None:
+    site.record(a_minute(drive(WAY_IN[::-1])))
+    await site.work()
+    row = await site.one()
+    assert (row.lane, row.visit_id, row.revision) == ("OUT-1", None, 1)
+    assert row.data == {
+        "direction": "OUT", "seen_by": ["camera"], "process": "UNKNOWN", "opened_by": "NOT_APP",
+        "reason": "CAMERA_ONLY", "allowed": False, "plate": A, "plate_by": "camera",
+        "tag_plate": None, "photo_note": "OK",
+    }  # fmt: skip
+
+
+# --- which file when ---------------------------------------------------------------------------
+
+
+async def test_a_file_still_written_waits_and_is_read_once(site: Site) -> None:
+    piece = site.record(a_minute(drive(WAY_IN)))[0]
+    site.written(piece, 590)  # 10 s ago
+    assert await site.work() == 0 and await site.rows() == []
+    site.write(60, road(60))
+    assert await site.work() == 2 and await site.work() == 0
+    await site.one()
+
+
+async def test_a_corrupt_file_is_noted_and_passed(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    broken = site.write(0, road(60))
+    broken.write_bytes(b"cut short")
+    site.written(broken, 60)
+    site.record(a_minute(drive(WAY_IN)), start=60)
+    assert await site.work() == 2
+    await site.one()
+    assert f"{broken.name}: unreadable" in caplog.text
+    site.restart()
+    assert await site.work() == 0
+    [[_, until]] = (await site.state())["done"][CAM]
+    assert at(110) < datetime.fromisoformat(until) <= at(120)
+
+
+async def test_a_backlog_goes_newest_first(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    """24 hours of files: the last two in order, then older blocks, the newest block first; a new
+    file comes before any older than two hours."""
+    read: list[int] = []
+
+    async def scan(piece: Path) -> tuple[list[Any], float]:
+        start = datetime.strptime(piece.stem, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+        read.append(round((start - T0).total_seconds() / 600))
+        grey = cv2.cvtColor(EMPTY, cv2.COLOR_BGR2GRAY)
+        return [(start + timedelta(seconds=i), grey) for i in range(0, 600, 5)], 1.0
+
+    monkeypatch.setattr(event_evidence, "small_pictures", scan)
+
+    def file(n: int) -> None:
+        piece = site.dir / CAM / f"{at(600 * n):%Y%m%dT%H%M%SZ}.mp4"
+        piece.parent.mkdir(parents=True, exist_ok=True)
+        piece.write_bytes(b"x")
+        site.written(piece, 600 * (n + 1))
+
+    for n in range(-144, 0):
+        file(n)
+    first = list[int]()
+    for _ in range(20):
+        assert await site.worker.step()
+    first, read[:] = read[:], []
+    # one file before the block, so that the road is known; then the block in order
+    assert first[:12] == list(range(-12, 0)) and first[12] < first[13] < -12
+    file(0)
+    site.clock = site.worker.clock = FakeClock(at(1300))
+    await site.alive(1290)
+    assert await site.worker.step()
+    assert read == [0]  # on with the finder that read the file before it
+    await site.work(400)
+    assert set(first) | set(read) == set(range(-144, 1))
+    blocks = [n for n in [*first, *read] if n < -12]
+    assert blocks.index(-140) > blocks.index(-30)
+
+
+async def test_a_row_waits_for_the_recorder(site: Site) -> None:
+    """The recorder may still write the loop's own passing: a second row would double it."""
+    site.record(a_minute(drive(WAY_IN)))
+    await site.alive(70)
+    assert await site.work() == 0 and await site.rows() == []
+    event = await site.loop(COMES, GOES)
+    await site.alive(130)
+    await site.work()
+    assert (await site.one()).id == event
+
+
+async def test_what_was_not_recorded_by_the_recorder_is_left_alone(site: Site) -> None:
+    """Switched off, and before it was ever on: nobody asked for these passings."""
+    site.record(a_minute(drive(WAY_IN)))
+    async with site.db() as s, s.begin():
+        await s.execute(update(m.SiteEvent).values(at=at(100)))  # its first row ever
+    assert await site.work() == 0
+    async with site.db() as s, s.begin():
+        await s.execute(update(m.SiteEvent).values(at=at(-86400)))
+        await s.execute(delete(m.SyncState).where(m.SyncState.key == "evidence_until"))
+    await site.put("SYSTEM", -10, 100, source="off:x", what="EDGE_GAP", count=1)
+    site.restart()
+    assert await site.work() == 0 and await site.rows() == []
+
+
+async def test_switched_off_only_the_switch_is_asked(site: Site) -> None:
+    site.record(a_minute(drive(WAY_IN)))
+    await site.switch(False)
+    await asyncio.wait_for(site.worker.run(), 5)
+    assert await site.rows() == [] and await site.state() is None
+
+
+@pytest.mark.parametrize("comes", [40, 49, 54, 57])  # gone, just gone, or there as the file ends
+async def test_a_truck_at_the_end_of_a_file_and_a_restart_is_one(site: Site, comes: int) -> None:
+    truck = drive(
+        WAY_IN[3:6] if comes == 57 else WAY_IN, GREEN, stand=1 if comes == 57 else 5
+    )  # 57: the last seconds
+    site.record(LEAD + road(comes) + truck + road(130 - comes - len(truck)))
+    event = await site.loop(60 + comes + 3, 60 + comes + 11)
+    assert await site.worker.step() and await site.worker.step()
+    site.restart()
+    await site.work()
+    first, second = await site.rows()
+    assert (first.data["plate"], second.data["plate"]) == (A, B)
+    assert (second.id, second.revision) == (event, 2)
+
+
+async def test_a_truck_between_two_blocks_of_the_backlog_is_one(site: Site) -> None:
+    """The later block is read first, and takes only what ends in it."""
+    begin = 3600 - 180  # the block ends 180 s on, at 06:00
+    site.record(LEAD + road(94) + drive(WAY_IN, GREEN, stand=30) + road(60), start=begin)
+    site.record(a_minute(drive(WAY_IN, RED)), start=begin + 300)
+    site.clock = site.worker.clock = FakeClock(at(3600 * 4))
+    await site.alive(3600 * 4)
+    await site.work()
+    assert [r.data["plate"] for r in await site.rows()] == [A, B, C]
+    assert len((await site.state())["done"][CAM]) == 1
+
+
+# --- broken things -----------------------------------------------------------------------------
+
+
+async def test_a_model_that_always_raises_is_no_plate(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    site.eyes.broken = True
+    await site.loop(COMES, GOES)
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    assert (await site.one()).data["photo_note"] == "NO_PLATE"
+    assert "RuntimeError" in caplog.text
+
+
+async def test_a_worker_that_fails_starts_again_and_never_stops_the_recording(
+    site: Site, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(event_evidence, "AGAIN_S", 0.001)
+    tried: list[int] = []
+    loop = asyncio.get_running_loop()
+    three = asyncio.Event()
+
+    def load(*_: object) -> None:
+        tried.append(1)
+        if len(tried) == 3:
+            loop.call_soon_threadsafe(three.set)
+        raise ValueError(f"about {A}")
+
+    monkeypatch.setattr(event_evidence, "load_anpr", load)
+    async with asyncio.TaskGroup() as tasks:
+        evidence = tasks.create_task(event_evidence.serve(site.cfg, site.db, recording.EDGE))
+        recorder = tasks.create_task(three.wait())  # beside it in one group, as in recording.serve
+        await recorder
+        evidence.cancel()
+    assert "ValueError" in caplog.text and A not in caplog.text
+
+
+@pytest.mark.parametrize("cfg", [{"mode": "gerakan"}, {"dir": None}])
+async def test_without_a_whole_recording_there_is_no_worker(site: Site, cfg: Any) -> None:
+    rec = site.cfg.recording.model_copy(update=cfg)
+    site.cfg = site.cfg.model_copy(update={"recording": rec})
+    await asyncio.wait_for(event_evidence.serve(site.cfg, site.db, recording.EDGE), 5)
+
+
+async def test_models_load_only_with_the_switch_on(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loaded: list[int] = []
+    monkeypatch.setattr(event_evidence, "AGAIN_S", 0.001)
+    monkeypatch.setattr(event_evidence, "load_anpr", lambda *_: loaded.append(1))
+    await site.switch(False)
+    task = asyncio.create_task(event_evidence.serve(site.cfg, site.db, recording.EDGE))
+    await asyncio.sleep(0.1)
+    assert not loaded and not task.done()
+    task.cancel()
+
+
+async def test_stopped_in_a_file_it_is_done_again_with_one_row_and_one_photo(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """At the worst place: the first truck done, the second's photo stored and its row not."""
+    event = await site.loop(COMES, GOES)
+    second = drive(WAY_IN, GREEN)
+    site.record(a_minute(drive(WAY_IN), road(6), second))
+    second_event = await site.loop(COMES + 18, GOES + 18)
+    keep, calls = site.worker._keep, []
+
+    async def dies(*args: Any, **more: Any) -> Any:
+        calls.append(1)
+        kept = await keep(*args, **more)
+        if len(calls) == 2:
+            raise asyncio.CancelledError
+        return kept
+
+    monkeypatch.setattr(site.worker, "_keep", dies)
+    with pytest.raises(asyncio.CancelledError):
+        await site.work()
+    assert len(await site.photos()) == 2
+    site.restart()
+    site.eyes.looked = 0
+    await site.work()
+    assert site.eyes.looked == 2  # the first truck is not read again
+    rows = await site.rows()
+    assert [(r.id, r.revision, r.data["plate"]) for r in rows] == [
+        (event, 2, A), (second_event, 2, B),
+    ]  # fmt: skip
+    assert sorted(p.event_id for p in await site.photos()) == sorted([event, second_event])
+
+
+async def test_a_restart_makes_no_second_row_of_a_camera_passing(site: Site) -> None:
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    async with (
+        site.db() as s,
+        s.begin(),
+    ):  # as if the worker stopped before it said the file is done
+        await s.execute(delete(m.SyncState).where(m.SyncState.key == "evidence_until"))
+    site.restart()
+    await site.work()
+    assert (await site.one()).revision == 1 and len(await site.photos()) == 1
+
+
+# --- two processes, one row --------------------------------------------------------------------
+
+
+async def test_the_cctv_photo_and_the_plate_keep_each_others_work(site: Site) -> None:
+    """The edge writes photo_note OK on the row while the worker reads the recording."""
+    event = await site.loop(COMES, GOES)
+    site.eyes.plates = {}
+    edge = EventPhotos(site.cfg.cctv, site.db, site.clock)
+    loop = asyncio.get_running_loop()
+
+    def on_look() -> None:
+        if site.eyes.looked == 1:
+            kept = edge._keep(event, "cctv", b"webp", tell=True)
+            assert asyncio.run_coroutine_threadsafe(kept, loop).result(10)
+
+    site.eyes.on_look = on_look
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    row = await site.one()
+    assert (row.revision, row.data["direction"], row.data["photo_note"]) == (3, "IN", "OK")
+    assert sorted(p.kind for p in await site.photos()) == ["cctv", "plate"]
+
+
+async def test_the_worker_waits_for_the_row_and_reads_it_again(site: Site) -> None:
+    event = await site.loop(COMES, GOES)
+    site.record(a_minute(drive(WAY_IN)))
+    async with site.db() as s, s.begin():
+        row = await s.get(m.SiteEvent, event, with_for_update=True)
+        assert row is not None
+        work = asyncio.create_task(site.work())
+        await asyncio.sleep(1)
+        assert not work.done()
+        row.data, row.revision = {**row.data, "photo_note": "OK", "tag_plate": A}, 2
+    await work
+    row = await site.one()
+    assert (row.revision, row.data["plate"], row.data["tag_plate"]) == (3, A, A)
+
+
+# --- the verdict -------------------------------------------------------------------------------
+
+
+async def judged(site: Site) -> tuple[Any, ...]:
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    d = (await site.one()).data
+    return d["process"], d["opened_by"], d["reason"], d["plate"]
+
+
+async def test_another_trucks_plate_on_a_pass_is_told(site: Site) -> None:
+    visit = await site.raised(COMES, B)
+    await site.loop(COMES + 2, GOES, process="YES", opened_by="PASS", visit_id=visit)
+    assert await judged(site) == ("UNKNOWN", "PASS", "PLATE_DIFFERS", A)
+
+
+async def test_the_passes_own_plate_keeps_it(site: Site) -> None:
+    visit = await site.raised(COMES, A)
+    await site.loop(COMES + 2, GOES, process="YES", opened_by="PASS")
+    assert await judged(site) == ("YES", "PASS", None, A)
+    assert (await site.one()).visit_id == visit
+
+
+@pytest.mark.parametrize("reason", ["EDGE_GAP", "TURNED_BACK", "CLOSE_BEHIND"])
+async def test_unknown_never_becomes_an_accusation(site: Site, reason: str) -> None:
+    await site.loop(COMES, GOES, process="UNKNOWN", opened_by="UNKNOWN", reason=reason)
+    assert await judged(site) == ("UNKNOWN", "UNKNOWN", reason, A)
+
+
+async def test_yes_without_its_raise_stays(site: Site) -> None:
+    await site.loop(COMES, GOES, process="YES", opened_by="EMERGENCY")
+    assert await judged(site) == ("YES", "EMERGENCY", None, A)
+
+
+async def test_a_camera_passing_takes_its_pass(site: Site) -> None:
+    visit = await site.raised(COMES + 2, A)
+    assert await judged(site) == ("YES", "PASS", None, A)
+    assert (await site.one()).visit_id == visit
+
+
+async def test_a_pass_a_later_row_has_is_not_taken_again(site: Site) -> None:
+    visit = await site.raised(COMES + 2)
+    await site.loop(300, 310, process="YES", opened_by="PASS", visit_id=visit)
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    first = (await site.rows())[0]
+    assert (first.data["process"], first.data["reason"]) == ("UNKNOWN", "CAMERA_ONLY")
+
+
+async def test_palang_darurat_is_told_of_a_camera_passing(site: Site) -> None:
+    data: dict[str, Any] = {"action": "open", "why": "EMERGENCY", "result": "ok"}
+    await site.put("BARRIER", -300, lane="IN-1", which=None, refusal=None, **data)
+    assert await judged(site) == ("UNKNOWN", "EMERGENCY", "CAMERA_ONLY", A)
+
+
+# --- no vehicle, no recording ------------------------------------------------------------------
+
+
+LEAD = a_minute(drive(WAY_IN))  # the road is proven by a first truck
+
+
+async def test_a_loop_passing_with_no_vehicle_turned_back(site: Site) -> None:
+    site.record(LEAD + road(120))
+    await site.loop(100, 105)
+    yes = await site.loop(140, 145, process="YES", opened_by="PASS")
+    await site.work()
+    rows = {r.id: r for r in await site.rows()}
+    no = next(r for r in rows.values() if r.at == at(100))
+    assert (no.data["process"], no.data["reason"]) == ("UNKNOWN", "TURNED_BACK")
+    assert (no.revision, no.data["photo_note"]) == (2, "NO_PLATE")
+    assert (rows[yes].data["process"], rows[yes].data["photo_note"]) == ("YES", "NO_PLATE")
+
+
+async def test_a_cctv_photo_does_not_hide_that_nobody_came(site: Site) -> None:
+    site.record(LEAD + road(60))
+    await site.loop(90, 95, photo_note="OK")
+    await site.work()
+    row = (await site.rows())[1]
+    assert (row.data["reason"], row.data["photo_note"]) == ("TURNED_BACK", "OK")
+
+
+@pytest.mark.parametrize("why", ["person", "pause", "cut", "unproved"])
+async def test_a_blind_span_never_says_no_vehicle(site: Site, why: str) -> None:
+    person = [picture((100, 20, 215, 180), truck=paint(RED, 5))] * 5
+    if why == "person":
+        site.record(LEAD + road(20) + person + road(95))
+    elif why == "pause":
+        site.write(0, LEAD)
+        site.write(60, road(20))
+        site.write(95, road(85))
+    elif why == "cut":  # the last file, damaged after 15 s: nothing says so but where it ended
+        site.write(0, LEAD)
+        last = site.write(60, road(60))
+        data = last.read_bytes()
+        last.write_bytes(data[: len(data) // 4])
+        site.written(last, 120)
+    else:
+        site.record(road(180))
+    event = await site.loop(82, 87)
+    await site.work()
+    site.clock = site.worker.clock = FakeClock(at(3700))
+    await site.alive(3690)
+    await site.work()
+    row = next(r for r in await site.rows() if r.id == event)
+    assert (row.data["process"], row.data["photo_note"]) == ("NO", "NO_PLATE")
+
+
+async def test_no_recording_for_an_hour_closes_the_row_and_says_so_once(site: Site) -> None:
+    site.record(LEAD)
+    event = await site.loop(1000, 1010)
+    await site.alive(1100)
+    site.clock = site.worker.clock = FakeClock(at(3600 + 1005))
+    await site.work()
+    assert (await site.rows())[1].data["photo_note"] == "WAITING"
+    await site.clock.advance(10)
+    await site.work()
+    await site.work()
+    row = next(r for r in await site.rows() if r.id == event)
+    assert (row.data["photo_note"], row.data["process"]) == ("NO_RECORDING", "NO")
+    gap = await site.one("SYSTEM")
+    assert (gap.at, gap.until, gap.revision) == (at(60), None, 1)
+    assert gap.data == {"what": "RECORDING_MISSING", "count": 1}
+
+    site.write(5000, road(60))  # it is back
+    site.restart()
+    await site.alive(5200)
+    site.clock = site.worker.clock = FakeClock(at(5210))
+    await site.work()
+    gap = await site.one("SYSTEM")
+    assert (gap.until, gap.revision) == (at(5000), 2)
+
+
+async def test_a_file_the_disk_limit_took_leaves_no_row_waiting(site: Site) -> None:
+    for piece in site.record(LEAD + road(120)):
+        piece.unlink()
+    site.write(180, road(60))
+    await site.loop(COMES, GOES)
+    site.clock = site.worker.clock = FakeClock(at(3700))
+    await site.alive(3690)
+    await site.work()
+    assert (await site.one()).data["photo_note"] == "NO_RECORDING"
+
+
+async def test_a_row_read_past_before_a_restart_does_not_wait_forever(site: Site) -> None:
+    site.record(LEAD + road(60))
+    await site.work()
+    site.restart()
+    await site.loop(90, 95)  # its judgement came very late
+    await site.work()
+    site.clock = site.worker.clock = FakeClock(at(3700))
+    await site.work()
+    assert (await site.rows())[1].data["photo_note"] == "NO_PLATE"
+
+
+async def test_a_truck_in_view_when_the_recording_stops_is_told(site: Site) -> None:
+    site.record(LEAD + road(20) + drive(WAY_IN, GREEN)[:6])  # it stands there at the end
+    await site.work()
+    assert len(await site.rows()) == 1
+    site.clock = site.worker.clock = FakeClock(at(3800))
+    await site.alive(3790)
+    await site.work()
+    last = (await site.rows())[1]
+    assert (last.data["plate"], last.data["direction"]) == (B, None)
+
+
+# --- one vehicle or two ------------------------------------------------------------------------
+
+
+async def test_a_truck_cut_by_a_pause_is_one(site: Site) -> None:
+    way = drive(WAY_IN, GREEN, stand=30)
+    site.write(0, LEAD)
+    site.write(60, road(10) + way[:15])
+    site.write(95, way[15:] + road(30))
+    await site.work()
+    first, second = await site.rows()
+    assert (first.data["plate"], second.data["plate"]) == (A, B)
+    assert second.at < at(85) < at(95) < (second.until or T0)
+
+
+async def test_two_cameras_on_one_portal_make_one_row(
+    site: Site,
+) -> None:
+    async with site.db() as s, s.begin():
+        lane = await s.scalar(select(m.Lane.id).where(m.Lane.code == "OUT-1"))
+        assert lane is not None
+        s.add(
+            m.AnprCamera(
+                id=uuid.uuid4(), code="ANPR-002", name="Plat OUT-1", lane_id=lane,
+                host="192.168.1.65", port=554, username="admin", channel=101,
+            )
+        )  # fmt: skip
+    site.record(a_minute(drive(WAY_IN)))
+    site.write(2, a_minute(drive(WAY_IN)), cam="ANPR-002")
+    await site.work()
+    await site.one()
+
+
+def test_a_way_is_taken_back_from_two_trucks_close_together_in_coarse_pictures() -> None:
+    first, second, third = sighting(0, 10, "OUT"), sighting(12, 20, "IN"), sighting(30, 40, "IN")
+    a, b, c = _tidy([first, second, third], None, coarse=True)
+    assert isinstance(a, Sighting) and isinstance(b, Sighting)
+    assert (a.direction, b.direction, c) == (None, None, third)
+    assert a.also == (at(-6), at(0)) and b.also == (at(20), at(23))
+    assert _tidy([first, second], None, coarse=False) == [first, second]
+    [alone] = _tidy([second], first, coarse=True)  # the first came with an earlier file
+    assert isinstance(alone, Sighting) and alone.direction is None
+
+
+@pytest.mark.parametrize(("pause", "trucks"), [(60, 1), (600, 2)])
+def test_a_truck_in_view_before_and_after_a_pause(pause: int, trucks: int) -> None:
+    before, after = sighting(0, 10), sighting(10 + pause, 20 + pause, "OUT")
+    found = _tidy([Blind(at(10), at(10 + pause), "GAP"), before, after], None, coarse=False)
+    seen = [f for f in found if isinstance(f, Sighting)]
+    assert len(seen) == trucks
+    if trucks == 1:
+        assert (seen[0].start, seen[0].end, seen[0].direction) == (at(0), at(80), "OUT")
+
+
+def sighting(a: float, b: float, direction: Any = None) -> Sighting:
+    return Sighting(at(int(a)), at(int(b)), direction, at(int(a)), at(int(b)), False)
+
+
+def passage(start: int, end: int, **data: Any) -> m.SiteEvent:
+    data = {"plate": None, "tag_plate": None, "direction": None} | data
+    return m.SiteEvent(id=uuid7(), code="PASSAGE", at=at(start), until=at(end), data=data)
+
+
+def test_merge_takes_the_passing_at_that_time_or_within_20_seconds() -> None:
+    near, far = passage(0, 10), passage(100, 110)
+    assert merge([near, far], sighting(30, 40), A) is near
+    assert merge([near, far], sighting(31, 40), A) is None
+    assert merge([near, far], sighting(80, 105), None) is far
+
+
+def test_merge_never_joins_different_plates_and_prefers_the_same_one() -> None:
+    first, second = passage(0, 30, plate=A), passage(25, 40, tag_plate=B)
+    assert merge([first, second], sighting(5, 30), B) is second
+    assert merge([first], sighting(5, 30), B) is None
+    assert merge([first, second], sighting(26, 40), A) is first
+    # a tag only near by is another truck's; on the loop at the same time both are kept
+    assert merge([passage(0, 10, tag_plate=A)], sighting(15, 20), B) is None
+    both = passage(0, 10, tag_plate=A)
+    assert merge([both], sighting(5, 12), B) is both
+
+
+def test_merge_keeps_two_ways_apart_unless_at_the_same_time() -> None:
+    row = passage(0, 10, direction="IN")
+    assert merge([row], sighting(15, 20, "OUT"), None) is None
+    assert merge([row], sighting(5, 20, "OUT"), None) is row
+
+
+def reads(*plates: tuple[int, str]) -> list[Any]:
+    img = np.zeros((9, 16, 3), np.uint8)
+    out = []
+    for window, text in plates:
+        plate = normalize(text)
+        assert plate is not None
+        out.append((window, FrameReading(plate, 0.9, text, PlateBox((0, 0, 4, 2), 0.9)), img))
+    return out
+
+
+@pytest.mark.parametrize(
+    ("seen", "want"),
+    [
+        ([], []),
+        ([(0, A)], [A]),  # three of six leaving trucks had one readable picture
+        ([(0, A), (0, B), (0, A)], [A]),
+        ([(0, A), (0, B)], []),  # one read each: a guess
+        ([(0, A), (0, A), (1, B)], [A, B]),  # the window at the other end: another truck
+        ([(0, A), (0, A), (1, "D 8111 AY")], [A]),  # one letter off is a misread
+        ([(0, A), (0, A), (0, "D 8111 A")], [A]),  # cut short
+        ([(0, "D 8444 AH"), (0, "D 8444 AW")], ["D 8444 AH"]),  # the OCR's known weakness
+        ([(0, A), (0, A), (0, B), (0, B)], [A, B]),
+    ],
+)
+def test_the_plates_of_a_sighting(seen: list[tuple[int, str]], want: list[str]) -> None:
+    assert [car.plate for car in plates_in(reads(*seen))] == want
+
+
+async def test_two_plates_in_one_sighting_are_two_rows(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def read(*_: object) -> list[Any]:
+        return plates_in(reads((0, A), (0, A), (1, B), (1, B)))
+
+    monkeypatch.setattr(site.worker, "_look", read)
+    event = await site.loop(COMES, GOES, tag_plate=B, seen_by=["loop", "tag"])
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    rows = await site.rows()
+    assert sorted((r.data["plate"], r.id == event) for r in rows) == [(A, False), (B, True)]
+
+
+# --- the edge's side: rows wait for the recording, but not for good ----------------------------
+
+
+@pytest.mark.parametrize(("rec", "note"), [
+    ({"dir": "x", "mode": "terus"}, "WAITING"),
+    ({"dir": None, "mode": "terus"}, None),
+    ({"dir": "x", "mode": "gerakan"}, None),
+])  # fmt: skip
+async def test_a_passing_waits_only_where_all_is_recorded(
+    db: Sessions, monkeypatch: pytest.MonkeyPatch, rec: dict[str, Any], note: str | None
+) -> None:
+    cfg = CFG.model_copy(update={"recording": RecordingConfig(**rec)})
+    monkeypatch.setattr(test_events, "CFG", cfg)
+    gate = Gate(db)
+    await gate.switch(True)
+    await gate.start()
+    await gate.known()
+    await gate.drive()
+    await gate.wait(20)
+    assert (await gate.one("PASSAGE")).data["photo_note"] == note
+    await gate.stop()
+
+
+@pytest.mark.parametrize("on", [True, False])
+async def test_a_day_without_a_worker_closes_the_row(db: Sessions, on: bool) -> None:
+    gate = Gate(db)
+    old, new = _id_at(timedelta(days=2)), _id_at(timedelta(hours=2))
+    async with db() as s, s.begin():
+        for n, id_ in enumerate((old, new)):
+            s.add(m.SiteEvent(id=id_, code="PASSAGE", at=T0, source_id=f"pass:{n}", sent_at=T0,
+                              data={"photo_note": "WAITING", "plate": A}))  # fmt: skip
+    await gate.switch(on)
+    await gate.start()
+    await gate.wait(15)
+    await gate.stop()
+    async with db() as s:
+        rows = {r.id: r for r in await s.scalars(select(m.SiteEvent))}
+    assert rows[old].data == {"photo_note": "NO_RECORDING", "plate": A}
+    assert (rows[old].revision, rows[old].sent_at) == (2, None)
+    assert (rows[new].data["photo_note"], rows[new].revision) == ("WAITING", 1)
+
+
+# --- pictures ----------------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+async def test_key_frames_alone_find_the_same_vehicle(site: Site) -> None:
+    piece = site.write(0, a_minute(drive(WAY_IN)))
+    cheap = await event_pictures._key_frames(piece)  # every 12th picture here: 2.4 s
+    assert [round((b[0] - a[0]).total_seconds(), 1) for a, b in zip(cheap, cheap[1:], strict=False)]
+    assert all(shot.shape == (180, 320) for _, shot in cheap)
+    whole = event_pictures._every_second(piece)
+    nearest = [min(whole, key=lambda w: abs(w[0] - t)) for t, _ in cheap]
+    off = [
+        float(np.abs(a[1].astype(int) - b[1]).mean()) for a, b in zip(cheap, nearest, strict=True)
+    ]
+    assert np.median(off) < 6
+    shots, every = await small_pictures(piece)
+    assert every is None and len(shots) == 60  # too far apart: all of it was decoded
+    assert VehicleFinder().box(shots[0][1]) is None
+
+
+async def test_without_ffmpeg_every_picture_is_decoded(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def missing(*_: object, **__: object) -> None:
+        raise FileNotFoundError("ffmpeg")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", missing)
+    shots, every = await small_pictures(site.write(0, road(10)))
+    assert every is None and len(shots) == 10
+
+
+async def test_a_scan_that_is_cancelled_leaves_no_ffmpeg(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    class Hanging:
+        returncode: int | None = None
+        killed = False
+
+        async def communicate(self) -> None:
+            await asyncio.Event().wait()
+
+        def kill(self) -> None:
+            self.killed = True
+
+        async def wait(self) -> int:
+            return -9
+
+    proc = Hanging()
+
+    async def spawn(*_: object, **__: object) -> Hanging:
+        return proc
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    task = asyncio.create_task(small_pictures(tmp_path / "20261228T050000Z.mp4"))
+    await asyncio.sleep(0.01)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert proc.killed
+
+
+@pytest.mark.parametrize("cut", [False, True])
+def test_a_window_is_read_without_the_seconds_around_it(site: Site, cut: bool) -> None:
+    shots = [np.full((180, 320, 3), i * 4, np.uint8) for i in range(60)]
+    piece = site.write(0, shots)
+    if cut:
+        data = piece.read_bytes()
+        piece.write_bytes(data[: len(data) * 3 // 4])
+    whole = (0.0, 0.0, 1.0, 1.0)
+    got = best_shots([piece], (at(20), at(23)), lambda _: whole, 12)
+    levels = sorted({round(float(img[:, :, 1].mean()) / 4) for img in got})
+    assert len(got) == 10 and levels == [20, 21, 22, 23]
+    assert best_shots([piece], (at(20), at(23)), lambda _: None, 12) == []
+
+
+def test_a_photo_fits_the_clouds_limits() -> None:
+    noise = np.random.default_rng(1).integers(0, 256, (1440, 2560, 3), np.uint8)
+    data = webp(noise)
+    small = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    assert small is not None
+    assert len(data) <= 200_000 and max(small.shape) <= 1920
+
+
+async def test_no_plate_reaches_the_log(site: Site, caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG, "spbe_edge")
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    assert (await site.one()).data["plate"] == A
+    assert A not in caplog.text and str(site.tmp) not in caplog.text

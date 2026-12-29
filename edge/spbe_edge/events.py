@@ -19,7 +19,7 @@ from itertools import islice
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import Delete, delete, func, or_, select
+from sqlalchemy import Delete, Update, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -90,7 +90,8 @@ JUDGED = 100  # vehicles a round
 JUDGE_ROWS = 2000  # the rows it looks at, the newest
 LOOKBACK = timedelta(minutes=10)  # a row can be committed after one with a later id
 KEEP = timedelta(days=90)
-PRUNE_EVERY = timedelta(days=1)  # with the switch off
+PRUNE_EVERY = timedelta(days=1)
+UNREAD = timedelta(days=1)  # a passing nobody looked up in the recording by then
 TAG_GONE = timedelta(seconds=30)
 FLICKER = timedelta(seconds=3)  # a loop clear for less is still the same vehicle
 NEAR = timedelta(seconds=20)  # a tag or plate read this long before the loop is the vehicle's
@@ -291,6 +292,7 @@ class EventRecorder:
     ) -> None:
         self.cfg, self.sessions, self.bus, self.clock = cfg, sessions, bus, clock
         self.emergency, self.came, self.passed = emergency, came, passed
+        self._recorded = bool(cfg.recording.dir) and cfg.recording.mode == "terus"
         self._was_off = False
         self._pruned: datetime | None = None
         self._fresh()
@@ -348,6 +350,7 @@ class EventRecorder:
         if self._pruned is None or abs(now - self._pruned) >= PRUNE_EVERY:
             async with asyncio.timeout(DB_S), self.sessions() as s, s.begin():
                 await s.execute(_too_old())
+                await s.execute(_unread())
             self._pruned = now
 
     async def _record(self) -> None:
@@ -623,6 +626,11 @@ class EventRecorder:
             )
             if alive:
                 await _alive(s, now)
+            pruned = self._pruned is None or abs(now - self._pruned) >= PRUNE_EVERY
+            if pruned:
+                await s.execute(_unread())
+        if pruned:
+            self._pruned = now
         if asked and on:
             self._switch_at = now
         if alive:
@@ -910,12 +918,7 @@ class EventRecorder:
         # not all of it: a pass older than what was read may be missing
         known = read[-1].at + LINGERS if len(read) == JUDGE_ROWS else None
         rows = [r for r in read if r.id not in self._stray]
-        attempts = {r.attempt_id for r in rows if r.attempt_id is not None}
-        trucks = select(Attempt.id, Vehicle.plate_display).join(
-            Vehicle, Vehicle.id == Attempt.vehicle_id
-        )
-        found = await s.execute(trucks.where(Attempt.id.in_(attempts)))
-        plates = {attempt: plate for attempt, plate in found}
+        plates = await trucks(s, rows)
         out: list[SiteEvent | None] = []
         for g in ready:
             try:
@@ -989,7 +992,7 @@ class EventRecorder:
             "plate": v.plate,
             "plate_by": read.by if read else None,
             "tag_plate": v.tag_plate,
-            "photo_note": None,
+            "photo_note": "WAITING" if self._recorded else None,  # event_evidence.py closes it
         }
         return _row(
             "PASSAGE",
@@ -1117,5 +1120,21 @@ async def _alive(s: AsyncSession, now: datetime) -> None:
     await s.execute(_too_old())
 
 
+async def trucks(s: AsyncSession, rows: Iterable[SiteEvent]) -> dict[uuid.UUID, str]:
+    """The plate of each row's attempt's truck."""
+    attempts = {r.attempt_id for r in rows if r.attempt_id is not None}
+    q = select(Attempt.id, Vehicle.plate_display).join(Vehicle, Vehicle.id == Attempt.vehicle_id)
+    return {attempt: plate for attempt, plate in await s.execute(q.where(Attempt.id.in_(attempts)))}
+
+
 def _too_old() -> Delete:
     return delete(SiteEvent).where(SiteEvent.id < _id_at(KEEP))
+
+
+def _unread() -> Update:
+    """The evidence worker is off or gone: its rows do not wait for good."""
+    note = SiteEvent.data["photo_note"]
+    q = update(SiteEvent).where(SiteEvent.code == "PASSAGE", note.astext == "WAITING")
+    closed = SiteEvent.data.concat({"photo_note": "NO_RECORDING"})
+    again = {"revision": SiteEvent.revision + 1, "sent_at": None, "result": None}
+    return q.where(SiteEvent.id < _id_at(UNREAD)).values(data=closed, **again)

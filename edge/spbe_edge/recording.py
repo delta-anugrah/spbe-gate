@@ -23,6 +23,7 @@ from urllib.parse import unquote, urlsplit
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from spbe_edge import event_evidence
 from spbe_edge.config import RecordingConfig, load_config
 from spbe_edge.devices.anpr_cameras import AnprCameras
 from spbe_edge.devices.camera import CameraRegistry
@@ -226,13 +227,15 @@ async def serve() -> None:
         log.info("recording: no recording.dir, nothing recorded")
         return
     engine = create_async_engine(cfg.db.url, pool_pre_ping=True)
-    cams = AnprCameras(async_sessionmaker(engine), load_face_key(), CameraRegistry())
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    cams = AnprCameras(sessions, load_face_key(), CameraRegistry())
     try:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(cams.run())
             plates = plate_reader(cfg.anpr, EDGE) if cfg.recording.mode == "gerakan" else None
             recorder = Recorder(cfg.recording, cams.stream_urls, plates=plates)
             tasks.create_task(recorder.run())
+            tasks.create_task(event_evidence.serve(cfg, sessions, EDGE))
     finally:
         await engine.dispose()
 

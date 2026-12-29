@@ -1,0 +1,162 @@
+"""Pictures out of the plate camera's recording files, for event_evidence.py: small grey ones about
+a second apart to find vehicles in, and the best full-size ones of the seconds a plate shows.
+
+A file is scanned by its key frames alone (ffmpeg, which the recording needs anyway): decoding every
+picture of a 1080p minute costs 7 to 11 s of CPU on a Mac, its key frames 0.1 s. Only a file whose
+key frames are over KEY_S apart is decoded whole."""
+
+import asyncio
+import logging
+import re
+from collections.abc import Callable, Iterator, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+import cv2
+import numpy as np
+import numpy.typing as npt
+
+from spbe_edge.devices.base import Image
+from spbe_edge.recording_clips import piece_start, small_gray
+from spbe_edge.vehicle_finder import Box, frames
+
+log = logging.getLogger(__name__)
+
+Small = npt.NDArray[np.uint8]
+Timed = list[tuple[datetime, Small]]
+SIZE = (320, 180)  # small_gray's
+KEY_S = 2.1  # vehicle_finder takes pictures at most 2 s apart
+STEP_S = 0.9  # nearer pictures would read as "stands still"
+PER_S = 5  # pictures looked at in a second of a read window
+KEPT = 3  # of a second's pictures: about 110 MB in a 6 s window at 1080p
+SEEK_S = 1.0  # a seek lands a little before the window
+MARGIN = 1 / 16  # of the picture around the vehicle: one cell of the finder
+MAX_SIDE, MAX_BYTES = 1920, 200_000  # the cloud's limits for a photo
+PTS = re.compile(rb"pts_time:\s*([0-9.]+)")
+
+
+async def small_pictures(piece: Path) -> tuple[Timed, float | None]:
+    """The file's small pictures, and the seconds between its key frames when those were enough;
+    None: every picture was decoded. No pictures: the file is unreadable."""
+    shots = await _key_frames(piece)
+    if len(shots) > 1:
+        gaps = sorted((b[0] - a[0]).total_seconds() for a, b in zip(shots, shots[1:], strict=False))
+        if (usual := gaps[int(0.9 * len(gaps))]) <= KEY_S:
+            return shots, usual
+    return await asyncio.to_thread(_every_second, piece), None
+
+
+async def _key_frames(piece: Path) -> Timed:
+    """[]: ffmpeg is missing, or it cannot tell the time of each picture."""
+    start = piece_start(piece)
+    if start is None:
+        return []
+    scale = f"scale={SIZE[0]}:{SIZE[1]}:flags=bilinear,format=gray"
+    near = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{STEP_S})'"
+    args = [
+        "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-loglevel", "info",
+        "-threads", "1", "-skip_frame", "nokey", "-i", str(piece),
+        "-map", "0:v:0", "-vf", f"{near},{scale},showinfo",  # showinfo: the time of each, on stderr
+        "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1",
+    ]  # fmt: skip
+    pipe, none = asyncio.subprocess.PIPE, asyncio.subprocess.DEVNULL
+    try:
+        proc = await asyncio.create_subprocess_exec(*args, stdin=none, stdout=pipe, stderr=pipe)
+    except OSError:
+        return []
+    try:
+        raw, said = await proc.communicate()
+    finally:
+        if proc.returncode is None:
+            proc.kill()
+            await proc.wait()
+    times = [start + float(t) for t in PTS.findall(said)]
+    if len(raw) != len(times) * SIZE[0] * SIZE[1]:
+        return []
+    pictures = np.frombuffer(raw, np.uint8).reshape(-1, SIZE[1], SIZE[0])
+    return [
+        (datetime.fromtimestamp(t, UTC), np.asarray(cv2.GaussianBlur(p, (5, 5), 0), np.uint8))
+        for t, p in zip(times, pictures, strict=True)
+    ]
+
+
+def _every_second(piece: Path) -> Timed:
+    return [(at, np.asarray(small_gray(img), np.uint8)) for at, img in frames([piece], 1.0)]
+
+
+def best_shots(
+    pieces: Sequence[Path],
+    window: tuple[datetime, datetime],
+    box: Callable[[Small], Box | None],
+    most: int,
+) -> list[Image]:
+    """The vehicle cut out of the window's pictures, sharpest and largest first. The best of each
+    second come before any second's next best: the largest may no longer show the plate."""
+    seconds: dict[int, list[tuple[float, Image]]] = {}
+    for piece in pieces:
+        for t, img in _between(piece, window[0].timestamp(), window[1].timestamp()):
+            where = box(np.asarray(small_gray(img), np.uint8))
+            if where is None:
+                continue
+            cut = _cut(img, where)
+            gray = cv2.cvtColor(cut, cv2.COLOR_BGR2GRAY)
+            sharp = float(cv2.Laplacian(gray, cv2.CV_32F).var())
+            shots = seconds.setdefault(int(t - window[0].timestamp()), [])
+            shots.append((sharp * cut.size / img.size, cut.copy()))
+            shots.sort(key=lambda shot: -shot[0])
+            del shots[KEPT:]
+    ranked = [(n, -score, i, img) for i, shots in seconds.items()
+              for n, (score, img) in enumerate(shots)]  # fmt: skip
+    return [img for *_, img in sorted(ranked, key=lambda r: r[:3])[:most]]
+
+
+def _between(piece: Path, a: float, b: float) -> Iterator[tuple[float, Image]]:
+    """The file's pictures from a to b, PER_S a second."""
+    start = piece_start(piece)
+    if start is None:
+        return
+    begin = max(0.0, a - start - SEEK_S)
+    cap = cv2.VideoCapture(str(piece))
+    try:
+        if begin:
+            cap.set(cv2.CAP_PROP_POS_MSEC, begin * 1000)
+            if not cap.grab() or not begin <= cap.get(cv2.CAP_PROP_POS_MSEC) / 1000 <= a - start:
+                cap.release()  # a cut file may not seek: from its start then
+                cap.open(str(piece))
+        done = -1
+        while cap.grab():
+            t = start + cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
+            if t > b:
+                return
+            if t < a or (step := int(t * PER_S + 0.05)) == done:
+                continue
+            done = step
+            ok, img = cap.retrieve()
+            if ok:
+                yield t, np.asarray(img, np.uint8)
+    finally:
+        cap.release()
+
+
+def _cut(img: Image, box: Box) -> Image:
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = box
+    return img[
+        round(max(y0 - MARGIN, 0) * h) : round(min(y1 + MARGIN, 1) * h),
+        round(max(x0 - MARGIN, 0) * w) : round(min(x1 + MARGIN, 1) * w),
+    ]
+
+
+def webp(img: Image) -> bytes:
+    """Within the cloud's limits: less quality first, then fewer pixels."""
+    scale = min(1.0, MAX_SIDE / max(img.shape[:2]))
+    while True:
+        size = max(1, round(img.shape[1] * scale)), max(1, round(img.shape[0] * scale))
+        small = cv2.resize(img, size, interpolation=cv2.INTER_AREA) if scale < 1 else img
+        for quality in (80, 65, 50):
+            ok, data = cv2.imencode(".webp", small, [cv2.IMWRITE_WEBP_QUALITY, quality])
+            if not ok:
+                raise ValueError("webp encode failed")
+            if len(data) <= MAX_BYTES:
+                return data.tobytes()
+        scale *= 0.75

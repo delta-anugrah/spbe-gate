@@ -38,7 +38,8 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
    masuk `outbox` (trigger DB) → `agen-lokasi` mengambilnya lewat serah
    `127.0.0.1:8471` dan mengirim batch ke cloud bpt (SPEC-SYNC-BPT). Di luar outbox, saklar `event_log` membuat
    perekam (`edge/spbe_edge/events.py`) mengisi `site_events` dan `event_photos`; agen-lokasi mengambilnya lewat serah
-   yang sama dan mengirimnya ke cloud (SPEC-SYNC-BPT).
+   yang sama dan mengirimnya ke cloud (SPEC-SYNC-BPT). Di proses `spbe-rekam`, pekerja bukti
+   (`edge/spbe_edge/event_evidence.py`) melengkapinya dengan plat dan foto dari rekaman (SPEC-EDGE 3.8).
 5. Downlink dokumen: SPA/LO yang dibuat di cloud ditarik `agen-lokasi` per halaman dan diserahkan ke
    `POST /v1/inbox/documents` di serah yang sama (bearer yang sama, maks 2 MB); edge menyimpannya
    (`edge/spbe_edge/sync/inbox_dokumen.py`) tanpa membuat baris outbox. Master data MOR (perusahaan, kendaraan,

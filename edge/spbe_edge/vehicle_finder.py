@@ -63,6 +63,7 @@ Side = Literal["POST", "ROAD"]
 Array = npt.NDArray[np.float32]
 Cells = npt.NDArray[np.bool_]
 Window = tuple[datetime, datetime]
+Box = tuple[float, float, float, float]  # left, top, right, bottom as fractions of the picture
 Known = list[tuple[int, Side]]  # a picture of the run and where the vehicle was in it
 
 
@@ -371,6 +372,17 @@ class VehicleFinder:
             found.append(Blind(since, self._at, "ROAD"))
         self.__init__()  # type: ignore[misc]
         return found
+
+    def box(self, small: npt.NDArray[np.uint8]) -> Box | None:
+        """Where the vehicle is in one of the camera's pictures; None: only the road."""
+        if self._road is None or self._at is None:
+            return None
+        now = _Detail.of(small.astype(np.float32))
+        patch = _look(self._at, now, self._road.detail, False).patch
+        if patch.mean() < SEEN:
+            return None
+        x, y, w, h = cv2.boundingRect(patch.astype(np.uint8))
+        return x / CELLS[0], y / CELLS[1], (x + w) / CELLS[0], (y + h) / CELLS[1]
 
     def _take(self, road: _Road) -> list[Found]:
         found, road.found = road.found, []

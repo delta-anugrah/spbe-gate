@@ -1,0 +1,862 @@
+"""The plate and photo of every passing, from the plate camera's recording, after the fact (design
+2026-12-29-gate-events): beside the recorder of mode terus, in its process, and never in the way
+of the gate or the recording.
+
+Each finished file is looked through for vehicles (vehicle_finder.py). A vehicle gets its plate and
+one photo; its PASSAGE row, which the edge wrote from the loop, is completed and judged again, or a
+new one is written for a vehicle the loop missed. A loop passing without any vehicle in the
+recording turned back. No pictures are read while a pass is open.
+
+Which file when. Files of the last FRESH come first, in time order. Older ones only while none of
+those waits: in blocks of SLOT, the newest block first, in time order inside. The finder must know
+the empty road, so a new stretch is fed the LEAD before it as well, without handling its vehicles;
+a vehicle belongs to the stretch it ends in. What is done is kept per camera in sync_state, as
+spans, with each vehicle's row in one transaction: a restart repeats a file, never a vehicle.
+
+Two processes write site_events: every change here is made on the locked row, read again."""
+
+import asyncio
+import copy
+import json
+import logging
+import traceback
+import uuid
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Literal, Protocol
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from spbe_edge.clock import Clock, SystemClock
+from spbe_edge.config import LaneConfig, Settings
+from spbe_edge.db import repo
+from spbe_edge.db.models import Attempt, EventPhoto, SiteEvent, SyncState
+from spbe_edge.devices.base import Image
+from spbe_edge.event_photos import EventPhotos
+from spbe_edge.event_pictures import Small, Timed, best_shots, small_pictures, webp
+from spbe_edge.events import (
+    ALIVE,
+    CARRIED,
+    HORIZON,
+    JUDGE_ROWS,
+    LINGERS,
+    NEAR,
+    REVERSED,
+    _id_at,
+    _loop_name,
+    _refused,
+    _row,
+    _store,
+    around,
+    trucks,
+)
+from spbe_edge.passages import Vehicle, Verdict, judge, same_plate
+from spbe_edge.recording_clips import piece_start
+from spbe_edge.vehicle_finder import (
+    AFTER,
+    BEFORE,
+    Blind,
+    Box,
+    Found,
+    Sighting,
+    VehicleFinder,
+    Window,
+)
+from spbe_edge.vision.anpr.base import PlateBox, PlateDetector, PlateOcr
+from spbe_edge.vision.anpr.claude import build_claude_reader
+from spbe_edge.vision.anpr.engine import load_anpr
+from spbe_edge.vision.anpr.pipeline import FrameReading, close_up, read_frame
+from spbe_edge.vision.anpr.plate_rules import Plate
+
+UNTIL = "evidence_until"  # sync_state: what is done, per camera
+ASKED = "evidence_claude"  # sync_state: the day and how often Claude was asked on it
+AGAIN_S = 60.0  # after a failure, and between two looks at the switch while it is off
+EVERY_S = 30.0  # between two looks for finished files
+LATE = timedelta(seconds=60)  # the edge has written the loop's own passing by then
+FRESH = timedelta(hours=2)
+SLOT_S = 7200
+LEAD = timedelta(minutes=10)
+GIVE_UP = timedelta(hours=1)  # without a recording
+HOLE = timedelta(seconds=60)  # between two files; ffmpeg alone starts again within 10 s
+JOINED = timedelta(seconds=5)  # the finder's own PAUSE
+PAUSED = timedelta(minutes=5)  # a truck in view before and after a longer pause may be another
+APART_S = 0.9  # a file's first picture may be the last of the one before it
+COARSE_S = 1.5  # pictures further apart gave wrong ways to trucks nose to tail
+CLOSE = timedelta(seconds=3)
+BUSY = timedelta(minutes=5)  # an open pass holds the reading up this long at most
+ROWS = timedelta(days=3)  # how far back rows are still closed
+PICTURES = 12  # of one vehicle
+ENOUGH = 2  # equal reads
+CLAUDE_A_DAY = 100
+log = logging.getLogger(__name__)
+
+Way = Literal["IN", "OUT"]
+Span = tuple[datetime, datetime]
+Reading = tuple[int, FrameReading, Image]  # which window, what was read, the picture
+
+
+class ClaudeReader(Protocol):
+    async def read(self, img: Image) -> tuple[Plate, str] | None: ...
+
+
+@dataclass(frozen=True)
+class Car:
+    """What the pictures say of one vehicle. img: its best picture."""
+
+    plate: str | None
+    img: Image | None
+    box: PlateBox | None = None  # the plate in img
+    window: int = 0  # of the sighting: 0 its own, 1 the one at the other end
+    by: str = "camera"
+
+
+@dataclass(frozen=True)
+class Piece:
+    """A recording file. whole: ffmpeg no longer writes it."""
+
+    path: Path
+    start: datetime
+    end: datetime
+    whole: bool
+
+
+@dataclass
+class _Stretch:
+    """Files read one after the other with one finder."""
+
+    own: datetime  # a vehicle that ended before is another stretch's
+    last: Path | None = None  # the file read last
+    at: datetime | None = None  # its last picture
+    finder: VehicleFinder = field(default_factory=VehicleFinder)
+    prev: Sighting | None = None
+    seen: list[Span] = field(default_factory=list)
+    blind: list[Span] = field(default_factory=list)
+
+    def covers(self, a: datetime, b: datetime) -> bool:
+        settled = self.finder.settled
+        return settled is not None and self.own <= a and b <= settled
+
+
+def merge(existing: Sequence[SiteEvent], s: Sighting, plate: str | None) -> SiteEvent | None:
+    """The passing this vehicle is: at the same time, or NEAR it. Another plate is another vehicle.
+    Another tag or way is too, except at the same time: one of the two was misread then."""
+    best: tuple[bool, timedelta] | None = None
+    found = None
+    for r in existing:
+        apart = max(r.at - s.end, s.start - (r.until or r.at))
+        theirs, tag, way = (r.data.get(k) for k in ("plate", "tag_plate", "direction"))
+        if apart > NEAR or (plate and theirs and not same_plate(plate, theirs)):
+            continue
+        if apart > timedelta(0) and (
+            (plate and tag and not same_plate(plate, tag))
+            or (s.direction and way and s.direction != way)
+        ):
+            continue
+        named = bool(plate) and any(p and same_plate(plate or "", p) for p in (theirs, tag))
+        if best is None or (named, -apart) > best:
+            best, found = (named, -apart), r
+    return found
+
+
+def plates_in(readings: Sequence[Reading]) -> list[Car]:
+    """The plates surely read, one car each: read twice, or the only plate of its window. One a
+    character away from a plate read as often is a misread of it, or nobody knows which is right."""
+    groups: list[list[Reading]] = []
+    for r in readings:
+        mine = next((g for g in groups if _alike(r[1].plate, g[0][1].plate)), None)
+        if mine is None:
+            groups.append([r])
+        else:
+            mine.append(r)
+    cars = []
+    for g in groups:
+        window, key = g[0][0], g[0][1].plate.key
+        alone = not any(r[0] == window for o in groups if o is not g for r in o)
+        others = [o for o in groups if o is not g and len(o) >= len(g)]
+        if len(g) < ENOUGH and not alone or any(_near(key, o[0][1].plate.key) for o in others):
+            continue
+        spelt = [r[1].plate.display for r in g]
+        plate = max(spelt, key=lambda p: (spelt.count(p), len(p)))
+        _, best, img = max((r for r in g if r[1].plate.display == plate), key=lambda r: r[1].conf)
+        cars.append(Car(plate, img, best.box, window))
+    return cars
+
+
+def _alike(a: Plate, b: Plate) -> bool:
+    """The same plate, or one of them cut short."""
+    if (a.region, a.number) != (b.region, b.number):
+        return False
+    cut = a.suffix.startswith(b.suffix) or b.suffix.startswith(a.suffix)
+    return cut or same_plate(a.display, b.display)
+
+
+def _near(a: str, b: str) -> bool:
+    """One character changed, missing or too many."""
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b, strict=True)) <= 1
+    short, long = sorted((a, b), key=len)
+    return any(long[:i] + long[i + 1 :] == short for i in range(len(long)))
+
+
+def listing(folder: Path, now: datetime, segment_s: int) -> list[Piece]:
+    """A camera's recording files in time order."""
+    files = []
+    for path in folder.glob("*.mp4"):
+        try:
+            written = path.stat().st_mtime
+        except OSError:
+            continue  # the disk limit took it
+        if (start := piece_start(path)) is not None:
+            files.append((start, written, path))
+    files.sort()
+    starts = [f[0] for f in files[1:]]
+    out = []
+    for i, (start, written, path) in enumerate(files):
+        end = max(start, min(written, starts[i]) if i < len(starts) else written)
+        whole = i < len(starts) or now.timestamp() - written > segment_s
+        out.append(Piece(path, _utc(start), _utc(end), whole))
+    return out
+
+
+def _utc(t: float) -> datetime:
+    return datetime.fromtimestamp(t, ZoneInfo("UTC"))
+
+
+class EvidenceWorker:
+    def __init__(
+        self,
+        cfg: Settings,
+        sessions: async_sessionmaker[AsyncSession],
+        detector: PlateDetector,
+        ocr: PlateOcr,
+        claude: ClaudeReader | None,
+        photos: EventPhotos,
+        clock: Clock,
+    ) -> None:
+        self.cfg, self.sessions, self.clock = cfg, sessions, clock
+        self.detector, self.ocr, self.claude, self.photos = detector, ocr, claude, photos
+        self._since: datetime | None = None  # older footage nobody asked about; None: not loaded
+        self._done: dict[str, list[Span]] = {}
+        self._read: set[Path] = set()  # since the start of this worker
+        self._stretches: dict[tuple[str, bool], _Stretch] = {}  # per camera, fresh or not
+        self._taken: dict[str, set[uuid.UUID]] = {}  # rows a vehicle of the camera already has
+        self._told: dict[str, datetime | None] = {}  # RECORDING_MISSING rows stored
+        self._waited: dict[uuid.UUID, datetime] = {}  # open passes, since when they hold us up
+        self._ways: set[str] = set()  # cameras whose way of scanning is logged
+
+    async def run(self) -> None:
+        """Until the switch goes off."""
+        while await self._switched_on():
+            if not await self.step():
+                await self.clock.sleep(EVERY_S)
+
+    async def _switched_on(self) -> bool:
+        async with self.sessions() as s:
+            return await repo.event_log_on(s)
+
+    async def step(self) -> bool:
+        """One file, and the rows that wait for no more; False: no file was ready."""
+        now = self.clock.now()
+        async with self.sessions() as s, s.begin():
+            await self._load(s, now)
+            alive = await s.scalar(select(SyncState.value).where(SyncState.key == ALIVE))
+            cams = {cam.code: lane for lane, cam in await repo.anpr_setup(s) if cam.recording}
+            q = select(SiteEvent.at, SiteEvent.until).where(SiteEvent.source_id.like("off:%"))
+            off = [(a, b or a) for a, b in await s.execute(q)]
+        if alive is None:
+            return False
+        folder = Path(self.cfg.recording.dir or "")
+        files = {
+            cam: await asyncio.to_thread(listing, folder / cam, now, self.cfg.recording.segment_s)
+            for cam in cams
+        }
+        self._forget(files)
+        known = datetime.fromisoformat(alive) - LATE
+        todo = [
+            (cam, i)
+            for cam, pieces in files.items()
+            for i, p in enumerate(pieces)
+            if p.whole and p.end <= known and not self._is_done(cam, p)
+            and p.end > (self._since or now)
+            and not any(a <= p.start and p.end <= b for a, b in off)
+        ]  # fmt: skip
+        if todo:
+            cam, i, fresh = self._pick(files, todo, now)
+            await self._file(cam, files[cam], i, fresh, cams)
+        else:
+            await self._stopped(files, cams, now)
+        await self._close(files, cams)
+        await self._missing(files)
+        return bool(todo)
+
+    # --- which file ----------------------------------------------------------------------------
+
+    async def _load(self, s: AsyncSession, now: datetime) -> None:
+        if self._since is not None:
+            return
+        if value := await s.scalar(select(SyncState.value).where(SyncState.key == UNTIL)):
+            kept = json.loads(value)
+            self._since = datetime.fromisoformat(kept["since"])
+            for cam, spans in kept["done"].items():
+                ends = [[datetime.fromisoformat(t) for t in span] for span in spans]
+                self._done[cam] = [(a, b) for a, b in ends]
+            return
+        # a DEVICE row may tell of an outage long before the recorder's first day
+        q = select(SiteEvent.at).where(SiteEvent.code != "DEVICE").order_by(SiteEvent.at).limit(1)
+        self._since = await s.scalar(q) or now
+        await self._save(s)
+
+    async def _save(self, s: AsyncSession) -> None:
+        assert self._since is not None
+        done = {
+            cam: [[a.isoformat(), b.isoformat()] for a, b in spans]
+            for cam, spans in self._done.items()
+        }
+        value = json.dumps({"since": self._since.isoformat(), "done": done})
+        await s.merge(SyncState(key=UNTIL, value=value))
+
+    def _forget(self, files: dict[str, list[Piece]]) -> None:
+        """What was done of files that are gone."""
+        self._read &= {p.path for pieces in files.values() for p in pieces}
+        for cam, pieces in files.items():
+            if pieces and cam in self._done:
+                self._done[cam] = [s for s in self._done[cam] if s[1] > pieces[0].start]
+
+    def _is_done(self, cam: str, p: Piece) -> bool:
+        return p.path in self._read or any(
+            a <= p.start + JOINED and p.end <= b + JOINED for a, b in self._done.get(cam, ())
+        )
+
+    def _mark(self, cam: str, a: datetime, b: datetime) -> None:
+        spans: list[Span] = []
+        for x, y in sorted([*self._done.get(cam, ()), (a, max(a, b))]):
+            if spans and x <= spans[-1][1] + JOINED:
+                spans[-1] = spans[-1][0], max(spans[-1][1], y)
+            else:
+                spans.append((x, y))
+        self._done[cam] = spans
+
+    @staticmethod
+    def _pick(
+        files: dict[str, list[Piece]], todo: list[tuple[str, int]], now: datetime
+    ) -> tuple[str, int, bool]:
+        """The oldest of the last FRESH; without one, the newest block's oldest."""
+
+        def start(at: tuple[str, int]) -> datetime:
+            return files[at[0]][at[1]].start
+
+        def block(at: tuple[str, int]) -> tuple[int, str, datetime]:
+            return -int(start(at).timestamp() // SLOT_S), at[0], start(at)
+
+        if fresh := [at for at in todo if files[at[0]][at[1]].end > now - FRESH]:
+            return *min(fresh, key=start), True
+        return *min(todo, key=block), False
+
+    # --- one file ------------------------------------------------------------------------------
+
+    async def _file(
+        self, cam: str, pieces: list[Piece], i: int, fresh: bool, cams: dict[str, str]
+    ) -> None:
+        piece, before = pieces[i], pieces[i - 1] if i else None
+        stretch = next(
+            (s for (code, _), s in self._stretches.items()
+             if code == cam and before and s.last == before.path),
+            None,
+        )  # fmt: skip
+        if stretch is None:
+            stretch = self._stretches[cam, fresh] = _Stretch(self._begins(cam, before, piece))
+            for lead in pieces[:i]:
+                if lead.end > piece.start - LEAD:
+                    await self._feed(cam, stretch, lead)
+        found = await self._feed(cam, stretch, piece)
+        self._read.add(piece.path)
+        await self._handle_all(cam, cams, pieces, stretch, found)
+        after = pieces[i + 1] if i + 1 < len(pieces) else None
+        if after and self._is_done(cam, after):
+            # its stretch took only what ended in it; the road after our last one may show there
+            found = await self._feed(cam, stretch, after)
+            own = [f for f in found if f.end <= after.start]
+            await self._handle_all(cam, cams, pieces, stretch, own)
+            self._mark(cam, stretch.own, after.start)
+            await self._close({cam: pieces}, cams)
+            self._stretches = {k: s for k, s in self._stretches.items() if s is not stretch}
+        else:
+            settled = stretch.finder.settled or stretch.own
+            # a road not seen for hours holds nothing up: only a vehicle in view then is lost
+            self._mark(cam, stretch.own, min(piece.end, max(settled, piece.end - FRESH)))
+        async with self.sessions() as s, s.begin():
+            await self._save(s)
+
+    def _begins(self, cam: str, before: Piece | None, piece: Piece) -> datetime:
+        """Where the stretch before this one ended, when it ended inside the file before."""
+        ends = [b for _, b in self._done.get(cam, ()) if b <= piece.start or b < piece.end]
+        end = max(ends, default=None)
+        if end is None or (before is not None and end < before.start):
+            return piece.start
+        if end <= piece.start and before is not None and not self._is_done(cam, before):
+            return piece.start
+        return end
+
+    async def _feed(self, cam: str, stretch: _Stretch, piece: Piece) -> list[Found]:
+        """What the finder is sure of after this file."""
+        shots, every = await small_pictures(piece.path)
+        if shots and cam not in self._ways:
+            self._ways.add(cam)
+            how = "every picture decoded" if every is None else f"key frames {every:.1f} s apart"
+            log.info("evidence %s: %s", cam, how)
+        found = await asyncio.to_thread(self._look_through, stretch, shots)
+        stretch.last = piece.path
+        coarse = every is not None and every > COARSE_S
+        found = _tidy(found, stretch.prev if coarse else None, coarse)
+        old = (stretch.at or piece.end) - 2 * GIVE_UP
+        stretch.seen = [s for s in stretch.seen if s[1] > old]
+        stretch.blind = [s for s in stretch.blind if s[1] > old]
+        for f in found:
+            (stretch.blind if isinstance(f, Blind) else stretch.seen).append((f.start, f.end))
+            stretch.prev = f if isinstance(f, Sighting) else stretch.prev
+        return found
+
+    @staticmethod
+    def _look_through(stretch: _Stretch, shots: Timed) -> list[Found]:
+        found: list[Found] = []
+        for at, small in shots:
+            if stretch.at and 0 <= (at - stretch.at).total_seconds() < APART_S:
+                continue
+            found += stretch.finder.feed(at, small)
+            stretch.at = at
+        return found
+
+    async def _stopped(
+        self, files: dict[str, list[Piece]], cams: dict[str, str], now: datetime
+    ) -> None:
+        """A recording that stopped GIVE_UP ago: what was in view then is told."""
+        for key, stretch in list(self._stretches.items()):
+            pieces = files.get(key[0]) or []
+            if not pieces or pieces[-1].path != stretch.last or now - pieces[-1].end < GIVE_UP:
+                continue
+            finder = copy.copy(stretch.finder)  # end() forgets the road, which the photo needs
+            found = _tidy(stretch.finder.end(), None, False)
+            await self._handle_all(key[0], cams, pieces, stretch, found, finder.box)
+            self._mark(key[0], stretch.own, pieces[-1].end)
+            async with self.sessions() as s, s.begin():
+                await self._save(s)
+            del self._stretches[key]
+
+    # --- one vehicle ---------------------------------------------------------------------------
+
+    async def _handle_all(
+        self,
+        cam: str,
+        cams: dict[str, str],
+        pieces: list[Piece],
+        stretch: _Stretch,
+        found: Iterable[Found],
+        box: Callable[[Small], Box | None] | None = None,
+    ) -> None:
+        for f in found:
+            if not isinstance(f, Sighting) or f.end <= stretch.own:
+                continue
+            if any(a < f.end <= b for a, b in self._done.get(cam, ())):
+                continue
+            await self._vehicle(cam, cams, pieces, f, stretch, box or stretch.finder.box)
+
+    async def _vehicle(
+        self,
+        cam: str,
+        cams: dict[str, str],
+        pieces: list[Piece],
+        s: Sighting,
+        stretch: _Stretch,
+        box: Callable[[Small], Box | None],
+    ) -> None:
+        cars = await self._look(pieces, s, box) or [Car(None, None)]
+        portal = self._portal(cams[cam])
+        rows = await self._passings(cam, cams, portal, s)
+        if len(cars) == 1:
+            cars = [await self._ask_about(cars[0], merge(rows, s, cars[0].plate))]
+        else:  # the row with a car's own plate or tag is that car's
+            cars.sort(key=lambda c: not _names(merge(rows, s, c.plate), c.plate))
+        for n, car in enumerate(cars):
+            # the way was seen of the vehicle in the sighting's own window
+            one = replace(s, direction=None) if len(cars) > 1 and car.window else s
+            row = merge(rows, one, car.plate)
+            event = row or _row(
+                "PASSAGE", f"pass:cam:{cam}:{s.start.isoformat()}{f':{n}' if n else ''}",
+                s.start, {}, until=s.end,
+            )  # fmt: skip
+            photo = await self._has_photo(event.id)
+            if not photo and car.img is not None:
+                photo = await self._keep(event.id, car.img)
+            if n == len(cars) - 1:
+                self._mark(cam, stretch.own, s.end)
+            try:
+                async with self.sessions() as db, db.begin():
+                    await self._write(db, event, row is None, one, car, photo, portal)
+                    await self._save(db)
+            except DBAPIError as e:
+                if not _refused(e):
+                    raise
+                log.warning("evidence %s: a passing refused by the database", cam)
+            self._taken.setdefault(cam, set()).add(event.id)
+            rows = [r for r in rows if r.id != event.id]
+
+    async def _look(
+        self, pieces: list[Piece], s: Sighting, box: Callable[[Small], Box | None]
+    ) -> list[Car]:
+        """The plates in the sighting's windows; without one, its best picture alone."""
+        windows: list[Window] = [(s.read_from, s.read_to), *([s.also] if s.also else [])]
+        readings: list[Reading] = []
+        best: Image | None = None
+        for n, window in enumerate(windows):
+            near = [p.path for p in pieces if p.start <= window[1] and window[0] <= p.end + JOINED]
+            shots = await asyncio.to_thread(best_shots, near, window, box, PICTURES // len(windows))
+            for img in shots:
+                best = img if best is None else best
+                await self._gate_idle()
+                if (read := await self._read_picture(img)) is None:
+                    continue
+                readings.append((n, read, img))
+                same = [r for r in readings if r[0] == n and _alike(r[1].plate, read.plate)]
+                if len(same) >= ENOUGH:
+                    break
+        return plates_in(readings) or ([] if best is None else [Car(None, best)])
+
+    async def _read_picture(self, img: Image) -> FrameReading | None:
+        try:
+            return await asyncio.to_thread(read_frame, img, self.detector, self.ocr, self.cfg.anpr)
+        except Exception as e:  # a picture without a plate; the type only
+            log.warning("evidence: a picture not read: %s", type(e).__name__)
+            return None
+
+    async def _gate_idle(self) -> None:
+        """No reading while a pass is open: the gate needs the processor. BUSY at most, for each."""
+        while True:
+            async with self.sessions() as s:
+                q = select(Attempt.id).where(Attempt.ended_at.is_(None))
+                now, open_ = self.clock.now(), set(await s.scalars(q))
+            self._waited = {a: self._waited.get(a, now) for a in open_}
+            if all(now - since >= BUSY for since in self._waited.values()):
+                return
+            await self.clock.sleep(1)
+
+    async def _ask_about(self, car: Car, row: SiteEvent | None) -> Car:
+        """Claude, once: nothing was read, or the truck's tag says another plate."""
+        if car.img is None:
+            return car
+        if car.plate is None:
+            plate = await self._ask(car.img)
+            return replace(car, plate=plate, by="claude") if plate else car
+        tag = row.data.get("tag_plate") if row else None
+        if tag is None or car.box is None or same_plate(car.plate, tag):
+            return car
+        plate = await self._ask(close_up(car.img, car.box))
+        if plate is None or same_plate(plate, car.plate):
+            return car
+        return replace(car, plate=plate, by="claude")
+
+    async def _ask(self, img: Image) -> str | None:
+        if self.claude is None:
+            return None
+        today = self.clock.now().astimezone(ZoneInfo(self.cfg.site.timezone)).date().isoformat()
+        async with self.sessions() as s, s.begin():
+            value = await s.scalar(select(SyncState.value).where(SyncState.key == ASKED))
+            day, _, count = (value or "").partition(" ")
+            asked = int(count) if day == today else 0
+            if asked >= CLAUDE_A_DAY:
+                return None
+            await s.merge(SyncState(key=ASKED, value=f"{today} {asked + 1}"))
+        try:
+            said = await self.claude.read(img)
+        except Exception as e:  # the type only: a message could carry the key
+            log.warning("evidence: Claude failed: %s", type(e).__name__)
+            return None
+        return said[0].display if said else None
+
+    async def _has_photo(self, event_id: uuid.UUID) -> bool:
+        """The cloud takes one of a kind; stored before a stop, it is the same picture."""
+        async with self.sessions() as s:
+            q = select(EventPhoto.photo_id).where(EventPhoto.event_id == event_id)
+            return await s.scalar(q.where(EventPhoto.kind == "plate").limit(1)) is not None
+
+    async def _keep(self, event_id: uuid.UUID, img: Image) -> bool:
+        return await self.photos.store(event_id, "plate", await asyncio.to_thread(webp, img))
+
+    # --- its row -------------------------------------------------------------------------------
+
+    def _portal(self, lane: str) -> list[LaneConfig]:
+        """The lanes on the lane's loop, and those that move the same barriers."""
+        io = next((ln.io for ln in self.cfg.lanes if ln.id == lane), None)
+        return [
+            ln for ln in self.cfg.lanes
+            if io and ln.io.module == io.module
+            and (ln.io.loop_input == io.loop_input or ln.io.barrier_coils == io.barrier_coils)
+        ]  # fmt: skip
+
+    async def _passings(
+        self, cam: str, cams: dict[str, str], portal: list[LaneConfig], s: Sighting
+    ) -> list[SiteEvent]:
+        """The portal's PASSAGE rows near that time which no vehicle of this camera has."""
+        lanes = {ln.id for ln in portal}
+        theirs = [f"pass:cam:{code}:" for code, lane in cams.items() if lane in lanes]
+        loops = tuple(_loops(portal))
+        since = _id_at(self.clock.now() - s.start + HORIZON)
+        async with self.sessions() as db:
+            q = select(SiteEvent).where(SiteEvent.code == "PASSAGE", SiteEvent.id >= since)
+            rows = list(await db.scalars(q.where(SiteEvent.at <= s.end + NEAR)))
+        out = []
+        for r in rows:
+            own = r.source_id.startswith(f"pass:cam:{cam}:")
+            overlaps = r.at <= s.end and s.start <= (r.until or r.at)
+            here = r.source_id.startswith((*loops, *theirs))
+            if here and (overlaps or not own) and r.id not in self._taken.get(cam, ()):
+                out.append(r)
+        return out
+
+    async def _write(
+        self,
+        db: AsyncSession,
+        event: SiteEvent,
+        new: bool,
+        s: Sighting,
+        car: Car,
+        photo: bool,
+        portal: list[LaneConfig],
+    ) -> None:
+        """The row with what the camera saw, judged again."""
+        if new:
+            row = event
+        else:
+            q = select(SiteEvent).where(SiteEvent.id == event.id).with_for_update()
+            if (locked := await db.scalar(q.execution_options(populate_existing=True))) is None:
+                return
+            row = locked
+        d = {
+            "direction": None, "seen_by": [], "process": None, "opened_by": None, "reason": None,
+            "allowed": False, "plate": None, "plate_by": None, "tag_plate": None,
+            "photo_note": None,
+        } | row.data  # fmt: skip
+        d["seen_by"] = [k for k in ("loop", "camera", "tag") if k == "camera" or k in d["seen_by"]]
+        if d["plate"] is None and car.plate is not None:
+            d["plate"], d["plate_by"] = car.plate, car.by
+        if d["photo_note"] != "OK":
+            d["photo_note"] = "NO_PLATE" if car.plate is None else "OK" if photo else None
+        v = Vehicle(
+            row.at, row.until or row.at, frozenset(d["seen_by"]), d["plate"], d["tag_plate"],
+            s.turned_back, "tag" if "tag" in d["seen_by"] and not d["tag_plate"] else None,
+        )  # fmt: skip
+        verdict = await self._judge(db, row, v, portal)
+        if d["process"] is None or row.source_id.startswith("pass:cam:"):
+            d["process"], d["opened_by"] = verdict.process, verdict.opened_by
+            d["reason"], d["allowed"] = verdict.reason, verdict.allowed
+            visit = verdict.visit_id
+        else:
+            visit = row.visit_id or (verdict.visit_id if d["process"] != "UNKNOWN" else None)
+            if (d["process"], verdict.reason) == ("YES", "PLATE_DIFFERS") or (
+                d["process"] == "NO" and verdict.process != "NO"
+            ):
+                d["process"], d["reason"] = verdict.process, verdict.reason
+                d["allowed"] = verdict.allowed
+        d["direction"] = d["direction"] or s.direction or verdict.direction
+        way = [ln.id for ln in portal if ln.direction == d["direction"]]
+        lane = row.lane or (way[0] if len(way) == 1 else None)
+        if new:
+            row.data, row.lane, row.visit_id = d, lane, visit
+            await _store(db, [row])
+        elif (d, lane, visit) != (row.data, row.lane, row.visit_id):
+            row.data, row.lane, row.visit_id = d, lane, visit
+            _again(row)
+
+    async def _judge(
+        self, db: AsyncSession, row: SiteEvent, v: Vehicle, portal: list[LaneConfig]
+    ) -> Verdict:
+        """As the recorder judges (events.py), from the rows it stored."""
+        lanes, loops = {ln.id for ln in portal}, tuple(_loops(portal))
+        since = _id_at(self.clock.now() - v.start + HORIZON)
+        q = select(SiteEvent).where(SiteEvent.id >= since, SiteEvent.id != row.id)
+        rows_q = q.where(SiteEvent.code.in_(("BARRIER", "SYSTEM", "PASSAGE")))
+        rows_q = rows_q.where(SiteEvent.at.between(v.start - HORIZON, v.end + REVERSED))
+        rows = list(await db.scalars(rows_q.order_by(SiteEvent.at.desc()).limit(JUDGE_ROWS)))
+        cut = len(rows) == JUDGE_ROWS and v.start - CARRIED < rows[-1].at + LINGERS
+        # judged late: a pass that a later vehicle has is not this one's
+        later = q.where(SiteEvent.code == "PASSAGE", SiteEvent.at > v.start)
+        later = later.where(SiteEvent.at <= v.end + HORIZON, SiteEvent.visit_id.is_not(None))
+        gone = {r.visit_id for r in await db.scalars(later)}
+
+        def here(r: SiteEvent) -> bool:
+            if r.code == "PASSAGE" and r.source_id.startswith("pass:loop:"):
+                return r.source_id.startswith(loops)
+            if r.code == "PASSAGE":
+                return r.lane is None or r.lane in lanes
+            return r.code == "SYSTEM" or (r.lane in lanes and r.visit_id not in gone)
+
+        rows = sorted(filter(here, rows), key=lambda r: r.at)
+        held = False
+        for r in rows:
+            if r.code == "BARRIER" and r.data.get("why") == "EMERGENCY" and r.at <= v.end:
+                held = r.data.get("action") == "open" or (held and r.at > v.start)
+        plates = await trucks(db, rows)
+        return judge(v, around(rows, v, plates, emergency=held, edge_gap=cut))
+
+    # --- rows no vehicle came for --------------------------------------------------------------
+
+    async def _close(self, files: dict[str, list[Piece]], cams: dict[str, str]) -> None:
+        """The loop's passings without a vehicle in the recording, or without a recording."""
+        now = self.clock.now()
+        waiting = SiteEvent.data["photo_note"].astext == "WAITING"
+        no = SiteEvent.data["process"].astext == "NO"
+        q = select(SiteEvent).where(SiteEvent.code == "PASSAGE", SiteEvent.id >= _id_at(ROWS))
+        q = q.where(SiteEvent.source_id.like("pass:loop:%"), waiting | no)
+        async with self.sessions() as s:
+            rows = list(await s.scalars(q))
+        for r in rows:
+            watching = [
+                cam for cam, lane in cams.items()
+                if r.source_id.startswith(tuple(_loops(self._portal(lane))))
+            ]  # fmt: skip
+            note, nobody = self._outcome(r, files, watching, now)
+            if (note and r.data.get("photo_note") == "WAITING") or nobody:
+                await self._close_one(r.id, note, nobody)
+
+    def _outcome(
+        self, r: SiteEvent, files: dict[str, list[Piece]], watching: list[str], now: datetime
+    ) -> tuple[str | None, bool]:
+        """What its photo note becomes (None: wait on), and whether surely no vehicle came."""
+        a, b = r.at - NEAR, (r.until or r.at) + NEAR
+        for (cam, _), stretch in self._stretches.items():
+            if cam in watching and stretch.covers(r.at, b):
+                touched = any(x <= b and a <= y for x, y in (*stretch.seen, *stretch.blind))
+                # two cameras on a gate may see different sides of it
+                nobody = len(watching) == 1 and not touched
+                return "NO_PLATE", nobody and r.data.get("process") == "NO"
+        if now - (r.until or r.at) < GIVE_UP:
+            return None, False
+        there = [
+            (cam, p) for cam in watching for p in files.get(cam, ())
+            if p.start <= (r.until or r.at) and r.at <= p.end
+        ]  # fmt: skip
+        if not there:
+            return "NO_RECORDING", False
+        return ("NO_PLATE" if all(self._is_done(cam, p) for cam, p in there) else None), False
+
+    async def _close_one(self, event_id: uuid.UUID, note: str | None, nobody: bool) -> None:
+        async with self.sessions() as s, s.begin():
+            q = select(SiteEvent).where(SiteEvent.id == event_id).with_for_update()
+            if (row := await s.scalar(q)) is None:
+                return
+            d = dict(row.data)
+            if note and d.get("photo_note") == "WAITING":
+                d["photo_note"] = note
+            if nobody and d.get("process") == "NO":
+                d["process"], d["reason"] = "UNKNOWN", "TURNED_BACK"
+            if d != row.data:
+                row.data = d
+                _again(row)
+
+    async def _missing(self, files: dict[str, list[Piece]]) -> None:
+        """A SYSTEM row for each time without a recording."""
+        # shortcut: a camera that never recorded a file has none; its rows still say NO_RECORDING
+        now, rows = self.clock.now(), []
+        for cam, pieces in files.items():
+            ends: list[datetime | None] = [p.start for p in pieces[1:]]
+            for p, back in zip(pieces, [*ends, None], strict=True):
+                if (back or now) - p.end <= (HOLE if back else GIVE_UP):
+                    continue
+                source = f"rec:{cam}:{p.path.stem}"
+                if p.end < (self._since or now) or self._told.get(source, p.start) == back:
+                    continue
+                self._told[source] = back
+                data = {"what": "RECORDING_MISSING", "count": 1}
+                rows.append(_row("SYSTEM", source, p.end, data, until=back))
+        if rows:
+            async with self.sessions() as s, s.begin():
+                await _store(s, rows)
+
+
+def _names(row: SiteEvent | None, plate: str | None) -> bool:
+    marks = (row.data.get("plate"), row.data.get("tag_plate")) if row else ()
+    return bool(plate) and any(m and same_plate(plate or "", m) for m in marks)
+
+
+def _loops(portal: Iterable[LaneConfig]) -> set[str]:
+    """How the source of a loop passing of the portal starts."""
+    return {f"pass:{_loop_name((ln.io.module, ln.io.loop_input))}" for ln in portal}
+
+
+def _again(row: SiteEvent) -> None:
+    """Changed: to be sent again."""
+    row.revision += 1
+    row.sent_at = row.result = None
+
+
+def _tidy(found: list[Found], prev: Sighting | None, coarse: bool) -> list[Found]:
+    """A truck that stood there through a pause in the recording is one, and with coarse pictures
+    two close together have no way: theirs may be each other's."""
+    gaps = [f for f in found if isinstance(f, Blind) and f.reason == "GAP"]
+    out: list[Found] = []
+    last = prev
+    for f in found:
+        if not isinstance(f, Sighting):
+            out.append(f)
+            continue
+        there = last in out if last else False
+        if last and there and _same_truck(last, f, gaps):
+            f = _joined(last, f)
+            out.remove(last)
+        elif last and coarse and f.start - last.end < CLOSE:
+            if there:
+                out[out.index(last)] = _no_way(last)
+            f = _no_way(f)
+        out.append(f)
+        last = f
+    return out
+
+
+def _same_truck(a: Sighting, b: Sighting, gaps: Iterable[Blind]) -> bool:
+    if a.direction and b.direction:
+        return False
+    return any(
+        abs(g.start - a.end) <= CLOSE
+        and abs(b.start - g.end) <= CLOSE
+        and g.end - g.start <= PAUSED
+        for g in gaps
+    )
+
+
+def _joined(a: Sighting, b: Sighting) -> Sighting:
+    way: Way | None = a.direction or b.direction
+    front, tail = (a.read_from, a.read_to), b.also or (b.read_from, b.read_to)
+    main, other = (tail, front) if way == "OUT" else (front, tail)
+    return Sighting(a.start, b.end, way, *main, False, True, other)
+
+
+def _no_way(s: Sighting) -> Sighting:
+    other = (s.start - BEFORE, s.start) if s.direction == "OUT" else (s.end, s.end + AFTER)
+    return replace(s, direction=None, also=s.also or other)
+
+
+async def serve(cfg: Settings, sessions: async_sessionmaker[AsyncSession], base: Path) -> None:
+    """Beside the recorder, until cancelled: whatever fails here is logged and tried again. The
+    models (relative to `base`) are loaded only while the switch is on."""
+    if not cfg.recording.dir or cfg.recording.mode != "terus":
+        return
+    clock = SystemClock()
+    while True:
+        try:
+            async with sessions() as s:
+                on = await repo.event_log_on(s)
+            if on:
+                detector, ocr = await asyncio.to_thread(load_anpr, cfg.anpr, base)
+                claude = build_claude_reader(cfg.anpr.claude)
+                photos = EventPhotos(cfg.cctv, sessions, clock)
+                await EvidenceWorker(cfg, sessions, detector, ocr, claude, photos, clock).run()
+        except Exception as e:  # where and the type only: a message could carry a plate
+            at = traceback.extract_tb(e.__traceback__)[-1]
+            log.warning(
+                "evidence stopped: %s (%s:%s)", type(e).__name__, Path(at.filename).name, at.lineno
+            )
+        await asyncio.sleep(AGAIN_S)

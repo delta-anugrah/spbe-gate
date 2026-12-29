@@ -354,7 +354,7 @@ karena bacaan pertama loop hanya diumumkan sekali.
   bus, pulse relay, jawaban tombol dan baris database (selain milik perekam, sesudah penilaian terakhirnya) harus sama, termasuk jam palsunya. Merah berarti
   gate bertingkah lain: perbaiki perekamnya, jangan longgarkan perbandingannya. Beban CPU tidak terlihat di sini (jamnya palsu).
 
-Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 2026-12-29, belum dipakai proses mana pun): satu
+Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 2026-12-29, dipakai pekerja bukti di bawah): satu
 `VehicleFinder` per kamera diberi gambar abu kecil berurutan, berkas demi berkas, tiap 1 s (paling jarang 2 s), dan memberi tiap kendaraan
 di tiang palang, arahnya, dan detik saat platnya terlihat (masuk: sampai 6 s sebelum berhenti atau sampai tiang; keluar: 3 s sesudah
 ekornya lewat). Jalan kosong dikenali dari gambar yang kembali sesudah tertutup kendaraan, jadi truk yang lama parkir tidak dianggap jalan.
@@ -363,6 +363,33 @@ orang di dekat kamera dan sorot lampu juga hanya jadi `Blind`. Arah yang tidak t
 lebih dari satu kendaraan: platnya dicari di kedua ujung (`also`). Batas: dua truk berjarak di bawah 1 s (2 s kalau gambarnya tiap 2 s)
 bisa terbaca satu tanpa tanda; kamera yang bergetar 1,5 piksel dari 320 atau lebih memberi arah salah. Syarat angkanya: tiang di tepi kiri gambar, siang, kering, 30 klip 2026-12-28 berisi sembilan kendaraan;
 malam sungguhan, lampu sungguhan, dan hujan belum diukur.
+
+Pekerja bukti (`edge/spbe_edge/event_evidence.py`, 2026-12-29) melengkapi tiap `PASSAGE` dengan plat, arah dan satu foto dari rekaman
+kamera plat, sesudah kejadiannya. Ia berjalan di proses `spbe-rekam`, di samping perekam video, hanya kalau recording.mode `terus`, recording.dir
+terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat. Galatnya dicatat dan dicoba lagi sesudah 60 detik, rekaman tidak ikut berhenti.
+
+- Berkas dibaca sesudah selesai ditulis dan sesudah `events_alive` lewat 60 detik dari ujungnya: `PASSAGE` dari loop pasti sudah ada. Edge mati
+  atau saklar mati = menunggu. Pencarian memakai key frame saja (`ffmpeg -skip_frame nokey`, sekitar 0,1 detik CPU per menit 1080p di Mac); kalau
+  jaraknya lebih dari 2 detik seluruh gambar dibuka. Caranya dicatat sekali per kamera. Key frame berjarak lebih dari 1,5 detik: dua truk
+  berjarak di bawah 3 detik tidak diberi arah.
+- Urutan: berkas 2 jam terakhir dulu, urut waktu. Yang lebih lama hanya kalau tidak ada yang baru: per blok 2 jam, blok terbaru dulu, urut waktu di dalamnya. Tiap
+  sambungan baru membaca ulang 10 menit sebelumnya supaya jalan kosongnya dikenal, tanpa mencatat kendaraannya lagi. `sync_state` `evidence_until` menyimpan
+  rentang yang selesai per kamera dan jam baris pertama perekam (rekaman sebelum itu tidak dibaca), satu transaksi dengan baris kendaraannya: restart
+  mengulang berkas, tidak menggandakan baris atau foto.
+- Plat: paling banyak 12 gambar ukuran penuh, dipotong ke kendaraannya, yang paling tajam dan besar dulu; dua bacaan sama = selesai. Selagi ada lintasan
+  terbuka tidak ada gambar yang dibaca (paling lama 5 menit per lintasan). Tidak terbaca, atau beda dari plat tag: Claude ditanya sekali, paling
+  banyak 100 kali sehari (`sync_state` `evidence_claude`, hari menurut site.timezone). Dua plat dalam satu penampakan = dua kendaraan.
+- Baris yang dicocokkan: `PASSAGE` portal itu di waktu yang sama atau paling jauh 20 detik; plat lain tidak pernah digabung. Baris dikunci (`for update`), dibaca lagi, dinilai lagi
+  dari baris yang tersimpan, `revision` naik. Penilaian ulang boleh mengisi arah, plat dan `visit_id`, mengubah `NO` jadi yang lain, dan `YES` jadi `UNKNOWN` `PLATE_DIFFERS`;
+  tidak pernah membuat `NO`. Tanpa baris: `PASSAGE` baru, `seen_by` `["camera"]`, `UNKNOWN` `CAMERA_ONLY` kecuali ada lintasannya.
+- Foto: WebP, sisi paling panjang 1920 piksel, paling besar 200 KB, `kind` `plate`, tersimpan sebelum revisi barisnya. Satu per kejadian.
+- `photo_note`: perekam menulis `WAITING` kalau rekaman penuh diharapkan, selain itu null. Pekerja menutupnya: `OK`, `NO_PLATE` (fotonya bisa tetap ada),
+  atau `NO_RECORDING` sesudah satu jam tanpa berkas. `OK` dari foto CCTV tidak ditimpa. Pekerja yang mati: perekam menutup yang lebih dari sehari
+  (dicek sekali sehari) jadi `NO_RECORDING`.
+- Loop tanpa kendaraan di rekaman yang utuh: `NO` jadi `UNKNOWN` `TURNED_BACK`, hanya kalau tidak ada rentang buta di dekatnya dan portalnya punya satu kamera.
+- Rekaman bolong lebih dari 60 detik, atau berhenti satu jam: `SYSTEM` `RECORDING_MISSING`, sekali per bolong, `until` diisi saat rekaman kembali.
+- Batas: truk yang masih di atas loop lebih dari 60 detik sesudah hilang dari kamera jadi dua baris; kamera yang belum pernah merekam satu berkas pun tidak dapat
+  `RECORDING_MISSING`; dua kendaraan yang platnya beda satu karakter dalam satu penampakan dibaca sebagai salah baca.
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
 
