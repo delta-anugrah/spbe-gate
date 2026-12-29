@@ -29,6 +29,7 @@ edge/            Python 3.11: service proses per SPBE (device, vision, orchestra
   migrations/      Alembic (pemilik skema DB)
   tests/           pytest; tests/scenarios/*.yaml = skenario end-to-end via simulator;
                    tests/scenarios/events/ hanya untuk test_events_gate_unchanged.py
+                   dan test_evidence_gate_unchanged.py (evidence_process.py = pekerja bukti di proses lain)
   models/          file ONNX (gitignored), download via make models
 central/api/     Python 3.11: FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (package spbe_central)
 packages/        core + tooling dari project-template (template-owned)
