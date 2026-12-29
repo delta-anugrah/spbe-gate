@@ -17,7 +17,6 @@ cctv_env_berubah() {  # edge.env's SPBE_CCTV__* lines rewritten, every other lin
   {
     grep -v '^SPBE_CCTV__' "$env" || true
     printf 'SPBE_CCTV__FOTO_DIR=%s\n' "$DATA/data/foto-gate"
-    printf 'SPBE_CCTV__EVENT_DIR=%s\n' "$DATA/data/foto-kejadian"
     if [ -n "$url" ]; then printf 'SPBE_CCTV__URL=%s\n' "$url"; fi
   } > "$baru"
   if cmp -s "$baru" "$env"; then return 1; fi

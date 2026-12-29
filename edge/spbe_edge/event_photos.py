@@ -1,11 +1,13 @@
 """The CCTV photo of a vehicle no pass knows, for the cloud (`event_photos`, handed over by
 serah.py): one frame of cctv.url while it stands on the loop of an idle gate, kept in memory until
-the recorder (events.py) has stored its passing, then written to cctv.event_dir.
+the recorder (events.py) has stored its passing, then written to `foto-kejadian`, the folder beside
+cctv.foto_dir.
 
 Never in the way of a pass: its own photo (foto_gate.py) comes first, so a second after the vehicle
 came the lanes are looked at again before the camera is opened, which may take one viewer only. The
 grab has one thread of its own, a daemon: a camera that hangs holds up neither the shared threads
-nor the end of the edge."""
+nor the end of the edge. A grab that already runs is not aborted when a pass starts: it holds the
+camera at most 5 s (GRAB_S to open, as much to read)."""
 
 import asyncio
 import hashlib
@@ -14,6 +16,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Coroutine
+from contextlib import suppress
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -35,7 +38,9 @@ from spbe_edge.foto_gate import (
 )
 from spbe_edge.ids import uuid7
 
+FOLDER = "foto-kejadian"
 WAIT_S = 1.0  # from the vehicle's coming to the second look at the lanes
+GRAB_S = 2.5  # to open the camera, and again to read its frame
 APART = timedelta(seconds=5)  # between two grabs
 FORGET = timedelta(minutes=10)  # a grab no passing asked for
 HELD = 5  # grabs in memory
@@ -48,6 +53,8 @@ class EventPhotos:
         self, cfg: CctvConfig, sessions: async_sessionmaker[AsyncSession], clock: Clock
     ) -> None:
         self.cfg, self.sessions, self.clock = cfg, sessions, clock
+        # no setting of its own: after a rollback the older release would refuse it and not start
+        self.folder = Path(cfg.foto_dir).parent / FOLDER if cfg.foto_dir else None
         self.tasks: set[asyncio.Task[Any]] = set()
         self.grabs: dict[uuid.UUID, tuple[datetime, asyncio.Task[bytes | None]]] = {}
         self._busy = False  # a grab is waiting or its thread runs, however long the camera hangs
@@ -72,10 +79,10 @@ class EventPhotos:
     def at_loop(self, idle: Callable[[], bool]) -> uuid.UUID | None:
         """A vehicle came on the loop: its photo is started, for `attach`; None if there is none.
         `idle`: no lane of the portal has a pass."""
-        if not self.cfg.url or not self.cfg.event_dir:
+        if not self.cfg.url or self.folder is None:
             return None
         now = self.clock.now()
-        if self._busy or (self._last and now - self._last < APART) or not idle():
+        if self._busy or (self._last and timedelta(0) <= now - self._last < APART) or not idle():
             return None
         self._busy, self._last = True, now
         self._forget(now)
@@ -105,7 +112,7 @@ class EventPhotos:
             def grab() -> None:
                 webp = None
                 try:
-                    webp = _grab(self.cfg.url, int(self.cfg.timeout_s * 1000))
+                    webp = _grab(self.cfg.url, int(GRAB_S * 1000))
                 except Exception as e:  # the type only: a message could carry the url
                     log.warning("event photo: the CCTV failed (%s)", type(e).__name__)
                 try:
@@ -149,10 +156,10 @@ class EventPhotos:
 
     async def _keep(self, event_id: uuid.UUID, kind: str, webp: bytes, tell: bool = False) -> bool:
         """`tell`: the event says it has its photo, and is sent again."""
-        if not self.cfg.event_dir:
+        if self.folder is None:
             return False
         photo_id = uuid7()
-        path = Path(self.cfg.event_dir) / f"{photo_id}.webp"
+        path = self.folder / f"{photo_id}.webp"
         kept = False
         try:
             unsent = select(func.count(), func.coalesce(func.sum(EventPhoto.size), 0))
@@ -187,7 +194,8 @@ class EventPhotos:
             log.warning("event photo of event %s not kept (%s)", event_id, type(e).__name__)
         finally:  # also on a cancel: no file without its row
             if not kept:
-                path.unlink(missing_ok=True)
+                with suppress(OSError):
+                    path.unlink(missing_ok=True)
         return kept
 
     # --- the folder ----------------------------------------------------------------------------
@@ -195,10 +203,10 @@ class EventPhotos:
     async def sweep(self) -> None:
         """At start: files without an unsent row or over 90 days old go, unsent rows without a
         file are given up."""
-        if not self.cfg.event_dir:
+        if self.folder is None:
             return
         try:
-            await self._sweep(Path(self.cfg.event_dir))
+            await self._sweep(self.folder)
         except Exception as e:  # the DB not up yet: the next start sweeps again
             log.warning("event photos: start sweep failed (%s)", type(e).__name__)
 

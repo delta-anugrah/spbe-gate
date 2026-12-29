@@ -53,9 +53,8 @@ speaker: { driver: aplay, device: "" }
 
 # Foto CCTV gate per lintasan (masuk dan keluar) untuk cloud, lewat agen-lokasi. url kosong = mati.
 # Di PC SPBE installer mengisi url (SPBE_CCTV__URL, berisi sandi kamera: jangan tulis di sini) dan
-# foto_dir (SPBE_CCTV__FOTO_DIR). Gagal ambil foto tidak pernah menahan palang. event_dir
-# (SPBE_CCTV__EVENT_DIR): foto kendaraan tanpa proses, hanya selagi saklar event_log nyala.
-cctv: { url: "", timeout_s: 4, foto_dir: null, event_dir: null }
+# foto_dir (SPBE_CCTV__FOTO_DIR). Gagal ambil foto tidak pernah menahan palang.
+cctv: { url: "", timeout_s: 4, foto_dir: null }
 
 # Rekaman kamera ANPR (Hikvision atau Dahua, halaman Kamera ANPR), disalin tanpa encode ulang, file MP4 per
 # segment_s (mode terus) atau clip_s (mode gerakan). stream: main (101) | sub (102). File terlama dihapus bila folder > max_gb atau sisa disk < min_free_gb.

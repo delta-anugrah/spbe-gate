@@ -227,13 +227,11 @@ class EvidenceConfig(_Section):
 
 class CctvConfig(_Section):
     """The gate CCTV's photo per pass for the cloud (edge/spbe_edge/foto_gate.py); no url or no
-    foto_dir: none taken. event_dir: the same for a vehicle no pass knows (event_photos.py).
-    The url holds the camera's password: set by env, never logged."""
+    foto_dir: none taken. The url holds the camera's password: set by env, never logged."""
 
     url: str = ""
     timeout_s: PositiveFloat = 4.0
     foto_dir: str | None = None
-    event_dir: str | None = None
 
 
 class RecordingConfig(_Section):

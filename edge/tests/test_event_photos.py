@@ -11,11 +11,14 @@ import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import test_cctv_env
 from helpers import ListSource, Scripted
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_api_lanes import CFG, SCRIPT
@@ -66,7 +69,7 @@ def camera(monkeypatch: pytest.MonkeyPatch) -> Iterator[Camera]:
 
 @pytest.fixture
 async def photos(db: Sessions, tmp_path: Path) -> AsyncIterator[EventPhotos]:
-    cfg = CctvConfig(url=URL, timeout_s=0.5, event_dir=str(tmp_path / "kejadian"))
+    cfg = CctvConfig(url=URL, timeout_s=0.5, foto_dir=str(tmp_path / "foto"))
     p = EventPhotos(cfg, db, FakeClock(START))
     yield p
     await p.stop()
@@ -131,7 +134,7 @@ async def test_a_grab_becomes_the_passings_photo(
     assert (row.event_id, row.kind, row.size, row.sent_at) == (event, "cctv", len(WEBP), None)
     assert row.sha256 == hashlib.sha256(WEBP).hexdigest()
     assert webps(tmp_path) == {Path(row.path): WEBP}
-    assert Path(row.path).parent == tmp_path / "kejadian"
+    assert Path(row.path).parent == tmp_path / "foto-kejadian"  # beside the visits' own
     assert await told(db, event) == (2, "OK", False)  # sent again
 
     photos.attach(await passage(db), grab)  # once only
@@ -221,6 +224,28 @@ async def test_two_loop_changes_within_5_seconds_one_grab(
     assert camera.grabs == 2
 
 
+async def test_a_clock_set_back_does_not_stop_the_photos(
+    photos: EventPhotos, camera: Camera
+) -> None:
+    assert photos.at_loop(idle) is not None
+    await wait(photos)
+    await settled(photos)
+    assert isinstance(photos.clock, FakeClock)
+    photos.clock._now -= timedelta(hours=1)
+    assert photos.at_loop(idle) is not None
+
+
+async def test_a_grab_has_2_5_seconds_to_open_and_as_many_to_read(
+    photos: EventPhotos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[int] = []
+    monkeypatch.setattr(event_photos, "_grab", lambda _url, ms: asked.append(ms))
+    photos.at_loop(idle)
+    await wait(photos)
+    await settled(photos)
+    assert asked == [2500]
+
+
 async def test_a_hanging_camera_holds_up_nothing(
     db: Sessions,
     photos: EventPhotos,
@@ -229,6 +254,19 @@ async def test_a_hanging_camera_holds_up_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     camera.hold()
+    with ThreadPoolExecutor(1) as shared:  # one thread for all: a grab in it would block the rest
+        asyncio.get_running_loop().set_default_executor(shared)
+        await _beside_a_hanging_camera(db, photos, camera, tmp_path, monkeypatch)
+        camera.go.set()
+
+
+async def _beside_a_hanging_camera(
+    db: Sessions,
+    photos: EventPhotos,
+    camera: Camera,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     grab, event = photos.at_loop(idle), await passage(db)
     await wait(photos)
     await until(lambda: camera.grabs == 1)
@@ -259,7 +297,7 @@ from spbe_edge.config import CctvConfig
 event_photos.WAIT_S = 0
 event_photos._grab = lambda url, ms: print("hangs", flush=True) or time.sleep(60)
 async def main():
-    cfg = CctvConfig(url="rtsp://x", event_dir={str(tmp_path)!r})
+    cfg = CctvConfig(url="rtsp://x", foto_dir={str(tmp_path / "foto")!r})
     p = event_photos.EventPhotos(cfg, None, SystemClock())
     p.at_loop(lambda: True)
     await asyncio.sleep(0.5)
@@ -293,11 +331,11 @@ async def test_a_failing_camera_says_its_error_type_only(
     assert URL not in caplog.text and "admin" not in caplog.text
 
 
-@pytest.mark.parametrize("missing", ["url", "event_dir"])
+@pytest.mark.parametrize("missing", ["url", "foto_dir"])
 async def test_off_without_a_camera_or_a_folder(
     db: Sessions, camera: Camera, tmp_path: Path, missing: str
 ) -> None:
-    cfg = CctvConfig(url=URL, event_dir=str(tmp_path)).model_copy(update={missing: None})
+    cfg = CctvConfig(url=URL, foto_dir=str(tmp_path / "foto")).model_copy(update={missing: None})
     photos = EventPhotos(cfg, db, FakeClock(START))
     assert photos.at_loop(idle) is None
     await photos.sweep()
@@ -337,10 +375,43 @@ async def test_a_full_disk_is_no_photo(
     assert await rows(db) == []
 
 
+async def test_a_file_that_will_not_go_raises_nothing(
+    db: Sessions, photos: EventPhotos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refused(*_: object, **__: object) -> None:
+        raise PermissionError(13, "read only")
+
+    monkeypatch.setattr(event_photos, "_tulis", refused)
+    monkeypatch.setattr(Path, "unlink", refused)
+    assert await photos.store(await passage(db), "cctv", WEBP) is False
+
+
+def test_the_release_before_accepts_what_the_installer_wrote(tmp_path: Path) -> None:
+    """A rollback keeps edge.env, and every release refuses a key it does not know."""
+
+    class Before(BaseModel, extra="forbid"):  # CctvConfig up to v0.1.54
+        url: str = ""
+        timeout_s: float = 4.0
+        foto_dir: str | None = None
+
+    for folder in ("etc", "cctv"):
+        (tmp_path / folder).mkdir()
+    (tmp_path / "etc" / "edge.env").write_text("SPBE_CONFIG=x\n")
+    (tmp_path / "cctv" / "setelan").write_text("KAMERA_IP=10.43.0.10\n")
+    (tmp_path / "cctv" / "kamera-kode").write_text("ABCD1234")
+    test_cctv_env.run(tmp_path)
+    lines = [
+        ln.split("=", 1) for ln in test_cctv_env.edge_env(tmp_path) if ln.startswith("SPBE_CCTV__")
+    ]
+    cctv = Before(**{key.removeprefix("SPBE_CCTV__").lower(): value for key, value in lines})
+    assert cctv.url and cctv.foto_dir
+    assert set(CctvConfig.model_fields) == set(Before.model_fields)
+
+
 async def test_the_sweeps_never_touch_each_others_files(
     db: Sessions, photos: EventPhotos, tmp_path: Path
 ) -> None:
-    ours, visits = tmp_path / "kejadian", tmp_path / "foto"
+    ours, visits = tmp_path / "foto-kejadian", tmp_path / "foto"
     hours, days = timedelta(hours=1), timedelta(days=91)
     for folder in (ours, visits):
         folder.mkdir()
@@ -377,7 +448,7 @@ async def test_start_lanes_takes_it_and_stop_lanes_ends_it(
     monkeypatch.setattr(events, "FLICKER", timedelta(0))
     async with db() as s, s.begin():
         s.add(m.GateSetting(key="event_log", enabled=True))
-    cctv = CctvConfig(url=URL, event_dir=str(tmp_path / "kejadian"))
+    cctv = CctvConfig(url=URL, foto_dir=str(tmp_path / "foto"))
     svc = Services(
         cfg=CFG.model_copy(update={"cctv": cctv}),
         sessions=db,
