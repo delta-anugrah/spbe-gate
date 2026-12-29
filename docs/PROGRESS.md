@@ -36,7 +36,7 @@ Newest first. Every entry follows this format:
 - New switch "Catat semua kejadian gate" (`event_log`, off by default): tags, plates, faces, the loop, the barrier, HOLDs and device outages are recorded beside the lanes and handed to agen-lokasi.
 - Every vehicle that leaves the loop is judged: through the process, not, or unsure with the reason. A doubt is never an accusation.
 - A vehicle no pass knows gets one CCTV photo, in `foto-kejadian` beside the visit photos. No new setting, so a rollback still starts.
-- The plate and a photo of each passing come from the plate camera's recording afterwards (`edge/spbe_edge/event_evidence.py`, in `spbe-rekam`, mode `terus`), and a vehicle the loop missed gets a row. Plate reads at the camera's full size are not yet checked on real footage.
+- The plate and a photo of each passing come from the plate camera's recording afterwards (`edge/spbe_edge/event_evidence.py`, in `spbe-rekam`, mode `terus`), and a vehicle the loop missed gets a row. The camera never turns "tanpa proses" into "lewat proses", and a misread of the known plate changes nothing. Plate reads at the camera's full size are not yet checked on real footage.
 - The gate does the same with it as without it: `edge/tests/test_events_gate_unchanged.py` plays every scenario both ways.
 - Docs: SPEC-EDGE 3.8 and 8, SPEC-DATA, SPEC-SYNC-BPT, ARCHITECTURE, FLOW-GATE, STATUS, DEVELOPMENT, both READMEs.
 

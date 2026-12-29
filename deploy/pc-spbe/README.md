@@ -523,7 +523,7 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
   unsent for 7 days is given up.
 - **Plate photo of every passing** (`edge/spbe_edge/event_evidence.py`): made by `spbe-rekam` from the finished recording files, only
   in `SPBE_RECORDING__MODE=terus` with "Catat semua kejadian gate" on, into the same folder as the next item. It loads the plate models
-  into `spbe-rekam` then (several hundred MB more), and logs `evidence stopped: ...` when it fails; the recording goes on.
+  into `spbe-rekam` then (several hundred MB more), and logs `evidence stopped: ...` when it fails, or `evidence <file>: ..., given up` for a file passed over after two tries; the recording goes on.
 - **Photo of a vehicle without a pass** (`edge/spbe_edge/event_photos.py`): in `/var/lib/spbe-gate/data/foto-kejadian`,
   the folder beside `SPBE_CCTV__FOTO_DIR`, with no variable of its own (an older release refuses an unknown one, so a
   rollback could not start). Only while Setelan Gate's "Catat semua kejadian gate" is on; same camera, format and limits

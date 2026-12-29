@@ -8,7 +8,8 @@ key frames are over KEY_S apart is decoded whole."""
 import asyncio
 import logging
 import re
-from collections.abc import Callable, Iterator, Sequence
+import time
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -24,18 +25,20 @@ log = logging.getLogger(__name__)
 
 Small = npt.NDArray[np.uint8]
 Timed = list[tuple[datetime, Small]]
+Idle = Callable[[], Awaitable[None]]  # returns when the gate does not need the processor
 SIZE = (320, 180)  # small_gray's
 KEY_S = 2.1  # vehicle_finder takes pictures at most 2 s apart
 STEP_S = 0.9  # nearer pictures would read as "stands still"
 PER_S = 5  # pictures looked at in a second of a read window
 KEPT = 3  # of a second's pictures: about 110 MB in a 6 s window at 1080p
+SLICE_S = 0.5  # of decoding, then the gate is looked at again
 SEEK_S = 1.0  # a seek lands a little before the window
 MARGIN = 1 / 16  # of the picture around the vehicle: one cell of the finder
 MAX_SIDE, MAX_BYTES = 1920, 200_000  # the cloud's limits for a photo
 PTS = re.compile(rb"pts_time:\s*([0-9.]+)")
 
 
-async def small_pictures(piece: Path) -> tuple[Timed, float | None]:
+async def small_pictures(piece: Path, idle: Idle) -> tuple[Timed, float | None]:
     """The file's small pictures, and the seconds between its key frames when those were enough;
     None: every picture was decoded. No pictures: the file is unreadable."""
     shots = await _key_frames(piece)
@@ -43,7 +46,22 @@ async def small_pictures(piece: Path) -> tuple[Timed, float | None]:
         gaps = sorted((b[0] - a[0]).total_seconds() for a, b in zip(shots, shots[1:], strict=False))
         if (usual := gaps[int(0.9 * len(gaps))]) <= KEY_S:
             return shots, usual
-    return await asyncio.to_thread(_every_second, piece), None
+    pictures: Timed = []
+    await _in_slices(_every_second(piece, pictures), idle)
+    return pictures, None
+
+
+async def _in_slices(work: Iterator[None], idle: Idle) -> None:
+    """All of `work` in a thread, SLICE_S at a time, each once the gate is idle."""
+    more = True
+    while more:
+        await idle()
+        more = await asyncio.to_thread(_slice, work)
+
+
+def _slice(work: Iterator[None]) -> bool:
+    end = time.monotonic() + SLICE_S
+    return any(time.monotonic() >= end for _ in work)
 
 
 async def _key_frames(piece: Path) -> Timed:
@@ -80,21 +98,40 @@ async def _key_frames(piece: Path) -> Timed:
     ]
 
 
-def _every_second(piece: Path) -> Timed:
-    return [(at, np.asarray(small_gray(img), np.uint8)) for at, img in frames([piece], 1.0)]
+def _every_second(piece: Path, pictures: Timed) -> Iterator[None]:
+    for at, img in frames([piece], 1.0):
+        pictures.append((at, np.asarray(small_gray(img), np.uint8)))
+        yield
 
 
-def best_shots(
+async def best_shots(
     pieces: Sequence[Path],
     window: tuple[datetime, datetime],
     box: Callable[[Small], Box | None],
     most: int,
+    idle: Idle,
 ) -> list[Image]:
     """The vehicle cut out of the window's pictures, sharpest and largest first. The best of each
     second come before any second's next best: the largest may no longer show the plate."""
     seconds: dict[int, list[tuple[float, Image]]] = {}
+    await _in_slices(_best(pieces, window, box, seconds), idle)
+    ranked = [(n, -score, i, img) for i, shots in seconds.items()
+              for n, (score, img) in enumerate(shots)]  # fmt: skip
+    return [img for *_, img in sorted(ranked, key=lambda r: r[:3])[:most]]
+
+
+def _best(
+    pieces: Sequence[Path],
+    window: tuple[datetime, datetime],
+    box: Callable[[Small], Box | None],
+    seconds: dict[int, list[tuple[float, Image]]],
+) -> Iterator[None]:
+    """The KEPT best of each second of the window, into `seconds`."""
     for piece in pieces:
         for t, img in _between(piece, window[0].timestamp(), window[1].timestamp()):
+            yield
+            if img is None:
+                continue
             where = box(np.asarray(small_gray(img), np.uint8))
             if where is None:
                 continue
@@ -105,13 +142,10 @@ def best_shots(
             shots.append((sharp * cut.size / img.size, cut.copy()))
             shots.sort(key=lambda shot: -shot[0])
             del shots[KEPT:]
-    ranked = [(n, -score, i, img) for i, shots in seconds.items()
-              for n, (score, img) in enumerate(shots)]  # fmt: skip
-    return [img for *_, img in sorted(ranked, key=lambda r: r[:3])[:most]]
 
 
-def _between(piece: Path, a: float, b: float) -> Iterator[tuple[float, Image]]:
-    """The file's pictures from a to b, PER_S a second."""
+def _between(piece: Path, a: float, b: float) -> Iterator[tuple[float, Image | None]]:
+    """The file's pictures from a to b, PER_S a second; None for each one passed over."""
     start = piece_start(piece)
     if start is None:
         return
@@ -129,6 +163,7 @@ def _between(piece: Path, a: float, b: float) -> Iterator[tuple[float, Image]]:
             if t > b:
                 return
             if t < a or (step := int(t * PER_S + 0.05)) == done:
+                yield t, None
                 continue
             done = step
             ok, img = cap.retrieve()
