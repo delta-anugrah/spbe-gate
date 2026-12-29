@@ -23,7 +23,9 @@ first sight, and the time between is blind.
 Limits. Two vehicles less than 1 s apart (2 s with pictures 2 s apart) may be given as one, and not
 always as `more`. A vehicle that leaves right behind another often has no way: its start was hidden.
 A parked vehicle is taken for the road if a twin of it stops on the very same spot before the road
-is seen twice."""
+is seen twice. A camera shaking by 1.5 of the 320 pixels or more gives wrong ways (in the clips it
+shakes by 0.17 at most), and a person in textured clothes who fills about half the picture's width
+(0.53) or more can still get a way."""
 
 import logging
 from collections.abc import Iterable, Iterator, Sequence
@@ -85,11 +87,12 @@ class Sighting:
 class Blind:
     """From start to end the pictures cannot say whether a vehicle passed. ROAD: the empty road was
     not known (the start, a moved camera, another light); DARK: too little texture; UNCLEAR: a thing
-    near the post, too small for a truck or without its texture (a person, a light)."""
+    near the post, too small for a truck or without its texture (a person, a light); GAP: no
+    pictures for more than PAUSE."""
 
     start: datetime
     end: datetime
-    reason: Literal["ROAD", "DARK", "UNCLEAR"]
+    reason: Literal["ROAD", "DARK", "UNCLEAR", "GAP"]
 
 
 Found = Sighting | Blind
@@ -320,6 +323,8 @@ class VehicleFinder:
             still = True
             found += self._light()
             self._cut()
+            if self._at and at > self._at:
+                found.append(Blind(self._at, at, "GAP"))
         self._at, self._small = at, small
         self._start = self._start or at
         gray = small.astype(np.float32)
@@ -357,7 +362,10 @@ class VehicleFinder:
         if self._road:
             for s in self._take(self._road):
                 if isinstance(s, Sighting) and s.end > since:
-                    s = replace(s, direction=None, turned_back=False)
+                    other = s.end, s.end + AFTER
+                    if s.direction == "OUT":
+                        other = s.start - BEFORE, s.start
+                    s = replace(s, direction=None, turned_back=False, also=s.also or other)
                 found.append(s)
         if since < self._at:
             found.append(Blind(since, self._at, "ROAD"))
@@ -393,22 +401,27 @@ def find(frames: Iterable[tuple[datetime, Image]]) -> list[Sighting]:
     return [s for s in scan(frames) if isinstance(s, Sighting)]
 
 
-def frames(pieces: Sequence[Path], step_s: float) -> Iterator[tuple[datetime, Image]]:
+def frames(
+    pieces: Sequence[Path], step_s: float, read: dict[Path, float] | None = None
+) -> Iterator[tuple[datetime, Image]]:
     """One picture every step_s of each recording file, in the order given, at the camera's full
-    size. A file whose name is not a start time, or that does not open, gives none; the log says so,
-    and how far a file was read that ends before its own frame count."""
+    size. A file whose name is not a start time, or that does not open, gives none; the log says so.
+    read, when given, gets the second each file was read to: a cut or damaged one ends early and
+    does not know it, so compare with the next one's start."""
     done = -1
+    read = {} if read is None else read
     for piece in pieces:
         start = piece_start(piece)
         if start is None:
             log.warning("recording %s: its name is not a start time", piece.name)
             continue
         cap = cv2.VideoCapture(str(piece))
-        offset, read, whole = 0.0, 0, cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        read[piece] = 0.0
+        opened = False
         try:
             while cap.grab():
-                read += 1
-                offset = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
+                opened = True
+                read[piece] = offset = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
                 # by the clock, so the end of a file and the start of the next give one picture
                 if (step := int((start + offset) / step_s + 0.05)) == done:
                     continue
@@ -421,5 +434,5 @@ def frames(pieces: Sequence[Path], step_s: float) -> Iterator[tuple[datetime, Im
                     )
         finally:
             cap.release()
-        if read == 0 or read < whole * 0.98:
-            log.warning("recording %s: cut or unreadable, read to %.1f s", piece.name, offset)
+        if not opened:
+            log.warning("recording %s: unreadable", piece.name)

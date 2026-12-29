@@ -358,10 +358,10 @@ Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 20
 `VehicleFinder` per kamera diberi gambar abu kecil berurutan, berkas demi berkas, tiap 1 s (paling jarang 2 s), dan memberi tiap kendaraan
 di tiang palang, arahnya, dan detik saat platnya terlihat (masuk: sampai 6 s sebelum berhenti atau sampai tiang; keluar: 3 s sesudah
 ekornya lewat). Jalan kosong dikenali dari gambar yang kembali sesudah tertutup kendaraan, jadi truk yang lama parkir tidak dianggap jalan.
-Selama jalan belum dikenal, kamera tergeser, atau gambar terlalu gelap, ia memberi rentang buta (`Blind`), bukan "tidak ada kendaraan";
+Selama jalan belum dikenal, kamera tergeser, gambar terlalu gelap, atau gambar terputus lebih dari 5 s, ia memberi rentang buta (`Blind`), bukan "tidak ada kendaraan";
 orang di dekat kamera dan sorot lampu juga hanya jadi `Blind`. Arah yang tidak terlihat jelas ditulis `None`, dan `more` berarti mungkin
 lebih dari satu kendaraan: platnya dicari di kedua ujung (`also`). Batas: dua truk berjarak di bawah 1 s (2 s kalau gambarnya tiap 2 s)
-bisa terbaca satu tanpa tanda. Syarat angkanya: tiang di tepi kiri gambar, siang, kering, 30 klip 2026-12-28 berisi sembilan kendaraan;
+bisa terbaca satu tanpa tanda; kamera yang bergetar 1,5 piksel dari 320 atau lebih memberi arah salah. Syarat angkanya: tiang di tepi kiri gambar, siang, kering, 30 klip 2026-12-28 berisi sembilan kendaraan;
 malam sungguhan, lampu sungguhan, dan hujan belum diukur.
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)

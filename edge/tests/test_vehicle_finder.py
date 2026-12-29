@@ -12,6 +12,7 @@ from spbe_edge.devices.base import Image
 from spbe_edge.recording_clips import small_gray
 from spbe_edge.vehicle_finder import LONG, Blind, Sighting, VehicleFinder, find, frames, scan
 
+SECOND = timedelta(seconds=1)
 T0 = datetime(2026, 12, 28, 5, 0, tzinfo=UTC)
 Box = tuple[int, int, int, int]  # left, top, right, bottom in a 320 x 180 picture
 
@@ -264,6 +265,21 @@ def test_still_in_view_at_the_end_has_no_way() -> None:
     assert blind(found, "ROAD") == [Blind(at(len(lead)), at(len(lead) + 5), "ROAD")]
 
 
+def test_a_way_taken_back_at_the_end_leaves_both_windows() -> None:
+    lead = [EMPTY] * 10 + IN + [EMPTY] * 10
+    # the next one is there before the road is back, so the first one's way is not certain
+    beside: list[tuple[list[Box], Box]] = [
+        (WAY_IN[:-1], (240, 40, 318, 178)),
+        (WAY_IN[::-1][:-3], (0, 40, 78, 178)),
+    ]
+    for way, box in beside:
+        stay = picture(box, truck=texture(3))
+        [_, s, *_] = find(timed(lead + drive(way) + [stay] * 5))
+        assert s.direction is None and s.also
+        first, second = sorted([(s.read_from, s.read_to), s.also])
+        assert first[0] < s.start <= first[1] <= second[0] <= s.end + SECOND < second[1]
+
+
 @pytest.mark.parametrize("jump", [300, -20])
 def test_a_pause_or_a_clock_stepping_back_ends_it(jump: int) -> None:
     lead = [EMPTY] * 10 + IN + [EMPTY] * 10
@@ -271,6 +287,16 @@ def test_a_pause_or_a_clock_stepping_back_ends_it(jump: int) -> None:
     later = at(len(come) + jump)
     found = scan(timed(come) + timed([EMPTY] * 20 + OUT + [EMPTY] * 5, later))
     assert ways(found) == ["IN", None, "OUT"]
+    assert blind(found, "GAP") == ([Blind(at(len(come) - 1), later, "GAP")] if jump > 0 else [])
+
+
+def test_a_passing_inside_a_pause_leaves_a_trace() -> None:
+    shots = timed([EMPTY] * 10 + IN + [EMPTY] * 20 + OUT + [EMPTY] * 20)
+    a = 10 + len(IN) + 15
+    b = a + len(OUT) + 10
+    found = scan(shots[: a + 1] + shots[b:])
+    assert ways(found) == ["IN"]
+    assert blind(found, "GAP") == [Blind(at(a), at(b), "GAP")]
 
 
 def test_settled_waits_for_the_road() -> None:
@@ -312,14 +338,45 @@ def test_one_across_two_files_is_one(tmp_path: Path) -> None:
     assert s.direction == "IN" and s.start < at(cut) < s.end
 
 
-def test_frames_logs_a_file_it_cannot_read_whole(
+def test_frames_logs_a_file_that_gives_no_picture(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     broken = tmp_path / "20261228T050000Z.mp4"
     broken.write_bytes(b"cut short")
-    assert list(frames([broken, tmp_path / "notes.mp4"], 1)) == []
-    assert "20261228T050000Z.mp4: cut or unreadable" in caplog.text
+    read: dict[Path, float] = {}
+    assert list(frames([broken, tmp_path / "notes.mp4"], 1, read)) == []
+    assert read == {broken: 0.0}
+    assert "20261228T050000Z.mp4: unreadable" in caplog.text
     assert "notes.mp4: its name is not a start time" in caplog.text
+
+
+@pytest.mark.parametrize("damage", ["none", "cut", "middle"])
+def test_frames_tells_how_far_a_fragmented_file_was_read(tmp_path: Path, damage: str) -> None:
+    """The recorder's files: their own frame count is that of what is there."""
+    made = tmp_path / "made.ismv"  # ffmpeg's fragmented MP4 by its other name
+    out = cv2.VideoWriter(str(made), cv2.VideoWriter.fourcc(*"mp4v"), 5, (320, 180))
+    for i in range(300):
+        out.write(np.roll(ROAD, i // 5, axis=1))
+    out.release()
+    data = made.read_bytes()
+    assert data.count(b"moof") > 10
+    half, piece = len(data) // 2, tmp_path / "20261228T050000Z.mp4"
+    after = tmp_path / "20261228T050100Z.mp4"
+    after.write_bytes(data)
+    if damage == "cut":
+        data = data[:half]
+    elif damage == "middle":
+        data = data[:half] + bytes(half // 3) + data[half + half // 3 :]
+    piece.write_bytes(data)
+    read: dict[Path, float] = {}
+    shots = list(frames([piece, after], 1, read))
+    assert read[after] == pytest.approx(59.8)
+    gaps = blind(scan(shots), "GAP")
+    if damage == "none":
+        assert read[piece] == pytest.approx(59.8) and not gaps
+    else:
+        assert 20 < read[piece] < 40
+        assert [b.end for b in gaps] == [at(60)] and gaps[0].start <= at(40)
 
 
 CLIPS = os.environ.get("SPBE_CLIPS_DIR")
@@ -338,9 +395,6 @@ PASSINGS = [
 
 
 Shots = list[tuple[datetime, Image]]
-
-
-SECOND = timedelta(seconds=1)  # a plate time is a whole second
 
 
 def wib(clock: str) -> datetime:
