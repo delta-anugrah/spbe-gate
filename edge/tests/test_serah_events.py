@@ -52,6 +52,12 @@ async def photo(db: Sessions, tmp_path: Path, row: m.SiteEvent, kind: str = "cct
     return foto
 
 
+def no_file(path: str) -> None:
+    """A folder in its place: unlink raises."""
+    Path(path).unlink()
+    Path(path).mkdir()
+
+
 async def stored(db: Sessions, row: m.SiteEvent) -> m.SiteEvent:
     async with db() as s:
         found = await s.get(m.SiteEvent, row.id)
@@ -118,7 +124,8 @@ async def test_events_limit(db: Sessions, http: httpx.AsyncClient) -> None:
     rows = [await event(db, T0 + timedelta(seconds=i)) for i in (2, 0, 1)]
 
     assert await listed(http, 2) == [str(rows[1].id), str(rows[2].id)]
-    for bad in (0, 201):
+    assert len(await listed(http, 500)) == 3
+    for bad in (0, 501):
         r = await http.get("/v1/outbox/site-events", params={"limit": bad}, headers=AUTH)
         assert r.status_code == 422
 
@@ -267,6 +274,46 @@ async def test_a_week_old_event_photo_is_given_up(
     assert await photo_ids(http) == []
     assert not ada(foto.path)
     assert str(foto.photo_id) in caplog.text and str(row.id) in caplog.text
+
+
+async def test_a_tunda_is_no_answer_the_event_stays_listed(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    row = await event(db)
+
+    assert await ack(http, row, "tunda:batas-harian") == 0
+    assert await listed(http) == [str(row.id)]
+    assert (await stored(db, row)).result is None
+
+
+async def test_a_rewritten_events_photo_waits_for_the_new_revision(
+    db: Sessions, http: httpx.AsyncClient, tmp_path: Path
+) -> None:
+    row = await event(db, sent_at=T0, result="baru")
+    foto = await photo(db, tmp_path, row)
+    assert await photo_ids(http) == [str(foto.photo_id)]
+    again = {"revision": 2, "sent_at": None, "result": None}
+    async with db() as s, s.begin():
+        await s.execute(update(m.SiteEvent).where(m.SiteEvent.id == row.id).values(**again))
+
+    assert await photo_ids(http) == []
+    await ack(http, row, "diperbarui", revision=2)
+    assert await photo_ids(http) == [str(foto.photo_id)] and ada(foto.path)
+
+
+async def test_one_file_that_will_not_go_leaves_none_of_the_others(
+    db: Sessions, http: httpx.AsyncClient, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    row = await event(db)
+    first, second, third = [await photo(db, tmp_path, row) for _ in range(3)]
+    no_file(first.path)
+    await ack(http, row, "tolak:field-asing")
+
+    assert await photo_ids(http) == []
+    assert not ada(second.path) and not ada(third.path)
+    said = [r.getMessage() for r in caplog.records if r.name == "spbe_edge.serah"]
+    assert all("given up" in m for m in said[:3]) and len(said) == 4  # told before any file goes
+    assert "Error" in said[3] and first.path not in caplog.text
 
 
 async def test_every_event_route_needs_the_token(

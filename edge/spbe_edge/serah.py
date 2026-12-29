@@ -36,7 +36,7 @@ from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents", "crews"})
 MAX_BATCH = 500
 MAX_PHOTOS = 50  # a page of gate photos; agen-lokasi posts each one on its own
-MAX_EVENTS = 200  # one batch of the cloud's kejadian.terima
+MAX_EVENTS = 200  # a page unless asked for more; one batch of the cloud's kejadian.terima
 PHOTO_GIVE_UP = timedelta(days=7)  # an unsent gate photo this old is dropped, with a log line
 log = logging.getLogger(__name__)
 MAX_INBOX_BYTES = 2 * 1024 * 1024
@@ -68,7 +68,10 @@ def _refuse(status: int, reason: str) -> HTTPException:
 
 def _delete(paths: list[str]) -> None:
     for p in paths:
-        Path(p).unlink(missing_ok=True)
+        try:
+            Path(p).unlink(missing_ok=True)
+        except OSError as e:  # the others still go
+            log.warning("a sent photo's file not deleted (%s)", type(e).__name__)
 
 
 def _read_token(path: str | None) -> bytes:
@@ -95,8 +98,10 @@ async def _close_photos(
     table: Photos,
     which: ColumnElement[bool],
     *named: InstrumentedAttribute[uuid.UUID],
+    given_up: str | None = None,
 ) -> Sequence[Any]:
-    """Unsent photos matching `which`: marked sent, then their files deleted."""
+    """Unsent photos matching `which`: marked sent, then their files deleted. `given_up`: the log
+    line for each, of its `named` columns."""
     async with sessions() as s, s.begin():
         done = await s.execute(
             update(table)
@@ -105,6 +110,8 @@ async def _close_photos(
             .returning(table.path, *named)
         )
         rows = done.all()
+    for r in rows if given_up else ():
+        log.warning(given_up, *r[1:])
     await asyncio.to_thread(_delete, [r.path for r in rows])
     return rows
 
@@ -194,17 +201,14 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
     ) -> dict[str, list[dict[str, Any]]]:
         """The gate photos not yet acked, oldest first (foto_gate.py). One unsent for over
         PHOTO_GIVE_UP is given up first (marked sent, file deleted), so it never holds the head."""
-        stale = await _close_photos(
+        await _close_photos(
             sessions,
             m.GatePhoto,
             m.GatePhoto.created_at < func.now() - PHOTO_GIVE_UP,
             m.GatePhoto.photo_id,
             m.GatePhoto.visit_id,
+            given_up="gate photo %s of visit %s unsent for 7 days: given up",
         )
-        for r in stale:
-            log.warning(
-                "gate photo %s of visit %s unsent for 7 days: given up", r.photo_id, r.visit_id
-            )
         async with sessions() as s:
             rows = await s.scalars(
                 select(m.GatePhoto)
@@ -237,7 +241,7 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
 
     @router.get("/site-events")
     async def site_events(
-        limit: Annotated[int, Query(ge=1, le=MAX_EVENTS)] = MAX_EVENTS,
+        limit: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_EVENTS,
     ) -> dict[str, list[dict[str, Any]]]:
         """Unsent gate events as kejadian.terima's items, oldest first."""
         async with sessions() as s:
@@ -266,10 +270,12 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
     @router.post("/site-event-acks")
     async def site_event_acks(body: TandaiKejadian) -> dict[str, int]:
         """Sent, with the cloud's answer (a `tolak:` too, so it blocks nothing). A row rewritten
-        since it was listed (higher revision) stays unsent."""
+        since it was listed (higher revision) stays unsent, as does one answered `tunda`."""
         acked = 0
         async with sessions() as s, s.begin():
             for a in body.acks:
+                if a.result.startswith("tunda"):
+                    continue
                 done = await s.scalar(
                     update(m.SiteEvent)
                     .where(
@@ -295,8 +301,8 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
             ("of a refused event", ep.event_id.in_(refused)),
             ("unsent for 7 days", ep.created_at < func.now() - PHOTO_GIVE_UP),
         ):
-            for r in await _close_photos(sessions, ep, which, ep.photo_id, ep.event_id):
-                log.warning("event photo %s of event %s %s: given up", r.photo_id, r.event_id, why)
+            line = f"event photo %s of event %s {why}: given up"
+            await _close_photos(sessions, ep, which, ep.photo_id, ep.event_id, given_up=line)
         async with sessions() as s:
             rows = await s.scalars(
                 select(ep)
