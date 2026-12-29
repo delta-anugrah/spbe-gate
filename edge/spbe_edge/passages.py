@@ -41,7 +41,7 @@ class Vehicle:
 @dataclass(frozen=True)
 class Around:
     prev_end: datetime | None = None  # when the vehicle before it had gone
-    raises: tuple[Raise, ...] = ()  # since the vehicle before it, and passes not used up earlier
+    raises: tuple[Raise, ...] = ()  # prev_end to the vehicle's end, plus unused passes (10 min)
     emergency: bool = False
     arm_may_be_up: bool = False
     edge_gap: bool = False

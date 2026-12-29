@@ -87,7 +87,7 @@ def start_lanes(svc: Services) -> None:
             svc.sessions,
             svc.bus,
             svc.clock,
-            emergency=lambda: any(io.emergency() for io in svc.lane_io.values()),
+            emergency=lambda lane: bool((io := svc.lane_io.get(lane)) and io.emergency()),
             passed=lambda _passage: None,
         ).run(),
     ]

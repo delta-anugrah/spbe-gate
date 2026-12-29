@@ -185,8 +185,11 @@ def _arm_may_be_up(rows: Iterable[SiteEvent], v: Seen) -> bool:
 
 
 def _gap_near(r: SiteEvent, v: Seen) -> bool:
-    gap = r.code == "SYSTEM" and r.data.get("what") == "EDGE_GAP" and r.until is not None
-    return gap and r.at <= v.end and r.until is not None and r.until >= v.start - NEAR
+    """Something of the vehicle may be missing; a lost event may be its raise, long before it."""
+    if r.code != "SYSTEM" or r.until is None:
+        return False
+    before = {"EDGE_GAP": NEAR, "EVENTS_DROPPED": CARRIED}.get(r.data.get("what", ""))
+    return before is not None and r.at <= v.end and r.until >= v.start - before
 
 
 @dataclass
@@ -268,7 +271,7 @@ class EventRecorder:
         sessions: async_sessionmaker[AsyncSession],
         bus: Bus,
         clock: Clock,
-        emergency: Callable[[], bool],  # Palang Darurat holds the barriers up
+        emergency: Callable[[str], bool],  # Palang Darurat holds the lane's portal up
         passed: Callable[[SiteEvent], None],  # each new PASSAGE, once stored
     ) -> None:
         self.cfg, self.sessions, self.bus, self.clock = cfg, sessions, bus, clock
@@ -302,11 +305,12 @@ class EventRecorder:
     # --- running -------------------------------------------------------------------------------
 
     async def run(self) -> None:
+        started = True  # listen before the switch is known: a loop says its first reading once
         while True:
             try:
-                if await self._switched_on():
+                if started or await self._switched_on():
                     await self._record()
-                self._was_off = True
+                started, self._was_off = False, True
             except Exception as e:  # the database away: the switch is asked again
                 self._failed(e)
             await self.clock.sleep(SWITCH_EVERY.total_seconds())
@@ -346,8 +350,6 @@ class EventRecorder:
         try:
             on = await self._round()
         except Exception as e:  # all of it is still in memory: the next round tries again
-            if _refused(e):
-                self._drop_batch()  # a row the database refuses would hold up all the others
             self._failed(e)
             return True
         self._failing = False
@@ -375,30 +377,39 @@ class EventRecorder:
             case LaneSnapshot():
                 self._state(lane, event, now)
             case BarrierCmd() if event.action != "stop":
-                self._moves.append(_Move(now, lane, "cmd", event.action, event.which))
+                self._move(_Move(now, lane, "cmd", event.action, event.which))
             case BarrierState():
-                self._moves.append(_Move(event.ts, lane, event.state))
+                self._move(_Move(event.ts, lane, event.state))
             case Alert(code="BARRIER_CLOSE_BLOCKED"):
-                self._moves.append(_Move(event.ts, lane, "blocked", note=event.message))
+                self._move(_Move(event.ts, lane, "blocked", note=event.message))
             case Alert(code="IO_UNREACHABLE") if (key := self._key(lane)) is not None:
                 self._loops.setdefault(key, _LoopView()).doubt = True
 
     def _keep(self, row: SiteEvent, epc: str | None = None) -> None:
-        if row.source_id not in self._kept and not self._room(row.at):
-            return
+        if row.source_id not in self._kept:
+            self._make_room()
         self._kept[row.source_id] = row
         if epc is not None:
             self._epcs[row.source_id] = epc
 
-    def _room(self, at: datetime) -> bool:
-        if len(self._kept) + len(self._tags) + len(self._gone) < MAX_KEPT:
-            return True
-        self._lost(at, 1)
-        return False
+    def _make_room(self) -> None:
+        """The oldest goes, counted: the newest are the ones still to be judged."""
+        if self._kept and len(self._kept) + len(self._tags) + len(self._gone) >= MAX_KEPT:
+            self._drop(next(iter(self._kept)))
 
-    def _lost(self, at: datetime, count: int) -> None:
+    def _drop(self, source: str) -> None:
+        self._epcs.pop(source, None)
+        if (row := self._kept.pop(source, None)) is not None:
+            self._lost(row.at)
+
+    def _lost(self, at: datetime, until: datetime | None = None) -> None:
         first, last, n = self._dropped or (at, at, 0)
-        self._dropped = min(first, at), max(last, at), n + count
+        self._dropped = min(first, at), max(last, until or at), n + 1
+
+    def _move(self, move: _Move) -> None:
+        if len(self._moves) == self._moves.maxlen:
+            self._lost(self._moves[0].at)
+        self._moves.append(move)
 
     def _tag(self, lane: str, e: RfidRead) -> None:
         self._reads.append(_Read(e.ts, lane, e.epc, e.strength))
@@ -407,8 +418,7 @@ class EventRecorder:
             self._tag_gone(e.epc, tag)
             tag = None
         if tag is None:
-            if not self._room(e.ts):
-                return
+            self._make_room()
             tag = self._tags[e.epc] = _Tag(f"bus:{e.event_id}", e.ts, e.ts, e.strength, [lane])
         tag.last, tag.strength = max(tag.last, e.ts), max(tag.strength, e.strength)
         if lane not in tag.lanes:
@@ -491,14 +501,14 @@ class EventRecorder:
         there = view.now
         if view.on:
             if there is not None and there.end is not None and e.ts - there.end < FLICKER:
-                there.end, there.turned = None, False
+                there.end = None
                 there.unsure = there.unsure or view.doubt
             else:
                 self._leaves(key, view)
-                view.now = _OnLoop(e.ts, view.doubt, self.emergency())
+                view.now = _OnLoop(e.ts, view.doubt, self.emergency(lane))
         elif there is not None:
             there.end, there.unsure = e.ts, there.unsure or view.doubt
-            there.emergency = there.emergency or self.emergency()
+            there.emergency = there.emergency or self.emergency(lane)
         view.doubt = False
 
     def _leaves(self, key: Loop, view: _LoopView) -> None:
@@ -511,8 +521,7 @@ class EventRecorder:
         lane = lanes[0] if len(lanes) == 1 else None
         data = {"lanes": lanes, "unsure": there.unsure}
         self._keep(_row("LOOP", source, there.start, data, until=there.end, lane=lane))
-        if not self._room(there.start):
-            return
+        self._make_room()
         portal, first = self._portal(key), there.start - NEAR
 
         def near(reads: Iterable[_Read], end: datetime = there.end) -> tuple[_Read, ...]:
@@ -536,32 +545,54 @@ class EventRecorder:
         async with asyncio.timeout(DB_S), self.sessions() as s, s.begin():
             if asked:
                 on = await repo.event_log_on(s)
+                if not on and self._switch_at is None:
+                    return False  # never on: what was heard meanwhile is not kept
             if on:
                 await self._copy(s, now)
             dropped = self._dropped
             batch = list(self._kept.items())[:BATCH]
             whole = len(batch) == len(self._kept)
-            rows = [await self._ready(s, source, row) for source, row in batch]
-            await _store(s, [*rows, *_dropped_row(dropped)])
-            judged: list[SiteEvent] = []
+            await _store(s, _dropped_row(dropped))
+            refused = await self._save(s, batch)
+            judged: list[SiteEvent | None] = []
             last_tag = dict(self._last_tag)
-            if on and whole:
+            if on and whole and not refused:  # a lost row is told first: it may be a raise
                 judged = await self._judge(s, now, last_tag)
             alive = whole and (
                 not on or self._alive_at is None or now - self._alive_at >= ALIVE_EVERY
             )
             if alive:
                 await _alive(s, now)
-        if asked:
+        if asked and on:
             self._switch_at = now
         if alive:
             self._alive_at = now
+        for source in refused:
+            self._drop(source)
         self._stored(batch, dropped)
         self._last_tag = last_tag
         for row in judged:
-            self._gone.popleft()
-            self._tell(row)
-        return on
+            gone = self._gone.popleft()
+            if row is None:
+                self._lost(gone.seen.start, gone.end)
+            else:
+                self._tell(row)
+        return on or not whole or self._dropped is not None  # off: all of it is written first
+
+    async def _save(self, s: AsyncSession, batch: list[tuple[str, SiteEvent]]) -> list[str]:
+        """Store the batch; one by one if the database refuses it. The sources it refused."""
+        if not batch:
+            return []
+        try:
+            async with s.begin_nested():
+                await _store(s, [await self._ready(s, source, row) for source, row in batch])
+            return []
+        except DBAPIError as e:
+            if not _refused(e):
+                raise
+        if len(batch) == 1:
+            return [batch[0][0]]
+        return [source for one in batch for source in await self._save(s, [one])]
 
     def _stored(
         self, batch: list[tuple[str, SiteEvent]], dropped: tuple[datetime, datetime, int] | None
@@ -573,12 +604,6 @@ class EventRecorder:
         if dropped is not None and self._dropped is not None:
             first, last, n = self._dropped
             self._dropped = (first, last, n - dropped[2]) if n > dropped[2] else None
-
-    def _drop_batch(self) -> None:
-        for source, row in list(self._kept.items())[:BATCH]:
-            del self._kept[source]
-            self._epcs.pop(source, None)
-            self._lost(row.at, 1)
 
     def _tell(self, row: SiteEvent) -> None:
         try:
@@ -771,8 +796,9 @@ class EventRecorder:
 
     async def _judge(
         self, s: AsyncSession, now: datetime, last_tag: dict[Loop, tuple[datetime, str]]
-    ) -> list[SiteEvent]:
-        """The vehicles gone for JUDGE_AFTER, oldest first, once all before them is stored."""
+    ) -> list[SiteEvent | None]:
+        """The vehicles gone for JUDGE_AFTER, oldest first, once all before them is stored. None,
+        and nothing after it: the database refused this one, so it is told as lost first."""
         ready: list[_Gone] = []
         for g in self._gone:
             waits = any(p.row.at <= g.end for p in self._presses)
@@ -791,10 +817,16 @@ class EventRecorder:
         )
         found = await s.execute(trucks.where(Attempt.id.in_(attempts)))
         plates = {attempt: plate for attempt, plate in found}
-        out: list[SiteEvent] = []
+        out: list[SiteEvent | None] = []
         for g in ready:
-            row = await self._passage(s, g, rows, plates, last_tag)
-            await _store(s, [row])
+            try:
+                async with s.begin_nested():
+                    row = await self._passage(s, g, rows, plates, last_tag)
+                    await _store(s, [row])
+            except DBAPIError as e:
+                if not _refused(e):
+                    raise
+                return [*out, None]
             rows.append(row)
             out.append(row)
         return out
@@ -826,14 +858,14 @@ class EventRecorder:
             (r for r in reversed(g.plates) if not any(same_plate(r.what, m) for m in old)), None
         )
         seen_by = ["loop", *(["camera"] if read else []), *(["tag"] if epc else [])]
-        by_hand = a.emergency or any(r.kind == "HAND" for r in a.raises)
+        let_in = any(r.confirmed and v.start - NEAR <= r.at <= v.end for r in a.raises)
         v = replace(
             v,
             seen_by=frozenset(seen_by),
             plate=read.what if read else None,
             tag_plate=tag_plate,
             tag_id=epc,
-            turned_back=g.seen.turned and not by_hand,
+            turned_back=g.seen.turned and not let_in,
         )
         verdict = judge(v, a)
         last_tag.pop(g.key, None)
@@ -851,7 +883,7 @@ class EventRecorder:
             "plate": v.plate,
             "plate_by": read.by if read else None,
             "tag_plate": v.tag_plate,
-            "photo_note": "WAITING",
+            "photo_note": None,
         }
         return _row(
             "PASSAGE",
@@ -907,10 +939,9 @@ def _dropped_row(dropped: tuple[datetime, datetime, int] | None) -> list[SiteEve
     return [_row("SYSTEM", f"dropped:{uuid7()}", first, data, until=last)]
 
 
-def _refused(e: Exception) -> bool:
+def _refused(e: DBAPIError) -> bool:
     """The database will not take the data itself (SQLSTATE class 22 or 23), now or later."""
-    state = getattr(e.orig, "sqlstate", None) if isinstance(e, DBAPIError) else None
-    return str(state)[:2] in ("22", "23")
+    return str(getattr(e.orig, "sqlstate", None))[:2] in ("22", "23")
 
 
 def _id_at(ago: timedelta) -> uuid.UUID:
@@ -951,8 +982,8 @@ async def _store(s: AsyncSession, rows: list[SiteEvent]) -> None:
     names = ("id", "code", "at", "until", "lane", "attempt_id", "visit_id", "source_id", "data")
     q = insert(SiteEvent).values([{n: getattr(r, n) for n in names} for r in rows])
     new, old = q.excluded, SiteEvent
-    changed = or_(old.until.is_distinct_from(new.until), old.data.is_distinct_from(new.data))
     content = {n: new[n] for n in ("until", "lane", "visit_id", "data")}
+    changed = or_(*(getattr(old, n).is_distinct_from(value) for n, value in content.items()))
     again = {"revision": old.revision + 1, "sent_at": None, "result": None}
     await s.execute(
         q.on_conflict_do_update(index_elements=["source_id"], set_=content | again, where=changed)

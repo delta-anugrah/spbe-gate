@@ -87,7 +87,7 @@ class Gate:
     def __init__(self, db: Sessions) -> None:
         self.db, self.database = db, Database(db)
         self.clock, self.bus = FakeClock(START), Bus()
-        self.emergency = False
+        self.held: set[str] = set()  # lanes whose portal Palang Darurat holds up
         self.passed: list[m.SiteEvent] = []
         self.on_passed: Callable[[m.SiteEvent], None] = self.passed.append
         self.task: asyncio.Task[None] | None = None
@@ -98,16 +98,20 @@ class Gate:
         async with self.db() as s, s.begin():
             await s.merge(m.GateSetting(key="event_log", enabled=on))
 
-    async def start(self) -> None:
+    async def start(self, first: str | None = None) -> None:
+        """`first`: the loop's first reading, said while the recorder still asks for its switch."""
         self.recorder = EventRecorder(
             CFG,
             cast(Sessions, self.database),
             self.bus,
             self.clock,
-            lambda: self.emergency,
+            lambda lane: lane in self.held,
             lambda row: self.on_passed(row),
         )
         self.task = asyncio.create_task(self.recorder.run())
+        if first is not None:
+            await asyncio.sleep(0)
+            await self.loop(first)
         await self.idle()
 
     async def stop(self) -> None:
@@ -421,8 +425,8 @@ async def test_passage_has_the_contracts_keys_and_the_hook_gets_it(gate: Gate) -
     await gate.wait(11)
 
     row, example = await gate.one("PASSAGE"), EXAMPLES["PASSAGE"]
-    # without a pass no direction; the photo is still to come
-    want = example["data"] | {"direction": None, "photo_note": "WAITING"}
+    # without a pass no direction; no photo yet
+    want = example["data"] | {"direction": None, "photo_note": None}
     assert wire(row) == {k: v for k, v in example.items() if k != "id"} | {
         "revision": 1,
         "lane": None,
@@ -483,7 +487,7 @@ async def test_switch_off_no_rows_no_subscription(db: Sessions) -> None:
     await g.press()
     await g.drive()
     await g.wait(30)
-    assert dict(g.bus._subs) == {} and await g.rows() == []
+    assert sum(map(len, g.bus._subs.values())) == 0 and await g.rows() == []
     async with db() as s:
         assert (
             await s.scalar(select(m.SyncState.value).where(m.SyncState.key == "events_alive"))
@@ -530,7 +534,7 @@ async def test_the_database_away_for_ten_minutes_of_a_rush(gate: Gate) -> None:
     assert await gate.rows("SYSTEM") == []
 
 
-async def test_over_5000_events_the_rest_is_counted(gate: Gate) -> None:
+async def test_over_5000_events_the_oldest_go_and_are_counted(gate: Gate) -> None:
     gate.database.down = True
     for n in range(6000):
         await gate.plate(f"D {n + 1} A")
@@ -539,7 +543,7 @@ async def test_over_5000_events_the_rest_is_counted(gate: Gate) -> None:
     await gate.wait(12)
 
     plates = [r.data["plate"] for r in await gate.rows("PLATE")]
-    assert len(plates) == 5000 and set(plates) == {f"D {n + 1} A" for n in range(5000)}
+    assert len(plates) == 5000 and set(plates) == {f"D {n + 1} A" for n in range(1000, 6000)}
     assert (await gate.one("SYSTEM")).data == {"what": "EVENTS_DROPPED", "count": 1000}
 
 
@@ -582,12 +586,90 @@ async def test_a_photo_that_fails_loses_no_passing(gate: Gate) -> None:
     assert len(await gate.rows("PASSAGE")) == 2
 
 
-async def test_rows_the_database_refuses_do_not_hold_up_the_next(gate: Gate) -> None:
+async def test_a_row_the_database_refuses_is_lost_alone(gate: Gate) -> None:
+    await gate.plate("D 1 A")
     gate.recorder._keep(events._row("X", "bad", START, {"x": "\x00"}))
-    await gate.wait(1)
-    await gate.press()
+    await gate.plate("D 2 A")
     await gate.wait(2)
-    assert {r.code for r in await gate.rows()} == {"BARRIER", "SYSTEM"}
+    assert [r.data["plate"] for r in await gate.rows("PLATE")] == ["D 1 A", "D 2 A"]
+    assert (await gate.one("SYSTEM")).data == {"what": "EVENTS_DROPPED", "count": 1}
+
+
+@pytest.mark.parametrize("why", ["evicted", "refused"])
+async def test_a_truck_whose_pass_was_dropped_is_not_accused(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    await gate.known()
+    data = {"action": "open", "which": "left", "why": "PASS", "result": "ok", "refusal": None}
+    note = "\x00" if why == "refused" else ""
+    gate.database.down = True
+    gate.recorder._keep(events._row("BARRIER", "gate:1", START, data | {"note": note}, lane="IN-1"))
+    if why == "evicted":
+        monkeypatch.setattr(events, "MAX_KEPT", 3)
+        for n in range(3):
+            await gate.plate(f"D {n + 1} A")
+    gate.database.down = False
+    await gate.wait(30)
+    await gate.drive()
+    await gate.wait(12)
+    assert await gate.rows("BARRIER") == []
+    assert await gate.verdicts() == [("UNKNOWN", "UNKNOWN", "EDGE_GAP")]
+
+
+async def test_a_refused_passage_does_not_stop_the_next_vehicle(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = events._store
+
+    async def refuses(s: AsyncSession, rows: list[m.SiteEvent]) -> None:
+        for r in rows:
+            if r.code == "PASSAGE" and r.at == START:
+                r.data = r.data | {"plate": "\x00"}
+        await store(s, rows)
+
+    monkeypatch.setattr(events, "_store", refuses)
+    await gate.known()
+    for _ in range(2):
+        await gate.drive()
+        await gate.wait(8)
+    await gate.plate("D 1 A")
+    await gate.wait(12)
+    assert (await gate.one("PASSAGE")).data["reason"] == "EDGE_GAP"
+    assert len(await gate.rows("LOOP")) == 2 and len(await gate.rows("PLATE")) == 1
+    dropped = await gate.one("SYSTEM")
+    assert (dropped.at, dropped.until) == (START, START + timedelta(seconds=5))
+    assert dropped.data["count"] == 1 and [r.at for r in gate.passed] != [START]
+
+
+async def test_a_move_that_found_no_room_counts_as_lost(gate: Gate) -> None:
+    gate.database.down = True
+    for _ in range(301):
+        await gate.moved("open")
+    gate.database.down = False
+    await gate.wait(2)
+    assert (await gate.one("SYSTEM")).data == {"what": "EVENTS_DROPPED", "count": 1}
+
+
+async def test_a_row_that_got_its_visit_or_lane_is_sent_again(gate: Gate) -> None:
+    for more in ({}, {"lane": "IN-1"}, {"lane": "IN-1", "visit_id": uuid.uuid4()}):
+        async with gate.db() as s, s.begin():
+            await events._store(s, [events._row("X", "one", START, {}, **cast(Any, more))])
+    assert (await gate.one("X")).revision == 3
+
+
+async def test_switched_off_with_much_in_memory_all_of_it_is_written(
+    gate: Gate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(events, "BATCH", 2)
+    gate.database.down = True
+    for n in range(5):
+        await gate.plate(f"D {n + 1} A")
+    await gate.switch(False)
+    await gate.wait(12)
+    gate.database.down = False
+    await gate.wait(4)
+    assert len(await gate.rows("PLATE")) == 5
+    assert sum(map(len, gate.bus._subs.values())) == 0
 
 
 async def test_two_starts_over_the_same_rows_double_nothing(gate: Gate) -> None:
@@ -769,6 +851,30 @@ async def test_an_edge_restarted_under_a_truck_accuses_nobody(gate: Gate) -> Non
     assert await gate.verdicts() == [("UNKNOWN", "UNKNOWN", "EDGE_GAP")]
 
 
+async def test_a_truck_on_the_loop_at_the_start_is_told(db: Sessions) -> None:
+    g = Gate(db)
+    await g.switch(True)
+    await g.start("occupied")
+    await g.wait(3)
+    await g.loop("clear")
+    await g.wait(12)
+    await g.stop()
+    assert (await g.one("LOOP")).data["unsure"] is True
+    assert await g.verdicts() == [("UNKNOWN", "UNKNOWN", "EDGE_GAP")]
+
+
+async def test_an_empty_gate_at_the_start_is_no_vehicle_and_the_next_is_sure(db: Sessions) -> None:
+    g = Gate(db)
+    await g.switch(True)
+    await g.start("clear")
+    await g.wait(20)
+    assert await g.rows() == []
+    await g.drive()
+    await g.wait(12)
+    await g.stop()
+    assert await g.verdicts() == [("NO", "NOT_APP", None)]
+
+
 async def test_an_unreachable_board_makes_the_next_change_unsure_only(gate: Gate) -> None:
     await gate.known()
     await gate.alert("IO_UNREACHABLE")
@@ -813,13 +919,14 @@ async def test_buka_pressed_twice_then_the_truck(gate: Gate) -> None:
     assert await gate.verdicts() == [("NO", "HAND", None)]
 
 
-async def test_palang_darurat(gate: Gate) -> None:
+@pytest.mark.parametrize(("held", "by"), [("OUT-1", "EMERGENCY"), ("IN-9", "NOT_APP")])
+async def test_palang_darurat_of_its_own_portal(gate: Gate, held: str, by: str) -> None:
     await gate.known()
-    gate.emergency = True
+    gate.held = {held}
     await gate.drive()
-    gate.emergency = False
+    gate.held = set()
     await gate.wait(12)
-    assert await gate.verdicts() == [("NO", "EMERGENCY", None)]
+    assert await gate.verdicts() == [("NO", by, None)]
 
 
 async def test_a_refused_lowering_leaves_the_arm_maybe_up(gate: Gate) -> None:
@@ -851,6 +958,44 @@ async def test_a_vehicle_that_backed_out_and_one_let_in_by_hand(gate: Gate) -> N
         ("UNKNOWN", "NOT_APP", "TURNED_BACK"),
         ("NO", "HAND", None),
     ]
+
+
+@pytest.mark.parametrize(
+    ("case", "by"), [("old press", "HAND"), ("unconfirmed", "UNKNOWN"), ("flicker", "NOT_APP")]
+)
+async def test_a_vehicle_that_backed_out_is_never_accused(gate: Gate, case: str, by: str) -> None:
+    await gate.known()
+    if case == "old press":
+        await gate.press()
+        await gate.wait(60)
+    await gate.loop("occupied")
+    await gate.state("HOLD", attempt_id=uuid.uuid4())
+    if case == "unconfirmed":
+        await gate.press(result="FAULT")
+    await gate.wait(3)
+    await gate.loop("clear")
+    await gate.state("IDLE")
+    if case == "flicker":
+        await gate.wait(1)
+        await gate.drive(3)
+    await gate.wait(12)
+    assert await gate.verdicts() == [("UNKNOWN", by, "TURNED_BACK")]
+
+
+async def test_a_flicker_in_hold_and_then_its_pass(gate: Gate) -> None:
+    await gate.known()
+    await gate.loop("occupied")
+    await gate.state("HOLD", attempt_id=uuid.uuid4())
+    await gate.loop("clear")
+    await gate.state("IDLE")
+    await gate.wait(1)
+    await gate.loop("occupied")
+    await gate.pass_(A)
+    await gate.state("PASSING", attempt_id=uuid.uuid4())
+    await gate.wait(3)
+    await gate.loop("clear")
+    await gate.wait(12)
+    assert await gate.verdicts() == [("YES", "PASS", None)]
 
 
 async def test_an_intruder_ahead_of_a_passed_truck_does_not_take_its_pass(gate: Gate) -> None:
@@ -960,13 +1105,9 @@ async def test_a_whole_pass_of_the_real_lane(db: Sessions, monkeypatch: pytest.M
     jobs = scenario._Run.jobs
 
     def with_recorder(run: scenario._Run) -> list[Any]:
-        rec = EventRecorder(run.cfg, db, run.bus, run.clock, lambda: False, lambda _row: None)
-        return [*jobs(run), rec.run()]
+        rec = EventRecorder(run.cfg, db, run.bus, run.clock, lambda _lane: False, lambda _row: None)
+        return [rec.run(), *jobs(run)]  # first, as in api/lanes.py
 
-    async def on(_rec: EventRecorder) -> bool:
-        return True  # at once: it hears the loop's first reading, else the first truck is unsure
-
-    monkeypatch.setattr(EventRecorder, "_switched_on", on)
     monkeypatch.setattr(scenario._Run, "jobs", with_recorder)
     got = await scenario.play(sc, db, BASE)
     assert scenario.differences(sc.expect, got) == {}

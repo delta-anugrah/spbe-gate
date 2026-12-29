@@ -318,8 +318,9 @@ edge mati tidak ada catatan. Tampil di Perangkat, tab Riwayat Putus (`GET /devic
 
 Perekam mendengar bus di samping lajur dan mengisi `site_events` (kode dan isi `data`: kontrak kejadian v1). Ia boleh kehilangan
 kejadian, tetapi tidak pernah menahan lajur, bus atau start: tidak menulis ke bus, tidak menyentuh relay, dan database yang mati
-hanya membuatnya mencoba lagi tiap detik (paling banyak 5000 kejadian di memori, sisanya dihitung di satu `EVENTS_DROPPED`).
-Saklar mati: tidak mendengar, tidak ada baris. Saklar dibaca tiap 10 detik.
+hanya membuatnya mencoba lagi tiap detik (paling banyak 5000 kejadian di memori, yang paling lama dibuang dan dihitung di `EVENTS_DROPPED`).
+Saklar mati: tidak mendengar, tidak ada baris. Saklar dibaca tiap 10 detik. Saat edge mulai ia mendengar dulu, baru membaca saklar,
+karena bacaan pertama loop hanya diumumkan sekali.
 
 - Tiap detik, satu transaksi menyalin yang sudah ditulis gate sendiri (`gate_events`: palang, HOLD, tailgate; `device_heartbeats`)
   dan menyimpan yang didengar (tag, plat, wajah, loop). `source_id` unik, jadi restart tidak menggandakan. Isi yang berubah
@@ -327,7 +328,9 @@ Saklar mati: tidak mendengar, tidak ada baris. Saklar dibaca tiap 10 detik.
 - Tag hanya 4 karakter terakhir EPC; `TAG` ditulis sekali, 30 detik setelah bacaan terakhir. `LOOP` ditulis 3 detik setelah kosong;
   kosong di bawah 3 detik = kendaraan yang sama. Dua lajur dengan satu input loop = satu kendaraan.
 - `PASSAGE`: tiap kendaraan yang meninggalkan loop dinilai `edge/spbe_edge/passages.py`: `YES`, `NO` atau `UNKNOWN` dengan alasannya.
-  Ragu selalu `UNKNOWN`: kendaraan pertama setelah start, saklar baru nyala atau papan relay putus tidak pernah dituduh.
+  Ragu selalu `UNKNOWN`: kendaraan yang sudah di loop saat start, yang pertama setelah saklar nyala atau papan relay putus, dan yang
+  lewat sampai 10 menit setelah ada kejadian terbuang tidak pernah dituduh. Truk yang sudah di loop saat saklar dinyalakan di tengah
+  jalan tidak tercatat: bacaan "kosong"-nya sama dengan bacaan pertama gate kosong.
 - Jam terakhir hidup ada di `sync_state` `events_alive`; jeda mati ditulis `EDGE_GAP` saat mulai lagi. Baris lebih dari 90 hari dihapus.
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
