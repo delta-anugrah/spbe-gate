@@ -493,10 +493,13 @@ class Recorded(TwoLoops):
     def __init__(self, clock: FakeClock) -> None:
         super().__init__(clock)
         self.pulsed: list[int] = []
+        self.lost: tuple[int, ...] = ()  # relays that move, but whose answer never arrives
 
     async def pulse(self, coil: int, ms: int) -> None:
         self.pulsed.append(coil)
         await super().pulse(coil, ms)
+        if coil in self.lost:
+            raise OSError("no answer")
 
 
 OUT_LOOP = LOOP_INPUT + 1
@@ -513,9 +516,12 @@ class Lowered:
     rows: list[tuple[str, dict[str, str | None]]]
 
 
-async def lowered(watch: bool = True, fail_record: bool = False) -> Lowered:
+async def lowered(
+    watch: bool = True, fail_record: bool = False, lost: tuple[int, ...] = ()
+) -> Lowered:
     clock, bus = FakeClock(T0), Bus()
     module = Recorded(clock)
+    module.lost = lost
     rows: list[tuple[str, dict[str, str | None]]] = []
 
     async def record(lane_id: str, payload: dict[str, str | None]) -> None:
@@ -531,7 +537,7 @@ async def lowered(watch: bool = True, fail_record: bool = False) -> Lowered:
     a.sharing, b.sharing = [b], [a]
     closing = asyncio.create_task(a.close())
     await clock.advance(0.5)
-    assert await closing is None
+    assert await closing == ("FAULT" if lost else None)
     module.pulsed.clear()
     return Lowered(a, module, clock, bus, rows)
 
@@ -562,6 +568,20 @@ async def test_a_loop_occupied_while_lowering_raises_the_barriers_at_once(loop: 
             },
         )
     ]
+
+
+@pytest.mark.parametrize("lost", [(2, 4), (2,)])
+async def test_a_lowering_whose_answer_was_lost_still_raises_for_a_truck(
+    lost: tuple[int, ...],
+) -> None:
+    """The pulse may have landed: the barriers can be coming down although close() says FAULT."""
+    g = await lowered(lost=lost)
+    await g.clock.advance(2)
+    assert g.module.pulsed == []  # a clear loop raises nothing
+    g.module.inputs[LOOP_INPUT] = True
+    await g.clock.advance(1)
+    assert g.module.pulsed == [1, 3]
+    assert [row[1]["basis"] for row in g.rows] == ["REVERSE"]
 
 
 async def test_a_reversal_happens_once_per_lowering() -> None:

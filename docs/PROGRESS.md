@@ -29,6 +29,33 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-30 · edge · The barrier rises again for a truck even when the relay's answer was lost (branch fix/barrier-watch-on-lost-answer)
+
+**1. Result**
+
+- A lowering whose answer never came back (`FAULT`) now also starts the watch that raises the barriers when a loop goes occupied within `timeouts.barrier_reverse_s`. Before, the barriers could come down with no watch. Found in the code, not seen happening.
+- Docs: SPEC-EDGE, STATUS, FLOW-GATE, TODO (T-119), `deploy/pc-spbe/README.md`.
+
+**2. Tests**
+
+| Check                            | Result                                         |
+| -------------------------------- | ---------------------------------------------- |
+| `uv run pytest tests/test_io.py` | pass: 47 (the 2 new ones fail on the old code) |
+| `uv run pytest` (edge)           | pass: 1213                                     |
+| pc-spbe-01                       | not tested (T-119)                             |
+
+**3. Needed from you**
+
+- [ ] T-119 on site after the release.
+
+**4. Next**
+
+- Release together with the face registration change.
+
+**Decisions**
+
+- `close` still answers `FAULT` and is still never tried again by itself. A relay that cannot be reached at all cannot raise the barriers either: only the barrier controller's own photocell covers that.
+
 ## 2026-12-30 · edge, web · Failed face scans: why, with a picture, and no head turn (branch feat/face-refusal-log)
 
 **1. Result**
