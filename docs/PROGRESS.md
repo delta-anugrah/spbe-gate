@@ -35,7 +35,7 @@ Newest first. Every entry follows this format:
 
 - The handover API lists the kept pictures of failed scans, gives one as WebP and takes the acks; agen-lokasi 1.8.0 sends them to BPT Auto, which keeps them 30 days.
 - The PC keeps its own copy for 7 days as before, sent or not.
-- The consent sentence and the Developer list say that these photos go to BPT Auto.
+- The app's texts do not mention the sending (Abel, 2026-12-31: internal use); the Developer list no longer says the pictures stay on the PC only.
 - Docs: SPEC-EDGE, SPEC-SYNC-BPT, SPEC-DATA, STATUS, DEVELOPMENT, TODO (T-125), ADR 0002, deploy/pc-spbe, CLAUDE.md.
 
 **2. Tests**
@@ -51,7 +51,7 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] The legal owner of the consent text reads the new sentence.
+- [ ] The DPIA names these photos: the consent text does not.
 
 **4. Next**
 
