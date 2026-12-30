@@ -246,6 +246,8 @@ for (const lane of [
       plate_by_tag: true,
       plate_reading: true,
     });
+    // DOC_CHECK reads the document list, refused where the Dokumen page is off (a new database)
+    await page.route("**/api/v1/documents", (route) => route.fulfill({ json: [] }));
     await signIn(page, (await made.json()) as Account, "/gate");
     await hydrated(page);
 
