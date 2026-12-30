@@ -161,7 +161,11 @@ export class PracticeGate {
     this.begin(id, {});
     const vehicle = vehicleOf(TRUCK);
     this.later(id, READ_MS.rfid, () =>
-      this.set(id, { rfid_epc: TRUCK.tags[0]?.epc ?? null, vehicle }),
+      this.set(id, {
+        rfid_epc: TRUCK.tags[0]?.epc ?? null,
+        vehicle,
+        plate_by_tag: id === "IN-1", // as a site with "Plat dari RFID" on, the default
+      }),
     );
     if (id === "OUT-1" && !this.switches.exit_plate_check) return;
     this.later(id, READ_MS.plate, () => this.set(id, { plate: TRUCK.plate }));

@@ -1384,6 +1384,9 @@ class LaneController:
             and m.plate_text is None
             and not from_tag,
             plate_source="RFID" if from_tag else self._plate_source(),
+            plate_by_tag=self.lane.direction == "IN"
+            and m.rfid_vehicle is not None
+            and (from_tag or m.rules.plate_from_rfid),
             face_rescan=m.can_rescan_face(),
             flags=list(m.flags),
             barrier=self.barrier,

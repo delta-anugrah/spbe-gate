@@ -13,6 +13,7 @@ import {
   holdHint,
   identifying,
   notesMissing,
+  platePass,
   stepOf,
   stepsOf,
   unreadTagPlate,
@@ -217,6 +218,13 @@ describe("cameraOffered", () => {
     expect(cameraOffered(waiting)).toBe(true);
     expect(cameraOffered({ ...waiting, plate: "B 1234 XY" })).toBe(false);
     expect(cameraOffered({ ...waiting, rfid_epc: "E1", vehicle })).toBe(false);
+  });
+
+  it("leaves the plate camera out while the tag gives the plate", () => {
+    const tagged = { ...waiting, rfid_epc: "E1", plate_by_tag: true };
+    expect(platePass(tagged)).toBe(false);
+    expect(cameraOffered(tagged)).toBe(false);
+    expect(platePass({ ...tagged, direction: "OUT", exit_plate_check: true })).toBe(true);
   });
 
   it("never offers it at an exit that checks the tag alone", () => {

@@ -446,9 +446,12 @@ dan tidak diganti bacaan kamera yang datang belakangan. Tag truk arah lain tidak
 lajur memberi `plate` = plat kendaraan tag itu dengan `plate_source` `"RFID"`, `flags` `[]`, `plate_reread` dan
 `plate_reading` false (tidak ada "Baca plat lagi"), dan klip identitasnya `rfid_valid` lalu `plat_valid` (tanpa eja plat). Foto bukti kamera plat
 tetap diambil (plat dari tag dihitung sebagai plat snapshot, `evidence.py`). Tablet menampilkan plat itu biasa, tanpa
-catatan apa pun, dengan foto kamera plat. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
+catatan apa pun, dengan foto kamera plat. `plate_by_tag` (bool, bawaan `false`) di snapshot nyala sejak tag terdaftar
+pertama terbaca di lajur IN, juga saat tag belum memutuskan dan di HOLD(TAG_CHOICE): halaman Gate lalu tidak menulis apa
+pun soal kamera plat (baris "Kamera plat", "Membaca plat, silakan tunggu…", tombol "Lihat kamera"; Abel 2026-12-30).
+Di HOLD(TAG_CHOICE) gambar kamera dan "Baca plat lagi" tetap ada untuk memilih truk. Dibaca saat kendaraan tiba (`_take_switches`), seperti saklar lain.
 Mati: menunggu kamera sampai `identify_s`; bila kamera tidak membaca plat yang dikenal, tag yang menunjuk kendaraan
-dipakai sama seperti saklar nyala (Abel 2026-12-23, `plate_by_tag`): `plate` = plat tag, `plate_source` `"RFID"`, tanpa
+dipakai sama seperti saklar nyala (Abel 2026-12-23, flag internal `LaneIn.plate_by_tag`): `plate` = plat tag, `plate_source` `"RFID"`, tanpa
 flag, klip `rfid_valid` lalu `plat_valid`, foto bukti kamera plat diambil saat itu, bacaan kamera sesudahnya diabaikan.
 Lajur OUT tanpa Cek plat di gate keluar sama: plat tag di snapshot, jadi foto plat keluar ikut diambil. Tablet tidak
 pernah menulis "dari RFID": gate keeper tidak tahu kamera gagal. Flag `ANPR_MISS` tidak ada lagi.
@@ -567,7 +570,7 @@ langsung ikut sebelum kendaraan datang:
 - `plate_from_rfid` hidup (lane IN, 0028, nyala bawaan sejak 0036): tag memutuskan setelah `tag_settle_s`, kamera plat diabaikan (lihat "Plat dari RFID" di §4.1). Mati: menunggu kamera, lalu plat tag dipakai seolah terbaca (2026-12-23).
 - `tablet_register` (milik cloud, "Daftar dari tablet"): ditulis inbox master dari `setelan.daftar_tablet`, tidak bisa diubah di Setelan Gate; hanya web (halaman Daftar Baru dan API-nya, feature `daftar-baru`), edge tidak membacanya.
 
-Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `exit_plate_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati (`exit_plate_check` mati: lajur OUT tanpa baris plat di Identifikasi, "n/1", petunjuk dan status `IDENTIFYING_RFID`).
+Snapshot lajur membawa `doc_check`, `cargo_check`, `exit_check`, `exit_plate_check`, `kir_check`, supaya tablet menyembunyikan langkah yang mati (`exit_plate_check` mati: lajur OUT tanpa baris plat di Identifikasi, "n/1", petunjuk dan status `IDENTIFYING_RFID`; lajur IN sama selama `plate_by_tag` di snapshot).
 Web membaca saklar dari data petugas yang masuk (`apps/web/src/lib/use-switches.ts`): Logbook tanpa kolom Dokumen (`doc_check` mati) dan GR/GI
 (`exit_check` mati), Perusahaan tanpa kolom Dokumen (`doc_check` mati).
 
@@ -634,7 +637,7 @@ detik) dihapus, dan baris yang filenya hilang ditandai terkirim (menyerah) denga
 Kamera plat); `face_rescan` (bool): `POST /lanes/{lane}/retry-face` diterima (kamera wajah kecil di baris kamera dengan
 "Scan ulang Face ID", bukan kamera besar). Keduanya §4.1, bawaan `false`. `plate_reading` (bool, bawaan `false`): Claude
 sedang membaca plat attempt ini (§5, cadangan Claude; topik bus `ANPR_PENDING`), plat belum ada; tablet menampilkan
-"Membaca plat, silakan tunggu…" di bawah Kamera plat (tanpa menyebut Claude: hanya tab Kamera ANPR Developer yang menyebutnya;
+"Membaca plat, silakan tunggu…" di bawah Kamera plat, kecuali selama `plate_by_tag` (tanpa menyebut Claude: hanya tab Kamera ANPR Developer yang menyebutnya;
 nama field dan nilai `plate_source` juga tidak, Abel 2026-12-22). `plate_source` (`local` | `backup` | `RFID` | null, bawaan
 null): siapa yang membaca `plate`: ANPR lokal, `backup` = Claude (`raw_text` bacaan berawalan `claude:`), atau `RFID` (plat
 diambil dari kendaraan pemilik tag, kamera diabaikan, saklar `plate_from_rfid`, 0028 dan 0036); null kalau diketik

@@ -97,7 +97,8 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
   const t = useTranslations("gate");
   const { live, offered, toggle } = useLive(lane);
   const canReread = lane.plate_reread && unreadTagPlate(lane) === null;
-  if (![live, offered, lane.plate_reading, canReread].some(Boolean)) return null;
+  const reading = lane.plate_reading && !lane.plate_by_tag;
+  if (![live, offered, reading, canReread].some(Boolean)) return null;
   return (
     <figure className="plate-preview">
       {/* the stream covers the empty text once a frame comes; alt "" so a dead stream shows no broken-image icon (the figcaption names it) */}
@@ -111,7 +112,7 @@ function PlatePreview({ lane, laneId, run }: { lane: Lane; laneId: string; run: 
         </>
       )}
       {offered && <CameraToggle live={live} onClick={toggle} />}
-      {lane.plate_reading && (
+      {reading && (
         <p className="plate-reading" role="status">
           {t("plateReading")}
         </p>

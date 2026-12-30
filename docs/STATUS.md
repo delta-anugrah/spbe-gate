@@ -63,6 +63,7 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Ringkasan; tiap langkah bisa cari dan pilih yang sudah ada), hanya muncul selama saklar cloud `tablet_register` nyala.
   Saklar lokal `plate_from_rfid` (Setelan Gate, nyala bawaan sejak migrasi 0036, 2026-12-25) membuat tag RFID memutuskan sendiri (sekitar 2,5 detik) di gate masuk: kamera
   plat diabaikan (tanpa tunggu, tanpa `ANPR_MISS`, plat lain dari kamera hanya tampil ke Developer di Perangkat, tab Cek Kamera Plat), tablet menampilkan plat dari tag,
+  tanpa tulisan apa pun soal kamera plat sejak tag pertama terbaca (`plate_by_tag`, 2026-12-30, belum dirilis),
   suara "RFID valid" lalu "Plat valid" tanpa eja (v0.1.33, tag 2026-12-22, draft belum ditandatangani). Saklar mati (2026-12-23): kamera
   ditunggu sampai `identify_s`, lalu kalau tidak terbaca plat dari tag dipakai seolah terbaca: tanpa `ANPR_MISS`, tanpa
   "dari RFID", suara "Plat valid", foto kamera plat tetap diambil.
@@ -104,7 +105,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Preview kecil kamera plat lajur di atas data kendaraan, di kedua halaman (GET /api/v1/lanes/{lane}/plate.mjpg, 480 px, 2 fps, tanpa analisis). Sejak
   2026-12-25 tampil sendiri hanya saat truk tertahan karena identitasnya (`VEHICLE_UNKNOWN`, `RFID_MISSING`, `PLATE_RFID_MISMATCH`, `TAG_CHOICE`);
   selain itu tombol "Lihat kamera" / "Tutup kamera", berlaku untuk lintasan itu saja. Sejak 2026-12-28 tombol itu hanya ada
-  selama plat belum diketahui (dari kamera atau tag), dan tidak ada di gate keluar yang cukup RFID.
+  selama plat belum diketahui (dari kamera atau tag), dan tidak ada di gate keluar yang cukup RFID, juga di gate masuk sejak tag memberi platnya (`plate_by_tag`, 2026-12-30).
 - Menu tidak lagi tertahan jaringan lambat (2026-12-25): menekan menu langsung menutup gambar kamera dan menandai menu yang
   sedang dibuka, dan halaman tidak bertanya lagi ke PC selama jawaban sebelumnya belum datang (paling lama 10 detik).
 - Foto bukti: satu JPEG terkompres dari kamera plat (plat terbaca) dan kamera wajah (wajah cocok) per lintasan, disimpan di PC 90 hari, tampil di halaman Gate (satu baris dengan preview kamera plat) dan Logbook (GET /api/v1/lanes/{lane}/photo/{attempt}/{plate|face}.jpg). Foto wajah perlu DPIA sebelum pilot.
@@ -113,12 +114,13 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Setelah wajah AMT cocok (dan 3 detik), kamera wajah diganti kartu "Face ID AMT cocok" dengan nama dan kode AMT, misal Driver tester [AMT-001].
 - Semua teks layar menyebut awak "AMT" (Abel 2026-12-23): peran DRIVER tampil "AMT", di pilihan peran "AMT (skid tank)" dan "AMT (truk agen)"; kode peran `DRIVER` di data, API dan DB tetap.
   Gambar kamera (`Picture`) menyambung ulang sendiri setelah error dan saat layar tablet kembali aktif.
-- Langkah Identifikasi menulis jumlah bacaan yang masuk, "Identifikasi 1/2" sampai "2/2" (lajur keluar dengan Cek plat di gate keluar mati: "1/1", RFID saja). Begitu SPA/LO diminta,
+- Langkah Identifikasi menulis jumlah bacaan yang masuk, "Identifikasi 1/2" sampai "2/2" (lajur keluar dengan Cek plat di gate keluar mati, dan gate masuk selama plat dari tag: "1/1", RFID saja). Begitu SPA/LO diminta,
   kolom nomornya langsung aktif (kursor di sana); jenis SPA/LO seperempat lebar, nomornya tiga perempat.
 - Wajah cocok: kamera wajah tetap di atas 3 detik dengan centang hijau dan bingkai berdenyut, baru turun lagi.
 - Di bawah langkah, hasil identifikasi per bacaan (Abel 2026-12-16): RFID dan Kamera plat masing-masing centang hijau
   begitu terbaca (EPC atau plat tampil), kuning "Menunggu…" selama identifikasi, merah "Tidak terbaca" bila HOLD atau
-  sudah lewat tanpa bacaan itu. Baris Kamera plat tidak tampil di lajur keluar bila `exit_plate_check` mati.
+  sudah lewat tanpa bacaan itu. Baris Kamera plat tidak tampil di lajur keluar bila `exit_plate_check` mati,
+  dan di lajur masuk selama tag memberi platnya (`plate_by_tag`).
 - Tombol Reset di kepala panel selama lajur tidak kosong: setelah konfirmasi, lintasan selesai seperti loop kosong
   (percobaan ABANDONED, alasan RESET di logbook) dan lajur kosong lagi. Untuk gate yang terpicu tidak sengaja.
 - Tombol Selesai di sebelah Reset (lajur masuk, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
