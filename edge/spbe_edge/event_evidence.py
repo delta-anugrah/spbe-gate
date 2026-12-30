@@ -469,7 +469,7 @@ class EvidenceWorker:
     async def _raised(self, cam: str, piece: Piece, e: Exception) -> None:
         """The file is tried once more, then passed over. A database that is away costs no try."""
         self._stretches = {k: s for k, s in self._stretches.items() if k[0] != cam}
-        self._since, self._done = None, {}  # what was only done in memory is not done
+        self._since, self._done, self._taken = None, {}, {}  # done in memory only is not done
         self._read.discard(piece.path)
         if isinstance(e, ConnectionError | TimeoutError) or (
             isinstance(e, DBAPIError) and _away(e)
@@ -498,6 +498,8 @@ class EvidenceWorker:
             kept = json.loads(value)
             self._since = datetime.fromisoformat(kept["since"])
             self._failed, self._old = kept.get("failed", {}), kept.get("old", {})
+            taken = kept.get("taken", {}).items()
+            self._taken = {cam: {uuid.UUID(i) for i in ids} for cam, ids in taken}
             for cam, spans in kept["done"].items():
                 ends = [[datetime.fromisoformat(t) for t in span] for span in spans]
                 self._done[cam] = [(a, b) for a, b in ends]
@@ -518,6 +520,10 @@ class EvidenceWorker:
             kept["failed"] = self._failed
         if self._old:
             kept["old"] = self._old
+        since = _id_at(ROWS)
+        taken = {cam: sorted(str(i) for i in ids if i >= since) for cam, ids in self._taken.items()}
+        if any(taken.values()):
+            kept["taken"] = taken
         await s.merge(SyncState(key=UNTIL, value=json.dumps(kept)))
 
     def _forget(self, files: dict[str, list[Piece]]) -> None:
@@ -692,6 +698,7 @@ class EvidenceWorker:
             cars = [await self._ask_about(cars[0], merge(rows, s, cars[0].plate))]
         else:  # the row with a car's own plate or tag is that car's
             cars.sort(key=lambda c: not _names(merge(rows, s, c.plate), c.plate))
+        ids: set[uuid.UUID] = set()
         for n, car in enumerate(cars):
             # the way was seen of the vehicle in the sighting's own window
             one = replace(s, direction=None) if len(cars) > 1 and car.window else s
@@ -703,8 +710,10 @@ class EvidenceWorker:
             photo = await self._has_photo(event.id)
             if not photo and car.img is not None:
                 photo = await self._keep(event.id, car.img)
-            if n == len(cars) - 1:
+            ids.add(event.id)
+            if n == len(cars) - 1:  # together: a sighting done again finds its rows again
                 self._mark(cam, stretch.own, s.end)
+                self._taken.setdefault(cam, set()).update(ids)
             try:
                 async with self.sessions() as db, db.begin():
                     said = await self._write(db, event, row is None, one, car, photo, portal)
@@ -718,7 +727,6 @@ class EvidenceWorker:
                 if not _refused(e):
                     raise
                 log.warning("evidence %s: a passing refused by the database", cam)
-            self._taken.setdefault(cam, set()).add(event.id)
             rows = [r for r in rows if r.id != event.id]
 
     async def _look(
@@ -849,11 +857,8 @@ class EvidenceWorker:
         async with self.sessions() as db:
             q = select(SiteEvent).where(SiteEvent.code == "PASSAGE", SiteEvent.id >= since)
             rows = list(await db.scalars(q.where(SiteEvent.at <= s.end + NEAR)))
-        alone = sum(lane in lanes for lane in cams.values()) == 1
         out = []
         for r in rows:
-            if alone and "camera" in (r.data.get("seen_by") or ()) and not _overlap(r, s):
-                continue  # this camera's vehicle before it, also from before a restart
             own = r.source_id.startswith(f"pass:cam:{cam}:")
             here = r.source_id.startswith((*loops, *theirs))
             if here and (_overlap(r, s) or not own) and r.id not in self._taken.get(cam, ()):

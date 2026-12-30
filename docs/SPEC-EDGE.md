@@ -377,7 +377,7 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat, dan
 - Berkas yang membuat galat dicoba sekali lagi, lalu dilewati: nama berkas dan jenis galatnya di log, hitungannya di `evidence_until` `failed`, jadi restart tidak mengulangnya.
   Kendaraan lain di berkas itu yang belum tersimpan ikut hilang. Database yang tidak menjawab tidak dihitung: dicoba lagi terus. Berkas berjam depan (jam PC pernah salah) diabaikan.
 - Jam PC mundur lebih dari 5 detik, juga selagi pekerja mati (rentang yang selesai berujung di depan jam sekarang): rentang selesai dipotong sampai jam sekarang dan pencarian dimulai lagi, dengan satu WARNING. Berkas yang sudah dibaca di jam lama dicatat di `evidence_until`
-  `old` (nama dan waktu ubahnya) dan tidak dibaca lagi: isinya bertumpuk waktu dengan rekaman baru, kendaraannya bisa menempel ke baris truk lain.
+  `old` (nama dan waktu ubahnya) dan tidak dibaca lagi: isinya bertumpuk waktu dengan rekaman baru, kendaraannya bisa menempel ke baris truk lain. Batasnya: rekaman sampai sekitar 30 detik sebelum pekerja menengok lagi sesudah jam mundur tidak dibaca.
 - Log (`journalctl -u spbe-rekam`, tanpa plat): satu baris per kendaraan (kamera, id kejadian, jam, arah, jumlah gambar dan bacaan sama, penilaian sebelum dan sesudah) dan per `NO` yang diubah; sekali per perubahan: jalan
   tidak dikenal (belum pernah, atau lebih dari 30 menit tidak terlihat), terlalu gelap, terlihat lagi, tertinggal lebih dari 30 menit, terkejar.
 - Pencarian memakai key frame saja (`ffmpeg -skip_frame nokey`, sekitar 0,1 detik CPU per menit 1080p di Mac; rekaman UJB 1440p dengan key frame tiap 1,0 detik: 2,6 detik CPU per menit, 4,7 sampai 5,1 detik di mode hemat daya); kalau
@@ -385,7 +385,8 @@ terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat, dan
   berjarak di bawah 3 detik tidak diberi arah.
 - Urutan: berkas 2 jam terakhir dulu, urut waktu. Yang lebih lama hanya kalau tidak ada yang baru: per blok 2 jam, blok terbaru dulu, urut waktu di dalamnya. Tiap
   sambungan baru membaca ulang 10 menit sebelumnya supaya jalan kosongnya dikenal, tanpa mencatat kendaraannya lagi. `sync_state` `evidence_until` menyimpan
-  rentang yang selesai per kamera dan jam baris pertama perekam (rekaman sebelum itu tidak dibaca), satu transaksi dengan baris kendaraannya: restart
+  rentang yang selesai per kamera, id baris yang sudah punya kendaraan dari kamera itu (`taken`, 3 hari terakhir; `seen_by` `camera` saja bukan tandanya, karena baca plat gate juga menulisnya)
+  dan jam baris pertama perekam (rekaman sebelum itu tidak dibaca), satu transaksi dengan baris kendaraannya: restart
   mengulang berkas, tidak menggandakan baris atau foto.
 - Plat: paling banyak 12 gambar ukuran penuh, dipotong ke kendaraannya, yang paling tajam dan besar dulu; dua bacaan sama = selesai. Dari potongan itu dibaca 65% bagian bawahnya, dalam kotak 736 piksel
   tanpa dikecilkan yang saling tumpang seperempat lebar truk, dan semua baris tulisannya, bukan tiga yang tertinggi seperti di gate: tulisan di bak truk lebih besar dari platnya. Yang diterima hanya

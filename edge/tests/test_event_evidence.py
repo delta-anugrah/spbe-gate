@@ -1061,6 +1061,35 @@ async def test_two_plates_in_one_sighting_are_two_rows(
     assert sorted((r.data["plate"], r.id == event) for r in rows) == [(A, False), (B, True)]
 
 
+@pytest.mark.parametrize("restart", [False, True])
+async def test_two_plates_done_again_after_the_first_row_are_two_rows(
+    site: Site, monkeypatch: pytest.MonkeyPatch, restart: bool
+) -> None:
+    async def read(*_: object) -> list[Any]:
+        return plates_in(reads((0, A), (0, A), (1, B), (1, B)))
+
+    real, calls = EvidenceWorker._write, []
+
+    async def fails(self: EvidenceWorker, *args: Any) -> str:
+        calls.append(1)
+        if len(calls) == 2:
+            raise asyncio.CancelledError if restart else RuntimeError
+        return await real(self, *args)
+
+    monkeypatch.setattr(EvidenceWorker, "_look", read)
+    monkeypatch.setattr(EvidenceWorker, "_write", fails)
+    event = await site.loop(COMES, GOES)
+    site.record(a_minute(drive(WAY_IN)))
+    if restart:
+        with pytest.raises(asyncio.CancelledError):
+            await site.work()
+        site.restart()
+    await site.work()
+    rows = await site.rows()
+    assert sorted((r.data["plate"], r.id == event) for r in rows) == [(A, True), (B, False)]
+    assert (await site.state())["taken"][CAM] == sorted(str(r.id) for r in rows)
+
+
 # --- the edge's side: rows wait for the recording, but not for good ----------------------------
 
 
@@ -2080,12 +2109,32 @@ async def test_a_row_the_camera_had_before_a_restart_takes_no_second_vehicle(sit
     await site.work()
     assert (await site.one()).data["seen_by"] == ["loop", "camera"]
     site.restart()
+    await site.work()  # its first step loads what was kept
     s = Sighting(at(GOES + 9), at(GOES + 20), "IN", at(GOES + 4), at(GOES + 9), False)
     portal = site.worker._portal("IN-1")
     assert await site.worker._passings(CAM, {CAM: "IN-1"}, portal, s) == []
     two = {CAM: "IN-1", "ANPR-002": "OUT-1"}  # the other camera may have seen this same truck
+    assert await site.worker._passings(CAM, two, portal, s) == []
     [row] = await site.worker._passings("ANPR-002", two, portal, s)
     assert row.id == event
+
+
+@pytest.mark.parametrize("note", ["WAITING", "OK"])
+@pytest.mark.parametrize("process", ["YES", "NO"])
+async def test_a_row_whose_plate_the_gate_read_is_the_vehicles_too(
+    site: Site, process: str, note: str
+) -> None:
+    """The recorder says "camera" for the gate's own read, and the gate's CCTV photo says OK."""
+    visit = await site.raised(GOES + 4, A) if process == "YES" else None
+    event = await site.loop(
+        GOES + 6, GOES + 12, process=process, opened_by="PASS" if visit else "NOT_APP",
+        seen_by=["loop", "camera"], visit_id=visit, plate=A, plate_by="camera", photo_note=note,
+    )  # fmt: skip
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    row = await site.one()
+    assert (row.id, row.data["process"], row.data["photo_note"]) == (event, process, "OK")
+    assert [p.event_id for p in await site.photos()] == [event]
 
 
 # --- what the log says ---------------------------------------------------------------------------

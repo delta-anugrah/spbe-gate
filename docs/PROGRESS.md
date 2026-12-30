@@ -50,7 +50,7 @@ Newest first. Every entry follows this format:
 
 | Check                                   | Result                                          |
 | --------------------------------------- | ----------------------------------------------- |
-| edge `pytest`                           | pass: 1705; the 7 tests on real clips run apart |
+| edge `pytest`                           | pass: 1711; the 7 tests on real clips run apart |
 | `ruff check`, `mypy`                    | pass                                            |
 | night, rain, the N4500, the real camera | not tested: needs pc-spbe-01                    |
 
