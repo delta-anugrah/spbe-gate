@@ -101,7 +101,7 @@ preview: # preview MJPEG ke tablet (kamera wajah, plat); tiap preview terbuka ~f
 recording: # rekaman kamera ANPR (edge/spbe_edge/recording.py); layanan sendiri spbe-rekam, bukan proses edge
   # hanya kamera aktif yang saklar rekamannya hidup (anpr_cameras.recording, tab Rekaman tablet); dimatikan: ffmpeg berhenti dalam ~35 s, baca plat tetap jalan
   dir: null # installer: /var/lib/spbe-gate/data/rekaman; null = tidak merekam
-  mode: gerakan # gerakan: ffmpeg memotong klip clip_s ke <kamera>/tmp/, stream sub dipantau gerakan (>= 5 % piksel berubah >= 3 s); klip dalam 20 s dari gerakan dibaca platnya (model ANPR gate, tiap frame ke-10, berhenti di 2 bacaan sama) dan disimpan ke <kamera>/ hanya bila ada plat, sisanya dihapus; tanpa model plat semua klip bergerak disimpan (edge/spbe_edge/recording_clips.py). terus: semua file segment_s
+  mode: gerakan # gerakan: ffmpeg memotong klip clip_s ke <kamera>/tmp/, stream sub dipantau gerakan (>= 5 % piksel berubah >= 3 s); klip dalam 20 s dari gerakan dibaca platnya (model ANPR gate, tiap frame ke-10, berhenti di 2 bacaan sama) dan disimpan ke <kamera>/ hanya bila ada plat, sisanya dihapus; tanpa model plat semua klip bergerak disimpan (edge/spbe_edge/recording_clips.py). terus: semua file segment_s; dengan saklar event_log nyala spbe-rekam juga mencari kendaraan dan membaca platnya (3.8)
   clip_s: 30 # panjang satu klip mode gerakan (dipotong di kelipatan jam)
   stream: main # yang direkam: main = channel 101, sub = 102 (sub ~4x lebih hemat); gerakan selalu dipantau di sub (102)
   max_gb: 100 # lewat ini file terlama dihapus
@@ -353,6 +353,62 @@ karena bacaan pertama loop hanya diumumkan sekali.
   perekam lalu dengan perekam mati, nyala, melempar error di tiap kejadian, ditolak database, dan dengan foto CCTV yang macet. Semua pesan
   bus, pulse relay, jawaban tombol dan baris database (selain milik perekam, sesudah penilaian terakhirnya) harus sama, termasuk jam palsunya. Merah berarti
   gate bertingkah lain: perbaiki perekamnya, jangan longgarkan perbandingannya. Beban CPU tidak terlihat di sini (jamnya palsu).
+  `edge/tests/test_evidence_gate_unchanged.py` memutar skenario yang sama dengan pekerja bukti (di bawah) di proses lain: sedang membaca berkas, melempar
+  error, atau memegang kunci barisnya selama semua langkah gate.
+
+Pencari kendaraan di rekaman kamera plat (`edge/spbe_edge/vehicle_finder.py`, 2026-12-29, dipakai pekerja bukti di bawah): satu
+`VehicleFinder` per kamera diberi gambar abu kecil berurutan, berkas demi berkas, tiap 1 s (paling jarang 2 s), dan memberi tiap kendaraan
+di tiang palang, arahnya, dan detik saat platnya terlihat (masuk: sampai 6 s sebelum berhenti atau sampai tiang; keluar: 3 s sesudah
+ekornya lewat). Jalan kosong dikenali dari gambar yang kembali sesudah tertutup kendaraan, jadi truk yang lama parkir tidak dianggap jalan.
+Selama jalan belum dikenal, kamera tergeser, gambar terlalu gelap, atau gambar terputus lebih dari 5 s, ia memberi rentang buta (`Blind`), bukan "tidak ada kendaraan";
+orang di dekat kamera dan sorot lampu juga hanya jadi `Blind`. Arah yang tidak terlihat jelas ditulis `None`, dan `more` berarti mungkin
+lebih dari satu kendaraan: platnya dicari di kedua ujung (`also`). Batas: dua truk berjarak di bawah 1 s (2 s kalau gambarnya tiap 2 s)
+bisa terbaca satu tanpa tanda; kamera yang bergetar 1,5 piksel dari 320 atau lebih memberi arah salah. Syarat angkanya: tiang di tepi kiri gambar, siang, kering, 30 klip 2026-12-28 berisi sembilan kendaraan;
+malam sungguhan, lampu sungguhan, dan hujan belum diukur.
+
+Pekerja bukti (`edge/spbe_edge/event_evidence.py`, 2026-12-29) melengkapi tiap `PASSAGE` dengan plat, arah dan satu foto dari rekaman
+kamera plat, sesudah kejadiannya. Ia berjalan di proses `spbe-rekam`, di samping perekam video, hanya kalau recording.mode `terus`, recording.dir
+terisi dan saklar `event_log` nyala; selain itu tidak ada model yang dimuat, dan saklar mati membebaskannya lagi. Saklar nyala dengan mode lain (bawaannya `gerakan`): satu baris WARNING di log `spbe-rekam`, saat mulai dan tiap saklar dinyalakan. Hanya kamera dengan saklar rekaman hidup yang dilihat. Galatnya dicatat dan dicoba lagi sesudah 60 detik, rekaman tidak ikut berhenti.
+
+- Berkas dibaca sesudah selesai ditulis dan sesudah `events_alive` lewat 60 detik dari ujungnya: `PASSAGE` dari loop pasti sudah ada. Edge mati
+  atau saklar mati = menunggu. Kendaraan yang masih di atas loop atau belum dinilai: perekam menulis sejak kapan, per loop, di `sync_state` `events_open`
+  (ditulis bersama `events_alive`, dihapus begitu semuanya dinilai; rilis perekam yang lama tidak menulisnya, pekerja lalu jalan seperti biasa), dan berkas kamera portal itu dari 20 detik sebelumnya menunggu,
+  paling lama 10 menit sesudah berkasnya selesai. Sesudah itu kamera menulis barisnya sendiri; perekam tidak menganggap baris kamera yang waktunya sama sebagai kendaraan sebelumnya.
+- Berkas yang membuat galat dicoba sekali lagi, lalu dilewati: nama berkas dan jenis galatnya di log, hitungannya di `evidence_until` `failed`, jadi restart tidak mengulangnya.
+  Kendaraan lain di berkas itu yang belum tersimpan ikut hilang. Database yang tidak menjawab tidak dihitung: dicoba lagi terus. Berkas berjam depan (jam PC pernah salah) diabaikan.
+- Jam PC mundur lebih dari 5 detik, juga selagi pekerja mati (rentang yang selesai berujung di depan jam sekarang): rentang selesai dipotong sampai jam sekarang dan pencarian dimulai lagi, dengan satu WARNING. Berkas yang sudah dibaca di jam lama dicatat di `evidence_until`
+  `old` (nama dan waktu ubahnya) dan tidak dibaca lagi: isinya bertumpuk waktu dengan rekaman baru, kendaraannya bisa menempel ke baris truk lain. Batasnya: rekaman sampai sekitar 30 detik sebelum pekerja menengok lagi sesudah jam mundur tidak dibaca.
+- Log (`journalctl -u spbe-rekam`, tanpa plat): satu baris per kendaraan (kamera, id kejadian, jam, arah, jumlah gambar dan bacaan sama, penilaian sebelum dan sesudah) dan per `NO` yang diubah; sekali per perubahan: jalan
+  tidak dikenal (belum pernah, atau lebih dari 30 menit tidak terlihat), terlalu gelap, terlihat lagi, tertinggal lebih dari 30 menit, terkejar.
+- Pencarian memakai key frame saja (`ffmpeg -skip_frame nokey`, sekitar 0,1 detik CPU per menit 1080p di Mac; rekaman UJB 1440p dengan key frame tiap 1,0 detik: 2,6 detik CPU per menit, 4,7 sampai 5,1 detik di mode hemat daya); kalau
+  jaraknya lebih dari 2 detik seluruh gambar dibuka. Caranya dicatat sekali per kamera. Key frame berjarak lebih dari 1,5 detik: dua truk
+  berjarak di bawah 3 detik tidak diberi arah.
+- Urutan: berkas 2 jam terakhir dulu, urut waktu. Yang lebih lama hanya kalau tidak ada yang baru: per blok 2 jam, blok terbaru dulu, urut waktu di dalamnya. Tiap
+  sambungan baru membaca ulang 10 menit sebelumnya supaya jalan kosongnya dikenal, tanpa mencatat kendaraannya lagi. `sync_state` `evidence_until` menyimpan
+  rentang yang selesai per kamera, id baris yang sudah punya kendaraan dari kamera itu (`taken`, 3 hari terakhir; `seen_by` `camera` saja bukan tandanya, karena baca plat gate juga menulisnya)
+  dan jam baris pertama perekam (rekaman sebelum itu tidak dibaca), satu transaksi dengan baris kendaraannya: restart
+  mengulang berkas, tidak menggandakan baris atau foto.
+- Plat: paling banyak 12 gambar ukuran penuh, dipotong ke kendaraannya, yang paling tajam dan besar dulu; dua bacaan sama = selesai. Dari potongan itu dibaca 65% bagian bawahnya, dalam kotak 736 piksel
+  tanpa dikecilkan yang saling tumpang seperempat lebar truk, dan semua baris tulisannya, bukan tiga yang tertinggi seperti di gate: tulisan di bak truk lebih besar dari platnya. Yang diterima hanya
+  plat dengan minimal 3 angka dan huruf belakang (alamat di bak terbaca seperti plat pendek); plat asli yang lebih pendek tinggal untuk Claude atau orang. Selagi ada lintasan
+  terbuka tidak ada gambar yang dibaca atau dibuka (paling lama 5 menit per lintasan): kerjanya dipotong per 0,05 detik (`SLICE_S`), `ffmpeg` dihentikan sementara
+  (SIGSTOP), dan model hanya memakai satu thread. Yang masih bisa jalan di awal lintasan: satu langkah model, atau satu percobaan WebP foto. Hanya kalau `anpr: claude: enabled` menyala dan kuncinya ada: Claude ditanya sekali per kendaraan, dengan potongan seluruh kendaraan kalau plat tidak terbaca (pengemudi bisa terlihat), atau potongan platnya saja kalau beda dari plat tag; paling
+  banyak 100 kali sehari (`sync_state` `evidence_claude`, hari menurut site.timezone). Plat yang sudah terbaca dua kali hanya kalah dari jawaban Claude yang sama dengan plat tag (atau salah baca darinya). Dua plat dalam satu penampakan = dua kendaraan.
+- Baris yang dicocokkan: `PASSAGE` portal itu di waktu yang sama atau paling jauh 20 detik; plat lain tidak digabung, kecuali di waktu yang sama dan hanya terbaca sekali. Baris dikunci (`for update`), dibaca lagi, dinilai lagi
+  dari baris yang tersimpan, `revision` naik. Penilaian ulang boleh mengisi arah dan plat, `visit_id` hanya di baris `YES`, mengubah `NO` jadi `UNKNOWN`, dan `YES` jadi `UNKNOWN` `PLATE_DIFFERS`;
+  tidak pernah membuat `NO` atau `YES` (kalau ada lintasan yang belum diketahui perekam waktu menilai: `UNKNOWN` `EDGE_GAP`). Plat yang terpotong atau beda satu karakter dari plat barisnya, plat tag, atau plat lintasannya = salah baca:
+  penilaian tetap, plat itu tidak disimpan. Plat yang jelas lain mengubah `YES` hanya kalau terbaca dua kali; lintasannya tetap milik baris itu, tidak pindah ke truk berikutnya.
+  Loop yang tidak bisa dipercaya (`LOOP` `unsure`): waktu barisnya diganti waktu dari kamera. Tanpa baris: `PASSAGE` baru, `seen_by` `["camera"]`, `UNKNOWN` `CAMERA_ONLY`.
+  `YES` hanya dengan `visit_id`: platnya (juga yang salah baca, dinilai memakai plat lintasannya) menunjuk truk satu lintasan, boleh juga di revisi belakangan. Semua bacaan harus cocok dengan plat lintasan itu. Tanpa plat, truk lintasannya tidak dikenal, platnya mirip dua lintasan, atau kendaraan sesudahnya sudah `YES` tanpa diketahui lintasan yang mana (10 menit): tetap `UNKNOWN` `CAMERA_ONLY`, `allowed` false, dan lintasannya bebas untuk truk berikutnya, jadi satu lintasan tidak pernah memberi dua `YES`.
+- Foto: WebP, sisi paling panjang 1920 piksel, paling besar 200 KB, `kind` `plate`, tersimpan sebelum revisi barisnya. Satu per kejadian. Tanpa plat terbaca, gambarnya diambil selagi kendaraannya terlihat (dari detik bacanya, kalau tidak ada dari 6 detik pertamanya); tidak ada = tanpa foto.
+- `photo_note`: perekam menulis `WAITING` kalau rekaman penuh diharapkan, selain itu null. Pekerja menutupnya: `OK`, `NO_PLATE` (fotonya bisa tetap ada; tidak kalau gate sendiri sudah membaca platnya, tanpa foto jadi null),
+  atau `NO_RECORDING` sesudah satu jam tanpa berkas. `OK` dari foto CCTV tidak ditimpa. Pekerja yang mati: perekam menutup yang lebih dari sehari
+  (dicek sekali sehari) jadi `NO_RECORDING`.
+- Loop tanpa kendaraan di rekaman yang utuh: `NO` jadi `UNKNOWN` `TURNED_BACK`, hanya kalau rekaman dari 20 detik sebelum sampai 20 detik sesudahnya sudah dilihat dan masih diingat (2 jam terakhir yang dibaca), tidak ada kendaraan atau rentang buta di situ, portalnya punya satu kamera, dan `seen_by` barisnya tanpa `camera`.
+  Yang sudah lewat dari ingatan atau belum pernah dilihat tetap `NO`.
+- Rekaman bolong lebih dari 60 detik, atau berhenti satu jam: `SYSTEM` `RECORDING_MISSING`, sekali per bolong, `until` diisi saat rekaman kembali.
+- Batas: truk yang masih di atas loop lebih dari 10 menit sesudah hilang dari kamera jadi dua baris; kendaraan yang lebih dari 10 menit di atas loop dan waktunya bertumpuk dengan truk lain yang hanya terlihat kamera bisa diberi lintasan truk itu; dua truk yang platnya beda satu karakter: yang pertama bisa memakai lintasan truk kedua tanpa ketahuan, dan truk kedua, yang benar, lalu bisa terbaca `NO`; kamera yang belum pernah merekam satu berkas pun tidak dapat
+  `RECORDING_MISSING`; dua kendaraan yang platnya beda satu karakter dalam satu penampakan dibaca sebagai salah baca.
 
 ## 4. Orchestrator (`edge/spbe_edge/orchestrator/`)
 

@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from test_api_lanes import SCRIPT, STAFF
 from test_foto_gate import URL, WEBP
 
-from spbe_edge import event_photos, events, foto_gate
+from spbe_edge import event_evidence, event_photos, events, foto_gate
 from spbe_edge.api import barrier
 from spbe_edge.api import lanes as lanes_api
 from spbe_edge.api.deps import Services
@@ -74,7 +74,10 @@ DEVICES = {t.name for t in (RFID, LOOP, ANPR, ANPR_PENDING, FACE, BARRIER_STATE)
 TAIL_S = 6  # after the last step: the recorder judges a vehicle that long after it left
 JUDGE_AFTER = timedelta(seconds=1)  # not 10: every scenario is played six times
 OURS = {"site_events", "event_photos"}  # the recorder's tables, and below its rows in others'
-OURS_IN = {"sync_state": events.ALIVE, "gate_settings": m.EVENT_LOG}
+OURS_IN = {
+    "sync_state": {events.ALIVE, events.STILL, event_evidence.UNTIL, event_evidence.ASKED},
+    "gate_settings": {m.EVENT_LOG},
+}
 Mode = Literal["none", "off", "on", "raises", "refused", "hangs"]
 MODES: tuple[Mode, ...] = ("off", "on", "raises", "refused", "hangs")
 
@@ -312,7 +315,7 @@ async def _tables(db: Sessions) -> dict[str, list[Any]]:
     async with db() as s:
         for table in sorted(set(Base.metadata.tables) - OURS):
             rows = [r for r in await s.scalars(text(f'SELECT to_jsonb(t) FROM "{table}" t'))]
-            rows = [r for r in rows if table not in OURS_IN or r["key"] != OURS_IN[table]]
+            rows = [r for r in rows if table not in OURS_IN or r["key"] not in OURS_IN[table]]
 
             def order(row: dict[str, Any]) -> tuple[Any, ...]:
                 content = UNIQUE.sub("", json.dumps(_plain(row), sort_keys=True))

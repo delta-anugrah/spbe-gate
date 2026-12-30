@@ -521,6 +521,16 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
   (`--perbarui-pasang`) writes the same two `SPBE_CCTV__*` lines, so an updated PC takes photos too. With
   agen-lokasi away, at most 5000 photos or 500 MB wait on disk (a newer one is dropped with a log line), and one
   unsent for 7 days is given up.
+- **Plate photo of every passing** (`edge/spbe_edge/event_evidence.py`): made by `spbe-rekam` from the finished recording files, only
+  in `SPBE_RECORDING__MODE=terus` with "Catat semua kejadian gate" on, into the same folder as the next item. It loads the plate models
+  into `spbe-rekam` then (several hundred MB more; `OOMScoreAdjust=500`: short of memory, this service goes before the edge and Postgres), and logs `evidence stopped: ...` when it fails, or `evidence <file>: ..., given up` for a file passed over after two tries; the recording goes on.
+  - The switch alone is not enough: `recording.mode` is `gerakan` by default and the installer does not change it; `spbe-rekam` then logs one WARNING naming the setting. Add
+    `SPBE_RECORDING__MODE=terus` to `/etc/spbe-gate/edge.env` and run `sudo systemctl restart spbe-rekam`. Check first that the disk lasts: `terus` writes 44 GB a day for a camera at
+    4 Mbit/s and 68 GB at the 6.3 Mbit/s of the 2026-12-28 recordings, so 100 GB hold about 1.5 to 2 days of one camera, half of that with two.
+  - Only cameras whose Rekaman switch is on (tablet, tab Rekaman) are looked through. `spbe-gate rekaman berhenti` stops the evidence too: passings that waited for it then stay without a photo and say
+    `NO_RECORDING` only after a day.
+  - After a restart `journalctl -u spbe-rekam` shows `evidence <camera>: key frames 1.0 s apart` with the first file, then one line per vehicle (event id, way, verdict; no plate), and one line when a
+    camera is blind (dark, or the empty road not known), sees again, or the work is more than 30 minutes behind.
 - **Photo of a vehicle without a pass** (`edge/spbe_edge/event_photos.py`): in `/var/lib/spbe-gate/data/foto-kejadian`,
   the folder beside `SPBE_CCTV__FOTO_DIR`, with no variable of its own (an older release refuses an unknown one, so a
   rollback could not start). Only while Setelan Gate's "Catat semua kejadian gate" is on; same camera, format and limits
@@ -575,6 +585,10 @@ Anthropic API, and compare Claude's plate with the local one: the tag's plate wi
    a compared read writes `lane IN-1: local read <plate>, claude <plate | the same | no answer>`;
    a refused call reads `claude plate read failed: HTTP <code>`, 401 wrong key, 429 limit), plus `claude plate read: ...` (the edge logs INFO since v0.1.22; before,
    only warnings reached the journal).
+
+`spbe-rekam` asks Claude too, with the same setting and key, for the plate photos above (only in `recording.mode: terus` with "Catat semua kejadian gate" on): once per vehicle whose plate it could not read, with
+the cut-out of the whole vehicle (the driver may be in it), or whose plate differs from its tag's, with a close-up of the plate; at most 100 a day. After changing the key or the config also run
+`sudo systemctl restart spbe-rekam`; its lines are `claude plate read failed: ...` and `claude plate read: ...` in `journalctl -u spbe-rekam`.
 
 Limits: it needs internet (offline the tag's plate stands in as if read, no flag); unless it checks a local read (a plate close-up), the whole frame goes to
 Anthropic, and a driver's face may be in it through the windshield (open PDP question, `docs/OPEN_QUESTIONS.md`); a

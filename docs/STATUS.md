@@ -525,7 +525,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   sudah terpasang" (`live_gate`, menampilkan menu Gate (alat asli) dan menutup Gate demo untuk selain Developer), "Plat dari RFID" (`plate_from_rfid`, migrasi 0028, nyala sejak 0036;
   mati: kamera ditunggu sampai `identify_s`, lalu plat tag dipakai seolah terbaca, tanpa tanda; nyala: tag
   memutuskan setelah sekitar 2,5 detik, kamera plat diabaikan, tablet menampilkan plat tag biasa), "Catat semua kejadian gate" (`event_log`,
-  migrasi 0039; perekam `edge/spbe_edge/events.py` mengisi `site_events`, `edge/spbe_edge/event_photos.py` foto CCTV-nya; pengirimnya agen-lokasi), mati
+  migrasi 0039; perekam `edge/spbe_edge/events.py` mengisi `site_events`, `edge/spbe_edge/event_photos.py` foto CCTV-nya, `edge/spbe_edge/event_evidence.py` plat dan fotonya dari rekaman mode `terus`, berhenti selama ada lintasan terbuka (beban diukur 2026-12-30, belum di PC lokasi); pengirimnya agen-lokasi), mati
   bawaan kecuali tukar tag (nyala, migrasi 0009) dan Plat dari RFID (nyala, migrasi 0036); plus satu saklar cloud "Daftar dari tablet" (`tablet_register`, diatur
   di cloud, tampil hanya-baca); API
   GET/PUT /api/v1/gate-settings; perubahan masuk `audit_akses` (`GATE_SETTINGS`) dan berlaku untuk kendaraan berikutnya

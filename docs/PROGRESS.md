@@ -29,6 +29,40 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-30 · edge · The evidence worker beside the gate: load, the unchanged gate, plates (branch feat/event-evidence)
+
+**1. Result**
+
+- The worker of 2026-12-29 (plate and photo of each passing from the recording) no longer slows a pass's plate reads: it looks at the gate every 0.05 s and starts nothing new once a pass is open, `ffmpeg` stands still, and its models use one thread. What it has begun still runs on: one model step (130 to 260 ms) or one try at a photo's WebP (a whole WebP took 0.7 to 2 s). Before, the first read of a pass took 72 % longer.
+- 2 CPU container, worker always busy between passes, the site's own recordings (2560x1440, key frame each second), Mac in low power mode: a pass's reads 126.3 to 127.2 ms median (+0.7 %), 132.5 to 136.3 ms mean (+2.9 %). The first read alone: +8.0 % median, +12.3 % mean, so its mean is still over the 10 % limit.
+- A rush of 11 trucks in 17 minutes of footage, on the same 2 CPUs: ten rows were written 19 minutes after the first file began. The eleventh truck was still in view when the footage ended. The N4500 is slower and not measured.
+- 25 full-size recordings of 2026-12-28 (daylight): nine of nine passings with the right way and a photo of the truck, 8 of 9 plates exact, the ninth W read as H.
+- A camera without a recording yet no longer stops the worker, and a camera passing without a plate that names the pass is `UNKNOWN`, not `YES`.
+- One pass gives at most one `YES`, also when the camera misreads its plate, when two cameras read different plates, and when later vehicles were judged first.
+- A "without process" verdict stands: the worker used to forget after two hours that it had seen the vehicle, and changed the row to "turned back". It now says "nobody came" only of footage it has looked at and still remembers.
+- A PC clock that is set back no longer hides the vehicles that come after it.
+- The worker no longer hangs for good when a scan is broken off in the middle of ffmpeg's output (the database goes away, or the service stops).
+- `journalctl -u spbe-rekam` tells of each vehicle (no plate), of a blind camera, of work more than 30 minutes behind, and of the switch being on in a recording mode that has no worker.
+- A photo without a plate is taken while the vehicle was there. Two trucks whose recording ended (12:50, 15:03) had a photo of the road before they came, one with two people in it.
+- The gate does the same with the worker working, failing, or holding its row locks: `edge/tests/test_evidence_gate_unchanged.py`, 29 scenarios, the worker in the way before every step.
+- Docs: SPEC-EDGE 3.8, STATUS, DEVELOPMENT, TODO T-120 and T-121.
+
+**2. Tests**
+
+| Check                                   | Result                                          |
+| --------------------------------------- | ----------------------------------------------- |
+| edge `pytest`                           | pass: 1717; the 7 tests on real clips run apart |
+| `ruff check`, `mypy`                    | pass                                            |
+| night, rain, the N4500, the real camera | not tested: needs pc-spbe-01                    |
+
+**3. Needed from you**
+
+- [ ] T-120 on pc-spbe-01 before the switch goes on.
+
+**4. Next**
+
+- T-121, one day against one night.
+
 ## 2026-12-30 · edge · The barrier rises again for a truck even when the relay's answer was lost (branch fix/barrier-watch-on-lost-answer)
 
 **1. Result**
@@ -95,6 +129,7 @@ Newest first. Every entry follows this format:
 - New switch "Catat semua kejadian gate" (`event_log`, off by default): tags, plates, faces, the loop, the barrier, HOLDs and device outages are recorded beside the lanes and handed to agen-lokasi.
 - Every vehicle that leaves the loop is judged: through the process, not, or unsure with the reason. A doubt is never an accusation.
 - A vehicle no pass knows gets one CCTV photo, in `foto-kejadian` beside the visit photos. No new setting, so a rollback still starts.
+- The plate and a photo of each passing come from the plate camera's recording afterwards (`edge/spbe_edge/event_evidence.py`, in `spbe-rekam`, mode `terus`), and a vehicle the loop missed gets a row. The camera never turns "tanpa proses" into "lewat proses", and a misread of the known plate changes nothing. On 42 minutes of full-size footage (2026-12-22, daylight, 4 passings) all four were found with their way and a plate, three exact and one H for W; night, rain and the site PC are not checked.
 - The gate does the same with it as without it: `edge/tests/test_events_gate_unchanged.py` plays every scenario both ways.
 - Docs: SPEC-EDGE 3.8 and 8, SPEC-DATA, SPEC-SYNC-BPT, ARCHITECTURE, FLOW-GATE, STATUS, DEVELOPMENT, both READMEs.
 
@@ -102,7 +137,7 @@ Newest first. Every entry follows this format:
 
 | Check                               | Result                                                   |
 | ----------------------------------- | -------------------------------------------------------- |
-| edge `pytest`, six shards           | pass: 1435, 1 skipped (the plate evidence, not built)    |
+| edge `pytest`, six shards           | pass: 1435, 1 skipped (the plate evidence, built later)  |
 | `ruff check`, `mypy`                | pass                                                     |
 | gate, agent and a local bpt cloud   | pass: 61 events on both sides, a 136 s network cut in it |
 | the real CCTV, relay and tag reader | not tested: needs pc-spbe-01                             |
@@ -113,7 +148,7 @@ Newest first. Every entry follows this format:
 
 **4. Next**
 
-- The plate photo of a passing from the recording (stage 3).
+- The load of the recording's evidence (2026-12-30).
 
 ## 2026-12-29 · edge, web · Connection notice, raise retry, in or out (branch feat/connection-notice)
 

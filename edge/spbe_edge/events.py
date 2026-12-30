@@ -7,6 +7,7 @@ it and judges the vehicles that have gone (passages.py). It may lose an event; i
 lane, the bus or the start. Every row is made from one source (`source_id`), so nothing doubles."""
 
 import asyncio
+import json
 import logging
 import time
 import uuid
@@ -19,7 +20,7 @@ from itertools import islice
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import Delete, delete, func, or_, select
+from sqlalchemy import Delete, Update, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -75,6 +76,7 @@ MOVES = {"PERANGKAT": "HAND", "EMERGENCY": "EMERGENCY"}  # who pressed -> why
 REFUSALS = {"LOOP_OCCUPIED", "LOOP_UNREADABLE", "PORTAL_BUSY"}
 LET_IN = ("IDLE", "OPENING", "PASSING")  # a lane with no pass, or one at its barrier step
 ALIVE = "events_alive"  # sync_state: until when everything is recorded
+STILL = "events_open"  # sync_state: per loop, since when a vehicle has no row yet; none: no key
 # a vehicle the camera alone saw is no accusation yet (design section 7 item 7)
 CAMERA_TRUSTED = False
 
@@ -90,7 +92,8 @@ JUDGED = 100  # vehicles a round
 JUDGE_ROWS = 2000  # the rows it looks at, the newest
 LOOKBACK = timedelta(minutes=10)  # a row can be committed after one with a later id
 KEEP = timedelta(days=90)
-PRUNE_EVERY = timedelta(days=1)  # with the switch off
+PRUNE_EVERY = timedelta(days=1)
+UNREAD = timedelta(days=1)  # a passing nobody looked up in the recording by then
 TAG_GONE = timedelta(seconds=30)
 FLICKER = timedelta(seconds=3)  # a loop clear for less is still the same vehicle
 NEAR = timedelta(seconds=20)  # a tag or plate read this long before the loop is the vehicle's
@@ -121,7 +124,9 @@ def around(
     the PASSAGE rows before it. `plates`: an attempt's truck; `marks`: more of the vehicle before.
 
     One vehicle uses up one pass. A PASS its vehicle did not use (another visit's, a vehicle whose
-    plate differs, one that turned back) goes on to the next one, at most CARRIED old."""
+    plate differs, one that turned back) goes on to the next one, at most CARRIED old. A row with a
+    visit has that visit's pass, whatever plate was read. A vehicle only the camera saw at the same
+    time as the loop is this one, not the one before."""
     rows = sorted(rows, key=lambda r: r.at)
     raises = [_raise(r, plates or {}) for r in rows if r.code == "BARRIER" and _raises(r)]
     since: datetime | None = None
@@ -132,13 +137,18 @@ def around(
         if p.code != "PASSAGE" or p.at >= v.start:
             continue
         prev = _seen(p)
+        if "loop" in v.seen_by and prev.end >= v.start and p.source_id.startswith("pass:cam:"):
+            continue
         names = {m for m in (prev.plate, prev.tag_plate) if m}
         prev_end = prev.end
-        if prev.seen_by == {"camera"} and not prev.plate and not CAMERA_TRUSTED:
+        unsure = prev.seen_by == {"camera"} and not CAMERA_TRUSTED
+        if unsure and not prev.plate and p.visit_id is None:
             continue  # maybe no vehicle at all: the truck behind it keeps its pass
         left = [r for r in left if p.at - r.at <= CARRIED]
         there = left + [r for r in raises if (since is None or r.at > since) and r.at <= prev.end]
-        used = used_up(prev, there) if p.data.get("process") == "YES" else []
+        used = [r for r in there if p.visit_id is not None and r.visit_id == p.visit_id]
+        if not used and p.data.get("process") == "YES":
+            used = used_up(prev, there)
         names |= {r.plate for r in used if r.plate}
         left = [r for r in there if r.kind == "PASS" and r not in used]
         since = prev.end
@@ -291,6 +301,7 @@ class EventRecorder:
     ) -> None:
         self.cfg, self.sessions, self.bus, self.clock = cfg, sessions, bus, clock
         self.emergency, self.came, self.passed = emergency, came, passed
+        self._recorded = bool(cfg.recording.dir) and cfg.recording.mode == "terus"
         self._was_off = False
         self._pruned: datetime | None = None
         self._fresh()
@@ -320,6 +331,7 @@ class EventRecorder:
         self._at: datetime | None = None  # the last round
         self._was_at: datetime | None = None  # what the clock said before it was set
         self._alive_at: datetime | None = None
+        self._told_still: dict[str, str] | None = None  # None: what an earlier run said may stand
         self._switch_at: datetime | None = None
         self._on = False  # what the switch last said
         self._failing = False
@@ -348,6 +360,7 @@ class EventRecorder:
         if self._pruned is None or abs(now - self._pruned) >= PRUNE_EVERY:
             async with asyncio.timeout(DB_S), self.sessions() as s, s.begin():
                 await s.execute(_too_old())
+                await s.execute(_unread())
             self._pruned = now
 
     async def _record(self) -> None:
@@ -623,10 +636,22 @@ class EventRecorder:
             )
             if alive:
                 await _alive(s, now)
+            still = self._still(len(judged)) if on else {}
+            # said whenever ALIVE moves on, taken back at once
+            tells = still != self._told_still and (alive or not still)
+            if tells:
+                await _open(s, still)
+            pruned = self._pruned is None or abs(now - self._pruned) >= PRUNE_EVERY
+            if pruned:
+                await s.execute(_unread())
+        if pruned:
+            self._pruned = now
         if asked and on:
             self._switch_at = now
         if alive:
             self._alive_at = now
+        if tells:
+            self._told_still = still
         for source in refused:
             self._drop(source)
         self._stored(batch, dropped)
@@ -639,6 +664,15 @@ class EventRecorder:
                 self._tell(row, gone.seen.grab)
         self._judging = False
         return on or not whole or self._dropped is not None  # off: all of it is written first
+
+    def _still(self, judged: int) -> dict[str, str]:
+        """Per loop, since when a vehicle is on it or waits for its row; the first ones have it."""
+        out: dict[str, str] = {}
+        waiting = [(g.key, g.seen) for g in islice(self._gone, judged, None)]
+        there = [(key, view.now) for key, view in self._loops.items() if view.now]
+        for key, seen in (*waiting, *there):  # oldest first
+            out.setdefault(_loop_name(key), seen.start.isoformat())
+        return out
 
     def _clock_set(self, was: datetime, now: datetime) -> None:
         """The PC's clock was set: begun again as after a restart, but the lanes and the loops tell
@@ -910,12 +944,7 @@ class EventRecorder:
         # not all of it: a pass older than what was read may be missing
         known = read[-1].at + LINGERS if len(read) == JUDGE_ROWS else None
         rows = [r for r in read if r.id not in self._stray]
-        attempts = {r.attempt_id for r in rows if r.attempt_id is not None}
-        trucks = select(Attempt.id, Vehicle.plate_display).join(
-            Vehicle, Vehicle.id == Attempt.vehicle_id
-        )
-        found = await s.execute(trucks.where(Attempt.id.in_(attempts)))
-        plates = {attempt: plate for attempt, plate in found}
+        plates = await trucks(s, rows)
         out: list[SiteEvent | None] = []
         for g in ready:
             try:
@@ -989,7 +1018,7 @@ class EventRecorder:
             "plate": v.plate,
             "plate_by": read.by if read else None,
             "tag_plate": v.tag_plate,
-            "photo_note": None,
+            "photo_note": "WAITING" if self._recorded else None,  # event_evidence.py closes it
         }
         return _row(
             "PASSAGE",
@@ -1110,6 +1139,13 @@ async def _store(s: AsyncSession, rows: list[SiteEvent]) -> None:
     )
 
 
+async def _open(s: AsyncSession, still: dict[str, str]) -> None:
+    if still:
+        await s.merge(SyncState(key=STILL, value=json.dumps(still)))
+    else:
+        await s.execute(delete(SyncState).where(SyncState.key == STILL))
+
+
 async def _alive(s: AsyncSession, now: datetime) -> None:
     q = insert(SyncState).values(key=ALIVE, value=now.isoformat())
     new = {"value": q.excluded.value, "updated_at": func.now()}
@@ -1117,5 +1153,21 @@ async def _alive(s: AsyncSession, now: datetime) -> None:
     await s.execute(_too_old())
 
 
+async def trucks(s: AsyncSession, rows: Iterable[SiteEvent]) -> dict[uuid.UUID, str]:
+    """The plate of each row's attempt's truck."""
+    attempts = {r.attempt_id for r in rows if r.attempt_id is not None}
+    q = select(Attempt.id, Vehicle.plate_display).join(Vehicle, Vehicle.id == Attempt.vehicle_id)
+    return {attempt: plate for attempt, plate in await s.execute(q.where(Attempt.id.in_(attempts)))}
+
+
 def _too_old() -> Delete:
     return delete(SiteEvent).where(SiteEvent.id < _id_at(KEEP))
+
+
+def _unread() -> Update:
+    """The evidence worker is off or gone: its rows do not wait for good."""
+    note = SiteEvent.data["photo_note"]
+    q = update(SiteEvent).where(SiteEvent.code == "PASSAGE", note.astext == "WAITING")
+    closed = SiteEvent.data.concat({"photo_note": "NO_RECORDING"})
+    again = {"revision": SiteEvent.revision + 1, "sent_at": None, "result": None}
+    return q.where(SiteEvent.id < _id_at(UNREAD)).values(data=closed, **again)
