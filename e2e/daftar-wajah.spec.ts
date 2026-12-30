@@ -68,6 +68,8 @@ test("a face is registered with the AMT's company in view, so two of the same na
   await page.setViewportSize({ width: 1280, height: 800 }); // the gate's tablet
   await signIn(page, (await made.json()) as Account, "/");
 
+  // how to hold the tablet is there before the scan, not only once it failed
+  await expect(page.getByText(TEXT.faceTips.steady)).toBeVisible();
   const row = page.getByRole("row", { name: new RegExp(PICKED.company_name) });
   await row.getByRole("button").first().click();
   await row.getByRole("button", { name: R.enroll }).click();

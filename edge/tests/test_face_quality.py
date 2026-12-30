@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 import pytest
-from helpers import FACE_CFG, face_box, flat, textured
+from helpers import FACE_CFG, face_box, flat, shaken, textured
 
 from spbe_edge.vision.face.quality import check_quality, estimate_yaw
 
@@ -42,3 +42,10 @@ def test_face_close_to_the_camera_is_not_rejected_as_blur() -> None:
 @pytest.mark.parametrize(("low", "high", "reason"), [(0, 40, "DARK"), (215, 256, "BRIGHT")])
 def test_too_dark_or_too_bright_face_is_rejected(low: int, high: int, reason: str) -> None:
     assert check_quality(textured(low, high), face_box(), FACE_CFG).reason == reason
+
+
+def test_a_shaken_face_may_vote_at_the_gate_but_never_becomes_a_template() -> None:
+    q = check_quality(shaken(), face_box(), FACE_CFG)
+
+    assert q.ok and q.enroll_reason == "BLUR"
+    assert check_quality(textured(), face_box(), FACE_CFG).enroll_reason is None

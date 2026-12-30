@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { FaceMark } from "@/components/face-mark";
+import { FaceTips } from "@/components/face-tips";
 import { useBrowserCamera } from "@/components/use-browser-camera";
 import { Picture } from "@/components/viewer";
 import { type FaceCamera, facePreviewUrl } from "@/lib/api";
@@ -107,6 +108,7 @@ export function FaceGuide({ camera, progress, ready, scanning }: FaceGuideProps)
         {ready !== null && <FaceMark result="ok" />}
       </div>
       <Say progress={progress} ready={ready} scanning={scanning} />
+      <FaceTips />
     </div>
   );
 }

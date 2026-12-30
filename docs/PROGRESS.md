@@ -29,6 +29,64 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-30 · web · What to do before a face scan is on the screen (branch fix/face-retake)
+
+**1. Result**
+
+- Both AMT tabs show "Supaya wajah cepat terbaca": hold the tablet still, look straight without mask or dark glasses, one person, a bright spot.
+- Gate says it in its one line over the face camera; the capture's own line adds "jangan bergerak".
+- Docs: STATUS, DEVELOPMENT, TODO (T-124).
+
+**2. Tests**
+
+| Check                                       | Result                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm exec playwright test`                 | pass, both projects                                                                          |
+| `pnpm exec vitest run`                      | 680 pass, 1 fails on this Mac without this change too: `packages/core/src/http/ssrf.test.ts` |
+| `eslint apps/web/src`, `typecheck`, `build` | pass                                                                                         |
+| A real tablet                               | not tested (T-124)                                                                           |
+
+**3. Needed from you**
+
+- [ ] T-124 on site after the release.
+
+**4. Next**
+
+- Nothing.
+
+## 2026-12-30 · edge, web · A shaken or odd photo is taken again, not the whole registration (branch fix/face-retake)
+
+**1. Result**
+
+- One photo unlike the others is dropped and taken again within the 30 s; before, it refused the registration with `NOT_SAME_FACE`.
+- The photos are compared with the one most like all of them, not with the first: a bad first photo no longer refuses four good ones.
+- Registration refuses a shaken photo as `BLUR` ("tahan diam sebentar"); the gate's own check is unchanged.
+- Another person taking over after two or more photos is still refused: two dropped photos that are alike end it. After only one photo, that photo is dropped and the second person is registered.
+- Docs: SPEC-EDGE 6.2 and 6.4, STATUS, TODO (T-124).
+
+**2. Tests**
+
+| Check                                        | Result                |
+| -------------------------------------------- | --------------------- |
+| `uv run pytest` (edge, in 4 parts)           | pass: 1733, 9 skipped |
+| `uv run ruff check .`, `uv run mypy .`       | pass                  |
+| `pnpm run lint`, `format:check`, `typecheck` | pass                  |
+| `pnpm exec vitest run apps/web`              | pass: 499             |
+| pc-spbe-01 and a real tablet                 | not tested (T-124)    |
+
+**3. Needed from you**
+
+- [ ] T-124 on site after the release.
+
+**4. Next**
+
+- Tune `MIN_STEADY` from the pictures on tab Wajah Gagal.
+
+**Decisions**
+
+- `match_threshold` stays 0.363: lower would let another person in more easily.
+- `MIN_STEADY` 0.18 comes from public portraits with a made-up shake, not from tablet photos.
+
 ## 2026-12-30 · edge, web · No word about the plate camera while the tag gives the plate (branch fix/no-camera-text-with-tag)
 
 **1. Result**

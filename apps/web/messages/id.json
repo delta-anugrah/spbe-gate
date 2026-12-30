@@ -775,7 +775,7 @@
     "YAW": "Wajah menoleh, hadapkan lurus ke kamera",
     "DARK": "Terlalu gelap, nyalakan lampu atau pindah ke tempat lebih terang",
     "BRIGHT": "Terlalu silau, hindari cahaya langsung atau dari belakang",
-    "BLUR": "Gambar buram, diam sebentar",
+    "BLUR": "Gambar goyang atau buram, tahan diam sebentar",
     "cause": "Penyebab: {text}",
     "MULTIPLE_FACES": "Ada lebih dari satu wajah",
     "PHOTO_COUNT": "Butuh 3 sampai 5 foto",
@@ -797,7 +797,7 @@
     "BAD_FRAME": "Gambar kamera tidak terbaca",
     "FRAME_TOO_BIG": "Gambar kamera terlalu besar",
     "FACE_DRAFT_GONE": "Wajah yang diambil sudah tidak berlaku (lewat 10 menit), ambil wajah lagi",
-    "NOT_SAME_FACE": "Fotonya bukan wajah orang yang sama. Ulangi ambil wajah.",
+    "NOT_SAME_FACE": "Fotonya tidak cocok satu sama lain. Cukup satu orang di depan kamera dan tahan diam.",
     "CAPTURE_BUSY": "Kamera ini sedang mengambil wajah, tunggu sampai selesai",
     "CREW_NOT_FOUND": "AMT tidak ditemukan",
     "COMPANY_ROLE_MISMATCH": "Peran tidak cocok dengan perusahaan (AMT skid tank di transportir, AMT truk agen di agen)",
@@ -945,6 +945,13 @@
     "UNKNOWN_PASS": "Catatan ini tidak ditemukan",
     "FACE_TAKEN": "Wajah ini sudah terdaftar atas nama {name} dengan kode {code} di {company}. Tidak perlu didaftarkan lagi, cari namanya di daftar AMT."
   },
+  "faceTips": {
+    "title": "Supaya wajah cepat terbaca",
+    "steady": "Pegang tablet dengan dua tangan, jangan digoyang",
+    "straight": "Minta AMT lepas masker dan kacamata gelap, lalu lihat lurus ke kamera",
+    "alone": "Cukup satu orang di kamera, wajahnya dekat",
+    "light": "Cari tempat terang, jangan membelakangi cahaya"
+  },
   "check": {
     "title": "Uji Face ID AMT",
     "subtitle": "Uji pengenalan wajah AMT yang sudah terdaftar",
@@ -952,7 +959,7 @@
     "match": "Cocok: {name}",
     "crewLine": "{code} · {role} · {company}",
     "scores": "skor {score} · live {live} · {frames} frame",
-    "checking": "Mengenali… lihat ke kamera",
+    "checking": "Mengenali… lihat ke kamera, jangan bergerak",
     "check": "Cek wajah"
   },
   "registerFlow": {
@@ -1026,7 +1033,7 @@
     "capturing": "Mengambil wajah…",
     "guide": {
       "idle": "Posisikan wajah di dalam lingkaran",
-      "FRONT": "Lihat lurus ke kamera",
+      "FRONT": "Lihat lurus ke kamera, jangan bergerak",
       "progress": "Kemajuan ambil wajah"
     },
     "scanning": "Sedang memindai wajah…",
@@ -1648,8 +1655,8 @@
     "recheck": "Cek ulang",
     "recount": "Hitung ulang",
     "openProcess": "Buka Bongkar & QC",
-    "matching": "Mencocokkan wajah AMT…",
-    "lookAtCamera": "Minta AMT melihat ke kamera",
+    "matching": "Mencocokkan wajah AMT, jangan goyangkan tablet…",
+    "lookAtCamera": "Minta AMT melihat ke kamera, pegang tablet diam",
     "match": "Cocok: {name}",
     "vehicle": "Kendaraan",
     "notIdentified": "Belum dikenali",
@@ -2141,9 +2148,9 @@
       "YAW": "Wajah menoleh",
       "DARK": "Terlalu gelap",
       "BRIGHT": "Terlalu silau",
-      "BLUR": "Gambar buram",
+      "BLUR": "Gambar goyang atau buram",
       "MULTIPLE_FACES": "Lebih dari satu wajah",
-      "NOT_SAME_FACE": "Foto berisi orang berbeda",
+      "NOT_SAME_FACE": "Foto tidak cocok satu sama lain",
       "FACE_TAKEN": "Wajah sudah terdaftar",
       "other": "Alasan lain"
     }

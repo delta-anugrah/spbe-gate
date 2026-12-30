@@ -775,7 +775,7 @@
     "YAW": "The face is turned, face the camera straight on",
     "DARK": "Too dark, switch on a light or move somewhere brighter",
     "BRIGHT": "Too much glare, avoid direct light or light from behind",
-    "BLUR": "Blurred picture, hold still",
+    "BLUR": "Shaken or blurred picture, hold still",
     "cause": "Cause: {text}",
     "MULTIPLE_FACES": "More than one face",
     "PHOTO_COUNT": "3 to 5 photos are needed",
@@ -797,7 +797,7 @@
     "BAD_FRAME": "The camera picture could not be read",
     "FRAME_TOO_BIG": "The camera picture is too big",
     "FACE_DRAFT_GONE": "The captured face has expired (over 10 minutes), capture it again",
-    "NOT_SAME_FACE": "The photos are not of the same person. Take the face again.",
+    "NOT_SAME_FACE": "The photos do not match each other. Only one person in front of the camera, holding still.",
     "CAPTURE_BUSY": "This camera is already taking a face, wait until it is done",
     "CREW_NOT_FOUND": "AMT not found",
     "COMPANY_ROLE_MISMATCH": "Role does not fit the company (skid tank AMT at a transporter, agent truck AMT at an agent)",
@@ -945,6 +945,13 @@
     "UNKNOWN_PASS": "This record was not found",
     "FACE_TAKEN": "This face is already registered as {name} with code {code} at {company}. No need to register it again, look the name up in the AMT list."
   },
+  "faceTips": {
+    "title": "For a quick face scan",
+    "steady": "Hold the tablet with both hands and keep it still",
+    "straight": "Ask the AMT to take off mask and dark glasses, then look straight at the camera",
+    "alone": "Only one person in the camera, face close",
+    "light": "Find a bright spot, no light from behind"
+  },
   "check": {
     "title": "AMT Face ID test",
     "subtitle": "Test the recognition of a registered AMT's face",
@@ -952,7 +959,7 @@
     "match": "Match: {name}",
     "crewLine": "{code} · {role} · {company}",
     "scores": "score {score} · live {live} · {frames} frames",
-    "checking": "Recognising… look at the camera",
+    "checking": "Recognising… look at the camera, keep still",
     "check": "Check face"
   },
   "registerFlow": {
@@ -1026,7 +1033,7 @@
     "capturing": "Taking the face…",
     "guide": {
       "idle": "Place the face inside the circle",
-      "FRONT": "Look straight at the camera",
+      "FRONT": "Look straight at the camera, keep still",
       "progress": "Face capture progress"
     },
     "scanning": "Scanning the face…",
@@ -1648,8 +1655,8 @@
     "recheck": "Check again",
     "recount": "Count again",
     "openProcess": "Open Unloading & QC",
-    "matching": "Matching the AMT's face…",
-    "lookAtCamera": "Ask the AMT to look at the camera",
+    "matching": "Matching the AMT's face, keep the tablet still…",
+    "lookAtCamera": "Ask the AMT to look at the camera, hold the tablet still",
     "match": "Match: {name}",
     "vehicle": "Vehicle",
     "notIdentified": "Not identified yet",
@@ -2141,9 +2148,9 @@
       "YAW": "Face turned away",
       "DARK": "Too dark",
       "BRIGHT": "Too bright",
-      "BLUR": "Blurred picture",
+      "BLUR": "Shaken or blurred picture",
       "MULTIPLE_FACES": "More than one face",
-      "NOT_SAME_FACE": "Photos of different people",
+      "NOT_SAME_FACE": "Photos do not match each other",
       "FACE_TAKEN": "Face already registered",
       "other": "Another reason"
     }

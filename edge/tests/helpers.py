@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import cv2
 import jsonschema
 import numpy as np
 
@@ -62,6 +63,13 @@ FACE_CFG = FaceConfig(
 def textured(low: int = 60, high: int = 200, tag: int = 0, seed: int = 0) -> Image:
     """200x200 noise image (sharp, mid-grey); pixel (0, 0) carries `tag`, outside any face box."""
     img = np.random.default_rng(seed).integers(low, high, (200, 200, 3), dtype=np.uint8)
+    img[0, 0, 0] = tag
+    return img
+
+
+def shaken(tag: int = 0, seed: int = 0) -> Image:
+    """textured() smeared sideways, as by a tablet that moved: still sharp enough up and down."""
+    img = np.asarray(cv2.blur(textured(0, 256, seed=seed), (9, 1)), np.uint8)
     img[0, 0, 0] = tag
     return img
 

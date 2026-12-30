@@ -7,6 +7,8 @@ import statistics
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+import numpy as np
+
 from spbe_edge.config import FaceConfig
 from spbe_edge.vision.face.base import Embedding, FaceEngine, Image
 from spbe_edge.vision.face.quality import check_quality
@@ -38,16 +40,24 @@ def enroll(photos: Sequence[Image], engine: FaceEngine, cfg: FaceConfig) -> list
         if len(faces) > 1:
             raise EnrollError("MULTIPLE_FACES", i)
         face = faces[0]
-        if (reason := check_quality(img, face, cfg).reason) is not None:
+        if (reason := check_quality(img, face, cfg).enroll_reason) is not None:
             raise EnrollError(reason, i)
         if engine.liveness and engine.liveness.score(img, face) < cfg.live_threshold:
             raise EnrollError("NOT_LIVE", i)
-        template = Template(engine.embedder.embed(img, face), face.score)
-        # two people's photos in one enrollment would pass as either, and slip by registered_as
-        if templates and float(templates[0].embedding @ template.embedding) < cfg.match_threshold:
-            raise EnrollError("NOT_SAME_FACE", i)
-        templates.append(template)
+        templates.append(Template(engine.embedder.embed(img, face), face.score))
+    # two people's photos in one enrollment would pass as either, and slip by registered_as
+    if (odd := odd_one([t.embedding for t in templates], cfg.match_threshold)) is not None:
+        raise EnrollError("NOT_SAME_FACE", odd + 1)
     return templates
+
+
+def odd_one(photos: Sequence[Embedding], threshold: float) -> int | None:
+    """The index of the photo that is not the same face as the others: compared with the photo most
+    like all of them, so a bad first photo never makes the good ones the odd ones. Needs three."""
+    likeness = np.array([[float(a @ b) for b in photos] for a in photos])
+    to_best = likeness[int(likeness.sum(axis=1).argmax())]
+    worst = int(to_best.argmin())
+    return worst if to_best[worst] < threshold else None
 
 
 def registered_as(
