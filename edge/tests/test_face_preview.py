@@ -13,7 +13,7 @@ from spbe_edge.vision.face.verifier import FrameAnalysis
 
 CFG = load_config(Path(__file__).parents[1] / "config.example.yaml").face  # live_threshold 0.80
 FRAME = np.zeros((200, 400, 3), np.uint8)  # 2:1
-GOOD = Quality(None, 0.0, 100.0, 120.0)
+GOOD = Quality(None, 0.0, 100.0, 120.0, 1.0)
 
 
 def test_a_good_live_face_is_ready_with_its_box_as_shares_of_the_frame() -> None:
@@ -23,7 +23,8 @@ def test_a_good_live_face_is_ready_with_its_box_as_shares_of_the_frame() -> None
 
 
 def test_says_what_to_fix_with_the_face_still_boxed() -> None:
-    small = seen(FRAME, FrameAnalysis(face_box(), Quality("TOO_SMALL", 0.0, 100.0, 120.0)), CFG)
+    too_small = Quality("TOO_SMALL", 0.0, 100.0, 120.0, 1.0)
+    small = seen(FRAME, FrameAnalysis(face_box(), too_small), CFG)
     flat = seen(FRAME, FrameAnalysis(face_box(), GOOD, 0.55), CFG)
 
     assert (small.ok, small.reason, small.box is not None) == (False, "TOO_SMALL", True)

@@ -954,6 +954,11 @@ Tolak frame jika: lebar wajah < `min_face_px`; yaw estimasi dari landmark > `max
 variance Laplacian crop < `min_blur_laplacian`; brightness rata-rata < 40 atau > 220.
 Crop untuk blur diskalakan ke 112×112 (ukuran input SFace) — lihat OPEN_QUESTIONS #11.
 
+Khusus pendaftaran (§6.4) foto goyang juga ditolak sebagai `BLUR` (`enroll_reason`): ketajaman di arah paling buram dibagi arah paling
+tajam < `MIN_STEADY` (0,18). Goyang hanya menghapus detail searah geraknya, jadi Laplacian total masih bisa lolos. Gate tidak
+memakai cek ini: di sana frame goyang cukup tidak ikut memilih. Angka 0,18 dari potret publik dengan goyang buatan (2026-12-30),
+belum dari foto tablet asli (T-124).
+
 ### 6.3 Verifier (verifier.py)
 
 ```python
@@ -995,6 +1000,9 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
   - Awak cukup melihat lurus ke kamera sampai 5 foto terkumpul, tiap foto lolos quality gate + liveness dan
     berisi satu wajah saja; orang lain di belakang awak hanya menunda (petunjuk `MULTIPLE_FACES`). Waktu habis
     30 s: 422 dengan alasan yang paling sering muncul.
+  - Mulai foto ketiga, foto yang tidak mirip foto lain (`odd_one`: dibandingkan dengan foto yang paling mirip semuanya, bukan foto
+    pertama) dibuang dan diambil ulang dalam batas 30 s yang sama, bukan menggagalkan pendaftaran (Abel 2026-12-30). Dua foto
+    terbuang yang saling mirip berarti orangnya berganti: langsung 422 `NOT_SAME_FACE`.
   - Toleh kiri dan kanan dihapus (Abel 2026-12-30): di pc-spbe-01 2026-12-29 hanya 7 dari 68 percobaan berhasil dan
     kebanyakan gagal jauh sebelum 30 s, seperti salah arah yang langsung menggagalkan. Akibatnya foto atau layar
     yang disodorkan saat pendaftaran hanya dicegah liveness dan petugas yang mendampingi; pendaftaran jangan

@@ -11,6 +11,7 @@ from helpers import FACE_CFG
 from spbe_edge.devices.file_source import FileSource
 from spbe_edge.vision.face.base import Embedding, FaceEngine, Image
 from spbe_edge.vision.face.engine import MINIFASNET, SFACE, YUNET, load_face_engine
+from spbe_edge.vision.face.enroll import EnrollError, enroll
 from spbe_edge.vision.face.minifasnet import crop_box
 from spbe_edge.vision.face.verifier import verify
 
@@ -57,6 +58,20 @@ def test_sface_separates_same_person_from_different_people(engine: FaceEngine) -
 
     assert float(np.linalg.norm(collins_1)) == pytest.approx(1.0, abs=1e-5)
     assert float(collins_1 @ collins_2) > FACE_CFG.match_threshold > float(collins_1 @ armstrong)
+
+
+@needs_models
+@pytest.mark.parametrize(
+    "name", sorted(p.relative_to(ASSETS).as_posix() for p in ASSETS.glob("*/*.jpg"))
+)
+def test_a_portrait_enrolls_sharp_but_not_shaken(engine: FaceEngine, name: str) -> None:
+    sharp = np.asarray(cv2.resize(photo(name), None, fx=2, fy=2), np.uint8)
+    smear = engine.detector.detect(sharp)[0].bbox[2] // 6  # moved a sixth of the face's width
+    blurred = np.asarray(cv2.blur(sharp, (smear, 1)), np.uint8)
+
+    assert len(enroll([sharp] * 3, engine, NO_LIVENESS)) == 3
+    with pytest.raises(EnrollError, match="BLUR"):
+        enroll([sharp, sharp, blurred], engine, NO_LIVENESS)
 
 
 @needs_models

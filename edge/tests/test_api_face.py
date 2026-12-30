@@ -15,7 +15,7 @@ import cv2
 import httpx
 import numpy as np
 import pytest
-from helpers import ListSource, Scripted, textured
+from helpers import ListSource, Scripted, shaken, textured
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_outbox import sent
@@ -398,6 +398,46 @@ async def test_someone_behind_the_crew_only_delays_the_photos(api: Api) -> None:
     r = await api.http.post(f"/api/v1/crews/{crew_id}/enroll")
 
     assert r.status_code == 200 and r.json() == {"templates": 5}
+
+
+@pytest.mark.parametrize("odd_at", [0, 2, 4])
+async def test_one_odd_photo_is_taken_again_not_the_whole_registration(
+    api: Api, face_key: bytes, odd_at: int
+) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(FACE, odd_at) + frames(STRANGER, 1) + frames(FACE, 6))
+
+    r = await api.http.post(f"/api/v1/crews/{crew_id}/enroll")
+
+    assert r.status_code == 200 and r.json() == {"templates": 5}
+    for t in await api.templates(crew_id):  # the odd one is in none of them
+        vector = np.frombuffer(decrypt_template(t.embedding_enc, face_key, crew_id), np.float32)
+        np.testing.assert_allclose(vector, A)
+
+
+@pytest.mark.parametrize("first", [2, 3, 4])
+async def test_another_person_taking_over_the_capture_is_refused(api: Api, first: int) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play(frames(FACE, first) + frames(STRANGER, 8))
+
+    r = await api.http.post(f"/api/v1/crews/{crew_id}/enroll")
+
+    assert (r.status_code, r.json()["detail"]["reason"]) == (422, "NOT_SAME_FACE")
+    assert len(await api.templates(crew_id)) == 2  # the old templates stay
+    kept = (await api.http.get("/api/v1/face-failures")).json()
+    assert [(k["scan"], k["reason"]) for k in kept] == [("register", "NOT_SAME_FACE")]
+
+
+async def test_shaken_photos_are_waited_out(api: Api) -> None:
+    crew_id = await api.crew_id("AMT-001")
+    api.camera.play([shaken(FACE, seed=i) for i in range(4)] + frames(FACE, 6))
+    steady = await api.http.post(f"/api/v1/crews/{crew_id}/enroll")
+    api.camera.play([shaken(FACE, seed=i) for i in range(4)])
+    never = await api.http.post(f"/api/v1/crews/{crew_id}/enroll")
+
+    assert steady.status_code == 200
+    detail = never.json()["detail"]
+    assert (detail["reason"], detail["frames"]) == ("BLUR", {"BLUR": 4})
 
 
 async def test_a_failed_capture_logs_why_it_failed(

@@ -36,7 +36,7 @@ from spbe_edge.text import aman
 from spbe_edge.vision.face import preview
 from spbe_edge.vision.face.base import Embedding, FaceEngine
 from spbe_edge.vision.face.crypto import encrypt_template
-from spbe_edge.vision.face.enroll import EnrollError, Template, enroll, registered_as
+from spbe_edge.vision.face.enroll import EnrollError, Template, enroll, odd_one, registered_as
 from spbe_edge.vision.face.guide import Progress
 from spbe_edge.vision.face.preview import FaceSeen
 from spbe_edge.vision.face.templates import TemplateKeyMismatch, load_templates
@@ -47,6 +47,7 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 CAPTURE_COUNT = 5
 FACE_LOCK = 0x46414345  # "FACE": the Postgres advisory lock of the one-face-one-crew check
+MIN_TO_COMPARE = 3  # photos: of two that differ, nothing says which is the odd one
 CAPTURE_GAP_S = 0.4  # spread the enrollment photos over a couple of seconds
 CAPTURE_TIMEOUT_S = 30.0  # all the photos
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -204,39 +205,63 @@ async def _capture(svc: Services, lane: str, camera: CameraConfig) -> tuple[list
         del svc.captures[lane]
 
 
+def _refused(a: FrameAnalysis, cfg: FaceConfig) -> str | None:
+    """Why a frame is no enrollment photo; None: it is one."""
+    if a.faces > 1:  # someone behind the crew: wait for them to leave, enroll() refuses it
+        return "MULTIPLE_FACES"
+    if a.quality is None:
+        return "NO_FACE"
+    return a.quality.enroll_reason or ("NOT_LIVE" if a.live < cfg.live_threshold else None)
+
+
 async def _frontal(
     svc: Services, source: FrameSource, progress: Progress, deadline: float
 ) -> list[Image]:
     """CAPTURE_COUNT frames of one face alone that pass the quality gate and liveness, CAPTURE_GAP_S
-    apart. On a timeout the 422 names the most common problem of the faces seen, with the count of
-    frames per reason and the best liveness/sharpness reached (numbers only, no image)."""
+    apart. A photo unlike the others is dropped and taken again; two dropped ones that are alike are
+    another person in front of the camera, refused at once. On a timeout the 422 names the most
+    common problem of the faces seen, with the count of frames per reason and the best
+    liveness/sharpness reached (numbers only, no image)."""
     cfg, loop = svc.cfg.face, asyncio.get_running_loop()
-    photos: list[Image] = []
+    photos: list[tuple[Image, Embedding]] = []
+    dropped: list[Embedding] = []
+    swapped = False
     seen: Counter[str] = Counter()
     shots: dict[str, Image] = {}  # the last frame refused for each reason
     best_live = best_blur = 0.0
     async for img in _new_frames(source, deadline):
         a = await loop.run_in_executor(None, analyze_frame, img, {}, cfg, svc.face)
-        if a.valid and a.live >= cfg.live_threshold and a.faces == 1:
-            photos.append(img)
-            progress.photos, progress.hint = len(photos), None
-            if len(photos) == CAPTURE_COUNT:
-                return photos
-            await asyncio.sleep(CAPTURE_GAP_S)
-            continue
+        reason = _refused(a, cfg)
+        if a.face is not None and reason is None:
+            photos.append(
+                (img, await loop.run_in_executor(None, svc.face.embedder.embed, img, a.face))
+            )
+            faces = [e for _, e in photos]
+            odd = odd_one(faces, cfg.match_threshold) if len(faces) >= MIN_TO_COMPARE else None
+            if odd is None:
+                progress.photos, progress.hint = len(photos), None
+                if len(photos) == CAPTURE_COUNT:
+                    return [photo for photo, _ in photos]
+                await asyncio.sleep(CAPTURE_GAP_S)
+                continue
+            img, face = photos.pop(odd)
+            swapped = any(float(face @ d) >= cfg.match_threshold for d in dropped)
+            dropped.append(face)
+            progress.photos, reason = len(photos), "NOT_SAME_FACE"
+        reason = reason or "NO_FACE"
         if a.quality is not None:
             best_blur = max(best_blur, a.quality.blur)
         if a.valid:
             best_live = max(best_live, a.live)
-        if a.faces > 1:  # someone behind the crew: wait for them to leave, enroll() refuses it
-            reason = "MULTIPLE_FACES"
-        else:
-            reason = "NO_FACE" if a.quality is None else a.quality.reason or "NOT_LIVE"
         progress.hint = reason
         seen[reason] += 1
         shots[reason] = img
-    faces = {k: n for k, n in seen.items() if k != "NO_FACE"}  # says more than an empty frame
-    worst = max(faces, key=faces.__getitem__) if faces else "NO_FACE"
+        if swapped:
+            break
+    with_face = {k: n for k, n in seen.items() if k != "NO_FACE"}  # says more than an empty frame
+    worst = max(with_face, key=with_face.__getitem__) if with_face else "NO_FACE"
+    if swapped:
+        worst = "NOT_SAME_FACE"
     await keep_failure(svc.cfg.evidence, "register", worst, shots.get(worst))
     raise _problem(
         422,
