@@ -55,8 +55,8 @@ class Worker(EvidenceWorker):
         await super()._file(*args)
         tell("file")
 
-    async def _write(self, db: AsyncSession, event: m.SiteEvent, new: bool, *args: Any) -> None:
-        await super()._write(db, event, new, *args)
+    async def _write(self, db: AsyncSession, event: m.SiteEvent, new: bool, *args: Any) -> str:
+        said = await super()._write(db, event, new, *args)
         if self.mode == "raises":
             tell("raised")
             raise RuntimeError("the worker is broken")
@@ -65,6 +65,7 @@ class Worker(EvidenceWorker):
             tell("held")
             await self.free.wait()
         tell("loop row" if event.source_id.startswith("pass:loop:") else "camera row")
+        return said
 
 
 async def hold(sessions: async_sessionmaker[AsyncSession], free: asyncio.Event) -> None:

@@ -314,6 +314,10 @@ class VehicleFinder:
         not mean that no vehicle passed."""
         return self._road.seen if self._road else None
 
+    @property
+    def dark(self) -> bool:
+        return self._dark is not None
+
     def feed(self, at: datetime, small: npt.NDArray[np.uint8]) -> list[Found]:
         """small: small_gray of the camera's picture. A pause, or a clock that steps back, ends
         what is in view."""

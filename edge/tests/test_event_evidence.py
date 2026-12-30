@@ -2,12 +2,14 @@
 the recording, a vehicle the loop missed gets a row, and nothing at the gate waits for it."""
 
 import asyncio
+import gc
 import json
 import logging
 import os
 import shutil
 import subprocess
 import uuid
+import weakref
 from collections.abc import AsyncIterator, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -35,6 +37,7 @@ from spbe_edge.event_pictures import best_shots, in_slices, small_pictures, webp
 from spbe_edge.events import _id_at, around
 from spbe_edge.ids import uuid7
 from spbe_edge.passages import Vehicle
+from spbe_edge.recording_clips import small_gray
 from spbe_edge.vehicle_finder import Blind, Sighting, VehicleFinder
 from spbe_edge.vision import onnx
 from spbe_edge.vision.anpr.base import PlateBox
@@ -580,11 +583,60 @@ async def test_a_worker_that_fails_starts_again_and_never_stops_the_recording(
     assert "ValueError" in caplog.text and A not in caplog.text
 
 
-@pytest.mark.parametrize("cfg", [{"mode": "gerakan"}, {"dir": None}])
-async def test_without_a_whole_recording_there_is_no_worker(site: Site, cfg: Any) -> None:
-    rec = site.cfg.recording.model_copy(update=cfg)
-    site.cfg = site.cfg.model_copy(update={"recording": rec})
-    await asyncio.wait_for(event_evidence.serve(site.cfg, site.db, recording.EDGE), 5)
+async def test_without_a_recording_there_is_no_worker(site: Site) -> None:
+    rec = site.cfg.recording.model_copy(update={"dir": None})
+    cfg = site.cfg.model_copy(update={"recording": rec})
+    await asyncio.wait_for(event_evidence.serve(cfg, site.db, recording.EDGE), 5)
+
+
+async def test_a_recording_of_movement_only_has_no_worker_and_says_so(
+    site: Site, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Once at the start, and once each time the switch goes on."""
+    monkeypatch.setattr(event_evidence, "AGAIN_S", 0.001)
+    monkeypatch.setattr(event_evidence, "load_anpr", lambda *_: pytest.fail("models loaded"))
+    rec = site.cfg.recording.model_copy(update={"mode": "gerakan"})
+    cfg = site.cfg.model_copy(update={"recording": rec})
+
+    def said() -> int:
+        return sum("SPBE_RECORDING__MODE=terus" in line for line in caplog.messages)
+
+    await site.switch(False)
+    task = asyncio.create_task(event_evidence.serve(cfg, site.db, recording.EDGE))
+    await asyncio.sleep(0.2)
+    assert said() == 0
+    for times in (1, 2):
+        await site.switch(True)
+        await asyncio.sleep(0.2)
+        assert said() == times and not task.done()
+        await site.switch(False)
+        await asyncio.sleep(0.2)
+    task.cancel()
+
+
+async def test_the_models_are_freed_with_the_switch(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    models: list[weakref.ref[Eyes]] = []
+
+    def load(*_: object) -> tuple[Eyes, Eyes]:
+        eyes = Eyes(), Eyes()
+        models.extend(map(weakref.ref, eyes))
+        return eyes
+
+    async def run(self: EvidenceWorker) -> None:
+        await site.switch(False)
+
+    monkeypatch.setattr(onnx, "THREADS", onnx.THREADS)  # put back afterwards
+    monkeypatch.setattr(event_evidence, "load_anpr", load)
+    monkeypatch.setattr(EvidenceWorker, "run", run)
+    before = cv2.getNumThreads()
+    task = asyncio.create_task(event_evidence.serve(site.cfg, site.db, recording.EDGE))
+    await asyncio.sleep(0.3)
+    cv2.setNumThreads(before)
+    gc.collect()
+    assert [model() for model in models] == [None, None] and not task.done()
+    task.cancel()
 
 
 async def test_models_load_only_with_the_switch_on(
@@ -1644,6 +1696,62 @@ async def test_two_passes_never_give_three_yes(both: Both, read: str, other: str
     assert told == [("YES", second), ("YES", first), ("NO", None)]
 
 
+@pytest.mark.parametrize("read", [B, NEAR_B])
+@pytest.mark.parametrize("other", [C, None], ids=lambda p: p or "none")
+@pytest.mark.parametrize("b_first", [False, True])
+@pytest.mark.parametrize("late", [False, True])
+async def test_never_more_yes_than_passes(
+    both: Both, read: str, other: str | None, b_first: bool, late: bool
+) -> None:
+    """late: three vehicles are judged from the loop before the worker gets to the camera's."""
+    gate, site = both.gate, both.site
+    site.eyes.plates = {BLUE: read}
+    site.write(DAY, a_minute(drive(WAY_IN)))
+    site.write(DAY + 60, road(60))
+    await gate.wait(20)
+    await gate_pass(site, DAY + (18 if b_first else 12), other)
+    await second_pass(site, DAY + (12 if b_first else 18), B)
+    if late:
+        await gate.wait(60)
+    else:
+        await both.wait(180)
+    for _ in range(3):
+        await gate.drive(8)
+        await gate.wait(30)
+        if not late:
+            await both.work()
+    if late:
+        await both.wait(180)
+    rows = await site.rows()
+    said = [r.data["process"] for r in rows]
+    assert len(rows) == 4 and said.count("YES") <= 2, said
+    visits = [r.visit_id for r in rows if r.visit_id]
+    assert len(visits) == len(set(visits))
+
+
+async def test_a_plate_that_contradicts_the_row_names_no_pass(site: Site) -> None:
+    """The first camera read A twice, the second read B once; the pass is B's."""
+    await site.raised(COMES + 2, B)
+    await second_camera(site)
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    first = await site.one()
+    assert (first.data["process"], first.data["plate"]) == ("UNKNOWN", A)
+    looks: list[int] = []
+
+    def read(crop: Image) -> tuple[str, float]:
+        looks.append(1)
+        return (B if len(looks) == 1 else ""), 0.9
+
+    site.eyes.read = read  # type: ignore[method-assign]
+    site.write(0, a_minute(drive(WAY_IN)), cam="ANPR-002")
+    await site.work()
+    assert looks
+    rows = await site.rows()
+    assert "YES" not in [r.data["process"] for r in rows]
+    assert [r.data["plate"] for r in rows if r.id == first.id] == [A]
+
+
 async def test_a_plate_near_two_passes_names_neither(both: Both) -> None:
     gate, site = both.gate, both.site
     site.eyes.plates = {BLUE: "D 8223 AC"}
@@ -1817,3 +1925,216 @@ async def test_an_address_is_no_plate(site: Site, text: str) -> None:
 
 async def test_text_high_on_the_truck_is_not_looked_at(site: Site) -> None:
     assert await Painted((B, (300, 200, 300, 50))).plate(site) is None
+
+
+# --- hours later, and another clock -------------------------------------------------------------
+
+
+@pytest.fixture
+def empty_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file without a byte is ten minutes of the empty road."""
+    gray = np.asarray(small_gray(EMPTY), np.uint8)
+
+    async def pictures(piece: Path, idle: Any) -> Any:
+        if await asyncio.to_thread(piece.read_bytes):
+            return await small_pictures(piece, idle)
+        start = datetime.strptime(piece.stem, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+        return [(start + timedelta(seconds=n), gray) for n in range(600)], 1.0
+
+    monkeypatch.setattr(event_evidence, "small_pictures", pictures)
+
+
+def ten_minutes(site: Site, second: int) -> None:
+    piece = site.dir / CAM / f"{at(second):%Y%m%dT%H%M%SZ}.mp4"
+    piece.touch()
+    site.written(piece, second + 600)
+
+
+async def quiet(site: Site, since: int, hours: float) -> None:
+    """Footage of the empty road, read as it comes."""
+    for second in range(since, since + int(hours * 3600), 600):
+        ten_minutes(site, second)
+        site.clock = site.worker.clock = FakeClock(at(second + 690))
+        await site.alive(second + 680)
+        await site.work()
+
+
+@pytest.mark.parametrize("who", ["seen", "unclear", "nobody"])
+async def test_a_verdict_stands_hours_later(site: Site, empty_files: None, who: str) -> None:
+    """What the worker forgets after two hours is not "nobody came"."""
+    event = await site.loop(60 + COMES + 2, 60 + GOES - 1)
+    person = [*road(3), *([picture((0, 20, 110, 180))] * 8)]  # near the post in the loop's time
+    then = {"seen": drive(WAY_IN), "unclear": person, "nobody": []}[who]
+    site.record(a_minute(drive(WAY_IN, GREEN), lead=5) + a_minute(then) + road(60))
+    await site.work()
+    [row, *_] = [r for r in await site.rows() if r.id == event]
+    want = ("UNKNOWN", "TURNED_BACK") if who == "nobody" else ("NO", None)
+    said = row.data["process"], row.data["reason"], row.revision
+    assert said[:2] == want and ("camera" in row.data["seen_by"]) == (who == "seen")
+    await quiet(site, 180, 2.5)
+    [row, *_] = [r for r in await site.rows() if r.id == event]
+    assert (row.data["process"], row.data["reason"], row.revision) == said
+
+
+async def test_nobody_came_is_told_in_a_backlog_of_hours_too(site: Site, empty_files: None) -> None:
+    hours = (0, 3600, 10800)  # one in each block of two hours, after a truck that shows the road
+    for start in hours:
+        site.write(start, a_minute(drive(WAY_IN)))
+        for second in range(start + 60, start + 3600, 600):
+            ten_minutes(site, second)
+    events = [await site.loop(t + 300, t + 308) for t in hours]
+    site.clock = site.worker.clock = FakeClock(at(5 * 3600))
+    await site.alive(5 * 3600 - 10)
+    await site.work(80)
+    rows = {r.id: r.data["reason"] for r in await site.rows()}
+    assert [rows[e] for e in events] == ["TURNED_BACK"] * 3
+
+
+async def test_a_row_the_camera_saw_is_never_nobodys(site: Site) -> None:
+    event = await site.loop(COMES + 2, GOES - 1, seen_by=["loop", "camera"])
+    await site.worker._close_one(event, None, nobody=True)
+    assert (await site.one()).data["process"] == "NO"
+
+
+async def test_a_loop_passing_before_the_first_picture_is_not_judged(site: Site) -> None:
+    """Its vehicle may have gone just before."""
+    event = await site.loop(5, 8)
+    site.record(a_minute(drive(WAY_IN)))
+    site.record(road(120), start=60)
+    await site.work()
+    [row] = [r for r in await site.rows() if r.id == event]
+    assert row.data["process"] == "NO"
+
+
+@pytest.mark.parametrize("restart", [False, True])
+async def test_a_clock_set_back_hides_no_vehicle_and_doubles_no_row(
+    site: Site, restart: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    site.record(a_minute(drive(WAY_IN)))
+    site.record(road(540), start=60)
+    site.record(a_minute(drive(WAY_IN, GREEN)), start=600)
+    site.record(road(540), start=660)
+    site.clock = site.worker.clock = FakeClock(at(1300))
+    await site.alive(1290)
+    await site.work()
+    before = {r.id: r.revision for r in await site.rows()}
+    assert len(before) == 2
+    # ten minutes back: the recorder begins new files under the new time
+    site.clock = site.worker.clock = FakeClock(at(700))
+    if restart:
+        site.restart()
+    await site.alive(690)
+    await site.work()
+    assert caplog.text.count("clock was set back") == 1
+    kept = await site.state()
+    assert all(b <= at(700).isoformat() for _, b in kept["done"][CAM])
+    site.write(705, a_minute(drive(WAY_IN, RED)))
+    site.write(765, road(60))
+    site.write(825, road(60))
+    event = await site.loop(705 + COMES + 2, 705 + GOES - 1)
+    site.clock = site.worker.clock = FakeClock(at(1000))
+    if restart:
+        site.restart()
+    await site.alive(990)
+    await site.work()
+    [row] = [r for r in await site.rows() if r.id == event]
+    assert (row.data["plate"], row.data["seen_by"]) == (C, ["loop", "camera"])
+    # and once the old files' hours have come again
+    site.clock = site.worker.clock = FakeClock(at(1400))
+    await site.alive(1390)
+    await site.work()
+    assert {r.id: r.revision for r in await site.rows()} == before | {event: 2}
+    assert caplog.text.count("clock was set back") == 1
+
+
+async def test_a_small_step_of_the_clock_reads_nothing_again(site: Site) -> None:
+    site.record(a_minute(drive(WAY_IN)))
+    site.record(road(480), start=60)
+    await site.work()
+    kept, looked, read = await site.state(), site.eyes.looked, set(site.worker._read)
+    site.clock = site.worker.clock = FakeClock(at(597))
+    await site.work()
+    assert (await site.state(), site.eyes.looked, site.worker._read) == (kept, looked, read)
+
+
+async def test_a_wrong_first_day_ahead_does_not_hide_the_days_until_then(site: Site) -> None:
+    site.clock = site.worker.clock = FakeClock(at(86400))
+    async with site.db() as s, s.begin():
+        await s.execute(delete(m.SiteEvent))
+    await site.alive(590)
+    await site.work()  # it begins "today", a day ahead
+    site.clock = site.worker.clock = FakeClock(at(10))
+    await site.work()
+    site.record(a_minute(drive(WAY_IN)))
+    site.clock = site.worker.clock = FakeClock(at(600))
+    await site.work()
+    await site.one()
+
+
+async def test_a_row_the_camera_had_before_a_restart_takes_no_second_vehicle(site: Site) -> None:
+    """Two trucks close together, one on the loop: the second is a row of its own."""
+    event = await site.loop(COMES, GOES)
+    site.eyes.plates = {}
+    site.write(0, a_minute(drive(WAY_IN)))
+    site.write(60, a_minute(road(1), lead=0))
+    await site.work()
+    assert (await site.one()).data["seen_by"] == ["loop", "camera"]
+    site.restart()
+    s = Sighting(at(GOES + 9), at(GOES + 20), "IN", at(GOES + 4), at(GOES + 9), False)
+    portal = site.worker._portal("IN-1")
+    assert await site.worker._passings(CAM, {CAM: "IN-1"}, portal, s) == []
+    two = {CAM: "IN-1", "ANPR-002": "OUT-1"}  # the other camera may have seen this same truck
+    [row] = await site.worker._passings("ANPR-002", two, portal, s)
+    assert row.id == event
+
+
+# --- what the log says ---------------------------------------------------------------------------
+
+
+async def test_the_log_tells_of_each_vehicle_and_each_change(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, "spbe_edge")
+    seen = await site.loop(COMES + 2, GOES - 1)
+    nobody = await site.loop(COMES + 200, GOES + 200)
+    site.record(a_minute(drive(WAY_IN)))
+    site.record(road(480), start=60)
+    await site.work()
+    said = [line for line in caplog.messages if "event " in line]
+    assert [str(seen) in line for line in said] == [True, False]
+    assert "way IN" in said[0] and "2 pictures, 2 equal reads, NO -> NO" in said[0]
+    assert str(nobody) in said[1] and "NO -> UNKNOWN TURNED_BACK" in said[1]
+    assert A not in caplog.text
+
+
+async def test_the_log_tells_once_when_the_camera_is_blind(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, "spbe_edge")
+    night = [np.zeros((180, 320, 3), np.uint8)] * 60
+    for i, shots in enumerate((road(60), a_minute(drive(WAY_IN)), night, night, road(60))):
+        site.write(60 * i, shots)
+    await site.work()
+    said = [line.split(": ")[1].split(",")[0] for line in caplog.messages if "T05:0" in line]
+    assert [w for w in said if "event" not in w] == [
+        "the empty road is not known", "sees the road again",
+        "too dark to see a vehicle", "sees the road again",
+    ]  # fmt: skip
+
+
+async def test_the_log_tells_once_when_it_is_behind_and_when_not(
+    site: Site, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, "spbe_edge")
+    for second in range(0, 3600, 600):
+        site.write(second, road(600))
+    site.clock = site.worker.clock = FakeClock(at(3800))
+    await site.alive(100)  # the edge is down: nothing may be read
+    await site.work()
+    await site.work()
+    assert [ln for ln in caplog.messages if "behind" in ln] == [
+        "evidence: 53 minutes behind, 6 files"
+    ]
+    await site.alive(3790)
+    await site.work()
+    assert caplog.messages.count("evidence: caught up") == 1

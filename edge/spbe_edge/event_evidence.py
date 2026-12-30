@@ -26,11 +26,11 @@ import json
 import logging
 import traceback
 import uuid
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Container, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from zoneinfo import ZoneInfo
 
 import cv2
@@ -50,6 +50,7 @@ from spbe_edge.events import (
     CARRIED,
     HORIZON,
     JUDGE_ROWS,
+    JUMP,
     LINGERS,
     NEAR,
     REVERSED,
@@ -109,6 +110,12 @@ A_PICTURE = timedelta(seconds=0.2)  # best_shots takes five a second
 PLATES_FROM = 0.35  # of the vehicle's height: no plate is higher
 MIN_DIGITS = 3  # an address painted on the truck reads as a plate with fewer
 CLAUDE_A_DAY = 100
+BEHIND = timedelta(minutes=30)  # further behind, or without the road, is worth a line in the log
+BLIND = {
+    None: "sees the road again",
+    "DARK": "too dark to see a vehicle",
+    "ROAD": "the empty road is not known, no vehicle can be seen",
+}
 log = logging.getLogger(__name__)
 
 Way = Literal["IN", "OUT"]
@@ -130,6 +137,8 @@ class Car:
     window: int = 0  # of the sighting: 0 its own, 1 the one at the other end
     by: str = "camera"
     sure: bool = True  # read twice: enough to say it is not the plate somebody else saw
+    pictures: int = 0  # looked at, for the log
+    reads: int = 0  # of them equal
 
 
 @dataclass(frozen=True)
@@ -151,12 +160,24 @@ class _Stretch:
     at: datetime | None = None  # its last picture
     finder: VehicleFinder = field(default_factory=VehicleFinder)
     prev: Sighting | None = None
+    knows: datetime | None = None  # seen and blind are whole from here on, no further back
     seen: list[Span] = field(default_factory=list)
     blind: list[Span] = field(default_factory=list)
+    unseeing: str | None = None  # why nothing can be said now, as logged
 
-    def covers(self, a: datetime, b: datetime) -> bool:
+    def nobody(self, a: datetime, b: datetime) -> bool | None:
+        """Whether no vehicle was there from a to b; None: this stretch cannot tell."""
         settled = self.finder.settled
-        return settled is not None and self.own <= a and b <= settled
+        if settled is None or b > settled or self.knows is None or a <= self.knows:
+            return None
+        return not any(x <= b and a <= y for x, y in (*self.seen, *self.blind))
+
+    def why_blind(self) -> str | None:
+        settled = self.finder.settled
+        if self.finder.dark:
+            return "DARK"
+        lost = self.at is not None and (settled is None or self.at - settled > BEHIND)
+        return "ROAD" if lost else None
 
 
 def merge(
@@ -188,14 +209,12 @@ def merge(
 
 
 def _named(read: Iterable[str | None], a: Around) -> str | None:
-    """The plate of the one pass that these reads, right or a misread, are of."""
+    """The plate of the one pass that all these reads, right or a misread, are of."""
     plates = [p for p in read if p]
     passes = [r.plate for r in a.raises if r.kind == "PASS" and r.plate]
-    for near in (same_plate, _misread):
-        found = [m for m in passes if any(near(p, m) for p in plates)]
-        if found:
-            return found[0] if all(same_plate(found[0], m) for m in found) else None
-    return None
+    near = [m for m in passes if plates and all(_misread(p, m) for p in plates)]
+    near = [m for m in near if any(same_plate(p, m) for p in plates)] or near
+    return near[0] if near and all(same_plate(near[0], m) for m in near) else None
 
 
 def _squares(img: Image) -> Iterator[tuple[int, int, Image]]:
@@ -261,7 +280,7 @@ def plates_in(readings: Sequence[Reading]) -> list[Car]:
         spelt = [r[1].plate.display for r in g]
         plate = max(spelt, key=lambda p: (spelt.count(p), len(p)))
         _, best, img = max((r for r in g if r[1].plate.display == plate), key=lambda r: r[1].conf)
-        cars.append(Car(plate, img, best.box, window, sure=len(g) >= ENOUGH))
+        cars.append(Car(plate, img, best.box, window, sure=len(g) >= ENOUGH, reads=len(g)))
     return cars
 
 
@@ -289,14 +308,21 @@ def _near(a: str, b: str) -> bool:
     return any(long[:i] + long[i + 1 :] == short for i in range(len(long)))
 
 
-def listing(folder: Path, now: datetime, segment_s: int) -> list[Piece]:
+def _written(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except OSError:  # the disk limit took it
+        return None
+
+
+def listing(
+    folder: Path, now: datetime, segment_s: int, without: Container[Path] = ()
+) -> list[Piece]:
     """A camera's recording files in time order."""
     files = []
     for path in folder.glob("*.mp4"):
-        try:
-            written = path.stat().st_mtime
-        except OSError:
-            continue  # the disk limit took it
+        if path in without or (written := _written(path)) is None:
+            continue
         start = piece_start(path)  # one after now: written while the PC's clock was wrong
         if start is not None and start <= now.timestamp():
             files.append((start, written, path))
@@ -330,6 +356,9 @@ class EvidenceWorker:
         self._since: datetime | None = None  # older footage nobody asked about; None: not loaded
         self._done: dict[str, list[Span]] = {}
         self._read: set[Path] = set()  # since the start of this worker
+        self._old: dict[str, float] = {}  # "camera/file" read under a later clock -> its mtime
+        self._at: datetime | None = None  # the step before
+        self._behind = False  # as logged
         self._failed: dict[str, int] = {}  # "camera/file" -> how often it raised
         self._stretches: dict[tuple[str, bool], _Stretch] = {}  # per camera, fresh or not
         self._taken: dict[str, set[uuid.UUID]] = {}  # rows a vehicle of the camera already has
@@ -355,30 +384,37 @@ class EvidenceWorker:
             alive = await s.scalar(select(SyncState.value).where(SyncState.key == ALIVE))
             still = await s.scalar(select(SyncState.value).where(SyncState.key == STILL))
             cams = {cam.code: lane for lane, cam in await repo.anpr_setup(s) if cam.recording}
+            await self._clock_back(s, now)
         if alive is None:
             return False
         folder = Path(self.cfg.recording.dir or "")
+        self._old = {n: t for n, t in self._old.items() if _written(folder / n) == t}
+        old, segment_s = {folder / n for n in self._old}, self.cfg.recording.segment_s
         files = {
-            cam: await asyncio.to_thread(listing, folder / cam, now, self.cfg.recording.segment_s)
-            for cam in cams
+            cam: await asyncio.to_thread(listing, folder / cam, now, segment_s, old) for cam in cams
         }
         self._forget(files)
         off = await self._off(files, now)
-        known = datetime.fromisoformat(alive) - LATE
+        known = min(datetime.fromisoformat(alive), now) - LATE
         since = {cam: now for cam in cams}  # a recorder of before STILL says nothing
         for loop, at in json.loads(still or "{}").items():
             for cam, lane in cams.items():
                 if f"pass:{loop}" in _loops(self._portal(lane)):
                     since[cam] = min(since[cam], datetime.fromisoformat(at) - NEAR)
-        todo = [
-            (cam, i)
+        unread = [
+            (cam, i, p)
             for cam, pieces in files.items()
             for i, p in enumerate(pieces)
-            if p.whole and p.end <= known and not self._is_done(cam, p)
+            if p.whole and not self._is_done(cam, p)
             and p.end > (self._since or now)
-            and (p.end < since[cam] or now - p.end >= WAITS)
             and not any(a <= p.start and p.end <= b for a, b in off)
         ]  # fmt: skip
+        self._tell_behind(now - min((p.end for *_, p in unread), default=now), len(unread))
+        todo = [
+            (cam, i)
+            for cam, i, p in unread
+            if p.end <= known and (p.end < since[cam] or now - p.end >= WAITS)
+        ]
         if todo:
             cam, i, fresh = self._pick(files, todo, now)
             try:
@@ -390,6 +426,36 @@ class EvidenceWorker:
         await self._close(files, cams)
         await self._missing(files)
         return bool(todo)
+
+    def _tell_behind(self, by: timedelta, files: int) -> None:
+        if (behind := by > BEHIND) == self._behind:
+            return
+        self._behind = behind
+        if behind:
+            log.info("evidence: %d minutes behind, %d files", by.total_seconds() // 60, files)
+        else:
+            log.info("evidence: caught up")
+
+    async def _clock_back(self, s: AsyncSession, now: datetime) -> None:
+        """The PC's clock was set back: what is done after now was done at another time, and the
+        same hours come again with new files. The files read then are left out for good: they would
+        lie between the new ones, and their vehicles would be taken for those of now."""
+        before, self._at = self._at, now
+        ends = {cam: max(b for _, b in spans) for cam, spans in self._done.items() if spans}
+        if max(before or now, *ends.values(), now) <= now + JUMP:
+            return
+        folder, ever = Path(self.cfg.recording.dir or ""), now + timedelta(days=36500)
+        for cam in self._done:
+            segment_s = self.cfg.recording.segment_s
+            for p in await asyncio.to_thread(listing, folder / cam, ever, segment_s):
+                written = _written(p.path)
+                if p.end > now and self._is_done(cam, p) and written is not None:
+                    self._old[f"{cam}/{p.path.name}"] = written
+            self._done[cam] = [(a, min(b, now)) for a, b in self._done[cam] if a < now]
+        self._read = {p for p in self._read if (piece_start(p) or 0) <= now.timestamp()}
+        self._stretches, self._since = {}, min(self._since or now, now)
+        await self._save(s)
+        log.warning("evidence: the PC's clock was set back, reading on from %s", now.isoformat())
 
     async def _off(self, files: dict[str, list[Piece]], now: datetime) -> list[Span]:
         """When the recorder's switch was off, as far back as the files go: such a row is written
@@ -431,7 +497,7 @@ class EvidenceWorker:
         if value := await s.scalar(select(SyncState.value).where(SyncState.key == UNTIL)):
             kept = json.loads(value)
             self._since = datetime.fromisoformat(kept["since"])
-            self._failed = kept.get("failed", {})
+            self._failed, self._old = kept.get("failed", {}), kept.get("old", {})
             for cam, spans in kept["done"].items():
                 ends = [[datetime.fromisoformat(t) for t in span] for span in spans]
                 self._done[cam] = [(a, b) for a, b in ends]
@@ -447,9 +513,11 @@ class EvidenceWorker:
             cam: [[a.isoformat(), b.isoformat()] for a, b in spans]
             for cam, spans in self._done.items()
         }
-        kept = {"since": self._since.isoformat(), "done": done}
+        kept: dict[str, Any] = {"since": self._since.isoformat(), "done": done}
         if self._failed:
             kept["failed"] = self._failed
+        if self._old:
+            kept["old"] = self._old
         await s.merge(SyncState(key=UNTIL, value=json.dumps(kept)))
 
     def _forget(self, files: dict[str, list[Piece]]) -> None:
@@ -550,9 +618,14 @@ class EvidenceWorker:
         old = (stretch.at or piece.end) - 2 * GIVE_UP
         stretch.seen = [s for s in stretch.seen if s[1] > old]
         stretch.blind = [s for s in stretch.blind if s[1] > old]
+        if stretch.knows is not None:
+            stretch.knows = max(stretch.knows, old)
         for f in found:
             (stretch.blind if isinstance(f, Blind) else stretch.seen).append((f.start, f.end))
             stretch.prev = f if isinstance(f, Sighting) else stretch.prev
+        if (why := stretch.why_blind()) != stretch.unseeing:
+            stretch.unseeing, at = why, stretch.at or piece.end
+            log.info("evidence %s: %s, %s", cam, BLIND[why], at.isoformat())
         return found
 
     @staticmethod
@@ -562,7 +635,7 @@ class EvidenceWorker:
             if stretch.at and 0 <= (at - stretch.at).total_seconds() < APART_S:
                 continue
             found += stretch.finder.feed(at, small)
-            stretch.at = at
+            stretch.at, stretch.knows = at, stretch.knows or at
         return found
 
     async def _stopped(
@@ -612,7 +685,7 @@ class EvidenceWorker:
         stretch: _Stretch,
         box: Callable[[Small], Box | None],
     ) -> None:
-        cars = await self._look(self._good(cam, pieces), s, box) or [Car(None, None)]
+        cars = await self._look(self._good(cam, pieces), s, box)
         portal = self._portal(cams[cam])
         rows = await self._passings(cam, cams, portal, s)
         if len(cars) == 1:
@@ -634,8 +707,13 @@ class EvidenceWorker:
                 self._mark(cam, stretch.own, s.end)
             try:
                 async with self.sessions() as db, db.begin():
-                    await self._write(db, event, row is None, one, car, photo, portal)
+                    said = await self._write(db, event, row is None, one, car, photo, portal)
                     await self._save(db)
+                log.info(
+                    "evidence %s: event %s, %s to %s, way %s, %d pictures, %d equal reads, %s",
+                    cam, event.id, s.start.isoformat(), s.end.isoformat(), one.direction,
+                    car.pictures, car.reads, said,
+                )  # fmt: skip
             except DBAPIError as e:
                 if not _refused(e):
                     raise
@@ -650,6 +728,7 @@ class EvidenceWorker:
         a window may lie before it came or after it had gone, with only people in it."""
         windows: list[Window] = [(s.read_from, s.read_to), *([s.also] if s.also else [])]
         readings: list[Reading] = []
+        looked = 0
 
         async def shots(window: Window, most: int) -> list[Image]:
             near = [p.path for p in pieces if p.start <= window[1] and window[0] <= p.end + JOINED]
@@ -657,6 +736,7 @@ class EvidenceWorker:
 
         for n, window in enumerate(windows):
             for img in await shots(window, PICTURES // len(windows)):
+                looked += 1
                 if (read := await self._read_picture(img)) is None:
                     continue
                 readings.append((n, read, img))
@@ -664,13 +744,13 @@ class EvidenceWorker:
                 if len(same) >= ENOUGH:
                     break
         if cars := plates_in(readings):
-            return cars
+            return [replace(c, pictures=looked) for c in cars]
         there = [(max(a, s.start), min(b, s.end)) for a, b in windows]
         first = s.start, min(s.end, s.start + SHOWN) + A_PICTURE
         for window in (*(w for w in there if w[0] < w[1]), first):
             if best := await shots(window, 1):
-                return [Car(None, best[0])]
-        return []
+                return [Car(None, best[0], pictures=looked)]
+        return [Car(None, None, pictures=looked)]
 
     async def _read_picture(self, img: Image) -> FrameReading | None:
         """Its surest plate, one no edge cut before others."""
@@ -694,7 +774,7 @@ class EvidenceWorker:
                 q = select(Attempt.id).where(Attempt.ended_at.is_(None))
                 q = q.where(Attempt.id >= _id_at(HORIZON))
                 now, open_ = self.clock.now(), set(await s.scalars(q))
-            self._waited = {a: self._waited.get(a, now) for a in open_}
+            self._waited = {a: min(self._waited.get(a, now), now) for a in open_}
             if all(now - since >= BUSY for since in self._waited.values()):
                 return
             await self.clock.sleep(1)
@@ -769,12 +849,14 @@ class EvidenceWorker:
         async with self.sessions() as db:
             q = select(SiteEvent).where(SiteEvent.code == "PASSAGE", SiteEvent.id >= since)
             rows = list(await db.scalars(q.where(SiteEvent.at <= s.end + NEAR)))
+        alone = sum(lane in lanes for lane in cams.values()) == 1
         out = []
         for r in rows:
+            if alone and "camera" in (r.data.get("seen_by") or ()) and not _overlap(r, s):
+                continue  # this camera's vehicle before it, also from before a restart
             own = r.source_id.startswith(f"pass:cam:{cam}:")
-            overlaps = r.at <= s.end and s.start <= (r.until or r.at)
             here = r.source_id.startswith((*loops, *theirs))
-            if here and (overlaps or not own) and r.id not in self._taken.get(cam, ()):
+            if here and (_overlap(r, s) or not own) and r.id not in self._taken.get(cam, ()):
                 out.append(r)
         return out
 
@@ -787,25 +869,27 @@ class EvidenceWorker:
         car: Car,
         photo: bool,
         portal: list[LaneConfig],
-    ) -> None:
-        """The row with what the camera saw, judged again (see the top of this file)."""
+    ) -> str:
+        """The row with what the camera saw, judged again (see the top of this file). Its verdict
+        before and after."""
         if new:
             row = event
         else:
             q = select(SiteEvent).where(SiteEvent.id == event.id).with_for_update()
             if (locked := await db.scalar(q.execution_options(populate_existing=True))) is None:
-                return
+                return "its row is gone"
             row = locked
         d = {
             "direction": None, "seen_by": [], "process": None, "opened_by": None, "reason": None,
             "allowed": False, "plate": None, "plate_by": None, "tag_plate": None,
             "photo_note": None,
         } | row.data  # fmt: skip
+        before = _said(d)
         d["seen_by"] = [k for k in ("loop", "camera", "tag") if k == "camera" or k in d["seen_by"]]
         by_camera = row.source_id.startswith("pass:cam:")
         if not by_camera and await self._unsure(db, row):
             row.at, row.until = s.start, s.end
-        a = await self._around(db, row, d["direction"] or s.direction, portal)
+        a, loose = await self._around(db, row, d["direction"] or s.direction, portal)
         marks = [d["plate"], d["tag_plate"], *(r.plate for r in a.raises if r.kind == "PASS")]
         said = car.plate is not None and any(m and _misread(car.plate, m) for m in marks)
         exact = car.plate is not None and any(m and same_plate(car.plate, m) for m in marks)
@@ -819,7 +903,7 @@ class EvidenceWorker:
             row.at, row.until or row.at, frozenset(d["seen_by"]), d["plate"], d["tag_plate"],
             s.turned_back, "tag" if "tag" in d["seen_by"] and not d["tag_plate"] else None,
         )  # fmt: skip
-        named = _named((car.plate, d["plate"]), a) if by_camera else None
+        named = _named((car.plate, d["plate"], d["tag_plate"]), a) if by_camera else None
         if named:  # a misread is not stored: judged with the pass's plate, so it takes that pass
             v = replace(v, plate=named)
         verdict = judge(v, a)
@@ -827,8 +911,10 @@ class EvidenceWorker:
             d["process"], d["opened_by"] = verdict.process, verdict.opened_by
             d["reason"], d["allowed"] = verdict.reason, verdict.allowed
             visit = verdict.visit_id if named else row.visit_id
-            if verdict.process == "YES" and visit is None:
-                # no plate named one pass: it may be a later truck's, so it stays free
+            used = named and row.visit_id is None and any(_may_be(r, named) for r in loose)
+            if verdict.process == "YES" and (visit is None or used):
+                # no plate named one pass, or a later vehicle may have had it already
+                visit = None
                 d["process"], d["reason"], d["allowed"] = "UNKNOWN", "CAMERA_ONLY", False
         else:
             visit = row.visit_id or (verdict.visit_id if d["process"] == "YES" else None)
@@ -847,6 +933,7 @@ class EvidenceWorker:
         elif (d, lane, visit) != (row.data, row.lane, row.visit_id):
             row.data, row.lane, row.visit_id = d, lane, visit
             _again(row)
+        return f"{before} -> {_said(d)}"
 
     async def _unsure(self, db: AsyncSession, row: SiteEvent) -> bool:
         """The loop could not be trusted: its times are not used (design 5.2)."""
@@ -855,8 +942,9 @@ class EvidenceWorker:
 
     async def _around(
         self, db: AsyncSession, row: SiteEvent, way: str | None, portal: list[LaneConfig]
-    ) -> Around:
-        """As the recorder judges (events.py), from the rows it stored."""
+    ) -> tuple[Around, list[SiteEvent]]:
+        """As the recorder judges (events.py), from the rows it stored; and the later vehicles that
+        had a pass nobody knows which."""
         v = Vehicle(row.at, row.until or row.at, frozenset(row.data.get("seen_by") or ()))
         lanes, loops = {ln.id for ln in portal}, tuple(_loops(portal))
         since = _id_at(self.clock.now() - v.start + HORIZON)
@@ -867,12 +955,12 @@ class EvidenceWorker:
         cut = len(rows) == JUDGE_ROWS and v.start - CARRIED < rows[-1].at + LINGERS
         # judged late: a pass that a later vehicle has is not this one's
         later = q.where(SiteEvent.code == "PASSAGE", SiteEvent.at > v.start)
-        later = later.where(SiteEvent.at <= v.end + CARRIED, SiteEvent.visit_id.is_not(None))
         # the same visit the other way is the truck leaving again
-        gone = {
-            r.visit_id for r in await db.scalars(later)
+        after = [
+            r for r in await db.scalars(later.where(SiteEvent.at <= v.end + CARRIED))
             if not way or r.data.get("direction") in (None, way)
-        }  # fmt: skip
+        ]  # fmt: skip
+        gone = {r.visit_id for r in after if r.visit_id is not None}
 
         def here(r: SiteEvent) -> bool:
             if r.code == "PASSAGE" and r.source_id.startswith("pass:loop:"):
@@ -887,7 +975,10 @@ class EvidenceWorker:
             if r.code == "BARRIER" and r.data.get("why") == "EMERGENCY" and r.at <= v.end:
                 held = r.data.get("action") == "open" or (held and r.at > v.start)
         plates = await trucks(db, rows)
-        return around(rows, v, plates, emergency=held, edge_gap=cut)
+        loose = [
+            r for r in after if r.visit_id is None and r.data.get("process") == "YES" and here(r)
+        ]  # fmt: skip
+        return around(rows, v, plates, emergency=held, edge_gap=cut), loose
 
     # --- rows no vehicle came for --------------------------------------------------------------
 
@@ -915,11 +1006,13 @@ class EvidenceWorker:
         """What its photo note becomes (None: wait on), and whether surely no vehicle came."""
         a, b = r.at - NEAR, (r.until or r.at) + NEAR
         for (cam, _), stretch in self._stretches.items():
-            if cam in watching and stretch.covers(r.at, b):
-                touched = any(x <= b and a <= y for x, y in (*stretch.seen, *stretch.blind))
+            if cam not in watching or stretch.own > r.at:
+                continue
+            nobody = stretch.nobody(a, b)
+            read = all(self._is_done(cam, p) for p in files.get(cam, ()) if p.start <= b <= p.end)
+            if nobody is not None and read:
                 # two cameras on a gate may see different sides of it
-                nobody = len(watching) == 1 and not touched
-                return "NO_PLATE", nobody and r.data.get("process") == "NO"
+                return "NO_PLATE", nobody and len(watching) == 1 and r.data.get("process") == "NO"
         if now - (r.until or r.at) < GIVE_UP:
             return None, False
         there = [
@@ -939,8 +1032,10 @@ class EvidenceWorker:
             if note and d.get("photo_note") == "WAITING":
                 # the gate itself read its plate: only its photo is missing
                 d["photo_note"] = None if note == "NO_PLATE" and d.get("plate") else note
-            if nobody and d.get("process") == "NO":
+            before = _said(d)
+            if nobody and d.get("process") == "NO" and "camera" not in (d.get("seen_by") or ()):
                 d["process"], d["reason"] = "UNKNOWN", "TURNED_BACK"
+                log.info("evidence: event %s, no vehicle there, %s -> %s", row.id, before, _said(d))
             if d != row.data:
                 row.data = d
                 _again(row)
@@ -968,6 +1063,21 @@ class EvidenceWorker:
 def _names(row: SiteEvent | None, plate: str | None) -> bool:
     marks = (row.data.get("plate"), row.data.get("tag_plate")) if row else ()
     return bool(plate) and any(m and same_plate(plate or "", m) for m in marks)
+
+
+def _overlap(r: SiteEvent, s: Sighting) -> bool:
+    return r.at <= s.end and s.start <= (r.until or r.at)
+
+
+def _may_be(row: SiteEvent, plate: str) -> bool:
+    """Nothing read of the row's vehicle says it is not the truck of that plate."""
+    marks = (row.data.get("plate"), row.data.get("tag_plate"))
+    return all(m is None or _misread(m, plate) for m in marks)
+
+
+def _said(d: dict[str, Any]) -> str:
+    """A row's verdict, for the log."""
+    return " ".join(w for w in (d.get("process"), d.get("reason")) if w) or "none"
 
 
 def _loops(portal: Iterable[LaneConfig]) -> set[str]:
@@ -1036,23 +1146,36 @@ def _no_way(s: Sighting) -> Sighting:
 async def serve(cfg: Settings, sessions: async_sessionmaker[AsyncSession], base: Path) -> None:
     """Beside the recorder, until cancelled: whatever fails here is logged and tried again. The
     models (relative to `base`) are loaded only while the switch is on."""
-    if not cfg.recording.dir or cfg.recording.mode != "terus":
+    if not cfg.recording.dir:
         return
-    clock = SystemClock()
+    warned = False
     while True:
         try:
             async with sessions() as s:
                 on = await repo.event_log_on(s)
-            if on:
-                onnx.THREADS = 1  # this process only: a gate read that starts keeps a core
-                cv2.setNumThreads(0)  # none beside the caller
-                detector, ocr = await asyncio.to_thread(load_anpr, cfg.anpr, base)
-                claude = build_claude_reader(cfg.anpr.claude)
-                photos = EventPhotos(cfg.cctv, sessions, clock)
-                await EvidenceWorker(cfg, sessions, detector, ocr, claude, photos, clock).run()
+            if cfg.recording.mode == "terus":
+                if on:
+                    await _work(cfg, sessions, base)
+            elif on and not warned:
+                log.warning(
+                    "event_log is on, but recording.mode is %s: passings get no plate, photo or"
+                    " way from the recording. Set SPBE_RECORDING__MODE=terus and restart"
+                    " spbe-rekam.", cfg.recording.mode,
+                )  # fmt: skip
+            warned = on
         except Exception as e:  # where and the type only: a message could carry a plate
             at = traceback.extract_tb(e.__traceback__)[-1]
             log.warning(
                 "evidence stopped: %s (%s:%s)", type(e).__name__, Path(at.filename).name, at.lineno
             )
         await asyncio.sleep(AGAIN_S)
+
+
+async def _work(cfg: Settings, sessions: async_sessionmaker[AsyncSession], base: Path) -> None:
+    """Until the switch goes off; the models are freed with this call."""
+    onnx.THREADS = 1  # this process only: a gate read that starts keeps a core
+    cv2.setNumThreads(0)  # none beside the caller
+    detector, ocr = await asyncio.to_thread(load_anpr, cfg.anpr, base)
+    claude, clock = build_claude_reader(cfg.anpr.claude), SystemClock()
+    photos = EventPhotos(cfg.cctv, sessions, clock)
+    await EvidenceWorker(cfg, sessions, detector, ocr, claude, photos, clock).run()
