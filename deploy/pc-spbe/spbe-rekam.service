@@ -17,9 +17,11 @@ RestartSec=10
 KillMode=control-group
 TimeoutStopSec=15
 Environment=PYTHONUNBUFFERED=1
-# ffmpeg copies the stream; mode gerakan also decodes the sub stream and reads plates: all of it yields the CPU to the gate
+# ffmpeg copies the stream; mode gerakan also decodes the sub stream and reads plates, mode terus with event_log finds vehicles (event_evidence.py): all of it yields the CPU to the gate
 CPUWeight=20
 Nice=10
+# out of memory: this one goes before the edge and postgres (0 or less), and starts again
+OOMScoreAdjust=500
 UMask=0077
 NoNewPrivileges=yes
 ProtectSystem=strict
