@@ -61,7 +61,7 @@ the bpt cloud that accepts `awak` again first, then 0028 on a PC.
   still unsent 7 days after it was taken is given up by the list (marked sent, file deleted, a log line naming
   `photo_id` and `visit_id`), so it never holds the head of the list; at most 5000 photos or 500 MB wait unsent.
 - Gate events (migration 0039, `edge/spbe_edge/events.py`; wire contract bpt `2026-12-29-kontrak-kejadian-v1`), same bearer, beside
-  the outbox and never in it. Barrier moves (`gate_events` BARRIER) reach the cloud here, as code `BARRIER`, not as `palang` items. `GET /v1/outbox/site-events?limit=1..500` (default 200) -> `{"events": [{"id",
+  the outbox and never in it. Barrier moves (`gate_events` BARRIER) reach the cloud here, as code `BARRIER`, not as `palang` items; so does who used the tablet (`SIGN_IN`, `SIGN_OUT`, `STAFF_ACTION`, written by the web app, 2026-12-30). `GET /v1/outbox/site-events?limit=1..500` (default 200) -> `{"events": [{"id",
 "revision", "code", "at", "until", "lane", "visit_id", "data"}]}`, unsent only, by `at` then `id`.
   `POST /v1/outbox/site-event-acks {"acks": [{"id", "revision", "result"}]}` (1..500; `result` 1..100 characters, no
   NUL: `baru`, `diperbarui`, `sudah` or `tolak:<alasan>`) -> `{"acked": n}`, sets `sent_at` and `result`; an ack of

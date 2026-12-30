@@ -340,6 +340,10 @@ karena bacaan pertama loop hanya diumumkan sekali.
   tetap di memori sampai `PASSAGE`-nya tersimpan, lalu jadi file dan baris `event_photos` (`kind` `cctv`), dan `photo_note` kejadian
   itu jadi `OK` dengan `revision` baru. Kejadian yang punya `visit_id` tidak dapat foto ini. Batasnya sama: 5000 foto atau 500 MB.
   Lajur yang loopnya sendiri memulai proses (loop tidak dipakai bersama, mode otomatis) tidak IDLE lagi saat itu, jadi tanpa foto.
+- Pemakaian tablet (2026-12-30) ditulis web, bukan perekam: `apps/web/src/server/staff-events.ts`, di bawah saklar yang sama, `source_id` `staff:...`.
+  `SIGN_IN` (`result` `ok` atau `wrong`), `SIGN_OUT`, dan `STAFF_ACTION` (perusahaan, kendaraan, AMT, tag, dokumen, scan ulang, reset lajur),
+  dengan kode, nama dan role petugas. Sign-in yang salah: nama hanya kalau kodenya milik petugas aktif, satu baris semenit per kode, dan yang diketik tidak pernah
+  disimpan. Halaman yang dibuka, lama diam, sesi yang habis sendiri (8 jam) dan percobaan yang ditolak pembatas tidak dicatat.
 - `CLOSE_BEHIND` juga untuk kendaraan tanpa tanda sendiri yang membuat palang naik lagi (`REVERSE` dalam 2 detik dari datangnya): bisa
   jadi roda belakang truk sebelumnya. Lintasan yang direset gate keeper selagi truknya di loop: `TURNED_BACK`, kecuali palang lalu dibuka.
 - Jam terakhir hidup ada di `sync_state` `events_alive`; tiap start edge menulis satu `EDGE_GAP` dari jam itu, juga restart singkat, begitu
