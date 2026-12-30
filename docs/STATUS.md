@@ -340,7 +340,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Kamera edge (webcam, `driver: webcam`) hanya menyala selama ada yang membaca frame dan mati 5 detik
   sesudahnya; tombolnya mematikannya langsung di edge, untuk semua halaman.
 - **Data biometrik:** hanya embedding terenkripsi AES-256-GCM (id crew sebagai AAD), tanpa foto mentah,
-  tidak pernah di-log. Pengecualian: satu foto bukti wajah saat cocok (90 hari) dan satu foto per scan wajah yang gagal (7 hari, hanya di PC, hanya Developer).
+  tidak pernah di-log. Pengecualian: satu foto bukti wajah saat cocok (90 hari) dan satu foto per scan wajah yang gagal (7 hari di PC, hanya Developer; dikirim ke BPT Auto dan disimpan 30 hari di sana untuk peran yang diizinkan System Manager).
 
 ### Plat (ANPR)
 

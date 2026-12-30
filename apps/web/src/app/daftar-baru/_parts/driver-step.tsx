@@ -72,7 +72,7 @@ function NamePanel(props: NamePanelProps) {
   );
 }
 
-/** A new driver: consent and face first (kept on this PC only), then the name. */
+/** A new driver: consent and face first (the face stays on this PC, a failed scan's photo also goes to the cloud), then the name. */
 function NewDriver(props: NewDriverProps) {
   const [notice, setNotice] = useState<NoticeText>(null);
   const face = useFaceCamera(setNotice);

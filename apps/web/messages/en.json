@@ -2546,7 +2546,7 @@
         },
         "consent": {
           "title": "Ask the AMT's consent",
-          "body": "Ask first: may their face be kept? If the <b>AMT agrees</b>, tick this box."
+          "body": "Ask first: may their face be kept? Photos of failed scans also go to BPT Auto for at most 30 days. If the <b>AMT agrees</b>, tick this box."
         },
         "takeFace": {
           "title": "Take the face",

@@ -2546,7 +2546,7 @@
         },
         "consent": {
           "title": "Minta persetujuan AMT",
-          "body": "Tanya dulu: bolehkah wajahnya disimpan? Kalau <b>AMT setuju</b>, centang kotak ini."
+          "body": "Tanya dulu: bolehkah wajahnya disimpan? Foto scan yang gagal juga dikirim ke BPT Auto, paling lama 30 hari. Kalau <b>AMT setuju</b>, centang kotak ini."
         },
         "takeFace": {
           "title": "Ambil wajah",
