@@ -38,7 +38,10 @@ Newest first. Every entry follows this format:
 - A rush of 11 trucks in 17 minutes of footage, on the same 2 CPUs: ten rows were written 19 minutes after the first file began. The eleventh truck was still in view when the footage ended. The N4500 is slower and not measured.
 - 25 full-size recordings of 2026-12-28 (daylight): nine of nine passings with the right way and a photo of the truck, 8 of 9 plates exact, the ninth W read as H.
 - A camera without a recording yet no longer stops the worker, and a camera passing without a plate that names the pass is `UNKNOWN`, not `YES`.
-- One pass gives at most one `YES`, also when the camera misreads its plate while another pass is free.
+- One pass gives at most one `YES`, also when the camera misreads its plate, when two cameras read different plates, and when later vehicles were judged first.
+- A "without process" verdict stands: the worker used to forget after two hours that it had seen the vehicle, and changed the row to "turned back". It now says "nobody came" only of footage it has looked at and still remembers.
+- A PC clock that is set back no longer hides the vehicles that come after it.
+- `journalctl -u spbe-rekam` tells of each vehicle (no plate), of a blind camera, of work more than 30 minutes behind, and of the switch being on in a recording mode that has no worker.
 - A photo without a plate is taken while the vehicle was there. Two trucks whose recording ended (12:50, 15:03) had a photo of the road before they came, one with two people in it.
 - The gate does the same with the worker working, failing, or holding its row locks: `edge/tests/test_evidence_gate_unchanged.py`, 29 scenarios, the worker in the way before every step.
 - Docs: SPEC-EDGE 3.8, STATUS, DEVELOPMENT, TODO T-118 and T-119.
@@ -47,7 +50,7 @@ Newest first. Every entry follows this format:
 
 | Check                                   | Result                                          |
 | --------------------------------------- | ----------------------------------------------- |
-| edge `pytest`                           | pass: 1673; the 7 tests on real clips run apart |
+| edge `pytest`                           | pass: 1705; the 7 tests on real clips run apart |
 | `ruff check`, `mypy`                    | pass                                            |
 | night, rain, the N4500, the real camera | not tested: needs pc-spbe-01                    |
 

@@ -88,6 +88,8 @@ make central-install # central/api: uv sync
 make test-central    # central/api: ruff + mypy + pytest
 ```
 
+Seven tests in `edge/tests/test_vehicle_finder.py` play real clips and are skipped unless `SPBE_CLIPS_DIR` names the folder with the clips of 2026-12-28. People are in them: they stay out of git.
+
 The edge process serves two loopback ports: its API (`EDGE_PROCESS_PORT`, behind the web proxy) and the hand-off for `agen-lokasi` (config key serah, port 8471 by default, never proxied). The hand-off needs a bearer token from the file named by serah token_file (64 hex, mode 0600, else it answers 503); in dev that is .devdata/serah-token, made by tools/dev.py. `make reset` deletes it with the rest of .devdata. The same token also guards `POST /api/v1/maintenance-hold`, the update hold on the API port (config section pembaruan: status_file, minta_dir, hold_file; env `SPBE_PEMBARUAN__*`).
 
 To push the outbox to a bpt cloud without the real agent (dev and test only, standard library):
