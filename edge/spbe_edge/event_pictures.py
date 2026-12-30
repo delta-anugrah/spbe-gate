@@ -93,11 +93,11 @@ async def _key_frames(piece: Path, idle: Idle) -> Timed:
             await _stopped_until(idle, proc)
             await asyncio.wait({told}, timeout=SLICE_S)
         raw, said = await told
-    finally:
-        told.cancel()
+    finally:  # read to its end: asyncio never sees a process end whose full pipe nobody reads
         if proc.returncode is None:
-            proc.kill()
-            await proc.wait()
+            with contextlib.suppress(ProcessLookupError):  # it was done
+                proc.kill()
+        await asyncio.wait({told})
     times = [start + float(t) for t in PTS.findall(said)]
     if len(raw) != len(times) * SIZE[0] * SIZE[1]:
         return []

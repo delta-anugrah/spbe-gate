@@ -41,6 +41,7 @@ Newest first. Every entry follows this format:
 - One pass gives at most one `YES`, also when the camera misreads its plate, when two cameras read different plates, and when later vehicles were judged first.
 - A "without process" verdict stands: the worker used to forget after two hours that it had seen the vehicle, and changed the row to "turned back". It now says "nobody came" only of footage it has looked at and still remembers.
 - A PC clock that is set back no longer hides the vehicles that come after it.
+- The worker no longer hangs for good when a scan is broken off in the middle of ffmpeg's output (the database goes away, or the service stops).
 - `journalctl -u spbe-rekam` tells of each vehicle (no plate), of a blind camera, of work more than 30 minutes behind, and of the switch being on in a recording mode that has no worker.
 - A photo without a plate is taken while the vehicle was there. Two trucks whose recording ended (12:50, 15:03) had a photo of the road before they came, one with two people in it.
 - The gate does the same with the worker working, failing, or holding its row locks: `edge/tests/test_evidence_gate_unchanged.py`, 29 scenarios, the worker in the way before every step.
@@ -50,7 +51,7 @@ Newest first. Every entry follows this format:
 
 | Check                                   | Result                                          |
 | --------------------------------------- | ----------------------------------------------- |
-| edge `pytest`                           | pass: 1711; the 7 tests on real clips run apart |
+| edge `pytest`                           | pass: 1717; the 7 tests on real clips run apart |
 | `ruff check`, `mypy`                    | pass                                            |
 | night, rain, the N4500, the real camera | not tested: needs pc-spbe-01                    |
 

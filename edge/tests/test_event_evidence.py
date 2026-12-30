@@ -8,6 +8,7 @@ import logging
 import os
 import shutil
 import subprocess
+import sys
 import uuid
 import weakref
 from collections.abc import AsyncIterator, Callable, Sequence
@@ -1234,6 +1235,73 @@ async def test_an_ffmpeg_that_stands_still_is_gone_with_its_scan(
     assert await state() == "" and started[0].returncode is not None  # no zombie either
 
 
+@pytest.mark.parametrize("still", [False, True], ids=["runs", "stands still"])
+@pytest.mark.parametrize("how", ["cancelled", "twice", "raises"])
+async def test_a_scan_broken_off_in_a_burst_of_output_ends(
+    site: Site, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, how: str, still: bool
+) -> None:
+    """wait() comes back only when the pipes are read to their end."""
+    fake = tmp_path / "bin" / "ffmpeg"
+    fake.parent.mkdir()
+    fake.write_text(
+        f"#!{sys.executable}\nimport os, time\nleft = 8_000_000\n"
+        "while left:\n    left -= os.write(1, bytes(left))\ntime.sleep(60)\n"
+    )
+    fake.chmod(0o755)
+    # ffmpeg runs on for a fifth of it before it is stopped
+    monkeypatch.setattr(event_pictures, "SLICE_S", 10 if still else 100)
+    monkeypatch.setenv("PATH", f"{fake.parent}:{os.environ['PATH']}")
+    started: list[Any] = []
+    looked, noise, spawn = [0], list[Any](), asyncio.create_subprocess_exec
+    burst, open_ = asyncio.Event(), asyncio.Event()
+
+    async def start(*args: Any, **more: Any) -> Any:
+        started.append(await spawn(*args, **more, limit=1024))  # any burst is over it
+        out = started[0].stdout
+        feed = out.feed_data
+
+        def fed(data: bytes) -> None:
+            feed(data)
+            if out._paused:
+                burst.set()
+
+        monkeypatch.setattr(out, "feed_data", fed)
+        return started[0]
+
+    async def idle() -> None:
+        looked[0] += 1
+        if looked[0] < 2:
+            return
+        await burst.wait()
+        if still:
+            await asyncio.sleep(3)  # ffmpeg is stopped after 2
+        if how == "raises":
+            raise ConnectionError
+        open_.set()
+        await asyncio.sleep(60)
+
+    asyncio.get_running_loop().set_exception_handler(lambda _, told: noise.append(told))
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", start)
+    task = asyncio.create_task(event_pictures._key_frames(tmp_path / "20261228T050000Z.mp4", idle))
+    if how != "raises":
+        await asyncio.wait_for(open_.wait(), 10)
+        task.cancel()
+    if how == "twice":
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        task.cancel()
+    done, _ = await asyncio.wait({task}, timeout=5)
+    assert done, "the scan never ends"
+    assert task.cancelled() if how != "raises" else type(task.exception()) is ConnectionError
+    await asyncio.wait_for(started[0].wait(), 5)  # after a second cancel nobody waited for it
+    with pytest.raises(ProcessLookupError):
+        os.kill(started[0].pid, 0)
+    del task, done
+    gc.collect()
+    await asyncio.sleep(0)
+    assert not noise
+
+
 async def test_without_ffmpeg_every_picture_is_decoded(
     site: Site, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1250,16 +1318,13 @@ async def test_a_scan_that_is_cancelled_leaves_no_ffmpeg(
 ) -> None:
     class Hanging:
         returncode: int | None = None
-        killed = False
+        killed = asyncio.Event()
 
         async def communicate(self) -> None:
-            await asyncio.Event().wait()
+            await self.killed.wait()
 
         def kill(self) -> None:
-            self.killed = True
-
-        async def wait(self) -> int:
-            return -9
+            self.killed.set()
 
     proc = Hanging()
 
@@ -1272,7 +1337,7 @@ async def test_a_scan_that_is_cancelled_leaves_no_ffmpeg(
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert proc.killed
+    assert proc.killed.is_set()
 
 
 PERSON: Box = (200, 60, 236, 130)  # walks on the road just before the truck is there
