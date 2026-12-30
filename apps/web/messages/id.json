@@ -2120,7 +2120,7 @@
     }
   },
   "faceFailures": {
-    "subtitle": "Foto tiap scan wajah yang gagal dan alasannya: saat daftar, di gate, dan di Cek Wajah. Hanya tersimpan di PC gate dan terhapus sendiri setelah 7 hari.",
+    "subtitle": "Foto tiap scan wajah yang gagal dan alasannya: saat daftar, di gate, dan di Cek Wajah. Terhapus sendiri dari PC gate setelah 7 hari.",
     "listTitle": "Scan wajah gagal",
     "count": "{count} scan",
     "empty": "Tidak ada scan wajah yang gagal.",

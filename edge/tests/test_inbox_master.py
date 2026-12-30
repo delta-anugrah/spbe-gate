@@ -14,6 +14,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from spbe_edge.config import EvidenceConfig
 from spbe_edge.db import models as m
 from spbe_edge.db.repo import vehicle_by_epc
 from spbe_edge.serah import create_serah_app
@@ -30,7 +31,7 @@ async def http(db: Sessions, tmp_path: Path) -> AsyncIterator[httpx.AsyncClient]
     path = tmp_path / "token"
     path.write_text(TOKEN + "\n")
     path.chmod(0o600)
-    app = create_serah_app(db, str(path))
+    app = create_serah_app(db, str(path), EvidenceConfig())
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://serah"
     ) as c:

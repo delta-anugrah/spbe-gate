@@ -2120,7 +2120,7 @@
     }
   },
   "faceFailures": {
-    "subtitle": "The picture of each failed face scan and why: at registration, at the gate and in Face Check. Kept only on the gate PC and deleted by itself after 7 days.",
+    "subtitle": "The picture of each failed face scan and why: at registration, at the gate and in Face Check. Deleted from the gate PC by itself after 7 days.",
     "listTitle": "Failed face scans",
     "count": "{count} scans",
     "empty": "No failed face scans.",
