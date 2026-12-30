@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from spbe_edge.api import face as face_api
 from spbe_edge.api import stream
 from spbe_edge.api.deps import Services, Svc
+from spbe_edge.db.models import SiteEvent
 from spbe_edge.device_history import DeviceHistory
 from spbe_edge.devices.esp32_loop import Esp32LoopDoor
 from spbe_edge.devices.finder import follow
@@ -29,6 +30,8 @@ from spbe_edge.devices.io_build import build, has_loop
 from spbe_edge.devices.io_esp32 import Esp32HttpRelay
 from spbe_edge.devices.io_modbus import ModbusTcpIoModule
 from spbe_edge.devices.speaker import GateSpeaker
+from spbe_edge.event_photos import EventPhotos
+from spbe_edge.events import EventRecorder
 from spbe_edge.evidence import EvidenceService, Kind, photo_path, try_path
 from spbe_edge.face_failures import sweep
 from spbe_edge.orchestrator.controller import LaneController, Refused
@@ -73,6 +76,12 @@ def start_lanes(svc: Services) -> None:
     face = FaceService(
         svc.cfg, svc.sessions, svc.face, svc.cameras, svc.face_key, svc.bus, svc.clock
     )
+    photos = EventPhotos(svc.cfg.cctv, svc.sessions, svc.clock)
+
+    def passed(passage: SiteEvent, grab: uuid.UUID | None) -> None:
+        if grab is not None:
+            photos.attach(passage.id, grab)
+
     jobs = [
         *(c.run() for c in svc.lanes.values()),
         face.run(),
@@ -83,6 +92,16 @@ def start_lanes(svc: Services) -> None:
         sweep(svc.cfg.evidence),
         svc.foto.sapu(),
         DeviceHistory(svc.sessions, svc.clock, lambda: _flat(svc.device_states())).run(),
+        EventRecorder(
+            svc.cfg,
+            svc.sessions,
+            svc.bus,
+            svc.clock,
+            emergency=lambda lane: bool((io := svc.lane_io.get(lane)) and io.emergency()),
+            came=photos.at_loop,
+            passed=passed,
+        ).run(),
+        photos.run(),
     ]
     if svc.anpr is not None:
         detector, ocr = svc.anpr

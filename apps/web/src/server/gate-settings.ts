@@ -11,7 +11,7 @@ import { audit } from "./roles";
 /** The cloud's "Daftar dari tablet" (migration 0028): the master inbox stores it, Setelan Gate only shows it. */
 export const TABLET_REGISTER = "tablet_register";
 
-// gate_settings' keys a Developer saves (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021, 0028); the edge reads them at each vehicle's arrival
+// gate_settings' keys a Developer saves (migrations 0006, 0007, 0015, 0016, 0017, 0018, 0021, 0028, 0039); the edge reads them at each vehicle's arrival
 export const SWITCHES = [
   "doc_check",
   "cargo_check",
@@ -29,6 +29,7 @@ export const SWITCHES = [
   "voice_facility",
   "voice_plate_spell",
   "plate_from_rfid",
+  "event_log",
   // SOP-OPS-002 (migration 0016), each off until the Developer switches it on
   "manager_hold",
   "facility_check",
@@ -54,6 +55,7 @@ export const switchesIn = z.object({
   voice_facility: z.boolean(),
   voice_plate_spell: z.boolean(),
   plate_from_rfid: z.boolean(),
+  event_log: z.boolean(),
   manager_hold: z.boolean(),
   facility_check: z.boolean(),
   crew_check: z.boolean(),

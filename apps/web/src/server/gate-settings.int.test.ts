@@ -28,6 +28,7 @@ const ALL = (on: boolean) => ({
   crew_check: on,
   sop_exit: on,
   gi_cloud: on,
+  event_log: on,
 });
 const audits = async (by: string): Promise<object[]> => {
   const sql =
@@ -55,6 +56,16 @@ describe("Setelan Gate (gate_settings)", () => {
       { exit_check: false },
     ]);
     expect(await gateSwitches(db())).toEqual({ ...ALL(false), tablet_register: false });
+  });
+
+  it("saves event_log, off without a row", async () => {
+    const dev = await newStaff("DEVELOPER", "246810");
+    await db().query("DELETE FROM gate_settings WHERE key = 'event_log'");
+    expect((await gateSwitches(db())).event_log).toBe(false);
+    await saveGateSwitches(db(), dev.id, { ...ALL(false), event_log: true });
+    expect((await gateSwitches(db())).event_log).toBe(true);
+    await saveGateSwitches(db(), dev.id, ALL(false));
+    expect((await audits(dev.id)).at(-1)).toEqual({ event_log: false });
   });
 
   it("reads the cloud's tablet_register and never writes it from a Developer save", async () => {

@@ -22,6 +22,7 @@ export type GateSwitches = Record<
   | "voice_plate_spell"
   | "plate_from_rfid"
   | "tablet_register"
+  | "event_log"
   | SopSwitch,
   boolean
 >;

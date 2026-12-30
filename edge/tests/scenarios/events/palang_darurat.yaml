@@ -1,0 +1,24 @@
+name: palang_darurat
+site: SPBE-DEMO
+lane: IN-1
+seed: fixtures/seed_basic.yaml
+portal: true
+steps:
+  - { at: 0.5, press: { action: open, emergency: true } }
+  - { at: 3.0, loop: occupied } # a vehicle goes through under the held barrier
+  - { at: 6.0, loop: clear }
+  - { at: 9.0, rfid: { epc: "E28011700000020A1B2C3D01", rssi: -48 } } # a pass goes on all the same
+  - { at: 9.5, loop: occupied }
+  - { at: 9.8, anpr: { plate: "B 9123 KXA", conf: 0.93 } }
+  - { at: 10.0, press: { action: close, emergency: true } } # refused: the truck is on the loop
+  - { at: 12.0, tablet.document: { type: SPA, number: SPA-2026-000123 } }
+  - { at: 13.0, face: { crew_id: "AMT-001", score: 0.62, live_score: 0.97 } }
+  - { at: 15.0, tablet.checklist: { apd_ok: true, seal_ok: true } }
+  - { at: 18.0, loop: clear } # its own lowering is skipped: the hold keeps the barrier up
+  - { at: 20.0, press: { action: close, emergency: true } }
+expect:
+  final_state: IDLE
+  barrier_opened: true
+  alerts: [BARRIER_CLOSE_BLOCKED]
+  visit: { state: IN_SITE, flow: RECEIVING }
+  outcome: PASSED

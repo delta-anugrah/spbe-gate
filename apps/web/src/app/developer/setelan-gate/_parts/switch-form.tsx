@@ -16,6 +16,7 @@ const KEYS = [
   "exit_plate_check",
   "plate_from_rfid",
   "live_gate",
+  "event_log",
 ] as const;
 const VOICE_KEYS = [
   "voice_rfid",

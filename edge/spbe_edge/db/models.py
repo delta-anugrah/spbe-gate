@@ -248,6 +248,8 @@ FACILITY_READY = "facility_ready"  # the Manager's facility switch: a gate_setti
 PLATE_FROM_RFID = "plate_from_rfid"
 # the cloud's "Daftar dari tablet" for this SPBE, stored by the master inbox (0028): read-only here
 TABLET_REGISTER = "tablet_register"
+# record what the gate's sensors see (migration 0039): the recorder's, never the lanes'
+EVENT_LOG = "event_log"
 AUDIO_OUTPUTS = ("tablet", "gate", "both")
 VOICE_SPEEDS = (75, 85, 100)  # percent, the tablet's clip playback speed (migration 0023)
 VOICE_SPEED = 85
@@ -259,7 +261,13 @@ class GateSetting(Base):
     __tablename__ = "gate_settings"
     __table_args__ = (
         one_of(
-            "key", *GATE_SWITCHES, *SOP_SWITCHES, FACILITY_READY, PLATE_FROM_RFID, TABLET_REGISTER
+            "key",
+            *GATE_SWITCHES,
+            *SOP_SWITCHES,
+            FACILITY_READY,
+            PLATE_FROM_RFID,
+            TABLET_REGISTER,
+            EVENT_LOG,
         ),
     )
 
@@ -693,6 +701,48 @@ class GatePhoto(Base):
     photo_id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
     visit_id: Mapped[uuid.UUID]  # visits.id: the cloud's data.id of the visit
     jenis: Mapped[str]
+    sha256: Mapped[str]
+    path: Mapped[str]
+    size: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    sent_at: Mapped[datetime | None]
+
+
+class SiteEvent(Base):
+    """Something the gate's sensors saw, beside the lanes, until the cloud has it (0039)."""
+
+    __tablename__ = "site_events"
+    __table_args__ = (
+        Index("ix_site_events_unsent", "created_at", postgresql_where=text("sent_at IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    code: Mapped[str]
+    at: Mapped[datetime]
+    until: Mapped[datetime | None]
+    lane: Mapped[str | None]
+    attempt_id: Mapped[uuid.UUID | None]
+    visit_id: Mapped[uuid.UUID | None]
+    source_id: Mapped[str] = mapped_column(unique=True)  # what it was made from: once only
+    data: Mapped[dict[str, Any]]
+    revision: Mapped[int] = mapped_column(server_default=text("1"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    sent_at: Mapped[datetime | None]
+    result: Mapped[str | None]  # the cloud's answer
+
+
+class EventPhoto(Base):
+    """A photo of a gate event until agen-lokasi hands it to the cloud (migration 0039)."""
+
+    __tablename__ = "event_photos"
+    __table_args__ = (
+        one_of("kind", "cctv", "plate"),
+        Index("ix_event_photos_unsent", "created_at", postgresql_where=text("sent_at IS NULL")),
+    )
+
+    photo_id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    event_id: Mapped[uuid.UUID]  # site_events.id
+    kind: Mapped[str]
     sha256: Mapped[str]
     path: Mapped[str]
     size: Mapped[int]

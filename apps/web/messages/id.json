@@ -559,6 +559,10 @@
       "label": "Plat dari RFID (tag yang menentukan)",
       "hint": "Di gate masuk, tag RFID yang terdaftar menentukan kendaraan (sekitar 2,5 detik) dan semua data kunjungan diambil dari tag. Beberapa truk terbaca sekaligus: plat atau gate keeper yang memilih. Selain itu hasil kamera plat diabaikan: tidak ditunggu, tidak ada tanda \"plat tidak terbaca\" atau plat beda. Foto kamera tetap disimpan sebagai bukti. Risiko: tag yang pindah ke truk lain hanya terlihat di Perangkat, tab Cek Kamera Plat."
     },
+    "event_log": {
+      "label": "Catat semua kejadian gate",
+      "hint": "Tag, plat, loop, palang dan kendaraan yang lewat dikirim ke BPT Auto. Tidak mengubah cara palang bekerja."
+    },
     "tablet_register": {
       "label": "Daftar dari tablet",
       "hint": "Diatur dari BPT Auto (halaman Lokasi). Hidup: menu Daftar Baru muncul untuk gate keeper, dan alasan SPA/LO manual boleh kosong. AMT yang didaftarkan di tablet naik ke BPT Auto tanpa data wajah."

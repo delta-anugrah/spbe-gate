@@ -36,7 +36,9 @@ Dokumen ini menjawab "sistemnya terdiri dari apa dan datanya mengalir ke mana". 
 3. Keputusan → barrier/cmd, update `visits`, tulis `gate_events`, kirim state ke tablet via WS.
 4. Setiap perubahan pada enam tabel kontrak (visits, overrides, vehicles, companies, documents; sejak migrasi 0028 juga crews sebagai `awak`)
    masuk `outbox` (trigger DB) → `agen-lokasi` mengambilnya lewat serah
-   `127.0.0.1:8471` dan mengirim batch ke cloud bpt (SPEC-SYNC-BPT).
+   `127.0.0.1:8471` dan mengirim batch ke cloud bpt (SPEC-SYNC-BPT). Di luar outbox, saklar `event_log` membuat
+   perekam (`edge/spbe_edge/events.py`) mengisi `site_events` dan `event_photos`; agen-lokasi mengambilnya lewat serah
+   yang sama dan mengirimnya ke cloud (SPEC-SYNC-BPT).
 5. Downlink dokumen: SPA/LO yang dibuat di cloud ditarik `agen-lokasi` per halaman dan diserahkan ke
    `POST /v1/inbox/documents` di serah yang sama (bearer yang sama, maks 2 MB); edge menyimpannya
    (`edge/spbe_edge/sync/inbox_dokumen.py`) tanpa membuat baris outbox. Master data MOR (perusahaan, kendaraan,

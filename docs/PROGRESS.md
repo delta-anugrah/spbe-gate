@@ -88,6 +88,33 @@ Newest first. Every entry follows this format:
 
 - 7 days, on the PC only, Developer only: enough to find the cause, the least personal data kept.
 
+## 2026-12-29 · edge, web · Gate events and passing vehicles (branch feat/site-events)
+
+**1. Result**
+
+- New switch "Catat semua kejadian gate" (`event_log`, off by default): tags, plates, faces, the loop, the barrier, HOLDs and device outages are recorded beside the lanes and handed to agen-lokasi.
+- Every vehicle that leaves the loop is judged: through the process, not, or unsure with the reason. A doubt is never an accusation.
+- A vehicle no pass knows gets one CCTV photo, in `foto-kejadian` beside the visit photos. No new setting, so a rollback still starts.
+- The gate does the same with it as without it: `edge/tests/test_events_gate_unchanged.py` plays every scenario both ways.
+- Docs: SPEC-EDGE 3.8 and 8, SPEC-DATA, SPEC-SYNC-BPT, ARCHITECTURE, FLOW-GATE, STATUS, DEVELOPMENT, both READMEs.
+
+**2. Tests**
+
+| Check                               | Result                                                   |
+| ----------------------------------- | -------------------------------------------------------- |
+| edge `pytest`, six shards           | pass: 1435, 1 skipped (the plate evidence, not built)    |
+| `ruff check`, `mypy`                | pass                                                     |
+| gate, agent and a local bpt cloud   | pass: 61 events on both sides, a 136 s network cut in it |
+| the real CCTV, relay and tag reader | not tested: needs pc-spbe-01                             |
+
+**3. Needed from you**
+
+- [ ] Before the switch goes on at a site: measure on its CCTV how long opening takes, and whether it allows a second viewer.
+
+**4. Next**
+
+- The plate photo of a passing from the recording (stage 3).
+
 ## 2026-12-29 · edge, web · Connection notice, raise retry, in or out (branch feat/connection-notice)
 
 **1. Result**

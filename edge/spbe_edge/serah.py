@@ -1,7 +1,9 @@
 """The outbox API (`/v1/outbox`) for agen-lokasi, which posts the events to the bpt cloud
 (SPEC-SYNC-BPT): `GET events`, `POST acks`, `POST resends`. Rows go out as stored: `kind` is the
 table name, `payload` the contract data. The gate CCTV photos (foto_gate.py) beside them:
-`GET photos`, `GET photos/{photo_id}` (the WebP), `POST photo-acks`.
+`GET photos`, `GET photos/{photo_id}` (the WebP), `POST photo-acks`. The gate events
+(`site_events`, events.py) have their own `GET site-events`, `POST site-event-acks`,
+`GET event-photos`, `GET event-photos/{photo_id}` and `POST event-photo-acks`.
 
 Served on its own loopback port, never under the web's `/api` proxy: only a process on this PC can
 reach it, and it still needs the bearer token. The agent never touches PostgreSQL. Rows are marked
@@ -14,16 +16,17 @@ import logging
 import os
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import InstrumentedAttribute
 
 from spbe_edge.db import models as m
 from spbe_edge.sync import inbox_master
@@ -33,6 +36,7 @@ from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
 KINDS = frozenset({"visits", "overrides", "vehicles", "companies", "documents", "crews"})
 MAX_BATCH = 500
 MAX_PHOTOS = 50  # a page of gate photos; agen-lokasi posts each one on its own
+MAX_EVENTS = 200  # a page unless asked for more; one batch of the cloud's kejadian.terima
 PHOTO_GIVE_UP = timedelta(days=7)  # an unsent gate photo this old is dropped, with a log line
 log = logging.getLogger(__name__)
 MAX_INBOX_BYTES = 2 * 1024 * 1024
@@ -48,13 +52,26 @@ class TandaiFoto(BaseModel):
     photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BATCH)
 
 
+class Ack(BaseModel):
+    id: uuid.UUID
+    revision: int = Field(ge=1, le=2**31 - 1)
+    result: str = Field(min_length=1, max_length=100, pattern=r"^[^\x00]*$")  # the cloud's answer
+
+
+class TandaiKejadian(BaseModel):
+    acks: list[Ack] = Field(min_length=1, max_length=MAX_BATCH)
+
+
 def _refuse(status: int, reason: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"reason": reason})
 
 
 def _delete(paths: list[str]) -> None:
     for p in paths:
-        Path(p).unlink(missing_ok=True)
+        try:
+            Path(p).unlink(missing_ok=True)
+        except OSError as e:  # the others still go
+            log.warning("a sent photo's file not deleted (%s)", type(e).__name__)
 
 
 def _read_token(path: str | None) -> bytes:
@@ -71,6 +88,48 @@ def _read_token(path: str | None) -> bytes:
     if group_other or not _HEX64.fullmatch(data):
         raise _refuse(503, "OUTBOX_TOKEN_FILE")
     return data
+
+
+Photos = type[m.GatePhoto] | type[m.EventPhoto]
+
+
+async def _close_photos(
+    sessions: async_sessionmaker[AsyncSession],
+    table: Photos,
+    which: ColumnElement[bool],
+    *named: InstrumentedAttribute[uuid.UUID],
+    given_up: str | None = None,
+) -> Sequence[Any]:
+    """Unsent photos matching `which`: marked sent, then their files deleted. `given_up`: the log
+    line for each, of its `named` columns."""
+    async with sessions() as s, s.begin():
+        done = await s.execute(
+            update(table)
+            .where(table.sent_at.is_(None), which)
+            .values(sent_at=func.now())
+            .returning(table.path, *named)
+        )
+        rows = done.all()
+    for r in rows if given_up else ():
+        log.warning(given_up, *r[1:])
+    await asyncio.to_thread(_delete, [r.path for r in rows])
+    return rows
+
+
+async def _webp(
+    sessions: async_sessionmaker[AsyncSession], table: Photos, photo_id: uuid.UUID
+) -> Response:
+    async with sessions() as s:
+        path = await s.scalar(
+            select(table.path).where(table.photo_id == photo_id, table.sent_at.is_(None))
+        )
+    try:
+        data = await asyncio.to_thread(Path(path).read_bytes) if path else None
+    except OSError:
+        data = None
+    if data is None:
+        raise _refuse(404, "PHOTO_NOT_FOUND")
+    return Response(data, media_type="image/webp")
 
 
 def bearer(token_file: str | None) -> Callable[..., None]:
@@ -142,20 +201,14 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
     ) -> dict[str, list[dict[str, Any]]]:
         """The gate photos not yet acked, oldest first (foto_gate.py). One unsent for over
         PHOTO_GIVE_UP is given up first (marked sent, file deleted), so it never holds the head."""
-        async with sessions() as s, s.begin():
-            old = await s.execute(
-                update(m.GatePhoto)
-                .where(
-                    m.GatePhoto.sent_at.is_(None),
-                    m.GatePhoto.created_at < func.now() - PHOTO_GIVE_UP,
-                )
-                .values(sent_at=func.now())
-                .returning(m.GatePhoto.photo_id, m.GatePhoto.visit_id, m.GatePhoto.path)
-            )
-            stale = old.all()
-        for r in stale:
-            log.warning("gate photo %s of visit %s unsent for 7 days: given up", *r[:2])
-        await asyncio.to_thread(_delete, [r.path for r in stale])
+        await _close_photos(
+            sessions,
+            m.GatePhoto,
+            m.GatePhoto.created_at < func.now() - PHOTO_GIVE_UP,
+            m.GatePhoto.photo_id,
+            m.GatePhoto.visit_id,
+            given_up="gate photo %s of visit %s unsent for 7 days: given up",
+        )
         async with sessions() as s:
             rows = await s.scalars(
                 select(m.GatePhoto)
@@ -178,33 +231,109 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
 
     @router.get("/photos/{photo_id}")
     async def photo(photo_id: uuid.UUID) -> Response:
-        async with sessions() as s:
-            path = await s.scalar(
-                select(m.GatePhoto.path).where(
-                    m.GatePhoto.photo_id == photo_id, m.GatePhoto.sent_at.is_(None)
-                )
-            )
-        try:
-            data = await asyncio.to_thread(Path(path).read_bytes) if path else None
-        except OSError:
-            data = None
-        if data is None:
-            raise _refuse(404, "PHOTO_NOT_FOUND")
-        return Response(data, media_type="image/webp")
+        return await _webp(sessions, m.GatePhoto, photo_id)
 
     @router.post("/photo-acks")
     async def photo_acks(body: TandaiFoto) -> dict[str, int]:
         """Marked sent, then its file deleted: the cloud holds it now."""
-        async with sessions() as s, s.begin():
-            done = await s.scalars(
-                update(m.GatePhoto)
-                .where(m.GatePhoto.sent_at.is_(None), m.GatePhoto.photo_id.in_(body.photo_ids))
-                .values(sent_at=func.now())
-                .returning(m.GatePhoto.path)
+        which = m.GatePhoto.photo_id.in_(body.photo_ids)
+        return {"acknowledged": len(await _close_photos(sessions, m.GatePhoto, which))}
+
+    @router.get("/site-events")
+    async def site_events(
+        limit: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_EVENTS,
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Unsent gate events as kejadian.terima's items, oldest first."""
+        async with sessions() as s:
+            rows = await s.scalars(
+                select(m.SiteEvent)
+                .where(m.SiteEvent.sent_at.is_(None))
+                .order_by(m.SiteEvent.at, m.SiteEvent.id)
+                .limit(limit)
             )
-            paths = list(done.all())
-        await asyncio.to_thread(_delete, paths)
-        return {"acknowledged": len(paths)}
+            return {
+                "events": [
+                    {
+                        "id": str(r.id),
+                        "revision": r.revision,
+                        "code": r.code,
+                        "at": r.at.isoformat(),
+                        "until": r.until.isoformat() if r.until else None,
+                        "lane": r.lane,
+                        "visit_id": str(r.visit_id) if r.visit_id else None,
+                        "data": r.data,
+                    }
+                    for r in rows
+                ]
+            }
+
+    @router.post("/site-event-acks")
+    async def site_event_acks(body: TandaiKejadian) -> dict[str, int]:
+        """Sent, with the cloud's answer (a `tolak:` too, so it blocks nothing). A row rewritten
+        since it was listed (higher revision) stays unsent, as does one answered `tunda`."""
+        acked = 0
+        async with sessions() as s, s.begin():
+            for a in body.acks:
+                if a.result.startswith("tunda"):
+                    continue
+                done = await s.scalar(
+                    update(m.SiteEvent)
+                    .where(
+                        m.SiteEvent.id == a.id,
+                        m.SiteEvent.revision == a.revision,
+                        m.SiteEvent.sent_at.is_(None),
+                    )
+                    .values(sent_at=func.now(), result=a.result)
+                    .returning(m.SiteEvent.id)
+                )
+                acked += done is not None
+        return {"acked": acked}
+
+    @router.get("/event-photos")
+    async def event_photos(
+        limit: Annotated[int, Query(ge=1, le=MAX_BATCH)] = MAX_PHOTOS,
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Photos of events the cloud holds, oldest first. Given up first: a refused event's, and
+        any unsent for PHOTO_GIVE_UP. A rewritten event's photos wait for its resend."""
+        ep, ev = m.EventPhoto, m.SiteEvent
+        refused = select(ev.id).where(ev.sent_at.is_not(None), ev.result.startswith("tolak"))
+        for why, which in (
+            ("of a refused event", ep.event_id.in_(refused)),
+            ("unsent for 7 days", ep.created_at < func.now() - PHOTO_GIVE_UP),
+        ):
+            line = f"event photo %s of event %s {why}: given up"
+            await _close_photos(sessions, ep, which, ep.photo_id, ep.event_id, given_up=line)
+        async with sessions() as s:
+            rows = await s.scalars(
+                select(ep)
+                .join(ev, ev.id == ep.event_id)
+                .where(
+                    ep.sent_at.is_(None), ev.sent_at.is_not(None), ~ev.result.startswith("tolak")
+                )
+                .order_by(ep.created_at, ep.photo_id)
+                .limit(limit)
+            )
+            return {
+                "photos": [
+                    {
+                        "photo_id": str(r.photo_id),
+                        "event_id": str(r.event_id),
+                        "kind": r.kind,
+                        "sha256": r.sha256,
+                        "size": r.size,
+                    }
+                    for r in rows
+                ]
+            }
+
+    @router.get("/event-photos/{photo_id}")
+    async def event_photo(photo_id: uuid.UUID) -> Response:
+        return await _webp(sessions, m.EventPhoto, photo_id)
+
+    @router.post("/event-photo-acks")
+    async def event_photo_acks(body: TandaiFoto) -> dict[str, int]:
+        which = m.EventPhoto.photo_id.in_(body.photo_ids)
+        return {"acknowledged": len(await _close_photos(sessions, m.EventPhoto, which))}
 
     inbox = APIRouter(prefix="/v1/inbox", dependencies=[Depends(authorize)])
 
