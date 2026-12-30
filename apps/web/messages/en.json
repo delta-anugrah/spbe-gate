@@ -2141,9 +2141,9 @@
       "YAW": "Face turned away",
       "DARK": "Too dark",
       "BRIGHT": "Too bright",
-      "BLUR": "Blurred picture",
+      "BLUR": "Shaken or blurred picture",
       "MULTIPLE_FACES": "More than one face",
-      "NOT_SAME_FACE": "Photos of different people",
+      "NOT_SAME_FACE": "Photos do not match each other",
       "FACE_TAKEN": "Face already registered",
       "other": "Another reason"
     }

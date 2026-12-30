@@ -36,7 +36,7 @@ Newest first. Every entry follows this format:
 - One photo unlike the others is dropped and taken again within the 30 s; before, it refused the registration with `NOT_SAME_FACE`.
 - The photos are compared with the one most like all of them, not with the first: a bad first photo no longer refuses four good ones.
 - Registration refuses a shaken photo as `BLUR` ("tahan diam sebentar"); the gate's own check is unchanged.
-- Another person taking over the capture is still refused: two dropped photos that are alike end it.
+- Another person taking over after two or more photos is still refused: two dropped photos that are alike end it. After only one photo, that photo is dropped and the second person is registered.
 - Docs: SPEC-EDGE 6.2 and 6.4, STATUS, TODO (T-124).
 
 **2. Tests**

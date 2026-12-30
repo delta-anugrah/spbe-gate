@@ -2141,9 +2141,9 @@
       "YAW": "Wajah menoleh",
       "DARK": "Terlalu gelap",
       "BRIGHT": "Terlalu silau",
-      "BLUR": "Gambar buram",
+      "BLUR": "Gambar goyang atau buram",
       "MULTIPLE_FACES": "Lebih dari satu wajah",
-      "NOT_SAME_FACE": "Foto berisi orang berbeda",
+      "NOT_SAME_FACE": "Foto tidak cocok satu sama lain",
       "FACE_TAKEN": "Wajah sudah terdaftar",
       "other": "Alasan lain"
     }

@@ -318,7 +318,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
      Face ID (wajahnya dicerminkan seperti kamera depan ponsel): cukup melihat lurus ke kamera, 5 foto diambil
      otomatis (lolos quality gate dan liveness, satu wajah saja; toleh kiri dan kanan dihapus 2026-12-30, T-118).
-     Foto goyang atau yang beda sendiri diambil ulang otomatis; orang yang berganti di tengah tetap ditolak (T-124).
+     Foto goyang atau yang beda sendiri diambil ulang otomatis; orang yang berganti sesudah dua foto atau lebih tetap ditolak (T-124).
      Cincin di sekeliling wajah terisi tiap foto. Selama pengambilan berjalan, garis scan hijau
      menyapu lingkaran dan tulisan "Sedang memindai wajah…" tampil di atas petunjuk.
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.

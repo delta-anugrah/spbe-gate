@@ -1002,7 +1002,9 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
     30 s: 422 dengan alasan yang paling sering muncul.
   - Mulai foto ketiga, foto yang tidak mirip foto lain (`odd_one`: dibandingkan dengan foto yang paling mirip semuanya, bukan foto
     pertama) dibuang dan diambil ulang dalam batas 30 s yang sama, bukan menggagalkan pendaftaran (Abel 2026-12-30). Dua foto
-    terbuang yang saling mirip berarti orangnya berganti: langsung 422 `NOT_SAME_FACE`.
+    terbuang yang saling mirip berarti orangnya berganti: langsung 422
+    `NOT_SAME_FACE`. Kalau baru satu foto awak pertama yang terambil, foto itu yang terbuang dan orang kedua yang
+    terdaftar (semua template tetap satu orang).
   - Toleh kiri dan kanan dihapus (Abel 2026-12-30): di pc-spbe-01 2026-12-29 hanya 7 dari 68 percobaan berhasil dan
     kebanyakan gagal jauh sebelum 30 s, seperti salah arah yang langsung menggagalkan. Akibatnya foto atau layar
     yang disodorkan saat pendaftaran hanya dicegah liveness dan petugas yang mendampingi; pendaftaran jangan
@@ -1010,7 +1012,7 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
   - Tablet membaca progres dari `GET /face/cameras/{lane}/capture` (`{needed, photos, hint}`,
     null bila tidak ada) dan menampilkan preview polos (`face.mjpg?plain=true`, dicerminkan di tablet).
     Satu capture per lajur (409 `CAPTURE_BUSY`).
-  - Log edge menulis satu baris `face registration` per percobaan: berhasil atau alasannya, jumlah frame per alasan,
+  - Log edge menulis satu baris `face registration` per percobaan: berhasil (lajur dan lamanya), atau alasannya dengan jumlah frame per alasan,
     nilai liveness/ketajaman terbaik dan lamanya. Tanpa foto, embedding atau nama awak.
 - Setiap foto harus lolos quality gate + liveness; simpan embedding terenkripsi per foto
   (`face_templates`, kolom `model_name` = `sface-2021dec`).
