@@ -6,7 +6,8 @@ or unreadable: hard rule 3, checked here again after the orchestrator. Every low
 by hand (Perangkat, Palang Darurat), goes through LaneIo.close. Palang Darurat's hold (in memory,
 per portal) skips the orchestrator's automatic close until it ends. For reverse_s after a lowering,
 a loop of the portal going occupied raises the just-lowered barriers at once: the first raw read,
-polled every REVERSE_POLL_S, no debounce. A raise that fails is tried again for RAISE_RETRY_S, only
+polled every REVERSE_POLL_S, no debounce; also when the lowering failed, since a pulse whose answer
+was lost may have landed. A raise that fails is tried again for RAISE_RETRY_S, only
 while nothing newer was asked of the portal; a lowering is never tried again by itself."""
 
 import asyncio
@@ -221,14 +222,14 @@ class LaneIo:
             moves = [self._module.pulse(c, self._pulse_ms) for c in coils]
         else:
             moves = [self._module.set_coil(c, False) for c in io.barrier_coils]
-        if not await self._drive(_all(moves), "closed"):
-            return "FAULT"
+        done = await self._drive(_all(moves), "closed")
+        # also after a fault: a pulse whose answer was lost may be lowering the barriers
         loops = [o for o in (self, *self.sharing) if o._watch_loop]
         if self._reverse_s > 0 and loops:
             self._stop_reverse()
             # starts once close() lets go of the portal lock, which the raise then takes
             self._reverse = asyncio.create_task(self._reverse_on_loop(which, loops))
-        return None
+        return None if done else "FAULT"
 
     def _stop_reverse(self) -> None:
         if self._reverse is not None:

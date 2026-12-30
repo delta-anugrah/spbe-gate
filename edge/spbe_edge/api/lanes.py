@@ -33,6 +33,7 @@ from spbe_edge.devices.speaker import GateSpeaker
 from spbe_edge.event_photos import EventPhotos
 from spbe_edge.events import EventRecorder
 from spbe_edge.evidence import EvidenceService, Kind, photo_path, try_path
+from spbe_edge.face_failures import sweep
 from spbe_edge.orchestrator.controller import LaneController, Refused
 from spbe_edge.text import REASON_MIN, aman
 from spbe_edge.topics import LaneSnapshot
@@ -88,6 +89,7 @@ def start_lanes(svc: Services) -> None:
         svc.rfid.run(),
         svc.anpr_cameras.run(),
         EvidenceService(svc.cfg, svc.cameras, svc.bus, svc.anpr_cameras.for_lane).run(),
+        sweep(svc.cfg.evidence),
         svc.foto.sapu(),
         DeviceHistory(svc.sessions, svc.clock, lambda: _flat(svc.device_states())).run(),
         EventRecorder(

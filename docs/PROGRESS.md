@@ -45,7 +45,7 @@ Newest first. Every entry follows this format:
 - `journalctl -u spbe-rekam` tells of each vehicle (no plate), of a blind camera, of work more than 30 minutes behind, and of the switch being on in a recording mode that has no worker.
 - A photo without a plate is taken while the vehicle was there. Two trucks whose recording ended (12:50, 15:03) had a photo of the road before they came, one with two people in it.
 - The gate does the same with the worker working, failing, or holding its row locks: `edge/tests/test_evidence_gate_unchanged.py`, 29 scenarios, the worker in the way before every step.
-- Docs: SPEC-EDGE 3.8, STATUS, DEVELOPMENT, TODO T-118 and T-119.
+- Docs: SPEC-EDGE 3.8, STATUS, DEVELOPMENT, TODO T-120 and T-121.
 
 **2. Tests**
 
@@ -57,11 +57,70 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] T-118 on pc-spbe-01 before the switch goes on.
+- [ ] T-120 on pc-spbe-01 before the switch goes on.
 
 **4. Next**
 
-- T-119, one day against one night.
+- T-121, one day against one night.
+
+## 2026-12-30 · edge · The barrier rises again for a truck even when the relay's answer was lost (branch fix/barrier-watch-on-lost-answer)
+
+**1. Result**
+
+- A lowering whose answer never came back (`FAULT`) now also starts the watch that raises the barriers when a loop goes occupied within `timeouts.barrier_reverse_s`. Before, the barriers could come down with no watch. Found in the code, not seen happening.
+- Docs: SPEC-EDGE, STATUS, FLOW-GATE, TODO (T-119), `deploy/pc-spbe/README.md`.
+
+**2. Tests**
+
+| Check                            | Result                                         |
+| -------------------------------- | ---------------------------------------------- |
+| `uv run pytest tests/test_io.py` | pass: 47 (the 2 new ones fail on the old code) |
+| `uv run pytest` (edge)           | pass: 1213                                     |
+| pc-spbe-01                       | not tested (T-119)                             |
+
+**3. Needed from you**
+
+- [ ] T-119 on site after the release.
+
+**4. Next**
+
+- Release together with the face registration change.
+
+**Decisions**
+
+- `close` still answers `FAULT` and is still never tried again by itself. A relay that cannot be reached at all cannot raise the barriers either: only the barrier controller's own photocell covers that.
+
+## 2026-12-30 · edge, web · Failed face scans: why, with a picture, and no head turn (branch feat/face-refusal-log)
+
+**1. Result**
+
+- A face registration only needs the crew to look straight at the camera: the left and right turns are gone. Someone behind the crew delays the photos instead of failing them at the end.
+- The edge log says how each registration ended: the reason, frames per reason, best liveness and sharpness. Never a name or a picture.
+- Every failed face scan (registration, gate, Face Check) leaves one picture on the PC for 7 days, shown to a Developer in Perangkat, tab Wajah Gagal.
+- Docs: CLAUDE.md rule 2, SPEC-EDGE, STATUS, DEVELOPMENT, TODO, ADR 0002, local-app-qa.
+
+**2. Tests**
+
+| Check                                                          | Result                                                                                  |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                                         | pass: 1211                                                                              |
+| `make test-web-db`                                             | pass: 184                                                                               |
+| `pnpm exec vitest run`                                         | 679 pass, 1 fail on the dev Mac: `packages/core` ssrf.test.ts, not touched here         |
+| `pnpm lint`, `pnpm typecheck`, `uv run mypy`, `make dup-check` | pass                                                                                    |
+| Playwright, every spec                                         | 97 pass, 5 fail on an overloaded Mac; the 5 pass when repeated (swipe on the third run) |
+| pc-spbe-01 and a real tablet                                   | not tested (T-118)                                                                      |
+
+**3. Needed from you**
+
+- [ ] Include the pictures of failed scans in the DPIA (they may show a person who gave no consent).
+
+**4. Next**
+
+- Try T-118 on pc-spbe-01, then tune the thresholds from the pictures.
+
+**Decisions**
+
+- 7 days, on the PC only, Developer only: enough to find the cause, the least personal data kept.
 
 ## 2026-12-29 · edge, web · Gate events and passing vehicles (branch feat/site-events)
 

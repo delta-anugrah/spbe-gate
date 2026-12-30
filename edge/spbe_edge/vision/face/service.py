@@ -1,7 +1,7 @@
 """The face check of the gate lanes (SPEC-EDGE §2, §6.3): each face/request on the bus is answered
 with the lane camera's frames checked against the candidates' templates (verifier.py), published
-on `face`. Frames stay in memory; each check logs one line of its outcome and figures, never a
-picture, a template or who it was."""
+on `face`. A failed check leaves one picture on the PC (face_failures.py); each check logs
+one line of its outcome and figures, never a picture, a template or who it was."""
 
 import asyncio
 import logging
@@ -15,6 +15,7 @@ from spbe_edge.bus import Bus
 from spbe_edge.clock import Clock
 from spbe_edge.config import LaneConfig, Settings
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.face_failures import keep_failure
 from spbe_edge.topics import FACE, FACE_REQUEST, FaceRequest, FaceResult
 from spbe_edge.vision.face.base import FaceEngine
 from spbe_edge.vision.face.templates import load_templates
@@ -83,5 +84,7 @@ class FaceService:
         camera = self.cameras.get(lane.face_camera)
         deadline = time.monotonic() + ask.timeout_s
         r = await verify(camera, templates, self.cfg.face, deadline, self.engine)
+        if r.reason != "MATCH":
+            await keep_failure(self.cfg.evidence, "gate", r.reason, r.best_frame, r.hint)
         crew = uuid.UUID(r.crew_id) if r.crew_id else None
         return r.reason, crew, r.score, r.live_score, r.hint, r.frames_used
