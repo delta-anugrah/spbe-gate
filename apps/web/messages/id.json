@@ -1028,7 +1028,7 @@
     "faceReady": "Wajah siap. Lanjut isi data AMT.",
     "faceStep": "1. Ambil wajah",
     "faceReadyChip": "Pengambilan wajah selesai",
-    "consent": "AMT menyetujui pengambilan dan pemrosesan data biometrik wajah (UU 27/2022 PDP).",
+    "consent": "AMT menyetujui pengambilan dan pemrosesan data biometrik wajah (UU 27/2022 PDP). Foto scan wajah yang gagal dikirim ke BPT Auto dan disimpan paling lama 30 hari.",
     "retake": "Ulangi ambil wajah",
     "capturing": "Mengambil wajah…",
     "guide": {
@@ -2120,7 +2120,7 @@
     }
   },
   "faceFailures": {
-    "subtitle": "Foto tiap scan wajah yang gagal dan alasannya: saat daftar, di gate, dan di Cek Wajah. Hanya tersimpan di PC gate dan terhapus sendiri setelah 7 hari.",
+    "subtitle": "Foto tiap scan wajah yang gagal dan alasannya: saat daftar, di gate, dan di Cek Wajah. Terhapus sendiri dari PC gate setelah 7 hari. Salinannya dikirim ke BPT Auto dan terhapus setelah 30 hari.",
     "listTitle": "Scan wajah gagal",
     "count": "{count} scan",
     "empty": "Tidak ada scan wajah yang gagal.",

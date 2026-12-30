@@ -449,7 +449,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   Claude, teks mentahnya, hasilnya dibanding tag, fotonya (14 hari), dan ringkasan cocok/beda/tidak terbaca per model. Tidak pernah tampil di Logbook atau layar gate.
 - **Wajah Gagal** (Developer > Perangkat, tab Wajah Gagal, fitur `kamera-anpr`, hanya Developer, 2026-12-30; belum dicoba di pc-spbe-01):
   foto dan alasan tiap scan wajah yang gagal (daftar wajah, gate, Cek Wajah), filter jenis scan, cari, urut, halaman (GET /api/v1/face-failures).
-  Hanya di PC gate, terhapus sendiri setelah 7 hari, tidak pernah ke log atau cloud.
+  Terhapus sendiri dari PC gate setelah 7 hari, tidak pernah ke log. agen-lokasi 1.8.0 mengirimnya ke BPT Auto (menu Wajah Gagal, 30 hari); belum dicoba di pc-spbe-01.
 - **Riwayat Putus** (Developer > Perangkat, tab Riwayat Putus, fitur `reader-rfid`, hanya Developer, 2026-12-25; belum dicoba di pc-spbe-01):
   kapan tiap reader RFID, kamera plat, papan relay dan kamera wajah terputus, tersambung lagi, dan berapa lama; filter jenis dan tanggal
   (bawaan 7 hari terakhir), cari, urut, halaman (GET /api/v1/device-outages). Dicatat edge (`edge/spbe_edge/device_history.py`) dari status yang sama dengan

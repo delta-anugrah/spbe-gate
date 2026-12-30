@@ -991,8 +991,10 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
 - Scan yang gagal menyimpan satu foto untuk tim internal (Abel 2026-12-30, `edge/spbe_edge/face_failures.py`): pendaftaran (§6.4, termasuk
   `FACE_TAKEN`), cek di gate, dan Cek Wajah. Frame yang disimpan adalah frame terakhir dengan alasan gagal terbanyak, atau yang
   skornya paling dekat bila frame bagus sudah cukup. File di `SPBE_EVIDENCE__DIR`/face-failures, ukuran sama dengan foto bukti, nama
-  `{ms}-{register|gate|test}-{reason}[-{hint}].jpg` tanpa identitas. Dihapus setelah 7 hari, paling banyak 1000 foto. Hanya di
-  PC, tidak ke log atau cloud; dilihat Developer di Perangkat, tab Wajah Gagal (§7). Kamera tanpa gambar: tidak ada foto.
+  `{ms}-{register|gate|test}-{reason}[-{hint}].jpg` tanpa identitas. Dihapus setelah 7 hari, paling banyak 1000 foto. Tidak
+  pernah ke log; dilihat Developer di Perangkat, tab Wajah Gagal (§7). agen-lokasi mengirimnya ke cloud (`/v1/outbox/face-failures`,
+  SPEC-SYNC-BPT), yang menyimpannya 30 hari; berkas kosong `{id}.sent` di sampingnya berarti sudah dijawab cloud. Kamera tanpa
+  gambar: tidak ada foto.
 
 ### 6.4 Enrollment (enroll.py, guide.py)
 
@@ -1109,7 +1111,7 @@ Semua POST tablet idempotent via header `Idempotency-Key`.
 (`--port`, di belakang proxy web) dan serah di `127.0.0.1:{serah.port}` (8471), yang tidak pernah lewat proxy /api;
 port yang sama dengan `--port` ditolak saat start. `GET /v1/outbox/events?limit=1..500`, `POST /v1/outbox/acks`,
 `POST /v1/outbox/resends`, dan foto gate `GET /v1/outbox/photos`, `GET /v1/outbox/photos/{photo_id}`, `POST /v1/outbox/photo-acks`, dan kejadian gate `GET /v1/outbox/site-events`, `POST /v1/outbox/site-event-acks`,
-`GET /v1/outbox/event-photos`, `GET /v1/outbox/event-photos/{photo_id}`, `POST /v1/outbox/event-photo-acks` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503 (dan 404 untuk foto yang tidak ada).
+`GET /v1/outbox/event-photos`, `GET /v1/outbox/event-photos/{photo_id}`, `POST /v1/outbox/event-photo-acks`, dan foto scan wajah gagal `GET /v1/outbox/face-failures`, `GET /v1/outbox/face-failures/{id}`, `POST /v1/outbox/face-failure-acks` (§8; nama Inggris sejak 2026-12-01, dulu serah ambil, tandai, ulang), `Authorization: Bearer <64 hex>`, jawaban error hanya 401, 422, 503 (dan 404 untuk foto yang tidak ada).
 
 ---
 

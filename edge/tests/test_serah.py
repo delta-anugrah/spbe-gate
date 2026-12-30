@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
-from spbe_edge.config import load_config
+from spbe_edge.config import EvidenceConfig, load_config
 from spbe_edge.db import models as m
 from spbe_edge.devices.camera import CameraRegistry
 from spbe_edge.serah import KINDS, create_serah_app
@@ -33,7 +33,7 @@ def token_file(tmp_path: Path, content: str = TOKEN, mode: int = 0o600) -> Path:
 
 
 def client(db: Sessions, path: Path | None) -> httpx.AsyncClient:
-    app = create_serah_app(db, str(path) if path else None)
+    app = create_serah_app(db, str(path) if path else None, EvidenceConfig())
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://serah")
 
 

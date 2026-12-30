@@ -1028,7 +1028,7 @@
     "faceReady": "Face ready. Go on with the AMT's data.",
     "faceStep": "1. Take the face",
     "faceReadyChip": "Face capture done",
-    "consent": "The AMT consents to the capture and processing of facial biometric data (UU 27/2022 PDP).",
+    "consent": "The AMT consents to the capture and processing of facial biometric data (UU 27/2022 PDP). Photos of failed face scans are sent to BPT Auto and kept for at most 30 days.",
     "retake": "Take the face again",
     "capturing": "Taking the face…",
     "guide": {
@@ -2120,7 +2120,7 @@
     }
   },
   "faceFailures": {
-    "subtitle": "The picture of each failed face scan and why: at registration, at the gate and in Face Check. Kept only on the gate PC and deleted by itself after 7 days.",
+    "subtitle": "The picture of each failed face scan and why: at registration, at the gate and in Face Check. Deleted from the gate PC by itself after 7 days. A copy goes to BPT Auto and is deleted there after 30 days.",
     "listTitle": "Failed face scans",
     "count": "{count} scans",
     "empty": "No failed face scans.",

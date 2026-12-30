@@ -29,6 +29,38 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-31 · edge · Failed face scans go to BPT Auto with their photo (branch feat/failed-face-scans)
+
+**1. Result**
+
+- The handover API lists the kept pictures of failed scans, gives one as WebP and takes the acks; agen-lokasi 1.8.0 sends them to BPT Auto, which keeps them 30 days.
+- The PC keeps its own copy for 7 days as before, sent or not.
+- The consent sentence and the Developer list say that these photos go to BPT Auto.
+- Docs: SPEC-EDGE, SPEC-SYNC-BPT, SPEC-DATA, STATUS, DEVELOPMENT, TODO (T-125), ADR 0002, deploy/pc-spbe, CLAUDE.md.
+
+**2. Tests**
+
+| Check                                          | Result                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------- |
+| `uv run pytest` (edge)                         | pass: 1,720, 24 skipped                                        |
+| `uv run ruff check .`, `uv run mypy .`         | pass                                                           |
+| `pnpm lint`, `pnpm typecheck`                  | pass                                                           |
+| `pnpm exec vitest run`                         | 680 pass, 1 fail: `ssrf.test.ts`, the same without this change |
+| gate, agen-lokasi, nginx and BPT Auto on a Mac | pass: 2 scans stored in the cloud and marked sent              |
+| on site                                        | not tested (T-125)                                             |
+
+**3. Needed from you**
+
+- [ ] The legal owner of the consent text reads the new sentence.
+
+**4. Next**
+
+- Release after BPT Auto v0.0.161 is live, then the on-site check T-125.
+
+**Decisions**
+
+- With the photo, 30 days, seen only by the roles a System Manager switches on (Abel, 2026-12-30).
+
 ## 2026-12-30 · web · What to do before a face scan is on the screen (branch fix/face-retake)
 
 **1. Result**

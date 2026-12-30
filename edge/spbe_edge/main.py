@@ -31,7 +31,8 @@ class _Server(uvicorn.Server):
 async def _serve(port: int) -> None:
     app = create_app_from_env()
     services = app.state.services
-    serah_app = create_serah_app(services.sessions, services.cfg.serah.token_file)
+    cfg = services.cfg
+    serah_app = create_serah_app(services.sessions, cfg.serah.token_file, cfg.evidence)
     serah_port = services.cfg.serah.port
     if serah_port == port:
         raise SystemExit(f"serah.port {serah_port} is the edge's own --port; give them two ports")
