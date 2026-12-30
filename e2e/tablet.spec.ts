@@ -226,6 +226,37 @@ test("the exit lane without the plate check shows the RFID read alone", async ({
   await expect(page.getByText("Identifikasi 1/1").first()).toBeVisible();
 });
 
+// lane IN with "Plat dari RFID" on: from the tag's first read not a word about the plate camera (Abel 2026-12-30)
+for (const lane of [
+  { state: "IDENTIFYING", hold: null, vehicle: null, plate: null },
+  { state: "HOLD", hold: "TAG_CHOICE", vehicle: null, plate: null },
+  { state: "DOC_CHECK", hold: null },
+]) {
+  test(`the entry lane says nothing of the plate camera once a tag is read: ${lane.hold ?? lane.state}`, async ({
+    page,
+    request,
+  }) => {
+    const made = await request.post("/test-only/developer", { data: { clearRole: "TABLET_UJI" } });
+    expect(made.ok()).toBe(true);
+    await fakeEdge(page, {
+      ...LANE,
+      crew: null,
+      face: null,
+      ...lane,
+      plate_by_tag: true,
+      plate_reading: true,
+    });
+    await signIn(page, (await made.json()) as Account, "/gate");
+    await hydrated(page);
+
+    const reads = page.getByRole("list", { name: "Hasil identifikasi" }).first();
+    await expect(reads.getByRole("listitem")).toHaveCount(1);
+    await expect(reads).not.toContainText("Kamera plat");
+    await expect(page.getByText(/Membaca plat|plat tidak terbaca|Tidak terbaca/i)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Lihat kamera" })).toHaveCount(0);
+  });
+}
+
 test("the header never cuts the page's name, even with a device down", async ({
   page,
   request,

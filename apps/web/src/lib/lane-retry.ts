@@ -11,6 +11,7 @@ export type LaneRetry = {
 /** The plate camera's read of the pass: Claude reading it now, and who read `plate`. */
 export type LanePlate = {
   plate_reading?: boolean; // the gate keeper waits; never says who reads (Claude, kept from the tablet)
+  plate_by_tag?: boolean; // the tag gives the plate: the Gate page says nothing about the plate camera
   plate_source?: "local" | "backup" | "RFID" | null; // backup: Claude // null: typed or none; RFID: plate_from_rfid gave the tag's vehicle
 };
 

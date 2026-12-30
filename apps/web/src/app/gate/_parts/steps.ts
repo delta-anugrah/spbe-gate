@@ -139,11 +139,15 @@ export const unreadTagPlate = (
 ): string | null =>
   lane.plate === null && lane.rfid_epc !== null ? (lane.vehicle?.plate ?? null) : null;
 
-/** Whether this pass reads the plate: lane IN always, lane OUT only with "Cek plat di gate keluar" on. */
-export const platePass = (lane: Pick<Lane, "direction" | "exit_plate_check">): boolean =>
-  lane.direction === "IN" || lane.exit_plate_check;
+/** Whether this pass needs the plate camera: lane IN unless the tag gives the plate (Abel 2026-12-30), lane OUT only with "Cek plat di gate keluar" on. */
+export const platePass = (
+  lane: Pick<Lane, "direction" | "exit_plate_check" | "plate_by_tag">,
+): boolean => (lane.direction === "IN" ? !lane.plate_by_tag : lane.exit_plate_check);
 
 /** "Lihat kamera" is offered only while this pass still waits for a plate, the camera's or the tag's (Abel 2026-12-28). */
 export const cameraOffered = (
-  lane: Pick<Lane, "direction" | "exit_plate_check" | "plate" | "rfid_epc" | "vehicle">,
+  lane: Pick<
+    Lane,
+    "direction" | "exit_plate_check" | "plate_by_tag" | "plate" | "rfid_epc" | "vehicle"
+  >,
 ): boolean => platePass(lane) && lane.plate === null && unreadTagPlate(lane) === null;

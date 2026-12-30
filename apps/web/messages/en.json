@@ -720,7 +720,7 @@
     "VEHICLE_BLOCKED": "Vehicle blocked (see the Vehicles page)",
     "RFID_MISSING": "No RFID tag read, only the plate",
     "PLATE_RFID_MISMATCH": "Plate and RFID tag belong to different vehicles",
-    "TAG_CHOICE": "Several registered trucks were read at once and no plate: pick the truck at the gate",
+    "TAG_CHOICE": "Several registered trucks were read at once: pick the truck at the gate",
     "TAG_GONE": "Cancelled automatically: the truck's tag was not read for 5 minutes and the gate is clear",
     "UPDATE": "Cancelled: the app was updated from BPT Auto, the truck starts again afterwards",
     "WRONG_WAY": "It was leaving, moved to Gate out",

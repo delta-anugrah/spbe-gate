@@ -29,6 +29,32 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-30 · edge, web · No word about the plate camera while the tag gives the plate (branch fix/no-camera-text-with-tag)
+
+**1. Result**
+
+- With "Plat dari RFID" on, the Gate page no longer shows "Kamera plat", "Membaca plat, silakan tunggu…", "Tidak terbaca" or "Lihat kamera" from the first read of a registered tag. Before, they showed for the ~2.5 s the tag settles, and "Kamera plat: Tidak terbaca" stayed while several trucks were read.
+- New snapshot field `plate_by_tag`; the page's `platePass` goes by it. The `TAG_CHOICE` text no longer mentions the plate; its camera picture and "Baca plat lagi" stay, the gate keeper needs them to pick.
+- Docs: SPEC-EDGE, STATUS, FLOW-GATE, DEVELOPMENT, TODO (T-123).
+
+**2. Tests**
+
+| Check                                                     | Result                                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pnpm run lint`, `format:check`, `typecheck`              | pass                                                                                        |
+| `pnpm run test`                                           | 680 pass, 1 fail: `packages/core/src/http/ssrf.test.ts`, fails the same without this change |
+| `playwright test` (tablet, pilih-truk, belajar; a subset) | pass: 17                                                                                    |
+| `uv run pytest` (edge)                                    | pass: 1204, 11 skipped                                                                      |
+| pc-spbe-01                                                | not tested (T-123)                                                                          |
+
+**3. Needed from you**
+
+- [ ] T-123 on site after the release.
+
+**4. Next**
+
+- Release with the next version.
+
 ## 2026-12-30 · edge · The evidence worker beside the gate: load, the unchanged gate, plates (branch feat/event-evidence)
 
 **1. Result**

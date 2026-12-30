@@ -720,7 +720,7 @@
     "VEHICLE_BLOCKED": "Kendaraan diblokir (lihat halaman Kendaraan)",
     "RFID_MISSING": "Tag RFID tidak terbaca, hanya plat",
     "PLATE_RFID_MISMATCH": "Plat dan tag RFID milik kendaraan yang berbeda",
-    "TAG_CHOICE": "Beberapa kendaraan terdaftar terbaca sekaligus dan plat tidak terbaca: pilih kendaraan yang ada di gate",
+    "TAG_CHOICE": "Beberapa kendaraan terdaftar terbaca sekaligus: pilih kendaraan yang ada di gate",
     "TAG_GONE": "Dibatalkan otomatis: tag kendaraan tidak terbaca lagi 5 menit dan gate kosong",
     "UPDATE": "Dibatalkan: aplikasi diperbarui dari BPT Auto, kendaraan mengulang setelah selesai",
     "WRONG_WAY": "Ternyata keluar, dipindah ke Gate Keluar",

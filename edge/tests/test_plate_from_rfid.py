@@ -85,6 +85,19 @@ def test_the_snapshot_shows_the_tags_plate_from_rfid() -> None:
     assert snap.flags == [] and not snap.plate_reread
 
 
+@pytest.mark.parametrize("on", [True, False])
+def test_the_tablet_hears_from_the_first_read_that_the_tag_gives_the_plate(on: bool) -> None:
+    c = controller()
+    g = c.machine = lane("warn")
+    g.rules = replace(g.rules, plate_from_rfid=on, tag_settle_s=2.5)
+    g.arrive(at(0))
+    untagged = c.snapshot().plate_by_tag
+    g.rfid(at(0.3), "E1", SKID)
+
+    assert g.state is State.IDENTIFYING  # the tag still settles
+    assert not untagged and c.snapshot().plate_by_tag is on
+
+
 def test_an_unregistered_plate_read_with_a_known_tag_is_never_shown() -> None:
     """The camera misread the plate (it names no vehicle): the tag stands in, no flag, no hold,
     nothing in the checklist, the tag's plate on screen (Abel 2026-12-23)."""
