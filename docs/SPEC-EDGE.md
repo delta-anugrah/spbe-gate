@@ -992,7 +992,7 @@ async def verify(source: FrameSource, candidates: dict[str, list[np.ndarray]],
   `FACE_TAKEN`), cek di gate, dan Cek Wajah. Frame yang disimpan adalah frame terakhir dengan alasan gagal terbanyak, atau yang
   skornya paling dekat bila frame bagus sudah cukup. File di `SPBE_EVIDENCE__DIR`/face-failures, ukuran sama dengan foto bukti, nama
   `{ms}-{register|gate|test}-{reason}[-{hint}].jpg` tanpa identitas. Dihapus setelah 7 hari, paling banyak 1000 foto. Tidak
-  pernah ke log; dilihat Developer di Perangkat, tab Wajah Gagal (§7). agen-lokasi mengirimnya ke cloud (`/v1/outbox/face-failures`,
+  pernah ke log; dilihat Developer di Perangkat, tab Wajah Gagal (§7). agen-lokasi mengirimnya ke cloud (`GET /v1/outbox/face-failures`,
   SPEC-SYNC-BPT), yang menyimpannya 30 hari; berkas kosong `{id}.sent` di sampingnya berarti sudah dijawab cloud. Kamera tanpa
   gambar: tidak ada foto.
 

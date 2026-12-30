@@ -40,14 +40,14 @@ Newest first. Every entry follows this format:
 
 **2. Tests**
 
-| Check                                          | Result                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------- |
-| `uv run pytest` (edge)                         | pass: 1,720, 24 skipped                                        |
-| `uv run ruff check .`, `uv run mypy .`         | pass                                                           |
-| `pnpm lint`, `pnpm typecheck`                  | pass                                                           |
-| `pnpm exec vitest run`                         | 680 pass, 1 fail: `ssrf.test.ts`, the same without this change |
-| gate, agen-lokasi, nginx and BPT Auto on a Mac | pass: 2 scans stored in the cloud and marked sent              |
-| on site                                        | not tested (T-125)                                             |
+| Check                                          | Result                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                         | pass: 1,720, 24 skipped                                                               |
+| `uv run ruff check .`, `uv run mypy .`         | pass                                                                                  |
+| `pnpm lint`, `pnpm typecheck`                  | pass                                                                                  |
+| `pnpm exec vitest run`                         | 680 pass, 1 fail: `packages/core/src/http/ssrf.test.ts`, the same without this change |
+| gate, agen-lokasi, nginx and BPT Auto on a Mac | pass: 2 scans stored in the cloud and marked sent                                     |
+| on site                                        | not tested (T-125)                                                                    |
 
 **3. Needed from you**
 
