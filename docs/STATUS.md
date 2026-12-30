@@ -314,6 +314,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Kamera wajah (Uji Face ID, Gate, Gate (alat asli)): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
+- Kedua tab AMT memuat kotak "Supaya wajah cepat terbaca" (tablet jangan digoyang, lihat lurus, satu orang, tempat terang); di Gate cukup
+  satu baris di atas kamera wajah: "Minta AMT melihat ke kamera, pegang tablet diam" (Abel 2026-12-30).
 - **Daftarkan Wajah** (tab Daftarkan Wajah): wajah dulu, lalu data crew.
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
      Face ID (wajahnya dicerminkan seperti kamera depan ponsel): cukup melihat lurus ke kamera, 5 foto diambil

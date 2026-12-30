@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
 import { CameraSwitch, FaceView, useFaceCamera } from "@/components/face-camera";
+import { FaceTips } from "@/components/face-tips";
 import { Notice, type NoticeText } from "@/components/notice";
 import { edge, type VerifyResult } from "@/lib/api";
 import { failHint } from "@/lib/face-guide";
@@ -43,27 +44,34 @@ function Verdict({ result }: { result: VerifyResult }) {
   );
 }
 
-/** AMT's tab Cek Wajah: a registered driver looks at the camera, the edge says who it is (1:N); a test of the face check. */
-export function FaceCheck() {
-  const t = useTranslations("check");
+/** One check at a time: the edge says who looks at the lane's camera (1:N). */
+function useCheck(onNotice: (text: NoticeText) => void) {
   const { errorNotice } = useReasonText();
-  const [notice, setNotice] = useState<NoticeText>(null);
-  const { camera, toggle, flip } = useFaceCamera(setNotice);
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<VerifyResult | null>(null);
 
   async function check(lane: string) {
     setChecking(true);
     setResult(null);
-    setNotice(null);
+    onNotice(null);
     try {
       setResult(await edge.verify(lane));
     } catch (e) {
-      setNotice(errorNotice(e));
+      onNotice(errorNotice(e));
     } finally {
       setChecking(false);
     }
   }
+
+  return { checking, result, check, clear: () => setResult(null) };
+}
+
+/** AMT's tab Cek Wajah: a registered driver looks at the camera, the edge says who it is; a test of the face check. */
+export function FaceCheck() {
+  const t = useTranslations("check");
+  const [notice, setNotice] = useState<NoticeText>(null);
+  const { camera, toggle, flip } = useFaceCamera(setNotice);
+  const { checking, result, check, clear } = useCheck(setNotice);
 
   return (
     <>
@@ -75,7 +83,7 @@ export function FaceCheck() {
             camera={camera}
             onFlip={flip}
             onClick={() => {
-              setResult(null);
+              clear();
               void toggle();
             }}
             disabled={checking}
@@ -92,6 +100,7 @@ export function FaceCheck() {
           <ButtonIcon name="face" />
           {checking ? t("checking") : t("check")}
         </button>
+        <FaceTips />
       </section>
     </>
   );

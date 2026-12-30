@@ -945,6 +945,13 @@
     "UNKNOWN_PASS": "Catatan ini tidak ditemukan",
     "FACE_TAKEN": "Wajah ini sudah terdaftar atas nama {name} dengan kode {code} di {company}. Tidak perlu didaftarkan lagi, cari namanya di daftar AMT."
   },
+  "faceTips": {
+    "title": "Supaya wajah cepat terbaca",
+    "steady": "Pegang tablet dengan dua tangan, jangan digoyang",
+    "straight": "Minta AMT lepas masker dan kacamata gelap, lalu lihat lurus ke kamera",
+    "alone": "Cukup satu orang di kamera, wajahnya dekat",
+    "light": "Cari tempat terang, jangan membelakangi cahaya"
+  },
   "check": {
     "title": "Uji Face ID AMT",
     "subtitle": "Uji pengenalan wajah AMT yang sudah terdaftar",
@@ -952,7 +959,7 @@
     "match": "Cocok: {name}",
     "crewLine": "{code} · {role} · {company}",
     "scores": "skor {score} · live {live} · {frames} frame",
-    "checking": "Mengenali… lihat ke kamera",
+    "checking": "Mengenali… lihat ke kamera, jangan bergerak",
     "check": "Cek wajah"
   },
   "registerFlow": {
@@ -1026,7 +1033,7 @@
     "capturing": "Mengambil wajah…",
     "guide": {
       "idle": "Posisikan wajah di dalam lingkaran",
-      "FRONT": "Lihat lurus ke kamera",
+      "FRONT": "Lihat lurus ke kamera, jangan bergerak",
       "progress": "Kemajuan ambil wajah"
     },
     "scanning": "Sedang memindai wajah…",
@@ -1648,8 +1655,8 @@
     "recheck": "Cek ulang",
     "recount": "Hitung ulang",
     "openProcess": "Buka Bongkar & QC",
-    "matching": "Mencocokkan wajah AMT…",
-    "lookAtCamera": "Minta AMT melihat ke kamera",
+    "matching": "Mencocokkan wajah AMT, jangan goyangkan tablet…",
+    "lookAtCamera": "Minta AMT melihat ke kamera, pegang tablet diam",
     "match": "Cocok: {name}",
     "vehicle": "Kendaraan",
     "notIdentified": "Belum dikenali",

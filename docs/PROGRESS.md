@@ -29,6 +29,31 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-30 · web · What to do before a face scan is on the screen (branch fix/face-retake)
+
+**1. Result**
+
+- Both AMT tabs show "Supaya wajah cepat terbaca": hold the tablet still, look straight without mask or dark glasses, one person, a bright spot.
+- Gate says it in its one line over the face camera; the capture's own line adds "jangan bergerak".
+- Docs: STATUS, DEVELOPMENT, TODO (T-124).
+
+**2. Tests**
+
+| Check                                       | Result                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm exec playwright test`                 | pass, both projects                                                                          |
+| `pnpm exec vitest run`                      | 680 pass, 1 fails on this Mac without this change too: `packages/core/src/http/ssrf.test.ts` |
+| `eslint apps/web/src`, `typecheck`, `build` | pass                                                                                         |
+| A real tablet                               | not tested (T-124)                                                                           |
+
+**3. Needed from you**
+
+- [ ] T-124 on site after the release.
+
+**4. Next**
+
+- Nothing.
+
 ## 2026-12-30 · edge, web · A shaken or odd photo is taken again, not the whole registration (branch fix/face-retake)
 
 **1. Result**

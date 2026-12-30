@@ -945,6 +945,13 @@
     "UNKNOWN_PASS": "This record was not found",
     "FACE_TAKEN": "This face is already registered as {name} with code {code} at {company}. No need to register it again, look the name up in the AMT list."
   },
+  "faceTips": {
+    "title": "For a quick face scan",
+    "steady": "Hold the tablet with both hands and keep it still",
+    "straight": "Ask the AMT to take off mask and dark glasses, then look straight at the camera",
+    "alone": "Only one person in the camera, face close",
+    "light": "Find a bright spot, no light from behind"
+  },
   "check": {
     "title": "AMT Face ID test",
     "subtitle": "Test the recognition of a registered AMT's face",
@@ -952,7 +959,7 @@
     "match": "Match: {name}",
     "crewLine": "{code} · {role} · {company}",
     "scores": "score {score} · live {live} · {frames} frames",
-    "checking": "Recognising… look at the camera",
+    "checking": "Recognising… look at the camera, keep still",
     "check": "Check face"
   },
   "registerFlow": {
@@ -1026,7 +1033,7 @@
     "capturing": "Taking the face…",
     "guide": {
       "idle": "Place the face inside the circle",
-      "FRONT": "Look straight at the camera",
+      "FRONT": "Look straight at the camera, keep still",
       "progress": "Face capture progress"
     },
     "scanning": "Scanning the face…",
@@ -1648,8 +1655,8 @@
     "recheck": "Check again",
     "recount": "Count again",
     "openProcess": "Open Unloading & QC",
-    "matching": "Matching the AMT's face…",
-    "lookAtCamera": "Ask the AMT to look at the camera",
+    "matching": "Matching the AMT's face, keep the tablet still…",
+    "lookAtCamera": "Ask the AMT to look at the camera, hold the tablet still",
     "match": "Match: {name}",
     "vehicle": "Vehicle",
     "notIdentified": "Not identified yet",
