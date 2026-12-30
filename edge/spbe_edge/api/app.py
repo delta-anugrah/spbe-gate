@@ -18,6 +18,7 @@ from spbe_edge.api import (
     barrier,
     esp32_traffic,
     face,
+    face_failures,
     lanes,
     pembaruan,
     receipts,
@@ -95,6 +96,7 @@ def create_app(services: Services, *, lifespan: Lifespan | None = None) -> FastA
     routers = [
         system,
         face.router,
+        face_failures.router,
         anpr.router,
         lanes.router,
         lanes.tries,

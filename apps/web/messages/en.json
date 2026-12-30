@@ -173,6 +173,7 @@
       "loop": "Loop",
       "recording": "Recording",
       "plateChecks": "Plate camera check",
+      "faceFailures": "Failed Faces",
       "outages": "Outage history"
     }
   },
@@ -796,8 +797,6 @@
     "BAD_FRAME": "The camera picture could not be read",
     "FRAME_TOO_BIG": "The camera picture is too big",
     "FACE_DRAFT_GONE": "The captured face has expired (over 10 minutes), capture it again",
-    "NO_TURN": "The head did not turn as asked, try again and follow the arrow",
-    "WRONG_TURN": "Turned the wrong way, try again and follow the arrow",
     "NOT_SAME_FACE": "The photos are not of the same person. Take the face again.",
     "CAPTURE_BUSY": "This camera is already taking a face, wait until it is done",
     "CREW_NOT_FOUND": "AMT not found",
@@ -1028,8 +1027,6 @@
     "guide": {
       "idle": "Place the face inside the circle",
       "FRONT": "Look straight at the camera",
-      "LEFT": "Slowly turn your head to the left",
-      "RIGHT": "Slowly turn your head to the right",
       "progress": "Face capture progress"
     },
     "scanning": "Scanning the face…",
@@ -2115,6 +2112,42 @@
       "waiting": "Waiting for a read"
     }
   },
+  "faceFailures": {
+    "subtitle": "The picture of each failed face scan and why: at registration, at the gate and in Face Check. Kept only on the gate PC and deleted by itself after 7 days.",
+    "listTitle": "Failed face scans",
+    "count": "{count} scans",
+    "empty": "No failed face scans.",
+    "loading": "Loading…",
+    "reload": "Reload",
+    "allScans": "All scans",
+    "photo": "Show photo",
+    "col": {
+      "time": "Time",
+      "scan": "Scan",
+      "why": "Reason",
+      "photo": "Photo"
+    },
+    "scan": {
+      "register": "Face registration",
+      "gate": "Gate",
+      "test": "Face Check"
+    },
+    "reason": {
+      "NO_MATCH": "No match with a registered AMT",
+      "NOT_LIVE": "Taken for a photo or a screen",
+      "NO_FACE": "No face in the camera",
+      "TIMEOUT": "Out of time",
+      "TOO_SMALL": "Face too far away",
+      "YAW": "Face turned away",
+      "DARK": "Too dark",
+      "BRIGHT": "Too bright",
+      "BLUR": "Blurred picture",
+      "MULTIPLE_FACES": "More than one face",
+      "NOT_SAME_FACE": "Photos of different people",
+      "FACE_TAKEN": "Face already registered",
+      "other": "Another reason"
+    }
+  },
   "outages": {
     "subtitle": "When each gate device lost its connection and when it came back, recorded by the gate PC even without internet. An outage under 30 seconds is not recorded, and nothing is recorded while the gate PC is off. Kept for 90 days.",
     "listTitle": "Disconnected devices",
@@ -2514,7 +2547,7 @@
         },
         "face": {
           "title": "Follow the screen",
-          "body": "The AMT <b>looks at the camera</b>, then <b>turns slowly</b> as the arrow shows. Wait until the circle is full."
+          "body": "The AMT <b>looks straight at the camera</b>. Wait until the circle is full."
         },
         "driverName": {
           "title": "The AMT's name",

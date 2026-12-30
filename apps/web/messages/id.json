@@ -173,6 +173,7 @@
       "loop": "Loop",
       "recording": "Rekaman",
       "plateChecks": "Cek Kamera Plat",
+      "faceFailures": "Wajah Gagal",
       "outages": "Riwayat Putus"
     }
   },
@@ -796,8 +797,6 @@
     "BAD_FRAME": "Gambar kamera tidak terbaca",
     "FRAME_TOO_BIG": "Gambar kamera terlalu besar",
     "FACE_DRAFT_GONE": "Wajah yang diambil sudah tidak berlaku (lewat 10 menit), ambil wajah lagi",
-    "NO_TURN": "Kepala tidak menoleh seperti diminta, ulangi dan ikuti arah panah",
-    "WRONG_TURN": "Arah toleh salah, ulangi dan ikuti arah panah",
     "NOT_SAME_FACE": "Fotonya bukan wajah orang yang sama. Ulangi ambil wajah.",
     "CAPTURE_BUSY": "Kamera ini sedang mengambil wajah, tunggu sampai selesai",
     "CREW_NOT_FOUND": "AMT tidak ditemukan",
@@ -1028,8 +1027,6 @@
     "guide": {
       "idle": "Posisikan wajah di dalam lingkaran",
       "FRONT": "Lihat lurus ke kamera",
-      "LEFT": "Toleh pelan ke kiri",
-      "RIGHT": "Toleh pelan ke kanan",
       "progress": "Kemajuan ambil wajah"
     },
     "scanning": "Sedang memindai wajah…",
@@ -2115,6 +2112,42 @@
       "waiting": "Menunggu baca"
     }
   },
+  "faceFailures": {
+    "subtitle": "Foto tiap scan wajah yang gagal dan alasannya: saat daftar, di gate, dan di Cek Wajah. Hanya tersimpan di PC gate dan terhapus sendiri setelah 7 hari.",
+    "listTitle": "Scan wajah gagal",
+    "count": "{count} scan",
+    "empty": "Tidak ada scan wajah yang gagal.",
+    "loading": "Memuat…",
+    "reload": "Muat ulang",
+    "allScans": "Semua scan",
+    "photo": "Lihat foto",
+    "col": {
+      "time": "Waktu",
+      "scan": "Scan",
+      "why": "Alasan",
+      "photo": "Foto"
+    },
+    "scan": {
+      "register": "Daftar wajah",
+      "gate": "Gate",
+      "test": "Cek Wajah"
+    },
+    "reason": {
+      "NO_MATCH": "Tidak cocok dengan AMT terdaftar",
+      "NOT_LIVE": "Dikira foto atau layar",
+      "NO_FACE": "Tidak ada wajah di kamera",
+      "TIMEOUT": "Waktu habis",
+      "TOO_SMALL": "Wajah terlalu jauh",
+      "YAW": "Wajah menoleh",
+      "DARK": "Terlalu gelap",
+      "BRIGHT": "Terlalu silau",
+      "BLUR": "Gambar buram",
+      "MULTIPLE_FACES": "Lebih dari satu wajah",
+      "NOT_SAME_FACE": "Foto berisi orang berbeda",
+      "FACE_TAKEN": "Wajah sudah terdaftar",
+      "other": "Alasan lain"
+    }
+  },
   "outages": {
     "subtitle": "Kapan tiap perangkat gate terputus dan kapan tersambung lagi, dicatat oleh PC gate walau internet mati. Putus kurang dari 30 detik tidak dicatat, dan selama PC gate mati tidak ada catatan. Disimpan 90 hari.",
     "listTitle": "Perangkat terputus",
@@ -2514,7 +2547,7 @@
         },
         "face": {
           "title": "Ikuti petunjuk di layar",
-          "body": "AMT <b>menatap kamera</b>, lalu <b>menoleh pelan</b> sesuai tanda panah. Tunggu sampai lingkarannya penuh."
+          "body": "AMT <b>menatap lurus ke kamera</b>. Tunggu sampai lingkarannya penuh."
         },
         "driverName": {
           "title": "Nama AMT",
