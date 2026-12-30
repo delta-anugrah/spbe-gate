@@ -3,7 +3,9 @@
 table name, `payload` the contract data. The gate CCTV photos (foto_gate.py) beside them:
 `GET photos`, `GET photos/{photo_id}` (the WebP), `POST photo-acks`. The gate events
 (`site_events`, events.py) have their own `GET site-events`, `POST site-event-acks`,
-`GET event-photos`, `GET event-photos/{photo_id}` and `POST event-photo-acks`.
+`GET event-photos`, `GET event-photos/{photo_id}` and `POST event-photo-acks`. The failed
+face scans' pictures (face_failures.py): `GET face-failures`, `GET face-failures/{id}`, `POST
+face-failure-acks`.
 
 Served on its own loopback port, never under the web's `/api` proxy: only a process on this PC can
 reach it, and it still needs the bearer token. The agent never touches PostgreSQL. Rows are marked
@@ -28,6 +30,8 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import InstrumentedAttribute
 
+from spbe_edge import face_failures as ff
+from spbe_edge.config import EvidenceConfig
 from spbe_edge.db import models as m
 from spbe_edge.sync import inbox_master
 from spbe_edge.sync.inbox_dokumen import Halaman, has_nul, parse_items, terapkan
@@ -50,6 +54,10 @@ class Tandai(BaseModel):
 
 class TandaiFoto(BaseModel):
     photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BATCH)
+
+
+class TandaiWajah(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=MAX_BATCH)
 
 
 class Ack(BaseModel):
@@ -144,7 +152,9 @@ def bearer(token_file: str | None) -> Callable[..., None]:
     return authorize
 
 
-def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str | None) -> FastAPI:
+def create_serah_app(
+    sessions: async_sessionmaker[AsyncSession], token_file: str | None, evidence: EvidenceConfig
+) -> FastAPI:
     authorize = bearer(token_file)
     router = APIRouter(prefix="/v1/outbox", dependencies=[Depends(authorize)])
 
@@ -334,6 +344,35 @@ def create_serah_app(sessions: async_sessionmaker[AsyncSession], token_file: str
     async def event_photo_acks(body: TandaiFoto) -> dict[str, int]:
         which = m.EventPhoto.photo_id.in_(body.photo_ids)
         return {"acknowledged": len(await _close_photos(sessions, m.EventPhoto, which))}
+
+    @router.get("/face-failures")
+    async def face_failures() -> dict[str, list[dict[str, str | None]]]:
+        """The pictures of failed face scans the cloud has not answered for, oldest first."""
+        rows = await asyncio.to_thread(ff.unsent, evidence)
+        return {
+            "scans": [
+                {
+                    "id": f.id,
+                    "at": f.ts.isoformat(),
+                    "scan": f.scan,
+                    "reason": f.reason,
+                    "hint": f.hint,
+                }
+                for f in rows
+            ]
+        }
+
+    @router.get("/face-failures/{name}")
+    async def face_failure(name: str) -> Response:
+        data = await asyncio.to_thread(ff.webp_of, evidence, name)
+        if data is None:
+            raise _refuse(404, "PHOTO_NOT_FOUND")
+        return Response(data, media_type="image/webp")
+
+    @router.post("/face-failure-acks")
+    async def face_failure_acks(body: TandaiWajah) -> dict[str, int]:
+        """The cloud has answered: not listed again. The picture stays its 7 days on the PC."""
+        return {"acknowledged": await asyncio.to_thread(ff.mark_sent, evidence, body.ids)}
 
     inbox = APIRouter(prefix="/v1/inbox", dependencies=[Depends(authorize)])
 

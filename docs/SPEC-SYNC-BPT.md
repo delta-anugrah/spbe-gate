@@ -73,6 +73,13 @@ the bpt cloud that accepts `awak` again first, then 0028 on a PC.
   `POST /v1/outbox/event-photo-acks {"photo_ids": [...]}` work as the visit photos' routes. The list gives up (marked
   sent, file deleted, a log line) a photo of a refused event and one unsent for 7 days.
   Needs agen-lokasi 1.7.0 and bpt cloud v0.0.159 or later; with an older one the events stay on the PC (at most 90 days).
+- Failed face scans (2026-12-30, `edge/spbe_edge/face_failures.py`; wire contract bpt `2026-12-30-kontrak-wajah-gagal-v1`), same
+  bearer, no table: `GET /v1/outbox/face-failures` -> `{"scans": [{"id", "at", "scan", "reason", "hint"}]}`, oldest first, those
+  the cloud has not answered for (at most 1000 are kept); `scan` `register`, `gate` or `test`, `hint` null when there is none.
+  `GET /v1/outbox/face-failures/{id}` -> the picture as WebP (404 `PHOTO_NOT_FOUND`: gone). `POST
+/v1/outbox/face-failure-acks {"ids": [...]}` (1..500) -> `{"acknowledged": n}`: not listed again; the picture stays its 7 days
+  on the PC. One still unsent by then is lost. Never a name, a plate, a crew or a visit. Needs agen-lokasi 1.8.0 and bpt cloud
+  v0.0.161 or later; with an older one the pictures stay on the PC.
 
 kind -> jenis: `visits` `visit`, `overrides` `override`, `vehicles` `kendaraan`, `companies` `perusahaan`,
 `documents` `dokumen`, `crews` `awak` (0004 to 0026 left crews out; before 0004 also `transactions` `transaksi`,

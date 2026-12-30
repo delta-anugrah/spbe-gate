@@ -1,7 +1,9 @@
 """A picture of every face scan that failed, for our own team to see why (Abel 2026-12-30): a
 registration, a gate check or the Face ID test. Small JPEGs in evidence.dir/face-failures, named by
-time, scan and reason codes, never by crew. Personal data (UU PDP, CLAUDE.md hard rule 2): only on
-the PC, never logged or sent to the cloud, shown to a Developer alone, deleted after KEEP_S."""
+time, scan and reason codes, never by crew. Personal data (UU PDP, CLAUDE.md hard rule 2): never
+logged, shown to a Developer alone, deleted after KEEP_S. agen-lokasi sends each one to the cloud
+(serah.py), which keeps it 30 days for whoever a System Manager allows; an empty <id>.sent beside
+the picture says the cloud has answered for it."""
 
 import asyncio
 import logging
@@ -11,11 +13,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+import cv2
 from pydantic import BaseModel
 
 from spbe_edge.config import EvidenceConfig
 from spbe_edge.devices.base import Image
 from spbe_edge.evidence import PURGE_S, compress
+from spbe_edge.foto_gate import encode
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +81,28 @@ def failure_path(cfg: EvidenceConfig, name: str) -> Path | None:
     return folder / f"{name}.jpg" if folder and NAME.fullmatch(name) else None
 
 
+def unsent(cfg: EvidenceConfig) -> list[FaceFailure]:
+    """The pictures the cloud has not answered for, oldest first."""
+    folder = folder_of(cfg)
+    sent = {p.stem for p in folder.glob("*.sent")} if folder else set()
+    return [f for f in reversed(failures(cfg)) if f.id not in sent]
+
+
+def webp_of(cfg: EvidenceConfig, name: str) -> bytes | None:
+    """The picture as the cloud takes it; None when it is gone or unreadable."""
+    path = failure_path(cfg, name)
+    img = cv2.imread(str(path)) if path and path.is_file() else None
+    return None if img is None else encode(img)
+
+
+def mark_sent(cfg: EvidenceConfig, names: list[str]) -> int:
+    """Those still here will not be listed again; how many."""
+    here = [p for n in names if (p := failure_path(cfg, n)) and p.is_file()]
+    for photo in here:
+        photo.with_suffix(".sent").touch()
+    return len(here)
+
+
 async def sweep(cfg: EvidenceConfig) -> None:
     """purge() every hour, until cancelled."""
     if (folder := folder_of(cfg)) is None:
@@ -97,3 +123,6 @@ def purge(folder: Path) -> None:
         m = NAME.fullmatch(photo.stem)
         if i >= MAX_KEPT or m is None or int(m[1]) < oldest:
             photo.unlink(missing_ok=True)
+    for mark in folder.glob("*.sent"):
+        if not mark.with_suffix(".jpg").exists():
+            mark.unlink(missing_ok=True)

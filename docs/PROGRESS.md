@@ -35,7 +35,7 @@ Newest first. Every entry follows this format:
 
 - With `event_log` on, the web app stores sign-in (right or wrong PIN), sign-out, Mulai scan, Reset and every change of a company, vehicle, crew, tag or document in `site_events` (`SIGN_IN`, `SIGN_OUT`, `STAFF_ACTION`), with the staff member's code, name and role. BPT Auto's Pantau SPBE shows them. With the switch off nothing is stored.
 - Never stored: a PIN, a typed user name nobody has, an IP or a tag number. Not recorded: a session that ran out, tries refused by the rate limit, cancelling a scan, reading tags from the cloud.
-- Docs: SPEC-EDGE, SPEC-DATA, SPEC-SYNC-BPT, STATUS, DEVELOPMENT, TODO (T-125).
+- Docs: SPEC-EDGE, SPEC-DATA, SPEC-SYNC-BPT, STATUS, DEVELOPMENT, TODO (T-126).
 
 **2. Tests**
 
@@ -46,16 +46,48 @@ Newest first. Every entry follows this format:
 | `pnpm exec vitest run apps/web`                        | pass: 518                                                                    |
 | `typecheck`, `lint`                                    | pass                                                                         |
 | The rows through agen-lokasi's checks into Pantau SPBE | pass, on this Mac                                                            |
-| pc-spbe-01 and a real tablet                           | not tested (T-125)                                                           |
+| pc-spbe-01 and a real tablet                           | not tested (T-126)                                                           |
 
 **3. Needed from you**
 
-- [ ] Tell the staff in writing before this release is installed: where the switch is on, recording starts with the install (T-125).
-- [ ] BPT Auto v0.0.160 goes up before this release.
+- [ ] Tell the staff in writing before this release is installed: where the switch is on, recording starts with the install (T-126).
+- [ ] BPT Auto v0.0.162 goes up before this release.
 
 **4. Next**
 
 - Check one shift at the site against Pantau SPBE.
+
+## 2026-12-31 · edge · Failed face scans go to BPT Auto with their photo (branch feat/failed-face-scans)
+
+**1. Result**
+
+- The handover API lists the kept pictures of failed scans, gives one as WebP and takes the acks; agen-lokasi 1.8.0 sends them to BPT Auto, which keeps them 30 days.
+- The PC keeps its own copy for 7 days as before, sent or not.
+- The app's texts do not mention the sending (Abel, 2026-12-31: internal use); the Developer list no longer says the pictures stay on the PC only.
+- Docs: SPEC-EDGE, SPEC-SYNC-BPT, SPEC-DATA, STATUS, DEVELOPMENT, TODO (T-125), ADR 0002, deploy/pc-spbe, CLAUDE.md.
+
+**2. Tests**
+
+| Check                                          | Result                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `uv run pytest` (edge)                         | pass: 1,720, 24 skipped                                                               |
+| `uv run ruff check .`, `uv run mypy .`         | pass                                                                                  |
+| `pnpm lint`, `pnpm typecheck`                  | pass                                                                                  |
+| `pnpm exec vitest run`                         | 680 pass, 1 fail: `packages/core/src/http/ssrf.test.ts`, the same without this change |
+| gate, agen-lokasi, nginx and BPT Auto on a Mac | pass: 2 scans stored in the cloud and marked sent                                     |
+| on site                                        | not tested (T-125)                                                                    |
+
+**3. Needed from you**
+
+- [ ] The DPIA names these photos: the consent text does not.
+
+**4. Next**
+
+- Release after BPT Auto v0.0.161 is live, then the on-site check T-125.
+
+**Decisions**
+
+- With the photo, 30 days, seen only by the roles a System Manager switches on (Abel, 2026-12-30).
 
 ## 2026-12-30 · web · What to do before a face scan is on the screen (branch fix/face-retake)
 
