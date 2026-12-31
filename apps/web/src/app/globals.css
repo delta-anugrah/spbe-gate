@@ -1482,13 +1482,48 @@ video.mirror {
   border-radius: var(--r-md);
   background: var(--panel2);
 }
-.face-tips ul {
+.face-tips-lists {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 4px 28px;
-  margin: 6px 0 0;
-  padding-left: 1.2em;
-  list-style: disc;
+  gap: 12px 28px;
+  margin-top: 8px;
+}
+.face-tips .do {
+  color: var(--ok);
+}
+.face-tips .dont {
+  color: var(--bad);
+}
+.face-tips ul {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.face-tips li {
+  display: flex;
+  gap: 8px;
+}
+.face-tips li .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.face-tips li span {
+  color: var(--fg);
+}
+/* the Gate page: above the camera, one line each, so the camera stays in view */
+.face-tips.short {
+  padding: 8px 12px;
+}
+.face-tips.short .face-tips-lists {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-top: 0;
+}
+.face-tips.short ul {
+  margin: 0;
+  font-size: 0.92rem;
 }
 button + .face-tips {
   margin-top: 14px;

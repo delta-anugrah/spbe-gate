@@ -161,7 +161,6 @@ class CrewRef:
     code: str
     name: str
     license_expired: bool = False  # driving licence (SIM) past its date
-    company_id: uuid.UUID | None = None  # its PT: it drives any truck of that PT (2026-12-17)
 
 
 @dataclass(frozen=True)
@@ -491,15 +490,17 @@ class LaneIn:
     ) -> list[Effect]:
         if self.state is not State.FACE_CHECK:
             return []
+        if reason == "MATCH" and substitute and not self.rules.crew_check:
+            # not named: as a face nobody knows
+            reason, crew = "NO_MATCH", None
         self.face_result = FaceResult(reason, score, live, hint)
         if reason == "MATCH":
             self.crew = crew
-            other = substitute and self.rules.crew_check  # a known face of another PT
-            clip = "wajah_tidak_cocok" if other else "wajah_valid"
+            clip = "wajah_tidak_cocok" if substitute else "wajah_valid"
             said = [Say(clip)] if crew is not None else []  # no crew row: nobody to name
             if crew is not None and crew.license_expired:
                 return [*said, *self._stop(now, "LICENSE_EXPIRED", State.CHECKLIST)]
-            if substitute and self.rules.crew_check:
+            if substitute:
                 return [*said, *self._stop(now, CREW_SUBSTITUTE, State.CHECKLIST)]
             return [*said, *self._go(now, State.CHECKLIST)]
         code = FACE_CODES.get(reason, "FACE_MISMATCH")

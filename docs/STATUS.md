@@ -194,6 +194,9 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Masalah (kendaraan tidak dikenal, plat ≠ tag, dokumen tidak ada, wajah tidak cocok, …) jadi
   HOLD: gate keeper _Izinkan_ atau _Tolak_ dengan alasan (min. 2 huruf, lewat modal). Mode `enforcement: warn`
   mengubah masalah ringan jadi catatan dan lanjut.
+- **Wajah tidak tertukar (2026-12-31):** wajah di gate dibandingkan dengan semua kru terdaftar, bukan hanya kru PT truk
+  itu, dan ambang cocok naik 0,363 → 0,45. Kru PT lain ditahan (`crew_check` mati: seperti wajah tidak cocok, mode warn hanya flag). Kru yang belum punya wajah tetap ditolak. Halaman
+  AMT, Cek Wajah dan Gate menulis apa yang harus dan tidak boleh dilakukan saat wajah diambil (`FaceTips`).
 - **Scan ulang Face ID dan Baca plat lagi (2026-12-17):** wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau flag
   wajah di checklist mode warn): kamera wajah kecil di baris kamera di samping Kamera plat dengan tombol _Scan ulang
   Face ID_ (lajur kembali ke cek wajah, kamera besar tampil lagi; tombol lama _Ulangi cek wajah_ di kotak HOLD dihapus).
@@ -314,8 +317,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Kamera wajah (Uji Face ID, Gate, Gate (alat asli)): sudut kotak wajah (hijau = siap, kuning = ada yang perlu dibenahi)
   dan petunjuknya digambar tablet dari posisi wajah yang dikirim edge, jadi teksnya tajam di ukuran apa pun. Saat cek
   berjalan garis scan menyapu kamera, lalu hasilnya berkilat sekitar 1 detik: hijau ✓ cocok, merah ✗ tidak.
-- Kedua tab AMT memuat kotak "Supaya wajah cepat terbaca" (tablet jangan digoyang, lihat lurus, satu orang, tempat terang); di Gate cukup
-  satu baris di atas kamera wajah: "Minta AMT melihat ke kamera, pegang tablet diam" (Abel 2026-12-30).
+- Kedua tab AMT memuat kotak "Supaya wajah tidak salah kenal" dengan dua daftar, Lakukan dan Jangan; di Gate satu baris Lakukan dan
+  satu baris Jangan di atas kamera wajah sampai AMT cocok (Abel 2026-12-31).
 - **Daftarkan Wajah** (tab Daftarkan Wajah): wajah dulu, lalu data crew.
   1. Centang izin biometrik (UU PDP), tekan _Ambil wajah_, lalu awak mengikuti lingkaran panduan ala
      Face ID (wajahnya dicerminkan seperti kamera depan ponsel): cukup melihat lurus ke kamera, 5 foto diambil

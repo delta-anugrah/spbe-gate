@@ -14,6 +14,7 @@ from typing import Any, cast
 import httpx
 import pytest
 from helpers import ListSource, Scripted
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_api_lanes import (  # noqa: F401 (fixture)
     CFG,
@@ -140,12 +141,12 @@ def test_a_face_that_did_not_match_or_named_nobody_is_never_valid() -> None:
     assert said(no_row) == []
 
 
-def test_a_substitute_crew_is_never_valid_with_the_crew_check_on() -> None:
+def test_a_substitute_crew_is_never_valid() -> None:
     held = at_checklist_or_hold(SOP_ON)
-    free = at_checklist_or_hold(SOP)
+    unnamed = at_checklist_or_hold(SOP)
 
     assert said(held) == ["wajah_tidak_cocok"] and "wajah_valid" not in said(held)
-    assert said(free) == ["wajah_valid"]  # crew check off: any known crew may drive
+    assert said(unnamed) == ["wajah_tidak_terdaftar"]  # crew check off: as a face nobody knows
 
 
 def at_checklist_or_hold(rules: Rules) -> list[Effect]:
@@ -452,6 +453,43 @@ def test_a_retry_may_say_only_a_failure_again() -> None:
     for retry in (RETRY_IDENTITY, RETRY_DOC, RETRY_FACE):
         assert retry and not any(c.endswith("_valid") and "tidak" not in c for c in retry)
         assert retry <= CLIP_FILES
+
+
+@pytest.mark.parametrize(
+    ("crew_check", "hold", "named"),
+    [(True, "CREW_SUBSTITUTE", "DRV-001"), (False, "FACE_MISMATCH", None)],
+)
+async def test_a_crew_of_another_company_never_gets_the_truck_in(
+    db: async_sessionmaker[AsyncSession], crew_check: bool, hold: str, named: str | None
+) -> None:
+    async with db() as s, s.begin():
+        s.add(m.GateSetting(key="crew_check", enabled=crew_check))
+        outsider = await s.scalar(select(m.Crew.id).where(m.Crew.code == "DRV-001"))
+    cfg = CFG.model_copy(update={"site": CFG.site.model_copy(update={"enforcement": "block"})})
+    clock = FakeClock(SEED_DAY)
+    c = LaneController(cfg.lanes[0], cfg, db, Bus(), clock)
+    plate = normalize("B 9123 KXA")
+    assert plate is not None
+    await c.arrive()
+    await c.rfid(SKID_TAG)
+    await c.plate(plate)
+    assert c.machine.state.name == "FACE_CHECK" and c.attempt_id is not None
+
+    await c.face(
+        FaceResult(
+            ts=clock.now(),
+            attempt_id=c.attempt_id,
+            reason="MATCH",
+            crew_id=outsider,
+            score=0.8,
+            live_score=0.9,
+            outsider=True,
+        )
+    )
+
+    crew = c.snapshot().crew
+    assert (c.machine.state.name, c.machine.hold) == ("HOLD", hold)
+    assert (crew.code if crew else None) == named
 
 
 async def test_a_number_or_face_retried_says_its_failure_again_and_nothing_else_does(

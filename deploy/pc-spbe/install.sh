@@ -57,6 +57,8 @@ dengan_env() {  # dengan_env <env file> <command...>: as spbegate with that file
 }
 # shellcheck source-path=SCRIPTDIR source=cctv-env.sh
 . "$SUMBER/deploy/pc-spbe/cctv-env.sh"  # cctv_url, cctv_env_berubah: the gate photo's lines in edge.env
+# shellcheck source-path=SCRIPTDIR source=wajah-env.sh
+. "$SUMBER/deploy/pc-spbe/wajah-env.sh"  # ambang_wajah: Face ID's old threshold raised in config.yaml
 
 case "$(uname -m)" in
   x86_64) NODE_ARCH=x64; UV_ARCH=x86_64 ;;
@@ -268,6 +270,7 @@ perbarui_pasang() {  # exit 0 up, 3 migration failed; any other (2 bad version, 
   (cd "$APP/edge" && dengan_env "$ETC/edge.env" .venv/bin/alembic upgrade head) || { echo "Migrasi database gagal." >&2; exit 3; }
   cctv_env_berubah || true  # the gate photo's lines: a PC updated from the cloud gets them too (an older edge ignores them)
   rekaman_env || true  # the ANPR cameras' recording, for a PC installed before it
+  ambang_wajah || echo "PERINGATAN: ambang Face ID di $ETC/config.yaml tidak diperbarui." >&2
   systemctl start spbe-edge spbe-web spbe-tls
   layanan_sehat || { echo "Layanan tidak menyala: journalctl -u spbe-edge -u spbe-web -u spbe-tls." >&2; exit 11; }
   rekam_ulang
@@ -341,6 +344,7 @@ if [ -n "$CONFIG" ]; then
 elif [ ! -f "$ETC/config.yaml" ]; then
   install -m 0640 -o root -g "$USER_SVC" "$TEMPLAT" "$ETC/config.yaml"
 fi
+ambang_wajah
 if cmp -s "$ETC/config.yaml" "$TEMPLAT"; then
   echo
   echo "Isi dulu jalur gate (lanes) dan perangkatnya (devices) di $ETC/config.yaml, lalu jalankan installer ini lagi."

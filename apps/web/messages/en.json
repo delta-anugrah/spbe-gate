@@ -679,7 +679,7 @@
     },
     "crew_check": {
       "label": "Other-company AMT check",
-      "hint": "An AMT may drive any truck of its company. A face that matches an AMT of another company holds the vehicle."
+      "hint": "An AMT may drive any truck of their own company. This switch holds an AMT of another company and shows their name. When off, it is treated as a face that does not match."
     },
     "sop_exit": {
       "label": "SOP exit check (BAST, verification, count, GI)",
@@ -749,7 +749,7 @@
     "QC_MISSING": "QC sampling not recorded on the Unloading & QC page",
     "QTY_MISMATCH": "The filled cylinder count differs from the LO",
     "FACILITY_WAIT": "Waiting for the facility to be ready",
-    "CREW_SUBSTITUTE": "AMT of another company: not an AMT of this truck's company",
+    "CREW_SUBSTITUTE": "AMT of another company: not an AMT of this truck's company. Ask an AMT of this truck's company to face the camera, then Scan Face ID again",
     "NO_DOCUMENT": "Without a document",
     "other": "Held, check the visit's details"
   },
@@ -946,11 +946,21 @@
     "FACE_TAKEN": "This face is already registered as {name} with code {code} at {company}. No need to register it again, look the name up in the AMT list."
   },
   "faceTips": {
-    "title": "For a quick face scan",
-    "steady": "Hold the tablet with both hands and keep it still",
-    "straight": "Ask the AMT to take off mask and dark glasses, then look straight at the camera",
-    "alone": "Only one person in the camera, face close",
-    "light": "Find a bright spot, no light from behind"
+    "title": "So the face is not mistaken for another",
+    "do": "Do",
+    "dont": "Do not",
+    "self": "The AMT faces the camera in person, nobody stands in",
+    "open": "Take off mask and dark glasses, the whole face in view",
+    "straight": "Face close and centred, look straight at the camera",
+    "light": "Pick a bright spot, light from the front",
+    "steady": "Hold the tablet with both hands, still until the result shows",
+    "shake": "Shake or move the tablet",
+    "turn": "Turn, look down or talk",
+    "others": "Have someone else in the camera",
+    "backlight": "Stand with the sun or a lamp behind",
+    "photo": "Use a photo or a phone screen",
+    "shortDo": "Take off mask and dark glasses, look straight",
+    "shortDont": "Do not shake the tablet, turn or share the view"
   },
   "check": {
     "title": "AMT Face ID test",

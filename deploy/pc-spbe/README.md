@@ -229,7 +229,8 @@ Design: bpt-pembaruan `docs/superpowers/specs/2026-12-16-pembaruan-pc-design.md`
 `2026-12-16-kontrak-pembaruan-v1.md`; agen-lokasi's side: its `docs/pembaruan-pc.md`. The updater checks a signed
 bundle, unpacks it and runs **the new bundle's** `spbe-gate/deploy/pc-spbe/install.sh` as root in three calls, stdin
 `/dev/null`. These modes never prompt and never touch `/etc/spbe-gate` (`config.yaml`, `edge.env`, `web.env` besides
-its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi.
+its `APP_VERSION` line, keys, TLS), the activation or agen-lokasi. One exception: `--perbarui-pasang` raises Face ID's
+old default `match_threshold: 0.363` in `config.yaml` to 0.45 (`wajah-env.sh`); any other value stays.
 
 | Call                    | What                                                                                                                                                                                                                                                                                                                  | Exit codes                                                                                            |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
