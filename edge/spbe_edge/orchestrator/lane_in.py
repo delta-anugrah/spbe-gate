@@ -498,10 +498,10 @@ class LaneIn:
             self.crew = crew
             clip = "wajah_tidak_cocok" if substitute else "wajah_valid"
             said = [Say(clip)] if crew is not None else []  # no crew row: nobody to name
+            if substitute:  # before the licence, whose hold would hide it
+                return [*said, *self._stop(now, CREW_SUBSTITUTE, State.CHECKLIST)]
             if crew is not None and crew.license_expired:
                 return [*said, *self._stop(now, "LICENSE_EXPIRED", State.CHECKLIST)]
-            if substitute:
-                return [*said, *self._stop(now, CREW_SUBSTITUTE, State.CHECKLIST)]
             return [*said, *self._go(now, State.CHECKLIST)]
         code = FACE_CODES.get(reason, "FACE_MISMATCH")
         return [Say("wajah_tidak_terdaftar"), *self._stop(now, code, State.CHECKLIST)]

@@ -107,6 +107,13 @@ def test_a_substitute_crew_is_named_only_with_the_crew_check_and_never_let_in() 
     assert unnamed.face_result is not None and unnamed.face_result.reason == "NO_MATCH"
 
 
+def test_a_substitute_crew_with_an_expired_licence_is_held_as_a_substitute() -> None:
+    held = LaneIn(ON)
+    identified(held, SKID)
+    held.face(at(1), "MATCH", replace(AMT, license_expired=True), substitute=True)
+    assert (state(held), held.hold) == (State.HOLD, CREW_SUBSTITUTE)
+
+
 def test_an_allowed_hold_shows_the_approver_on_its_row() -> None:
     g = LaneIn(ON)
     identified(g, SKID)
