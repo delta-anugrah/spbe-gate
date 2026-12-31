@@ -29,6 +29,34 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-31 · web · Who uses the tablet, sent to BPT Auto (branch feat/staff-events)
+
+**1. Result**
+
+- With `event_log` on, the web app stores sign-in (right or wrong PIN), sign-out, Mulai scan, Reset and every change of a company, vehicle, crew, tag or document in `site_events` (`SIGN_IN`, `SIGN_OUT`, `STAFF_ACTION`), with the staff member's code, name and role. BPT Auto's Pantau SPBE shows them. With the switch off nothing is stored.
+- Never stored: a PIN, a typed user name nobody has, an IP or a tag number. Not recorded: a session that ran out, tries refused by the rate limit, cancelling a scan, reading tags from the cloud.
+- Docs: SPEC-EDGE, SPEC-DATA, SPEC-SYNC-BPT, STATUS, DEVELOPMENT, TODO (T-126).
+
+**2. Tests**
+
+| Check                                                  | Result                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `make e2e`                                             | 106 pass; `swipe.spec.ts:40` failed once (flaky, on `dev` too), passes alone |
+| `make test-web-db`                                     | pass: 190                                                                    |
+| `pnpm exec vitest run apps/web`                        | pass: 518                                                                    |
+| `typecheck`, `lint`                                    | pass                                                                         |
+| The rows through agen-lokasi's checks into Pantau SPBE | pass, on this Mac                                                            |
+| pc-spbe-01 and a real tablet                           | not tested (T-126)                                                           |
+
+**3. Needed from you**
+
+- [ ] Tell the staff in writing before this release is installed: where the switch is on, recording starts with the install (T-126).
+- [ ] BPT Auto v0.0.162 goes up before this release.
+
+**4. Next**
+
+- Check one shift at the site against Pantau SPBE.
+
 ## 2026-12-31 · edge · Failed face scans go to BPT Auto with their photo (branch feat/failed-face-scans)
 
 **1. Result**

@@ -1,16 +1,16 @@
 // relative, not @/: its unit test (server/edge-path.test.ts) runs under vitest, which has no @ alias
 import { processUrl } from "../../../server/config";
 import { safeSegments } from "../../../server/edge-path";
+import { recorded } from "../../../server/staff-events";
 
 // the /api routes with no handler here go on to the edge processing service, streamed both ways
 export const dynamic = "force-dynamic";
 
 const HOP = ["host", "connection", "content-length", "transfer-encoding", "content-encoding"];
 
-async function forward(
-  req: Request,
-  ctx: { params: Promise<{ path: string[] }> },
-): Promise<Response> {
+type Context = { params: Promise<{ path: string[] }> };
+
+async function send(req: Request, ctx: Context): Promise<Response> {
   // a segment that would move the rebuilt path (%2e%2e, %2f) was refused by the proxy already; refused again here
   const path = safeSegments((await ctx.params).path);
   // the web server's own call (server/anpr-cameras.ts), audited there: never straight from a browser
@@ -39,6 +39,8 @@ async function forward(
     return Response.json({ detail: { reason: "PROCESS_DOWN" } }, { status: 502 });
   }
 }
+
+const forward = (req: Request, ctx: Context): Promise<Response> => recorded(req, send(req, ctx));
 
 export const GET = forward;
 export const POST = forward;
