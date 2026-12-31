@@ -7,6 +7,7 @@ import { ButtonIcon } from "@/components/button-icon";
 import { CameraSwitch, FaceView } from "@/components/face-camera";
 import { EvidencePhoto, lanePhotoUrl } from "@/components/evidence-photo";
 import { FaceMark } from "@/components/face-mark";
+import { FaceTips } from "@/components/face-tips";
 import { Picture } from "@/components/viewer";
 import type { FaceCamera, Lane } from "@/lib/api";
 import { API } from "@/lib/call";
@@ -38,6 +39,7 @@ export function GateFace({
   if (lane.face) tone = lane.crew ? " ok" : " bad";
   return (
     <div className={`gate-face${tone}${matched ? " matched" : ""}`}>
+      {!lane.crew && !matched && <FaceTips short />}
       <FaceView
         camera={camera}
         bare

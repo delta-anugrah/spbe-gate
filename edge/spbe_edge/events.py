@@ -495,7 +495,8 @@ class EventRecorder:
         self._keep(_row("PLATE", f"bus:{e.event_id}", e.ts, data, lane=lane, attempt_id=attempt))
 
     def _face(self, lane: str, at: datetime, source: str, e: FaceResult | None) -> None:
-        data = {"result": e.reason if e else "NO_CANDIDATES"}
+        reason = e.reason if e else "NO_CANDIDATES"
+        data = {"result": "NO_MATCH" if e and e.outsider else reason}  # the truck is held
         attempt = e.attempt_id if e else self._attempt(lane)
         self._keep(_row("FACE", source, at, data, lane=lane, attempt_id=attempt))
 

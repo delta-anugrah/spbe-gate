@@ -1,4 +1,4 @@
-"""1:few face verification (SPEC-EDGE §6.3): good frames vote in a sliding window until a deadline.
+"""Face verification (SPEC-EDGE §6.3): good frames vote in a sliding window until a deadline.
 
 MATCH when one candidate wins >= min_votes frames at >= match_threshold and the window's median
 liveness >= live_threshold, or earlier, before the window fills, when every frame so far (at least

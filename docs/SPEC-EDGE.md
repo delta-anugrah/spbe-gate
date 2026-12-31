@@ -114,7 +114,7 @@ evidence: # foto bukti per lintasan (T-66)
   max_width: 640
   quality: 70 # 30-95
 
-  match_threshold: 0.363 # cosine, tuning di lapangan
+  match_threshold: 0.45 # cosine; installer menaikkan 0.363 lama di PC, angka lain dibiarkan (OQ #22)
   live_threshold: 0.80
   window_frames: 7
   min_votes: 3
@@ -132,17 +132,17 @@ cctv: # foto CCTV gate per lintasan untuk cloud (§4.3); url kosong atau foto_di
 
 Prefix: `lane/{lane}/`
 
-| Topic         | Publisher    | Payload                                                                                                                                                                                                                                                                                                                                                               |
-| ------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rfid`        | devices/rfid | `{event_id, ts, epc, antenna, rssi\|null, strength}` (strength 0-100, §3.3; rssi null dari `electron_tcp`)                                                                                                                                                                                                                                                            |
-| `loop`        | devices/io   | `{event_id, ts, state: "occupied"\|"clear"}`                                                                                                                                                                                                                                                                                                                          |
-| `anpr`        | vision/anpr  | `{event_id, ts, plate, conf, raw_text, frame_ref, attempt_id}`; attempt_id = pass yang dibaca (null dari ANPR on-camera)                                                                                                                                                                                                                                              |
-| `face`        | vision/face  | `{event_id, ts, attempt_id, reason, crew_id\|null, score, live_score, hint\|null}`; reason `MATCH\|NO_MATCH\|NOT_LIVE\|NO_FACE\|TIMEOUT\|NO_CANDIDATES`; hint `TOO_SMALL\|YAW\|DARK\|BRIGHT\|BLUR\|NO_FACE` (§6.3). Tanpa frame: event ini tidak membawa foto wajah (UU PDP; foto scan gagal tidak lewat event ini: disimpan di PC 7 hari dan dikirim ke cloud, §6.3) |
-| face/request  | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}`                                                                                                                                                                                                                                                                                                                |
-| barrier/cmd   | orchestrator | `{event_id, action: "open"\|"close"\|"stop", reason, which: "both"\|"left"\|"right"}` (palang ganda: `which` dari `barrier_rules` per jenis kendaraan, bawaan both)                                                                                                                                                                                                   |
-| barrier/state | devices/io   | `{ts, state: "open"\|"closed"\|"fault"}`                                                                                                                                                                                                                                                                                                                              |
-| `state`       | orchestrator | snapshot lane (lihat §4.4), sama dengan jawaban GET /lanes/{lane}; nilai terakhir disimpan untuk subscriber baru                                                                                                                                                                                                                                                      |
-| `alert`       | orchestrator | `{event_id, ts, code, message, severity}`                                                                                                                                                                                                                                                                                                                             |
+| Topic         | Publisher    | Payload                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rfid`        | devices/rfid | `{event_id, ts, epc, antenna, rssi\|null, strength}` (strength 0-100, §3.3; rssi null dari `electron_tcp`)                                                                                                                                                                                                                                                                                                                        |
+| `loop`        | devices/io   | `{event_id, ts, state: "occupied"\|"clear"}`                                                                                                                                                                                                                                                                                                                                                                                      |
+| `anpr`        | vision/anpr  | `{event_id, ts, plate, conf, raw_text, frame_ref, attempt_id}`; attempt_id = pass yang dibaca (null dari ANPR on-camera)                                                                                                                                                                                                                                                                                                          |
+| `face`        | vision/face  | `{event_id, ts, attempt_id, reason, crew_id\|null, score, live_score, hint\|null, outsider}`; outsider = crew_id terdaftar tapi bukan kandidat; reason `MATCH\|NO_MATCH\|NOT_LIVE\|NO_FACE\|TIMEOUT\|NO_CANDIDATES`; hint `TOO_SMALL\|YAW\|DARK\|BRIGHT\|BLUR\|NO_FACE` (§6.3). Tanpa frame: event ini tidak membawa foto wajah (UU PDP; foto scan gagal tidak lewat event ini: disimpan di PC 7 hari dan dikirim ke cloud, §6.3) |
+| face/request  | orchestrator | `{visit_attempt_id, candidates: [crew_id], timeout_s}`                                                                                                                                                                                                                                                                                                                                                                            |
+| barrier/cmd   | orchestrator | `{event_id, action: "open"\|"close"\|"stop", reason, which: "both"\|"left"\|"right"}` (palang ganda: `which` dari `barrier_rules` per jenis kendaraan, bawaan both)                                                                                                                                                                                                                                                               |
+| barrier/state | devices/io   | `{ts, state: "open"\|"closed"\|"fault"}`                                                                                                                                                                                                                                                                                                                                                                                          |
+| `state`       | orchestrator | snapshot lane (lihat §4.4), sama dengan jawaban GET /lanes/{lane}; nilai terakhir disimpan untuk subscriber baru                                                                                                                                                                                                                                                                                                                  |
+| `alert`       | orchestrator | `{event_id, ts, code, message, severity}`                                                                                                                                                                                                                                                                                                                                                                                         |
 
 `frame_ref` belum diisi: foto bukti dicari dari attempt lewat GET `/lanes/{lane}/photo/{attempt}/{plate,face}.jpg` (§4).
 
@@ -509,7 +509,10 @@ FACE_CHECK  publish face/request dengan kandidat:
              RECEIVING → crew aktif milik transportir truk itu (role AMT)
              DISPATCH  → crew aktif milik agent truk itu (role DRIVER)
              (Abel 2026-12-17: kru membawa truk mana saja milik PT-nya, tidak ada lagi ikatan kru ke satu truk;
-             kru PT lain bukan kandidat, jadi wajahnya HOLD(FACE_MISMATCH) dan Gate Keeper yang memutuskan)
+             kru PT lain tidak boleh membawa truk ini)
+  Wajah dibandingkan dengan SEMUA kru aktif yang terdaftar, bukan hanya kandidat (2026-12-31): kalau hanya kandidat,
+  kru PT lain terbaca sebagai kandidat yang paling mirip. Yang cocok di luar kandidat (`FaceResult.outsider`) tidak
+  pernah dianggap cocok: HOLD(CREW_SUBSTITUTE) dengan `crew_check`, tanpa itu FACE_MISMATCH tanpa nama (mode warn: flag).
   match & live          → CHECKLIST
   live_score < th       → HOLD(LIVENESS_FAIL)
   no match              → HOLD(FACE_MISMATCH)
@@ -674,26 +677,26 @@ mulai, sama untuk semua lajur. Lihat §4.5.
 
 State machine mengeluarkan effect `Say(clip)` pada keputusannya; controller menyimpannya setelah commit:
 
-| Keputusan                                                                                                                | Klip                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Bacaan plat pertama attempt dari ANPR atau foto truk (lajur IN, `voice_plate_spell`; tidak bila `plate_from_rfid` hidup) | `eja_*` per karakter, `eja_jeda` di antara kelompok (lihat bawah)                       |
-| Tag dan plat cocok                                                                                                       | `rfid_valid`, `plat_valid`                                                              |
-| Tag saja (kamera gagal; plat tag dipakai, 2026-12-23)                                                                    | `rfid_valid`, `plat_valid`                                                              |
-| Tag dikenal dengan `plate_from_rfid` hidup (kamera plat diabaikan)                                                       | `rfid_valid`, `plat_valid` (tanpa eja)                                                  |
-| Plat saja (`RFID_MISSING`, HOLD atau flag)                                                                               | `rfid_tidak_valid`, `plat_valid`                                                        |
-| Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                |
-| Tidak dikenal (`VEHICLE_UNKNOWN`)                                                                                        | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)         |
-| Kendaraan diblokir (`VEHICLE_BLOCKED`)                                                                                   | tidak ada                                                                               |
-| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati atau nomor kosong: tidak ada) |
-| Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                                                            | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                    |
-| Wajah MATCH dengan crew terdaftar yang bukan kru truk ini (`crew_check` hidup)                                           | `wajah_tidak_cocok` (bukan `wajah_valid`), lalu HOLD `CREW_SUBSTITUTE`                  |
-| Kotak APD dicentang di CHECKLIST (`POST /lanes/{id}/ppe`, `apd()`)                                                       | `apd_lengkap` (state lain atau hapus centang: tidak ada)                                |
-| Checklist disimpan dengan `apd_ok` benar (lajur IN)                                                                      | `apd_lengkap` (juga bila segel gagal; `apd_ok` salah: tidak ada)                        |
-| Skid tank sebelum OPENING, gate keeper menandai siap (`facility_ready` mati → hidup)                                     | `fasilitas_bongkar_siap` saat itu juga (`facility()`)                                   |
-| Skid tank, `facility_check` hidup, fasilitas siap saat checklist lolos                                                   | `fasilitas_bongkar_siap`, tepat sesudah `apd_lengkap`                                   |
-| Skid tank menunggu `FACILITY_WAIT`, gate keeper menandai siap (`facility()` → OPENING)                                   | `fasilitas_bongkar_siap` (izinkan dari wait: tidak ada)                                 |
-| OPENING → PASSING (IN dan OUT)                                                                                           | `gerbang_terbuka`                                                                       |
-| PASSING → IDLE                                                                                                           | `gerbang_tertutup`                                                                      |
+| Keputusan                                                                                                                | Klip                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Bacaan plat pertama attempt dari ANPR atau foto truk (lajur IN, `voice_plate_spell`; tidak bila `plate_from_rfid` hidup) | `eja_*` per karakter, `eja_jeda` di antara kelompok (lihat bawah)                           |
+| Tag dan plat cocok                                                                                                       | `rfid_valid`, `plat_valid`                                                                  |
+| Tag saja (kamera gagal; plat tag dipakai, 2026-12-23)                                                                    | `rfid_valid`, `plat_valid`                                                                  |
+| Tag dikenal dengan `plate_from_rfid` hidup (kamera plat diabaikan)                                                       | `rfid_valid`, `plat_valid` (tanpa eja)                                                      |
+| Plat saja (`RFID_MISSING`, HOLD atau flag)                                                                               | `rfid_tidak_valid`, `plat_valid`                                                            |
+| Tag dan plat beda kendaraan (`PLATE_RFID_MISMATCH`)                                                                      | `rfid_tidak_valid`, `plat_tidak_terbaca`                                                    |
+| Tidak dikenal (`VEHICLE_UNKNOWN`)                                                                                        | `rfid_tidak_valid`, `plat_tidak_terbaca` (plat terbaca: `plat_tidak_terdaftar`)             |
+| Kendaraan diblokir (`VEHICLE_BLOCKED`)                                                                                   | tidak ada                                                                                   |
+| Nomor dokumen lolos / `DOC_*` (juga cek ulang saat OPENING)                                                              | `dokumen_valid` / `dokumen_tidak_valid` (`doc_check` mati atau nomor kosong: tidak ada)     |
+| Wajah MATCH dengan crew / gagal apa pun (HOLD atau flag warn)                                                            | `wajah_valid` / `wajah_tidak_terdaftar`; MATCH tanpa crew: tidak ada                        |
+| Wajah MATCH dengan crew terdaftar yang bukan kru truk ini (`crew_check` hidup)                                           | `wajah_tidak_cocok` (bukan `wajah_valid`), lalu HOLD `CREW_SUBSTITUTE`; mati: seperti gagal |
+| Kotak APD dicentang di CHECKLIST (`POST /lanes/{id}/ppe`, `apd()`)                                                       | `apd_lengkap` (state lain atau hapus centang: tidak ada)                                    |
+| Checklist disimpan dengan `apd_ok` benar (lajur IN)                                                                      | `apd_lengkap` (juga bila segel gagal; `apd_ok` salah: tidak ada)                            |
+| Skid tank sebelum OPENING, gate keeper menandai siap (`facility_ready` mati → hidup)                                     | `fasilitas_bongkar_siap` saat itu juga (`facility()`)                                       |
+| Skid tank, `facility_check` hidup, fasilitas siap saat checklist lolos                                                   | `fasilitas_bongkar_siap`, tepat sesudah `apd_lengkap`                                       |
+| Skid tank menunggu `FACILITY_WAIT`, gate keeper menandai siap (`facility()` → OPENING)                                   | `fasilitas_bongkar_siap` (izinkan dari wait: tidak ada)                                     |
+| OPENING → PASSING (IN dan OUT)                                                                                           | `gerbang_terbuka`                                                                           |
+| PASSING → IDLE                                                                                                           | `gerbang_tertutup`                                                                          |
 
 Urutan satu checklist yang lolos: `apd_lengkap`, `fasilitas_bongkar_siap` (hanya skid tank dengan `facility_check`
 hidup dan fasilitas siap), lalu `gerbang_terbuka`. Checklist yang menunggu fasilitas hanya menyuarakan `apd_lengkap`;
@@ -767,8 +770,8 @@ kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama skid tan
 
 - IN: skid tank dengan `facility_check` dan fasilitas belum siap: HOLD `FACILITY_WAIT` (lanjut ke OPENING begitu siap,
   atau gate keeper mengizinkan). Wajah cocok dengan kru dari PT lain dari PT pemilik truk dan
-  `crew_check`: HOLD `CREW_SUBSTITUTE` (2026-12-17: tidak pakai `crew_vehicle_links` lagi; jaga-jaga, karena kandidat
-  sudah hanya kru PT truk itu), lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu
+  `crew_check`: HOLD `CREW_SUBSTITUTE` (2026-12-17: tidak pakai `crew_vehicle_links` lagi; saklar mati: `FACE_MISMATCH`
+  tanpa nama, §4 FACE_CHECK), lanjut ke CHECKLIST bila diizinkan. Kendaraan `OWNER`: identitas lalu
   FACE_CHECK (DOC_CHECK hanya memeriksa KIR), CHECKLIST (APD saja), OPENING (2026-12-26).
 - `manager_hold` (tidak ditawarkan sejak migrasi 0022): override dari selain `GATE_KEEPER` atau `DEVELOPER` ditolak 403
   `MANAGER_ONLY`. Tiap HOLD (kecuali `FACILITY_WAIT` dan `TAG_CHOICE`) menulis `nonconformities`; jawaban petugas mengisi keputusannya.

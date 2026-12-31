@@ -29,6 +29,39 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-31 · edge, web · A face is no longer taken for a lookalike (branch fix/face-mixup)
+
+**1. Result**
+
+- The gate compares a face with every active registered crew, not only the crews of the truck's company: before, a crew of another company was read as whoever looked most like them. A match outside the truck's company never counts as that truck's AMT: `CREW_SUBSTITUTE` with `crew_check` on, else `FACE_MISMATCH` without a name (in warn mode a flag, as before).
+- `match_threshold` 0.363 → 0.45. The installer raises the old default on a PC too; a value set by hand stays.
+- The AMT page (both tabs) lists what to do and what not to do while a face is taken; the Gate page says it in two short lines above the camera until the AMT is matched.
+- Docs: SPEC-EDGE, FLOW-GATE, STATUS, DEVELOPMENT, ARCHITECTURE, OPEN_QUESTIONS (22), TODO (T-127), README, deploy/pc-spbe.
+
+**2. Tests**
+
+| Check                                   | Result                                                                                         |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| edge pytest, four parts                 | pass: 1,746, 7 skipped; 2 in `edge/tests/test_pasang.py` failed without `uv run`, pass with it |
+| `ruff check`, `mypy`                    | pass                                                                                           |
+| `playwright test` (E2E_DB=1, all specs) | pass: 108                                                                                      |
+| `make test-web-db`                      | pass: 190                                                                                      |
+| LFW simulation, 217 people, 30 crews    | unregistered read as a crew: 1.0-12.3% at 0.363, 0.1-0.6% at 0.45; genuine refused 0.7% → 1.3% |
+| pc-spbe-01, real faces at the gate      | not tested (T-127)                                                                             |
+
+**3. Needed from you**
+
+- [ ] Before the install: settle the two crews whose stored faces look like one person. With everyone compared, that person can match the other company's record and be held or flagged at their own truck.
+- [ ] Register the faces of the crews without one (30 of 41).
+
+**4. Next**
+
+- T-127 at the site after a release.
+
+**Decisions**
+
+- No margin rule between the best and the second match: in the simulation it hardly helped at 0.40 and above.
+
 ## 2026-12-31 · web · Who uses the tablet, sent to BPT Auto (branch feat/staff-events)
 
 **1. Result**

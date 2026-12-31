@@ -57,7 +57,7 @@ class AnprTry(_Event):
 
 class FaceRequest(_Payload):
     visit_attempt_id: uuid.UUID
-    candidates: list[uuid.UUID]  # crew ids
+    candidates: list[uuid.UUID]  # crew ids: who may drive the truck
     timeout_s: float
 
 
@@ -68,6 +68,7 @@ class FaceResult(_Event):
     score: float
     live_score: float
     hint: str | None = None  # why frames did not count: TOO_SMALL|YAW|DARK|BRIGHT|BLUR|NO_FACE
+    outsider: bool = False  # crew_id is a registered crew that may not drive the truck
 
 
 Barriers = Literal["both", "left", "right"]  # which of a lane's barriers; barrier_rules' values

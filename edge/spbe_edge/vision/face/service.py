@@ -1,7 +1,8 @@
 """The face check of the gate lanes (SPEC-EDGE §2, §6.3): each face/request on the bus is answered
-with the lane camera's frames checked against the candidates' templates (verifier.py), published
-on `face`. A failed check leaves one picture on the PC (face_failures.py); each check logs
-one line of its outcome and figures, never a picture, a template or who it was."""
+with the lane camera's frames checked against every active crew's templates (verifier.py),
+published on `face`; a match with a crew that may not drive the truck is marked `outsider`. A
+failed check leaves one picture on the PC (face_failures.py); each check logs one line of its
+outcome and figures, never a picture, a template or who it was."""
 
 import asyncio
 import logging
@@ -73,13 +74,16 @@ class FaceService:
             score=score,
             live_score=live,
             hint=hint,
+            outsider=crew_id is not None and crew_id not in ask.candidates,
         )
         self.bus.publish(lane.id, FACE, answer)
 
     async def _check(self, lane: LaneConfig, ask: FaceRequest) -> Answer:
         async with self.sessions() as s:
-            templates = await load_templates(s, self.engine.embedder.name, self.key, ask.candidates)
-        if not templates or lane.face_camera is None:
+            # everyone's: against its own crews alone, another company's reads as a lookalike
+            templates = await load_templates(s, self.engine.embedder.name, self.key, None)
+        enrolled = any(str(c) in templates for c in ask.candidates)
+        if not enrolled or lane.face_camera is None:
             return "NO_CANDIDATES", None, 0.0, 0.0, None, 0
         camera = self.cameras.get(lane.face_camera)
         deadline = time.monotonic() + ask.timeout_s

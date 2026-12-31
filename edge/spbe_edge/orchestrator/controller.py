@@ -526,16 +526,11 @@ class LaneController:
     async def face(self, r: FaceResult) -> None:
         """The face service's answer, for the pass it was asked for."""
         crew = await self._crew(r.crew_id) if r.crew_id else None
-        vehicle = self.machine.vehicle
-        substitute = False
-        if crew is not None and vehicle is not None and self.machine.rules.crew_check:
-            # a crew drives any truck of its own PT (Abel 2026-12-17; was 1 truck = 1 crew)
-            substitute = vehicle.company_id is not None and crew.company_id != vehicle.company_id
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if self.attempt_id != r.attempt_id:
                 return []
-            return m.face(now, r.reason, crew, r.score, r.live_score, substitute, r.hint)
+            return m.face(now, r.reason, crew, r.score, r.live_score, r.outsider, r.hint)
 
         await self.act(event)
 
@@ -1496,7 +1491,7 @@ class LaneController:
         if c is None:
             return None
         expired = c.license_valid_until is not None and c.license_valid_until < self._today()
-        return CrewRef(c.id, c.code, c.name, expired, c.company_id)
+        return CrewRef(c.id, c.code, c.name, expired)
 
 
 async def visit_ref(s: AsyncSession, visit: Visit) -> VisitRef:

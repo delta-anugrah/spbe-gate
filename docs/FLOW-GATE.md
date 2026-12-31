@@ -94,7 +94,7 @@ ditekan untuk truk lain; kalau lintasan yang salah mulai, gate keeper menekan Re
    (tidak terbaca, atau terbaca plat truk lain): gate keeper memilih platnya di tablet, lalu mengonfirmasi. Hanya plat
    yang diketik gate keeper dan bukan milik tag-tag itu yang jadi HOLD `PLATE_RFID_MISMATCH`. Truk yang pergi tanpa lewat palang dibatalkan otomatis setelah 5 menit tag-nya
    hilang dan loop kosong. Kemungkinan truk kedua ikut lewat: kotak peringatan 2 menit dan baris di Logbook.
-2. AMT Face ID + cek wajah asli, dibandingkan hanya ke kru aktif PT kendaraan itu. Setelah cocok, halaman Gate menampilkan "Face ID AMT cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
+2. AMT Face ID + cek wajah asli, dibandingkan ke semua kru aktif terdaftar; hanya kru PT kendaraan itu yang lolos. Setelah cocok, halaman Gate menampilkan "Face ID AMT cocok" dengan `Nama [KODE]` menggantikan kamera (3 detik kemudian).
    Wajah gagal (HOLD wajah, `CREW_SUBSTITUTE`, atau di mode warn lolos ke checklist dengan flag wajah): kamera wajah
    pindah kecil ke baris kamera di samping Kamera plat, dengan tombol **Scan ulang Face ID**. Ditekan: lajur kembali
    ke cek wajah dan kamera besar tampil lagi (flag wajah dihapus, OVERRIDE tetap).
@@ -155,7 +155,7 @@ Developer.
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `manager_hold`   | Tidak ditawarkan lagi (0022 menghapus barisnya): Gate Keeper dan Developer menjawab HOLD. Tiap HOLD (kecuali `FACILITY_WAIT` dan `TAG_CHOICE`) tetap jadi baris `nonconformities` |
 | `facility_check` | Skid tank menunggu (`FACILITY_WAIT`) sampai gate keeper menandai fasilitas bongkar siap (`gate_settings.facility_ready`, unset = belum siap)                                      |
-| `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` (2026-12-17; kru PT lain biasanya sudah bukan kandidat)                                              |
+| `crew_check`     | Wajah cocok dengan kru dari PT lain dari PT truk itu: HOLD `CREW_SUBSTITUTE` dengan namanya. Mati: `FACE_MISMATCH` tanpa nama, HOLD atau di mode warn flag (2026-12-31)           |
 | `sop_exit`       | Keluar skid tank menunggu BAST (foto atau form manual); truk agen menunggu verifikasi muatan, hitung tabung, GI                                                                   |
 | `gi_cloud`       | GI dikirim ke cloud lewat agen-lokasi (POST /v1/agent/gi, 10 detik); mati atau gagal: GI dicatat manual (`gi_state` QUEUED)                                                       |
 
