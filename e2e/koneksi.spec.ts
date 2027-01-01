@@ -88,3 +88,33 @@ test("with the loop unreadable Selesai asks first, and an unanswered question do
   await page.getByRole("button", { name: TEXT.gate.doneConfirm }).click();
   await expect.poll(() => left).toBe(1);
 });
+
+test("a tag that just passed counts down, and Proses sekarang takes it after a yes", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KONEKSI_UJI" } });
+  expect(made.ok()).toBe(true);
+  const plate = "B 9001 UJI";
+  const sent: unknown[] = [];
+  await fakeGate(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => {
+      const skip = route.request().method() === "POST";
+      if (skip)
+        sent.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]);
+      const tag_rest = sent.length > 0 ? null : { plate, left_s: 42 };
+      return route.fulfill({ json: { ...EMPTY_LANE, tag_rest } });
+    },
+  );
+  await signIn(page, (await made.json()) as Account, "/gate");
+  const told = TEXT.gate.tagRest.replace("{plate}", plate).replace("{left}", "42");
+  await expect(page.getByText(told)).toBeVisible();
+  await page.getByRole("button", { name: TEXT.gate.skipRest, exact: true }).click();
+  expect(sent).toEqual([]);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/skip-rest.png` });
+  await page.getByRole("button", { name: TEXT.gate.skipRestConfirm }).click();
+  await expect(page.getByText(told)).toHaveCount(0);
+  expect(sent).toEqual([["/api/v1/lanes/IN-1/skip-rest", { plate }]]);
+});

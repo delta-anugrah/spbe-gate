@@ -34,7 +34,7 @@ Newest first. Every entry follows this format:
 **1. Result**
 
 - Loop unreadable (ESP32 off): the IN lane shows Selesai too, after a confirm. It stays when the loop comes back after the truck has gone. The system still refuses to lower the barrier while the loop is unreadable, and then no longer says or logs it closed.
-- A tag refused because its truck has just passed is shown on the lane with its plate and a countdown (60 s).
+- A tag refused because its truck has just passed is shown on the lane with its plate and a countdown (60 s). "Proses sekarang" skips the rest after a confirm.
 - Migration 0040 sends each AMT's Face ID status (`face_registered`, `face_at`) to BPT Auto, never the face. It queues every live AMT once.
 - Registering a face: once taken, the camera makes way for one green line and the AMT's name comes into view. The practice mission follows.
 - End of Daftar Baru: "Kembali ke Gate" beside "Daftar lagi".

@@ -271,7 +271,7 @@ export function LanePanel({ lane, laneId, face, run }: LanePanelProps) {
       <SopExtras lane={lane} act={act} />
       {lane.inside && <InsideBox inside={lane.inside} laneId={laneId} run={run} />}
       <ToExit lane={lane} laneId={laneId} run={run} />
-      <TagNotices lane={lane} />
+      <TagNotices lane={lane} laneId={laneId} run={run} />
       <div className={bodyClass(shown, upFront)}>
         <div className="lane-info">
           <CameraRow lane={lane} laneId={laneId} face={face} run={run} />

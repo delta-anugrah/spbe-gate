@@ -6,6 +6,9 @@ import type { LaneRetry } from "./lane-retry";
 /** HOLD TAG_CHOICE: a registered truck whose tag was read, for the gate keeper to pick. */
 export type TagChoice = { vehicle_id: string; plate: string; type: string; strength: number };
 
+/** An idle lane's tag of a truck that just passed: taken again in left_s seconds. */
+export type TagRest = { plate: string | null; left_s: number };
+
 // LaneModeState: Otomatis / Manual and the open "Mulai scan" window
 export type LaneHints = LaneRetry &
   LaneModeState & {
@@ -13,7 +16,7 @@ export type LaneHints = LaneRetry &
     to_exit?: "possible" | "likely" | null; // lane IN: its truck can be moved to lane OUT; likely: the OUT antenna read it first
     portal_busy?: boolean; // a tag read while the gate's other lane still has its truck
     unknown_tag?: string | null; // idle: an unregistered tag's EPC, which starts nothing
-    tag_rest?: { plate: string | null; left_s: number } | null; // idle: a tag of a truck that just passed, taken again in left_s seconds
+    tag_rest?: TagRest | null;
     loop_lost?: boolean; // the loop sensor cannot be read, or was lost during this pass: Selesai ends it
     tag_choices?: TagChoice[]; // HOLD TAG_CHOICE, strongest tag first
     tailgate?: string | null; // the plate of a truck that may have followed this one through

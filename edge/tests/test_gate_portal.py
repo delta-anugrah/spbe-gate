@@ -119,6 +119,28 @@ async def test_out_says_which_truck_rests_and_counts_down(
     assert lane_in.snapshot().tag_rest is None
 
 
+async def test_the_gate_keeper_skips_the_rest_of_the_truck_shown(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, lane_out, _ = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    lane_in.machine.vehicle = lane_in.machine.rfid_vehicle
+    lane_in.machine.state = State.PASSING
+    await lane_in.leave()
+    await lane_in.skip_rest(None)  # no tag shown: nothing to skip
+    await lane_in.rfid(OUTSIDE)
+    told = lane_in.snapshot().tag_rest
+    assert told is not None
+
+    await lane_in.skip_rest("another truck")
+    still = lane_in.snapshot().tag_rest
+    await lane_in.skip_rest(told.plate)
+
+    assert still is not None
+    assert lane_in.machine.state is State.IDENTIFYING and lane_in.machine.tags
+    assert lane_in.snapshot().tag_rest is None and lane_out.machine.state is State.IDLE
+
+
 async def test_a_lost_loop_is_in_the_snapshot(db: async_sessionmaker[AsyncSession]) -> None:
     lane_in, _, _ = gate(db)
     fine = lane_in.snapshot().loop_lost

@@ -128,7 +128,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   masuk dan keluar, dengan pertanyaan "Kendaraan sudah lewat?". Hanya lintasannya yang ditutup: palang tetap tidak
   turun sendiri selama loop tidak terbaca.
 - Tag yang ditolak karena truknya baru lewat (jeda 60 detik) disebut di layar lajur dengan platnya dan hitung mundur
-  (`tag_rest`, 2026-12-31); truk lain bisa langsung lewat.
+  (`tag_rest`, 2026-12-31); truk lain bisa langsung lewat. "Proses sekarang" melewati jeda itu, sesudah gate keeper
+  memastikan truknya ada di depan gate.
 - Gate bersama IN dan OUT: tag yang terbaca di lajur kosong selagi lajur lain gate itu masih memegang truk tidak
   dihitung, dan lajur itu menulis "Jalur masuk masih dipakai, tunggu kendaraan masuk selesai lewat.
   Kalau sudah lewat, tekan Selesai atau Reset di jalur masuk." (`portal_busy`).

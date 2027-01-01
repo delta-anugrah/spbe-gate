@@ -40,6 +40,7 @@ const RULES: readonly Rule[] = [
   ["DELETE", /^\/api\/documents\/[^/]+$/, { what: "DOCUMENT", act: "REMOVE" }],
   ["POST", /^\/api\/lanes\/(?<lane>[A-Za-z0-9._-]{1,20})\/scan$/, { what: "SCAN" }],
   ["POST", /^\/api\/lanes\/(?<lane>[A-Za-z0-9._-]{1,20})\/reset$/, { what: "RESET" }],
+  ["POST", /^\/api\/lanes\/(?<lane>[A-Za-z0-9._-]{1,20})\/skip-rest$/, { what: "SKIP_REST" }],
 ];
 
 /** What this request changes of a master, a document or a lane's scan; null for every other one. */

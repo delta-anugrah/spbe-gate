@@ -196,8 +196,8 @@ class LaneController:
         self._out_first: uuid.UUID | None = None  # lane IN: the truck, if lane OUT read it first
         self._busy_at: datetime | None = None  # last tag dropped as the portal's other lane is busy
         self._unknown_tag: tuple[str, datetime] | None = None  # the last unregistered tag, idle
-        # (tag or vehicle id, plate, when read): the last tag dropped as its truck just passed
-        self._rest_read: tuple[str, str | None, datetime] | None = None
+        # (tag or vehicle id, plate, when read, tag): the last tag dropped as its truck just passed
+        self._rest_read: tuple[str, str | None, datetime, str] | None = None
         self._tag_at: datetime | None = None  # when a tag of this pass's truck was last read
         self._loop_at: datetime | None = None  # occupied since; None: clear, or no loop
         self._follower: str | None = None  # PASSING: another truck's plate, its tag read strongly
@@ -335,12 +335,27 @@ class LaneController:
             async with self._lock:
                 key = str(found.id) if found is not None else epc
                 plate = found.plate_display if found is not None else None
-                self._rest_read = key, plate, self.clock.now()
+                self._rest_read = key, plate, self.clock.now(), epc
                 self._show()
             return
         vehicle = self._ref(found)
         here = not wrong_side
         await self.act(lambda m, now: m.rfid(now, epc, vehicle, strength, here), self._no_new_pass)
+
+    async def skip_rest(self, plate: str | None) -> None:
+        """The gate keeper vouches that the truck whose tag rests is at this gate again: its rest
+        ends and the tag counts as read now. Nothing when the lane no longer shows that truck."""
+        async with self._lock:
+            shown = self._shown_rest()
+            if shown is None or self._rest_read is None or shown.plate != plate:
+                return
+            key, _, _, epc = self._rest_read
+            for lane in (self, *self.portal):
+                lane._passed.pop(key, None)
+            self._rest_read = None
+            self._show()
+        log.info("lane %s: the rest of tag %s skipped at the tablet", self.lane.id, epc)
+        await self.rfid(epc)
 
     async def _note_idle_read(self, epc: str) -> None:
         """Which antenna saw the truck first, by any of its tags (it has one on each side): a hint
@@ -1466,7 +1481,7 @@ class LaneController:
             self._rest_read = None
         if self._rest_read is None:
             return None
-        key, plate, at = self._rest_read
+        key, plate, at, _ = self._rest_read
         left = math.ceil(self._rest_left(key).total_seconds())
         if left <= 0 or self.clock.now() - at > INSIDE_SHOWN:
             return None
