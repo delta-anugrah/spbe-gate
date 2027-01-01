@@ -117,7 +117,7 @@ Migrasi 0040 (status Face ID ke cloud, 2026-12-31): payload `crews` membawa `fac
 yang belum dihapus) dan `face_at` (jam baris itu ditulis). Trigger `outbox_wajah_isi`, `_ubah` dan `_hapus` di
 `face_templates` (per statement) mengantrekan awaknya, juga awak buatan cloud. Semua awak aktif diantrekan sekali.
 Isi wajahnya (embedding, foto, skor) tidak pernah keluar dari PC. Downgrade mencabut trigger dan membuang kedua kunci
-dari baris yang belum terkirim. **Cloud bpt v0.0.165 dulu**: cloud yang lebih lama menolak kunci itu (`field-asing`).
+dari baris yang belum terkirim. **Cloud bpt v0.0.166 dulu**: cloud yang lebih lama menolak kunci itu (`field-asing`).
 
 Migrasi 0032 (sementara, Abel 2026-12-22): `GATE_KEEPER` dapat aksi Dokumen `ubah`, supaya gate keeper bisa
 melengkapi SPA/LO dari cloud yang belum punya kendaraan atau jumlah; `batal` tidak diberikan. Downgrade mencabutnya

@@ -82,7 +82,7 @@ Newest first. Every entry follows this format:
 
 **3. Needed from you**
 
-- [ ] Put bpt v0.0.165 live before a PC gets migration 0040: an older cloud refuses the new keys (`field-asing`) for good.
+- [ ] Put bpt v0.0.166 live before a PC gets migration 0040: an older cloud refuses the new keys (`field-asing`) for good.
 - [ ] At the site: T-128.
 
 **4. Next**
