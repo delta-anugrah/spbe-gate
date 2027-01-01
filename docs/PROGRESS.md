@@ -41,11 +41,11 @@ Newest first. Every entry follows this format:
 
 | Check                                                                       | Result                                                                                                                       |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| edge pytest, all but the files below                                        | pass: 1,533, 7 skipped                                                                                                       |
+| edge pytest, all but the next three files                                   | pass: 1,533, 7 skipped                                                                                                       |
 | `edge/tests/test_event_evidence.py`                                         | pass: 206 (the time-out fix after it: its 11 tests rerun, pass)                                                              |
 | `edge/tests/test_evidence_gate_unchanged.py`                                | pass: 29, in two halves (23 failed first on a Mac at load 90+: the worker got no turn; dev and the branch then did the same) |
-| `edge/tests/test_road_users.py`, `edge/tests/test_events_gate_unchanged.py` | pass: 45                                                                                                                     |
 | `edge/tests/test_pasang.py`                                                 | pass: 5                                                                                                                      |
+| `edge/tests/test_road_users.py`, `edge/tests/test_events_gate_unchanged.py` | pass: 45, rerun on their own                                                                                                 |
 | `ruff check`, `mypy`                                                        | pass                                                                                                                         |
 | Real daytime recordings, the code itself, dry                               | 21 runs with a truck: all kept as a vehicle, within 3 pictures; 4 without: 2 person, 2 unsure                                |
 | pc-spbe-01, night, rain, a real motorcycle                                  | not tested (T-129)                                                                                                           |
