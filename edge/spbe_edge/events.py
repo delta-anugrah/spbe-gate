@@ -1021,6 +1021,8 @@ class EventRecorder:
             "tag_plate": v.tag_plate,
             "photo_note": "WAITING" if self._recorded else None,  # event_evidence.py closes it
         }
+        if self._recorded and verdict.process == "NO" and seen_by == ["loop"]:
+            data["checking"] = True  # perhaps only a person: event_evidence.py looks
         return _row(
             "PASSAGE",
             f"pass:{g.source}",

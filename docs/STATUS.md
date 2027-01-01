@@ -9,6 +9,9 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Data (Daftar Baru hanya selama `tablet_register` nyala, Kendaraan, AMT, Perusahaan), Lainnya (Petugas, Panduan untuk yang memegang gate; untuk Developer juga
   Skid tank, Truk agen dan Plat, bawaan Nonaktif) dan 5 menu Developer: Perangkat (tab Reader RFID, Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Wajah Gagal, Riwayat Putus), Setelan Gate (tab Gate dan Halaman), Uji Gate, Peran & Akses, Aktivasi PC; Akun lewat nama petugas; plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Orang di loop bukan truk (2026-12-31; belum dipasang di PC, T-129):** kejadian yang hanya dilihat loop dicocokkan dengan rekaman
+  kamera plat. Jalan kosong atau hanya orang: "Tidak ada kendaraan", motor: "Motor", keduanya tidak dihitung di BPT Auto; yang tidak
+  pasti (gelap, tanpa rekaman) jadi "Belum pasti", bukan "Tanpa proses". Loop dan pengaman palang tidak berubah ([SPEC-EDGE](SPEC-EDGE.md) §3.8).
 - **Pemberitahuan koneksi dan palang dicoba ulang (2026-12-29; belum dipasang di PC, belum dicoba di tablet asli):** di semua halaman
   dan halaman Masuk, satu baris di bawah layar: "Sinyal ke PC lemah" (jawaban lebih dari 3 detik) atau "Tablet terputus dari PC"
   (10 detik tanpa jawaban, atau dua kali gagal). Di halaman Gate juga "Alat palang terputus dari PC" selama relay tidak menjawab, dan label

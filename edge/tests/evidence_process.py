@@ -15,7 +15,7 @@ from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from test_event_evidence import Eyes
+from test_event_evidence import Eyes, Looker
 from test_events import CFG
 
 from spbe_edge import event_evidence
@@ -109,7 +109,7 @@ async def work(
             await s.execute(delete(m.SyncState).where(m.SyncState.key.in_((UNTIL, ASKED))))
             s.add(m.SyncState(key=UNTIL, value=since))
         photos = EventPhotos(cfg.cctv, sessions, clock)
-        worker = Worker(cfg, sessions, eyes, eyes, None, photos, clock)
+        worker = Worker(cfg, sessions, eyes, eyes, None, photos, clock, lambda: Looker({}))
         worker.mode, idle = mode, 0
         while idle < 5:  # the recorder's time goes on: more files come
             if not await worker.step():

@@ -77,6 +77,8 @@ v0.0.165 first, then 0040 on a PC (an older cloud refuses the keys with `field-a
   of a rewritten event waits until the new revision is acked. `GET /v1/outbox/event-photos/{photo_id}` and
   `POST /v1/outbox/event-photo-acks {"photo_ids": [...]}` work as the visit photos' routes. The list gives up (marked
   sent, file deleted, a log line) a photo of a refused event and one unsent for 7 days.
+  A `PASSAGE` `data` may carry `checking: true` (a `NO` only the loop saw, not settled from the recording yet; a later revision
+  drops the key), then reason `NO_VEHICLE`, `MOTORCYCLE` or `NOT_SEEN` (SPEC-EDGE 3.8). These need bpt cloud v0.0.165: an older one shows the raw reason.
   Needs agen-lokasi 1.7.0 and bpt cloud v0.0.159 or later; with an older one the events stay on the PC (at most 90 days).
 - Failed face scans (2026-12-30, `edge/spbe_edge/face_failures.py`; wire contract bpt `2026-12-30-kontrak-wajah-gagal-v1`), same
   bearer, no table: `GET /v1/outbox/face-failures` -> `{"scans": [{"id", "at", "scan", "reason", "hint"}]}`, oldest first, those

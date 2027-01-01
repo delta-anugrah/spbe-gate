@@ -4,8 +4,12 @@ of the gate or the recording.
 
 Each finished file is looked through for vehicles (vehicle_finder.py). A vehicle gets its plate and
 one photo; its PASSAGE row, which the edge wrote from the loop, is completed and judged again, or a
-new one is written for a vehicle the loop missed. A loop passing without any vehicle in the
-recording turned back. No pictures are read while a pass is open.
+new one is written for a vehicle the loop missed. No pictures are read while a pass is open.
+
+A loop passing judged NO with nothing but the loop to say so is `checking` until the recording says
+what stood there. Nothing: NO_VEHICLE. Something the finder cannot tell (UNCLEAR): the road user
+model looks at MOST_LOOKS of its pictures, once; a truck stays NO, only people are NO_VEHICLE, a
+motorcycle is MOTORCYCLE. Whatever is not sure is NOT_SEEN. All three are UNKNOWN, never NO.
 
 Which file when. Files of the last FRESH come first, in time order. Older ones only while none of
 those waits: in blocks of SLOT, the newest block first, in time order inside. The finder must know
@@ -24,6 +28,7 @@ import asyncio
 import copy
 import json
 import logging
+import time
 import traceback
 import uuid
 from collections.abc import Callable, Container, Iterable, Iterator, Sequence
@@ -44,7 +49,15 @@ from spbe_edge.db import repo
 from spbe_edge.db.models import Attempt, EventPhoto, SiteEvent, SyncState
 from spbe_edge.devices.base import Image
 from spbe_edge.event_photos import EventPhotos
-from spbe_edge.event_pictures import Small, Timed, best_shots, in_slices, small_pictures, webp
+from spbe_edge.event_pictures import (
+    Small,
+    Timed,
+    best_shots,
+    in_slices,
+    picture_at,
+    small_pictures,
+    webp,
+)
 from spbe_edge.events import (
     ALIVE,
     CARRIED,
@@ -83,6 +96,7 @@ from spbe_edge.vision.anpr.number_row import number_row
 from spbe_edge.vision.anpr.pipeline import FrameReading, close_up, plate_shaped
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
 from spbe_edge.vision.anpr.ppocr import DET_MAX_SIDE
+from spbe_edge.vision.road_users import RoadUsers, Shares, is_vehicle, who
 
 UNTIL = "evidence_until"  # sync_state: what is done, per camera
 ASKED = "evidence_claude"  # sync_state: the day and how often Claude was asked on it
@@ -108,6 +122,10 @@ ENOUGH = 2  # equal reads
 SHOWN = timedelta(seconds=6)  # from its start: where a photo without a plate is looked for
 A_PICTURE = timedelta(seconds=0.2)  # best_shots takes five a second
 PLATES_FROM = 0.35  # of the vehicle's height: no plate is higher
+MOST_LOOKS = 4  # pictures the road user model sees of one passing
+LOOKS_APART = timedelta(seconds=2)
+LOOK_S = 15.0  # of work on them: no further picture is begun
+OWN = timedelta(seconds=2)  # around the loop's own time: its pictures come first
 MIN_DIGITS = 3  # an address painted on the truck reads as a plate with fewer
 CLAUDE_A_DAY = 100
 BEHIND = timedelta(minutes=30)  # further behind, or without the road, is worth a line in the log
@@ -121,10 +139,15 @@ log = logging.getLogger(__name__)
 Way = Literal["IN", "OUT"]
 Span = tuple[datetime, datetime]
 Reading = tuple[int, FrameReading, Image]  # which window, what was read, the picture
+Said = Literal["VEHICLE", "NO_VEHICLE", "MOTORCYCLE", "NOT_SEEN"]  # of a loop passing judged NO
 
 
 class ClaudeReader(Protocol):
     async def read(self, img: Image) -> tuple[Plate, str] | None: ...
+
+
+class Looker(Protocol):
+    def look(self, img: Image) -> Shares: ...
 
 
 @dataclass(frozen=True)
@@ -162,15 +185,18 @@ class _Stretch:
     prev: Sighting | None = None
     knows: datetime | None = None  # seen and blind are whole from here on, no further back
     seen: list[Span] = field(default_factory=list)
-    blind: list[Span] = field(default_factory=list)
+    blind: list[Blind] = field(default_factory=list)
     unseeing: str | None = None  # why nothing can be said now, as logged
 
-    def nobody(self, a: datetime, b: datetime) -> bool | None:
-        """Whether no vehicle was there from a to b; None: this stretch cannot tell."""
+    def what(self, a: datetime, b: datetime) -> Said | list[Blind] | None:
+        """What was there from a to b, or the spans that do not say; None: this stretch cannot
+        tell."""
         settled = self.finder.settled
         if settled is None or b > settled or self.knows is None or a <= self.knows:
             return None
-        return not any(x <= b and a <= y for x, y in (*self.seen, *self.blind))
+        if any(x <= b and a <= y for x, y in self.seen):
+            return "VEHICLE"
+        return [f for f in self.blind if f.start <= b and a <= f.end] or "NO_VEHICLE"
 
     def why_blind(self) -> str | None:
         settled = self.finder.settled
@@ -350,8 +376,10 @@ class EvidenceWorker:
         claude: ClaudeReader | None,
         photos: EventPhotos,
         clock: Clock,
+        looker: Callable[[], Looker],
     ) -> None:
         self.cfg, self.sessions, self.clock = cfg, sessions, clock
+        self._load_looker = looker  # for each passing that needs it: rare, and its memory is freed
         self.detector, self.ocr, self.claude, self.photos = detector, ocr, claude, photos
         self._since: datetime | None = None  # older footage nobody asked about; None: not loaded
         self._done: dict[str, list[Span]] = {}
@@ -623,12 +651,15 @@ class EvidenceWorker:
         found = _tidy(found, stretch.prev if coarse else None, coarse)
         old = (stretch.at or piece.end) - 2 * GIVE_UP
         stretch.seen = [s for s in stretch.seen if s[1] > old]
-        stretch.blind = [s for s in stretch.blind if s[1] > old]
+        stretch.blind = [f for f in stretch.blind if f.end > old]
         if stretch.knows is not None:
             stretch.knows = max(stretch.knows, old)
         for f in found:
-            (stretch.blind if isinstance(f, Blind) else stretch.seen).append((f.start, f.end))
-            stretch.prev = f if isinstance(f, Sighting) else stretch.prev
+            if isinstance(f, Blind):
+                stretch.blind.append(f)
+            else:
+                stretch.seen.append((f.start, f.end))
+                stretch.prev = f
         if (why := stretch.why_blind()) != stretch.unseeing:
             stretch.unseeing, at = why, stretch.at or piece.end
             log.info("evidence %s: %s, %s", cam, BLIND[why], at.isoformat())
@@ -890,6 +921,9 @@ class EvidenceWorker:
             "photo_note": None,
         } | row.data  # fmt: skip
         before = _said(d)
+        d.pop("checking", None)
+        if d["reason"] in ("NO_VEHICLE", "MOTORCYCLE", "NOT_SEEN"):  # there was one after all
+            d["process"], d["reason"] = "NO", None
         d["seen_by"] = [k for k in ("loop", "camera", "tag") if k == "camera" or k in d["seen_by"]]
         by_camera = row.source_id.startswith("pass:cam:")
         if not by_camera and await self._unsure(db, row):
@@ -992,8 +1026,9 @@ class EvidenceWorker:
         now = self.clock.now()
         waiting = SiteEvent.data["photo_note"].astext == "WAITING"
         no = SiteEvent.data["process"].astext == "NO"
+        not_seen = SiteEvent.data["reason"].astext == "NOT_SEEN"
         q = select(SiteEvent).where(SiteEvent.code == "PASSAGE", SiteEvent.id >= _id_at(ROWS))
-        q = q.where(SiteEvent.source_id.like("pass:loop:%"), waiting | no)
+        q = q.where(SiteEvent.source_id.like("pass:loop:%"), waiting | no | not_seen)
         async with self.sessions() as s:
             rows = list(await s.scalars(q))
         for r in rows:
@@ -1001,34 +1036,83 @@ class EvidenceWorker:
                 cam for cam, lane in cams.items()
                 if r.source_id.startswith(tuple(_loops(self._portal(lane))))
             ]  # fmt: skip
-            note, nobody = self._outcome(r, files, watching, now)
-            if (note and r.data.get("photo_note") == "WAITING") or nobody:
-                await self._close_one(r.id, note, nobody)
+            if any(cam not in files for cam in watching):
+                continue
+            note, said = self._outcome(r, files, watching, now)
+            checking = bool(r.data.get("checking"))
+            if isinstance(said, list):
+                said = await self._who(watching[0], files, r, said) if checking else None
+            elif said == "VEHICLE" or (said == "NOT_SEEN" and not checking):
+                said = None  # NO stays, or it was judged before
+            if note and (r.data.get("photo_note") == "WAITING" or checking) or said:
+                await self._close_one(r.id, note, said)
+
+    async def _who(
+        self, cam: str, files: dict[str, list[Piece]], r: SiteEvent, blind: list[Blind]
+    ) -> Said:
+        """What the pictures of UNCLEAR spans show: a truck in one of them is enough."""
+        if any(f.reason != "UNCLEAR" for f in blind):
+            return "NOT_SEEN"
+        good, looks = self._good(cam, files[cam]), list[tuple[Shares, float]]()
+
+        def work() -> Iterator[None]:
+            spent, looker = 0.0, None
+            for at, changed in _choose(blind, r.at, r.until or r.at):
+                if spent > LOOK_S:  # a busy PC: the pictures so far do not say enough
+                    looks.clear()
+                    return
+                near = [p.path for p in good if p.start <= at <= p.end + JOINED]
+                shot: list[Image] = []
+                yield from picture_at(near, at, shot)
+                if not shot:
+                    continue
+                began = time.monotonic()
+                looker = looker or self._load_looker()
+                looks.append((looker.look(shot[0]), changed))
+                spent += time.monotonic() - began
+                if is_vehicle(looks[-1][0]):
+                    return
+                yield
+
+        try:
+            await in_slices(work(), self._gate_idle)
+        except DBAPIError:  # the idle check's: the database is away
+            raise
+        except Exception as e:  # no model, a broken file: nothing is sure
+            log.warning("evidence: a passing not looked at: %s", type(e).__name__)
+            return "NOT_SEEN"
+        found = who(looks)
+        log.info("evidence: event %s, %d pictures looked at, %s", r.id, len(looks), found)
+        if found is None:
+            return "NOT_SEEN"
+        return "NO_VEHICLE" if found == "PERSON" else found
 
     def _outcome(
         self, r: SiteEvent, files: dict[str, list[Piece]], watching: list[str], now: datetime
-    ) -> tuple[str | None, bool]:
-        """What its photo note becomes (None: wait on), and whether surely no vehicle came."""
+    ) -> tuple[str | None, Said | list[Blind] | None]:
+        """What its photo note becomes (None: wait on), and what was there (None: not judged)."""
         a, b = r.at - NEAR, (r.until or r.at) + NEAR
         for (cam, _), stretch in self._stretches.items():
             if cam not in watching or stretch.own > r.at:
                 continue
-            nobody = stretch.nobody(a, b)
+            said = stretch.what(a, b)
             read = all(self._is_done(cam, p) for p in files.get(cam, ()) if p.start <= b <= p.end)
-            if nobody is not None and read:
+            if said is not None and read:
                 # two cameras on a gate may see different sides of it
-                return "NO_PLATE", nobody and len(watching) == 1 and r.data.get("process") == "NO"
+                return "NO_PLATE", said if len(watching) == 1 else None
         if now - (r.until or r.at) < GIVE_UP:
-            return None, False
+            return None, None
         there = [
             (cam, p) for cam in watching for p in files.get(cam, ())
             if p.start <= (r.until or r.at) and r.at <= p.end
         ]  # fmt: skip
         if not there:
-            return "NO_RECORDING", False
-        return ("NO_PLATE" if all(self._is_done(cam, p) for cam, p in there) else None), False
+            return "NO_RECORDING", "NOT_SEEN"
+        if all(self._is_done(cam, p) for cam, p in there):
+            return "NO_PLATE", "NOT_SEEN"
+        return None, None
 
-    async def _close_one(self, event_id: uuid.UUID, note: str | None, nobody: bool) -> None:
+    async def _close_one(self, event_id: uuid.UUID, note: str | None, said: Said | None) -> None:
         async with self.sessions() as s, s.begin():
             q = select(SiteEvent).where(SiteEvent.id == event_id).with_for_update()
             if (row := await s.scalar(q)) is None:
@@ -1037,10 +1121,17 @@ class EvidenceWorker:
             if note and d.get("photo_note") == "WAITING":
                 # the gate itself read its plate: only its photo is missing
                 d["photo_note"] = None if note == "NO_PLATE" and d.get("plate") else note
-            before = _said(d)
-            if nobody and d.get("process") == "NO" and "camera" not in (d.get("seen_by") or ()):
-                d["process"], d["reason"] = "UNKNOWN", "TURNED_BACK"
-                log.info("evidence: event %s, no vehicle there, %s -> %s", row.id, before, _said(d))
+            d.pop("checking", None)
+            before, seen_by = _said(d), d.get("seen_by") or []
+            open_ = d.get("process") == "NO" or d.get("reason") == "NOT_SEEN"
+            if said == "VEHICLE" and "camera" not in seen_by:
+                d["seen_by"] = [*seen_by, "camera"]
+            elif said and said != "VEHICLE" and open_ and "camera" not in seen_by:
+                # a plate or a tag was read: a truck was there, and did not pass
+                turned = said == "NO_VEHICLE" and set(seen_by) - {"loop"}
+                d["process"], d["reason"] = "UNKNOWN", "TURNED_BACK" if turned else said
+                if d["reason"] != row.data.get("reason"):
+                    log.info("evidence: event %s, %s -> %s", row.id, before, _said(d))
             if d != row.data:
                 row.data = d
                 _again(row)
@@ -1063,6 +1154,17 @@ class EvidenceWorker:
         if rows:
             async with self.sessions() as s, s.begin():
                 await _store(s, rows)
+
+
+def _choose(blind: Sequence[Blind], a: datetime, b: datetime) -> list[tuple[datetime, float]]:
+    """The pictures with the most to see, of a to b if there are any, not all of one moment."""
+    looks = [look for f in blind for look in f.looks]
+    own = [look for look in looks if a - OWN <= look[0] <= b + OWN]
+    chosen: list[tuple[datetime, float]] = []
+    for look in sorted(own or looks, key=lambda x: -x[1]):
+        if all(abs(look[0] - c[0]) >= LOOKS_APART for c in chosen):
+            chosen.append(look)
+    return chosen[:MOST_LOOKS]
 
 
 def _names(row: SiteEvent | None, plate: str | None) -> bool:
@@ -1183,4 +1285,9 @@ async def _work(cfg: Settings, sessions: async_sessionmaker[AsyncSession], base:
     detector, ocr = await asyncio.to_thread(load_anpr, cfg.anpr, base)
     claude, clock = build_claude_reader(cfg.anpr.claude), SystemClock()
     photos = EventPhotos(cfg.cctv, sessions, clock)
-    await EvidenceWorker(cfg, sessions, detector, ocr, claude, photos, clock).run()
+    models = (base / cfg.anpr.detector.model).parent
+
+    def looker() -> Looker:
+        return RoadUsers(models)
+
+    await EvidenceWorker(cfg, sessions, detector, ocr, claude, photos, clock, looker).run()
