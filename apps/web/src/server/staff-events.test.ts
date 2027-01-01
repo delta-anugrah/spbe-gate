@@ -20,6 +20,7 @@ describe("what a staff did", () => {
     ["POST", `/api/v1/documents/${ID}/cancel`, { what: "DOCUMENT", act: "CHANGE" }],
     ["POST", "/api/v1/lanes/IN-1/scan", { what: "SCAN", lane: "IN-1" }],
     ["POST", "/api/v1/lanes/OUT-1/reset", { what: "RESET", lane: "OUT-1" }],
+    ["POST", "/api/v1/lanes/OUT-1/skip-rest", { what: "SKIP_REST", lane: "OUT-1" }],
   ])("%s %s", (method, path, did) => {
     expect(didWhat(method, path)).toEqual(did);
   });

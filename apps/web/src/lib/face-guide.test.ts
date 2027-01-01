@@ -25,11 +25,10 @@ describe("failHint", () => {
 describe("face guide ring", () => {
   const capture = (photos: number): CaptureProgress => ({ needed: 5, photos, hint: null });
 
-  it("fills with the photos, and is full once a face is ready", () => {
-    expect(guideShare(capture(0), false)).toBe(0);
-    expect(guideShare(capture(3), false)).toBeCloseTo(0.6);
-    expect(guideShare(capture(5), false)).toBe(1);
-    expect(guideShare(null, true)).toBe(1);
-    expect(guideShare(null, false)).toBe(0);
+  it("fills with the photos", () => {
+    expect(guideShare(capture(0))).toBe(0);
+    expect(guideShare(capture(3))).toBeCloseTo(0.6);
+    expect(guideShare(capture(5))).toBe(1);
+    expect(guideShare(null)).toBe(0);
   });
 });

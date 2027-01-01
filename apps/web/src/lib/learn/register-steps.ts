@@ -97,7 +97,7 @@ const driver: Step[] = [
   },
   {
     id: "face",
-    target: ".flow-body .face-guide",
+    target: ".flow-body .face-guide, .flow-body .face-done", // the guide makes way for the done line
     act: "wait",
     done: ".flow-body .columns section:first-child button.wide:not(.primary):not(:disabled)",
   },

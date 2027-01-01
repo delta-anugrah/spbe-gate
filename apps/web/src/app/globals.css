@@ -1528,7 +1528,8 @@ video.mirror {
 button + .face-tips {
   margin-top: 14px;
 }
-.face-guide + label.check {
+.face-guide + label.check,
+.face-done + label.check {
   margin-top: 14px;
 }
 .face-ring {
@@ -4261,6 +4262,7 @@ th[aria-sort="descending"] .sort-icon .down {
 }
 .flow-pick li button,
 .flow-nav button,
+.flow-nav .button,
 .flow-body button.wide {
   min-height: 52px;
   font-size: 1.05rem;
@@ -4270,7 +4272,8 @@ th[aria-sort="descending"] .sort-icon .down {
   gap: 12px;
   margin-top: 12px;
 }
-.flow-nav button {
+.flow-nav button,
+.flow-nav .button {
   flex: 1;
 }
 .flow-summary {

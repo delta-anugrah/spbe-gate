@@ -24,6 +24,7 @@ describe("the demo gate while the real one is on (live_gate)", () => {
       "document",
       "pick-vehicle",
       "to-exit",
+      "skip-rest",
     ])
       expect(post("GATE_KEEPER", live, action), action).toBe(true);
   });

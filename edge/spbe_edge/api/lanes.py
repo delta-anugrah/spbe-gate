@@ -147,6 +147,7 @@ def start_lanes(svc: Services) -> None:
             reverse_s = svc.cfg.timeouts.barrier_reverse_s
             io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop, reverse_s, record)
             svc.lane_io[lane.id] = io
+            svc.lanes[lane.id].loop_lost = io.loop_lost
             jobs.append(io.run())
     link_portals(svc.lane_io.values())
     link_lanes(svc)
@@ -206,6 +207,10 @@ class PlatePhotoOut(LaneSnapshot):
 
 class RfidIn(BaseModel):
     epc: str
+
+
+class SkipRestIn(BaseModel):
+    plate: str | None  # the snapshot's tag_rest: another truck's rest is not skipped
 
 
 class PickIn(BaseModel):
@@ -511,6 +516,13 @@ async def reset(lane_id: str, svc: Svc) -> LaneSnapshot:
     """The gate keeper's Reset: a pass started by mistake ends and the lane is idle again."""
     lane = _lane(svc, lane_id)
     return await _answer(lane, lane.reset())
+
+
+@router.post("/{lane_id}/skip-rest")
+async def skip_rest(lane_id: str, body: SkipRestIn, svc: Svc) -> LaneSnapshot:
+    """The gate keeper takes the tag of a truck that just passed at once, not after TAG_REST."""
+    lane = _lane(svc, lane_id)
+    return await _answer(lane, lane.skip_rest(body.plate))
 
 
 @router.post("/{lane_id}/to-exit")

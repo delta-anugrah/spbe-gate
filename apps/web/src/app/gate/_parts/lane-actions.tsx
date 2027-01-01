@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ButtonIcon } from "@/components/button-icon";
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
+import { loopLostPass } from "@/lib/lane-hints";
 
 import type { Run } from "./run";
 
@@ -32,14 +33,27 @@ export function ResetButton({ laneId, run }: { laneId: string; run: Run }) {
   );
 }
 
-/** Selesai: the vehicle drove through, as a loop would say; only on a lane IN with no loop sensor (the demo), the barrier open. */
+/** Selesai: the vehicle drove through, as a loop would say. With a loop that cannot be read it asks first: the edge then keeps the barrier up, so it is lowered by hand. Shown only while `canFinish`, one per pass: an unanswered question must not outlive its truck. */
 export function DoneButton({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
-  if (lane.direction !== "IN" || lane.state !== "PASSING" || lane.loop_sensor) return null;
+  const { confirm, modal } = useModal();
+  async function done() {
+    const sure =
+      !loopLostPass(lane) ||
+      (await confirm({
+        title: t("doneTitle"),
+        message: t("doneMessage"),
+        confirmLabel: t("doneConfirm"),
+      }));
+    if (sure) await run(() => edge.laneLeave(laneId));
+  }
   return (
-    <button type="button" onClick={() => void run(() => edge.laneLeave(laneId))}>
-      <ButtonIcon name="check" />
-      {t("done")}
-    </button>
+    <>
+      <button type="button" onClick={() => void done()}>
+        <ButtonIcon name="check" />
+        {t("done")}
+      </button>
+      {modal}
+    </>
   );
 }

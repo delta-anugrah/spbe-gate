@@ -127,9 +127,15 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - Tombol Reset di kepala panel selama lajur tidak kosong: setelah konfirmasi, lintasan selesai seperti loop kosong
   (percobaan ABANDONED, alasan RESET di logbook) dan lajur kosong lagi. Untuk gate yang terpicu tidak sengaja.
 - Tombol Selesai di sebelah Reset (lajur masuk, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
-  lintasan seperti loop.
+  lintasan seperti loop. Sejak 2026-12-31 juga saat loop tidak terbaca (`loop_lost`, misalnya ESP32 mati), di lajur
+  masuk dan keluar, dengan pertanyaan "Kendaraan sudah lewat?". Hanya lintasannya yang ditutup: palang tetap tidak
+  turun sendiri selama loop tidak terbaca.
+- Tag yang ditolak karena truknya baru lewat (jeda 60 detik) disebut di layar lajur dengan platnya dan hitung mundur
+  (`tag_rest`, 2026-12-31); truk lain bisa langsung lewat. "Proses sekarang" melewati jeda itu, sesudah gate keeper
+  memastikan truknya ada di depan gate.
 - Gate bersama IN dan OUT: tag yang terbaca di lajur kosong selagi lajur lain gate itu masih memegang truk tidak
-  dihitung, dan lajur itu menulis "Jalur masuk masih dipakai, tunggu truk masuk selesai lewat." (`portal_busy`).
+  dihitung, dan lajur itu menulis "Jalur masuk masih dipakai, tunggu kendaraan masuk selesai lewat.
+  Kalau sudah lewat, tekan Selesai atau Reset di jalur masuk." (`portal_busy`).
 - Truk keluar yang tidak tercatat masuk (2026-12-26, belum dites dengan truk): bila antena gate keluar membacanya lebih
   dulu, Gate Masuk bertanya "masuk atau keluar?"; "Kendaraan ini keluar" memindahkannya ke Gate Keluar, yang minta alasan
   sebelum palang dibuka (`to_exit`, SPEC-EDGE §3.3).
@@ -329,6 +335,8 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
      Foto goyang atau yang beda sendiri diambil ulang otomatis; orang yang berganti sesudah dua foto atau lebih tetap ditolak (T-124).
      Cincin di sekeliling wajah terisi tiap foto. Selama pengambilan berjalan, garis scan hijau
      menyapu lingkaran dan tulisan "Sedang memindai wajah…" tampil di atas petunjuk.
+     Sesudah wajah diambil, kamera dan petunjuknya diganti satu baris "Pengambilan wajah selesai" dan kolom nama
+     AMT langsung terlihat (2026-12-31); "Ulangi ambil wajah" memunculkan kamera lagi.
   2. Isi nama, peran, perusahaan, tekan _Simpan crew_.
   - Sebelum disimpan, edge hanya memegang embedding wajah di memori (sekali pakai, maks 10 menit).
     Form ditolak: wajah tidak perlu diambil ulang. Dibatalkan: tidak ada yang tersimpan.

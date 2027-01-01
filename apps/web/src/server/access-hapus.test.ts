@@ -6,6 +6,12 @@ import type { Actions, Grants } from "./permissions";
 
 const ID = "0190f000-0000-7000-8000-000000000001";
 
+it("lets a gate keeper delete an agent, a vehicle and an AMT with the rights the PC gives the role", () => {
+  const grants: Grants = { perusahaan: "EDIT", kendaraan: "EDIT", "daftar-wajah": "EDIT" };
+  for (const kind of ["companies", "vehicles", "crews"])
+    expect(allowed("GATE_KEEPER", grants, "DELETE", `/api/${kind}/${ID}`), kind).toBe(true);
+});
+
 it("leaves deleting documents, visits and passes to a Developer alone, whatever a role holds", () => {
   const all: Grants = Object.fromEntries(FEATURES.map((f) => [f.code, "EDIT"]));
   const actions: Actions = Object.fromEntries(

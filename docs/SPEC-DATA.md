@@ -113,6 +113,12 @@ dilewati), CHECK `ck_outbox_unsent_kind` enam jenis. Awak yang sudah ada tidak d
 `daftar-baru` EDIT untuk GATE_KEEPER (halaman Daftar Baru, hanya terbuka selama `tablet_register` hidup). Downgrade
 menandai baris `crews` yang belum terkirim sebagai terkirim, mencabut trigger, kunci dan hak itu.
 
+Migrasi 0040 (status Face ID ke cloud, 2026-12-31): payload `crews` membawa `face_registered` (ada `face_templates`
+yang belum dihapus) dan `face_at` (jam baris itu ditulis). Trigger `outbox_wajah_isi`, `_ubah` dan `_hapus` di
+`face_templates` (per statement) mengantrekan awaknya, juga awak buatan cloud. Semua awak aktif diantrekan sekali.
+Isi wajahnya (embedding, foto, skor) tidak pernah keluar dari PC. Downgrade mencabut trigger dan membuang kedua kunci
+dari baris yang belum terkirim. **Cloud bpt v0.0.165 dulu**: cloud yang lebih lama menolak kunci itu (`field-asing`).
+
 Migrasi 0032 (sementara, Abel 2026-12-22): `GATE_KEEPER` dapat aksi Dokumen `ubah`, supaya gate keeper bisa
 melengkapi SPA/LO dari cloud yang belum punya kendaraan atau jumlah; `batal` tidak diberikan. Downgrade mencabutnya
 hanya kalau migrasi ini yang memberinya (`sync_state` `grants_0032`).

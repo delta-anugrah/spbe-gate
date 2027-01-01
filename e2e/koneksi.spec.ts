@@ -53,3 +53,68 @@ test("the gate says the barrier's relay is cut off, and the lane that it did not
   await expect(page.getByText(TEXT.gate.barrierFault)).toBeVisible();
   await expect(page.getByText(TEXT.shell.relayDown)).toHaveCount(0);
 });
+
+test("with the loop unreadable Selesai asks first, and an unanswered question does not wait for the next truck", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KONEKSI_UJI" } });
+  expect(made.ok()).toBe(true);
+  const passing = { ...EMPTY_LANE, state: "PASSING", barrier: "open", loop_sensor: true };
+  let lane: object = { ...passing, attempt_id: "a1", loop_lost: true };
+  let left = 0;
+  await fakeGate(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => {
+      if (route.request().method() === "POST") left += 1;
+      return route.fulfill({ json: lane });
+    },
+  );
+  await signIn(page, (await made.json()) as Account, "/gate");
+  const finish = page.getByRole("button", { name: TEXT.gate.done, exact: true });
+  const question = page.getByText(TEXT.gate.doneMessage);
+  await finish.click();
+  await expect(question).toBeVisible();
+
+  lane = { ...passing, attempt_id: "a1", loop_lost: false }; // the loop reads again
+  await expect(question).toHaveCount(0);
+  lane = { ...passing, attempt_id: "a2", loop_lost: true }; // the next truck
+  await expect(finish).toBeVisible();
+  await expect(question).toHaveCount(0);
+  expect(left).toBe(0);
+
+  await finish.click();
+  await page.getByRole("button", { name: TEXT.gate.doneConfirm }).click();
+  await expect.poll(() => left).toBe(1);
+});
+
+test("a tag that just passed counts down, and Proses sekarang takes it after a yes", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KONEKSI_UJI" } });
+  expect(made.ok()).toBe(true);
+  const plate = "B 9001 UJI";
+  const sent: unknown[] = [];
+  await fakeGate(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => {
+      const skip = route.request().method() === "POST";
+      if (skip)
+        sent.push([new URL(route.request().url()).pathname, route.request().postDataJSON()]);
+      const tag_rest = sent.length > 0 ? null : { plate, left_s: 42 };
+      return route.fulfill({ json: { ...EMPTY_LANE, tag_rest } });
+    },
+  );
+  await signIn(page, (await made.json()) as Account, "/gate");
+  const told = TEXT.gate.tagRest.replace("{plate}", plate).replace("{left}", "42");
+  await expect(page.getByText(told)).toBeVisible();
+  await page.getByRole("button", { name: TEXT.gate.skipRest, exact: true }).click();
+  expect(sent).toEqual([]);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/skip-rest.png` });
+  await page.getByRole("button", { name: TEXT.gate.skipRestConfirm }).click();
+  await expect(page.getByText(told)).toHaveCount(0);
+  expect(sent).toEqual([["/api/v1/lanes/IN-1/skip-rest", { plate }]]);
+});

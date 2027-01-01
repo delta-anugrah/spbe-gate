@@ -9,6 +9,8 @@ import { activeTags, MAX_TAGS } from "@/lib/rfid";
 import { activeTag, canGoOn, type Dialog, type Picks, STEPS, type Step, stepBy } from "./flow";
 import { PickList } from "./pick-list";
 
+const GATE = "/mulai"; // the gate this staff may open
+
 type OpenDialog = (d: Dialog) => void;
 
 export function Stepper({
@@ -166,7 +168,7 @@ export function Summary({ p }: { p: Picks }) {
   );
 }
 
-/** Kembali and Lanjut (Lewati on an empty document step, Daftar lagi at the end). */
+/** Kembali and Lanjut (Lewati on an empty document step, Kembali ke Gate and Daftar lagi at the end). */
 export function FlowNav({
   step,
   p,
@@ -182,6 +184,10 @@ export function FlowNav({
   if (step === "summary")
     return (
       <div className="flow-nav">
+        <a className="button wide" href={GATE}>
+          <ButtonIcon name="back" />
+          {t("toGate")}
+        </a>
         <button type="button" className="primary wide" onClick={restart}>
           <ButtonIcon name="refresh" />
           {t("again")}

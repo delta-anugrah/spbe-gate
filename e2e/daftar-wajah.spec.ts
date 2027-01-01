@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { EMPTY_LANE, fakeGate } from "./fake-lane.ts";
 import { expect, test } from "./fixtures.ts";
@@ -135,3 +135,53 @@ test("the Gate page says what to do and not to do beside the face camera, both i
     }
   }
 });
+
+/** In sight, clear of the sticky header. */
+async function inSight(page: Page, what: Locator): Promise<void> {
+  await expect(what).toBeInViewport({ ratio: 1 });
+  const [header, box] = await Promise.all([
+    page.locator(".topbar").boundingBox(),
+    what.boundingBox(),
+  ]);
+  expect(box?.y).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+}
+
+for (const { name, ...size } of TABLETS) {
+  test(`once the face is taken the camera makes room for the AMT's name, the tablet ${name}`, async ({
+    page,
+    request,
+  }) => {
+    const made = await request.post("/test-only/developer", { data: { clearRole: "WAJAH_UJI" } });
+    expect(made.ok()).toBe(true);
+    await fakeEdge(page);
+    let running = false;
+    await page.route(
+      (url) => url.pathname === "/api/v1/face/drafts",
+      async (route) => {
+        running = true;
+        await expect(page.locator(".face-ring .on").first()).toBeAttached();
+        running = false; // the page learns it on its next poll, after the face itself
+        await route.fulfill({ json: { token: "t1", templates: 5 } });
+      },
+    );
+    await page.route(
+      (url) => url.pathname === "/api/v1/face/cameras/IN-1/capture",
+      (route) => route.fulfill({ json: running ? CAPTURE : null }),
+    );
+    await page.setViewportSize(size);
+    await signIn(page, (await made.json()) as Account, "/");
+    await page.getByLabel(R.consent).check();
+    await page.getByRole("button", { name: R.capture }).click();
+    await seeSuccess(page, R.faceReady);
+
+    await expect(page.locator(".face-ring")).toHaveCount(0);
+    const field = page.getByRole("textbox", { name: R.name, exact: true });
+    await expect(field).toBeEnabled();
+    await inSight(page, field);
+    await expect(page.locator(".face-done")).toContainText(R.faceReadyChip);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/done-${name}.png` });
+
+    await page.getByRole("button", { name: R.retake }).click(); // the camera comes back
+    await expect(page.locator(".face-ring")).toBeVisible();
+  });
+}
