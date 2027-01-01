@@ -10,7 +10,7 @@ Create Date: 2026-12-31 16:30:00
   queued too (`spbe.dari_awan` stops only the writes of the master inbox itself).
 - every live crew is queued once, so the cloud knows who has no face yet.
 
-Deploy the bpt cloud that takes both keys (v0.0.165) first: an older one refuses the crews.
+Deploy the bpt cloud that takes both keys (v0.0.166) first: an older one refuses the crews.
 """
 
 import importlib.util

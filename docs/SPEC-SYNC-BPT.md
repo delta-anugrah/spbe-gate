@@ -22,7 +22,7 @@ the bpt cloud that accepts `awak` again first, then 0028 on a PC.
 **Since migration 0040 (2026-12-31):** an `awak` row also carries `face_registered` (this PC holds a face of the crew)
 and `face_at` (when the row was written; the cloud keeps the newest per SPBE, apart from the crew's own
 `(updated_at, seq)`). A face taken or deleted queues its crew, a crew made on the cloud too. 0040 also queues every live crew once, so the cloud knows who has no face yet. Deploy order: the bpt cloud
-v0.0.165 first, then 0040 on a PC (an older cloud refuses the keys with `field-asing`).
+v0.0.166 first, then 0040 on a PC (an older cloud refuses the keys with `field-asing`).
 
 ## What spbe-gate must do (Task 4.1)
 
