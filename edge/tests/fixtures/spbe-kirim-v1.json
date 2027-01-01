@@ -331,7 +331,9 @@
         "company_code": { "$ref": "#/$defs/kode_n" },
         "company_name": {
           "anyOf": [{ "$ref": "#/$defs/nama_pt" }, { "type": "null" }]
-        }
+        },
+        "face_registered": { "type": "boolean" },
+        "face_at": { "$ref": "#/$defs/waktu" }
       }
     },
     "jawaban": {

@@ -97,6 +97,7 @@ from spbe_edge.topics import (
     LaneSnapshot,
     LaneStep,
     LaneTagChoice,
+    LaneTagRest,
     LaneTypedDocument,
     LaneVehicle,
     LaneVoice,
@@ -195,6 +196,8 @@ class LaneController:
         self._out_first: uuid.UUID | None = None  # lane IN: the truck, if lane OUT read it first
         self._busy_at: datetime | None = None  # last tag dropped as the portal's other lane is busy
         self._unknown_tag: tuple[str, datetime] | None = None  # the last unregistered tag, idle
+        # (tag or vehicle id, plate, when read): the last tag dropped as its truck just passed
+        self._rest_read: tuple[str, str | None, datetime] | None = None
         self._tag_at: datetime | None = None  # when a tag of this pass's truck was last read
         self._loop_at: datetime | None = None  # occupied since; None: clear, or no loop
         self._follower: str | None = None  # PASSING: another truck's plate, its tag read strongly
@@ -204,6 +207,8 @@ class LaneController:
         self.audio_output: AudioOutput = "tablet"
         self.voice_speed = 85
         self.loop_sensor = False  # set by start_lanes when the lane's IO module reads a loop
+        self.loop_lost: Callable[[], bool] = lambda: False  # it reads one but cannot now; LaneIo's
+        self._lost_pass = False  # PASSING: its loop was lost at some point of this pass
         self.held: Callable[[], bool] = lambda: False  # the update hold; start_lanes wires it
         self.portal: list[LaneController] = []  # the other lanes through this gate (link_lanes)
         self.loop_shared = False  # they stand on this lane's loop too: it starts no pass here
@@ -248,16 +253,18 @@ class LaneController:
 
     async def leave(self) -> None:
         """The loop is clear again: the vehicle passed, or backed out. A pass this lane opened
-        lowers its barriers; one never opened is left alone, as IN and OUT may share them."""
+        lowers its barriers; one never opened is left alone, as IN and OUT may share them. With
+        the loop unreadable LaneIo refuses to lower: nothing may then say or log it closed."""
+        lost = self.loop_lost()
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if m.state is State.PASSING:  # LaneIo still refuses it onto an occupied loop
                 self._send(BARRIER_CMD, BarrierCmd(action="close", reason="LEFT"))
                 self._rest(m, now)
-            return m.leave(now)
+            return [e for e in m.leave(now) if not (lost and e == Say("gerbang_tertutup"))]
 
         async def save(s: AsyncSession) -> None:
-            if self.machine.state is State.PASSING:
+            if self.machine.state is State.PASSING and not lost:
                 _, lane_id = await self._db_ids(s)
                 s.add(self._barrier_step(lane_id, self._visit_id, self.clock.now(), "close"))
 
@@ -325,6 +332,11 @@ class LaneController:
             return
         if self._resting(epc, found.id if found is not None else None):
             self._dropped("rest", epc, "tag %s passed the gate a moment ago, not counted", epc)
+            async with self._lock:
+                key = str(found.id) if found is not None else epc
+                plate = found.plate_display if found is not None else None
+                self._rest_read = key, plate, self.clock.now()
+                self._show()
             return
         vehicle = self._ref(found)
         here = not wrong_side
@@ -947,12 +959,12 @@ class LaneController:
             self._passed[key] = now
 
     def _resting(self, epc: str, vehicle_id: uuid.UUID | None) -> bool:
-        now, key = self.clock.now(), str(vehicle_id) if vehicle_id else epc
-        return any(
-            now - at < TAG_REST
-            for lane in (self, *self.portal)
-            if (at := lane._passed.get(key)) is not None
-        )
+        return self._rest_left(str(vehicle_id) if vehicle_id else epc) > timedelta(0)
+
+    def _rest_left(self, key: str) -> timedelta:
+        """How much of TAG_REST is left for a tag or vehicle id on this portal; 0 or less: none."""
+        passed = [at for o in (self, *self.portal) if (at := o._passed.get(key)) is not None]
+        return max(passed) + TAG_REST - self.clock.now() if passed else timedelta(0)
 
     async def _anpr(self, e: AnprRead) -> None:
         if e.attempt_id is not None and e.attempt_id != self.attempt_id:
@@ -1390,6 +1402,7 @@ class LaneController:
             to_exit=self._to_exit(),
             portal_busy=self._portal_busy(),
             unknown_tag=self._shown_unknown(),
+            tag_rest=self._shown_rest(),
             tag_choices=[
                 LaneTagChoice(
                     vehicle_id=t.vehicle.id,
@@ -1414,6 +1427,7 @@ class LaneController:
             facility_ready=m.facility_ready,
             checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
             loop_sensor=self.loop_sensor,
+            loop_lost=self._shown_lost(),
             mode=self.mode,
             scan_left_s=self._scan_left(),
         )
@@ -1438,6 +1452,25 @@ class LaneController:
         if self._unknown_tag is None or self.clock.now() - self._unknown_tag[1] > INSIDE_SHOWN:
             return None
         return self._unknown_tag[0]
+
+    def _shown_lost(self) -> bool:
+        """The loop cannot be read, or it was lost during this pass and now sees nothing: the
+        vehicle may have left meanwhile, and a loop that reads clear as before says nothing."""
+        lost = self.loop_lost()
+        self._lost_pass = self.machine.state is State.PASSING and (self._lost_pass or lost)
+        return lost or (self._lost_pass and self._loop_at is None)
+
+    def _shown_rest(self) -> LaneTagRest | None:
+        """Idle, a tag dropped lately because its truck just passed: which one, and for how long."""
+        if self.machine.state is not State.IDLE:
+            self._rest_read = None
+        if self._rest_read is None:
+            return None
+        key, plate, at = self._rest_read
+        left = math.ceil(self._rest_left(key).total_seconds())
+        if left <= 0 or self.clock.now() - at > INSIDE_SHOWN:
+            return None
+        return LaneTagRest(plate=plate, left_s=left)
 
     def _shown_tailgate(self) -> str | None:
         """The warning stays after the loop clears: by then both trucks are through."""

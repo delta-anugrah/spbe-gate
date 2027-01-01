@@ -144,6 +144,9 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
   portal that stays up after a truck passed: a Palang Darurat hold ("Mode darurat aktif"); press "Selesai darurat" on
   the Gate page (a restart of spbe-edge also ends the hold, but the barrier stays up until a Turun). From the shell,
   `io_check --close` refuses the same way unless `--force`.
+- The tablet says "Sensor loop tidak terbaca atau baru terputus" and shows Selesai on IN or OUT: `loops` is configured but the ESP32 does
+  not answer (check its power and WiFi; Developer > Perangkat, tab Loop). Selesai only ends the pass: the barrier stays
+  up, so lower it with the remote once it is clear.
 - Barrier stays up until the tablet's Selesai, and the OUT tablet says "Jalur masuk masih dipakai…": no loop is
   configured. Since the installer's "Relay WiFi ESP32" choice it is asked; on a PC installed before, edit
   /etc/spbe-gate/config.yaml by hand (relay numbers as the Palang tab's Nomor relay shows):

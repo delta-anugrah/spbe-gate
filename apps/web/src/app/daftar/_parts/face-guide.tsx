@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 
-import { FaceMark } from "@/components/face-mark";
 import { FaceTips } from "@/components/face-tips";
 import { useBrowserCamera } from "@/components/use-browser-camera";
 import { Picture } from "@/components/viewer";
@@ -17,7 +16,6 @@ const FULL_TURN_DEG = 360;
 interface FaceGuideProps {
   camera: FaceCamera | null;
   progress: CaptureProgress | null; // the capture running on the camera's lane
-  ready: number | null; // photos of a face taken, waiting for the crew to be saved
   scanning: boolean; // a capture is running: the crew must see it is being scanned
 }
 
@@ -74,25 +72,22 @@ function Hole({ camera, scanning }: { camera: FaceCamera | null; scanning: boole
 }
 
 /** What the crew should do now, and why the last frame did not count. */
-function Say({ progress, ready, scanning }: Omit<FaceGuideProps, "camera">) {
+function Say({ progress, scanning }: Omit<FaceGuideProps, "camera">) {
   const t = useTranslations("register");
   const { reason } = useReasonText();
-  let say = t("guide.idle");
-  if (progress) say = t("guide.FRONT");
-  else if (ready !== null) say = t("faceReadyChip");
   return (
     <p className="face-say" aria-live="polite">
       {scanning && <em className="face-scanning">{t("scanning")}</em>}
-      <strong>{say}</strong>
+      <strong>{t(progress ? "guide.FRONT" : "guide.idle")}</strong>
       {progress?.hint && <span>{reason(progress.hint)}</span>}
     </p>
   );
 }
 
 /** The crew's own view while their face is taken, like a phone's face ID: their face in a circle, a ring of ticks that fills with the photos, and what to do now. */
-export function FaceGuide({ camera, progress, ready, scanning }: FaceGuideProps) {
+export function FaceGuide({ camera, progress, scanning }: FaceGuideProps) {
   const t = useTranslations("register");
-  const share = guideShare(progress, ready !== null);
+  const share = guideShare(progress);
   return (
     <div className="face-guide">
       <div
@@ -105,9 +100,8 @@ export function FaceGuide({ camera, progress, ready, scanning }: FaceGuideProps)
       >
         <Ticks share={share} />
         <Hole camera={camera} scanning={scanning} />
-        {ready !== null && <FaceMark result="ok" />}
       </div>
-      <Say progress={progress} ready={ready} scanning={scanning} />
+      <Say progress={progress} scanning={scanning} />
       <FaceTips />
     </div>
   );

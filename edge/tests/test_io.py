@@ -122,6 +122,16 @@ async def test_close_is_refused_when_the_loop_cannot_be_read() -> None:
         assert alerts.empty()  # one IO_UNREACHABLE per outage
 
 
+async def test_selesai_with_a_lost_loop_never_lowers_the_barrier() -> None:
+    gate = gate_with(DeadModule)
+    before = gate.io.loop_lost()
+
+    refused = await gate.io.close(auto=True)  # what the controller's leave asks for
+
+    assert refused == "LOOP_UNREADABLE" and not before and gate.io.loop_lost()
+    assert COIL not in gate.module.coils
+
+
 async def test_the_loop_counts_once_it_held_for_200_ms(gate: Gate) -> None:
     with gate.bus.subscribe(LANE.id, LOOP) as loop:
         running = asyncio.create_task(gate.io.run())

@@ -3,7 +3,9 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import { CheckLine } from "@/components/check-line";
 import { edge, type Lane } from "@/lib/api";
+import { canFinish } from "@/lib/lane-hints";
 
 import { CameraRow, type FaceControl, GateFace } from "./camera-row";
 import { ChecklistForm } from "./checklist-form";
@@ -167,16 +169,10 @@ function useFaceUpFront(lane: Lane): { upFront: boolean; matched: boolean } {
 function FaceDone({ crew }: { crew: { code: string; name: string } }) {
   const t = useTranslations("gate");
   return (
-    <div className="face-done" role="status">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" />
-        {MARK.done}
-      </svg>
-      <span>
-        <small>{t("faceDone")}</small>
-        <b>{t("crewLine", { name: crew.name, code: crew.code })}</b>
-      </span>
-    </div>
+    <CheckLine>
+      <small>{t("faceDone")}</small>
+      <b>{t("crewLine", { name: crew.name, code: crew.code })}</b>
+    </CheckLine>
   );
 }
 
@@ -235,7 +231,9 @@ function LaneHead({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run 
       </div>
       <div className="row-tools lane-tools">
         <ModeSwitch lane={lane} laneId={laneId} run={run} />
-        <DoneButton lane={lane} laneId={laneId} run={run} />
+        {canFinish(lane) && (
+          <DoneButton key={lane.attempt_id} lane={lane} laneId={laneId} run={run} />
+        )}
         {lane.state !== "IDLE" && <ResetButton laneId={laneId} run={run} />}
       </div>
       {lane.state === "IDLE" && (

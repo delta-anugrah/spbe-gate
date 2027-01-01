@@ -103,6 +103,10 @@ class LaneIo:
         """For the Perangkat page's tab Loop: (watched, occupied, unreadable, since)."""
         return self._watch_loop, self._occupied, self._unreadable, self._loop_at
 
+    def loop_lost(self) -> bool:
+        """The lane has a loop input and its last read failed."""
+        return self._watch_loop and self._unreadable
+
     def blind(self) -> bool:
         """A lane of this portal has no loop input: a lowering here sees no truck under it."""
         return not all(io._watch_loop for io in (self, *self.sharing))

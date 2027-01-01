@@ -16,6 +16,6 @@ export const failHint = (hint: string | null | undefined, matched: boolean): str
 export const captureProgress = (lane: string) =>
   call<CaptureProgress | null>(`/face/cameras/${encodeURIComponent(lane)}/capture`);
 
-/** 0 to 1: a running capture's photos; full once a face is ready. */
-export const guideShare = (p: CaptureProgress | null, ready: boolean): number =>
-  p ? Math.min(p.photos / p.needed, 1) : Number(ready);
+/** 0 to 1: a running capture's photos. */
+export const guideShare = (p: CaptureProgress | null): number =>
+  p ? Math.min(p.photos / p.needed, 1) : 0;

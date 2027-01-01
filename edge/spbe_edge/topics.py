@@ -133,6 +133,13 @@ class LaneInside(_Payload):
     gate_in_at: AwareDatetime
 
 
+class LaneTagRest(_Payload):
+    """Idle: a tag not taken because its truck passed this gate less than TAG_REST ago."""
+
+    plate: str | None  # None: an unregistered tag
+    left_s: int  # until it is taken again
+
+
 class LaneTagChoice(_Payload):
     """HOLD TAG_CHOICE: a truck whose tag was read, for the gate keeper to pick."""
 
@@ -201,6 +208,7 @@ class LaneSnapshot(_Payload):
     to_exit: Literal["possible", "likely"] | None = None
     portal_busy: bool = False  # idle: a tag read while the portal's other lane has a truck
     unknown_tag: str | None = None  # idle: an unregistered tag's EPC, which starts nothing
+    tag_rest: LaneTagRest | None = None
     tag_choices: list[LaneTagChoice] = []  # HOLD TAG_CHOICE: the trucks read, strongest first
     tailgate: str | None = None  # the plate of a truck that may have followed through (TAILGATE)
     # the optional checks this attempt runs (gate_settings): the tablet hides the steps left out
@@ -218,6 +226,7 @@ class LaneSnapshot(_Payload):
     facility_ready: bool = True  # the Manager's facility switch
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
     loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does
+    loop_lost: bool = False  # unreadable, or lost during this pass: the tablet ends it
     # MANUAL (migration 0037): an idle lane takes a tag or the loop only in the "Mulai scan" window
     mode: Literal["AUTO", "MANUAL"] = "AUTO"
     scan_left_s: int | None = None  # the open "Mulai scan" window's seconds left; None: closed

@@ -286,7 +286,15 @@ class Gate(sim._Run):
 
 UNIQUE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}")
 # the PC's own clock and the seed's fresh encryption: never the same twice, with or without us
-REAL_TIME = {"event_id", "seq", "created_at", "updated_at", "voice_epoch", "embedding_enc"}
+REAL_TIME = {
+    "event_id",
+    "seq",
+    "created_at",
+    "updated_at",
+    "face_at",
+    "voice_epoch",
+    "embedding_enc",
+}
 
 
 def _same_ids(value: object) -> list[str]:

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
+import { CheckLine } from "@/components/check-line";
 import { CameraSwitch } from "@/components/face-camera";
 import { edge, type FaceCamera, type FaceDraft } from "@/lib/api";
 import { type CaptureProgress, captureProgress } from "@/lib/face-guide";
@@ -71,31 +72,61 @@ function useCaptureProgress(lane: string | null, capturing: boolean): CapturePro
   return usePoll(load, capturing || running ? CAPTURE_POLL_MS : IDLE_POLL_MS)[0];
 }
 
+interface FaceViewProps extends Pick<FaceStepProps, "camera" | "toggle" | "flip"> {
+  progress: CaptureProgress | null;
+  done: boolean;
+  busy: boolean;
+}
+
+/** The camera with its ring and tips; once a face is taken only a line saying so, to make room for the AMT's name. */
+function FaceView({ camera, toggle, flip, done, progress, busy }: FaceViewProps) {
+  const t = useTranslations("register");
+  return (
+    <>
+      <div className="panel-head">
+        <h2>{t("faceStep")}</h2>
+        {!done && (
+          <CameraSwitch
+            camera={camera}
+            onClick={() => void toggle()}
+            onFlip={flip}
+            disabled={busy}
+          />
+        )}
+      </div>
+      {done ? (
+        <CheckLine>
+          <b>{t("faceReadyChip")}</b>
+        </CheckLine>
+      ) : (
+        <FaceGuide camera={camera} progress={progress} scanning={busy} />
+      )}
+    </>
+  );
+}
+
 /** Step 1: the crew's consent (UU PDP), then the face, guided like a phone's face ID. */
 export function FaceStep(props: FaceStepProps) {
-  const { camera, toggle, flip, lane, consent, setConsent, draft, setDraft } = props;
+  const { lane, consent, setConsent, draft, setDraft } = props;
   const t = useTranslations("register");
   const { capturing, capture } = useCapture(props);
   const progress = useCaptureProgress(lane, capturing);
   const active = progress !== null;
   const busy = capturing || active;
+  const done = draft !== null && !busy;
   const ref = useRef<HTMLElement>(null);
   // a capture started from the crew list further down: the guide and the line above it naming the AMT must show
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "start" });
   }, [active]);
+  // only once the camera has made way, or the page moves again under it; no focus, the on-screen keyboard would cover the field
+  useEffect(() => {
+    const field = done ? ref.current?.parentElement?.querySelector("input[name=name]") : null;
+    field?.scrollIntoView({ block: "center" });
+  }, [done]);
   return (
     <section className="panel face-step" ref={ref}>
-      <div className="panel-head">
-        <h2>{t("faceStep")}</h2>
-        <CameraSwitch camera={camera} onClick={() => void toggle()} onFlip={flip} disabled={busy} />
-      </div>
-      <FaceGuide
-        camera={camera}
-        progress={progress}
-        ready={draft?.templates ?? null}
-        scanning={busy}
-      />
+      <FaceView {...props} progress={progress} busy={busy} done={done} />
       <label className="check">
         <input
           type="checkbox"

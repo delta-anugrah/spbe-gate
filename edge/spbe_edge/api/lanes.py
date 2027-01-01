@@ -147,6 +147,7 @@ def start_lanes(svc: Services) -> None:
             reverse_s = svc.cfg.timeouts.barrier_reverse_s
             io = LaneIo(lane, module, pulse_ms, svc.bus, svc.clock, loop, reverse_s, record)
             svc.lane_io[lane.id] = io
+            svc.lanes[lane.id].loop_lost = io.loop_lost
             jobs.append(io.run())
     link_portals(svc.lane_io.values())
     link_lanes(svc)

@@ -29,6 +29,37 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2026-12-31 · edge, web · The gate with a dead loop, and each AMT's Face ID status to the cloud (branch feat/gate-tablet-fixes)
+
+**1. Result**
+
+- Loop unreadable (ESP32 off): the IN lane shows Selesai too, after a confirm. It stays when the loop comes back after the truck has gone. The system still refuses to lower the barrier while the loop is unreadable, and then no longer says or logs it closed.
+- A tag refused because its truck has just passed is shown on the lane with its plate and a countdown (60 s).
+- Migration 0040 sends each AMT's Face ID status (`face_registered`, `face_at`) to BPT Auto, never the face. It queues every live AMT once.
+- Registering a face: once taken, the camera makes way for one green line and the AMT's name comes into view. The practice mission follows.
+- End of Daftar Baru: "Kembali ke Gate" beside "Daftar lagi".
+- A Gate Keeper could already delete companies, vehicles and AMTs; a test now holds that.
+- Docs: STATUS, FLOW-GATE, SPEC-EDGE, SPEC-DATA, SPEC-SYNC-BPT, DEVELOPMENT, TODO (T-128), skill setup-pc-spbe.
+
+**2. Tests**
+
+| Check                            | Result                                |
+| -------------------------------- | ------------------------------------- |
+| `uv run --frozen pytest` (edge)  | pass: 1739, 24 skipped                |
+| `pnpm exec vitest run` (Node 26) | pass: 702                             |
+| `pnpm exec playwright test`      | pass: 111                             |
+| `make test-web-db`               | pass: 190                             |
+| a real truck with the ESP32 off  | not tested: needs the release (T-128) |
+
+**3. Needed from you**
+
+- [ ] Put bpt v0.0.165 live before a PC gets migration 0040: an older cloud refuses the new keys (`field-asing`) for good.
+- [ ] At the site: T-128.
+
+**4. Next**
+
+- Release together with the face fix (T-127) once the cloud is live.
+
 ## 2026-12-31 · edge, web · A face is no longer taken for a lookalike (branch fix/face-mixup)
 
 **1. Result**

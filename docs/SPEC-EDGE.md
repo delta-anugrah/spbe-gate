@@ -218,8 +218,9 @@ Di atas driver, sama untuk real dan sim: `edge/spbe_edge/devices/rfid.py` menera
   menampilkan `inside`, dan cancel-visit menghapus jeda kendaraan itu. Mundur sebelum palang dibuka tidak memberi jeda.
   Tag yang tidak dihitung karena (1), (2) atau (3) tercatat di log level INFO, sekali per tag per alasan per 30 s
   (`DROP_LOG_EVERY`). Karena (2), snapshot lajur yang diam membawa `portal_busy` selama lajur lain portal itu masih
-  memegang truk (paling lama 30 s sejak tag terakhir), dan tablet menulis "Jalur masuk masih dipakai, tunggu truk
-  masuk selesai lewat." (di lajur IN: jalur keluar).
+  memegang truk (paling lama 30 s sejak tag terakhir), dan tablet menulis "Jalur masuk masih dipakai, tunggu
+  kendaraan masuk selesai lewat. Kalau sudah lewat, tekan Selesai atau Reset di jalur masuk." (di lajur IN: jalur keluar). Karena (3), snapshot itu membawa `tag_rest` `{plate, left_s}`:
+  tag mana yang ditolak dan sisa jedanya, untuk hitung mundur di tablet (2026-12-31).
 - Truk keluar yang tidak tercatat masuk (Abel 2026-12-26): tanpa kunjungan terbuka datanya bilang IN, jadi lajur IN
   mengambilnya. Snapshot lajur IN membawa `to_exit` selama kendaraannya dikenal dan palang belum dibuka: `likely` bila
   antena OUT membaca truk itu (tag mana pun, satu truk punya dua) paling lama 30 s (`OUT_FIRST`) sebelum lajur IN mengambilnya, saat semua lajur gate kosong
@@ -654,7 +655,7 @@ atau belum ada plat (Perangkat > Kamera ANPR menampilkannya).
 `DOC_USED`; juga dokumen yang dilepas saat dicek ulang sebelum palang), selain itu `null`. Hanya untuk tampilan: tidak pernah
 jadi `document`, tidak masuk `Visit.document_id` atau jumlah muatan. Dikosongkan saat nomor yang benar tertaut dan saat lintasan selesai.
 
-`inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`. `to_exit` (`possible`, `likely` atau `null`): lajur IN, truknya bisa dipindah ke lajur OUT (§3.3). `portal_busy` (bool, bawaan `false`): lajur kosong, tag terbaca tapi lajur lain di gate yang sama masih memegang truk (§3.3). `unknown_tag` (EPC atau `null`), `tag_choices` (`[{vehicle_id, plate, type, strength}]`, terisi hanya di HOLD(TAG_CHOICE), terkuat dulu) dan `tailgate` (plat atau `null`): §3.3.
+`inside`: `{visit_id, plate, gate_in_at}` bila tag kendaraan yang kunjungannya masih IN_SITE terbaca di lajur IN yang kosong (30 detik), selain itu `null`. `to_exit` (`possible`, `likely` atau `null`): lajur IN, truknya bisa dipindah ke lajur OUT (§3.3). `portal_busy` (bool, bawaan `false`): lajur kosong, tag terbaca tapi lajur lain di gate yang sama masih memegang truk (§3.3). `unknown_tag` (EPC atau `null`), `tag_choices` (`[{vehicle_id, plate, type, strength}]`, terisi hanya di HOLD(TAG_CHOICE), terkuat dulu) dan `tailgate` (plat atau `null`): §3.3. `tag_rest` (`{plate, left_s}` atau `null`): lajur kosong, tag baru saja ditolak karena jeda `TAG_REST` (§3.3).
 
 `mode` (`AUTO` | `MANUAL`, bawaan `AUTO`) dan `scan_left_s` (int | null): mode gate lajur itu (tabel `lane_modes`, migrasi 0037,
 Abel 2026-12-23; tidak ada baris = AUTO). MANUAL: lajur IDLE tidak memulai lintasan dari tag RFID atau dari loop (tag dicatat
@@ -783,6 +784,7 @@ kendaraan tiba (`Rules`); `facility_ready` dibaca ulang tiap 2 s selama skid tan
   (`edge/spbe_edge/orchestrator/checklist.py`). BARRIER `gate_events` membawa `basis` AUTO/OVERRIDE/MANUAL.
   Baris `facility` langsung ok begitu gate keeper menandai fasilitas siap, di langkah apa pun. `loop_sensor` (bool): modul IO
   lajur punya input loop; tanpa itu tablet menampilkan tombol Selesai di lajur IN saat PASSING (`/lanes/{lane}/leave`).
+  `loop_lost` (bool): input loop itu ada tapi tidak terbaca (`LaneIo.loop_lost`, hanya dibaca): Selesai muncul di IN dan OUT. `close` tetap ditolak selama itu, dan `leave` lalu tidak menyebut "Gerbang tertutup" dan tidak mencatat BARRIER close. Loop yang putus saat PASSING tetap `loop_lost` sesudah terbaca lagi (kendaraannya bisa sudah lewat, dan clear yang sama tidak menerbitkan apa pun), sampai lintasan selesai atau loop melihat kendaraan.
 - Web `POST /api/v1/sop/facility`, `/api/v1/sop/visits/{id}/handover|verify|goods-issue` (fitur `gate`, Ubah): dicatat atas nama sesi
   yang masuk (migrasi 0022), tanpa kode + PIN kedua.
 - Bon 80 mm (`edge/spbe_edge/receipt.py`, ESC/POS, 48 kolom, ASCII): `GET /receipts/{visit}` `{lines}`, `POST /receipts/{visit}/print`
@@ -1129,7 +1131,8 @@ last_error)`. Hanya enam tabel kontrak (`visits`, `overrides`, `vehicles`, `comp
   migrasi 0028 `crews` sebagai jenis `awak`; lima sejak 0004, 2026-11-17) yang masuk: trigger DB (migrasi 0003) menulis satu baris per INSERT/UPDATE dalam transaksi yang sama,
   `kind` = nama tabel, `payload` = `data` kontrak (SPEC-SYNC-BPT); `visits` membawa nama awaknya sebagai
   `driver_name`. `crews` hanya membawa `name` (dibersihkan seperti `driver_name`), tidak pernah `license_no` atau
-  wajah; baris crews lama tidak dikirim sampai diubah. Logbook lokal (`attempts`, `gate_events`, `checklists`) dan sejak 0004 `transactions`,
+  wajah; sejak migrasi 0040 juga `face_registered` (PC ini punya wajahnya, ya atau tidak) dan `face_at`; wajah yang
+  diambil atau dihapus mengantrekan awaknya lagi. Logbook lokal (`attempts`, `gate_events`, `checklists`) dan sejak 0004 `transactions`,
   `unloading_params`, `qc_samplings` tidak masuk outbox. Sejak
   migrasi 0008 trigger `BEFORE DELETE` (per statement) di keenam tabel itu (crews sejak 0028) menolak hapus keras: data dihapus lunak saja
   (`deleted_at`, lewat UPDATE), jadi tidak ada baris yang hilang tanpa jejak.

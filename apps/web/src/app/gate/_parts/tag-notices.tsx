@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useModal } from "@/components/modal";
 import type { Lane } from "@/lib/api";
 import { call, send } from "@/lib/call";
-import type { TagChoice } from "@/lib/lane-hints";
+import { loopLostPass, type TagChoice } from "@/lib/lane-hints";
 
 import type { Run } from "./run";
 
@@ -52,7 +52,7 @@ export function TagChoices({
   );
 }
 
-/** What the lane says about tags it did not act on: an unregistered one, a truck that may have followed through, and the gate's other lane still busy. */
+/** What the lane says about tags it did not act on: an unregistered one, a truck that may have followed through, a truck that just passed, a loop that cannot be read, and the gate's other lane still busy. */
 export function TagNotices({ lane }: { lane: Lane }) {
   const t = useTranslations("gate");
   return (
@@ -65,6 +65,19 @@ export function TagNotices({ lane }: { lane: Lane }) {
       {lane.unknown_tag && (
         <p className="hold" role="status">
           {t("unknownTag", { epc: lane.unknown_tag })}
+        </p>
+      )}
+      {lane.tag_rest && (
+        <p className="hold" role="status">
+          {t(lane.tag_rest.plate ? "tagRest" : "tagRestUnknown", {
+            plate: lane.tag_rest.plate ?? "",
+            left: lane.tag_rest.left_s,
+          })}
+        </p>
+      )}
+      {loopLostPass(lane) && (
+        <p className="hold" role="alert">
+          {t("loopLost")}
         </p>
       )}
       {lane.portal_busy && (

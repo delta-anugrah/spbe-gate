@@ -7,11 +7,13 @@ import uuid
 from datetime import datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_api_lanes import CFG, SEED_DAY
 
 from spbe_edge.bus import Bus
 from spbe_edge.clock import FakeClock
+from spbe_edge.db.models import GateEvent
 from spbe_edge.orchestrator.controller import (
     DROP_LOG_EVERY,
     PHOTO_WAIT,
@@ -92,6 +94,78 @@ async def test_a_tag_that_just_passed_rests_on_every_lane_of_the_portal(
 
     assert out_rests and resting is State.IDLE
     assert lane_in.machine.state is State.IDENTIFYING
+
+
+async def test_out_says_which_truck_rests_and_counts_down(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, _, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    lane_in.machine.vehicle = lane_in.machine.rfid_vehicle
+    lane_in.machine.state = State.PASSING
+    await lane_in.leave()
+    quiet = lane_in.snapshot().tag_rest  # nothing read since
+
+    await clock.advance(10)
+    await lane_in.rfid(OUTSIDE)
+    told = lane_in.snapshot().tag_rest
+    await clock.advance(20)
+    later = lane_in.snapshot().tag_rest
+    await clock.advance(30)
+
+    assert quiet is None
+    assert told is not None and told.plate is not None and told.left_s == 50
+    assert later is not None and later.left_s == 30
+    assert lane_in.snapshot().tag_rest is None
+
+
+async def test_a_lost_loop_is_in_the_snapshot(db: async_sessionmaker[AsyncSession]) -> None:
+    lane_in, _, _ = gate(db)
+    fine = lane_in.snapshot().loop_lost
+    lane_in.loop_lost = lambda: True
+
+    assert not fine and lane_in.snapshot().loop_lost
+
+
+async def test_a_loop_lost_during_the_pass_leaves_selesai_until_it_sees_a_truck(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, _, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    lane_in.machine.state = State.PASSING
+    lane_in.loop_lost = lambda: True
+    lost = lane_in.snapshot().loop_lost
+    lane_in.loop_lost = lambda: False  # the ESP32 is back, clear as before: no event
+    back = lane_in.snapshot().loop_lost
+    await lane_in._loop(LoopState(ts=clock.now(), state="occupied"))
+    seen = lane_in.snapshot().loop_lost  # its clear will end the pass
+    await lane_in._loop(LoopState(ts=clock.now(), state="clear"))
+
+    assert lost and back and not seen
+    assert lane_in.machine.state is State.IDLE and not lane_in.snapshot().loop_lost
+
+
+@pytest.mark.parametrize("lost", [False, True])
+async def test_selesai_says_and_logs_closed_only_when_the_loop_is_read(
+    db: async_sessionmaker[AsyncSession], lost: bool
+) -> None:
+    lane_in, _, _ = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    lane_in.machine.state = State.PASSING
+    attempt = lane_in.attempt_id
+    lane_in.loop_lost = lambda: lost
+
+    await lane_in.leave()
+
+    async with db() as s:
+        logged = await s.scalars(
+            select(GateEvent).where(GateEvent.attempt_id == attempt, GateEvent.type == "BARRIER")
+        )
+        closes = [e for e in logged if e.payload["action"] == "close"]
+    said = [clip for _, clip in lane_in._voicing]  # before the voice switch
+    assert lane_in.machine.state is State.IDLE
+    assert len(closes) == (0 if lost else 1)
+    assert ("gerbang_tertutup" in said) is not lost
 
 
 async def test_a_truck_that_backs_out_may_come_again_at_once(

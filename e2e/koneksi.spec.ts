@@ -53,3 +53,38 @@ test("the gate says the barrier's relay is cut off, and the lane that it did not
   await expect(page.getByText(TEXT.gate.barrierFault)).toBeVisible();
   await expect(page.getByText(TEXT.shell.relayDown)).toHaveCount(0);
 });
+
+test("with the loop unreadable Selesai asks first, and an unanswered question does not wait for the next truck", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KONEKSI_UJI" } });
+  expect(made.ok()).toBe(true);
+  const passing = { ...EMPTY_LANE, state: "PASSING", barrier: "open", loop_sensor: true };
+  let lane: object = { ...passing, attempt_id: "a1", loop_lost: true };
+  let left = 0;
+  await fakeGate(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => {
+      if (route.request().method() === "POST") left += 1;
+      return route.fulfill({ json: lane });
+    },
+  );
+  await signIn(page, (await made.json()) as Account, "/gate");
+  const finish = page.getByRole("button", { name: TEXT.gate.done, exact: true });
+  const question = page.getByText(TEXT.gate.doneMessage);
+  await finish.click();
+  await expect(question).toBeVisible();
+
+  lane = { ...passing, attempt_id: "a1", loop_lost: false }; // the loop reads again
+  await expect(question).toHaveCount(0);
+  lane = { ...passing, attempt_id: "a2", loop_lost: true }; // the next truck
+  await expect(finish).toBeVisible();
+  await expect(question).toHaveCount(0);
+  expect(left).toBe(0);
+
+  await finish.click();
+  await page.getByRole("button", { name: TEXT.gate.doneConfirm }).click();
+  await expect.poll(() => left).toBe(1);
+});

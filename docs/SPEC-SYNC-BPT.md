@@ -19,6 +19,11 @@ reach the outbox again as jenis `awak` (create, edit, deactivate), with the clea
 and never `license_no` or a face. Rows stored before 0028 are not queued until they change (or a resend). Deploy order:
 the bpt cloud that accepts `awak` again first, then 0028 on a PC.
 
+**Since migration 0040 (2026-12-31):** an `awak` row also carries `face_registered` (this PC holds a face of the crew)
+and `face_at` (when the row was written; the cloud keeps the newest per SPBE, apart from the crew's own
+`(updated_at, seq)`). A face taken or deleted queues its crew, a crew made on the cloud too. 0040 also queues every live crew once, so the cloud knows who has no face yet. Deploy order: the bpt cloud
+v0.0.165 first, then 0040 on a PC (an older cloud refuses the keys with `field-asing`).
+
 ## What spbe-gate must do (Task 4.1)
 
 - Every write to `visits`, `overrides`, `vehicles`, `companies`, `documents`, `crews` (0028) adds one `outbox` row **in the same SQL
@@ -478,7 +483,9 @@ Display fields, per jenis: `visit` `plate`, `vehicle_type`, `company_code`, `com
         "status": { "enum": ["ACTIVE", "INACTIVE"] },
         "consent_at": { "$ref": "#/$defs/waktu_n" },
         "company_code": { "$ref": "#/$defs/kode" },
-        "company_name": { "$ref": "#/$defs/nama_pt" }
+        "company_name": { "$ref": "#/$defs/nama_pt" },
+        "face_registered": { "type": "boolean" },
+        "face_at": { "$ref": "#/$defs/waktu" }
       }
     },
     "jawaban": {
