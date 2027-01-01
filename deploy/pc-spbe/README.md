@@ -162,7 +162,7 @@ gate closed): update outside operating hours.
 - An activation code for this PC from the cloud's Lokasi page (Tambah PC on the SPBE's card).
 - `edge/models/minifasnet_fused.onnx` in this copy (made with `make models` on a build machine; the other models are
   downloaded and checksum-verified by the installer, or taken from the copy when already there, as in a bundle).
-- Internet access for apt, nodejs.org, GitHub (uv), PyPI and the npm registry.
+- Internet access for apt, nodejs.org, GitHub (uv, the YOLOX-tiny model), PyPI and the npm registry.
 
 ## Steps
 
@@ -525,13 +525,14 @@ tailnet IP>:8554/gate` over the Headscale VPN, only while someone watches. `inst
 - **Plate photo of every passing** (`edge/spbe_edge/event_evidence.py`): made by `spbe-rekam` from the finished recording files, only
   in `SPBE_RECORDING__MODE=terus` with "Catat semua kejadian gate" on, into the same folder as the next item. It loads the plate models
   into `spbe-rekam` then (several hundred MB more; `OOMScoreAdjust=500`: short of memory, this service goes before the edge and Postgres), and logs `evidence stopped: ...` when it fails, or `evidence <file>: ..., given up` for a file passed over after two tries; the recording goes on.
+  For a loop passing with something that is not clearly a truck it also loads the road user model (YOLOX-tiny), for that passing only (SPEC-EDGE 3.8).
   - The switch alone is not enough: `recording.mode` is `gerakan` by default and the installer does not change it; `spbe-rekam` then logs one WARNING naming the setting. Add
     `SPBE_RECORDING__MODE=terus` to `/etc/spbe-gate/edge.env` and run `sudo systemctl restart spbe-rekam`. Check first that the disk lasts: `terus` writes 44 GB a day for a camera at
     4 Mbit/s and 68 GB at the 6.3 Mbit/s of the 2026-12-28 recordings, so 100 GB hold about 1.5 to 2 days of one camera, half of that with two.
   - Only cameras whose Rekaman switch is on (tablet, tab Rekaman) are looked through. `spbe-gate rekaman berhenti` stops the evidence too: passings that waited for it then stay without a photo and say
     `NO_RECORDING` only after a day.
   - After a restart `journalctl -u spbe-rekam` shows `evidence <camera>: key frames 1.0 s apart` with the first file, then one line per vehicle (event id, way, verdict; no plate), and one line when a
-    camera is blind (dark, or the empty road not known), sees again, or the work is more than 30 minutes behind.
+    camera is blind (dark, or the empty road not known), sees again, or the work is more than 30 minutes behind. A passing the road user model looked at logs `evidence: event <id>, N pictures looked at, <result>`, or `evidence: a passing not looked at: <error type>` when it failed.
 - **Photo of a vehicle without a pass** (`edge/spbe_edge/event_photos.py`): in `/var/lib/spbe-gate/data/foto-kejadian`,
   the folder beside `SPBE_CCTV__FOTO_DIR`, with no variable of its own (an older release refuses an unknown one, so a
   rollback could not start). Only while Setelan Gate's "Catat semua kejadian gate" is on; same camera, format and limits

@@ -29,6 +29,35 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2027-01-01 · edge · A person on the loop is not a truck (branch feat/no-vehicle)
+
+**1. Result**
+
+- A passage only the loop saw is written `NO` with `checking` and settled once by `spbe-rekam`. Empty road: `NO_VEHICLE`. The checker says unclear: YOLOX-tiny looks at up to 4 whole pictures and stops at the first vehicle. A vehicle stays `NO`, a person alone is `NO_VEHICLE`, a motorcycle alone is `MOTORCYCLE`, anything unsure is `NOT_SEEN`.
+- The model runs on one thread, is loaded only for such a passage and freed after it. No Claude call. The loop's sensitivity, the barrier's safety and the gate process are untouched.
+- Docs: SPEC-EDGE 3.8, STATUS, DEVELOPMENT, TODO (T-129).
+
+**2. Tests**
+
+| Check                                                                       | Result                                                                                                                       |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| edge pytest, all but the next three files                                   | pass: 1,533, 7 skipped                                                                                                       |
+| `edge/tests/test_event_evidence.py`                                         | pass: 206 (the time-out fix after it: its 11 tests rerun, pass)                                                              |
+| `edge/tests/test_evidence_gate_unchanged.py`                                | pass: 29, in two halves (23 failed first on a Mac at load 90+: the worker got no turn; dev and the branch then did the same) |
+| `edge/tests/test_pasang.py`                                                 | pass: 5                                                                                                                      |
+| `edge/tests/test_road_users.py`, `edge/tests/test_events_gate_unchanged.py` | pass: 45, rerun on their own                                                                                                 |
+| `ruff check`, `mypy`                                                        | pass                                                                                                                         |
+| Real daytime recordings, the code itself, dry                               | 21 runs with a truck: all kept as a vehicle, within 3 pictures; 4 without: 2 person, 2 unsure                                |
+| pc-spbe-01, night, rain, a real motorcycle                                  | not tested (T-129)                                                                                                           |
+
+**3. Needed from you**
+
+- [ ] OK to merge and release, bpt v0.0.165 first: the older cloud shows the raw reason.
+
+**4. Next**
+
+- T-129 at the site after a release.
+
 ## 2026-12-31 · edge, web · A face is no longer taken for a lookalike (branch fix/face-mixup)
 
 **1. Result**

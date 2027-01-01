@@ -29,7 +29,7 @@ shakes by 0.17 at most), and a person in textured clothes who fills about half t
 
 import logging
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -89,11 +89,13 @@ class Blind:
     """From start to end the pictures cannot say whether a vehicle passed. ROAD: the empty road was
     not known (the start, a moved camera, another light); DARK: too little texture; UNCLEAR: a thing
     near the post, too small for a truck or without its texture (a person, a light); GAP: no
-    pictures for more than PAUSE."""
+    pictures for more than PAUSE. looks, of an UNCLEAR one: its pictures and how much of each the
+    thing covers."""
 
     start: datetime
     end: datetime
     reason: Literal["ROAD", "DARK", "UNCLEAR", "GAP"]
+    looks: tuple[tuple[datetime, float], ...] = field(default=(), compare=False, repr=False)
 
 
 Found = Sighting | Blind
@@ -206,14 +208,19 @@ def _seen_moving(run: Sequence[_Look], known: Known, changes: list[int]) -> list
     return kept + changes[1:][-1:]
 
 
+def _unclear(run: Sequence[_Look]) -> Blind:
+    looks = tuple((look.at, look.size) for look in run)
+    return Blind(run[0].at, run[-1].at, "UNCLEAR", looks)
+
+
 def _passings(before: _Look | None, run: Sequence[_Look], after: _Look | None) -> list[Found]:
     """What one run was: the vehicle's changes between ROAD and POST, each a passing."""
     if max(look.solid for look in run) < PEAK:
-        return [Blind(run[0].at, run[-1].at, "UNCLEAR")]
+        return [_unclear(run)]
     sides = [look.side for look in run]
     ends = _end(run[0], before), _end(run[-1], after)
     if not any(sides) and before and after and ends == ("POST", "POST"):
-        return [Blind(run[0].at, run[-1].at, "UNCLEAR")]  # the whole picture at once and back
+        return [_unclear(run)]  # the whole picture at once and back
     known: Known = [(i, side) for i, side in enumerate(sides) if side]
     if ends[0] and (not known or known[0][0] > 0):
         known.insert(0, (0, ends[0]))

@@ -24,13 +24,17 @@ class YoloxDetector:
         self._size, self._conf = input_size, conf
 
     def detect(self, img: Image) -> list[PlateBox]:
+        raw, ratio = self._raw(img)
+        return decode(raw, self._size, ratio, self._conf)
+
+    def _raw(self, img: Image) -> tuple[npt.NDArray[np.float32], float]:
         h, w = img.shape[:2]
         ratio = min(self._size / h, self._size / w)
         canvas = np.full((self._size, self._size, 3), 114, np.uint8)  # YOLOX letterbox, top-left
         nh, nw = int(h * ratio), int(w * ratio)
         canvas[:nh, :nw] = cv2.resize(img, (nw, nh))
         x = canvas.transpose(2, 0, 1)[None].astype(np.float32)
-        return decode(self._session.run(None, {self._input: x})[0], self._size, ratio, self._conf)
+        return np.asarray(self._session.run(None, {self._input: x})[0], np.float32), ratio
 
 
 def decode(
