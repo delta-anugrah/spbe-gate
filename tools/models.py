@@ -1,5 +1,5 @@
 """Download the face (OpenCV Zoo) and OCR (PaddleOCR, ONNX by RapidOCR and PaddlePaddle) models
-into edge/models, verifying sha256 (`make models`). All Apache-2.0 / MIT."""
+and YOLOX-tiny into edge/models, verifying sha256 (`make models`). All Apache-2.0 / MIT."""
 
 import hashlib
 import sys
@@ -37,6 +37,12 @@ FILES = {
         f"{V6_REC}/inference.yml",
         # computed from this pinned revision (a plain git file, no LFS sha256)
         "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1",
+    ),
+    # truck, motorcycle or people at the loop (vision/road_users.py)
+    "yolox_tiny.onnx": (
+        "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
+        # computed from this release's file (GitHub gives no sha256)
+        "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
     ),
 }
 # earlier downloads: the engine loads the first .onnx in plate_rec, whose order differs by OS

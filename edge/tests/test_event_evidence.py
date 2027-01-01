@@ -32,7 +32,7 @@ from spbe_edge.clock import FakeClock
 from spbe_edge.config import CctvConfig, RecordingConfig
 from spbe_edge.db import models as m
 from spbe_edge.devices.base import Image
-from spbe_edge.event_evidence import EvidenceWorker, _tidy, merge, plates_in
+from spbe_edge.event_evidence import EvidenceWorker, _choose, _tidy, merge, plates_in
 from spbe_edge.event_photos import EventPhotos
 from spbe_edge.event_pictures import best_shots, in_slices, small_pictures, webp
 from spbe_edge.events import _id_at, around
@@ -44,6 +44,7 @@ from spbe_edge.vision import onnx
 from spbe_edge.vision.anpr.base import PlateBox
 from spbe_edge.vision.anpr.pipeline import FrameReading
 from spbe_edge.vision.anpr.plate_rules import Plate, normalize
+from spbe_edge.vision.road_users import Shares
 
 Sessions = async_sessionmaker[AsyncSession]
 CAM, FPS = "ANPR-001", 5
@@ -110,6 +111,17 @@ class Claude:
         return (plate, self.answer or "") if plate else None
 
 
+class Looker:
+    """The road user model: what it says of each picture, the last for all that follow."""
+
+    def __init__(self, *says: Shares) -> None:
+        self.says, self.looked = list(says), 0
+
+    def look(self, img: Image) -> Shares:
+        self.looked += 1
+        return self.says.pop(0) if len(self.says) > 1 else self.says[0]
+
+
 class Site:
     """The PC: the recording's folder, the recorder's rows, and the worker."""
 
@@ -119,6 +131,7 @@ class Site:
         self.clock = FakeClock(at(600))
         self.eyes = Eyes()
         self.claude: Claude | None = None
+        self.looker, self.loaded = Looker({}), 0
         self.cfg = CFG.model_copy(
             update={
                 "recording": RecordingConfig(dir=str(self.dir), mode="terus", segment_s=60),
@@ -130,8 +143,12 @@ class Site:
     def restart(self) -> None:
         photos = EventPhotos(self.cfg.cctv, self.db, self.clock)
         self.worker = EvidenceWorker(
-            self.cfg, self.db, self.eyes, self.eyes, self.claude, photos, self.clock
+            self.cfg, self.db, self.eyes, self.eyes, self.claude, photos, self.clock, self.load
         )
+
+    def load(self) -> Looker:
+        self.loaded += 1
+        return self.looker
 
     def write(self, second: int, shots: Sequence[Image], cam: str = CAM) -> Path:
         """A recording file that starts at this second."""
@@ -820,29 +837,114 @@ async def test_palang_darurat_is_told_of_a_camera_passing(site: Site) -> None:
 LEAD = a_minute(drive(WAY_IN))  # the road is proven by a first truck
 
 
-async def test_a_loop_passing_with_no_vehicle_turned_back(site: Site) -> None:
+async def test_a_loop_passing_with_no_vehicle_is_none(site: Site) -> None:
     site.record(LEAD + road(120))
-    await site.loop(100, 105)
+    await site.loop(100, 105, checking=True)
     yes = await site.loop(140, 145, process="YES", opened_by="PASS")
     await site.work()
     rows = {r.id: r for r in await site.rows()}
     no = next(r for r in rows.values() if r.at == at(100))
-    assert (no.data["process"], no.data["reason"]) == ("UNKNOWN", "TURNED_BACK")
+    assert (no.data["process"], no.data["reason"]) == ("UNKNOWN", "NO_VEHICLE")
+    assert "checking" not in no.data and site.loaded == 0
     assert (no.revision, no.data["photo_note"]) == (2, "NO_PLATE")
     assert (rows[yes].data["process"], rows[yes].data["photo_note"]) == ("YES", "NO_PLATE")
 
 
 async def test_a_cctv_photo_does_not_hide_that_nobody_came(site: Site) -> None:
     site.record(LEAD + road(60))
-    await site.loop(90, 95, photo_note="OK")
+    await site.loop(90, 95, photo_note="OK", checking=True)
     await site.work()
     row = (await site.rows())[1]
-    assert (row.data["reason"], row.data["photo_note"]) == ("TURNED_BACK", "OK")
+    assert (row.data["reason"], row.data["photo_note"]) == ("NO_VEHICLE", "OK")
+
+
+async def test_a_read_plate_or_tag_without_a_vehicle_turned_back(site: Site) -> None:
+    site.record(LEAD + road(60))
+    await site.loop(90, 95, seen_by=["loop", "tag"], tag_plate=A)
+    await site.work()
+    assert (await site.rows())[1].data["reason"] == "TURNED_BACK"
+
+
+SOMEONE = [picture((100, 20, 215, 180), truck=paint(RED, 5))]  # too little of a truck: UNCLEAR
+MOVES = [picture((x, 20, x + 115, 180), truck=paint(RED, 5)) for x in (100, 80) * 6]
+TRUCK: Shares = {"VEHICLE": 0.7, "PERSON": 0.1}
+
+
+@pytest.mark.parametrize(
+    ("says", "want", "looked"),
+    [
+        ([{"PERSON": 0.6}], ("UNKNOWN", "NO_VEHICLE"), 4),
+        ([{"PERSON": 0.6, "VEHICLE": 0.03}], ("UNKNOWN", "NO_VEHICLE"), 4),  # one far behind
+        ([{"MOTORCYCLE": 0.6, "PERSON": 0.3}], ("UNKNOWN", "MOTORCYCLE"), 4),
+        ([TRUCK], ("NO", None), 1),
+        ([{"PERSON": 0.6}, {}, TRUCK], ("NO", None), 3),
+        ([{}], ("UNKNOWN", "NOT_SEEN"), 4),
+        ([{"PERSON": 0.1}], ("UNKNOWN", "NOT_SEEN"), 4),  # something else is there too
+        ([{"PERSON": 0.6}, {}], ("UNKNOWN", "NOT_SEEN"), 4),
+    ],
+)
+async def test_a_thing_at_the_loop_is_looked_at_once(
+    site: Site, says: list[Shares], want: tuple[str, str | None], looked: int
+) -> None:
+    site.looker = Looker(*says)
+    site.record(LEAD + road(20) + MOVES + road(88))
+    event = await site.loop(81, 91, checking=True, photo_note="OK")
+    await site.work()
+    await site.worker.step()
+    row = next(r for r in await site.rows() if r.id == event)
+    assert (row.data["process"], row.data["reason"], row.revision) == (*want, 2)
+    assert "checking" not in row.data and row.sent_at is None
+    assert (site.looker.looked, site.loaded) == (looked, 1)
+    assert ("camera" in row.data["seen_by"]) == (want[0] == "NO")
+
+
+async def test_a_look_that_fails_is_not_sure_and_stops_nothing(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing() -> Looker:
+        raise FileNotFoundError
+
+    monkeypatch.setattr(site, "load", missing)
+    site.restart()
+    site.record(LEAD + road(20) + MOVES + road(88))
+    event = await site.loop(81, 91, checking=True)
+    await site.work()
+    row = next(r for r in await site.rows() if r.id == event)
+    assert (row.data["process"], row.data["reason"]) == ("UNKNOWN", "NOT_SEEN")
+
+
+async def test_slow_looks_end_early(site: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(event_evidence, "LOOK_S", 0.0)
+    site.looker = Looker({"PERSON": 0.6})
+    site.record(LEAD + road(20) + MOVES + road(88))
+    event = await site.loop(81, 91, checking=True)
+    await site.work()
+    assert site.looker.looked == 1
+    row = next(r for r in await site.rows() if r.id == event)
+    assert row.data["reason"] == "NOT_SEEN"  # a person in one picture is not enough
+
+
+async def test_a_vehicle_found_later_takes_not_seen_back(site: Site) -> None:
+    await site.loop(COMES + 2, GOES - 1, process="UNKNOWN", reason="NOT_SEEN")
+    site.record(a_minute(drive(WAY_IN)))
+    await site.work()
+    row = await site.one()
+    assert (row.data["process"], row.data["reason"], row.data["plate"]) == ("NO", None, A)
+
+
+def test_the_pictures_with_the_most_to_see_and_not_of_one_moment() -> None:
+    def blind(*looks: tuple[int, float]) -> Blind:
+        seen = tuple((at(t), size) for t, size in looks)
+        return Blind(seen[0][0], seen[-1][0], "UNCLEAR", seen)
+
+    span = blind(*((t, t / 100) for t in range(10, 30)))
+    assert _choose([span], at(12), at(20)) == [(at(t), t / 100) for t in (22, 20, 18, 16)]
+    assert [t for t, _ in _choose([blind((40, 0.3), (41, 0.4))], at(12), at(20))] == [at(41)]
 
 
 @pytest.mark.parametrize("why", ["person", "pause", "cut", "unproved"])
 async def test_a_blind_span_never_says_no_vehicle(site: Site, why: str) -> None:
-    person = [picture((100, 20, 215, 180), truck=paint(RED, 5))] * 5
+    person = SOMEONE * 5
     if why == "person":
         site.record(LEAD + road(20) + person + road(95))
     elif why == "pause":
@@ -857,13 +959,15 @@ async def test_a_blind_span_never_says_no_vehicle(site: Site, why: str) -> None:
         site.written(last, 120)
     else:
         site.record(road(180))
-    event = await site.loop(82, 87)
+    event = await site.loop(82, 87, checking=True)
     await site.work()
     site.clock = site.worker.clock = FakeClock(at(3700))
     await site.alive(3690)
     await site.work()
     row = next(r for r in await site.rows() if r.id == event)
-    assert (row.data["process"], row.data["photo_note"]) == ("NO", "NO_PLATE")
+    said = row.data["process"], row.data["reason"], row.data["photo_note"]
+    assert said == ("UNKNOWN", "NOT_SEEN", "NO_PLATE")
+    assert site.loaded == (why == "person")
 
 
 async def test_no_recording_for_an_hour_closes_the_row_and_says_so_once(site: Site) -> None:
@@ -1110,7 +1214,26 @@ async def test_a_passing_waits_only_where_all_is_recorded(
     await gate.known()
     await gate.drive()
     await gate.wait(20)
-    assert (await gate.one("PASSAGE")).data["photo_note"] == note
+    data = (await gate.one("PASSAGE")).data
+    assert (data["photo_note"], data["process"]) == (note, "NO")
+    assert data.get("checking") == (True if note else None)
+    await gate.stop()
+
+
+async def test_a_plate_or_a_pass_is_not_checked(
+    db: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = CFG.model_copy(update={"recording": RecordingConfig(dir="x", mode="terus")})
+    monkeypatch.setattr(test_events, "CFG", cfg)
+    gate = Gate(db)
+    await gate.switch(True)
+    await gate.start()
+    await gate.known()
+    await gate.plate("D 8129 ZV")
+    await gate.drive(15)
+    await gate.wait(11)
+    data = (await gate.one("PASSAGE")).data
+    assert (data["process"], "checking" in data) == ("NO", False)
     await gate.stop()
 
 
@@ -2056,13 +2179,15 @@ async def quiet(site: Site, since: int, hours: float) -> None:
 @pytest.mark.parametrize("who", ["seen", "unclear", "nobody"])
 async def test_a_verdict_stands_hours_later(site: Site, empty_files: None, who: str) -> None:
     """What the worker forgets after two hours is not "nobody came"."""
-    event = await site.loop(60 + COMES + 2, 60 + GOES - 1)
+    event = await site.loop(60 + COMES + 2, 60 + GOES - 1, checking=True)
     person = [*road(3), *([picture((0, 20, 110, 180))] * 8)]  # near the post in the loop's time
     then = {"seen": drive(WAY_IN), "unclear": person, "nobody": []}[who]
     site.record(a_minute(drive(WAY_IN, GREEN), lead=5) + a_minute(then) + road(60))
     await site.work()
     [row, *_] = [r for r in await site.rows() if r.id == event]
-    want = ("UNKNOWN", "TURNED_BACK") if who == "nobody" else ("NO", None)
+    want = {"seen": ("NO", None), "unclear": ("UNKNOWN", "NOT_SEEN")}.get(
+        who, ("UNKNOWN", "NO_VEHICLE")
+    )
     said = row.data["process"], row.data["reason"], row.revision
     assert said[:2] == want and ("camera" in row.data["seen_by"]) == (who == "seen")
     await quiet(site, 180, 2.5)
@@ -2081,12 +2206,12 @@ async def test_nobody_came_is_told_in_a_backlog_of_hours_too(site: Site, empty_f
     await site.alive(5 * 3600 - 10)
     await site.work(80)
     rows = {r.id: r.data["reason"] for r in await site.rows()}
-    assert [rows[e] for e in events] == ["TURNED_BACK"] * 3
+    assert [rows[e] for e in events] == ["NO_VEHICLE"] * 3
 
 
 async def test_a_row_the_camera_saw_is_never_nobodys(site: Site) -> None:
     event = await site.loop(COMES + 2, GOES - 1, seen_by=["loop", "camera"])
-    await site.worker._close_one(event, None, nobody=True)
+    await site.worker._close_one(event, None, "NO_VEHICLE")
     assert (await site.one()).data["process"] == "NO"
 
 
@@ -2217,7 +2342,7 @@ async def test_the_log_tells_of_each_vehicle_and_each_change(
     said = [line for line in caplog.messages if "event " in line]
     assert [str(seen) in line for line in said] == [True, False]
     assert "way IN" in said[0] and "2 pictures, 2 equal reads, NO -> NO" in said[0]
-    assert str(nobody) in said[1] and "NO -> UNKNOWN TURNED_BACK" in said[1]
+    assert str(nobody) in said[1] and "NO -> UNKNOWN NO_VEHICLE" in said[1]
     assert A not in caplog.text
 
 

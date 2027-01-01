@@ -36,6 +36,7 @@ PER_S = 5  # pictures looked at in a second of a read window
 KEPT = 3  # of a second's pictures: about 110 MB in a 6 s window at 1080p
 SLICE_S = 0.05  # of work, then the gate is looked at again: 0.5 slowed a pass's first read by 70%
 SEEK_S = 1.0  # a seek lands a little before the window
+AROUND_S = 0.1  # a file's times and ffmpeg's differ by less
 MARGIN = 1 / 16  # of the picture around the vehicle: one cell of the finder
 MAX_SIDE, MAX_BYTES = 1920, 200_000  # the cloud's limits for a photo
 PTS = re.compile(rb"pts_time:\s*([0-9.]+)")
@@ -146,6 +147,16 @@ async def best_shots(
     ranked = [(n, -score, i, img) for i, shots in seconds.items()
               for n, (score, img) in enumerate(shots)]  # fmt: skip
     return [img for *_, img in sorted(ranked, key=lambda r: r[:3])[:most]]
+
+
+def picture_at(pieces: Sequence[Path], at: datetime, shot: list[Image]) -> Iterator[None]:
+    """The whole picture of that moment, into `shot`."""
+    for piece in pieces:
+        for _, img in _between(piece, at.timestamp() - AROUND_S, at.timestamp() + 1):
+            if img is not None:
+                shot.append(img)
+                return
+            yield
 
 
 def _best(
