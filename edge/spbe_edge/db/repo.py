@@ -20,6 +20,7 @@ from spbe_edge.db.models import (
     AnprCamera,
     AudioOutput,
     BarrierRule,
+    Company,
     Crew,
     Document,
     GateSetting,
@@ -144,6 +145,19 @@ async def vehicle_by_plate_key(
 ) -> Vehicle | None:
     q = select(Vehicle).where(Vehicle.plate_key == plate_key, *_usable_vehicle(blocked))
     return await s.scalar(q)
+
+
+TAKEN = "~"  # in the key of a local row a cloud row took over (sync/inbox_master.py)
+
+
+async def company_inactive(s: AsyncSession, vehicle: Vehicle) -> bool:
+    """Its company was set to Nonaktif (or deleted) on the cloud; a taken-over duplicate is not."""
+    q = select(Company.id).where(
+        Company.id == vehicle.company_id,
+        Company.deleted_at.is_not(None),
+        ~Company.code.contains(TAKEN),
+    )
+    return await s.scalar(q) is not None
 
 
 async def document_by_number(

@@ -6,7 +6,7 @@ import { ButtonIcon } from "@/components/button-icon";
 import { useModal } from "@/components/modal";
 import type { Lane } from "@/lib/api";
 import { call, send } from "@/lib/call";
-import { loopLostPass, type TagChoice, type TagRest } from "@/lib/lane-hints";
+import { loopLostPass, loopShortPass, type TagChoice, type TagRest } from "@/lib/lane-hints";
 
 import type { Run } from "./run";
 
@@ -89,7 +89,7 @@ export function TagChoices({
   );
 }
 
-/** What the lane says about tags it did not act on: an unregistered one, a truck that may have followed through, a truck that just passed, a loop that cannot be read, and the gate's other lane still busy. */
+/** What the lane says about tags it did not act on: an unregistered one, a truck that may have followed through, a truck that just passed, a loop that cannot be read or was occupied too briefly, and the gate's other lane still busy. */
 export function TagNotices({ lane, laneId, run }: { lane: Lane; laneId: string; run: Run }) {
   const t = useTranslations("gate");
   return (
@@ -110,6 +110,11 @@ export function TagNotices({ lane, laneId, run }: { lane: Lane; laneId: string; 
       {loopLostPass(lane) && (
         <p className="hold" role="alert">
           {t("loopLost")}
+        </p>
+      )}
+      {loopShortPass(lane) && !loopLostPass(lane) && (
+        <p className="hold" role="status">
+          {t("loopShort")}
         </p>
       )}
       {lane.portal_busy && (

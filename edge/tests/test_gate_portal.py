@@ -21,7 +21,7 @@ from spbe_edge.orchestrator.controller import (
     LaneController,
 )
 from spbe_edge.orchestrator.lane_in import Effect, LaneIn, State
-from spbe_edge.topics import LoopState
+from spbe_edge.topics import BARRIER_CMD, BarrierState, LoopState
 
 OUTSIDE = "E28011700000020A1B2C3D01"  # seeded, no open visit: its direction is IN
 UNKNOWN = "E2801170000000000000FFFF"  # no vehicle: another company's sticker
@@ -36,9 +36,10 @@ def gate(db: async_sessionmaker[AsyncSession]) -> tuple[LaneController, LaneCont
     return lane_in, lane_out, clock
 
 
-async def test_the_shared_loop_starts_no_pass_but_its_clear_ends_one(
+async def test_the_shared_loop_neither_starts_nor_drops_a_pass_before_the_raise(
     db: async_sessionmaker[AsyncSession],
 ) -> None:
+    """A5-F7: a person crossing the loop must not throw away the waiting truck's pass."""
     lane_in, lane_out, clock = gate(db)
     occupied = LoopState(ts=clock.now(), state="occupied")
 
@@ -46,11 +47,108 @@ async def test_the_shared_loop_starts_no_pass_but_its_clear_ends_one(
     await lane_out._loop(occupied)
     idle = (lane_in.machine.state, lane_out.machine.state)
     await lane_in.rfid(OUTSIDE)  # the tag names the lane
-    named = lane_in.machine.state
+    await clock.advance(10)
     await lane_in._loop(LoopState(ts=clock.now(), state="clear"))
 
     assert idle == (State.IDLE, State.IDLE)
-    assert named is State.IDENTIFYING and lane_in.machine.state is State.IDLE
+    assert lane_in.machine.state is State.IDENTIFYING
+
+
+async def test_a_rejected_lane_is_free_once_the_shared_loop_clears(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, _, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    lane_in.machine.state = State.REJECTED
+    await over_the_loop(lane_in, clock, 1)
+
+    assert lane_in.machine.state is State.IDLE
+
+
+async def raised(lane: LaneController, clock: FakeClock) -> None:
+    """The lane's barrier just went up for the truck in hand."""
+    lane.machine.state, lane.machine.since = State.PASSING, clock.now()
+
+
+async def over_the_loop(lane: LaneController, clock: FakeClock, seconds: float) -> None:
+    await lane._loop(LoopState(ts=clock.now(), state="occupied"))
+    await clock.advance(seconds)
+    await lane._loop(LoopState(ts=clock.now(), state="clear"))
+
+
+MIN_S = CFG.timeouts.passing_min_s
+
+
+async def test_a_person_on_the_loop_does_not_end_the_pass_but_offers_selesai(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    """A5-F1: too short for a truck, so the arms stay up and the gate keeper may say it passed."""
+    lane_in, _, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    await raised(lane_in, clock)
+    before = lane_in.snapshot().loop_short
+    with lane_in.bus.subscribe(lane_in.lane.id, BARRIER_CMD) as commands:
+        await over_the_loop(lane_in, clock, MIN_S - 0.1)
+        short = lane_in.snapshot()
+        none_sent = commands.empty()
+        await over_the_loop(lane_in, clock, MIN_S)  # the truck itself
+        sent = commands.get_nowait()
+
+    assert not before and short.loop_short and short.state == "PASSING" and none_sent
+    assert (sent.action, sent.reason) == ("close", "LEFT")
+    assert lane_in.machine.state is State.IDLE and not lane_in.snapshot().loop_short
+
+
+async def test_standing_on_the_shared_loop_before_the_raise_does_not_count(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    """A5-F1, scenario 2: the gate keeper waves the truck in from under the arms, then steps off."""
+    lane_in, _, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    await lane_in._loop(LoopState(ts=clock.now(), state="occupied"))
+    await clock.advance(60)
+    await raised(lane_in, clock)
+    await clock.advance(1)
+    await lane_in._loop(LoopState(ts=clock.now(), state="clear"))
+
+    assert lane_in.machine.state is State.PASSING and lane_in.snapshot().loop_short
+
+
+async def test_selesai_ends_a_pass_however_short_the_loop_was(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    lane_in, _, clock = gate(db)
+    await lane_in.rfid(OUTSIDE)
+    await raised(lane_in, clock)
+    await over_the_loop(lane_in, clock, 0.5)
+    await lane_in.leave()
+
+    assert lane_in.machine.state is State.IDLE
+
+
+async def test_the_tablet_shows_the_arms_and_says_when_they_were_left_up(
+    db: async_sessionmaker[AsyncSession],
+) -> None:
+    """A5-F3: on a gate with lowering relays the badge is what the relays answered."""
+    lane_in, lane_out, clock = gate(db)
+    where = ["open"]
+    for lane in (lane_in, lane_out):
+        lane.arms, lane.left_up = (lambda: where[0]), (lambda: where[0] != "closed")
+    await lane_in.rfid(OUTSIDE)
+    await raised(lane_in, clock)
+    passing = [lane.snapshot().barrier_up for lane in (lane_in, lane_out)]
+    await lane_in.leave()
+    ended = lane_in.snapshot()
+    silent = "gerbang_tertutup" not in [clip for _, clip in lane_in._voicing]
+    lane_in._voice_on = {}  # every clip on
+    where[0] = "closed"
+    await lane_in._barrier(BarrierState(ts=clock.now(), state="closed"))
+    down = lane_in.snapshot()
+
+    assert passing == [False, False]
+    assert (ended.barrier, ended.barrier_up, silent) == ("open", True, True)
+    assert (down.barrier, down.barrier_up) == ("closed", False)
+    assert [v.clip for v in lane_in._voice][-1] == "gerbang_tertutup"
 
 
 async def test_a_lane_of_its_own_still_starts_on_its_loop(
@@ -161,6 +259,7 @@ async def test_a_loop_lost_during_the_pass_leaves_selesai_until_it_sees_a_truck(
     back = lane_in.snapshot().loop_lost
     await lane_in._loop(LoopState(ts=clock.now(), state="occupied"))
     seen = lane_in.snapshot().loop_lost  # its clear will end the pass
+    await clock.advance(MIN_S)
     await lane_in._loop(LoopState(ts=clock.now(), state="clear"))
 
     assert lost and back and not seen

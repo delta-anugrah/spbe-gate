@@ -50,8 +50,8 @@ If the gate WiFi is down for over 60 s (at any time, not only at boot) the board
 5. No PC at hand: `python -u -m spbe_edge.devices.esp32_loop --esp32 <esp32-ip>` on a laptop (needs `SPBE_RELAY_KEY`),
    or the fake board `python -m spbe_edge.sim.esp32`.
 6. Board lost on the network: USB cable, serial 115200, type `net`.
-7. Barrier late or still down: the PC retries a failed raise every 1 s, no new try after 10 s, then the lane shows
-   "Palang tidak merespons" (log: `barrier raise given up`). A lowering is never retried, and a board that comes back
+7. Barrier late or still down: the lane shows "Palang tidak merespons" from the first failed raise; the PC tries again
+   every 1 s, no new try after 10 s (log: `barrier raise given up`). A lowering is never retried, and a board that comes back
    later raises nothing by itself (docs/SPEC-EDGE.md 3.4).
 
 ## Known gaps (check a new firmware against these)

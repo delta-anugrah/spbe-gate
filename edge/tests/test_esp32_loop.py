@@ -197,7 +197,8 @@ async def test_the_whole_chain_with_a_fake_board_over_real_sockets() -> None:
         board_srv.close()
 
     assert (pushed, cached, refused, closed) == (204, True, "LOOP_OCCUPIED", None)
-    assert sorted(fake.seen[-3:-1]) == ["POST /cmd c=pulse+2+500", "POST /cmd c=pulse+4+500"]
+    first, second = (fake.seen.index(f"POST /cmd c=pulse+{n}+500") for n in (2, 4))
+    assert "GET /loop" in fake.seen[first:second]  # asked again before the second arm
 
 
 def _port_of(server: asyncio.Server) -> int:

@@ -9,6 +9,10 @@ yang belum dikerjakan ada di [TODO](TODO.md), riwayat per sesi di [PROGRESS](PRO
   Data (Daftar Baru hanya selama `tablet_register` nyala, Kendaraan, AMT, Perusahaan), Lainnya (Petugas, Panduan untuk yang memegang gate; untuk Developer juga
   Skid tank, Truk agen dan Plat, bawaan Nonaktif) dan 5 menu Developer: Perangkat (tab Reader RFID, Kamera ANPR, Palang, Loop, Rekaman, Cek Kamera Plat, Wajah Gagal, Riwayat Putus), Setelan Gate (tab Gate dan Halaman), Uji Gate, Peran & Akses, Aktivasi PC; Akun lewat nama petugas; plus halaman Masuk. Edge (FastAPI) hanya menjalankan proses. Kamera wajah = webcam
   laptop, kamera ANPR = video rekaman gate.
+- **Palang tidak turun di atas orang atau truk (2027-01-02; belum dipasang di PC, belum dicoba di alat, T-148):** lintasan baru
+  selesai setelah loop terisi minimal 3 detik; selama palang turun loop terus dibaca dan palang naik lagi kalau terisi; palang
+  yang masih naik tanpa truk tampil sebagai baris merah dengan tombol Turun. Kendaraan dari PT yang dinonaktifkan Pertamina ditahan di
+  gate masuk dengan penjelasan, dan tetap boleh keluar ([SPEC-EDGE](SPEC-EDGE.md) §3.4, [FLOW-GATE](FLOW-GATE.md)).
 - **Orang di loop bukan truk (2026-12-31; belum dipasang di PC, T-129):** kejadian yang hanya dilihat loop dicocokkan dengan rekaman
   kamera plat. Jalan kosong atau hanya orang: "Tidak ada kendaraan", motor: "Motor", keduanya tidak dihitung di BPT Auto; yang tidak
   pasti (gelap, tanpa rekaman) jadi "Belum pasti", bukan "Tanpa proses". Loop dan pengaman palang tidak berubah ([SPEC-EDGE](SPEC-EDGE.md) §3.8).
@@ -126,7 +130,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
   dan di lajur masuk selama tag memberi platnya (`plate_by_tag`).
 - Tombol Reset di kepala panel selama lajur tidak kosong: setelah konfirmasi, lintasan selesai seperti loop kosong
   (percobaan ABANDONED, alasan RESET di logbook) dan lajur kosong lagi. Untuk gate yang terpicu tidak sengaja.
-- Tombol Selesai di sebelah Reset (lajur masuk, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
+- Tombol Selesai di sebelah Reset (lajur masuk dan keluar, palang terbuka, tanpa sensor loop: `loop_sensor` false) menutup
   lintasan seperti loop. Sejak 2026-12-31 juga saat loop tidak terbaca (`loop_lost`, misalnya ESP32 mati), di lajur
   masuk dan keluar, dengan pertanyaan "Kendaraan sudah lewat?". Hanya lintasannya yang ditutup: palang tetap tidak
   turun sendiri selama loop tidak terbaca.
@@ -520,8 +524,7 @@ Nama menu sejak 2026-12-16 (Abel): yang simulasi "Gate" dengan badge "demo", yan
 - **Palang naik lagi saat menurunkan** (branch feat/palang-darurat-2, 2026-12-22, v0.1.33, tag 2026-12-22, draft belum ditandatangani, belum diuji di
   alat): selama `timeouts.barrier_reverse_s` (bawaan 6 s) setelah pulse turun lewat LaneIo.close (otomatis `LEFT`,
   Perangkat, darurat), loop portal dibaca mentah tiap 20 ms; terisi langsung mem-pulse naik palang yang baru turun,
-  alert `BARRIER_REVERSED` (critical) dan baris `gate_events` BARRIER basis `REVERSE`. Di ESP32 tanpa push loop bisa
-  sampai 5 s. Lajur tanpa loop: tidak ada (SPEC-EDGE §3.4). Sejak 2026-12-30 juga jalan bila jawaban relay atas
+  alert `BARRIER_REVERSED` (critical) dan baris `gate_events` BARRIER basis `REVERSE`. Lajur tanpa loop: tidak ada (SPEC-EDGE §3.4). Sejak 2026-12-30 juga jalan bila jawaban relay atas
   perintah turun hilang (branch fix/barrier-watch-on-lost-answer, belum diuji di alat, T-119).
 - **Loop di ESP32, gate bersama** (branch feat/esp32-loop-gate, 2026-12-20, belum diuji di alat): modul `esp32_http` dengan
   `loops: n` membaca loop lewat `GET /loop` (dibaca ulang tepat sebelum palang turun; makin jarang saat ESP32 mati) dan

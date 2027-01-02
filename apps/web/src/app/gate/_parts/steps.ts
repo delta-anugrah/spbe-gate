@@ -11,9 +11,10 @@ const FACE_HOLDS = [
   "CREW_SUBSTITUTE",
   "LICENSE_EXPIRED",
 ];
+const BARRED_HOLDS = ["VEHICLE_BLOCKED", "COMPANY_INACTIVE"]; // known, and never let in
 export const IDENTITY_HOLDS = [
   "VEHICLE_UNKNOWN",
-  "VEHICLE_BLOCKED",
+  ...BARRED_HOLDS,
   "RFID_MISSING",
   "PLATE_RFID_MISMATCH",
   "TAG_CHOICE",
@@ -108,7 +109,7 @@ export const identifying = (lane: Pick<Lane, "state" | "hold">): boolean =>
 
 /** The plate camera shows live by itself: the gate keeper must look at the truck (held on who it is). Otherwise a button opens it. */
 export const cameraNeeded = (lane: Pick<Lane, "state" | "hold">): boolean =>
-  lane.state === "HOLD" && lane.hold !== "VEHICLE_BLOCKED" && identifying(lane);
+  lane.state === "HOLD" && !BARRED_HOLDS.includes(lane.hold ?? "") && identifying(lane);
 
 /** The lane waits for the SPA/LO number: at DOC_CHECK, or held on a document code (typed again), as the edge's awaiting_number(). */
 export const awaitingNumber = (lane: Pick<Lane, "state" | "hold" | "doc_check">): boolean =>

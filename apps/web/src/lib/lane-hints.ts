@@ -18,6 +18,8 @@ export type LaneHints = LaneRetry &
     unknown_tag?: string | null; // idle: an unregistered tag's EPC, which starts nothing
     tag_rest?: TagRest | null;
     loop_lost?: boolean; // the loop sensor cannot be read, or was lost during this pass: Selesai ends it
+    loop_short?: boolean; // the loop was occupied too briefly for a truck: Selesai ends the pass if it was one
+    barrier_up?: boolean; // not known to be down, and no pass has it raised: Turun lowers it
     tag_choices?: TagChoice[]; // HOLD TAG_CHOICE, strongest tag first
     tailgate?: string | null; // the plate of a truck that may have followed this one through
   };
@@ -25,12 +27,16 @@ export type LaneHints = LaneRetry &
 /** A face check's hint: why most frames did not count (TOO_SMALL, YAW, DARK, BRIGHT, BLUR, NO_FACE); absent from an older edge. */
 export type FaceHint = { hint?: string | null };
 
-type Passing = { direction: string; state: string; loop_sensor: boolean; loop_lost?: boolean };
+type Passing = { state: string; loop_sensor: boolean; loop_lost?: boolean; loop_short?: boolean };
 
 /** The barrier is open and its loop cannot be read, or was lost during the pass: nothing but the gate keeper's Selesai ends the pass. */
 export const loopLostPass = (lane: Passing): boolean =>
   lane.state === "PASSING" && lane.loop_lost === true;
 
-/** Whether Selesai shows: a loop that cannot be read, on either lane, or a lane IN with no loop at all. */
+/** Something crossed the loop under the raised barrier too quickly for a truck: the pass stays open. */
+export const loopShortPass = (lane: Passing): boolean =>
+  lane.state === "PASSING" && lane.loop_short === true;
+
+/** Whether Selesai shows: no loop, one that cannot be read, or one occupied too briefly. */
 export const canFinish = (lane: Passing): boolean =>
-  loopLostPass(lane) || (lane.state === "PASSING" && lane.direction === "IN" && !lane.loop_sensor);
+  loopLostPass(lane) || loopShortPass(lane) || (lane.state === "PASSING" && !lane.loop_sensor);

@@ -2,12 +2,13 @@
 `c=<command>` answers the four relays as 4 characters, relay 1 first, `1` on and `0` off. The
 barrier opens with `pulse <n> <ms>`: the ESP32 times the pulse itself, so a WiFi drop halfway
 never leaves the relay on. Loop detectors wired to the board (`loops` in the config) are read with
-`GET /loop`, one character per loop (`1` occupied), at most every POLL_S for the lanes' watch and
-afresh before a barrier lowers (read_input_now); the board also pushes each change to the PC's
-loop door (devices/esp32_loop.py), applied at once. A board that stops answering is asked by
-itself less and less often (BACKOFF_MAX_S); a command or a barrier close still asks it at once.
-A board with no loops keeps the tablet's arrive/leave as the loop. A key, when its env var is set,
-goes in the X-Key header."""
+`GET /loop`, one character per loop (`1` occupied), at most every POLL_S for the lanes' watch
+(POLL_OCCUPIED_S while one is occupied) and afresh before and while a barrier lowers
+(read_input_now); the board also pushes each change to the PC's loop door (devices/esp32_loop.py),
+applied at once. A command cuts a poll in flight, which then asks again behind it. A board that
+stops answering is asked by itself less and less often (BACKOFF_MAX_S); a command or a barrier
+close still asks it at once. A board with no loops keeps the tablet's arrive/leave as the loop. A
+key, when its env var is set, goes in the X-Key header."""
 
 import asyncio
 import hmac
@@ -23,6 +24,7 @@ RELAYS = re.compile(r"[01]{4}")
 MAX_LOOPS = 8  # characters the firmware's GET /loop may answer
 PULSE_MS = (50, 10000)  # the firmware's range
 POLL_S = 5.0
+POLL_OCCUPIED_S = 1.0  # a lost push "clear" must not make a person's second a truck's three
 BACKOFF_MAX_S = 60.0  # a board that stopped answering is asked by itself at most this rarely
 TIMEOUT_S = 3.0
 LOOP_LABEL = "GET /loop"  # how a loop read shows on the Palang tab's traffic
@@ -52,9 +54,11 @@ class Esp32HttpRelay:
         self._loop_state: str | None = None  # the last known loops, e.g. "10"
         self._loop_at = float("-inf")  # when GET /loop last answered
         self._event_at = float("-inf")  # when the board last pushed a change
+        self._pushed: dict[int, float] = {}  # loop -> when the board last pushed it
         self._retry_at = float("-inf")  # down: when a poll may ask it again
         self._backoff = POLL_S
         self._lock = asyncio.Lock()
+        self._polling: asyncio.Task[httpx.Response] | None = None  # the poll in flight
         self._loop_lock = asyncio.Lock()  # two lanes on one loop ask the board once per POLL_S
 
     async def pulse(self, coil: int, ms: int) -> None:
@@ -67,16 +71,16 @@ class Esp32HttpRelay:
         await self._cmd(f"{'on' if on else 'off'} {self._ch(coil)}")
 
     async def read_input(self, idx: int) -> bool:
-        """Loop `idx` (1 first) as last known, asked again once older than POLL_S; raises when
-        the board does not answer, or is backing off after it did not, so the lane counts the
-        loop as unreadable (no close)."""
+        """Loop `idx` (1 first) as last known, asked again once old; raises when the board does
+        not answer, or is backing off after it did not, so the lane counts the loop as
+        unreadable (no close)."""
         self._loop_no(idx)
-        async with self._loop_lock:
-            now = self._clock()
-            if now - self._loop_at >= POLL_S:
-                if now < self._retry_at:
-                    raise BoardDown(f"esp32 {self.host}: no answer, asked again in a while")
-                await self._read_loops()
+        if not self._known(idx):  # looked at first: a push counts while another read hangs
+            async with self._loop_lock:
+                if not self._known(idx):
+                    if self._clock() < self._retry_at:
+                        raise BoardDown(f"esp32 {self.host}: no answer, asked again in a while")
+                    await self._read_loops()
         assert self._loop_state is not None
         return self._loop_state[idx - 1] == "1"
 
@@ -89,6 +93,13 @@ class Esp32HttpRelay:
         assert self._loop_state is not None
         return self._loop_state[idx - 1] == "1"
 
+    def _known(self, idx: int) -> bool:
+        if self._loop_state is None:
+            return False
+        every = POLL_OCCUPIED_S if "1" in self._loop_state else POLL_S
+        at = max(self._loop_at, self._pushed.get(idx, float("-inf")))
+        return self._clock() - at < every
+
     def loop_event(self, idx: int, detected: bool) -> None:
         """A change the board pushed; before the first GET /loop there is nothing to update. The
         board is up again: the next poll asks it at once."""
@@ -99,6 +110,8 @@ class Esp32HttpRelay:
         bits = list(self._loop_state)
         bits[idx - 1] = "1" if detected else "0"
         self._loop_state, self._event_at = "".join(bits), self._clock()
+        if self.ok:  # after an outage a push may have been lost: the next read asks the board
+            self._pushed[idx] = self._event_at
 
     def accepts(self, key: str) -> bool:
         """The pushed X-Key is this board's; a board with no key accepts no push."""
@@ -156,11 +169,10 @@ class Esp32HttpRelay:
         not empty and not LOOP_LABEL); a poll only when its answer changed or it failed first."""
         poll = not label or label == LOOP_LABEL
         was_ok = self.ok
-        headers = {"X-Key": self.key} if self.key else {}
-        url = f"http://{self.host}:{self.port}{path}"
+        if not poll and self._polling is not None:
+            self._polling.cancel()
         try:
-            async with self._lock, httpx.AsyncClient(timeout=TIMEOUT_S) as http:
-                r = await http.request(method, url, data=data, headers=headers)
+            r = await self._ask(method, path, data, poll)
             r.raise_for_status()
             body = r.text.strip()
             if not answer.fullmatch(body):
@@ -174,6 +186,30 @@ class Esp32HttpRelay:
             self.traffic.sent(label, body, ok=True)
         self.ok, self._retry_at, self._backoff = True, float("-inf"), POLL_S
         return body
+
+    async def _ask(
+        self, method: str, path: str, data: dict[str, str] | None, poll: bool
+    ) -> httpx.Response:
+        """One request at a time; a poll that a command cut waits its turn behind it."""
+        headers = {"X-Key": self.key} if self.key else {}
+        url = f"http://{self.host}:{self.port}{path}"
+
+        async def send() -> httpx.Response:
+            async with httpx.AsyncClient(timeout=TIMEOUT_S) as http:
+                return await http.request(method, url, data=data, headers=headers)
+
+        while True:
+            async with self._lock:
+                if not poll:
+                    return await send()
+                self._polling = sending = asyncio.create_task(send())
+                try:
+                    await asyncio.wait({sending})
+                finally:
+                    sending.cancel()  # this read itself was cancelled: nobody waits for it
+                    self._polling = None
+            if not sending.cancelled():
+                return sending.result()
 
     def _down(self) -> None:
         """Not answered: polls wait POLL_S, then twice as long each time, up to BACKOFF_MAX_S."""

@@ -2,8 +2,10 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
+import { useState } from "react";
 
 import { ButtonIcon } from "@/components/button-icon";
+import { InfoDialog } from "@/components/dialog";
 import { mayOpen } from "@/components/may-open";
 import { useModal } from "@/components/modal";
 import { edge, type Lane } from "@/lib/api";
@@ -65,6 +67,26 @@ function RegisterVehicle({ plate }: { plate: string | null }) {
   );
 }
 
+/** A truck whose company Pertamina set to Nonaktif: says by itself why it is held, and that it may still leave. */
+function CompanyInactive({ plate }: { plate: string }) {
+  const t = useTranslations("gate.companyInactive");
+  const [open, setOpen] = useState(true);
+  const close = () => setOpen(false);
+  if (!open) return null;
+  const ok = (
+    <button type="button" className="primary" onClick={close}>
+      <ButtonIcon name="check" />
+      {t("ok")}
+    </button>
+  );
+  return (
+    <InfoDialog title={t("title")} sub={plate} onClose={close} actions={ok}>
+      <p>{t("why")}</p>
+      <p>{t("what")}</p>
+    </InfoDialog>
+  );
+}
+
 /** A HOLD: the problem in words and the gate keeper's answer, allow or reject with a reason for the logbook. */
 export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
   const t = useTranslations("gate");
@@ -105,6 +127,9 @@ export function HoldBox({ lane, hold, laneId, run }: HoldProps) {
           {t("reject")}
         </button>
       </div>
+      {hold === "COMPANY_INACTIVE" && lane.vehicle && (
+        <CompanyInactive key={lane.attempt_id} plate={lane.vehicle.plate} />
+      )}
       {modal}
     </div>
   );

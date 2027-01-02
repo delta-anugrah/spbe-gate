@@ -252,7 +252,7 @@ old default `match_threshold: 0.363` in `config.yaml` to 0.45 (`wajah-env.sh`); 
 - The lane hold, before the swap: `POST http://127.0.0.1:8011/api/v1/maintenance-hold` with
   `Authorization: Bearer <serah-token>` (`/etc/spbe-gate/serah-token`, the outbox token; 401 otherwise), body
   `{"aktif": true, "ttl": 1200}` (ttl 1-3600 s) or `{"aktif": false, "ttl": 0}`. Answer `{"aktif", "siap", "sampai",
-"lajur"}`: `siap` is true when held and every lane is IDLE. A lane at rest refuses a new `arrive` or `rfid` (503
+"lajur"}`: `siap` is true when held, every lane is IDLE, no barrier moves or is still watched after its lowering, and no Palang Darurat hold is on. A lane at rest refuses a new `arrive` or `rfid` (503
   `MAINTENANCE`, "Sedang pembaruan, tunggu sebentar"), a truck already in a lane finishes. "Update
   sekarang" on the cloud adds `"kosongkan": true` (agen-lokasi 1.6.0): every pass whose barrier was not told to open
   ends at once (Logbook reason `UPDATE`), and that truck starts again after the update. The hold is kept in
@@ -404,16 +404,18 @@ key_env: SPBE_RELAY_KEY }` under `devices.io_modules` (`unit` is unused; leave `
    (`close_coils`) is held. A hand Turun on a portal where a lane has no loop: the web asks the gate keeper to confirm ("Pastikan tidak ada kendaraan di bawah palang") before sending; a call without `confirm_no_loop` gets 409 `NO_LOOP_CONFIRM`.
    Outside 50-10000 ms in `timeouts.barrier_pulse_ms` the pulse is refused (502 `RELAY_FAILED`).
    For `timeouts.barrier_reverse_s` (default 6 s) after any lowering, also one whose answer was lost, a loop of that portal going occupied raises the
-   barrier again at once, with the critical alert `BARRIER_REVERSED` (docs/SPEC-EDGE.md §3.4). On an ESP32 this is
-   only as fast as its loop push to the hotspot door; without push it can take up to 5 s.
+   barrier again at once, with the critical alert `BARRIER_REVERSED` (docs/SPEC-EDGE.md §3.4). The watch starts before the
+   first lowering and asks an ESP32 directly every 0.2 s, so it does not wait for the board's push.
+   A pass ends only after the loop was occupied for `timeouts.passing_min_s` (default 3 s, not needed in `config.yaml`).
 
    **Loop detectors on the ESP32** (firmware with `GET /loop`, 2026-12-18): add `loops: <how many>` to the module
    (`- { id: relay-wifi, driver: esp32_http, host: 10.42.0.37, port: 80, unit: 0, key_env: SPBE_RELAY_KEY, loops: 2 }`)
    and give each lane the ESP32's loop number as `loop_input` (1 or 2, as wired). IN-1 and OUT-1 through the one gate
    take the same number: the loop is the gate's, and the RFID tag says which lane the truck is on (a shared loop starts
-   no pass by itself; it still ends one when it clears). The tablet's Kendaraan datang / lewat give way to it, and a
+   no pass by itself; it ends one only once the barrier was raised and it was occupied for `timeouts.passing_min_s`, default 3 s;
+   shorter: the barrier stays up and the tablet shows Selesai). The tablet's Kendaraan datang / lewat give way to it, and a
    barrier never lowers while the loop is occupied or the ESP32 does not answer (it is asked afresh right before).
-   The edge asks `GET /loop` at most every 5 s, less often while the ESP32 is down (up to 60 s). The ESP32 pushes each
+   The edge asks `GET /loop` at most every 5 s (1 s while a loop is occupied), less often while the ESP32 is down (up to 60 s). The ESP32 pushes each
    change to the loop door on the hotspot, `http://10.42.0.1:8039/api/devices/loop` (its `SERVER_URL`, or its
    /settings page), with the same `X-Key`, so the key is required here (`SPBE_RELAY_KEY` in edge.env). Not port 8010:
    the web app listens on 127.0.0.1 only. kunci.sh opens 8039 to the hotspot only; without the PC's own hotspot the

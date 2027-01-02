@@ -6,8 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 import { ButtonIcon } from "@/components/button-icon";
 import { DialogEmpty, InfoDialog } from "@/components/dialog";
 import { useModal } from "@/components/modal";
+import { fail, type NoticeText, ok } from "@/components/notice";
 import { Loading } from "@/components/perta-pas-mark";
 import { mayDo } from "@/components/may-open";
+import type { Lane } from "@/lib/api";
 import {
   barrier,
   type BarrierAction,
@@ -242,6 +244,56 @@ function EmergencyDialog({ onClose }: { onClose: () => void }) {
       </InfoDialog>
       {modal}
     </>
+  );
+}
+
+/** Turun for the lane's portal, through the same press as Palang Darurat's. */
+function LowerButton({ lane, onResult }: { lane: string; onResult: (result: Result) => void }) {
+  const t = useTranslations("emergency");
+  const portalLabel = usePortalLabel();
+  const { rows, busy, press, modal } = usePress(onResult);
+  const nth = rows?.findIndex((r) => r.lanes.includes(lane)) ?? -1;
+  const r = rows?.[nth];
+  const down = r && barrierActions(r).find((a) => a.move === "close" && a.which === "both");
+  if (!r || !down) return null;
+  const label = t(`buttons.${down.label}`);
+  const step: Step = { action: "close", which: "both", label };
+  return (
+    <div className="acts">
+      <button
+        type="button"
+        className="danger"
+        disabled={busy}
+        onClick={() => void press(r, portalLabel(r.lanes, nth + 1), step)}
+      >
+        <ButtonIcon name="barrierDown" />
+        {label}
+      </button>
+      {modal}
+    </div>
+  );
+}
+
+/** The barrier is not known to be down and no pass has it raised: said in red, with Turun for a staff who may press it. Its answer goes to the page, as this line is gone while the barrier moves. */
+export function BarrierUp(props: {
+  lane: Lane;
+  feature: string;
+  onNotice: (text: NoticeText) => void;
+}) {
+  const { lane, feature, onNotice } = props;
+  const t = useTranslations("emergency.up");
+  const me = useMe();
+  if (!lane.barrier_up || lane.barrier === "closed") return null;
+  return (
+    <div className="hold">
+      <span role="alert">{t(lane.barrier)}</span>
+      {me !== null && mayDo(me, feature, "barrier_emergency") && (
+        <LowerButton
+          lane={lane.lane}
+          onResult={(r) => onNotice(r && (r.ok ? ok(r.text) : fail(r.text)))}
+        />
+      )}
+    </div>
   );
 }
 

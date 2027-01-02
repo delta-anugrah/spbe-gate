@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from spbe_edge.config import EvidenceConfig
@@ -187,6 +187,58 @@ async def test_a_later_row_overwrites_and_the_crew_keeps_its_code(
     assert (await get(db, m.Vehicle, v["id"])).plate_key == "D1234XZ"
     crew = await get(db, m.Crew, a["id"])
     assert (crew.name, crew.code) == ("Dedi K.", "AMT-003")
+
+
+async def test_an_empty_consent_from_the_cloud_keeps_the_one_given_at_the_gate(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    c = pt()
+    a = awak(c, consent_at=None)
+    await kirim(http, perusahaan=[c], awak=[a])
+    async with db() as s, s.begin():
+        await s.execute(update(m.Crew).where(m.Crew.id == uuid.UUID(a["id"])).values(consent_at=T0))
+
+    await kirim(http, awak=[a | {"nama": "Dedi K."}])
+
+    crew = await get(db, m.Crew, a["id"])
+    assert (crew.name, crew.consent_at) == ("Dedi K.", T0)
+
+    await kirim(http, awak=[a | {"consent_at": "2026-12-20 10:00:00"}])
+    later = datetime(2026, 12, 20, 10, tzinfo=ZoneInfo("Asia/Jakarta"))
+    assert (await get(db, m.Crew, a["id"])).consent_at == later  # a date from the cloud still wins
+
+
+async def test_plates_that_change_hands_in_one_page_leave_every_truck_its_own_tag(
+    db: Sessions, http: httpx.AsyncClient
+) -> None:
+    c = pt()
+    a = truk(c, plate_display="D 1 AA", plate_key="D1AA")
+    b = truk(c, plate_display="D 2 BB", plate_key="D2BB")
+    tag_a, tag_b = tag(a), tag(b, epc="BB11BB22CC33DD44EE55FF66")
+    await kirim(http, perusahaan=[c], kendaraan=[a, b], tag=[tag_a, tag_b])
+
+    queued = await outbox_count(db)
+    # a third truck on a plate its holder leaves later in the same page, and so on
+    new = truk(c, plate_display="D 1 AA", plate_key="D1AA")
+    moved = a | {"plate_display": "D 2 BB", "plate_key": "D2BB"}
+    r = await kirim(
+        http, kendaraan=[new, moved, b | {"plate_display": "D 3 CC", "plate_key": "D3CC"}]
+    )
+
+    assert r.status_code == 200
+    async with db() as s:
+        for t, truck, key in ((tag_a, a, "D2BB"), (tag_b, b, "D3CC")):
+            found = await vehicle_by_epc(s, t["epc"])
+            assert found and (str(found.id), found.plate_key) == (truck["id"], key)
+    assert (await get(db, m.Vehicle, new["id"])).plate_key == "D1AA"
+    assert await outbox_count(db) == queued
+
+    # a true swap
+    swap = [b | {"plate_key": "D2BB"}, moved | {"plate_key": "D3CC"}]
+    assert (await kirim(http, kendaraan=swap)).status_code == 200
+    assert (await get(db, m.Vehicle, a["id"])).plate_key == "D3CC"
+    assert (await get(db, m.Vehicle, b["id"])).plate_key == "D2BB"
+    assert (await get(db, m.Vehicle, a["id"])).deleted_at is None
 
 
 async def test_deactivations_are_stored_not_dropped(db: Sessions, http: httpx.AsyncClient) -> None:

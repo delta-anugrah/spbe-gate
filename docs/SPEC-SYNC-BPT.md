@@ -146,9 +146,12 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
   (type, length, enum, pattern, NUL): the whole page is refused, nothing written, the agent keeps its cursor;
   `413`; `503 INBOX_RETRY`/`INBOX_NO_SITE` as the documents inbox. Applied in one transaction, parents first,
   upsert by id (rows come in cloud-modified order, so the later wins), no outbox row. Mapping: `nama` → name;
-  company `INACTIVE` → `deleted_at` (the edge company has no status; a deleted company is out of the pick lists);
+  company `INACTIVE` → `deleted_at` (the edge company has no status; a deleted company is out of the pick lists, and its
+  trucks are held at gate IN with `COMPANY_INACTIVE`, never at gate OUT);
   vehicle `BLOCKED` and crew `INACTIVE` as such; tag `REPLACED` → `REVOKED`, `didaftar_pada` → `issued_at`; a capacity
-  of 0 → null; a crew's naive `consent_at` is read in the site's zone; a cloud crew gets the next local code
+  of 0 → null; a crew's naive `consent_at` is read in the site's zone,
+  and an empty one never overwrites a date given at the gate; plates and company codes that change hands inside one page
+  are all released first, so the rows' order does not matter; a cloud crew gets the next local code
   (`AMT-003`, `DRV-003`), kept on later updates; its legacy `vehicle_id` and the tag's `tid` are not stored (the
   gate keys a truck by its ACTIVE tag's EPC). A vehicle or crew whose company is not here gets the stub company as
   above; a tag whose truck is not here is skipped (counted, logged by id). A live cloud row whose `code`,

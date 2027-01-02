@@ -179,6 +179,7 @@ class TimeoutsConfig(_Section):
     face_s: PositiveFloat
     checklist_s: PositiveFloat
     passing_s: PositiveFloat
+    passing_min_s: PositiveFloat = 3.0  # shorter on the loop is no truck; has the board's 1.5 s
     barrier_pulse_ms: PositiveInt
     barrier_reverse_s: PositiveFloat = 6.0  # after a lowering: a loop going occupied raises it
     # the first registered tag waits this long for another truck's; over rfid.py's REPEAT + RIVAL

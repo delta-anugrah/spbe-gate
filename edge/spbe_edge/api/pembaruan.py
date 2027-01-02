@@ -70,10 +70,13 @@ class HoldIn(BaseModel):
 
 
 def _siap(svc: Services, on: bool) -> dict[str, Any]:
-    """`siap`: held and every lane IDLE, so nothing is mid-visit and none can start."""
+    """`siap`: held and every lane IDLE, so nothing is mid-visit and none can start; never while
+    a barrier moves or is watched, or Palang Darurat holds one up: the restart would forget it."""
     start_lanes(svc)
     states = {lane_id: str(c.machine.state) for lane_id, c in svc.lanes.items()}
-    return {"siap": on and all(s == State.IDLE for s in states.values()), "lajur": states}
+    idle = all(s == State.IDLE for s in states.values())
+    busy = any(io.emergency() or io.moving() for io in svc.lane_io.values())
+    return {"siap": on and idle and not busy, "lajur": states}
 
 
 def _hold_router(token_file: str | None) -> APIRouter:

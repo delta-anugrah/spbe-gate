@@ -14,7 +14,7 @@ import { useReasonText } from "@/lib/reasons";
 import { usePoll } from "@/lib/use-poll";
 
 import { DevicePanel } from "./device-panel";
-import { EmergencyButton } from "./emergency";
+import { BarrierUp, EmergencyButton } from "./emergency";
 import { laneToFollow, seenStates } from "./follow";
 import { LanePanel } from "./lane-panel";
 import type { Run } from "./run";
@@ -222,6 +222,7 @@ export function GateView({
   tabs?: ReactNode; // Uji Gate: the demo gate or Gate Keluar Saja, above the lanes
 }) {
   const t = useTranslations("gate");
+  const feature = VIEWS.find((v) => v.id === view)?.feature ?? "gate";
   const [notice, setNotice] = useState<NoticeText>(null);
   const { lanes, laneId, setLaneId, vehicles } = useLanes(setNotice, simulate, outOnly);
   const face = useFaceCamera(setNotice);
@@ -243,14 +244,17 @@ export function GateView({
       view={view}
       title={t(`title.${lanes.find((l) => l.id === laneId)?.direction ?? "none"}`)}
       subtitle={laneId ? t(subtitleKey(simulate, outOnly), { lane: laneId }) : t("laneGeneric")}
-      actions={<EmergencyButton feature={VIEWS.find((v) => v.id === view)?.feature ?? "gate"} />}
+      actions={<EmergencyButton feature={feature} />}
     >
       {tabs}
       <LaneChoices lanes={lanes} laneId={laneId} onChoose={choose} />
       <Notice text={notice} />
       <VoiceUnlock lane={lane} />
       {laneId && lane && lane.lane === laneId ? (
-        <LaneBody {...{ lane, laneId, face, run, vehicles, simulate, outOnly }} />
+        <>
+          <BarrierUp {...{ lane, feature, onNotice: setNotice }} />
+          <LaneBody {...{ lane, laneId, face, run, vehicles, simulate, outOnly }} />
+        </>
       ) : (
         <Loading text={t("loading")} />
       )}

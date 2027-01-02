@@ -519,6 +519,11 @@
     "noLoopTitle": "Make sure no vehicle is under the barrier",
     "noLoopMessage": "This lane has no loop detector, so the system cannot check. Look first.",
     "yes": "Yes, go on",
+    "up": {
+      "open": "The barrier is still up and no truck is being processed. Look at it, then lower it once it is safe.",
+      "fault": "The barrier is not responding, so it may still be up. Look at it, then lower it once it is safe.",
+      "unknown": "The barrier's position is not known because the PC has just started. Look at it, then lower it if it is still up."
+    },
     "done": "{action} at {name}: done.",
     "ended": "Emergency mode at {name} ended. The barrier stays up. Lower it with Lower once it is safe.",
     "where": {
@@ -718,6 +723,7 @@
   "holds": {
     "VEHICLE_UNKNOWN": "Unknown vehicle: neither tag nor plate is registered",
     "VEHICLE_BLOCKED": "Vehicle blocked (see the Vehicles page)",
+    "COMPANY_INACTIVE": "This vehicle's company is Inactive: it may not come in",
     "RFID_MISSING": "No RFID tag read, only the plate",
     "PLATE_RFID_MISMATCH": "Plate and RFID tag belong to different vehicles",
     "TAG_CHOICE": "Several registered trucks were read at once: pick the truck at the gate",
@@ -1580,9 +1586,10 @@
     "done": "Done",
     "doneTitle": "Has the vehicle passed?",
     "doneMessage": "The loop sensor cannot be read or was just cut off. Make sure no vehicle is under the barrier. If it does not come down by itself, lower it with the remote.",
+    "doneShort": "The barrier will come down. Make sure the truck has passed and nobody and no vehicle is under it.",
     "doneConfirm": "Yes, it has passed",
     "resetTitle": "Reset lane {lane}?",
-    "resetMessage": "The vehicle being processed is dropped and the lane is empty again. Use it when the gate was set off by mistake.",
+    "resetMessage": "The vehicle being processed is dropped and the lane is empty again. Use it when the gate was set off by mistake. A barrier that is already up stays up until it is lowered with Lower.",
     "stillInside": "Tag read, but {plate} is recorded inside since {since} WIB, so it is not processed. If this truck left without the exit gate, cancel its old visit.",
     "toExit": "This truck is leaving",
     "toExitTitle": "Move {plate} to Gate out?",
@@ -1593,6 +1600,7 @@
     "entering": "Coming in",
     "portalBusyOut": "The entry lane is still in use, wait until the incoming truck has passed. If it has, press Done or Reset on the entry lane.",
     "portalBusyIn": "The exit lane is still in use, wait until the outgoing truck has passed. If it has, press Done or Reset on the exit lane.",
+    "loopShort": "Something crossed under the barrier too briefly for a truck. The barrier stays up. If the truck has passed, press Done.",
     "loopLost": "The loop sensor cannot be read or was just cut off. Once the vehicle has passed, press Done. If the barrier does not come down by itself, lower it with the remote.",
     "tagRest": "Tag {plate} was read, but this vehicle has just passed the gate. It can be taken again in {left} seconds. Other vehicles can go at once.",
     "skipRest": "Process now",
@@ -1665,9 +1673,16 @@
     },
     "barrierOpen": "Barrier open",
     "barrierClosed": "Barrier closed",
+    "barrierUnknown": "Barrier position not known",
     "barrierFault": "Barrier not responding",
     "allowTitle": "Let the vehicle through?",
     "rejectTitle": "Reject the vehicle?",
+    "companyInactive": {
+      "title": "This vehicle's company is Inactive",
+      "why": "Pertamina deactivated the company that owns this vehicle, so it is held at Gate In and cannot be allowed from the tablet.",
+      "what": "Reject it and ask the driver to contact the company. Vehicles of this company already inside may still leave.",
+      "ok": "Got it"
+    },
     "decideMessage": "{hold}. The reason goes into Vehicle history.",
     "reason": "Reason",
     "reasonPlaceholder": "Reason, at least 2 characters",

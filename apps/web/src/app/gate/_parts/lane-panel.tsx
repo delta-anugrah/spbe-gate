@@ -217,6 +217,7 @@ const BARRIER = {
   open: { tone: "ok", text: "barrierOpen" },
   closed: { tone: "warn", text: "barrierClosed" },
   fault: { tone: "bad", text: "barrierFault" },
+  unknown: { tone: "bad", text: "barrierUnknown" },
 } as const;
 
 /** The panel's title, the barrier and, while the lane is busy, Reset; Selesai ends a lane IN pass the way the loop would, on a lane without one. */

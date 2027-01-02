@@ -147,6 +147,9 @@ Save = Callable[[AsyncSession], Awaitable[None]]
 M = TypeVar("M", bound=BaseModel)
 
 
+UNDER = (State.OPENING, State.PASSING)  # the barrier was told to open: a truck may be under it
+
+
 class Refused(Exception):
     """A tablet action the lane cannot take now; the API answers it with `status`."""
 
@@ -208,6 +211,11 @@ class LaneController:
         self.voice_speed = 85
         self.loop_sensor = False  # set by start_lanes when the lane's IO module reads a loop
         self.loop_lost: Callable[[], bool] = lambda: False  # it reads one but cannot now; LaneIo's
+        self._short_for: uuid.UUID | None = None  # the pass whose loop was occupied too briefly
+        # a gate with lowering relays: LaneIo's position and left_up; None: it closes by itself
+        self.arms: Callable[[], str | None] = lambda: None
+        self.left_up: Callable[[], bool] = lambda: False
+        self._closing: uuid.UUID | None = None  # the pass whose lowering was not answered yet
         self._lost_pass = False  # PASSING: its loop was lost at some point of this pass
         self.held: Callable[[], bool] = lambda: False  # the update hold; start_lanes wires it
         self.portal: list[LaneController] = []  # the other lanes through this gate (link_lanes)
@@ -254,14 +262,17 @@ class LaneController:
     async def leave(self) -> None:
         """The loop is clear again: the vehicle passed, or backed out. A pass this lane opened
         lowers its barriers; one never opened is left alone, as IN and OUT may share them. With
-        the loop unreadable LaneIo refuses to lower: nothing may then say or log it closed."""
+        the loop unreadable LaneIo refuses to lower: nothing may then say or log it closed.
+        With lowering relays the voice says it once they answered."""
         lost = self.loop_lost()
+        silent = lost or self.arms() is not None
 
         def event(m: LaneIn, now: datetime) -> list[Effect]:
             if m.state is State.PASSING:  # LaneIo still refuses it onto an occupied loop
                 self._send(BARRIER_CMD, BarrierCmd(action="close", reason="LEFT"))
+                self._closing = self.attempt_id
                 self._rest(m, now)
-            return [e for e in m.leave(now) if not (lost and e == Say("gerbang_tertutup"))]
+            return [e for e in m.leave(now) if not (silent and e == Say("gerbang_tertutup"))]
 
         async def save(s: AsyncSession) -> None:
             if self.machine.state is State.PASSING and not lost:
@@ -278,7 +289,9 @@ class LaneController:
             if m.state is State.PASSING:
                 self._send(BARRIER_CMD, BarrierCmd(action="stop", reason="RESET"))
                 self._rest(m, now)
-            return m.leave(now, "RESET")
+            silent = self.arms() is not None  # nothing lowers them: the tablet offers Turun
+            out = m.leave(now, "RESET")
+            return [e for e in out if not (silent and e == Say("gerbang_tertutup"))]
 
         await self.act(event)
 
@@ -286,8 +299,7 @@ class LaneController:
         """The cloud's "Update sekarang" ends the pass in hand (UPDATE in the logbook); the truck
         starts again after it. Never once the barrier was told to open: that truck may be
         under it, so its pass ends as usual."""
-        under = (State.OPENING, State.PASSING)
-        await self.act(lambda m, now: [] if m.state in under else m.leave(now, "UPDATE"))
+        await self.act(lambda m, now: [] if m.state in UNDER else m.leave(now, "UPDATE"))
 
     async def rfid(self, epc: str, strength: int = 100) -> None:
         """A tag the readers counted for this lane. At a gate IN and OUT share (one portal) the
@@ -310,6 +322,7 @@ class LaneController:
             return
         async with self.sessions() as s:
             found = await repo.vehicle_by_epc(s, epc, blocked=True)
+            vehicle = await self._ref(s, found)
             visit = await repo.open_visit(s, found.id) if found is not None else None
         self._note_tag(found, strength)
         if found is None and self.machine.state is State.IDLE:
@@ -338,7 +351,6 @@ class LaneController:
                 self._rest_read = key, plate, self.clock.now(), epc
                 self._show()
             return
-        vehicle = self._ref(found)
         here = not wrong_side
         await self.act(lambda m, now: m.rfid(now, epc, vehicle, strength, here), self._no_new_pass)
 
@@ -504,7 +516,9 @@ class LaneController:
         if typed:
             self._read_plate = None
         async with self.sessions() as s:
-            vehicle = self._ref(await repo.vehicle_by_plate_key(s, plate.key, blocked=True))
+            vehicle = await self._ref(
+                s, await repo.vehicle_by_plate_key(s, plate.key, blocked=True)
+            )
             user = await s.get(User, staff_id) if staff_id and (typed or arriving) else None
 
         def check(m: LaneIn) -> None:
@@ -851,7 +865,7 @@ class LaneController:
         and no step taken for TAG_GONE: it drove off without the loop saying so. Never once the
         barrier was told to open. shortcut: a reader down that long looks the same; the truck's
         tag starts a new pass once it reads again."""
-        if m.state in (State.IDLE, State.OPENING, State.PASSING) or not m.tags or m.since is None:
+        if m.state in (State.IDLE, *UNDER) or not m.tags or m.since is None:
             return False
         if m.vehicle is not None and m.vehicle.id not in m.tags:
             return False  # known by its plate alone: no tag to miss, the gate keeper resets it
@@ -948,13 +962,33 @@ class LaneController:
         if e.state == "occupied":
             self._take_due_photo()  # the truck is under the barrier, in the CCTV's view
         if e.state == "clear":
-            self._loop_at = None
-            await self.leave()
+            since, self._loop_at = self._loop_at, None
+            if await self._passed_loop(since, e.ts):
+                await self.leave()
             return
-        self._loop_at = self._loop_at or self.clock.now()
+        self._loop_at = self._loop_at or e.ts
         # shared, the gate's loop: a tag, or the gate keeper, names the lane
         if not self.loop_shared and not await self._waits_for_scan():
             await self.arrive()
+
+    async def _passed_loop(self, since: datetime | None, now: datetime) -> bool:
+        """Whether the loop going clear ends the pass. With the barrier raised only a truck's time
+        on it does (passing_min_s), on a shared loop counted from the raise: whoever stood under
+        the arms before is not the truck. A shared loop ends no open pass before the raise:
+        the truck waits in front of it; a rejected one only frees the lane."""
+        m = self.machine
+        if m.state is not State.PASSING:
+            return not self.loop_shared or m.state is State.REJECTED
+        if since is not None and self.loop_shared and m.since is not None:
+            since = max(since, m.since)
+        held = (now - since).total_seconds() if since is not None else 0.0
+        if held >= self.cfg.timeouts.passing_min_s:
+            return True
+        log.warning("lane %s: loop occupied %.1f s, no truck: pass kept", self.lane.id, held)
+        async with self._lock:
+            self._short_for = self.attempt_id
+            self._show()
+        return False
 
     def _dropped(self, reason: str, epc: str, msg: str, *args: object) -> None:
         """A tag read not counted, at INFO once per tag and reason per DROP_LOG_EVERY: a truck
@@ -1001,6 +1035,9 @@ class LaneController:
     async def _barrier(self, e: BarrierState) -> None:
         async with self._lock:
             self.barrier = e.state
+            if e.state == "closed" and self._closing is not None and self.arms() is not None:
+                self._speak(self._closing, "gerbang_tertutup")
+                self._closing = None
             self._show()
 
     # --- one event, one transaction ------------------------------------------------------------
@@ -1354,6 +1391,7 @@ class LaneController:
 
     def _open_barrier(self, why: str, which: Barriers) -> None:
         self.barrier = "open"
+        self._closing = None
         self._send(BARRIER_CMD, BarrierCmd(action="open", reason=f"PASS_{why}", which=which))
 
     async def _which(self, s: AsyncSession, vehicle_type: str | None) -> Barriers:
@@ -1411,7 +1449,9 @@ class LaneController:
             and (from_tag or m.rules.plate_from_rfid),
             face_rescan=m.can_rescan_face(),
             flags=list(m.flags),
-            barrier=self.barrier,
+            barrier=self.arms() or self.barrier,
+            barrier_up=self.left_up()
+            and all(c.machine.state not in UNDER for c in (self, *self.portal)),
             visit_id=visit.id if visit else None,
             inside=self._shown_inside(),
             to_exit=self._to_exit(),
@@ -1443,6 +1483,9 @@ class LaneController:
             checklist=[LaneStep(key=r.key, mark=r.mark, by=r.by) for r in checklist.rows(m)],
             loop_sensor=self.loop_sensor,
             loop_lost=self._shown_lost(),
+            loop_short=m.state is State.PASSING
+            and self._short_for == self.attempt_id
+            and self._loop_at is None,
             mode=self.mode,
             scan_left_s=self._scan_left(),
         )
@@ -1525,13 +1568,16 @@ class LaneController:
     def _today(self) -> date:
         return self.clock.now().astimezone(ZoneInfo(self.cfg.site.timezone)).date()
 
-    def _ref(self, v: Vehicle | None) -> VehicleRef | None:
+    async def _ref(self, s: AsyncSession, v: Vehicle | None) -> VehicleRef | None:
         """The vehicle as the gate decides on it; a KIR is good through its last day (site time)."""
         if v is None:
             return None
         kir_expired = v.kir_valid_until is not None and v.kir_valid_until < self._today()
         blocked = v.status == "BLOCKED"
-        return VehicleRef(v.id, v.plate_display, v.type, blocked, kir_expired, v.company_id)
+        inactive = await repo.company_inactive(s, v)
+        return VehicleRef(
+            v.id, v.plate_display, v.type, blocked, kir_expired, v.company_id, inactive
+        )
 
     async def _crew(self, crew_id: uuid.UUID) -> CrewRef | None:
         async with self.sessions() as s:

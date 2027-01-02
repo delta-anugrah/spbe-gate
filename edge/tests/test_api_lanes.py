@@ -15,7 +15,7 @@ import cv2
 import httpx
 import pytest
 from helpers import ListSource, Scripted, textured
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_outbox import sent
 
@@ -297,6 +297,27 @@ async def test_an_unknown_tag_holds_until_the_gate_keeper_rejects_it(gate: Gate)
     assert attempt is not None and override is not None
     assert (attempt.outcome, visit) == ("REJECTED", None)
     assert (override.hold_code, override.action) == ("VEHICLE_UNKNOWN", "REJECT")
+
+
+@pytest.mark.parametrize(
+    ("code", "hold"), [("TRP-001", "COMPANY_INACTIVE"), ("TRP-001~0123456789ab", None)]
+)
+async def test_a_truck_of_an_inactive_company_is_held_at_gate_in(
+    gate: Gate, code: str, hold: str | None
+) -> None:
+    """A company the cloud's row took over (`~`) is a duplicate, not an inactive one."""
+    async with gate.db() as s, s.begin():
+        await s.execute(
+            update(m.Company)
+            .where(m.Company.code == "TRP-001")
+            .values(code=code, deleted_at=SEED_DAY)
+        )
+    await gate.post("arrive")
+    await gate.post("rfid", {"epc": SKID_TAG})
+    lane = await gate.until("HOLD" if hold else "DOC_CHECK")
+
+    assert (lane["hold"], lane["can_allow"]) == (hold, False)
+    assert lane["vehicle"]["plate"] == "B 9123 KXA"
 
 
 async def _hold(gate: Gate) -> None:

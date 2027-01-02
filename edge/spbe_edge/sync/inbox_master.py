@@ -30,13 +30,12 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from spbe_edge.db import models as m
-from spbe_edge.db.repo import next_crew_code
+from spbe_edge.db.repo import TAKEN, next_crew_code
 from spbe_edge.sync.inbox_dokumen import Moment, stub_company
 
 log = logging.getLogger(__name__)
 MAX_ROWS = 500
-TAKEN = "~"  # a local row a cloud row took over; never in a cloud key (code, plate_key, epc)
-PARKED = "#"  # a deleted cloud row kept off a live row's key
+PARKED = "#"  # a cloud row kept off a live row's key: deleted, or about to get its new one
 TAG_STATUS = {"ACTIVE": "ACTIVE", "LOST": "LOST", "REPLACED": "REVOKED"}
 # link tables whose unique pair could repeat when two rows merge into one
 LINKS = {
@@ -195,6 +194,19 @@ async def _repoint(s: AsyncSession, table: str, old: uuid.UUID, new: uuid.UUID) 
         )
 
 
+async def _release(
+    s: AsyncSession, model: type[m.Company] | type[m.Vehicle], col: str, keys: dict[uuid.UUID, str]
+) -> None:
+    """Park the keys this page changes before any row is written: in a swap, or a key given on,
+    the next owner would else find its old holder and take that whole row over."""
+    stored = getattr(model, col)
+    rows = await s.execute(select(model.id, stored).where(model.id.in_(keys)))
+    for row_id, key in rows.all():
+        if key != keys[row_id] and TAKEN not in key:
+            parked = f"{key}{PARKED}{row_id.hex[:12]}"
+            await s.execute(update(model).where(model.id == row_id).values({col: parked}))
+
+
 async def _put(
     s: AsyncSession,
     model: type[m.Company] | type[m.Vehicle] | type[m.RfidTag],
@@ -244,9 +256,10 @@ async def _crew(s: AsyncSession, a: Awak, zone: ZoneInfo) -> None:
         "role": a.role,
         "company_id": a.company_id,
         "status": a.status,
-        "consent_at": consent,
         "deleted_at": a.deleted_at,
     }
+    if consent is not None:  # an empty one never wipes the consent given at the gate
+        values["consent_at"] = consent
     if await s.scalar(select(m.Crew.id).where(m.Crew.id == a.id)):
         await s.execute(update(m.Crew).where(m.Crew.id == a.id).values(**values))
     else:
@@ -265,6 +278,8 @@ async def terapkan(s: AsyncSession, page: Halaman) -> None:
     if zone_name is None:
         raise LookupError("no site")
     await s.execute(text("SELECT set_config('spbe.dari_awan', 'on', true)"))
+    await _release(s, m.Company, "code", {p.id: p.code for p in page.perusahaan})
+    await _release(s, m.Vehicle, "plate_key", {k.id: k.plate_key for k in page.kendaraan})
     for p in page.perusahaan:
         gone = p.deleted_at or (page.waktu_server if p.status == "INACTIVE" else None)
         values: dict[str, Any] = {
