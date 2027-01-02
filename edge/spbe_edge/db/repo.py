@@ -151,11 +151,11 @@ TAKEN = "~"  # in the key of a local row a cloud row took over (sync/inbox_maste
 
 
 async def company_inactive(s: AsyncSession, vehicle: Vehicle) -> bool:
-    """Its company was set to Nonaktif (or deleted) on the cloud; a taken-over duplicate is not."""
+    """Its company is Nonaktif (or deleted) on the cloud; for a taken-over duplicate, the company
+    now holding its code (unique, and the cloud's codes carry no TAKEN)."""
+    code = select(func.split_part(Company.code, TAKEN, 1)).where(Company.id == vehicle.company_id)
     q = select(Company.id).where(
-        Company.id == vehicle.company_id,
-        Company.deleted_at.is_not(None),
-        ~Company.code.contains(TAKEN),
+        Company.code == code.scalar_subquery(), Company.deleted_at.is_not(None)
     )
     return await s.scalar(q) is not None
 

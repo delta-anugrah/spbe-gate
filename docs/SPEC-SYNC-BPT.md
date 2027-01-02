@@ -147,7 +147,8 @@ the cloud: fix NTP), `tunda`. Everything else is permanent (quarantined on the P
   `413`; `503 INBOX_RETRY`/`INBOX_NO_SITE` as the documents inbox. Applied in one transaction, parents first,
   upsert by id (rows come in cloud-modified order, so the later wins), no outbox row. Mapping: `nama` → name;
   company `INACTIVE` → `deleted_at` (the edge company has no status; a deleted company is out of the pick lists, and its
-  trucks are held at gate IN with `COMPANY_INACTIVE`, never at gate OUT);
+  trucks are held at gate IN with `COMPANY_INACTIVE`, never at gate OUT; for a taken-over `<code>~<id>` row the company now
+  holding that code decides);
   vehicle `BLOCKED` and crew `INACTIVE` as such; tag `REPLACED` → `REVOKED`, `didaftar_pada` → `issued_at`; a capacity
   of 0 → null; a crew's naive `consent_at` is read in the site's zone,
   and an empty one never overwrites a date given at the gate; plates and company codes that change hands inside one page

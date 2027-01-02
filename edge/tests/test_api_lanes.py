@@ -300,18 +300,25 @@ async def test_an_unknown_tag_holds_until_the_gate_keeper_rejects_it(gate: Gate)
 
 
 @pytest.mark.parametrize(
-    ("code", "hold"), [("TRP-001", "COMPANY_INACTIVE"), ("TRP-001~0123456789ab", None)]
+    ("code", "owner_gone", "hold"),
+    [
+        ("TRP-001", None, "COMPANY_INACTIVE"),
+        ("TRP-001~0123456789ab", None, None),
+        ("TRP-001~0123456789ab", SEED_DAY, "COMPANY_INACTIVE"),
+    ],
 )
 async def test_a_truck_of_an_inactive_company_is_held_at_gate_in(
-    gate: Gate, code: str, hold: str | None
+    gate: Gate, code: str, owner_gone: datetime | None, hold: str | None
 ) -> None:
-    """A company the cloud's row took over (`~`) is a duplicate, not an inactive one."""
+    """A company the cloud's row took over (`~`) is a duplicate: its new owner counts."""
     async with gate.db() as s, s.begin():
         await s.execute(
             update(m.Company)
             .where(m.Company.code == "TRP-001")
             .values(code=code, deleted_at=SEED_DAY)
         )
+        if code != "TRP-001":
+            s.add(m.Company(code="TRP-001", name="X", kind="TRANSPORTER", deleted_at=owner_gone))
     await gate.post("arrive")
     await gate.post("rfid", {"epc": SKID_TAG})
     lane = await gate.until("HOLD" if hold else "DOC_CHECK")
