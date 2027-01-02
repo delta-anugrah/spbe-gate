@@ -837,6 +837,28 @@ async def test_a_hand_raise_cuts_a_running_lowering_and_the_lane_lives_on(presse
     running.cancel()
 
 
+async def test_who_hears_the_barrier_moved_finds_it_left_up_already() -> None:
+    """The tablet's red line must not wait for a tick: the portal's lock goes a moment later."""
+    clock, bus = FakeClock(T0), Bus()
+    a, b, closing = await portal_lowering(Recorded(clock), clock, bus)
+    await clock.advance(2)
+    await closing
+    heard: list[tuple[str, bool, bool]] = []
+    publish = bus.publish
+
+    def spy(lane: str, topic: Any, payload: Any) -> None:
+        publish(lane, topic, payload)
+        if topic is BARRIER_STATE:
+            heard.append((payload.state, a.left_up(), b.left_up()))
+
+    bus.publish = spy  # type: ignore[method-assign]
+    raising = asyncio.create_task(a.open(claim=False))
+    await clock.advance(1)
+    await raising
+
+    assert heard == [("open", True, True)]
+
+
 async def test_the_portal_counts_as_moving_until_its_watch_is_over() -> None:
     clock, bus = FakeClock(T0), Bus()
     a, b, closing = await portal_lowering(Recorded(clock), clock, bus)

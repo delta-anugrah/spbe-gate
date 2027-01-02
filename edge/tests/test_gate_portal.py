@@ -149,6 +149,8 @@ async def test_the_tablet_shows_the_arms_and_says_when_they_were_left_up(
     assert (ended.barrier, ended.barrier_up, silent) == ("open", True, True)
     assert (down.barrier, down.barrier_up) == ("closed", False)
     assert [v.clip for v in lane_in._voice][-1] == "gerbang_tertutup"
+    assert lane_out._shown is not None  # told at once, not at its next tick
+    assert lane_out._shown.barrier == "closed"
 
 
 async def test_a_lane_of_its_own_still_starts_on_its_loop(

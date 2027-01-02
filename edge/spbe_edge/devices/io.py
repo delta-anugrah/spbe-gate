@@ -92,6 +92,7 @@ class LaneIo:
         self._loop_at: datetime | None = None  # when it was last published
         self._barrier = "closed"
         self._arms: dict[int, Arms] = {}  # 0 left, 1 right -> as the relays last answered
+        self._lowering = False  # a close is at work and its relays have not answered yet
         self._unreadable = False  # the last read of the loop failed
         self._holds = False  # this lane raised the barriers and has not let them go yet
         self.sharing: list[LaneIo] = []  # the other lanes on the same portal (link_portals)
@@ -133,8 +134,9 @@ class LaneIo:
         return next((a for a in said if a in arms), "closed")
 
     def left_up(self) -> bool:
-        """Not known to be closed, and no move of the portal running."""
-        return self.position() not in (None, "closed") and not self.portal_lock.locked()
+        """Not known to be closed, and no lowering of the portal running."""
+        lowering = any(io._lowering for io in (self, *self.sharing))
+        return self.position() not in (None, "closed") and not lowering
 
     def moving(self) -> bool:
         """A barrier of the portal is moving, or still watched after its lowering."""
@@ -230,9 +232,11 @@ class LaneIo:
                     since.isoformat(),
                 )
                 return None
-            if refused := await self._close_check(auto):
-                return refused
-            return await self._lower(which)
+            self._lowering = True
+            try:
+                return await self._close_check(auto) or await self._lower(which)
+            finally:
+                self._lowering = False
 
     async def _close_check(self, auto: bool) -> CloseRefusal | None:
         if auto:  # this lane's pass is over: it lets go, and the last lane to let go lowers
@@ -445,6 +449,7 @@ class LaneIo:
 
     def _moved(self, which: Barriers, state: Literal["open", "closed", "fault"]) -> None:
         for io in (self, *self.sharing):  # the same barriers
+            io._lowering = False  # before the state is told: who hears it asks left_up
             io._arms.update(
                 dict.fromkeys({"left": [0], "right": [1], "both": [0, 1]}[which], state)
             )

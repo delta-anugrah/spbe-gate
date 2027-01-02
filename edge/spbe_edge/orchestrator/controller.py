@@ -1039,6 +1039,9 @@ class LaneController:
                 self._speak(self._closing, "gerbang_tertutup")
                 self._closing = None
             self._show()
+        for lane in self.portal:  # the same arms; outside this lane's lock, as it may do the same
+            async with lane._lock:
+                lane._show()
 
     # --- one event, one transaction ------------------------------------------------------------
 

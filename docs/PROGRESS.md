@@ -37,6 +37,7 @@ Newest first. Every entry follows this format:
 - The two arms go down one after the other. The loop is watched from before the first and read again before the second: occupied or unreadable stops the lowering and raises both.
 - Naik by hand cuts a lowering short. A cut lowering is followed by a second raise 3 s later, as the ESP32 may still get the cut command late.
 - "Tertutup" shows only once the lowering was answered. Otherwise a red line with Turun. Reset lets go of the portal, so that Turun is accepted.
+- The other lane of the gate shows the arms at once, not at its next tick (found by CI: its screen was 0.5 s late in one run).
 - No PC update while an arm moves or is still watched, or Palang Darurat holds it.
 - From BPT Auto: an empty consent date never overwrites the gate's own; plates and codes that swap within one page are saved at once; a truck of a PT Nonaktif is held at the IN lane with a dialog, and may leave.
 - Docs: SPEC-EDGE 3.4, SPEC-SYNC-BPT, FLOW-GATE, STATUS, TODO (T-148), the PC README, two skills.
