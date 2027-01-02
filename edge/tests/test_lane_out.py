@@ -62,6 +62,16 @@ def test_an_unloaded_skid_tank_leaves_with_its_good_received() -> None:
     assert EndAttempt("PASSED", ()) in g.leave(at(15))
 
 
+@pytest.mark.parametrize(
+    "truck", [replace(SKID, blocked=True), replace(SKID, company_inactive=True)]
+)
+def test_a_truck_barred_while_inside_may_still_leave(truck: VehicleRef) -> None:
+    g = lane()
+    identified(g, truck)
+
+    assert (state(g), g.hold) == (State.VISIT_CHECK, None)
+
+
 def test_an_agent_truck_with_the_los_count_leaves() -> None:
     g = lane()
     identified(g, TRUCK)

@@ -469,16 +469,22 @@ def test_an_unanswered_checklist_holds_after_checklist_s_and_can_be_resumed() ->
 # --- what the registers say about the vehicle and its crew --------------------------------------
 
 BLOCKED = VehicleRef(SKID.id, SKID.plate, SKID.type, blocked=True)
+NO_COMPANY = VehicleRef(SKID.id, SKID.plate, SKID.type, company_inactive=True)
 OLD_KIR = VehicleRef(SKID.id, SKID.plate, SKID.type, kir_expired=True)
 NO_SIM = CrewRef(AMT.id, AMT.code, AMT.name, license_expired=True)
 
 
 @pytest.mark.parametrize("enforcement", ["block", "warn"])
-def test_a_blocked_vehicle_holds_and_cannot_be_allowed(enforcement: str) -> None:
+@pytest.mark.parametrize(
+    ("vehicle", "hold"), [(BLOCKED, "VEHICLE_BLOCKED"), (NO_COMPANY, "COMPANY_INACTIVE")]
+)
+def test_a_blocked_vehicle_holds_and_cannot_be_allowed(
+    enforcement: str, vehicle: VehicleRef, hold: str
+) -> None:
     g = lane(enforcement)
-    identified(g, BLOCKED)
+    identified(g, vehicle)
 
-    assert (state(g), g.hold, g.resume) == (State.HOLD, "VEHICLE_BLOCKED", None)
+    assert (state(g), g.hold, g.resume) == (State.HOLD, hold, None)
     with pytest.raises(ValueError, match="NOTHING_TO_ALLOW"):
         g.override(at(5), "allow", "sopir minta lewat saja")
 

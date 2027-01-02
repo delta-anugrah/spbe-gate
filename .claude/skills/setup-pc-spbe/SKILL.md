@@ -142,7 +142,8 @@ A multipass VM on a Mac is not reachable from the tablet (NAT). The Mac can forw
 - Barrier will not lower from the tablet or Perangkat > Palang: read the 409 reason it shows (`LOOP_OCCUPIED`,
   `LOOP_UNREADABLE`, `PORTAL_BUSY`; `NO_LOOP_CONFIRM` on a portal with a lane without a loop: confirm it is clear). A
   portal that stays up after a truck passed: a Palang Darurat hold ("Mode darurat aktif"); press "Selesai darurat" on
-  the Gate page (a restart of spbe-edge also ends the hold, but the barrier stays up until a Turun). From the shell,
+  the Gate page (a restart of spbe-edge also ends the hold, but the barrier stays up until a Turun); a loop occupied under `passing_min_s` (the
+  tablet shows Selesai); or the red line on the Gate page (Turun once it is clear). From the shell,
   `io_check --close` refuses the same way unless `--force`.
 - The tablet says "Sensor loop tidak terbaca atau baru terputus" and shows Selesai on IN or OUT: `loops` is configured but the ESP32 does
   not answer (check its power and WiFi; Developer > Perangkat, tab Loop). Selesai only ends the pass: the barrier stays

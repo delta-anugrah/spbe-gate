@@ -23,9 +23,12 @@ from spbe_edge.api import lanes as lanes_api
 from spbe_edge.api import pembaruan as pembaruan_api
 from spbe_edge.api.app import create_app
 from spbe_edge.api.deps import Services
+from spbe_edge.bus import Bus
 from spbe_edge.config import PembaruanConfig, SerahConfig
 from spbe_edge.db import models as m
 from spbe_edge.devices.camera import CameraRegistry
+from spbe_edge.devices.io import LaneIo
+from spbe_edge.devices.io_sim import SimIoModule
 from spbe_edge.pemeliharaan import Hold
 
 Sessions = async_sessionmaker[AsyncSession]
@@ -50,6 +53,7 @@ class Edge:
     minta: Path
     status: Path
     db: Sessions
+    svc: Services
 
     async def hold(
         self, aktif: bool, token: str = TOKEN, ttl: int = 1200, **more: Any
@@ -85,7 +89,7 @@ async def edge(db: Sessions, face_key: bytes, tmp_path: Path) -> AsyncIterator[E
     )
     transport = httpx.ASGITransport(app=create_app(svc))
     async with httpx.AsyncClient(transport=transport, base_url="http://edge") as http:
-        yield Edge(http, clock, minta, status, db)
+        yield Edge(http, clock, minta, status, db, svc)
     await lanes_api.stop_lanes(svc)
 
 
@@ -98,6 +102,20 @@ async def staff(db: Sessions, role: str) -> dict[str, str]:
 
 
 # --- the lane hold ------------------------------------------------------------------------------
+
+
+async def test_no_update_while_palang_darurat_holds_a_barrier(edge: Edge) -> None:
+    """A5-F12: the restart would forget the hold, and the next truck's pass lower the barrier."""
+    await edge.hold(True)
+    io = LaneIo(CFG.lanes[0], SimIoModule(edge.clock), 500, Bus(), edge.clock)
+    edge.svc.lane_io["IN-1"] = io
+    io.hold()
+    held = (await edge.hold(True)).json()["siap"]
+    io.end_hold()
+    async with io.portal_lock:  # a lowering in progress
+        moving = (await edge.hold(True)).json()["siap"]
+
+    assert held is moving is False and (await edge.hold(True)).json()["siap"] is True
 
 
 async def test_the_hold_needs_the_serah_token(edge: Edge) -> None:

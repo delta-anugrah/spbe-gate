@@ -60,6 +60,7 @@ class VehicleRef:
     blocked: bool = False  # status BLOCKED in the register: never let in
     kir_expired: bool = False  # roadworthiness (KIR) past its date
     company_id: uuid.UUID | None = None  # its transporter (skid tank) or agent (agent truck)
+    company_inactive: bool = False  # Pertamina set that company to Nonaktif: held at gate IN
 
 
 @dataclass(frozen=True)
@@ -736,7 +737,9 @@ class LaneIn:
 
     def _refused(self, vehicle: VehicleRef) -> str | None:
         """A known vehicle that may not come in at all, whatever the gate keeper says."""
-        return "VEHICLE_BLOCKED" if vehicle.blocked else None
+        if vehicle.blocked:
+            return "VEHICLE_BLOCKED"
+        return "COMPANY_INACTIVE" if vehicle.company_inactive else None
 
     def _stop(self, now: datetime, code: str, resume: State | None) -> list[Effect]:
         """A problem: a HOLD for the gate keeper, or in warn mode a flag and on to `resume`."""

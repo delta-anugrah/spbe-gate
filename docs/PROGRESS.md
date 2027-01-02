@@ -29,6 +29,42 @@ Newest first. Every entry follows this format:
 - <decision and reason>
 ```
 
+## 2027-01-02 · edge, web · The barrier never comes down on someone (branch fix/barrier-safety)
+
+**1. Result**
+
+- A pass ends only after the loop was occupied for 3 s (`timeouts.passing_min_s`, the board's 1.5 s clear delay inside it). Shorter: the arms stay up, the pass stays open and Selesai shows.
+- The two arms go down one after the other. The loop is watched from before the first and read again before the second: occupied or unreadable stops the lowering and raises both.
+- Naik by hand cuts a lowering short. A cut lowering is followed by a second raise 3 s later, as the ESP32 may still get the cut command late.
+- "Tertutup" shows only once the lowering was answered. Otherwise a red line with Turun. Reset lets go of the portal, so that Turun is accepted.
+- The other lane of the gate shows the arms at once, not at its next tick (found by CI: its screen was 0.5 s late in one run).
+- No PC update while an arm moves or is still watched, or Palang Darurat holds it.
+- From BPT Auto: an empty consent date never overwrites the gate's own; plates and codes that swap within one page are saved at once; a truck of a PT Nonaktif is held at the IN lane with a dialog, and may leave.
+- Docs: SPEC-EDGE 3.4, SPEC-SYNC-BPT, FLOW-GATE, STATUS, TODO (T-148), the PC README, two skills.
+
+**2. Tests**
+
+| Check                                              | Result                                                                                                                      |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `make test-edge`                                   | 1,806 pass, 7 skipped, 3 failed: `edge/tests/test_evidence_gate_unchanged.py`, the worker got no turn in 20 s on a busy Mac |
+| `edge/tests/test_evidence_gate_unchanged.py` alone | pass: 29 on the third run (load 10); 1 failed on the second (load 25), another case each time                               |
+| `make test` (Node 26)                              | pass                                                                                                                        |
+| `make test-web-db`                                 | pass: 190                                                                                                                   |
+| `make e2e`                                         | pass: 114                                                                                                                   |
+| The real arms, loop and ESP32                      | not tested (T-148)                                                                                                          |
+
+**3. Needed from you**
+
+- [ ] OK to merge and release; then T-148 at the site, with nobody under the arms.
+
+**4. Next**
+
+- T-148. Left from the audit: a lowering that timed out may run late on the ESP32 (A5-F6, bench test), and the OUT lane is silent for a truck with no open visit (A5-F11).
+
+**Decisions**
+
+- 3 s on the loop counts as a truck (Abel). Consent has no withdrawal feature (Abel).
+
 ## 2027-01-01 · edge · A person on the loop is not a truck (branch feat/no-vehicle)
 
 **1. Result**

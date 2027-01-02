@@ -282,11 +282,9 @@ async def test_close_pulses_the_chosen_lowering_relays(which: Barriers, coils: s
     module = SimIoModule(clock)
     lane_io = LaneIo(PORTAL, module, PULSE_MS, bus, clock)
     closing = asyncio.create_task(lane_io.close(which))
-    await clock.advance(0.25)
-    during = {c for c, on in module.coils.items() if on}
-    await clock.advance(0.25)
+    await clock.advance(1)
     assert await closing is None
-    assert during == coils
+    assert set(module.coils) == coils
     assert not any(module.coils.values())
 
 
@@ -349,7 +347,7 @@ async def test_a_shared_portal_stays_up_while_the_other_lane_still_uses_it() -> 
 
     async def done(step: Coroutine[Any, Any, Any]) -> Any:
         task = asyncio.create_task(step)
-        await clock.advance(0.6)
+        await clock.advance(1.1)
         return await task
 
     with bus.subscribe(LANE.id, ALERT) as alerts:
@@ -372,7 +370,7 @@ async def test_a_refused_hand_close_keeps_the_lanes_claim() -> None:
 
     async def done(step: Coroutine[Any, Any, Any]) -> Any:
         task = asyncio.create_task(step)
-        await clock.advance(0.6)
+        await clock.advance(1.1)
         return await task
 
     await done(a.open())
@@ -421,7 +419,7 @@ async def test_the_other_lanes_loop_is_read_afresh_before_a_shared_close(
     module.inputs[out_loop] = False
     module.dead.clear()
     closing = asyncio.create_task(a.close())
-    await clock.advance(0.6)
+    await clock.advance(1.1)
     assert await closing is None
 
 
@@ -437,7 +435,7 @@ async def test_an_emergency_raise_and_an_automatic_close_never_interleave() -> N
     raising = asyncio.create_task(a.open())
     await clock.advance(0.1)  # mid-pulse
     closing = asyncio.create_task(a.close(auto=True))
-    await clock.advance(1.2)
+    await clock.advance(2)
     assert await raising and await closing is None
     assert sorted(module.pulsed) == [1, 3]  # the close was skipped
 
@@ -447,7 +445,7 @@ async def test_an_emergency_raise_and_an_automatic_close_never_interleave() -> N
     await clock.advance(0.1)  # lowering, no hold yet
     a.hold()
     raising = asyncio.create_task(a.open())
-    await clock.advance(1.2)
+    await clock.advance(2)
     assert await closing is None and await raising
     assert module.pulsed == [2, 4, 1, 3]  # down first, then up: never up then down
 
@@ -490,7 +488,7 @@ async def test_an_emergency_hold_skips_the_automatic_close_until_it_ends(
         b.end_hold()  # from the other lane: the portal's hold
         assert a.emergency() is None
         bus.publish(out.id, BARRIER_CMD, left)
-        await clock.advance(0.6)
+        await clock.advance(1.1)
         running.cancel()
     assert skipped == []
     assert "automatic close skipped" in caplog.text
@@ -517,7 +515,7 @@ OUT_LOOP = LOOP_INPUT + 1
 
 @dataclass
 class Lowered:
-    """IN-1 and OUT-1 sharing PORTAL, IN-1 just lowered it at T0 + 0.5 s."""
+    """IN-1 and OUT-1 sharing PORTAL, IN-1 just lowered it at T0 + 1 s."""
 
     a: LaneIo
     module: Recorded
@@ -546,7 +544,7 @@ async def lowered(
     b = LaneIo(out, module, PULSE_MS, bus, clock, watch)
     a.sharing, b.sharing = [b], [a]
     closing = asyncio.create_task(a.close())
-    await clock.advance(0.5)
+    await clock.advance(1)
     assert await closing == ("FAULT" if lost else None)
     module.pulsed.clear()
     return Lowered(a, module, clock, bus, rows)
@@ -774,3 +772,200 @@ async def test_a_failed_move_waits_for_its_other_barrier() -> None:
     assert not lowering.done()
     await clock.advance(0.5)
     assert await lowering == "FAULT"
+
+
+# --- A5-F2: the loop is watched from before the first lowering, and read again before the second
+
+
+async def portal_lowering(
+    module: Recorded, clock: FakeClock, bus: Bus, reverse_s: float = 6
+) -> tuple[LaneIo, LaneIo, asyncio.Task[Any]]:
+    """IN-1 and OUT-1 on one portal and one loop (pc-spbe-01); IN-1 starts lowering at once."""
+    a, b = (
+        LaneIo(
+            PORTAL.model_copy(update={"id": lane}), module, PULSE_MS, bus, clock, True, reverse_s
+        )
+        for lane in ("IN-1", "OUT-1")
+    )
+    link_portals([a, b])
+    return a, b, asyncio.create_task(a.close())
+
+
+async def test_a_vehicle_during_the_first_arm_stops_the_second_and_raises_at_once() -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = Recorded(clock)
+    a, b, closing = await portal_lowering(module, clock, bus)
+    with bus.subscribe(LANE.id, ALERT) as alerts:
+        await clock.advance(0.1)  # arm 1's pulse is still running
+        module.inputs[LOOP_INPUT] = True
+        await clock.advance(0.05)
+        at_once = list(module.pulsed)
+        await clock.advance(20)
+        codes = [alerts.get_nowait().code for _ in range(alerts.qsize())]
+
+    assert at_once == [2, 1, 3]  # arm 2 never told to go down
+    assert await closing == "LOOP_OCCUPIED"
+    # raised once more: the cut lowering may still have reached the board late
+    assert module.pulsed == [2, 1, 3, 1, 3] and codes == ["BARRIER_REVERSED"]
+    assert a.position() == b.position() == "open"
+
+
+@pytest.mark.parametrize("presser", [0, 1])
+async def test_a_hand_raise_cuts_a_running_lowering_and_the_lane_lives_on(presser: int) -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = Recorded(clock)
+    a, b, closing = await portal_lowering(module, clock, bus)
+    await clock.advance(2)
+    await closing
+    module.pulsed.clear()
+    running = asyncio.create_task(a.run())
+    await clock.advance(0.1)
+    close = BarrierCmd(action="close", reason="LEFT")
+    bus.publish("IN-1", BARRIER_CMD, close)
+    await clock.advance(0.1)  # arm 1's pulse is still running
+    naik = asyncio.create_task((a, b)[presser].open(claim=False))
+    await clock.advance(0.1)
+    at_once = list(module.pulsed)
+    await clock.advance(5)
+
+    assert at_once == [2, 1, 3] and await naik
+    assert not running.done() and a.position() == "open"
+    module.pulsed.clear()
+    bus.publish("IN-1", BARRIER_CMD, close)
+    await clock.advance(2)
+    assert module.pulsed == [2, 4]  # the lane still carries out its commands
+    running.cancel()
+
+
+async def test_who_hears_the_barrier_moved_finds_it_left_up_already() -> None:
+    """The tablet's red line must not wait for a tick: the portal's lock goes a moment later."""
+    clock, bus = FakeClock(T0), Bus()
+    a, b, closing = await portal_lowering(Recorded(clock), clock, bus)
+    await clock.advance(2)
+    await closing
+    heard: list[tuple[str, bool, bool]] = []
+    publish = bus.publish
+
+    def spy(lane: str, topic: Any, payload: Any) -> None:
+        publish(lane, topic, payload)
+        if topic is BARRIER_STATE:
+            heard.append((payload.state, a.left_up(), b.left_up()))
+
+    bus.publish = spy  # type: ignore[method-assign]
+    raising = asyncio.create_task(a.open(claim=False))
+    await clock.advance(1)
+    await raising
+
+    assert heard == [("open", True, True)]
+
+
+async def test_the_portal_counts_as_moving_until_its_watch_is_over() -> None:
+    clock, bus = FakeClock(T0), Bus()
+    a, b, closing = await portal_lowering(Recorded(clock), clock, bus)
+    await clock.advance(0.1)
+    lowering = (a.moving(), b.moving())
+    await clock.advance(2)
+    await closing
+    watched = (a.moving(), b.moving())
+    await clock.advance(7)
+
+    assert lowering == watched == (True, True)
+    assert (a.moving(), b.moving()) == (False, False)
+
+
+@pytest.mark.parametrize("blind", [False, True])
+async def test_the_loop_is_read_again_before_the_second_arm(blind: bool) -> None:
+    """Without the watch too (reverse_s 0): occupied or unreadable, the second arm stays up."""
+    clock, bus = FakeClock(T0), Bus()
+    module = Recorded(clock)
+    _, _, closing = await portal_lowering(module, clock, bus, reverse_s=0)
+    await clock.advance(0.1)
+    if blind:
+        module.dead.add(LOOP_INPUT)
+    else:
+        module.inputs[LOOP_INPUT] = True
+    await clock.advance(5)
+
+    assert await closing == ("LOOP_UNREADABLE" if blind else "LOOP_OCCUPIED")
+    assert module.pulsed == [2, 1, 3]
+
+
+# --- A5-F3: closed only once a lowering was answered
+
+
+async def test_the_arms_count_as_closed_only_once_the_lowering_was_answered() -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = Recorded(clock)
+    a, b, closing = await portal_lowering(module, clock, bus, reverse_s=0)
+    start = a.position()  # the edge restarted: nobody knows
+    await clock.advance(0.6)
+    half, moving = a.position(), a.left_up()
+    await clock.advance(1)
+    await closing
+    assert (start, half, moving) == ("unknown", "unknown", False)
+    assert (a.position(), b.position()) == ("closed", "closed")
+    assert not a.left_up() and not b.left_up()
+
+    raising = asyncio.create_task(a.open())
+    await clock.advance(1)
+    await raising
+    running = [asyncio.create_task(io.run()) for io in (a, b)]
+    module.inputs[LOOP_INPUT] = True
+    await clock.advance(1)
+    module.inputs[LOOP_INPUT] = False  # a clear loop lowers nothing on a gate with close_coils
+    await clock.advance(1)
+    for task in running:
+        task.cancel()
+    assert (a.position(), b.position()) == ("open", "open") and b.left_up()
+
+    one = asyncio.create_task(a.close("left"))
+    await clock.advance(1)
+    await one
+    assert a.position() == "open"  # the other arm is still up
+
+
+async def test_a_lowering_nobody_answered_is_not_closed() -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = Recorded(clock)
+    module.lost = (4,)
+    a, b, closing = await portal_lowering(module, clock, bus, reverse_s=0)
+    await clock.advance(2)
+    assert await closing == "FAULT"
+    assert a.position() == b.position() == "fault" and b.left_up()
+
+
+async def test_a_gate_that_closes_by_itself_has_no_position(gate: Gate) -> None:
+    assert gate.io.position() is None and not gate.io.left_up()
+
+
+# --- A5-F4: an ended pass lets go of the portal
+
+
+async def test_reset_lets_go_of_the_portal() -> None:
+    async with portal({}) as p:
+        p.command("open", "PASS_AUTO")
+        await p.clock.advance(1)
+        p.command("stop", "RESET")
+        await p.clock.advance(0.1)
+        lowering = asyncio.create_task(p.b.close())
+        await p.clock.advance(2)
+        assert await lowering is None
+        assert p.module.tried == [1, 3, 2, 4]
+
+
+async def test_an_automatic_close_on_an_unreadable_loop_lets_go_of_the_portal() -> None:
+    clock, bus = FakeClock(T0), Bus()
+    module = Recorded(clock)
+    a, b, closing = await portal_lowering(module, clock, bus)
+    await clock.advance(2)
+    await closing
+    raising = asyncio.create_task(b.open())
+    await clock.advance(1)
+    await raising
+    module.dead.add(LOOP_INPUT)
+    refused = await b.close(auto=True)
+    module.dead.clear()
+    lowering = asyncio.create_task(a.close())
+    await clock.advance(2)
+
+    assert refused == "LOOP_UNREADABLE" and await lowering is None

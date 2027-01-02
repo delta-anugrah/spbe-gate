@@ -89,6 +89,81 @@ test("with the loop unreadable Selesai asks first, and an unanswered question do
   await expect.poll(() => left).toBe(1);
 });
 
+test("barriers left up are said in red, and Turun lowers them through Palang Darurat's press", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KONEKSI_UJI" } });
+  expect(made.ok()).toBe(true);
+  let lane = { ...EMPTY_LANE, barrier: "open", barrier_up: true };
+  const sent: unknown[] = [];
+  await fakeGate(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => route.fulfill({ json: lane }),
+  );
+  const relay = { module: "relay-wifi", driver: "esp32_http", coils: [1, 3], close_coils: [2, 4] };
+  const row = { ...relay, ok: true, relays: "0000", emergency: { held: false, since: null } };
+  await page.route("**/api/v1/io/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/emergency")) {
+      sent.push([path, route.request().postDataJSON()]);
+      lane = { ...EMPTY_LANE, barrier: "closed", barrier_up: false };
+      return route.fulfill({ status: 204 });
+    }
+    const lanes = ["IN-1", "OUT-1"];
+    const json = path.endsWith("/loops")
+      ? lanes.map((l) => ({ lane: l, sensor: true }))
+      : lanes.map((l) => ({ ...row, lane: l, holdable: true }));
+    return route.fulfill({ json });
+  });
+  await signIn(page, (await made.json()) as Account, "/gate");
+  const line = page.getByText(TEXT.emergency.up.open);
+  await expect(line).toBeVisible();
+  await expect(page.getByText(TEXT.gate.barrierClosed)).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/palang-terbuka.png` });
+  const turun = page.getByRole("button", { name: TEXT.emergency.buttons.both_down });
+  await turun.click();
+  await turun.last().click(); // the question's yes
+  await expect(line).toHaveCount(0);
+  await expect(page.getByText(TEXT.gate.barrierClosed)).toBeVisible();
+  expect(sent).toEqual([
+    [
+      "/api/v1/io/barriers/IN-1/emergency",
+      { action: "close", which: "both", confirm_no_loop: false },
+    ],
+  ]);
+});
+
+test("a truck of an inactive company is held, and a dialog says why by itself", async ({
+  page,
+  request,
+}) => {
+  const made = await request.post("/test-only/developer", { data: { clearRole: "KONEKSI_UJI" } });
+  expect(made.ok()).toBe(true);
+  const held = {
+    ...EMPTY_LANE,
+    state: "HOLD",
+    hold: "COMPANY_INACTIVE",
+    attempt_id: "a1",
+    vehicle: { id: "v1", plate: "B 9123 KXA", type: "SKID_TANK" },
+  };
+  await fakeGate(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/lanes/"),
+    (route) => route.fulfill({ json: held }),
+  );
+  await signIn(page, (await made.json()) as Account, "/gate");
+  const dialog = page.getByRole("dialog", { name: TEXT.gate.companyInactive.title });
+  await expect(dialog).toContainText("B 9123 KXA");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pt-nonaktif.png` });
+  await dialog.getByRole("button", { name: TEXT.gate.companyInactive.ok }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(TEXT.holds.COMPANY_INACTIVE)).toBeVisible();
+  await expect(page.getByRole("button", { name: TEXT.gate.allow, exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: TEXT.gate.reject, exact: true })).toBeVisible();
+});
+
 test("a tag that just passed counts down, and Proses sekarang takes it after a yes", async ({
   page,
   request,

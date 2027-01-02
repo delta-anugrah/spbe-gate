@@ -519,6 +519,11 @@
     "noLoopTitle": "Pastikan tidak ada kendaraan di bawah palang",
     "noLoopMessage": "Jalur ini tidak punya loop detector, jadi sistem tidak bisa memeriksa. Lihat sendiri dulu.",
     "yes": "Ya, lanjutkan",
+    "up": {
+      "open": "Palang masih terbuka dan tidak ada truk yang sedang diproses. Lihat palangnya, lalu turunkan kalau sudah aman.",
+      "fault": "Palang tidak merespons, jadi mungkin masih terbuka. Lihat palangnya, lalu turunkan kalau sudah aman.",
+      "unknown": "Posisi palang belum diketahui karena PC baru menyala. Lihat palangnya, lalu turunkan kalau masih terbuka."
+    },
     "done": "{action} di {name}: selesai.",
     "ended": "Mode darurat {name} selesai. Palang tetap naik. Turunkan dengan tombol Turun bila sudah aman.",
     "where": {
@@ -718,6 +723,7 @@
   "holds": {
     "VEHICLE_UNKNOWN": "Kendaraan tidak dikenal: tag dan plat tidak terdaftar",
     "VEHICLE_BLOCKED": "Kendaraan diblokir (lihat halaman Kendaraan)",
+    "COMPANY_INACTIVE": "PT kendaraan ini Nonaktif: tidak boleh masuk",
     "RFID_MISSING": "Tag RFID tidak terbaca, hanya plat",
     "PLATE_RFID_MISMATCH": "Plat dan tag RFID milik kendaraan yang berbeda",
     "TAG_CHOICE": "Beberapa kendaraan terdaftar terbaca sekaligus: pilih kendaraan yang ada di gate",
@@ -1580,9 +1586,10 @@
     "done": "Selesai",
     "doneTitle": "Kendaraan sudah lewat?",
     "doneMessage": "Sensor loop tidak terbaca atau baru terputus. Pastikan tidak ada kendaraan di bawah palang. Kalau palang tidak turun sendiri, turunkan dengan remote.",
+    "doneShort": "Palang akan turun. Pastikan truk sudah lewat dan tidak ada orang atau kendaraan di bawah palang.",
     "doneConfirm": "Ya, sudah lewat",
     "resetTitle": "Reset gate ini?",
-    "resetMessage": "Kendaraan yang sedang diproses dibatalkan dan jalur kosong lagi. Pakai kalau gate terpicu tidak sengaja.",
+    "resetMessage": "Kendaraan yang sedang diproses dibatalkan dan jalur kosong lagi. Pakai kalau gate terpicu tidak sengaja. Kalau palang sudah naik, palang tetap naik sampai diturunkan dengan tombol Turun.",
     "stillInside": "Tag terbaca, tapi {plate} tercatat masih di dalam sejak {since} WIB, jadi tidak diproses. Kalau kendaraan ini sudah keluar tanpa lewat gate keluar, batalkan kunjungan lamanya.",
     "toExit": "Kendaraan ini keluar",
     "toExitTitle": "Pindahkan {plate} ke Gate Keluar?",
@@ -1593,6 +1600,7 @@
     "entering": "Masuk",
     "portalBusyOut": "Jalur masuk masih dipakai, tunggu kendaraan masuk selesai lewat. Kalau sudah lewat, tekan Selesai atau Reset di jalur masuk.",
     "portalBusyIn": "Jalur keluar masih dipakai, tunggu kendaraan keluar selesai lewat. Kalau sudah lewat, tekan Selesai atau Reset di jalur keluar.",
+    "loopShort": "Ada yang lewat sebentar di bawah palang, terlalu singkat untuk truk. Palang tetap terbuka. Kalau truknya sudah lewat, tekan Selesai.",
     "loopLost": "Sensor loop tidak terbaca atau baru terputus. Setelah kendaraan lewat, tekan Selesai. Kalau palang tidak turun sendiri, turunkan dengan remote.",
     "tagRest": "Tag {plate} terbaca, tapi kendaraan ini baru saja lewat gate. Bisa diproses lagi dalam {left} detik. Kendaraan lain bisa langsung.",
     "skipRest": "Proses sekarang",
@@ -1665,9 +1673,16 @@
     },
     "barrierOpen": "Palang terbuka",
     "barrierClosed": "Palang tertutup",
+    "barrierUnknown": "Posisi palang belum diketahui",
     "barrierFault": "Palang tidak merespons",
     "allowTitle": "Izinkan kendaraan lewat?",
     "rejectTitle": "Tolak kendaraan?",
+    "companyInactive": {
+      "title": "PT kendaraan ini Nonaktif",
+      "why": "Pertamina menonaktifkan PT pemilik kendaraan ini, jadi kendaraannya ditahan di Gate Masuk dan tidak bisa diizinkan dari tablet.",
+      "what": "Tolak kendaraan ini dan minta sopir menghubungi PT-nya. Kendaraan PT ini yang sudah di dalam tetap boleh keluar.",
+      "ok": "Mengerti"
+    },
     "decideMessage": "{hold}. Alasannya dicatat di Riwayat Kendaraan.",
     "reason": "Alasan",
     "reasonPlaceholder": "Alasan, minimal 2 huruf",

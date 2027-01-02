@@ -4,14 +4,17 @@ barrier opens with a pulse and closes by itself once the loop is clear (OQ #4), 
 its lowering relay (close_coils). A close is refused while the loop is occupied, still settling,
 or unreadable: hard rule 3, checked here again after the orchestrator. Every lowering, automatic or
 by hand (Perangkat, Palang Darurat), goes through LaneIo.close. Palang Darurat's hold (in memory,
-per portal) skips the orchestrator's automatic close until it ends. For reverse_s after a lowering,
-a loop of the portal going occupied raises the just-lowered barriers at once: the first raw read,
-polled every REVERSE_POLL_S, no debounce; also when the lowering failed, since a pulse whose answer
-was lost may have landed. A raise that fails is tried again for RAISE_RETRY_S, only
+per portal) skips the orchestrator's automatic close until it ends. The barriers go down one after
+the other, every loop of the portal read again before the second: occupied or unreadable stops it
+and raises them. From before the first lowering until reverse_s after the last, a loop going
+occupied raises them at once: the first raw read, no debounce; also when the lowering failed, since
+a pulse whose answer was lost may have landed. With lowering relays a barrier counts as closed only
+once its lowering was answered (position). A raise that fails is tried again for RAISE_RETRY_S, only
 while nothing newer was asked of the portal; a lowering is never tried again by itself."""
 
 import asyncio
 import logging
+from asyncio import FIRST_COMPLETED
 from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -38,10 +41,13 @@ CloseRefusal = Literal["LOOP_OCCUPIED", "LOOP_UNREADABLE", "PORTAL_BUSY", "FAULT
 POLL_S = 0.1
 DEBOUNCE = timedelta(milliseconds=200)
 REVERSE_POLL_S = 0.02  # an ESP32's read_input is its cache, which its pushes update: no HTTP
+REVERSE_ASK_S = 0.2  # between two fresh reads of such a loop, as a push may be lost
+LATE_S = 3.0  # an ESP32 command cut short may still arrive this long after
 RAISE_RETRY_S = 10.0  # a failed raise starts no new try after this: the truck may be gone by then
 RAISE_GAP_S = 1.0  # between two tries of a raise
 # a reversal for the logbook: (lane id, gate_events BARRIER payload); api/lanes.py writes the row
 Recorder = Callable[[str, dict[str, str | None]], Awaitable[None]]
+Arms = Literal["open", "closed", "fault", "unknown"]  # unknown: not moved since the edge started
 log = logging.getLogger(__name__)
 
 
@@ -85,6 +91,8 @@ class LaneIo:
         self._occupied: bool | None = None  # the loop as last published; None before a read
         self._loop_at: datetime | None = None  # when it was last published
         self._barrier = "closed"
+        self._arms: dict[int, Arms] = {}  # 0 left, 1 right -> as the relays last answered
+        self._lowering = False  # a close is at work and its relays have not answered yet
         self._unreadable = False  # the last read of the loop failed
         self._holds = False  # this lane raised the barriers and has not let them go yet
         self.sharing: list[LaneIo] = []  # the other lanes on the same portal (link_portals)
@@ -93,6 +101,7 @@ class LaneIo:
         self._emergency: datetime | None = None  # Palang Darurat's hold, from when
         self._reverse_s, self._record = reverse_s, record
         self._reverse: asyncio.Task[None] | None = None  # the watch after the last lowering
+        self._seeing: asyncio.Task[LaneIo] | None = None  # its eyes on the portal's loops
         self._presses = 0  # moves asked of the portal by hand or a reversal: each ends a retry
 
     @property
@@ -115,6 +124,26 @@ class LaneIo:
         """Since when Palang Darurat holds this lane's portal (any lane of it); None: not held."""
         return min((io._emergency for io in (self, *self.sharing) if io._emergency), default=None)
 
+    def position(self) -> Arms | None:
+        """The portal's barriers as its relays answered; None without lowering relays: such a
+        barrier closes by itself and nobody hears where it is."""
+        if not self._lane.io.close_coils:
+            return None
+        arms = [self._arms.get(k, "unknown") for k in range(len(self._lane.io.barrier_coils))]
+        said: tuple[Arms, ...] = ("fault", "open", "unknown")
+        return next((a for a in said if a in arms), "closed")
+
+    def left_up(self) -> bool:
+        """Not known to be closed, and no lowering of the portal running."""
+        lowering = any(io._lowering for io in (self, *self.sharing))
+        return self.position() not in (None, "closed") and not lowering
+
+    def moving(self) -> bool:
+        """A barrier of the portal is moving, or still watched after its lowering."""
+        return self.portal_lock.locked() or any(
+            io._reverse is not None and not io._reverse.done() for io in (self, *self.sharing)
+        )
+
     def hold(self) -> None:
         if self.emergency() is None:
             self._emergency = self._clock.now()
@@ -132,8 +161,10 @@ class LaneIo:
                 async for cmd in commands:
                     if cmd.action == "open":
                         await self.open(cmd.which, commands=commands)
-                    elif cmd.action == "close":  # "stop" only had to end the raise before it
+                    elif cmd.action == "close":
                         await self.close(cmd.which, auto=cmd.reason == "LEFT")
+                    else:  # Reset ended the raise before it, and the pass: Turun may lower it
+                        self._holds = False
 
     async def open(
         self,
@@ -148,29 +179,35 @@ class LaneIo:
             self._stop_reverse()  # going up anyway: nothing left to reverse
         if commands is None:
             self._newer()
+            for io in self.sharing:  # another lane's lowering in progress is cut short too
+                if io._seeing is not None and io._reverse is None:
+                    io._seeing.cancel()
         presses = self._presses
+
+        def stale() -> bool:
+            return self._presses != presses or bool(commands and not commands.empty())
+
         async with self.portal_lock:
             if commands and not commands.empty():
                 return False  # its pass ended while it waited for the portal
-            done = await self._raise(
-                chosen_coils(self._lane.io.barrier_coils, which),
-                lambda: self._presses != presses or bool(commands and not commands.empty()),
-            )
+            done = await self._raise(which, stale)
             if claim:
                 self._holds = done
         return done
 
-    async def _raise(self, left: list[int], stale: Callable[[], bool]) -> bool:
+    async def _raise(self, which: Barriers, stale: Callable[[], bool]) -> bool:
         """Pulse the raise relays, those that failed again until RAISE_RETRY_S, unless `stale`: a
         newer move, or the pass is over. Under the portal's lock, so the other lane cannot lower
         in between. A pulse that did land but whose answer was lost only raises once more."""
+
+        left = chosen_coils(self._lane.io.barrier_coils, which)
 
         async def pulse(coil: int) -> None:
             await self._module.pulse(coil, self._pulse_ms)
             left.remove(coil)
 
         until = self._clock.now() + timedelta(seconds=RAISE_RETRY_S)
-        while not await self._drive(_all([pulse(c) for c in left]), "open"):
+        while not await self._drive(_all([pulse(c) for c in left]), "open", which):
             await self._clock.sleep(RAISE_GAP_S)
             if stale() or self._clock.now() >= until:
                 log.warning("lane %s: barrier raise given up", self._lane.id)
@@ -195,15 +232,17 @@ class LaneIo:
                     since.isoformat(),
                 )
                 return None
-            if refused := await self._close_check(auto):
-                return refused
-            return await self._lower(which)
+            self._lowering = True
+            try:
+                return await self._close_check(auto) or await self._lower(which)
+            finally:
+                self._lowering = False
 
     async def _close_check(self, auto: bool) -> CloseRefusal | None:
-        if self._watch_loop and (refused := await self._loop_clear()):
-            return refused
         if auto:  # this lane's pass is over: it lets go, and the last lane to let go lowers
             self._holds = False
+        if self._watch_loop and (refused := await self._loop_clear()):
+            return refused
         # the other lane's truck may be under the shared portal: read its loop afresh, not cached
         busy = []
         for o in self.sharing:
@@ -219,42 +258,137 @@ class LaneIo:
         return None
 
     async def _lower(self, which: Barriers) -> CloseRefusal | None:
+        """Under the portal's lock. A vehicle seen before the last pulse was answered ends the
+        lowering there and raises the barriers again, as it does for reverse_s after."""
         self._holds = False  # only now: a refused close keeps this lane's claim
-        io = self._lane.io
-        if io.close_coils:  # the lowering relays, pulsed like the raise
-            coils = chosen_coils(io.close_coils, which)
-            moves = [self._module.pulse(c, self._pulse_ms) for c in coils]
-        else:
-            moves = [self._module.set_coil(c, False) for c in io.barrier_coils]
-        done = await self._drive(_all(moves), "closed")
-        # also after a fault: a pulse whose answer was lost may be lowering the barriers
-        loops = [o for o in (self, *self.sharing) if o._watch_loop]
+        loops = {o._lane.io.loop_input: o for o in (*self.sharing, self) if o._watch_loop}
+        self._stop_reverse()
+        lowering = asyncio.create_task(self._lower_each(which, list(loops.values())))
+        seeing = None
         if self._reverse_s > 0 and loops:
+            seeing = self._seeing = asyncio.create_task(self._vehicle(list(loops.values())))
+        try:
+            await asyncio.wait(
+                {lowering, *([seeing] if seeing else [])}, return_when=FIRST_COMPLETED
+            )
+        except asyncio.CancelledError:
             self._stop_reverse()
+            raise
+        finally:
+            if cut := not lowering.done():
+                lowering.cancel()
+                await asyncio.gather(lowering, return_exceptions=True)
+        if seeing is not None and seeing.done():
+            self._seeing = None
+            by_hand = seeing.cancelled()  # a hand raise, waiting for this lock
+            if not by_hand:
+                await self._reversed(which, seeing.result(), locked=True)
+            if cut:
+                self._reverse = asyncio.create_task(self._raise_late(which, self._presses))
+            return "PORTAL_BUSY" if by_hand else "LOOP_OCCUPIED"
+        done = lowering.result()
+        if isinstance(done, tuple):
+            self._stop_reverse()
+            refused, by = done
+            await self._reversed(which, by, locked=True, unreadable=refused == "LOOP_UNREADABLE")
+            return refused
+        # also after a fault: a pulse whose answer was lost may be lowering the barriers
+        if seeing is not None:
             # starts once close() lets go of the portal lock, which the raise then takes
-            self._reverse = asyncio.create_task(self._reverse_on_loop(which, loops))
+            self._reverse = asyncio.create_task(self._reverse_on_loop(which, seeing))
         return None if done else "FAULT"
 
+    async def _lower_each(
+        self, which: Barriers, loops: list["LaneIo"]
+    ) -> bool | tuple[CloseRefusal, "LaneIo"]:
+        """One barrier after the other, the loops read again in between (why not, and the lane
+        whose loop says so); a failed one does not keep the other up. True: all answered."""
+        io = self._lane.io
+        coils = chosen_coils(io.close_coils, which) if io.close_coils else io.barrier_coils
+        failed: Exception | None = None
+        for k, coil in enumerate(coils):
+            for o in loops if k else []:
+                if state := await o._loop_state():
+                    return state, o
+            try:
+                if io.close_coils:
+                    await self._module.pulse(coil, self._pulse_ms)
+                else:
+                    await self._module.set_coil(coil, False)
+            except Exception as e:
+                failed = failed or e
+
+        async def answer() -> None:
+            if failed is not None:
+                raise failed
+
+        shared = len(set(io.close_coils)) < len(io.close_coils)  # one relay lowers both
+        return await self._drive(answer(), "closed", "both" if shared else which)
+
+    async def _raise_late(self, which: Barriers, presses: int) -> None:
+        """Once more after a cut lowering: the network may still have delivered it after the raise,
+        with nothing watching. Not after a newer press."""
+        await self._clock.sleep(LATE_S)
+        if self._presses == presses:
+            self._reverse = None  # from here nothing cancels it mid-pulse
+            await self.open(which, claim=False)
+
     def _stop_reverse(self) -> None:
-        if self._reverse is not None:
-            self._reverse.cancel()
-            self._reverse = None
+        for task in (self._reverse, self._seeing):
+            if task is not None:
+                task.cancel()
+        self._reverse = self._seeing = None
 
-    async def _reverse_on_loop(self, which: Barriers, loops: list["LaneIo"]) -> None:
-        """Watch the portal's loops for reverse_s; the first occupied read raises the barriers
-        (once, never through the close check) and is an alert and a logbook row."""
-        end = self._clock.now() + timedelta(seconds=self._reverse_s)
-        while self._clock.now() < end:
-            for o in loops:
-                if await o._loop():  # unreadable (None) is no truck seen: nothing to raise for
-                    self._reverse = None  # from here no open or lowering cancels it mid-pulse
-                    await self._reversed(which, o)
-                    return
-            await self._clock.sleep(REVERSE_POLL_S)
+    async def _vehicle(self, loops: list["LaneIo"]) -> "LaneIo":
+        """The lane whose loop is first read occupied. A loop that cannot be read is no vehicle
+        seen. A module with a cache is read both ways: its pushes, and asked again and again."""
 
-    async def _reversed(self, which: Barriers, by: "LaneIo") -> None:
-        done = await self.open(which, claim=False)  # first: every millisecond counts
-        message = f"barrier raised again: lane {by._lane.id}'s loop occupied while lowering"
+        async def see(o: "LaneIo", fresh: bool) -> LaneIo:
+            while not await o._peek(fresh):
+                await self._clock.sleep(REVERSE_ASK_S if fresh else REVERSE_POLL_S)
+            return o
+
+        ways = (False, True) if isinstance(self._module, FreshInput) else (False,)
+        eyes = [asyncio.create_task(see(o, fresh)) for o in loops for fresh in ways]
+        try:
+            done, _ = await asyncio.wait(eyes, return_when=FIRST_COMPLETED)
+            return done.pop().result()
+        finally:
+            for eye in eyes:
+                eye.cancel()
+
+    async def _peek(self, fresh: bool) -> bool:
+        try:
+            return await self._read(fresh)
+        except Exception:  # told by the lane's own watch of the loop
+            return False
+
+    async def _reverse_on_loop(self, which: Barriers, seeing: asyncio.Task["LaneIo"]) -> None:
+        """For reverse_s after a lowering, the first vehicle seen raises the barriers (once,
+        never through the close check) and is an alert and a logbook row."""
+        timer = asyncio.create_task(self._clock.sleep(self._reverse_s))
+        try:
+            await asyncio.wait({seeing, timer}, return_when=FIRST_COMPLETED)
+        finally:
+            timer.cancel()
+        if not seeing.done():
+            seeing.cancel()
+            return
+        self._reverse = self._seeing = None  # from here nothing cancels it mid-pulse
+        await self._reversed(which, seeing.result())
+
+    async def _reversed(
+        self, which: Barriers, by: "LaneIo", locked: bool = False, unreadable: bool = False
+    ) -> None:
+        """locked: the lowering it interrupts holds the portal's lock."""
+        if locked:  # first: every millisecond counts
+            self._newer()
+            presses = self._presses
+            done = await self._raise(which, lambda: self._presses != presses)
+        else:
+            done = await self.open(which, claim=False)
+        why = "unreadable" if unreadable else "occupied"
+        message = f"barrier raised again: lane {by._lane.id}'s loop {why} while lowering"
         log.warning("lane %s: %s", self._lane.id, message)
         alert = Alert(
             ts=self._clock.now(), code="BARRIER_REVERSED", message=message, severity="critical"
@@ -299,17 +433,27 @@ class LaneIo:
         )
         self._bus.publish(self._lane.id, ALERT, alert)
 
-    async def _drive(self, action: Awaitable[None], after: Literal["open", "closed"]) -> bool:
+    async def _drive(
+        self, action: Awaitable[None], after: Literal["open", "closed"], which: Barriers
+    ) -> bool:
         try:
             await action
         except Exception as e:  # the module's own errors: the lane hears a fault and carries on
             log.exception("lane %s: barrier %s failed", self._lane.id, after)
             self.fault = e
-            self._state("fault")
+            self._moved(which, "fault")
             return False
         self.fault = None
-        self._state(after)
+        self._moved(which, after)
         return True
+
+    def _moved(self, which: Barriers, state: Literal["open", "closed", "fault"]) -> None:
+        for io in (self, *self.sharing):  # the same barriers
+            io._lowering = False  # before the state is told: who hears it asks left_up
+            io._arms.update(
+                dict.fromkeys({"left": [0], "right": [1], "both": [0, 1]}[which], state)
+            )
+        self._state(state)
 
     def _state(self, state: Literal["open", "closed", "fault"]) -> None:
         self._barrier = state
@@ -318,12 +462,8 @@ class LaneIo:
 
     async def _loop(self, fresh: bool = False) -> bool | None:
         """The loop input now; None if the module cannot be read (one warning per outage)."""
-        idx, module = self._lane.io.loop_input, self._module
         try:
-            if fresh and isinstance(module, FreshInput):
-                raw = await module.read_input_now(idx)
-            else:
-                raw = await module.read_input(idx)
+            raw = await self._read(fresh)
         except Exception:  # unreadable counts as occupied for a close; the watch goes on
             if not self._unreadable:
                 log.warning("lane %s: loop input unreadable", self._lane.id, exc_info=True)
@@ -338,6 +478,12 @@ class LaneIo:
             return None
         self._unreadable = False
         return raw
+
+    async def _read(self, fresh: bool) -> bool:
+        idx, module = self._lane.io.loop_input, self._module
+        if fresh and isinstance(module, FreshInput):
+            return await module.read_input_now(idx)
+        return await module.read_input(idx)
 
     async def _watch(self) -> None:
         since: datetime | None = None  # when the input first read other than the published loop
@@ -356,6 +502,6 @@ class LaneIo:
         self._occupied, self._loop_at = occupied, now
         state: Literal["occupied", "clear"] = "occupied" if occupied else "clear"
         self._bus.publish(self._lane.id, LOOP, LoopState(ts=now, state=state))
-        if not occupied and self._barrier == "open":
+        if not occupied and self._barrier == "open" and not self._lane.io.close_coils:
             self._holds = False
             self._state("closed")  # it closes by itself once the loop is clear (§3.4, OQ #4)

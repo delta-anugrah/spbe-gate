@@ -201,7 +201,8 @@ class LaneSnapshot(_Payload):
     plate_by_tag: bool = False
     face_rescan: bool = False  # "Scan ulang Face ID": POST /lanes/{lane}/retry-face is taken
     flags: list[str]
-    barrier: str  # open | closed | fault: as last commanded, or as the IO driver reports it
+    barrier: str  # open | closed | fault | unknown (not moved since the edge started)
+    barrier_up: bool = False  # lowering relays, not known closed, and no pass has it raised
     visit_id: uuid.UUID | None  # lane OUT: the open visit found for the vehicle
     inside: LaneInside | None = None  # lane IN, idle: a tag of a vehicle still recorded inside
     # lane IN: its truck can move to lane OUT (POST to-exit); likely: OUT's antenna read it first
@@ -227,6 +228,7 @@ class LaneSnapshot(_Payload):
     checklist: list[LaneStep] = []  # the vehicle's steps, in process order; idle: none
     loop_sensor: bool = False  # an IO module's loop input ends a pass; none: the tablet does
     loop_lost: bool = False  # unreadable, or lost during this pass: the tablet ends it
+    loop_short: bool = False  # PASSING: occupied too briefly for a truck: the tablet may end it
     # MANUAL (migration 0037): an idle lane takes a tag or the loop only in the "Mulai scan" window
     mode: Literal["AUTO", "MANUAL"] = "AUTO"
     scan_left_s: int | None = None  # the open "Mulai scan" window's seconds left; None: closed

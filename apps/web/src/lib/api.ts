@@ -150,7 +150,7 @@ export type Lane = LaneVoice & {
   hold: string | null;
   can_allow: boolean;
   flags: string[];
-  barrier: "open" | "closed" | "fault"; // fault: its relay did not answer the last command
+  barrier: "open" | "closed" | "fault" | "unknown"; // fault: its relay did not answer the last command; unknown: not moved since the PC started
   visit_id: string | null; // lane OUT: the visit found for the vehicle
   loop_sensor: boolean; // an IO module's loop ends the pass; without it the tablet's Selesai does
 } & LaneSop & // the optional checks this pass runs (a step left out is not shown) and the SOP checklist

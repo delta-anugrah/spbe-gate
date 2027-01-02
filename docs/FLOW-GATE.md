@@ -16,7 +16,9 @@ OUT. Tiap palang punya relay naik dan relay turun: relay 1 naik palang 1, 2 turu
 (`barrier_coils: [1, 3]`, `close_coils: [2, 4]`, sama persis di kedua lajur). Nomor relay bisa diubah dari tab
 Palang; satu relay turun boleh dipakai kedua palang (`close_coils: [3, 3]`), jadi menurunkan satu palang menurunkan
 keduanya, dan aturan di bawah (tunggu lajur sebelah selesai) tetap berlaku. Setelah kendaraan yang dibukakan
-palang lewat (tombol lewat di tablet), palang diturunkan lagi. Kendaraan yang mundur sebelum palang dibuka tidak
+palang lewat, palang diturunkan lagi: loop di bawah palang terisi minimal `timeouts.passing_min_s` (bawaan 3 s, Abel
+2027-01-02) lalu kosong. Lebih singkat dari itu (orang, motor): palang tetap naik, lintasan tetap terbuka, dan tablet
+menampilkan tombol Selesai. Tanpa loop yang terbaca gate keeper menekan Selesai. Kendaraan yang mundur sebelum palang dibuka tidak
 menurunkan palang, supaya truk di lajur sebelah tidak kejatuhan palang. Selama lajur sebelah masih membuka palang itu (truknya
 belum lewat) atau loop-nya terisi, palang juga tidak diturunkan: lajur yang terakhir selesai yang menurunkannya
 (alert `BARRIER_CLOSE_BLOCKED`).
@@ -109,6 +111,8 @@ ditekan untuk truk lain; kalau lintasan yang salah mulai, gate keeper menekan Re
    atau palang digerakkan dengan tangan. Tetap gagal: lajur menulis "Palang tidak merespons", buka lewat Palang Darurat atau
    manual. Palang tidak pernah naik sendiri belakangan karena perintah lama. Menurunkan tidak diulang sendiri.
 5. Gagal di langkah 1 atau 2: HOLD, gate keeper pilih Izinkan (wajib alasan) atau Tolak. APD kurang: ditolak.
+   Kendaraan milik PT yang dinonaktifkan Pertamina (`COMPANY_INACTIVE`, Abel 2027-01-02): ditahan di gate masuk, tidak bisa
+   diizinkan, dan tablet menampilkan kotak penjelasan. Gate keluar tetap meloloskannya.
    Gate yang terpicu tidak sengaja (tag atau loop): tombol Reset di halaman Gate mengosongkan lajur, kapan pun selama ada kendaraan.
    Darurat (evakuasi, damkar/ambulans, alat error): tombol merah **Palang Darurat** di kepala halaman Gate, tampil untuk
    yang memegang aksi `barrier_emergency` (Gate Keeper dan Developer). Tanpa alasan: enam tombol, Palang 1 Naik |
@@ -120,10 +124,16 @@ ditekan untuk truk lain; kalau lintasan yang salah mulai, gate keeper menekan Re
    Bila salah satu lajur portal itu tanpa loop, Turun (juga dari Perangkat > Palang) meminta konfirmasi kedua
    "Pastikan tidak ada kendaraan di bawah palang", lalu dikirim dengan `confirm_no_loop`. Palang naik lagi saat
    menurunkan: selama `timeouts.barrier_reverse_s` (bawaan 6 s) setelah perintah turun (otomatis, Perangkat, atau
-   darurat; juga bila jawaban relay hilang), loop portal itu terisi langsung menaikkan palang lagi, dengan alert `BARRIER_REVERSED` dan baris
+   darurat; juga bila jawaban relay hilang), dan sejak sebelum relay pertama bekerja, loop portal itu terisi langsung
+   menghentikan penurunan dan menaikkan palang lagi. Dua palang turun satu per satu: loop dibaca ulang sebelum palang kedua,
+   terisi atau tidak terbaca berarti berhenti dan naik lagi. Dicatat dengan alert `BARRIER_REVERSED` dan baris
    `gate_events` BARRIER (basis `REVERSE`, tidak tampil di tabel "Tombol palang manual"; SPEC-EDGE §3.4). Tiap tekan, jalan atau
    ditolak, tampil di Logbook, tabel "Tombol palang manual" (desain
    docs/superpowers/2026-12-22-palang-darurat-design.md).
+   "Palang tertutup" hanya tampil setelah perintah turun dijawab. Palang yang masih naik tanpa truk yang diproses (turun
+   ditolak, naik lagi karena loop, Reset), yang tidak menjawab, atau yang belum pernah digerakkan sejak PC menyala: baris merah
+   di halaman Gate dengan tombol **Turun** (untuk pemegang aksi `barrier_emergency`). Reset melepas portal, jadi Turun tidak ditolak
+   karenanya.
 
 ### Keluar
 
@@ -168,9 +178,9 @@ Developer.
   tombol BAST membukanya lagi). Foto BAST satu per halaman, paling banyak 10 (Abel 2026-12-17): tiap foto tampil dulu,
   ditambahkan hanya setelah "Pakai foto ini" ("Ulangi" foto lagi), lalu "Tambah foto" untuk halaman berikutnya; tiap
   foto terpakai punya "Hapus foto" sendiri. Tanpa foto sama sekali: form manual (penandatangan + alasan).
-- Lajur masuk tanpa sensor loop (usb_hid, esp32_http tanpa `loops`, sim, atau demo): setelah palang buka muncul tombol Selesai di
+- Lajur (masuk atau keluar) tanpa sensor loop (usb_hid, esp32_http tanpa `loops`, sim, atau demo): setelah palang buka muncul tombol Selesai di
   samping Reset, yang menutup lintasan seperti sensor (`loop_sensor` di snapshot lajur). Dengan sensor, tombolnya
-  tidak tampil, kecuali sensornya tidak terbaca (`loop_lost`): lalu Selesai ada di lajur masuk dan keluar, sesudah
+  tidak tampil, kecuali sensornya tidak terbaca (`loop_lost`) atau terisi terlalu singkat (`loop_short`): lalu Selesai ada di lajur masuk dan keluar, sesudah
   gate keeper memastikan kendaraannya sudah lewat. Palang tetap tidak diturunkan sistem selama loop tidak terbaca:
   turunkan lewat remote sesudah area palang kosong. Kalau sensornya hidup lagi sesudah kendaraan lewat, Selesai tetap
   tampil dan palang turun sendiri karena loop terbaca kosong.

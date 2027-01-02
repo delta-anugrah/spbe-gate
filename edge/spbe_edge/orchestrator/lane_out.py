@@ -143,7 +143,7 @@ class LaneOut(LaneIn):
         return State.VISIT_CHECK
 
     def _refused(self, vehicle: VehicleRef) -> str | None:
-        return None  # blocked while inside, or its KIR expired: it still has to get out
+        return None  # blocked or its company Nonaktif while inside, KIR expired: it has to get out
 
     def _entering(self, to: State) -> list[Effect]:
         if to is State.VISIT_CHECK and self.vehicle is not None:

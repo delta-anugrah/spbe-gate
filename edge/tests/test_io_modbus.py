@@ -173,7 +173,9 @@ async def test_a_barrier_command_does_not_wait_for_the_backoff(device: FakeDevic
 def modbus_cfg(port: int) -> Settings:
     """The test config with io-1 a modbus_tcp module on the fake device."""
     io = [m.model_copy(update={"host": "127.0.0.1", "port": port}) for m in BASE.devices.io_modules]
-    return CFG.model_copy(update={"devices": CFG.devices.model_copy(update={"io_modules": io})})
+    timeouts = CFG.timeouts.model_copy(update={"passing_min_s": 0.5})  # real seconds: a short pass
+    devices = CFG.devices.model_copy(update={"io_modules": io})
+    return CFG.model_copy(update={"devices": devices, "timeouts": timeouts})
 
 
 async def test_the_technicians_check_pulses_a_barrier_and_reads_the_loops(

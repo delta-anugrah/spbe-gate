@@ -1,5 +1,6 @@
 """The ESP32 relay board on the gate WiFi (devices/io_esp32.py), its HTTP faked."""
 
+import asyncio
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
@@ -306,3 +307,68 @@ def test_in_and_out_on_one_portal_may_share_the_gate_loop_no_other_lanes(tmp_pat
     assert [ln.io.loop_input for ln in load_config(shared).lanes] == [1, 1]
     with pytest.raises(ValueError, match="duplicate lane \\(module, loop_input\\)"):
         load_config(apart)
+
+
+# --- A5-F2: nothing the board does not answer may hold up the barrier or hide a push
+
+
+async def test_a_command_does_not_wait_behind_a_poll_without_an_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The poll gives way, goes again after the command, and is no outage."""
+    seen: list[str] = []
+    real, hang = httpx.AsyncClient, [True]
+
+    async def answer(req: httpx.Request) -> httpx.Response:
+        seen.append(req.url.path)
+        if req.url.path == "/loop" and hang:
+            hang.pop()
+            await asyncio.Event().wait()
+        return httpx.Response(200, text="00" if req.url.path == "/loop" else "1000")
+
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(answer))
+    )
+    relay = relay_with_loops([100.0])
+    relay.ok = True
+    poll = asyncio.create_task(relay.read_input_now(1))
+    await asyncio.sleep(0.05)  # on its way
+    async with asyncio.timeout(1):
+        await relay.pulse(1, 500)
+        assert await poll is False
+
+    assert seen == ["/loop", "/cmd", "/loop"] and relay.ok
+    assert [e.text for e in relay.traffic.entries() if not e.ok] == []
+
+
+async def test_a_push_is_seen_while_a_poll_hangs(monkeypatch: pytest.MonkeyPatch) -> None:
+    real, now = httpx.AsyncClient, [100.0]
+    hang = asyncio.Event()
+
+    async def answer(req: httpx.Request) -> httpx.Response:
+        if hang.is_set():
+            await asyncio.Event().wait()
+        return httpx.Response(200, text="00")
+
+    monkeypatch.setattr(
+        httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(answer))
+    )
+    relay = relay_with_loops(now)
+    await relay.read_input(1)
+    hang.set()
+    now[0] += 2 * io_esp32.POLL_S  # the last answer is old
+    poll = asyncio.create_task(relay.read_input_now(1))
+    await asyncio.sleep(0.01)
+    relay.loop_event(1, True)
+    async with asyncio.timeout(1):
+        assert await relay.read_input(1) is True
+    poll.cancel()
+
+
+async def test_an_occupied_loop_is_asked_every_second(loops: LoopBoard) -> None:
+    """A lost push "clear" must not stretch a person's second into a truck's three."""
+    now = [100.0]
+    relay = relay_with_loops(now)
+    await relay.read_input(1)  # "10"
+    loops.state, now[0] = "00", now[0] + io_esp32.POLL_OCCUPIED_S
+    assert await relay.read_input(1) is False

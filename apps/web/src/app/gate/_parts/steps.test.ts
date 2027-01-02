@@ -57,6 +57,7 @@ describe("cameraNeeded", () => {
   it("shows the plate camera by itself only while held on who the truck is", () => {
     expect(cameraNeeded({ state: "HOLD", hold: "TAG_CHOICE" })).toBe(true);
     expect(cameraNeeded({ state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(false);
+    expect(cameraNeeded({ state: "HOLD", hold: "COMPANY_INACTIVE" })).toBe(false);
     expect(cameraNeeded({ state: "HOLD", hold: "FACE_TIMEOUT" })).toBe(false);
     expect(cameraNeeded({ state: "IDENTIFYING", hold: null })).toBe(false);
     expect(cameraNeeded({ state: "CHECKLIST", hold: null })).toBe(false);
@@ -87,6 +88,7 @@ describe("stepOf", () => {
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "LICENSE_EXPIRED" })).toBe(2);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "CREW_SUBSTITUTE" })).toBe(2);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "VEHICLE_BLOCKED" })).toBe(0);
+    expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "COMPANY_INACTIVE" })).toBe(0);
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "NO_OPEN_VISIT" })).toBe(1);
     expect(stepOf({ ...FULL, direction: "OUT", state: "HOLD", hold: "QTY_MISMATCH" })).toBe(2);
     expect(stepOf({ ...FULL, direction: "IN", state: "HOLD", hold: "CHECKLIST_TIMEOUT" })).toBe(3);
@@ -138,6 +140,7 @@ describe("faceShown and identifying", () => {
     expect(identifying({ state: "IDENTIFYING", hold: null })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "RFID_MISSING" })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "TAG_CHOICE" })).toBe(true);
+    expect(identifying({ state: "HOLD", hold: "COMPANY_INACTIVE" })).toBe(true);
     expect(identifying({ state: "HOLD", hold: "DOC_NOT_FOUND" })).toBe(false);
   });
 });
